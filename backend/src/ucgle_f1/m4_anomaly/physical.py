@@ -21,8 +21,8 @@ where B^ad is the adiabatic counterterm to ``ADIABATIC_ORDER`` (V3 Sec. 3.2,
   mode equation (z² h′)′ + k² z² (P/Q) h = 0, is integrated along with the
   mode by the ODE solver from the mode's exact initial bracket. This is
   M4's ΔN_L;
-* **boundary term** (V4 Eq. 7): B_λ − B_λ^ad at τ_end. This is the V4
-  cross-check ``delta_Q_A_V4``.
+* **boundary term** (the form of V4 Eq. 7): B_λ − B_λ^ad at τ_end on the
+  same ODE solution.
 
 The lower limit is τ_i → −∞ (V3 Eq. 2.29 with the vacuum in the far past):
 there every mode is in the adiabatic vacuum and B − B^ad → 0. At a finite
@@ -30,11 +30,17 @@ start k/(aH) = x it is the order-6 tail ∝ 1/x of the vacuum bracket, which
 the limit removes; dropping it, rather than subtracting its finite-x value,
 makes the result independent of x (measured < 1e-5 between x = 100 and 200).
 
-They are equal only if the mode equation's z″/z is the derivative of the
-z′/z used in B, so the cross-check tests the background chain, not just
-algebra. Both use V3's normalisation (Eq. 2.29); V4's Eq. 8 prints the
-prefactor N_χ/(24·4π), which contradicts its own Eq. 1 (N_χ/(24(4π)²)), so
-V4 contributes the functional form, not a constant.
+The two forms come from one ODE solution with one counterterm, prefactor
+and dilution, and the h-form mode equation contains no z″/z, so their
+agreement (``eq7_self_consistency``, ~1e-9) checks only the integration of
+the density, not the physics: a wrong friction term, CS response, vacuum,
+counterterm or prefactor leaves it small (P1-04 verifier, round 2). The
+physics cross-check is the independent V4 route (``v4_route.py``: the
+lepton number from the chiral tensor spectrum of ``m6_gw.primordial``,
+computed without this module), compared in ``anomaly.py`` as
+``v4_rel_disagreement``. Both use V3's normalisation (Eq. 2.29); V4's
+Eq. 8 prints the prefactor N_χ/(24·4π), which contradicts its own Eq. 1
+(N_χ/(24(4π)²)).
 
 Mode equation (V3 Eq. 2.14 with the Gauss–Bonnet sound speed of
 ``m7_infer/couplings.py``): u″ + [k² P/Q − z″/z] u = 0, u = z h,
@@ -48,8 +54,9 @@ inversion enters.
 
 Normalisation (the P1-04 gap the PHYS3 lane routed). Under a → c a,
 τ → τ/c, k → c k (``A_END_H_END`` is such a convention): g → g/c, ℋ → c ℋ,
-u → u/√c, z → c z, so B → B/c and ∫d³k B → c³ ∫d³k B, which cancels
-a_f³: n_L is invariant. ``normalisation_residual`` re-runs this whole
+u → u/√c, z → c z, so h → c^{−3/2} h and h′ → c^{−1/2} h′: k³|h|² and
+k|h′|² are unchanged, so B is invariant and ∫d³k B → c³ ∫d³k B, which
+cancels a_f³: n_L is invariant. ``normalisation_residual`` re-runs this whole
 module on the rescaled background and k-grid and reports
 |Y_L(c)/Y_L − 1|.
 
@@ -69,9 +76,10 @@ the fourth-order counterterm is ≲ 10⁻⁴ of the exact bracket and k³ Σ_λ 
 still grows towards the band's upper edge; past the horizon scale the
 modes are inside the horizon and V3 Eq. 3.21's Λ² and ln Λ terms, which
 the fourth-order subtraction leaves, take over. So the band result is not
-cutoff-free. ``uv_band_sensitivity`` (the share of the last ln k interval)
-reports how converged it is, and ``m7_infer.pipeline.eta_B_refusal``
-refuses η_B above 0.5 %.
+cutoff-free. ``uv_band_sensitivity`` (:func:`uv_share`: the |integrand|
+share of the band's last ln k interval, refined at its midpoint, or of one
+more grid step beyond the band, whichever is larger) reports how converged
+it is, and ``m7_infer.pipeline.eta_B_refusal`` refuses η_B above 0.5 %.
 """
 
 from __future__ import annotations
@@ -156,8 +164,9 @@ class TensorBackground:
         """(a, ℋ, ℋ′, g, g′, g″, δ_T, δ_T′, δ_T″, Δ, Δ′, Δ″) at N (′ = d/dτ).
 
         τ-derivatives come from the same splines (y′ = aH y_N,
-        y″ = aH (aH)_N y_N + (aH)² y_NN), so the mode equation's z″/z is the
-        exact τ-derivative of the z′/z used in B (the V4 cross-check).
+        y″ = aH (aH)_N y_N + (aH)² y_NN). The independent V4 route
+        (``m6_gw.primordial``) builds its coefficients with M3's chain
+        instead, so an error here shows up as ``v4_rel_disagreement``.
         g = (g a)/a with a ∝ e^N: g_N = ((ga)_N − ga)/a,
         g_NN = ((ga)_NN − 2(ga)_N + ga)/a; under a → c a, g → g/c.
         """
@@ -343,12 +352,15 @@ class LeptonNumber:
 
     k: NDArray[np.float64]
     per_mode_time: NDArray[np.float64]       # Σ_λ (B(τ_i) + ∫∂_τB − B^ad(τ_end)) per k
-    per_mode_boundary: NDArray[np.float64]   # Σ_λ (B − B^ad)(τ_end) per k (V4 Eq. 7)
+    per_mode_boundary: NDArray[np.float64]   # Σ_λ (B − B^ad)(τ_end) per k (Eq. 7 form)
     n_L_time: float                          # n_L(τ_end), time-integrated (V3 2.24)
-    n_L_boundary: float                      # n_L(τ_end), boundary form (V4 Eq. 7)
+    n_L_boundary: float                      # n_L(τ_end), boundary form, same modes
     Y_L: float                               # n_L/s at reheating (time-integrated)
-    Y_L_V4: float                            # n_L/s at reheating (boundary form)
-    v4_rel_disagreement: float
+    Y_L_boundary: float                      # n_L/s at reheating (boundary form, same modes)
+    # |time-integrated − boundary| / |boundary| on the same ODE solution: an
+    # integration-consistency check, not a physics cross-check (module docstring).
+    eq7_self_consistency: float
+    # :func:`uv_share`; NaN when ``lepton_number`` ran with ``uv_probe=False``.
     uv_band_sensitivity: float
     a_end: float
     H_end: float
@@ -361,38 +373,88 @@ def _k_integral(k: NDArray[np.float64], per_mode: NDArray[np.float64]) -> float:
     return float(np.trapezoid(k**3 * per_mode, np.log(k)) / (2.0 * math.pi**2))
 
 
+def uv_probe_modes(k: NDArray[np.float64]) -> tuple[float, float]:
+    """(k_mid, k_ext): the geometric midpoint of the band's last ln k interval and
+    one more grid step beyond the band (k_n² / k_{n−1})."""
+    k_lo, k_hi = float(k[-2]), float(k[-1])
+    return math.sqrt(k_lo * k_hi), k_hi * k_hi / k_lo
+
+
+def uv_share(log_k: NDArray[np.float64], f: NDArray[np.float64], f_mid: float,
+             f_ext: float) -> float:
+    """How much of ∫ f d ln k over the band sits at, or just past, its UV end.
+
+    ``f`` is the per-ln k integrand on the band, ``f_mid`` its value at the
+    midpoint of the last ln k interval and ``f_ext`` one more grid step
+    beyond the band (:func:`uv_probe_modes`). Returns the larger of
+
+    * the last interval's ∫|f| (two trapezoid panels through the midpoint),
+    * the next interval's ∫|f| beyond the band,
+
+    divided by |∫ f| over the band. |f| keeps a sign change inside the last
+    interval from cancelling (a single signed panel of f_{n−1} = −f_n reads
+    as zero), and the midpoint resolves one inside it. 0 for an identically
+    zero integrand; inf when the band integral vanishes but f does not.
+    """
+    log_k = np.asarray(log_k, dtype=float)
+    f = np.asarray(f, dtype=float)
+    if np.all(f == 0.0) and f_mid == 0.0 and f_ext == 0.0:
+        return 0.0
+    total = abs(float(np.trapezoid(f, log_k)))
+    h = float(log_k[-1] - log_k[-2])
+    last = 0.25 * h * (abs(float(f[-2])) + 2.0 * abs(f_mid) + abs(float(f[-1])))
+    ext = 0.5 * h * (abs(float(f[-1])) + abs(f_ext))
+    if not math.isfinite(last + ext) or total == 0.0:
+        return math.inf
+    return max(last, ext) / total
+
+
 def lepton_number(bg: TensorBackground, k: NDArray[np.float64], T_reh: float,
                   order: int = ADIABATIC_ORDER, x_start: float = X_START,
-                  rtol: float = MODE_RTOL) -> LeptonNumber:
-    """n_L at the end of inflation and Y_L = n_L/s at reheating (module docstring)."""
+                  rtol: float = MODE_RTOL, *, uv_probe: bool = True) -> LeptonNumber:
+    """n_L at the end of inflation and Y_L = n_L/s at reheating (module docstring).
+
+    ``uv_probe`` solves the two extra modes of :func:`uv_probe_modes` for
+    ``uv_band_sensitivity`` (they do not enter n_L); without it that is NaN.
+    """
     k = np.asarray(k, dtype=float)
     J = AdiabaticJ(order)
     bg_end = bg.adiabatic_background(bg.N_end)
-    Bad_end = J.integrand(k, bg_end)                   # Σ_λ B^ad at τ_end
-    t_mode = np.empty_like(k)
-    b_mode = np.empty_like(k)
-    for i, kk in enumerate(k):
-        m = solve_mode(bg, float(kk), x_start, rtol)
-        # Lower limit τ_i → −∞ (V3 Eq. 2.29): there every mode is in the
-        # adiabatic vacuum and S − S^ad → 0; at a finite start it is the
-        # order-6 tail ∝ aH/k, which the τ_i → −∞ limit removes. So the
-        # boundary form is S(τ_end) − S^ad(τ_end), and the time-integrated
-        # form starts from the exact initial bracket.
-        b_mode[i] = m.S_end - float(Bad_end[i])
-        t_mode[i] = (m.S_start + m.integral) - float(Bad_end[i])
+
+    def per_mode(kv: NDArray[np.float64]) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
+        Bad_end = J.integrand(kv, bg_end)                   # Σ_λ B^ad at τ_end
+        t_mode = np.empty_like(kv)
+        b_mode = np.empty_like(kv)
+        for i, kk in enumerate(kv):
+            m = solve_mode(bg, float(kk), x_start, rtol)
+            # Lower limit τ_i → −∞ (V3 Eq. 2.29): there every mode is in the
+            # adiabatic vacuum and S − S^ad → 0; at a finite start it is the
+            # order-6 tail ∝ aH/k, which the τ_i → −∞ limit removes. So the
+            # boundary form is S(τ_end) − S^ad(τ_end), and the time-integrated
+            # form starts from the exact initial bracket.
+            b_mode[i] = m.S_end - float(Bad_end[i])
+            t_mode[i] = (m.S_start + m.integral) - float(Bad_end[i])
+        return t_mode, b_mode
+
+    t_mode, b_mode = per_mode(k)
     a_end = bg_end.a
     H_end = bg_end.A[0] / a_end
     pref = ANOMALY_PREFACTOR / a_end**3
     nt = pref * _k_integral(k, t_mode)
     nb = pref * _k_integral(k, b_mode)
     dil = T_reh / (4.0 * H_end**2)
-    v4 = abs(nt - nb) / abs(nb) if nb != 0.0 else (0.0 if nt == 0.0 else math.inf)
-    if len(k) > 2 and nt != 0.0:
-        uv = abs(nt - pref * _k_integral(k[:-1], t_mode[:-1])) / abs(nt)
-    else:
-        uv = 0.0 if nt == 0.0 else math.inf
+    cons = abs(nt - nb) / abs(nb) if nb != 0.0 else (0.0 if nt == 0.0 else math.inf)
+    uv = math.nan
+    if uv_probe:
+        if len(k) >= 2:
+            k_mid, k_ext = uv_probe_modes(k)
+            t_probe, _ = per_mode(np.array([k_mid, k_ext]))
+            uv = uv_share(np.log(k), k**3 * t_mode, k_mid**3 * float(t_probe[0]),
+                          k_ext**3 * float(t_probe[1]))
+        else:
+            uv = 0.0 if nt == 0.0 else math.inf
     return LeptonNumber(
         k=k, per_mode_time=t_mode, per_mode_boundary=b_mode, n_L_time=nt, n_L_boundary=nb,
-        Y_L=nt * dil, Y_L_V4=nb * dil, v4_rel_disagreement=float(v4),
+        Y_L=nt * dil, Y_L_boundary=nb * dil, eq7_self_consistency=float(cons),
         uv_band_sensitivity=float(uv), a_end=a_end, H_end=H_end, order=order, x_start=x_start,
     )

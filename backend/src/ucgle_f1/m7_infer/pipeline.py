@@ -276,14 +276,16 @@ def eta_B_refusal(pr: PipelineResult) -> str | None:
     * M4 reports that it has not applied the adiabatic subtraction
       (``AnomalyResult.adiabatic_subtraction_implemented``; False on the
       legacy/schematic path);
-    * P1-04: the V4 cross-check (time-integrated V3 Eq. 2.24 vs the V4 Eq. 7
-      boundary form on the same modes) disagrees by more than 0.5 %;
-    * P1-04: n_L is not converged in the UV, i.e. the last ln k interval of
-      the run's k band carries more than 0.5 % of it (the run's band ends
-      below the horizon scale at the end of inflation; beyond it the
-      fourth-order subtraction leaves V3 Eq. 3.21's Λ² and ln Λ terms), or
-      n_L vanishes identically (θ_grav = 0: a parity zero, not a converged
-      result).
+    * P1-04: the V4 cross-check (M4's ΔN_L against the independent V4 route,
+      ``m4_anomaly/v4_route.py``: the lepton number from the chiral tensor
+      spectrum of ``m6_gw.primordial`` through 2412.09490 Eqs. 1, 7, 8, 12, 14)
+      disagrees by more than 0.5 %, or could not run (NaN);
+    * P1-04: n_L is not converged in the UV, i.e. the band's UV end (its last
+      ln k interval, or one grid step beyond it; ``physical.uv_share``)
+      carries more than 0.5 % of it (the run's band ends below the horizon
+      scale at the end of inflation; beyond it the fourth-order subtraction
+      leaves V3 Eq. 3.21's Λ² and ln Λ terms), or n_L vanishes identically
+      (θ_grav = 0: a parity zero, not a converged result).
 
     M4's own ``physical_error`` (its physical path could not run) is
     reported before the normalisation rule. Every condition fails closed on
@@ -311,8 +313,8 @@ def eta_B_refusal(pr: PipelineResult) -> str | None:
     v4 = float(getattr(pr.anomaly, "v4_rel_disagreement", float("nan")))
     if not v4 <= ETA_B_MAX_REL_UNCERTAINTY:
         return (
-            f"V4 cross-check failed: time-integrated and boundary-form n_L differ by {v4:.3g} "
-            "(2007.08029 Eq. 2.24 vs 2412.09490 Eq. 7)"
+            f"V4 cross-check failed: M4's ΔN_L and the independent V4 route (chiral GW "
+            f"spectrum, 2412.09490 Eqs. 7, 12, 14) differ by {v4:.3g}"
         )
     n_l = float(getattr(pr.anomaly, "n_L_end", float("nan")))
     if n_l == 0.0:
@@ -323,8 +325,9 @@ def eta_B_refusal(pr: PipelineResult) -> str | None:
     uv = float(getattr(pr.anomaly, "uv_band_sensitivity", float("nan")))
     if not uv <= ETA_B_MAX_REL_UNCERTAINTY:
         return (
-            f"ΔN_L is not converged in the UV: the last ln k interval of the run's k band "
-            f"carries {uv:.3g} of n_L. The band stops below the horizon scale at the end of "
+            f"ΔN_L is not converged in the UV: the UV end of the run's k band (its last ln k "
+            f"interval, or one grid step beyond it) carries {uv:.3g} of n_L. The band stops "
+            "below the horizon scale at the end of "
             "inflation, where the integrand still grows; beyond it the fourth-order adiabatic "
             "subtraction leaves the Λ² and ln Λ terms of 2007.08029 Eq. 3.21 (P1-04 gap)"
         )

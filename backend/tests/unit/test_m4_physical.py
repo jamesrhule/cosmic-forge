@@ -120,7 +120,7 @@ def test_parity_flip_and_zero_cs_coupling() -> None:
         out[th] = lepton_number(TensorBackground(prof.arrays), K_FAST, T_REH)  # type: ignore[arg-type]
     assert out[cpl.theta_grav].Y_L != 0.0
     assert out[-cpl.theta_grav].Y_L == pytest.approx(-out[cpl.theta_grav].Y_L, rel=1e-9, abs=0)
-    assert out[0.0].Y_L == 0.0 and out[0.0].Y_L_V4 == 0.0
+    assert out[0.0].Y_L == 0.0 and out[0.0].Y_L_boundary == 0.0
 
 
 def test_start_of_the_adiabatic_vacuum_does_not_matter(bg: TensorBackground) -> None:

@@ -22,9 +22,16 @@ Two paths (P1-04):
   on M2's inflationary background, V3's ⟨RR̃⟩ (Eq. 2.28) with the
   adiabatic subtraction to ``adiabatic.ADIABATIC_ORDER`` (Sec. 3.2),
   n_L(τ_end) from V3 Eq. 2.29, and ΔN_L ≡ Y_L = n_L/s at reheating. The V4
-  cross-check (Eq. 7, boundary form) is ``delta_Q_A_V4``. ΔN_L is
-  invariant under a → c·a, k → c·k, τ → τ/c; ``normalisation_residual``
-  re-runs the whole path on the rescaled background and k-grid.
+  cross-check is an independent route (``v4_route.py``): the lepton number
+  from the chiral tensor spectrum P_T, χ of ``m6_gw.primordial`` through
+  V4 Eqs. 1, 7, 8, 12, 14, computed without ``physical.py``'s mode solver;
+  its Y_L is ``delta_Q_A_V4`` and the relative difference
+  ``v4_rel_disagreement`` (``tests/unit/test_m4_v4_route.py`` shows it
+  catches a wrong CS normalisation, friction/z″/z term, CS response sign,
+  vacuum, counterterm order, prefactor or k-measure in ``physical.py``).
+  ΔN_L is invariant under a → c·a, k → c·k, τ → τ/c;
+  ``normalisation_residual`` re-runs the whole path on the rescaled
+  background and k-grid.
 * **legacy** (no background: the diagnostic ``coupling_model="schematic"``):
   the pre-P1-04 proxy below, with no subtraction. It is not invariant
   (ΔN_L ∝ c under a → c·a: the integrand k³(|β₊|² − |β₋|²) a⁻⁴ against
@@ -42,7 +49,9 @@ from numpy.typing import NDArray
 from scipy.integrate import quad as scipy_quad
 
 from ..m3_modes import ChiralModeResult
+from ..m6_gw.primordial import chiral_tensor_spectrum
 from . import physical as _phys
+from . import v4_route as _v4
 from .adiabatic import ADIABATIC_ORDER
 
 # 2π² reduced Planck mass^3, etc. We keep everything in M_Pl units.
@@ -79,9 +88,12 @@ class AnomalyResult:
     # source k³Σ_λ[B − B^ad](τ_end)/(2π²) on the run's k grid.
     rr_dual: NDArray[np.float64]
     delta_N_L: float                      # final asymmetry at T_reh
-    delta_Q_A_V4: float | None            # cross-check from V4
-    # Legacy: trapezoid vs quad of the proxy. Physical (P1-04, S6): the
-    # start-time sensitivity |Y(k/aH = 100) − Y(50)| / |Y|.
+    # Physical path: the independent V4 route's ΔN_L (``v4_route.py``), same
+    # units as ``delta_N_L``. Legacy path: an unnormalised Ω_gw^± indicator.
+    delta_Q_A_V4: float | None
+    # Legacy: trapezoid vs quad of the proxy. Physical (S6): what the
+    # fourth-order subtraction leaves unconverged, i.e. ``uv_band_sensitivity``
+    # (the share of the regularised n_L at the band's UV end).
     adiabatic_residual: float
     # P1-04 quadrature cross-check of the k-integral: mpmath.quad at 30
     # digits vs scipy.integrate.quad on the same interpolated integrand.
@@ -94,9 +106,11 @@ class AnomalyResult:
     # only on the physical path). Defaults to False: fail closed.
     adiabatic_subtraction_implemented: bool = False
     # Physical path only (NaN on the legacy path; ``eta_B_refusal`` fails closed):
-    # |time-integrated − boundary| / |boundary| (V3 Eq. 2.24 vs V4 Eq. 7);
+    # |ΔN_L − ΔN_L(V4 route)| / |ΔN_L(V4 route)|, M4 against the independent
+    # V4 route (``v4_route.py``; NaN when that route could not run);
     v4_rel_disagreement: float = float("nan")
-    # share of n_L from the last ln k interval of the run's k band (UV convergence);
+    # ``physical.uv_share``: |integrand| share of the band's last ln k interval
+    # (midpoint-refined) or of one grid step beyond it (UV convergence);
     uv_band_sensitivity: float = float("nan")
     # n_L at the end of inflation (M_Pl³) and the subtraction order used.
     n_L_end: float = float("nan")
@@ -105,6 +119,14 @@ class AnomalyResult:
     # trajectory too short to start the lowest mode in its adiabatic vacuum).
     # The run completes; ``eta_B_refusal`` refuses η_B with this reason.
     physical_error: str | None = None
+    # Physical path diagnostics (not refusal conditions):
+    # |time-integrated − boundary| / |boundary| on M4's own ODE solution (an
+    # integration-consistency check: same modes, counterterm and prefactor);
+    eq7_self_consistency: float = float("nan")
+    # start-time sensitivity |Y(k/aH = 100) − Y(50)| / |Y|;
+    start_sensitivity: float = float("nan")
+    # why the V4 route could not run, if it could not (v4_rel_disagreement NaN).
+    v4_error: str | None = None
 
 
 def _chirality_density(res: ChiralModeResult) -> NDArray[np.float64]:
@@ -231,9 +253,9 @@ def _physical_delta_N_L(inp: AnomalyInputs) -> AnomalyResult:
     try:
         res = _phys.lepton_number(bg, k, inp.T_reh)
         # Start-time sensitivity: the same modes started at half the k/(aH).
-        half = _phys.lepton_number(bg, k, inp.T_reh, x_start=0.5 * _phys.X_START)
+        half = _phys.lepton_number(bg, k, inp.T_reh, x_start=0.5 * _phys.X_START, uv_probe=False)
         c = NORMALISATION_PROBE_C
-        resc = _phys.lepton_number(bg.rescaled(c), c * k, inp.T_reh)
+        resc = _phys.lepton_number(bg.rescaled(c), c * k, inp.T_reh, uv_probe=False)
     except (ValueError, RuntimeError) as exc:
         nan = float("nan")
         return AnomalyResult(
@@ -245,9 +267,20 @@ def _physical_delta_N_L(inp: AnomalyInputs) -> AnomalyResult:
             physical_error=f"M4 could not evaluate n_L: {exc}",
         )
     if res.Y_L != 0.0:
-        adiabatic_residual = abs(half.Y_L / res.Y_L - 1.0)
+        start_sensitivity = abs(half.Y_L / res.Y_L - 1.0)
     else:
-        adiabatic_residual = 0.0 if half.Y_L == 0.0 else float("inf")
+        start_sensitivity = 0.0 if half.Y_L == 0.0 else float("inf")
+    # The independent V4 route (v4_route.py). If it cannot run, M4's result
+    # stands unverified: v4_rel_disagreement is NaN and η_B is refused.
+    v4_error: str | None = None
+    try:
+        spec = chiral_tensor_spectrum(inp.background, k)  # type: ignore[arg-type]
+        route = _v4.spectral_lepton_number(spec, inp.T_reh)
+        y_v4 = float(route.Y_L)
+        v4_rel = _v4.relative_disagreement(float(res.Y_L), y_v4)
+    except (ValueError, RuntimeError) as exc:
+        y_v4, v4_rel = float("nan"), float("nan")
+        v4_error = f"V4 route could not run: {exc}"
     log_k = np.log(k)
     per_mode = k**3 * res.per_mode_time
     try:
@@ -263,16 +296,19 @@ def _physical_delta_N_L(inp: AnomalyInputs) -> AnomalyResult:
         # k-grid (the integrand of n_L over ln k), not a τ series.
         rr_dual=per_mode / (2.0 * np.pi**2),
         delta_N_L=float(res.Y_L),
-        delta_Q_A_V4=float(res.Y_L_V4) if inp.cross_check_V4 else None,
-        adiabatic_residual=float(adiabatic_residual),
+        delta_Q_A_V4=y_v4 if inp.cross_check_V4 else None,
+        adiabatic_residual=float(res.uv_band_sensitivity),
         quad_rel_disagreement=qrel,
         quad_flag=qflag,
         normalisation_residual=float(norm),
         adiabatic_subtraction_implemented=True,
-        v4_rel_disagreement=float(res.v4_rel_disagreement),
+        v4_rel_disagreement=float(v4_rel),
         uv_band_sensitivity=float(res.uv_band_sensitivity),
         n_L_end=float(res.n_L_time),
         adiabatic_order=ADIABATIC_ORDER,
+        eq7_self_consistency=float(res.eq7_self_consistency),
+        start_sensitivity=float(start_sensitivity),
+        v4_error=v4_error,
     )
 
 

@@ -83,25 +83,60 @@ def run_s4_reheating_continuity(pr: PipelineResult) -> AuditCheck:
 
 
 def run_s5_anomaly_cross_check(pr: PipelineResult) -> AuditCheck:
+    """M4's ΔN_L against the independent V4 route (P1-04 done-when).
+
+    ``v4_rel_disagreement`` = |ΔN_L − ΔN_L(V4)| / |ΔN_L(V4)|, where the V4
+    route (``m4_anomaly/v4_route.py``) takes the lepton number from the
+    chiral tensor spectrum of ``m6_gw.primordial`` (arXiv:2412.09490 Eqs. 1,
+    7, 8, 12, 14), computed without M4's mode solver. PASS_P within the run's
+    uncertainty budget (:func:`~.pipeline._budget_total`), PASS_S within the
+    0.5 % η_B policy, FAIL beyond it or when no independent comparison exists
+    (NaN: the route could not run, or the legacy path, which has none).
+    INAPPLICABLE when there is no V4 value or ΔN_L is exactly 0 (a parity
+    zero: both routes give 0).
+
+    Until round 5 this compared two evaluations of one ODE solution (ratio 1
+    by construction), and before P1-04 two unnormalised proxies.
+    """
+    from .pipeline import ETA_B_MAX_REL_UNCERTAINTY, _budget_total
+
     dQ = pr.anomaly.delta_Q_A_V4  # type: ignore[attr-defined]
     dN = pr.anomaly.delta_N_L  # type: ignore[attr-defined]
     if dQ is None or dN == 0.0:
         return _mk("S5", "V4 anomaly cross-check", "INAPPLICABLE")
-    # Ratio should be O(1) up to normalization; report and tolerate ×10.
-    ratio = abs(dQ / dN) if dN != 0 else float("inf")
+    rel = float(getattr(pr.anomaly, "v4_rel_disagreement", float("nan")))
+    budget = _budget_total(pr).total
+    if rel <= budget:
+        verdict: AuditVerdict = "PASS_P"
+    elif rel <= ETA_B_MAX_REL_UNCERTAINTY:
+        verdict = "PASS_S"
+    else:
+        verdict = "FAIL"
+    notes = "" if np.isfinite(rel) else (
+        getattr(pr.anomaly, "v4_error", None) or "no independent V4 comparison on this path")
     return _mk(
-        "S5", "V4 anomaly cross-check ratio",
-        "PASS_S" if 0.1 < ratio < 10.0 else "FAIL",
-        value=ratio, references=["2412.09490"],
+        "S5", "V4 anomaly cross-check (independent spectral route)", verdict,
+        value=rel if np.isfinite(rel) else None, tolerance=budget,
+        references=["2412.09490"], notes=notes,
     )
 
 
 def run_s6_adiabatic_residual(pr: PipelineResult) -> AuditCheck:
-    res = pr.anomaly.adiabatic_residual  # type: ignore[attr-defined]
+    """What V3's adiabatic subtraction leaves unconverged in the result.
+
+    The fourth-order subtraction (arXiv:2007.08029 Sec. 3.2) removes Eq.
+    3.21's Λ⁴ term only. On the physical path ``adiabatic_residual`` is the
+    share of the regularised n_L that sits at the UV end of the run's k band
+    (``uv_band_sensitivity``, ``physical.uv_share``): 0 for a UV-converged
+    integral, O(1) while the subtracted integrand still grows at the band's
+    edge. PASS_P below 1e-6, PASS_S below 1e-3, FAIL otherwise (and on NaN).
+    On the legacy path it is that path's trapezoid-vs-quad residual.
+    """
+    res = float(pr.anomaly.adiabatic_residual)  # type: ignore[attr-defined]
     return _mk(
         "S6", "Adiabatic subtraction residual",
         "PASS_P" if res < 1e-6 else ("PASS_S" if res < 1e-3 else "FAIL"),
-        value=res, tolerance=1e-6, references=["2007.08029"],
+        value=res if np.isfinite(res) else None, tolerance=1e-6, references=["2007.08029"],
     )
 
 
