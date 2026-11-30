@@ -19,7 +19,11 @@ name: staging-db
 # Each secret is given only to the step that uses it (step-level `env`). A
 # missing one is reported as BLOCKED-ON-JAMES:<NAME> and the step ends
 # successfully without connecting to anything (PLAN R9). The commands mask
-# the values they derive from the secrets before doing anything else.
+# the values they derive from the secrets before doing anything else, and
+# redact every failure message (round 5). Before any Auth request the seed
+# checks that the database is migrated and that qcompass_forged_row_report()
+# is empty (LEDGER Decision-by-build 6): a listed row fails the job, and
+# deploy.yml then deploys nothing.
 
 on:
   workflow_call:

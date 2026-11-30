@@ -1,0 +1,71 @@
+# Evidence: W1 round-5 lane R5-OPS (`build/w1-r5ops`)
+
+Base `c4ddffc`. Commits, in order:
+
+- `f5a15b6`: items 1, 2, 3 and 5 (staging masking, failure-path tests,
+  `SUPABASE_URL`/key refusals, project-ref check, runtime fake keys);
+- `a0049f2`: item 4 (`staging-db` in `deploy.yml`, the two corrected tests);
+- `818b5c1`: item 6 (security headers on every Worker response; dev headers
+  only on the Vite dev server);
+- `5a99c44`: item 7 (DB3 residuals: migrations `20261130100000` and
+  `20261130101000`, string redaction, JWKS, comment) and Decision-by-build 6's
+  forged-row gate;
+- then a `deployment.md` Prettier fix, these notes and the suite results.
+
+Lane notes: `docs/build/lanes/W1-r5-ops.md`.
+
+Tools: uv 0.11.32; the worktree's `.venv` (Python 3.13.18; CI uses 3.12);
+psycopg 3.3.6, httpx 0.28.1, pydantic 2.14.2; Postgres 16
+(`/usr/lib/postgresql/16/bin`, `ucgle_f1.db.pytest_plugin`); bun 1.4.4, node
+22.23.5, vitest 4.1.12, wrangler 4.82.2, @tanstack/start-server-core
+1.169.39, h3 2.0.1-rc.20, @playwright/test 1.59.1 with the sandbox Chromium
+(`PW_CHROMIUM_PATH=/opt/pw-browsers/chromium`).
+
+## Per item: reproduction, test, before → after
+
+"Before" runs keep this branch's tests and put `c4ddffc`'s source back
+(`git stash` of the source files; the new migrations moved aside), so each
+new test meets the old code.
+
+| # | Reproduced on `c4ddffc` | New tests | On `c4ddffc` | On this branch |
+| - | ----------------------- | --------- | ------------ | -------------- |
+| 1 | `staging.main(["migrate"])` with `DATABASE_URL=postgresql://postgres.ref:Pa@Tail9@127.0.0.1:1/postgres`, `GITHUB_ACTIONS=true`: libpq reads user `postgres.ref`, password `Pa`, host `Tail9@127.0.0.1`; masks `Pa`, `Pa@Tail9` and the URL; stderr `migrations failed: OperationalError: failed to resolve host 'Tail9@127.0.0.1': …` (the tail of the password, unmasked) | `test_staging_db.py`: the verifier's URL; 8 tricky URLs (unencoded `@ / ? #`, two hosts, `&` in a query password, bad percent-encoding, not a connection string) × migrate/seed-admin × Actions on/off; 6 unambiguous URLs still used; `redact` unit test | 34 fail and the 6 unambiguous-URL controls pass, as they should: all 32 tricky-URL cases "connected" (the stubbed runner or `psycopg.connect` was reached), the verifier's case leaks, and the `redact` test fails on the missing function | the same run prints `migrations failed: DATABASE_URL is read differently by libpq and by a URI parser, …` and connects to nothing; all pass |
+| 2 | the verifier's mutation scenario: nothing drove `migrations failed:` or the psycopg/httpx branch of `admin seed failed:` | `test_migrate_failure_prints_no_secret` (OperationalError, InsufficientPrivilege, RuntimeError, OSError, KeyError × Actions on/off), `test_migrate_against_an_unreachable_server_prints_no_secret` (real libpq error, password with `!` and `/`), `test_seed_failure_prints_no_secret` (httpx ConnectError, psycopg error, generic RuntimeError, real unreachable server × Actions on/off), `test_seed_error_text_from_supabase_is_not_echoed`. Secrets are built at runtime; every check also looks for each 4-character piece | all 20 fail: the URL and password printed whole (`'postgresql://postgres.ref:LeakProbe-p4ss%21w0rd%2Fx@…' leaked`), RuntimeError/OSError/KeyError escape as tracebacks, URL pieces (`'127.'`) in the real libpq message, the echoed Supabase error body carries the key | all pass; every failure is one line, e.g. `migrations failed: OperationalError: connection to server at "***", port *** failed: …` |
+| 3 | `SUPABASE_URL=https://ndvzxqvetwkapbdansyp.supabase.co:54x3`: `httpx.InvalidURL: Invalid port: '54x3'` traceback; different projects: the Auth user is created before the foreign key refuses | 6 malformed URLs, 3 keys that are no header value, `httpx.InvalidURL` from elsewhere; different refs (pooler, direct) refused before any request or connection; refs parsing; the stray user deleted; a failed delete named; a pre-existing user never deleted; an unmigrated database stops the seed before Auth; the existing detached test gains two assertions | all 18 fail: tracebacks (`ValueError: invalid literal for int() with base 10: '54x3'`, `httpx.InvalidURL`), "unexpected request GET /auth/v1/admin/users" (requests sent for bad URLs, keys and different refs), the stray user left (`{'<uuid>': …} == {}`); a few also reference names this branch adds | all pass |
+| 4 | `deploy.yml` had no staging database job | `test_staging_db_job_calls_the_staging_workflow_with_three_named_secrets`, `test_nothing_deploys_after_a_failed_staging_database[failure,cancelled]`, `test_production_deploys_although_staging_db_is_skipped`, `test_a_cancelled_run_deploys_nothing_further`; the two corrected tests (lane notes) | `c4ddffc`'s versions of the two named tests against the new `deploy.yml`: the pin test fails on `uses: ./.github/workflows/staging-db.yml`; the branch-guard test fails for `staging-db` on every production case, and its evaluator can't parse `!cancelled()` (`IndexError`) | `test_deploy_config.py`, `test_security_gate1_deploy.py`, `test_ci_actions_pinned.py`, `test_security_gate1_release.py`, `test_staging_db_workflow.py`: 64 passed |
+| 5 | `LEGACY_KEY` literal at `test_staging_db.py:32` | (same tests) | n/a | built at runtime, same string; `gitleaks git . --log-opts=c4ddffc..HEAD --redact --no-banner --exit-code 1`: no leaks |
+| 6a | `wrangler dev` on `c4ddffc`'s default build: `GET /nope` → `404` with no CSP, X-Frame-Options, HSTS or nosniff; also `/admin/verdict` 404, a disabled domain 404, `/visualizer/<unknown>` 307, `/api/public/status` 503, `/_serverFn/abc` 500 | `scripts/ssr_smoke.sh` checks the headers on `/`, a 404 probe, `/admin/verdict`, a disabled domain and a redirect; `csp.test.ts`: 3 `withSecurityHeaders` tests | `ssr_smoke.sh` on `c4ddffc`'s build: rc 1, "headers /r5-security-headers-probe: missing CSP frame-ancestors 'none',X-Frame-Options DENY,HSTS,nosniff" (and the three others); csp tests fail (functions absent) | `ssr_smoke.sh` rc 0 (`headers 404 /r5-security-headers-probe`, …, `headers 307 /visualizer/r5-security-headers-probe`); 404, 503 and 500 all carry the headers; the 404 page's header nonce equals the nonce on its 22 scripts |
+| 6b | `bun run build:dev` on `c4ddffc`: production headers already (Vite keeps NODE_ENV=production for `--mode development`). `NODE_ENV=development bun run build:dev` on `c4ddffc`: `content-security-policy: … object-src 'none'; script-src 'self' 'unsafe-inline' 'unsafe-eval' …`, no frame-ancestors, no X-Frame-Options | `csp.test.ts`: `productionHeaders`, and `src/start.ts` derives the mode from `TSS_DEV_SERVER` and never reads NODE_ENV | the two tests fail | `NODE_ENV=development bun run build:dev` on this branch: `frame-ancestors 'none'`, `X-Frame-Options: DENY`, nonce script-src; Chromium loads `/`, `/nope`, `/pricing` with no CSP error |
+| 7a | (the verifier's probe) | `test_security_gate1_round5_ops.py::test_r5_a_planted_run_with_a_client_job_is_never_an_api_run`, `::test_r5_origin_fix_down_restores_20261102120000s_outcome` | the planted run ends `origin='api'` ("the planted run is an API run"); the down test fails (no such migration) | planted run 'client', 404 from the API, listed as `client_run_without_author`, recorded for the down; the API's own run stays 'api'; down restores 'api' |
+| 7b | (the verifier's probe) | `::test_r5_redact_secrets_covers_token_shaped_text_and_unparsed_arguments`, `::test_r5_tool_call_log_keeps_no_secret_from_errors_or_unparsed_arguments` (real `/v1/chat`, a live approval token, read back as a viewer), `::test_r5_validation_problems_never_repeat_the_input` | the token is in the stored response (`input_value`) and in `_raw`; the helper is absent | no token in either row; `{"_raw": "[redacted]"}`; `INVALID_INPUT: conversationId: Field required` |
+| 7c | (the verifier's probe) | `::test_r5_the_dev_guard_cannot_be_rolled_back_alone`, `::test_r5_rolling_back_the_guard_with_20261031200400_leaves_no_row_in_a_user_owned_dev`, `::test_r5_dev_guard_order_migration_is_reversible` | the guard rolls back alone ("DID NOT RAISE DependentObjectsStillExist"); the squatter reads `[('victim-convo',)]` | refused on the dependency, nothing changed; no row in the user-owned 'dev'; 6 triggers down and back |
+| 7d | (the verifier's scenario) | `test_supabase_auth_jwks.py::test_r5_a_transient_4xx_keeps_stale_if_error[408,429]`, `::test_r5_a_transient_4xx_on_a_forced_refetch_keeps_the_fresh_set[408,429]` | 4 fail: `503 == 200` ("a 429 dropped the cached set") | pass; the 401/403/404 and 5xx tests unchanged and green |
+| 7e | comment only | n/a | n/a | `PlanRef.path` comment fixed |
+| D6 | no step failed a deploy on a non-empty forged-row report | `test_staging_db.py::test_seed_refuses_while_the_forged_row_report_lists_rows` | (new behaviour) | refuses before any HTTP request with the row printed; seeds once resolved |
+
+Before-run outputs: `scratchpad/r5ops/staging_before_full.txt` (72 failed,
+35 passed: the 35 are the pre-existing tests and the unaffected new ones),
+`scratchpad/r5ops/item7_before.txt` (12 failed).
+
+## R19 (item 6 touches the server bundle)
+
+`/`, `/visualizer` and `/visualizer/kawai-kim-natural` were rendered with
+`e2e/cosmology-byte-identity.spec.ts` (chromium project, `--update-snapshots
+none`, output outside the repo) against `c4ddffc`'s default production build
+and this branch's, each on `wrangler dev`:
+
+| page | before (sha256 of the actual PNG) | after |
+| ---- | --------------------------------- | ----- |
+| `/` | `8fcb46605202ad5a…` | `8fcb46605202ad5a…` |
+| `/visualizer` | `5a5f8000df12f548…` | `5a5f8000df12f548…` |
+| `/visualizer/kawai-kim-natural` | `2f3c3daa23b69237…` | `2f3c3daa23b69237…` |
+
+Byte-identical. Both builds differ from the committed CI baselines in this
+sandbox's Chromium (12,385 / 23,252 / 8,804 px), the known sandbox-revision
+difference recorded by earlier lanes; CI's three browsers compare against
+the baselines. `scripts/check_r19.sh`: 9 PNGs match `R19.sha256`;
+`e2e/__screenshots__/**` untouched.
+
+## Full suites
+
+(filled in below after the runs)

@@ -215,11 +215,12 @@ from `main`.
 ### Database
 
 - **Staging** (`qcompass-staging`, LEDGER Decision 20): on a staging target
-  the deploy workflow's `staging-db` job calls `staging-db.yml`, which applies
-  the migrations with the P3-01 runner (`python -m ucgle_f1.db.staging
-  migrate`) and seeds the admin (`seed-admin`) before `gcp` deploys the API.
-  If it fails, nothing deploys. With its secrets missing it reports
-  `BLOCKED-ON-JAMES:<NAME>` and changes nothing.
+  the deploy workflow's `staging-db` job calls `staging-db.yml`, which
+  applies the migrations with the P3-01 runner
+  (`python -m ucgle_f1.db.staging migrate`) and seeds the admin
+  (`seed-admin`) before `gcp` deploys the API. If it fails, nothing deploys.
+  With its secrets missing it reports `BLOCKED-ON-JAMES:<NAME>` and changes
+  nothing.
 - **Production**: the deploy workflow never migrates the production database
   (R13). Its migrations are applied by `supabase db push` (or
   `python -m ucgle_f1.db.migrate up`, which the images contain) once the GA

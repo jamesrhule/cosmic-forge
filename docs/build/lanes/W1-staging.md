@@ -72,6 +72,8 @@ and PROGRESS are untouched.
 
 ## For the coordinator: wiring it into deploy.yml's staging path
 
+*Done in round 5 (lane R5-OPS, `docs/build/lanes/W1-r5-ops.md`):* `deploy.yml` has this `staging-db` job, `gcp` needs it (with `!cancelled()` and explicit result checks on `gcp`, `web-build` and `web`), and the two tests below were corrected there.
+
 The one line is `uses: ./.github/workflows/staging-db.yml`, as a job in `deploy.yml`, guarded to the staging target (staging-db.yml always uses the `staging` environment, so it must never run on a production deploy). The secrets are passed by name, not with `inherit`:
 
 ```yaml
