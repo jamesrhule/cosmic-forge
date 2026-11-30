@@ -10,7 +10,9 @@ Base `c4ddffc`. Commits, in order:
 - `5a99c44`: item 7 (DB3 residuals: migrations `20261130100000` and
   `20261130101000`, string redaction, JWKS, comment) and Decision-by-build 6's
   forged-row gate;
-- then a `deployment.md` Prettier fix, these notes and the suite results.
+- `7e22d5e`: the two r3b deploy-test corrections the full run found, the
+  `deployment.md` Prettier fix, the first version of these notes;
+- then the suite results (this file).
 
 Lane notes: `docs/build/lanes/W1-r5-ops.md`.
 
@@ -34,7 +36,7 @@ new test meets the old code.
 | 3 | `SUPABASE_URL=https://ndvzxqvetwkapbdansyp.supabase.co:54x3`: `httpx.InvalidURL: Invalid port: '54x3'` traceback; different projects: the Auth user is created before the foreign key refuses | 6 malformed URLs, 3 keys that are no header value, `httpx.InvalidURL` from elsewhere; different refs (pooler, direct) refused before any request or connection; refs parsing; the stray user deleted; a failed delete named; a pre-existing user never deleted; an unmigrated database stops the seed before Auth; the existing detached test gains two assertions | all 18 fail: tracebacks (`ValueError: invalid literal for int() with base 10: '54x3'`, `httpx.InvalidURL`), "unexpected request GET /auth/v1/admin/users" (requests sent for bad URLs, keys and different refs), the stray user left (`{'<uuid>': …} == {}`); a few also reference names this branch adds | all pass |
 | 4 | `deploy.yml` had no staging database job | `test_staging_db_job_calls_the_staging_workflow_with_three_named_secrets`, `test_nothing_deploys_after_a_failed_staging_database[failure,cancelled]`, `test_production_deploys_although_staging_db_is_skipped`, `test_a_cancelled_run_deploys_nothing_further`; the two corrected tests (lane notes) | `c4ddffc`'s versions of the two named tests against the new `deploy.yml`: the pin test fails on `uses: ./.github/workflows/staging-db.yml`; the branch-guard test fails for `staging-db` on every production case, and its evaluator can't parse `!cancelled()` (`IndexError`) | `test_deploy_config.py`, `test_security_gate1_deploy.py`, `test_ci_actions_pinned.py`, `test_security_gate1_release.py`, `test_staging_db_workflow.py`: 64 passed |
 | 5 | `LEGACY_KEY` literal at `test_staging_db.py:32` | (same tests) | n/a | built at runtime, same string; `gitleaks git . --log-opts=c4ddffc..HEAD --redact --no-banner --exit-code 1`: no leaks |
-| 6a | `wrangler dev` on `c4ddffc`'s default build: `GET /nope` → `404` with no CSP, X-Frame-Options, HSTS or nosniff; also `/admin/verdict` 404, a disabled domain 404, `/visualizer/<unknown>` 307, `/api/public/status` 503, `/_serverFn/abc` 500 | `scripts/ssr_smoke.sh` checks the headers on `/`, a 404 probe, `/admin/verdict`, a disabled domain and a redirect; `csp.test.ts`: 3 `withSecurityHeaders` tests | `ssr_smoke.sh` on `c4ddffc`'s build: rc 1, "headers /r5-security-headers-probe: missing CSP frame-ancestors 'none',X-Frame-Options DENY,HSTS,nosniff" (and the three others); csp tests fail (functions absent) | `ssr_smoke.sh` rc 0 (`headers 404 /r5-security-headers-probe`, …, `headers 307 /visualizer/r5-security-headers-probe`); 404, 503 and 500 all carry the headers; the 404 page's header nonce equals the nonce on its 22 scripts |
+| 6a | `wrangler dev` on `c4ddffc`'s default build: `GET /nope` → `404` with no CSP, X-Frame-Options, HSTS or nosniff; also `/admin/verdict` 404, a disabled domain 404, `/visualizer/<unknown>` 307, `/api/public/status` 503, `/_serverFn/abc` 500 | `scripts/ssr_smoke.sh` checks the headers on `/`, a 404 probe, `/admin/verdict`, a disabled domain and a redirect; `csp.test.ts`: 3 `withSecurityHeaders` tests | `ssr_smoke.sh` on `c4ddffc`'s build: rc 1, "headers /r5-security-headers-probe: missing CSP frame-ancestors 'none',X-Frame-Options DENY,HSTS,nosniff" (and the three others); csp tests fail (functions absent) | `ssr_smoke.sh` rc 0 (`headers 404 /r5-security-headers-probe`, …, `headers 307 /visualizer/r5-security-headers-probe`); 404, 503 and 500 all carry the headers; the 404 page's header nonce equals all 22 `nonce` attributes in its HTML |
 | 6b | `bun run build:dev` on `c4ddffc`: production headers already (Vite keeps NODE_ENV=production for `--mode development`). `NODE_ENV=development bun run build:dev` on `c4ddffc`: `content-security-policy: … object-src 'none'; script-src 'self' 'unsafe-inline' 'unsafe-eval' …`, no frame-ancestors, no X-Frame-Options | `csp.test.ts`: `productionHeaders`, and `src/start.ts` derives the mode from `TSS_DEV_SERVER` and never reads NODE_ENV | the two tests fail | `NODE_ENV=development bun run build:dev` on this branch: `frame-ancestors 'none'`, `X-Frame-Options: DENY`, nonce script-src; Chromium loads `/`, `/nope`, `/pricing` with no CSP error |
 | 7a | (the verifier's probe) | `test_security_gate1_round5_ops.py::test_r5_a_planted_run_with_a_client_job_is_never_an_api_run`, `::test_r5_origin_fix_down_restores_20261102120000s_outcome` | the planted run ends `origin='api'` ("the planted run is an API run"); the down test fails (no such migration) | planted run 'client', 404 from the API, listed as `client_run_without_author`, recorded for the down; the API's own run stays 'api'; down restores 'api' |
 | 7b | (the verifier's probe) | `::test_r5_redact_secrets_covers_token_shaped_text_and_unparsed_arguments`, `::test_r5_tool_call_log_keeps_no_secret_from_errors_or_unparsed_arguments` (real `/v1/chat`, a live approval token, read back as a viewer), `::test_r5_validation_problems_never_repeat_the_input` | the token is in the stored response (`input_value`) and in `_raw`; the helper is absent | no token in either row; `{"_raw": "[redacted]"}`; `INVALID_INPUT: conversationId: Field required` |
@@ -66,6 +68,21 @@ difference recorded by earlier lanes; CI's three browsers compare against
 the baselines. `scripts/check_r19.sh`: 9 PNGs match `R19.sha256`;
 `e2e/__screenshots__/**` untouched.
 
-## Full suites
+## Full suites (this branch's code as pushed; the last commit adds only these notes)
 
-(filled in below after the runs)
+| Check | Command (as CI runs it, local ports where CI's could collide) | Result |
+| ----- | -------------------------------------------------------------- | ------ |
+| backend fast | `cd backend && pytest -q -m "not slow"` (local Postgres 16) | 1171 passed, 3 deselected, 1 xfailed (the pre-existing V2 η_B xfail), 427 s. The first full run found the two r3b deploy tests (6 cases) that `W1-staging.md` did not name; they are corrected (lane notes, corrected tests 3–4) and the rerun is green |
+| backend slow | `cd backend && pytest -q -m slow` | 3 passed |
+| packages | `pytest packages -q --import-mode=importlib` | 404 passed, 7 skipped |
+| frontend lint | `bun run lint` | 0 errors (15 warnings, unchanged) |
+| prettier | `bunx prettier --check .` | clean. `a0049f2`'s `deployment.md` had a code span broken across a line, which Prettier rejects; `7e22d5e` fixes it |
+| types | `bunx tsc --noEmit` | clean |
+| vitest | `bun run test` | 34 files, 310 tests passed |
+| build | `bun run build` | built |
+| SSR on workerd | `bun run build && SSR_SMOKE_PORT=8796 scripts/ssr_smoke.sh`; all-domains build (the 8 `VITE_QCOMPASS_*` flags) `&& SSR_SMOKE_PORT=8797 scripts/ssr_smoke.sh all-domains` | both rc 0; every route 200; headers on `/`, the 404 probe, `/admin/verdict`, the disabled domain and the 307 (default), and on `/` and the 404 probe (all-domains) |
+| Playwright | `bunx playwright test --project chromium --update-snapshots none` (`E2E_PORT_DEFAULT=4820`, `E2E_PORT_DOMAINS=4821`) | 58 passed, 4 failed: the 3 `cosmology-byte-identity` screenshots (the sandbox-Chromium difference above; identical before/after) and `visualizer-domain.spec.ts` "cosmology keeps its existing visualizer view", a pre-existing flake: against `c4ddffc`'s build it failed 2 of 5 runs, against this branch's 0 of 5 when rerun alone (it renders "No visualizer timeline is available" when the first fixture read is slow; CI retries twice) |
+| R19 lock | `scripts/check_r19.sh` | 9 PNGs match `R19.sha256` |
+| SDK types | `scripts/gen_sdk_types.sh --check` | "SDK types match the API's OpenAPI document." |
+| lock | `uv lock --check` | resolved 423 packages, current |
+| secrets | `gitleaks git . --log-opts=c4ddffc..HEAD --redact --no-banner --exit-code 1` | no leaks. The full-history scan reports one historical finding at this shallow clone's boundary commit `e6afe48` (`packages/qcompass-bench/tests/test_report.py:12`, the dummy key `.gitleaksignore` lists under its full-history commit `8ef2449`); it is present at `c4ddffc` too |

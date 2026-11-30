@@ -82,7 +82,7 @@ fails there for the finding's reason (evidence file).
   middleware now also sets them on the response itself
   (`csp.withSecurityHeaders`; a copy when the headers are immutable), so a
   404, a redirect, a 503 server route and an error page carry them; the 404
-  page keeps the same nonce in its header and its 22 scripts. An error thrown
+  page carries the same nonce in its header as in its 22 `nonce` attributes. An error thrown
   below the middleware is answered with a plain 500 that carries them
   (logged with `console.error`, as h3 did).
 - **[6] Dev headers only on the dev server.** `productionHeaders(
