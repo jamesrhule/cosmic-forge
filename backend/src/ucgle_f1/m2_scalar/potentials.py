@@ -217,6 +217,32 @@ def _floor(b: _Bound) -> float:
     return max(_lo(b.lo), -(b.digits + 1.0))
 
 
+# Relative rounding of one Float operation (as ``_FLOAT_SLACK``: every sympy
+# Float has at least 53 bits, and 2**-50 leaves room for mpmath's pow).
+_FLOAT_ROUNDING = 2.0**-50
+
+
+def _float_gap(exact: float, scale: float, prec: int, irr: bool) -> float:
+    """A floor on log10|v - w| once Float rounding is counted (W1 R5-CAPS, C1).
+
+    ``exact``: a floor on log10 of the exact gap |v - w| (``1 + T`` is ``T``
+    away from 1, ``sqrt(x)`` is ``|x - 1|/(sqrt(x) + 1)`` away from it), for
+    operands of size up to 10**``scale``. Sympy rounds the operation (and any
+    exact operand it converts to a Float) to at least 53 bits, so the gap
+    shrinks by up to 2**-50*(1 + 10**scale): ``1.0 + 3.3e-16`` is 1 + 2**-52,
+    2/3 of 3.3e-16 away from 1. Where the result is one Float of at most
+    ``prec`` bits (no exact irrational beside it), a non-zero gap from 1 is at
+    least its spacing there, 2**-prec. -inf if neither bound is positive.
+    """
+    candidates = [-prec * _LOG10_2] if prec and not irr else []
+    if math.isfinite(exact) and exact > -300.0:
+        loss = _FLOAT_ROUNDING * (1.0 + 10.0 ** min(scale, 300.0))
+        gap = 10.0**exact - loss
+        if gap > 0.0:
+            candidates.append(math.log10(gap))
+    return max(candidates) - _FLOAT_SLACK if candidates else -math.inf
+
+
 def _int_digits(value: int) -> int:
     return len(str(abs(value)))
 
@@ -432,9 +458,11 @@ def _sum(
     signs = signs if signs is not None else [0] * n
     lo = max(lo, _sum_floor(terms, signs), extra_lo)
     # One Float that cannot vanish, and no other Float to cancel it, makes
-    # every non-zero value a Float (or a Float beside an exact irrational).
+    # every non-zero value a Float (or a Float beside an exact irrational);
+    # so does a sum of Floats and zeros only (``1.0 + 7.7e-16``).
     floats = [t for t in terms if t.prec]
-    ex = not (len(floats) == 1 and not floats[0].ex and not floats[0].zero)
+    ex = not ((len(floats) == 1 and not floats[0].ex and not floats[0].zero)
+              or (floats and not any(t.ex or t.irr for t in terms)))
     nonneg = all(s == 1 for s in signs) or (not subtracts and all(t.nonneg for t in terms))
     return _Bound(
         digits, hi, lo, any(t.has_log for t in terms), prec, bool(cplx),
@@ -488,6 +516,11 @@ def _power(a: _Bound, b: _Bound, exponent: ast.AST) -> _Bound:
     slack = _FLOAT_SLACK if prec else 0.0
     n = _int_literal(exponent)
     real_base = not a.cplx
+    d1 = a.d1 if n is not None and n >= 1 and real_base and a.nonneg else -math.inf
+    if n is not None and n >= 2 and prec:
+        # A Float power is rounded (``x**1`` is x itself): the gap shrinks by
+        # 2**-50*x**n, down to the spacing near 1 (W1 R5-CAPS, C1).
+        d1 = _float_gap(d1, n * max(_hi(a.hi), 0.0), prec, a.irr or b.irr)
     return _Bound(
         a.digits * e_max + b.digits, _hi(hi + slack), _lo(lo - slack), a.has_log or b.has_log, prec,
         cplx=a.cplx or b.cplx or (not a.nonneg and n is None),
@@ -498,7 +531,7 @@ def _power(a: _Bound, b: _Bound, exponent: ast.AST) -> _Bound:
         pi=a.pi or b.pi,
         # b**n - 1 = (b - 1)(b**(n-1) + ... + 1), and the second factor is at
         # least 1 for a real b ≥ 0 (W1 R5-CAPS: 1 - exp(-phi)**2).
-        d1=a.d1 if n is not None and n >= 1 and real_base and a.nonneg else -math.inf,
+        d1=d1,
     )
 
 
@@ -667,12 +700,19 @@ class _Checker:
                 call = call.operand
             atom = isinstance(call, ast.Call) or (isinstance(call, ast.BinOp)
                                                   and isinstance(call.op, ast.Pow))
+            # With a Float on either side, sympy rounds 1 ± T: the exact gaps
+            # below shrink by the rounding, down to the spacing of Floats near
+            # 1 (W1 R5-CAPS, C1: ``1.0 + 3.3e-16`` is 1 + 2.2e-16).
+            prec = max(t.prec, terms[unit].prec)
             if one * signed[other] < 0 and atom and not t.cplx:
                 # 1 - T or -1 + T, T a function value or a power (no parts to
                 # flatten into this sum): |sum| = |T - 1|; the subsets {1}, {T}.
-                extra_lo = min(0.0, _floor(t), t.d1 - _FLOAT_SLACK)
+                gap = (_float_gap(t.d1, max(_hi(t.hi), 0.0), prec, t.irr) if prec
+                       else t.d1 - _FLOAT_SLACK)
+                extra_lo = min(0.0, _floor(t), gap)
             if one > 0:
-                d1 = _floor(t)  # 1 + T - 1 is T
+                # 1 + T - 1 is T.
+                d1 = _float_gap(_floor(t), max(_hi(t.hi), 0.0), prec, t.irr) if prec else _floor(t)
             return extra_lo, d1
         return -math.inf, -math.inf
 
@@ -892,7 +932,11 @@ class _Checker:
             # 1/(sqrt(1 + phi**2) - 1)).
             sqrt_d1 = -math.inf
             if real_arg and c.nonneg and math.isfinite(c.d1) and _hi(c.hi) < 600:
-                sqrt_d1 = c.d1 - math.log10(1.0 + 10.0 ** (c.hi / 2)) - slack - _FLOAT_SLACK
+                exact = c.d1 - math.log10(1.0 + 10.0 ** (c.hi / 2))
+                # A Float root is rounded: the gap shrinks by 2**-50*sqrt(x), down
+                # to the spacing near 1 (W1 R5-CAPS, C1: sqrt(1.0 + 7.7e-16)).
+                sqrt_d1 = (_float_gap(exact, max(c.hi / 2, 0.0), c.prec, c.irr) if c.prec
+                           else exact - _FLOAT_SLACK)
             return _Bound(2 * c.digits + 1, _hi(c.hi / 2 + slack), _lo(fc / 2 - slack), c.has_log,
                           c.prec, cplx=c.cplx or not c.nonneg, nonneg=real_arg and c.nonneg,
                           im=im, d1=sqrt_d1, **kinds)

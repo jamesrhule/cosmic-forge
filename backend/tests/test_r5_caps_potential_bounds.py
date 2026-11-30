@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import ast
 import math
+import random
 import subprocess
 import sys
 import time
@@ -105,6 +106,25 @@ _SIN_PI_EXACT_TINY = [
 ]
 
 
+# C1 (R5-CAPS follow-up, the R5-CAPS verifier's regression 1): with the
+# distance from 1 of ``1.0 + T`` taken as T, 7408cfc accepts these. The
+# first builds 6.7e+480509, the second 1.97e+430, and the third hangs in
+# sympy (check_potential's 10 s child stops it); c4ddffc refused all three.
+_FLOAT_DISTANCE_FROM_ONE = [
+    "exp(exp(exp(-5.846623e-16/(1 - (1.0 + 3.3e-16)**1))))",
+    "exp(-2.2e-13/(1 - (1.0 + 3.3e-16)**1))",
+    "phi + sin(exp(exp(7.600520e-155/(1 - (1.0 + 3.3e-16)**1)**10)))",
+    "exp(-2.2e-13/(1 - sqrt(1.0 + 7.7e-16)))",
+]
+
+
+@pytest.mark.parametrize("source", _FLOAT_DISTANCE_FROM_ONE)
+def test_c1_a_float_next_to_1_keeps_only_its_rounded_distance(source: str) -> None:
+    out, seconds = _verdict_in_a_child(source)
+    assert out.startswith("rejected: custom potential:"), f"{source!r}: {out}"
+    assert seconds < 15.0, (source, seconds)
+
+
 @pytest.mark.parametrize("source", _COS_FLOAT_REMAINDER)
 def test_r5_1_cos_of_a_pi_multiple_plus_a_float_is_refused_quickly(source: str) -> None:
     out, seconds = _verdict_in_a_child(source)
@@ -174,6 +194,26 @@ _CONSTANTS = [
     "1/log(Rational(-7, 2))**3",
     "sinh(log(-1)**2)",
     "cos(log(-1))",
+    # C1 (R5-CAPS follow-up): a distance from 1 derived in exact arithmetic
+    # does not survive Float rounding. 1.0 + 3.3e-16 is 1 + 2**-52, 2/3 of
+    # 3.3e-16 away from 1. 7408cfc: floor 10**-15.49 and 10**-15.53, value
+    # 10**-15.65 (the verifier's two, then fuzz finds of the same family).
+    "1 - (1.0 + 3.3e-16)**1",
+    "1 - sqrt(1.0 + 7.7e-16)",
+    "(1 - ((1 + 7.55e-16))**1)",
+    "(sqrt((1 + 7.75e-16)) - 1)",
+    "1/(1 - ((1.0 + 2.8e-16))**1)",
+    "(1 - ((1.0 + 3.18e-16))**1)**-3",
+    "cosh(1e-14/(1 - ((2.4e-16 + 1.0))**1))",
+    "exp(-3.45e-16/(1 - ((3.14e-16 + 1.0))**1))",
+    "(sqrt(sqrt(1 + 1.34e-15)) - 1)",
+    "sqrt((1 - ((2.42e-16 + 1.0))**1)**2)",
+    "(sqrt((6.82e-16 + 1.0)) - 1)**2",
+    "1/(1 - ((1.0 + 1.181451925023752e-16))**1)**10",
+    "(1.0 + 3.3e-16)**2 - 1",
+    "1 - (1.0 + Rational(3, 10**16))",
+    "sinh(1/(1 - (1.0 + 3.3e-16)**1))",
+    "tanh(1 - sqrt(1.0 + 7.7e-16))",
 ]
 
 
@@ -204,6 +244,74 @@ def test_r5_bounds_hold_for_the_value_sympy_builds(source: str) -> None:
     size = float(sp.log(magnitude, 10))
     assert floor <= size + 1e-9, f"{source!r}: floor 10**{floor:.4g} above the value 10**{size:.6g}"
     assert size <= hi + 1e-9, f"{source!r}: value 10**{size:.6g} above the bound 10**{hi:.4g}"
+
+
+# C1: a deterministic fuzz of constants built from 53-bit Floats near the
+# ulp of 1 (``1 ± T``, ``sqrt``, ``x**n``, ``exp``/``cosh``/``cos`` of a
+# tiny T), their distance from 1 (``1 - X``, ``X - 1``, ``log(X)``) and
+# descendants (``1/Y``, ``sinh``, ``tanh``, ``exp(c/Y)``...). The R5-CAPS
+# verifier found 27 unsound bounds in 20,000 such constants on 7408cfc; this
+# seed finds 9 there. The lane ran 60,000 more (evidence).
+_U = 2.0**-52
+
+
+def _near_ulp_constants(seed: int, count: int) -> list[str]:
+    rnd = random.Random(seed)
+
+    def tiny() -> str:
+        scale = rnd.choice([rnd.uniform(0.2, 8.0), rnd.uniform(0.45, 0.55), rnd.uniform(1.4, 1.6),
+                            rnd.uniform(0.9, 1.1)])
+        return f"{_U * scale:.{rnd.choice([2, 3, 4, 17])}g}"
+
+    def one() -> str:
+        return rnd.choice(["1", "1.0", "Rational(1, 1)"])
+
+    def near1(depth: int) -> str:
+        t = tiny()
+        if depth <= 0 or rnd.random() < 0.3:
+            return rnd.choice([f"({one()} + {t})", f"({t} + {one()})", f"({one()} - {t})",
+                               f"(-{t} + {one()})"])
+        x = near1(depth - 1)
+        return rnd.choice([f"({x})**{rnd.choice(['1', '2', '3'])}", f"sqrt({x})", f"exp({t})",
+                           f"cosh({t})", f"cos({t})", f"({one()} + ({x} - 1))", f"exp(log({x}))",
+                           f"{x}*{x}", f"({x})/({x})", f"({one()} + {t}*phi/phi)",
+                           f"({one()} + Rational({rnd.randint(1, 9)}, 10**16))",
+                           f"({one()} + {t})**{rnd.randint(1, 4)}"])
+
+    def small(depth: int) -> str:
+        x = near1(depth)
+        return rnd.choice([f"({one()} - {x})", f"({x} - {one()})", f"(-{one()} + {x})", f"log({x})",
+                           f"(sqrt({x}) - 1)", f"(1 - sqrt({x}))", f"({x}**2 - 1)",
+                           f"(1 - ({x})**1)"])
+
+    def descendant(depth: int) -> str:
+        y = small(depth)
+        return rnd.choice([y, f"1/{y}", f"sinh({y})", f"tanh({y})", f"{y}**2", f"1/{y}**2",
+                           f"sin({y})", f"log({y}**2)", f"sinh(1/{y})", f"tanh(1/{y})",
+                           f"exp(1e-17/{y})", f"{y}**-3", f"1/tanh({y})", f"1/sinh({y})",
+                           f"exp({tiny()}/{y})", f"exp(-{tiny()}/{y})", f"1/{y}**10",
+                           f"cosh(1e-14/{y})", f"exp(1e-14/{y}**2)"])
+
+    return [descendant(rnd.randint(0, 2)) for _ in range(count)]
+
+
+def test_c1_bounds_hold_for_constants_built_from_floats_next_to_1() -> None:
+    unsound = []
+    for source in _near_ulp_constants(seed=20261130, count=1500):
+        bounds = _bounds(source)
+        if bounds is None:
+            continue
+        floor, hi = bounds
+        value = _custom_expr(source)
+        if value.free_symbols or value.has(sp.zoo, sp.nan, sp.oo, -sp.oo):
+            continue
+        magnitude = abs(sp.N(value, 60, maxn=3000))
+        if magnitude == 0:
+            continue
+        size = float(sp.log(magnitude, 10))
+        if not (floor <= size + 1e-9 and size <= hi + 1e-9):
+            unsound.append(f"{source}: floor {floor:.6g}, hi {hi:.6g}, value 10**{size:.6g}")
+    assert not unsound, "\n".join(unsound)
 
 
 # ── R5-2: honest potentials with a sound bound are accepted ──────────
