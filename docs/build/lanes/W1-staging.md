@@ -38,8 +38,10 @@ and PROGRESS are untouched.
   - The insert runs inside a transaction that does `set local role service_role` when the connection's role may assume it (`pg_has_role(current_user, 'service_role', 'MEMBER')`). Otherwise it runs as the connection's own role, the owner that just applied the migrations. The output names the role used.
   - Against the harness, the role used is `service_role`.
   - The user is created in Supabase Auth, but the role row lives in the database that `DATABASE_URL` names. If the two secrets name different projects, the `user_roles → auth.users` foreign key fails. The seed reports "SUPABASE_URL and DATABASE_URL name different projects", exits 1 and writes no role row.
+  - *Corrected in round 5 (lane R5-OPS):* that check ran only after the user had been created in the other project. The project refs are now compared before any request, and a user created before the foreign key shows the mismatch (hosts without a ref) is deleted again.
 - **The email is committed, not a workflow input.** `seed_admin.ADMIN_EMAIL = "jamesrhule@projecthumancity.com"` (Decision 20).
-  - With an input, anyone allowed to dispatch the workflow could pick who becomes admin. With a committed value, that changes only through a reviewed commit.
+  - With an input, anyone allowed to dispatch the workflow could pick who becomes admin. With a committed value, no dispatch can name another admin.
+  - *Corrected in round 5 (lane R5-OPS):* this lane said the value "changes only through a reviewed commit". That doesn't hold yet. The `staging` environment has no deployment-branch rule, and `staging-db.yml` (and `deploy.yml` with `environment=staging`) can be dispatched on any branch, so a branch that edits `ADMIN_EMAIL` or `staging.py` runs with the staging secrets without review. It holds once James limits the environment's deployment branches to `main`: `BLOCKED-ON-JAMES:staging-environment-protection` (`docs/build/lanes/W1-r5-ops.md`).
   - `--email` exists for local use. The workflow doesn't pass it.
 - **R9 behaviour.**
   - `migrate` needs `DATABASE_URL`. `seed-admin` needs `DATABASE_URL`, `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`.
@@ -52,6 +54,7 @@ and PROGRESS are untouched.
   - the `DATABASE_URL` password as written (percent-encoded) and decoded, via `urlsplit` and `psycopg.conninfo`.
 
   Actions masks only exact secret values, so a decoded password would otherwise show. Error output carries the exception type and message (driver SQLSTATE or host, Auth HTTP status and `error_code`), never a key.
+  - *Corrected in round 5 (lane R5-OPS):* `urlsplit` and libpq read an unencoded `@` in the password differently, and libpq's error then printed part of the password. Now a `DATABASE_URL` the two parsers read differently is refused before any connection, libpq's reading of the password is masked too, and every failure message is redacted (each secret and each piece of one, 4+ characters) before it is printed. See `docs/build/lanes/W1-r5-ops.md`.
 - **The workflow.** It runs on `workflow_call` (the three secrets declared as required, no inputs) and `workflow_dispatch`.
   - `permissions: contents: read` at workflow and job level. The job has `environment: staging` and job-level `concurrency: staging-db` (`cancel-in-progress: false`), so two runs never migrate together.
   - Actions are pinned by SHA, resolved with `git ls-remote` on 2026-11-02:

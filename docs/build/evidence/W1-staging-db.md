@@ -88,12 +88,19 @@ BLOCKED-ON-JAMES:SUPABASE_URL
 BLOCKED-ON-JAMES:SUPABASE_SERVICE_ROLE_KEY
 ```
 
-### Failure modes (exit 1, red job, nothing printed that is secret)
+### Failure modes (exit 1, red job)
 
-- **`admin seed failed: … SUPABASE_URL and DATABASE_URL name different projects`.** The user exists in the Auth project, but not in the database's `auth.users`. No role row is written.
-- **`admin seed failed: Supabase Auth user lookup failed: HTTP 401 …`.** Wrong or revoked service-role key.
-- **`admin seed failed: SUPABASE_URL must be the project's https:// URL …`.** Not `https://<host>`; no request is sent.
-- **`migrations failed: <psycopg error>`.** Connection or SQL failure. Each migration is its own transaction, so versions applied before the failure stay applied and recorded, and a rerun resumes at the failed one.
+Round 5 (lane R5-OPS, `docs/build/lanes/W1-r5-ops.md`) corrected this list. Until then a `DATABASE_URL` whose password held an unencoded `@` printed part of that password (Gate 1 round 2 STAGING verifier), and the different-projects case left a user behind. Now every failure message has each secret value, and every piece of one 4 or more characters long, replaced by `***` before it is printed, and no failure prints a traceback.
+
+- **`… failed: DATABASE_URL is read differently by libpq and by a URI parser …`.** The password (or user name) holds an unencoded `@ / ? # &` or `%`, so libpq would split it differently from the masking parse. Nothing connects. Use the URI exactly as Supabase shows it (Connect → Session pooler), or percent-encode those characters.
+- **`… failed: DATABASE_URL is not a connection string libpq can parse …`.** Same fix. Nothing connects.
+- **`admin seed failed: SUPABASE_URL and DATABASE_URL name different projects (their project refs differ); nothing was created`.** The ref in `https://<ref>.supabase.co` is not the one in the pooler user `postgres.<ref>` (or the host `db.<ref>.supabase.co`). This is checked before any request.
+- **`admin seed failed: user <uuid> is not in auth.users of DATABASE_URL: SUPABASE_URL and DATABASE_URL name different projects; the Auth user this run created there was deleted again`.** The same mistake with hosts that name no ref (a custom domain). The user is created in the Auth project and then deleted again, so no stray user stays there. If the delete fails, the message names the user id to delete by hand. No role row is written.
+- **`admin seed failed: DATABASE_URL has no public.user_roles or auth.users: run \`migrate\` first`.** Checked before any Auth request.
+- **`admin seed failed: Supabase Auth user lookup failed: HTTP 401 …`.** Wrong or revoked service-role key. Only a Supabase error-code token from the response body is repeated.
+- **`admin seed failed: SUPABASE_URL must be the project's https:// URL …`.** Not `https://<host>`, or a malformed port, credentials, a path, query or fragment. No request is sent.
+- **`admin seed failed: SUPABASE_SERVICE_ROLE_KEY must be printable ASCII with no spaces`.** A pasted key with a stray character. No request is sent.
+- **`migrations failed: <type>: <message, redacted>`.** Connection or SQL failure. Each migration is its own transaction, so versions applied before the failure stay applied and recorded, and a rerun resumes at the failed one.
 
 ## Commands run in this lane
 

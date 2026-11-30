@@ -9,14 +9,16 @@ are the real ones. No network (``httpx.MockTransport``).
 
 from __future__ import annotations
 
+import base64
 import io
 import json
 import os
+import re
 import uuid
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlsplit, urlunsplit
+from urllib.parse import quote, urlsplit, urlunsplit
 
 import httpx
 import psycopg
@@ -27,9 +29,22 @@ from ucgle_f1.db import seed_admin as seed_mod
 from ucgle_f1.db import staging
 from ucgle_f1.db.migrate import migrations_dir
 
+
+def _b64url_json(obj: dict[str, str]) -> str:
+    raw = json.dumps(obj, separators=(",", ":")).encode()
+    return base64.urlsafe_b64encode(raw).rstrip(b"=").decode()
+
+
+# Fake keys are built at runtime, so no token-shaped literal is committed (R9,
+# gitleaks). SECRET_KEY has the shape of the sb_secret_ key Decision 20
+# provides. LEGACY_KEY is a legacy HS256 service-role JWT: header
+# {"alg":"HS256"}, payload {"role":"service_role"}, a dummy signature, no
+# project ref; it is the same string the lane once committed (.gitleaksignore).
 SUPABASE_URL = "https://stub-project.supabase.test"
-SECRET_KEY = "sb_secret_TEST-ONLY-not-a-real-key-0123456789"
-LEGACY_KEY = "eyJhbGciOiJIUzI1NiJ9.eyJyb2xlIjoic2VydmljZV9yb2xlIn0.TEST-ONLY-signature"
+SECRET_KEY = "_".join(("sb", "secret", "TEST-ONLY-not-a-real-key-0123456789"))
+LEGACY_KEY = ".".join(
+    (_b64url_json({"alg": "HS256"}), _b64url_json({"role": "service_role"}), "TEST-ONLY-signature")
+)
 DECISION_20_EMAIL = "jamesrhule@projecthumancity.com"
 
 
@@ -66,7 +81,11 @@ class FakeAuthAdmin:
         self.requests: list[httpx.Request] = []
         self.created: list[dict[str, Any]] = []
         self.ignore_filter_once = False  # a listing that misses the user (race / old server)
-        self.detached = False  # users that are not in this database (another project)
+        # Another project: its Auth users live here, not in this database.
+        self.detached = False
+        self.remote_users: dict[str, dict[str, Any]] = {}
+        self.deleted: list[str] = []
+        self.refuse_delete = False
 
     def transport(self) -> httpx.MockTransport:
         return httpx.MockTransport(self.handle)
@@ -77,6 +96,12 @@ class FakeAuthAdmin:
             return httpx.Response(404)
         if request.headers.get("apikey") != self.key:
             return httpx.Response(401, json={"code": 401, "error_code": "no_authorization"})
+        return self._route(request)
+
+    def _route(self, request: httpx.Request) -> httpx.Response:
+        prefix = "/auth/v1/admin/users/"
+        if request.method == "DELETE" and request.url.path.startswith(prefix):
+            return self._delete(request.url.path[len(prefix) :])
         if request.url.path != "/auth/v1/admin/users":
             return httpx.Response(404, json={"code": 404, "error_code": "not_found"})
         if request.method == "GET":
@@ -84,6 +109,20 @@ class FakeAuthAdmin:
         if request.method == "POST":
             return self._create(json.loads(request.content))
         return httpx.Response(405)
+
+    def _delete(self, user_id: str) -> httpx.Response:
+        """``DELETE /admin/users/{id}`` (supabase/auth ``adminUserDelete``)."""
+        if self.refuse_delete:
+            return httpx.Response(500, json={"code": 500, "error_code": "unexpected_failure"})
+        self.deleted.append(user_id)
+        if self.detached:
+            user = self.remote_users.pop(user_id, None)
+        else:
+            rows = _sql(self.db_url, "delete from auth.users where id = %s returning id", user_id)
+            user = {"id": user_id} if rows else None
+        if user is None:
+            return httpx.Response(404, json={"code": 404, "error_code": "user_not_found"})
+        return httpx.Response(200, json=user)
 
     def _list(self, request: httpx.Request) -> httpx.Response:
         page = int(request.url.params.get("page", "1"))
@@ -126,14 +165,13 @@ class FakeAuthAdmin:
                 },
             )
         if self.detached:
-            return httpx.Response(
-                200,
-                json={
-                    "id": str(uuid.uuid4()),
-                    "email": email,
-                    "email_confirmed_at": "2026-11-02T00:00:00Z",
-                },
-            )
+            user = {
+                "id": str(uuid.uuid4()),
+                "email": email,
+                "email_confirmed_at": "2026-11-02T00:00:00Z",
+            }
+            self.remote_users[user["id"]] = user
+            return httpx.Response(200, json=user)
         row = _sql(
             self.db_url,
             "insert into auth.users (email, email_confirmed_at)"
@@ -310,6 +348,9 @@ def test_seed_refuses_when_supabase_url_and_database_url_are_different_projects(
     assert out == ""
     assert "SUPABASE_URL and DATABASE_URL name different projects" in err
     assert _counts(db) == (0, 0)
+    # Round 5: no stray confirmed user is left in the other project.
+    assert len(fake.created) == 1 and fake.remote_users == {}
+    assert err.rstrip().endswith("the Auth user this run created there was deleted again")
 
 
 def test_seed_reports_an_auth_error_without_the_key() -> None:
@@ -491,3 +532,382 @@ def test_empty_database_migrate_then_seed(empty_database: str) -> None:
     assert rc == 0, err
     assert "already present, unchanged" in out and "already held, unchanged" in out
     assert _counts(db) == (1, 1)
+
+
+# ── Round 5: masking consistent with libpq, failure paths leak nothing ──────
+# Gate 1 round 2 STAGING verifier: urlsplit and libpq split an unencoded '@'
+# in the password differently, libpq's "failed to resolve host 'Tail9@…'"
+# then printed part of the password; and no test drove a failure path.
+
+# Built at runtime (no token-shaped literal): a password with a character
+# that needs percent-encoding, and a key with the sb_secret_ shape.
+PASSWORD = "".join(("Leak", "Probe", "-p4ss", "!w0rd", "/x"))
+LEAK_KEY = "_".join(("sb", "secret", "LeakProbe", "9fQ2", "zZ7w", "kM4r"))
+PW_HEAD, PW_TAIL = "Pa", "".join(("Tail", "9", "Secret", "Rest"))
+PIECE = 4  # staging.MIN_FRAGMENT, pinned below
+
+
+def _quoted(password: str) -> str:
+    return quote(password, safe="")
+
+
+def _visible(out: str, err: str) -> str:
+    """What a job log shows: every line except the ::add-mask:: commands."""
+    lines = (out + err).splitlines()
+    return "\n".join(line for line in lines if not line.startswith("::add-mask::"))
+
+
+def _assert_nothing_secret(text: str, *secrets: str) -> None:
+    # The command's own prefix ("admin seed failed: RuntimeError: ") is fixed
+    # text; whatever follows came from the failure and is checked piece by piece.
+    payload = "\n".join(
+        re.sub(r"^(migrations|admin seed) failed: (\w+: )?", "", line) for line in text.splitlines()
+    )
+    for secret in secrets:
+        assert secret not in text, f"{secret!r} leaked"
+        # No piece of it either (PIECE = staging.MIN_FRAGMENT characters).
+        n = PIECE
+        for i in range(len(secret) - n + 1):
+            piece = secret[i : i + n]
+            assert piece not in payload, f"piece {piece!r} of a secret leaked"
+
+
+def test_redact_removes_every_secret_and_every_piece_of_one() -> None:
+    assert staging.MIN_FRAGMENT == PIECE
+    secrets = {"Pa@Tail9Secret", "pw"}
+    text = "failed to resolve host 'Tail9Secret@host' (user pw, Pa@T)"
+    assert staging.redact(text, secrets) == "failed to resolve host '***@host' (user ***, ***)"
+    assert staging.redact("nothing here", set()) == "nothing here"
+    assert staging.redact("abc", {"abcdef"}) == "abc"  # shorter than MIN_FRAGMENT: kept
+    assert staging.redact("xabcdx", {"abcdef"}) == "x***x"
+
+
+def test_libpq_reading_of_an_unencoded_at_is_masked_and_refused(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The verifier's scenario: Python reads 'Pa@Tail9…', libpq 'Pa' and host 'Tail9…@host'."""
+    calls: list[str] = []
+    monkeypatch.setattr(staging, "apply_migrations", lambda url: calls.append(url) or [])
+    url = f"postgresql://postgres.ref:{PW_HEAD}@{PW_TAIL}@127.0.0.1:1/postgres"
+    rc, out, err = _run(["migrate"], {"DATABASE_URL": url, "GITHUB_ACTIONS": "true"})
+    assert rc == 1
+    assert calls == []  # refused before any connection
+    assert err == f"migrations failed: {staging.URL_AMBIGUOUS}\n"
+    masks = {line for line in out.splitlines() if line.startswith("::add-mask::")}
+    # Both readings of the password are masked: urlsplit's and libpq's.
+    assert {f"::add-mask::{PW_HEAD}@{PW_TAIL}", f"::add-mask::{PW_HEAD}"} <= masks
+    _assert_nothing_secret(_visible(out, err), PW_TAIL, url)
+
+
+@pytest.mark.parametrize(
+    ("case", "url", "reason"),
+    [
+        ("unencoded @", "postgresql://postgres.ref:{h}@{t}@127.0.0.1:1/postgres", "ambiguous"),
+        ("unencoded /", "postgresql://postgres.ref:{h}/{t}@127.0.0.1:1/postgres", "ambiguous"),
+        ("unencoded ?", "postgresql://postgres.ref:{h}?{t}@127.0.0.1:1/postgres", "ambiguous"),
+        ("unencoded #", "postgresql://postgres.ref:{h}#{t}@127.0.0.1:1/postgres", "ambiguous"),
+        ("two hosts", "postgresql://u:{h}{t}@127.0.0.1:1,127.0.0.2:1/postgres", "ambiguous"),
+        ("& in a query password", "postgresql://u@127.0.0.1:1/postgres?password={h}&{t}", "libpq"),
+        ("bad percent-encoding", "postgresql://u:{h}%zz{t}@127.0.0.1:1/postgres", "libpq"),
+        ("not a connection string", "{h} {t} = = =", "libpq"),
+    ],
+)
+@pytest.mark.parametrize(
+    "run", [("migrate", False), ("migrate", True), ("seed-admin", False), ("seed-admin", True)]
+)
+def test_tricky_database_urls_are_refused_without_a_fragment(
+    case: str, url: str, reason: str, run: tuple[str, bool], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    command, actions = run
+    def no_connection(*_a: Any, **_k: Any) -> Any:
+        raise AssertionError(f"{case}: connected")
+
+    monkeypatch.setattr(staging, "apply_migrations", no_connection)
+    monkeypatch.setattr(seed_mod.psycopg, "connect", no_connection)
+    url = url.format(h=PW_HEAD, t=PW_TAIL)
+    env = {"DATABASE_URL": url, "SUPABASE_URL": SUPABASE_URL, "SUPABASE_SERVICE_ROLE_KEY": LEAK_KEY}
+    if actions:
+        env["GITHUB_ACTIONS"] = "true"
+    rc, out, err = _run([command], env)  # any HTTP request fails the test
+    what = "migrations" if command == "migrate" else "admin seed"
+    expected = staging.URL_AMBIGUOUS if reason == "ambiguous" else staging.URL_UNPARSEABLE
+    assert (rc, err) == (1, f"{what} failed: {expected}\n"), case
+    _assert_nothing_secret(_visible(out, err), PW_TAIL, LEAK_KEY)
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "postgresql://postgres.ref:p%40ss%2Fw0rd%3F%23%26@pooler.example.test:5432/postgres",
+        "postgresql://u:pa:ss@h/db",  # ':' after the first one belongs to the password in both
+        "postgresql://u:pw@[::1]:5432/db?sslmode=require&application_name=staging",
+        "postgres://u:pw@h/db",
+        "postgresql+psycopg://u:pw@h:5432/db",
+        "host=h port=5432 user=u password=pw dbname=db",  # key=value: libpq is the only parser
+    ],
+)
+def test_unambiguous_database_urls_are_used(url: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    applied: list[str] = []
+    monkeypatch.setattr(staging, "apply_migrations", lambda u: applied.append(u) or [])
+    rc, out, err = _run(["migrate"], {"DATABASE_URL": url})
+    assert (rc, out, err) == (0, "migrations: 0 applied\n", "")
+    assert applied == [url]
+
+
+def _leaky(url: str, *extra: str) -> str:
+    """An error text that quotes everything a driver or a bug could quote."""
+    parts = urlsplit(url)
+    pieces = [url, parts.password or "", PASSWORD, PASSWORD[2:9], parts.netloc, *extra]
+    return "boom: " + " | ".join(p for p in pieces if p)
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        psycopg.OperationalError,
+        psycopg.errors.InsufficientPrivilege,
+        RuntimeError,
+        OSError,
+        KeyError,
+    ],
+)
+@pytest.mark.parametrize("actions", [False, True])
+def test_migrate_failure_prints_no_secret(
+    error: type[Exception], actions: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    url = f"postgresql://postgres.ref:{_quoted(PASSWORD)}@pooler.example.test:5432/postgres"
+
+    def fail(_url: str) -> list[str]:
+        raise error(_leaky(url))
+
+    monkeypatch.setattr(staging, "apply_migrations", fail)
+    env = {"DATABASE_URL": url, **({"GITHUB_ACTIONS": "true"} if actions else {})}
+    rc, out, err = _run(["migrate"], env)
+    assert rc == 1
+    assert err.startswith(f"migrations failed: {error.__name__}: ")
+    assert err.count("\n") == 1  # one line, no traceback
+    _assert_nothing_secret(_visible(out, err), url, PASSWORD, _quoted(PASSWORD))
+
+
+def test_migrate_against_an_unreachable_server_prints_no_secret() -> None:
+    """A real libpq error: the job's step with a password that needs encoding."""
+    url = f"postgresql://postgres.ref:{_quoted(PASSWORD)}@127.0.0.1:1/postgres?connect_timeout=5"
+    rc, out, err = _run(["migrate"], {"DATABASE_URL": url, "GITHUB_ACTIONS": "true"})
+    assert rc == 1
+    assert err.startswith("migrations failed: OperationalError: ")
+    assert "port 1 failed" in err or "port ***" in err
+    _assert_nothing_secret(_visible(out, err), url, PASSWORD, _quoted(PASSWORD))
+
+
+@pytest.mark.parametrize("actions", [False, True])
+@pytest.mark.parametrize("failure", ["auth-transport", "database", "generic", "unreachable"])
+def test_seed_failure_prints_no_secret(
+    failure: str, actions: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    host = "127.0.0.1:1" if failure == "unreachable" else "pooler.example.test:5432"
+    url = f"postgresql://postgres.ref:{_quoted(PASSWORD)}@{host}/postgres?connect_timeout=5"
+    env = {
+        "DATABASE_URL": url,
+        "SUPABASE_URL": SUPABASE_URL,
+        "SUPABASE_SERVICE_ROLE_KEY": LEAK_KEY,
+        **({"GITHUB_ACTIONS": "true"} if actions else {}),
+    }
+    leak = _leaky(url, LEAK_KEY, f"apikey: {LEAK_KEY}", LEAK_KEY[3:15])
+    transport: httpx.BaseTransport = httpx.MockTransport(_no_network)
+    expected_type = "OperationalError"
+    if failure == "auth-transport":
+        monkeypatch.setattr(seed_mod, "check_database", lambda _url: None)
+
+        def unreachable(request: httpx.Request) -> httpx.Response:
+            raise httpx.ConnectError(leak, request=request)
+
+        transport = httpx.MockTransport(unreachable)
+        expected_type = "ConnectError"
+    elif failure == "database":
+
+        def refuse(*_a: Any, **_k: Any) -> Any:
+            raise psycopg.OperationalError(leak)
+
+        monkeypatch.setattr(seed_mod.psycopg, "connect", refuse)
+    elif failure == "generic":
+
+        def crash(**_k: Any) -> Any:
+            raise RuntimeError(leak)
+
+        monkeypatch.setattr(staging, "seed_admin", crash)
+        expected_type = "RuntimeError"
+    out, err = io.StringIO(), io.StringIO()
+    rc = staging.main(["seed-admin"], env=env, out=out, err=err, transport=transport)
+    out_text, err_text = out.getvalue(), err.getvalue()
+    assert rc == 1
+    assert err_text.startswith(f"admin seed failed: {expected_type}: "), err_text
+    assert err_text.count("\n") == 1  # one line, no traceback
+    _assert_nothing_secret(
+        _visible(out_text, err_text), url, PASSWORD, _quoted(PASSWORD), LEAK_KEY, SUPABASE_URL
+    )
+
+
+def test_seed_error_text_from_supabase_is_not_echoed() -> None:
+    """Only an error-code token is repeated from a Supabase Auth error body."""
+    db = _test_db()
+
+    def echo(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(500, json={"error_code": f"bad key {request.headers['apikey']}"})
+
+    out_io, err_io = io.StringIO(), io.StringIO()
+    rc = staging.main(
+        ["seed-admin"],
+        env=_env(db, SUPABASE_SERVICE_ROLE_KEY=LEAK_KEY),
+        out=out_io,
+        err=err_io,
+        transport=httpx.MockTransport(echo),
+    )
+    assert rc == 1
+    assert err_io.getvalue() == "admin seed failed: Supabase Auth user lookup failed: HTTP 500\n"
+    _assert_nothing_secret(out_io.getvalue() + err_io.getvalue(), LEAK_KEY)
+
+
+# ── Round 5: a malformed SUPABASE_URL or key is a clean refusal ────────────
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://ndvzxqvetwkapbdansyp.supabase.co:54x3",  # the verifier's case
+        "https://ndvzxqvetwkapbdansyp.supabase.co:99999",
+        "https://user:pw@ndvzxqvetwkapbdansyp.supabase.co",
+        "https://ndvzxqvetwkapbdansyp.supabase.co/#x",
+        "https://ndvz xqvetwkapbdansyp.supabase.co",
+        "https://ndvzxqvetwkapbdansyp.supabase.coé",
+    ],
+)
+def test_malformed_supabase_url_is_refused_before_any_request(
+    url: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    connects: list[str] = []
+    monkeypatch.setattr(seed_mod.psycopg, "connect", lambda *a, **k: connects.append("db"))
+    rc, out, err = _run(["seed-admin"], _env(_test_db(), SUPABASE_URL=url))
+    assert (rc, out) == (1, "")
+    assert err == f"admin seed failed: {seed_mod.SUPABASE_URL_SHAPE}\n"
+    assert connects == []
+
+
+def test_invalid_url_from_httpx_is_a_clean_refusal(monkeypatch: pytest.MonkeyPatch) -> None:
+    def invalid(*_a: Any, **_k: Any) -> Any:
+        raise httpx.InvalidURL(f"Invalid URL {SUPABASE_URL} {LEAK_KEY}")
+
+    monkeypatch.setattr(seed_mod, "AuthAdmin", invalid)
+    db = _test_db()
+    rc, out, err = _run(["seed-admin"], _env(db, SUPABASE_SERVICE_ROLE_KEY=LEAK_KEY))
+    assert (rc, out) == (1, "")
+    assert err == f"admin seed failed: {staging.SUPABASE_URL_INVALID}\n"
+
+
+@pytest.mark.parametrize("key", ["sb_secret_café-key", "sb_secret_two words", "sb_\x7fsecret"])
+def test_key_that_is_no_header_value_is_refused_before_any_request(key: str) -> None:
+    rc, out, err = _run(["seed-admin"], _env(_test_db(), SUPABASE_SERVICE_ROLE_KEY=key))
+    assert (rc, out) == (1, "")
+    assert err == (
+        "admin seed failed: SUPABASE_SERVICE_ROLE_KEY must be printable ASCII with no spaces\n"
+    )
+
+
+# ── Round 5: the different-projects check runs before the user is created ──
+
+
+REF_A = "a" * 20
+REF_B = "b" * 20
+
+
+@pytest.mark.parametrize(
+    "database_url",
+    [
+        f"postgresql://postgres.{REF_B}:{{pw}}@aws-0-ca-central-1.pooler.supabase.com:5432/postgres",
+        f"postgresql://postgres:{{pw}}@db.{REF_B}.supabase.co:5432/postgres",
+    ],
+)
+def test_different_project_refs_are_refused_before_any_request(
+    database_url: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    connects: list[str] = []
+    monkeypatch.setattr(seed_mod.psycopg, "connect", lambda *a, **k: connects.append("db"))
+    env = {
+        "DATABASE_URL": database_url.format(pw=_quoted(PASSWORD)),
+        "SUPABASE_URL": f"https://{REF_A}.supabase.co",
+        "SUPABASE_SERVICE_ROLE_KEY": LEAK_KEY,
+    }
+    rc, out, err = _run(["seed-admin"], env)  # any HTTP request fails the test
+    assert (rc, out) == (1, "")
+    assert err == (
+        "admin seed failed: SUPABASE_URL and DATABASE_URL name different projects "
+        "(their project refs differ); nothing was created\n"
+    )
+    assert connects == []
+
+
+def test_project_refs_are_read_from_supabase_urls_only() -> None:
+    pooler = f"postgresql://postgres.{REF_A}:pw@aws-0-ca-central-1.pooler.supabase.com:6543/postgres"
+    assert seed_mod.api_project_ref(f"https://{REF_A}.supabase.co") == REF_A
+    assert seed_mod.database_project_ref(pooler) == REF_A
+    direct = f"postgresql://postgres:pw@db.{REF_A}.supabase.co/postgres"
+    assert seed_mod.database_project_ref(direct) == REF_A
+    assert seed_mod.api_project_ref(SUPABASE_URL) is None
+    assert seed_mod.database_project_ref("postgresql://postgres@127.0.0.1:5432/postgres") is None
+    seed_mod.check_same_project(f"https://{REF_A}.supabase.co", pooler)  # same project: no error
+    seed_mod.check_same_project(SUPABASE_URL, pooler)  # one side unknown: decided later
+
+
+def test_seed_deletes_its_stray_user_when_the_role_insert_shows_another_project() -> None:
+    """Hosts that name no project ref: the foreign key decides, then the user is removed."""
+    db = _test_db()
+    fake = FakeAuthAdmin(db)
+    fake.detached = True
+    rc, out, err = _run(["seed-admin"], _env(db), fake)
+    assert (rc, out) == (1, "")
+    (created_id,) = fake.deleted
+    assert fake.remote_users == {}
+    assert err == (
+        f"admin seed failed: user {created_id} is not in auth.users of DATABASE_URL: "
+        "SUPABASE_URL and DATABASE_URL name different projects; "
+        "the Auth user this run created there was deleted again\n"
+    )
+
+
+def test_seed_names_the_stray_user_when_it_cannot_delete_it() -> None:
+    db = _test_db()
+    fake = FakeAuthAdmin(db)
+    fake.detached = True
+    fake.refuse_delete = True
+    rc, _, err = _run(["seed-admin"], _env(db), fake)
+    assert rc == 1
+    (stray,) = fake.remote_users
+    assert err.rstrip().endswith(
+        "deleting the Auth user this run created there failed "
+        f"(Supabase Auth user deletion failed: HTTP 500 unexpected_failure): "
+        f"delete user {stray} in that project's Auth"
+    )
+
+
+def test_seed_never_deletes_a_user_it_did_not_create(monkeypatch: pytest.MonkeyPatch) -> None:
+    db = _test_db()
+    _sql(db, "insert into auth.users (email) values (%s)", DECISION_20_EMAIL)
+    fake = FakeAuthAdmin(db)
+
+    def refuse(_url: str, user_id: str) -> tuple[bool, str]:
+        raise seed_mod.SeedError(f"user {user_id}: {seed_mod.DIFFERENT_PROJECTS}")
+
+    monkeypatch.setattr(seed_mod, "grant_admin_role", refuse)
+    rc, _, err = _run(["seed-admin"], _env(db), fake)
+    assert rc == 1 and seed_mod.DIFFERENT_PROJECTS in err
+    assert fake.deleted == [] and fake.created == []
+    assert _counts(db) == (1, 0)
+
+
+def test_seed_checks_the_database_before_any_auth_request(empty_database: str) -> None:
+    """An unmigrated database (or one that does not answer) stops the seed before Auth."""
+    rc, out, err = _run(["seed-admin"], _env(empty_database))  # any HTTP request fails the test
+    assert (rc, out) == (1, "")
+    assert err == (
+        "admin seed failed: DATABASE_URL has no public.user_roles or auth.users: "
+        "run `migrate` first\n"
+    )
