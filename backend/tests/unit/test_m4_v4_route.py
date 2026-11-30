@@ -254,6 +254,25 @@ def test_gr_tensor_spectrum_is_2h2_over_pi2_in_de_sitter() -> None:
     np.testing.assert_array_equal(plus, minus)
 
 
+def test_tensor_spectrum_on_kawai_kim_matches_next_to_leading_slow_roll(
+    arrays: CouplingArrays,
+) -> None:
+    # Stewart & Lyth (gr-qc/9302019): P_T = (2H²/π²)[1 − 2(C + 1)ε] at k = aH,
+    # C = −2 + ln 2 + γ_E. The fast band crosses the horizon 6–11 e-folds
+    # before the end (ε = 0.04–0.08); the remainder is the O(ε²) next order
+    # (measured 1.2–1.4 ε², round 5). The leading-order 2H²/π² is off by O(ε).
+    spec = chiral_tensor_spectrum(arrays, K_FAST)
+    aH = np.asarray(arrays.a) * np.asarray(arrays.H)
+    C = -2.0 + math.log(2.0) + 0.5772156649015329
+    for kk, pt in zip(K_FAST, spec.P_T, strict=True):
+        j = int(np.searchsorted(aH, kk))
+        H, eps = float(arrays.H[j]), float(arrays.eps[j])
+        lo = 2.0 * H**2 / math.pi**2
+        nlo = lo * (1.0 - 2.0 * (C + 1.0) * eps)
+        assert abs(pt / nlo - 1.0) < 3.0 * eps**2, (kk, pt / nlo)
+        assert abs(pt / nlo - 1.0) < abs(pt / lo - 1.0)
+
+
 def test_spectrum_does_not_depend_on_the_wkb_start(arrays: CouplingArrays) -> None:
     a = spectral_lepton_number(chiral_tensor_spectrum(arrays, K_FAST), T_REH)
     b = spectral_lepton_number(

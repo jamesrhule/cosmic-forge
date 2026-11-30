@@ -3,11 +3,13 @@
 * V4 cross-check on the Kawai–Kim configuration (the kawai-kim-natural
   fixture's config: Decision 11's benchmark potential f_a = 8.7, Λ from
   A_s = 2.207e-9 at N_e = 60, with UCGLE-F1's couplings), at the run's
-  precision: n_L from the time-integrated anomaly (Kamada et al.
-  arXiv:2007.08029 Eq. 2.24 with ⟨RR̃⟩ of Eq. 2.28, normalised by Eq. 2.29)
-  and from the boundary form of Maleknejad arXiv:2412.09490 Eq. 7,
-  Δ𝒦 ∝ Σ_s s ∫d³q q(|∂_τ h|² − q²|h|²)|_{τ_in}^{τ}, must agree within the
-  run's uncertainty budget.
+  precision: M4's n_L (Kamada et al. arXiv:2007.08029 Eq. 2.24 with ⟨RR̃⟩
+  of Eq. 2.28, normalised by Eq. 2.29) and the independent V4 route
+  (Maleknejad arXiv:2412.09490 Eqs. 1, 7, 8, 12, 14 on the chiral tensor
+  spectrum of ``m6_gw.primordial``; since round 5, see
+  ``test_m4_v4_route.py`` for why it can fail) must agree within the run's
+  uncertainty budget. M4's own time-integrated and boundary forms on the
+  same ODE solution (``eq7_self_consistency``) must agree to 1e-6.
 * ΔN_L is invariant under a → c·a, k → c·k, τ → τ/c (the PHYS3 routing:
   it scaled ∝ c before P1-04), both through M4's own probe and end to end
   through ``coupling_profile(a_end_H_end = c·A_END_H_END)``.
@@ -76,11 +78,15 @@ def test_v4_cross_check_agrees_within_the_run_budget_on_kawai_kim(pr: PipelineRe
     assert an.adiabatic_subtraction_implemented is True  # type: ignore[attr-defined]
     assert an.adiabatic_order == 4  # type: ignore[attr-defined]
     assert an.delta_N_L != 0.0  # type: ignore[attr-defined]
-    # Time-integrated (V3 Eq. 2.24) vs boundary form (V4 Eq. 7).
+    # M4 vs the independent V4 route (round 5; until then this compared the
+    # time-integrated and boundary forms of one ODE solution).
     assert an.v4_rel_disagreement <= budget  # type: ignore[attr-defined]
     assert an.delta_Q_A_V4 == pytest.approx(an.delta_N_L, rel=budget, abs=0)  # type: ignore[attr-defined]
-    # Measured: ~1e-9, far inside the 2.45e-3 'fast' budget.
+    # Measured: 5.4e-7 (round 5), far inside the 2.45e-3 'fast' budget.
     assert an.v4_rel_disagreement < 1e-6  # type: ignore[attr-defined]
+    # The time-integrated (V3 Eq. 2.24) and boundary forms on M4's own modes,
+    # the pre-round-5 number (measured ~1e-9): integration consistency.
+    assert an.eq7_self_consistency < 1e-6  # type: ignore[attr-defined]
 
 
 def test_delta_n_l_is_y_l_at_reheating(pr: PipelineResult) -> None:
