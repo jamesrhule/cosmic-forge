@@ -13,6 +13,7 @@
 from __future__ import annotations
 
 import json
+import math
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -128,14 +129,30 @@ def test_run_result_refuses_eta_b_while_the_uv_band_is_unconverged(pr: PipelineR
     assert reason is not None and "UV" in reason
     rr = build_run_result("r", _cfg(), pr, audit_runner=run_audit)
     assert np.isnan(rr.eta_B.value) and np.isnan(rr.eta_B.uncertainty)
-    # The band measure is what it says: the last ln k interval's share of n_L.
+    # The band measure is what it says (round 5, ``physical.uv_share``): the
+    # |integrand| share of the last ln k interval, refined at its midpoint, or
+    # of one more grid step beyond the band, whichever is larger, recomputed
+    # here from separately solved modes.
     bg = TensorBackground(coupling_profile(KK, _cfg().couplings, tau_start=M3_TAU_START).arrays)  # type: ignore[arg-type]
     k = np.asarray(pr.modes.k)  # type: ignore[attr-defined]
-    full = lepton_number(bg, k, T_REH_GEV / M_PL_GEV)
-    cut = lepton_number(bg, k[:-1], T_REH_GEV / M_PL_GEV)
-    assert pr.anomaly.uv_band_sensitivity == pytest.approx(  # type: ignore[attr-defined]
-        abs(full.n_L_time - cut.n_L_time) / abs(full.n_L_time), rel=1e-6, abs=0
-    )
+    T = T_REH_GEV / M_PL_GEV
+    full = lepton_number(bg, k, T, uv_probe=False)
+    k_mid, k_ext = math.sqrt(k[-2] * k[-1]), k[-1] ** 2 / k[-2]
+    probe = lepton_number(bg, np.array([k[-2], k_mid, k[-1], k_ext]), T, uv_probe=False)
+    f = k**3 * full.per_mode_time
+    fp = probe.k**3 * probe.per_mode_time
+    assert fp[0] == pytest.approx(f[-2], rel=1e-12) and fp[2] == pytest.approx(f[-1], rel=1e-12)
+    h = math.log(k[-1] / k[-2])
+    total = abs(np.trapezoid(f, np.log(k)))
+    last = 0.25 * h * (abs(fp[0]) + 2.0 * abs(fp[1]) + abs(fp[2])) / total
+    ext = 0.5 * h * (abs(fp[2]) + abs(fp[3])) / total
+    assert pr.anomaly.uv_band_sensitivity == pytest.approx(max(last, ext), rel=1e-6, abs=0)  # type: ignore[attr-defined]
+    # The pre-round-5 single-panel measure (the last interval's signed share)
+    # is still above the policy here, and the robust measure is not below it.
+    cut = lepton_number(bg, k[:-1], T, uv_probe=False)
+    single = abs(full.n_L_time - cut.n_L_time) / abs(full.n_L_time)
+    assert single > ETA_B_MAX_REL_UNCERTAINTY
+    assert pr.anomaly.uv_band_sensitivity >= single  # type: ignore[attr-defined]
 
 
 def _fake(drift: float, resid: float, *, subtracted: bool | None = True,

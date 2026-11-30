@@ -17,6 +17,12 @@ Every path emits that placeholder: f_Hz is a fixed 1e-19·k conversion
 and Ω_gw is unnormalised. ``SGWBResult`` carries
 ``f_Hz_is_placeholder=True`` and a ``note`` (see ``sgwb.py``).
 
+``primordial.py`` (P1-04, round 5) computes the physical chiral tensor
+spectrum at the end of inflation, P_T(k) and χ(k) in comoving k (no
+frequencies), from M2's background with M3's coefficient chain. M4 uses it
+for its independent V4 cross-check; ``compute_sgwb`` and the API spectra
+do not use it yet.
+
 Nothing in this package imports PTAfast, GWBird, CAMB or classy. The
 ``gw`` extra is empty and no extra installs classy (see
 ``backend/pyproject.toml`` and docs/qcompass/optional-backends.md).
