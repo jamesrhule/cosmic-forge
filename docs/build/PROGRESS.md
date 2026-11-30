@@ -212,6 +212,10 @@ These are not secrets; the build sets them:
   - Cloudflare and GCP values kept as environment secrets.
 
   See `docs/qcompass/deployment.md`.
+- `staging-environment-protection` (R5-OPS): the GitHub `staging` environment needs:
+  - Settings → Environments → `staging` → Deployment branches and tags: **Selected branches**, branch `main`.
+
+  Until then any branch can run its own code with the staging `DATABASE_URL` and service-role key. Trade-off: the before-merge dispatch route (`docs/build/evidence/W1-staging-db.md`) stops working. See `docs/qcompass/deployment.md` and LEDGER "[R5-OPS merged, 2026-11-30]".
 - GCP project setup:
   - an Artifact Registry repo `qcompass`;
   - Secret Manager entries `DATABASE_URL`, `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`;
