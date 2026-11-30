@@ -17,7 +17,7 @@ Not touched: `docs/build/{PLAN,LEDGER,PROGRESS}.md`, `backend/audit/**` (physics
    - `backend/src/ucgle_f1/m4_anomaly/v4_route.py` (new): V4 Eqs. 1, 7, 8, 12, 14. Per ln k, n_A = N_χ/(24(4π)²)·a_end⁻³·k³/(2π²)·[(2π²/k²)(χ_K P_K − k²χ P_T) − Σ_λB^ad], N_χ = 3 (V4 Eq. 1), n_L = −Q_A, and Y_L = n_L·3T_reh/(4ρ_end).
    - `m4_anomaly/anomaly.py`: `v4_rel_disagreement` = |ΔN_L(M4) − ΔN_L(V4 route)| / |ΔN_L(V4 route)|; `delta_Q_A_V4` = the route's ΔN_L. If the route cannot run, both are NaN, `v4_error` says why, and η_B is refused (fail closed).
    - The old number (time integral vs boundary form on one ODE solution) is kept as `eq7_self_consistency` and documented as an integration-consistency diagnostic. `start_sensitivity` keeps the x = 100 vs 50 check.
-   - Agreement on Kawai–Kim: **5.4e-7** at `fast`, **1.8e-7** at `standard` (budget 2.45e-3); `high` in the evidence.
+   - Agreement on Kawai–Kim: **5.4e-7** at `fast`, **1.8e-7** at `standard` and **1.75e-6** at `high` (64 modes, k up to a_end H_end), against the run's budget of 2.45e-3. η_B stays refused on the UV band: the UV share is 0.427 even at `high`.
 2. **It can fail (mutation tests).** `tests/unit/test_m4_v4_route.py` edits one line of `physical.py`, loads it as a separate module and compares its Y_L with the V4 route. Disagreements at `fast`:
 
    | mutation of M4 | disagreement |
@@ -41,7 +41,7 @@ Not touched: `docs/build/{PLAN,LEDGER,PROGRESS}.md`, `backend/audit/**` (physics
    - the band's last ln k interval, ∫|f| over two trapezoid panels through its midpoint mode;
    - one more grid step beyond the band, ∫|f|.
 
-   The two extra modes run only in the main pass. A sign change inside the last interval, which the old signed single panel read as 0, now refuses (test). Fixture: 5.04 at `fast` (old measure 0.838), 3.58 at `standard` (old 0.795).
+   The two extra modes run only in the main pass. A sign change inside the last interval, which the old signed single panel read as 0, now refuses (test). Fixture: 5.04 at `fast` (old measure 0.838), 3.58 at `standard` (old 0.795), 0.427 at `high` (old 0.321).
 5. **NITs.**
    - `physical.py`: B is invariant under a → ca (h → c^{−3/2}h, h′ → c^{−1/2}h′); the docstring said B → B/c. The false claim that the boundary/time forms "agree only if z″/z is the derivative of z′/z" is replaced (module docstring and `TensorBackground.values`).
    - `backend/scripts/p104_measure.py` is the committed measurement script. Every number in the round-5 evidence section comes from it at this branch's HEAD.
@@ -91,6 +91,7 @@ Not touched: `docs/build/{PLAN,LEDGER,PROGRESS}.md`, `backend/audit/**` (physics
   - S5 PASS_S → PASS_P. Old value: ratio 1 − 7.9e-10, two evaluations of one ODE solution. New: 5.4e-7, the independent route, inside the 2.45e-3 budget.
   - S6 PASS_P → FAIL. Old value: 3.8e-7, the start-time sensitivity, which is not what "adiabatic subtraction residual" means. New: 5.04, the share of the subtracted n_L at the band's UV end, i.e. what the fourth-order subtraction leaves.
   - Every other verdict is identical (`backend/scripts/p104_measure.py fast`; the verdict table is in the evidence).
+  - On `c4ddffc` (`git archive`, same script logic) the `fast` verdicts were S5 PASS_S (0.99999999921) and S6 PASS_P (3.77e-7), with `audit_passed` 12.
 
 ## Routed / open
 
