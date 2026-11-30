@@ -1,0 +1,487 @@
+[
+ {
+  "lane": "R5-CAPS",
+  "round": "fix",
+  "fix": {
+   "headSha": "7408cfcfc1929c49f889832e4bea00fb8aa1b2d6",
+   "branch": "build/w1-r5caps",
+   "status": "DONE",
+   "items": [
+    {
+     "id": "1 / R5-1 (MEDIUM regression: the Float floors for cos (~:513) and log (~:497) are unsound under sympy's pi/2 peel-off and for log(1.0 + exact tiny))",
+     "status": "fixed",
+     "fix": "Every floor in potentials.py now holds for the value itself, whatever form sympy keeps it in. _Bound records what a constant value may be: ex (exact), irr (holds an exact irrational such as pi, sqrt(2), exp(-700) or I), zero, and pi (pi may occur). The digits floor applies only to a single Rational. A sum holding an irrational gets no ulp or digits floor, and neither does a Float sum with an unbounded complex part. sin/cos/log floors are read off the argument's range: between zeros, or away from 1 (_trig_range_floor, _log_range_floor). log also uses the argument's distance from 1. The Float and Rational near-zero floors apply only when the argument has no pi and no irrational part. All 22 verifier examples and the 40-potential R4 corpus are still accepted (unchanged R4-1 test, 62 cases).",
+     "tests": "backend/tests/test_r5_caps_potential_bounds.py: test_r5_1_cos_of_a_pi_multiple_plus_a_float_is_refused_quickly (6) and test_r5_1_log_of_a_float_beside_an_exact_tiny_term_is_refused (4). These run in a child process with a 20 s limit; on c4ddffc 3 hang and 7 are accepted. test_r5_bounds_hold_for_the_value_sympy_builds (34 constants checked against their true size at 400 digits; 14 break the base's bounds). Guard: test_r4_api_potential_caps R4-1 corpus (62).",
+     "failsBeforeForBugReason": "yes"
+    },
+    {
+     "id": "2 / R5-2 (R4-1 partial: over-refusal of a completed square, 1 + c*cos with |c| < 1, and a squared Float sin in a denominator)",
+     "status": "fixed",
+     "fix": "New sound floors, all of which hold for the value. (a) Completed square: a sum with one term per degree in one symbol, numeric coefficients and b^2 < 4ac gets min over real s of |a s^2 + b s + c|. This applies only where sympy keeps the sum whole (a divisor, a power's base, a function's argument). (b) A one-sign sum kept whole is at least each of its constant terms. (c) The dominance margin drops from 0.05 to 1e-6 decades. (d) The range floor covers the squared Float sin. (e) Distance from 1 is tracked for exp, cosh, cos, sqrt and integer powers. (f) A nonpos sign flag: exp of a non-positive argument is at most 1. All four of the verifier's examples are now accepted and compile to their formula. Over-refusal audit on 173 honest potentials: 9 newly accepted, 1 newly refused (V0/sin(pi*phi)). The lane notes list each honest shape still refused and why.",
+     "tests": "test_r5_2_honest_potentials_are_accepted_and_compile_to_their_formula: 21 potentials, V checked against Python math at rel 1e-12; 8 fail on the base with 'exp() of argument up to 10**N'. test_r5_2_exp_of_tanh_of_a_possibly_complex_argument_is_accepted_again. Guard: test_r5_2_the_quadratic_floor_needs_a_whole_sum_with_no_real_root (4).",
+     "failsBeforeForBugReason": "yes"
+    },
+    {
+     "id": "3 / R5-3 (R4-2 partial: tanh's pole bound misses an imaginary part of k*pi/2 plus a small Float or a non-rational exact remainder)",
+     "status": "fixed",
+     "fix": "For a complex argument, tanh is bounded by |tanh z| <= tan|z| inside |z| < pi/2. Beyond that disk, an argument that may hold pi is refused ('tanh() of a complex argument ... that may sit at a pole'). Otherwise the pole term applies, with a 2**-(2p+16) Float part. tanh(2*sqrt(phi)) stays accepted.",
+     "tests": "test_r5_3_tanh_next_to_a_pole_through_a_pi_multiple_is_refused_quickly (7, in a child process). On the base 4 are accepted and 3 are guards. With 1e-10000000 literals the base hangs; see R5-5.",
+     "failsBeforeForBugReason": "yes"
+    },
+    {
+     "id": "4 / R5-4 (LOW: sin(pi + tiny exact non-rational) falls far below the exact-argument digits floor)",
+     "status": "fixed",
+     "fix": "Same approach as item 1. A trig argument that may hold pi gets no near-zero floor beyond the range floor. The zero at 0 uses the value bound (2/pi)|x|, so sin(exp(-700)) is bounded at 1e-304.",
+     "tests": "test_r5_4_sin_of_pi_plus_an_exact_tiny_term_is_refused_quickly: 7 cases, 6 accepted on the base, 1 guard. Constants in test_r5_bounds_hold_for_the_value_sympy_builds.",
+     "failsBeforeForBugReason": "yes"
+    },
+    {
+     "id": "5 / R5-7 + R5-8 (frontend NITs: linter shape divergences from the backend parser; V(psi) preview draws NaN/-Infinity when f or mu is cleared)",
+     "status": "fixed",
+     "fix": "R5-7: potentialValidator.ts now tokenizes the snippet the way Python does (string prefixes, escapes, comments, line joining, indentation) and checks it with the legacy-def grammar plus a small expression grammar. That covers tuples, j/True/False/None/..., ')(', trailing backslash, phi-shadowing, argument counts and starred arguments. The exported API and the messages tests pin are unchanged. SNIPPET_CASES grew from 47 to 146 backend-generated vectors. A differential check of 51,858 random and mutated snippets against _custom_expr found 2 divergences, both fixed in 0f8d644; after that all agree. R5-8: previewIssue() returns 'Enter a positive f/μ to preview V(ψ).' (or a message for no finite value), and PotentialPreviewChart shows it in its empty-state box. No clamp.",
+     "tests": "src/lib/__tests__/potentialValidator.test.ts: 157 tests, of which 146 are backend vectors plus 3 new message tests. src/components/__tests__/potential-preview-chart.test.tsx (3). potentialEvaluator.test.ts 'V(ψ) preview with a cleared parameter' (3). backend/tests/test_potential_vectors.py and gen_potential_vectors --check. On the base, 60 of 174 frontend tests fail.",
+     "failsBeforeForBugReason": "yes"
+    },
+    {
+     "id": "R5-5 (found by this lane: sympy's parse of the 10-character literal 1e-1000000 takes 9 s, and 1e-3000000 takes 81 s)",
+     "status": "fixed",
+     "fix": "The decimal exponent is read with decimal.Decimal first. Float literals below 1e-1000 (MAX_CUSTOM_CONSTANT_DIGITS) are refused before sympy parses them.",
+     "tests": "test_r5_5_a_tiny_float_literal_is_refused_before_sympy_parses_it. On the base it fails with DID NOT RAISE after a 9 s parse.",
+     "failsBeforeForBugReason": "yes"
+    },
+    {
+     "id": "R5-6 (found by fuzzing: sympy 1.14 never returns from (Float*2**Rational(3,4))**Rational(1,2), e.g. V0*sqrt(phi*0.25*2**Rational(3, 4)))",
+     "status": "fixed",
+     "fix": "_fractional_power evaluates the product's numbers to one Float before a fractional Rational power. That is the value sympy returns for this shape when it does return. No other expression changes.",
+     "tests": "test_r5_6_a_fractional_power_of_a_float_times_a_surd_compiles: 4 cases, compile_potential in a child process, values checked at rel 1e-12. On the base all 4 hang past 20 s.",
+     "failsBeforeForBugReason": "yes"
+    },
+    {
+     "id": "R5-9 (R4-API Remaining, pre-existing, found again by fuzzing: log of an exact negative or complex value is bounded without its i*pi)",
+     "status": "fixed",
+     "fix": "log adds pi for any argument that may be negative or complex, exact ones included. The exp(k*log(x)) factor cap is kept, so k <= 15 for a possibly negative x. Above that the refusal says to write x**k, which is accepted up to 64. Recorded as Decision-by-build 10.",
+     "tests": "5 constants in test_r5_bounds_hold_for_the_value_sympy_builds; test_r5_9_exp_of_k_log_x_keeps_its_factor_cap_with_the_i_pi_term. On the base the constants exceed their bounds (e.g. log(-1)**3, about 31, bounded as 1) and the decision test does not raise.",
+     "failsBeforeForBugReason": "yes"
+    },
+    {
+     "id": "R5-10 (found by compile fuzzing, pre-existing: sympy's TypeErrors escape _custom_expr/compile_potential as TypeError instead of a refusal)",
+     "status": "fixed",
+     "fix": "_build and the derivatives of a custom potential now wrap TypeError/ArithmeticError into ValueError('custom potential: sympy could not evaluate/differentiate it (...)'). check_potential's child already turned these into a 422.",
+     "tests": "test_r5_10_a_sympy_type_error_is_a_refusal (3). On the base all 3 raise TypeError.",
+     "failsBeforeForBugReason": "yes"
+    }
+   ],
+   "r19": "The changed frontend code (the preview chart and the linter) is reachable from /. I ran a Chromium 1243 before/after render (/opt/pw-browsers/chromium) of production builds served on workerd: c4ddffc against this branch at ddab54f, and again at 0f8d644, the last frontend change. I followed the byte-identity spec's procedure: Desktop Chrome at 1440x900, reduced motion, the spec's ready text, networkidle, motion frozen, footer masked, full page. All three pages are byte-identical with 0 differing pixels: / 1440x2478 8fcb4660..., /visualizer 5a5f8000..., /visualizer/kawai-kim-natural 2f3c3daa.... scripts/check_r19.sh reports 9 PNGs matching R19.sha256. Nothing under e2e/__screenshots__ or R19.sha256 was touched.",
+   "suites": [
+    {
+     "check": "backend fast: cd backend && uv run --frozen pytest -q -m 'not slow' (014f8c4)",
+     "result": "1169 passed, 3 deselected, 1 xfailed (pre-existing), exit 0"
+    },
+    {
+     "check": "backend slow: uv run --frozen pytest -q -m slow (014f8c4)",
+     "result": "3 passed, 1170 deselected, exit 0"
+    },
+    {
+     "check": "frozen audit: PYTHONPATH=src uv run pytest audit -q -m 'not slow'",
+     "result": "92 passed, 1 deselected, exit 0"
+    },
+    {
+     "check": "drift dirhash backend/audit/physics",
+     "result": "42805c73538df5eb0f9eb109ead9a541253d5371d71eac5ea04be0ffaf8e92dd = golden.lock; git diff c4ddffc -- backend/audit is empty"
+    },
+    {
+     "check": "packages: uv run --frozen pytest packages -q --import-mode=importlib; ruff check packages",
+     "result": "404 passed, 7 skipped, exit 0; ruff: All checks passed"
+    },
+    {
+     "check": "bun run lint / bunx prettier --check . / bunx tsc --noEmit",
+     "result": "0 errors (15 pre-existing warnings) / all formatted / exit 0"
+    },
+    {
+     "check": "bun run test / bun run build",
+     "result": "35 files, 413 tests passed / build exit 0"
+    },
+    {
+     "check": "scripts/check_r19.sh",
+     "result": "R19 baselines locked: 9 PNGs match R19.sha256"
+    },
+    {
+     "check": "scripts/gen_sdk_types.sh --check; uv lock --check; gen_potential_vectors.py --check",
+     "result": "SDK types match; lock OK (423 packages); vectors current"
+    },
+    {
+     "check": "gitleaks git . --log-opts=c4ddffc..HEAD --redact --no-banner --exit-code 1 (before every push)",
+     "result": "no leaks. The full-history scan reports only the pre-existing e6afe48 dummy token, also noted by R5-PHYS; the coordinator can add it to .gitleaksignore"
+    },
+    {
+     "check": "soundness fuzz (8 x 30,000 random expressions, final code) + compile fuzz (2 x 20,000)",
+     "result": "0 unsound bounds, 0 timeouts, 0 non-ValueError exceptions; the one reported violation is a harness evalf artefact, within bounds at 1,500 digits"
+    }
+   ],
+   "blockedOnJames": [],
+   "remaining": "Lane notes: docs/build/lanes/W1-r5-caps.md. Evidence: docs/build/evidence/W1-r5-caps.md. Ten Decision-by-build proposals are recorded there for the coordinator to number and ledger.\n\nHonest shapes still refused, each with its reason in the lane notes:\n- V0/sin(pi*phi) and V0/(exp(phi) - exp(-phi)): the only two shapes the base accepted that are now refused; 2*V0/sinh(phi) is accepted.\n- V0*exp(-1/(phi - 1.0)): a real pole.\n- 1 + c*cos for a Float c above about 0.977, because of the 0.01-decade Float slack.\n- Number-scaled or degree-4 quadratics, and quadratics with a parameter in a coefficient.\n\nPre-existing, outside the items: one random expression still takes more than 15 s in sympy's symbolic simplification. It hangs on the base too, and the 10 s compile child stops it (reproducer in the lane notes). The tanh disk, complex-log range and pole rules still skip pi-bearing complex arguments; that is conservative, and with R5-9 fixed a later ticket could relax it. The historical gitleaks fingerprint e6afe48 is left for the coordinator."
+  },
+  "verify": {
+   "lane": "R5-CAPS",
+   "items": [
+    {
+     "id": "1 / R5-1 (MEDIUM regression: the Float floors for cos (~:513) and log (~:497) are unsound under sympy's pi/2 peel-off and for log(1.0 + exact tiny))",
+     "verdict": "closed",
+     "evidence": "Head 7408cfc: backend/tests/test_r5_caps_potential_bounds.py passes 93/93. On a scratch c4ddffc worktree (PYTHONPATH set to its src, because the venv .pth points at the lane worktree) all 10 R5-1 payload tests fail as claimed (cos peel-off hangs or is accepted; log(1.0 + exp(-700)) is accepted), and 9 of the non-R5-9 _CONSTANTS cases fail with 'floor above the value'. I tried to get around the pi flag with pi built from log(-1)/sqrt(-1)/2, cos(pi*0.5000000000000001), cos(1.0*pi/2 + 1e-300), cos(-pi/2 + 1e-300*phi/phi), sin(pi*(1.0 + 1e-15)), and sin/tanh/sinh/exp/cosh/1-cos/sqrt of (pi - 3.141592653589793). Every one was refused. log(1.0 + 1e-300*pi) and log(1.0 + exp(-690)*1.0) are accepted, and their bounds hold (1/value is 10**299.5 or less against hi 300). The pi flag also covers sympy's log(exp(4*I)) -> I*(4 - 2*pi), because a complex log is flagged. The R4 corpus is unchanged: test_r4_api_potential_caps + test_potential_vectors pass 79/79.",
+     "residual": "The specific R5-1 shapes are closed. The broader claim that every floor now holds for the value itself does not hold. The new distance-from-1 floors are unsound under Float rounding, and that gives a hang again (regression 1). The new rule that the digits floor applies only to a single Rational refuses standard alpha-attractors with a parameter exponent, which the base accepted (regression 2)."
+    },
+    {
+     "id": "2 / R5-2 (R4-1 partial: over-refusal of a completed square, 1 + c*cos with |c| < 1, and a squared Float sin in a denominator)",
+     "verdict": "closed",
+     "evidence": "On c4ddffc, the 8 shapes in test_r5_2_honest... fail with 'exp() of argument up to 10**N': the verifier's four plus four neighbours. The exp(tanh(sqrt(phi))) test also fails there. On head all 22 pass and compile to their formula at rel 1e-12. The guard test _NOT_QUADRATIC (4) is refused on both. I reviewed the quadratic, whole-sum, dominance and range floors and found them value-sound: they need a real symbol, have no cancelling form, and apply only where the sum is kept whole. The 1e-6-decade dominance margin is valid. In 48 standard potentials, the only change against the base is a newly refused alpha-attractor (regression 2). test_api3_submit_checks, test_frontend_potential_configs and test_security_gate1_worker pass 152/152.",
+     "residual": "The verifier's over-refusal shapes are fixed. Part (e) of the fix (distance from 1 for sqrt and integer powers, and for 1 + T) is not sound for Float operands. It brings back a hang and a value beyond float64 (regression 1)."
+    },
+    {
+     "id": "3 / R5-3 (R4-2 partial: tanh's pole bound misses an imaginary part of k*pi/2 plus a small Float or a non-rational exact remainder)",
+     "verdict": "closed",
+     "evidence": "On c4ddffc, 4 of the 7 R5-3 payloads are accepted. On head all 7 are refused in about 1 s. Extra probes on head: exp(1e-90*tanh(sqrt(-1.0)*log(-1)/sqrt(-1)/2 + 1e-300)) and 1/tanh(sqrt(-1)*(pi + 1e-300)) are refused ('tanh() of a complex argument ... may sit at a pole'). exp(1e-82*tanh(sqrt(-1)*1.5707963267948966)) is accepted, and its bound holds: sympy builds exp(5.1e-66*I) under hi 0.098. 1/cosh(I*(pi/2 + 1e-300)) and 1/sinh(I*(pi + 1e-300)) are refused because a complex argument gives lo = -inf. The disk bound |tanh z| <= tan|z| is correct, and it is used only without pi. c.hi bounds |z| for complex values now that log carries its i*pi.",
+     "residual": "None found. Pi-bearing complex tanh arguments are refused (conservative, as the lane notes)."
+    },
+    {
+     "id": "4 / R5-4 (LOW: sin(pi + tiny exact non-rational) falls far below the exact-argument digits floor)",
+     "verdict": "closed",
+     "evidence": "On c4ddffc, 6 of the 7 payloads are accepted (1/sin(pi + exp(-700))**2 and others). On head all 7 are refused quickly. sin(exp(-700)) now has the floor (2/pi)|x| (constants test). The heuristic digits floor for a trig argument without pi (Decision-by-build 4) applies only to exact arguments, which sympy never evaluates eagerly (Function._should_evalf needs a Float or a pure complex Float). I tried the Ramanujan approximation 1/sin(log(262537412640768744)/sqrt(163)), whose value is about 10**30.65. It is accepted with hi 55, so the bound still holds.",
+     "residual": "None found."
+    },
+    {
+     "id": "5 / R5-7 + R5-8 (frontend NITs: linter shape divergences from the backend parser; V(psi) preview draws NaN/-Infinity when f or mu is cleared)",
+     "verdict": "partial",
+     "evidence": "R5-8 is closed. previewIssue() and the empty state match the lane's description, and there is no clamp. Defaults and M2 vectors give null. The chart test and evaluator tests pass. R5-7: all of the round-4 verifier's divergences are fixed. On head the 3 files pass 174/174. With the lane's tests and fixture copied onto c4ddffc source, 60 of 174 fail, as claimed. The full vitest run is 35 files and 413 tests passed. The fixture diff is additions only, and no existing assertion changed (R4). R19 I re-ran myself: production builds of c4ddffc and 7408cfc on wrangler dev, the lane's shoot procedure, and Chromium at /opt/pw-browsers/chromium. All three pages are byte-identical with 0 differing pixels: / 1440x2478 8fcb4660..., /visualizer 5a5f8000..., /visualizer/kawai-kim-natural 2f3c3daa.... These are the lane's hashes, and no e2e/__screenshots__ or R19.sha256 file is touched. For my own differential I ran 293 handcrafted shape snippets through _custom_expr and through lintPotentialSnippet (bun), leaving out magnitude refusals.",
+     "residual": "R5-7 is not fully closed. The stated invariant ('a snippet the backend refuses for its shape gets an error here, and one it accepts gets none') still fails in two groups of cases where the backend accepts and the linter reports an error. (a) A parenthesised function name, which ast drops: '(exp)(phi)', '(sqrt)(phi)', '((sin))((phi))', '(Rational)(1, 2)*phi', '(exp\\n)(phi)'. The linter says '`exp` must be called'. (b) Unicode identifier characters Python accepts: 'a·b*phi', 'a᧚b*phi', 'a፩*phi' and 'def V(a·b): return a·b' get '`·` is not allowed'; '℘*phi' and '℮*phi' get 'Unexpected indentation'; 'x‍*phi' and 'x‌*phi' are also flagged. NIT, display only. Separately, the new tokenizer is quadratic (regression 3)."
+    },
+    {
+     "id": "R5-5 (found by this lane: sympy's parse of the 10-character literal 1e-1000000 takes 9 s, and 1e-3000000 takes 81 s)",
+     "verdict": "partial",
+     "evidence": "On c4ddffc the test fails (DID NOT RAISE after the slow parse). On head it passes. 9.9e-1001, 0.00001e-996 and 1_0e-1_001 behave correctly. The guard is 'if dec and dec.adjusted() < -MAX_CUSTOM_CONSTANT_DIGITS', so a zero mantissa skips it. 'phi + 0e-99999999999' (21 characters) did not finish within 20 s in _custom_expr on head or on base. The faulthandler stack shows _literal_bound line 254 sp.Float(text) -> sympy numbers.py _decimal_to_Rational_prec. sp.Float('0e-3000000') alone takes 0.78 s, and 'phi + 0.0e-3000000' is accepted after 1.5 s. Through check_potential this would hold a compile slot for the full 10 s.",
+     "residual": "Same class, not closed: a zero-valued literal with a huge negative exponent still reaches sympy's slow parse. Fix: bound the literal's exponent whatever the mantissa (for example, refuse when abs(dec.as_tuple().exponent) exceeds MAX_CUSTOM_CONSTANT_DIGITS plus the digit count), or build sp.Float(0) for a zero literal. Add '0e-99999999999' to the R5-5 test."
+    },
+    {
+     "id": "R5-6 (found by fuzzing: sympy 1.14 never returns from (Float*2**Rational(3,4))**Rational(1,2), e.g. V0*sqrt(phi*0.25*2**Rational(3, 4)))",
+     "verdict": "partial",
+     "evidence": "The 4 R5-6 tests hang on c4ddffc and pass on head with values at rel 1e-12. Variants through ** and sqrt are all handled: a Float exponent, Rational(-1,2), Rational(3,2), a negative surd, three factors, and (2*phi/phi)**Rational(3,4). The same hang is reachable through sympy's own exp(k*log(x)) -> x**k rewrite, which _fractional_power never sees. 'phi*exp(Rational(1, 2)*log(0.25*2**Rational(3, 4)))' and 'V0*exp(log(phi*0.25*2**Rational(3, 4))/2)' did not finish within 25 s on head or on base. check_potential stopped the second with 'did not finish within 10 s ... simplify the expression' after 11.0 s. The stack is exponential.py:356 exp.eval -> __pow__ -> Mul._eval_power -> _eval_expand_power_base -> Mul.flatten -> numbers.gcd -> polytools.gcd, the hang the lane describes.",
+     "residual": "The exp(r*log(Float*surd)) route still hangs. It is pre-existing and contained by the 10 s child. Fix: in _build, when exp's argument is r*log(x) with r a non-integer Rational, build _fractional_power(x, r), or collapse a Float*surd product before it reaches log. Add both payloads to the R5-6 test."
+    },
+    {
+     "id": "R5-9 (R4-API Remaining, pre-existing, found again by fuzzing: log of an exact negative or complex value is bounded without its i*pi)",
+     "verdict": "closed",
+     "evidence": "On c4ddffc the 5 R5-9 constants exceed their bounds (for example log(-1)**3), and the decision test does not raise. On head all pass. exp(16*log(phi)) is refused with 'write x**k instead', and exp(64*log(phi**2)) and phi**64 are accepted. I checked that nonneg (no i*pi) holds for real values: even powers, exp/cosh of a real argument, products, unsubtracted sums and sqrt of nonneg. log of complex values is bounded by ln10*max(|hi|,|lo|) + 1 + pi. Decision-by-build 10 is recorded with its pinning test.",
+     "residual": "None found."
+    },
+    {
+     "id": "R5-10 (found by compile fuzzing, pre-existing: sympy's TypeErrors escape _custom_expr/compile_potential as TypeError instead of a refusal)",
+     "verdict": "closed",
+     "evidence": "On head all 3 cases raise ValueError('custom potential: ...'). On c4ddffc, run standalone, all 3 raise TypeError ('Invalid NaN comparison' twice, and 'Invalid comparison of non-real log(cos(exp(-40)))'). In the full-file pytest run on base, the third case passed. That is sympy cache order within the session, which is why I count 51 base failures where the lane reports 52; standalone it fails as claimed. Built-in kinds re-raise unchanged.",
+     "residual": "None."
+    }
+   ],
+   "regressions": [
+    {
+     "severity": "MEDIUM",
+     "file": "backend/src/ucgle_f1/m2_scalar/potentials.py",
+     "line": 675,
+     "summary": "R5-2's distance-from-1 floor is unsound for Float operands, and with it a sympy hang and values beyond float64 pass the caps again. _unit_pair sets d1 = _floor(t) for '1 + T' because 1 + T - 1 is T, but that holds only in exact arithmetic. fl(1.0 + T) - 1 can be as small as 2/3 of T: T in (u/2, 3u/2] rounds to 1 + u, with u = 2**-52. _power passes a.d1 through for n = 1 (line 501; sympy's x**1 is x). sqrt's d1 (line 895) keeps only about 0.1 decades of margin, while its own rounding loses up to 0.18. _unit_pair then turns T.d1 into extra_lo for '1 - T' (line 673), and _sum takes the max of that and the sound ulp floor. Nested exp turns a 0.17-decade error into an exponent of about 10**113.",
+     "scenario": "(1) '1 - (1.0 + 3.3e-16)**1': head floor 10**-15.49, but sympy builds -2.22e-16 (10**-15.65). Base floor 10**-32.4. Likewise '1 - sqrt(1.0 + 7.7e-16)': head 10**-15.5, base 10**-24.5. (2) 'exp(exp(exp(-5.846623e-16/(1 - (1.0 + 3.3e-16)**1))))' is accepted on head, and sympy builds 6.7e+480509; base refuses it ('exp() of argument up to 10**17.2'). 'exp(-2.2e-13/(1 - (1.0 + 3.3e-16)**1))' is accepted with hi 303 but builds 1.97e+430. (3) 'phi + sin(exp(exp(7.600520e-155/(1 - (1.0 + 3.3e-16)**1)**10)))' passes the caps on head, and _custom_expr did not finish in 60 s. check_potential answers 'compiling it did not finish within 10 s' after 11.0 s, holding a compile slot. Base refuses it in 0.4 s. (4) A targeted fuzz of 20,000 constants built from 53-bit Floats near the ulp of 1 found 27 unsound bounds, all in this family: '(1 - ((1 + 7.55e-16))**1)', '(sqrt((1 + 7.75e-16)) - 1)', and their 1/x, sinh and tanh descendants. The lane's fuzz and its 34-constant test have no such case; Float literals with 17 digits get more than 53 bits and hide it. Contained by the 10 s child, as with R5-1.",
+     "fix": "In _unit_pair, do not derive d1 (and through it extra_lo) from _floor(t) when T or the unit literal holds a Float (t.prec). exp, cos and cosh already skip d1 for Floats. Alternatively lower it by log10(1.5) plus _FLOAT_SLACK and never let it exceed the ulp bound. Do the same for sqrt's d1 when c.prec. Add '1 - (1.0 + 3.3e-16)**1' and '1 - sqrt(1.0 + 7.7e-16)' to _CONSTANTS, and the nested-exp payload to the child-process refusal tests.",
+     "confidence": "confirmed"
+    },
+    {
+     "severity": "LOW",
+     "file": "backend/src/ucgle_f1/m2_scalar/potentials.py",
+     "line": 215,
+     "summary": "New over-refusal of standard alpha-attractor potentials that have a parameter exponent. sqrt of a possibly negative symbol product is 'irr', so _floor now drops the digits floor. tanh of a possibly complex argument (lo = -inf, line 1036), or 1 - exp(z) for complex z, then has floor -inf, and a non-literal exponent makes _power's size infinite. c4ddffc accepted these through the digits floor. The lane's audit lists only V0/sin(pi*phi) and V0/(exp(phi) - exp(-phi)) as newly refused.",
+     "scenario": "Params {V0: 1e-10, alpha: 1.0, n: 1.0, phi0: 5.5}. 'V0*tanh(phi/sqrt(6*alpha))**(2*n)' (T-model) and 'V0*(1 - exp(-sqrt(2/(3*alpha))*phi))**(2*n)' (E-model): on c4ddffc, compile_potential and check_potential accept them (V(5.5) = 9.56e-11 and 9.78e-11). Head refuses both with 'a subexpression may exceed 1.798e+308, the largest float64', a misleading reason. Also newly refused: 'V0*tanh(phi/sqrt(6*alpha))**n', 'V0*(tanh(phi/sqrt(6*alpha))**2)**n', 'V0*tanh(phi/sqrt(6)/sqrt(alpha))**(2*n)' and 'tanh(sqrt(phi))**(2*n)'. Literal exponents (**2, **4) are still accepted.",
+     "fix": "Give these a sound floor instead of -inf. tanh(z)/z has no zeros in |z| < pi/2, so for |z| <= r < pi/2 and no pi, |tanh z| >= |z|*tanh(r)/r (minimum modulus on the boundary). Use the analogous bound for |e**z - 1| with |z| < 2*pi. Otherwise record the cost as a Decision-by-build next to Decision-by-build 1 and say in the message that a literal exponent is accepted. Add the T- and E-model with a parameter n to the R5-2 accepted corpus.",
+     "confidence": "confirmed"
+    },
+    {
+     "severity": "LOW",
+     "file": "src/lib/potentialValidator.ts",
+     "line": 552,
+     "summary": "The new tokenizing linter is quadratic in nesting depth. lintExpression pushes every token into every open call frame ('for (const f of stack) f.args[f.args.length - 1].push(t)'). PotentialEditor calls lintPotentialSnippet twice per keystroke (onChange and useMemo), with no debounce or length cap, so a long pasted or loaded snippet freezes the Configurator tab. The base linter was linear.",
+     "scenario": "Measured with bun on the head module against c4ddffc's. 4096 '(' characters: 298 ms against 0.1 ms. 8192: 1.17 s against 0.2 ms. 40,000: 48.6 s. A nested '((...phi...))' of 40,003 characters: 23.2 s against under 1 ms. 'def V(x): return ' + 4096 nested parens: 106 ms. Every keystroke in such a snippet costs twice that.",
+     "fix": "Track argument token ranges or counts per frame and push only into the innermost frame. That is enough for Rational's integer-literal check. Or stop linting past the backend's 4096-character and depth-32 limits, with one 'too long or too deep' message.",
+     "confidence": "confirmed"
+    }
+   ],
+   "newFindings": []
+  }
+ },
+ {
+  "lane": "R5-CAPS",
+  "round": "follow-up",
+  "fix": {
+   "headSha": "12f8b50dfa6bcf4ed722790cc3e21e032c6264e9",
+   "branch": "build/w1-r5caps",
+   "status": "DONE",
+   "items": [
+    {
+     "id": "C1 (MEDIUM regression: distance-from-1 floors d1/extra_lo unsound for Float operands, potentials.py ~:675/:501/:895)",
+     "status": "fixed",
+     "fix": "New _float_gap(exact, scale, prec, irr) in backend/src/ucgle_f1/m2_scalar/potentials.py. It is applied wherever a distance from 1 meets Floats: 1 ± T (a Float on either side), sqrt of a Float, x**n for n >= 2 with a Float, and a Float exp (exp, cosh and cos previously had no d1 for Floats). The exact gap shrinks by 2**-50*(1 + 10**scale), the relative rounding _FLOAT_SLACK already assumes. Only where the value is one real Float (no irr, not complex) is it also at least the spacing 2**-p near 1. A complex value gets no spacing bound. x**1 passes d1 through unchanged. A sum made only of Floats and zeros is now one Float (ex=False), so 1 - sqrt(1.0 + 7.7e-16) keeps the floor 10**-15.96 instead of losing it. The verifier's payloads now give: '1 - (1.0 + 3.3e-16)**1' floor 10**-15.96 (value 10**-15.65); '1 - sqrt(1.0 + 7.7e-16)' floor 10**-15.96; the triple-exp payload, exp(-2.2e-13/...) and the phi + sin(exp(exp(...))) payload are refused at once. No verdict changed on the 173-potential honest corpus.",
+     "tests": "backend/tests/test_r5_caps_potential_bounds.py: test_c1_a_float_next_to_1_keeps_only_its_rounded_distance runs 4 payloads in a child process (the verifier's 3, plus a sqrt guard). 16 new constants were added to _CONSTANTS (test_r5_bounds_hold_for_the_value_sympy_builds): the verifier's two, 10 fuzz finds, and the sinh, tanh, 1/x and **-3 descendants. test_c1_bounds_hold_for_constants_built_from_floats_next_to_1 is a seeded fuzz of 1,500 near-ulp constants. On 7408cfc 16 tests fail: 3 payloads accepted, 12 constants with 'floor above the value', and the fuzz with 10 unsound bounds. Large local fuzz (scratchpad/r5caps2/fuzz_ulp.py): 7408cfc gives 120 unsound in 20,000; the final code gives 0 unsound in 4 x 30,000 = 120,000, with 0 timeouts. The general fuzz (r5caps/fuzz.py, 3 x 15,000) finds 0 unsound.",
+     "failsBeforeForBugReason": "yes"
+    },
+    {
+     "id": "C2 (LOW regression: alpha-attractor T-/E-models with a parameter exponent refused, ~:215)",
+     "status": "fixed",
+     "fix": "Gave these a sound floor, so no refusal and no message change were needed. (1) For complex z with |z| <= r < pi/2 and no pi in z, |tanh z| >= |z|*tanh(r)/r (_tanh_disk_lo). Proof: tanh(z)/z is analytic and zero-free in the disk, so by minimum modulus its least value is on the circle. There, cosh(2x)/cos(2y) decreases in s=(2x)^2 since tanh(a)/a <= 1 <= tan(b)/b, so the least is at y=0. (2) |e**z - 1| >= |z|*(2 - (e**r - 1)/r) for r < 1.256 (_expm1_disk_lo, from the Taylor bound), used as exp's d1 for a complex argument. 1 - T now uses d1 for a complex T, with no spacing bound. The 26-shape alpha-attractor/power corpus now matches c4ddffc's verdicts exactly: 10 are regained from 7408cfc and none newly refused.",
+     "tests": "test_c2_alpha_attractors_with_a_parameter_exponent_are_accepted: 6 T-/E-model shapes with **n or **(2*n), compiled and checked against Python math at phi = 0.6, 1.3, 2.7, 5.5 for (alpha, n) = (1, 1) and (2.5, 1.5), rel 1e-12. All 6 fail on 7408cfc with 'may exceed 1.798e+308'. Also 6 complex constants in _CONSTANTS, which are guards. Complex-argument fuzz (scratchpad/r5caps2/fuzz_c2.py, 44,000 cases): 0 unsound.",
+     "failsBeforeForBugReason": "yes"
+    },
+    {
+     "id": "C3 (LOW regression: linter quadratic in nesting depth; PotentialEditor lints twice per keystroke, potentialValidator.ts ~:552)",
+     "status": "fixed",
+     "fix": "src/lib/potentialValidator.ts: each token goes only into the innermost frame. A closing frame passes its token count and its first 3 non-parenthesis tokens (enough for Rational's integer check) to its parent, so linting is linear. Past 4096 characters (the backend's MAX_CUSTOM_SOURCE_CHARS) or 200 nested brackets (Python's tokenizer refuses 201) the linter returns one error and stops. The backend's AST depth-32 limit stays backend-only, because parentheses add no AST depth: 200 nested parens around phi is accepted. Recorded as Decision-by-build 15. A one-entry cache, which returns fresh copies, serves the editor's second lint of the same text. Timings: 4096 '(' takes 1.4 ms, against 354 ms on 7408cfc; 40,000 '(' takes 0.2 ms, against about 49 s.",
+     "tests": "potentialValidator.test.ts, 'linear time and the backend's limits': a 500 ms budget for 8 deep or long snippets (on 7408cfc it took 127.7 s), a one-message limits test, and a fresh-copy test. 5 backend-generated vectors: 4096/4097 characters, 200/201 brackets, 20 nested calls. On 7408cfc the budget test, the limits test and 2 vectors fail.",
+     "failsBeforeForBugReason": "yes"
+    },
+    {
+     "id": "C4 (partial R5-5: '0e-99999999999' zero literal still reaches sympy's slow parse)",
+     "status": "fixed",
+     "fix": "New _float_literal(text): a zero-valued literal is built as sp.Float(0), the same 53-bit zero sympy builds from any zero text (checked for 0.0, 0e-5 and 40 zeros), without parsing. It is used in both _literal_bound and _build. 'phi + 0e-99999999999' is now accepted in 0.02 s.",
+     "tests": "test_c4_a_zero_literal_with_a_huge_exponent_is_not_parsed_by_sympy: 3 payloads in under 2 s, plus a zero check. On 7408cfc it did not finish and was stopped at 60 s.",
+     "failsBeforeForBugReason": "yes"
+    },
+    {
+     "id": "C5 (partial R5-6: exp(r*log(Float*surd)) still hangs sympy)",
+     "status": "fixed",
+     "fix": "The hang is also reachable inside a sum: exp(log(x)/2 + phi) is split by sympy's exp.eval per term, where _build cannot intercept. So the fix collapses the Float*surd product before log, as the verifier offered. _fractional_power's collapse is now _collapse_float_surd, and log's argument also goes through it. Cost (Decision-by-build 14): the symbolic form of every log(Float*surd) changes, e.g. phi*log(0.25*sqrt(2)) becomes -1.03972077083992*phi. The float64 value is the same.",
+     "tests": "4 more shapes in test_r5_6_a_fractional_power_of_a_float_times_a_surd_compiles: the verifier's two, exp(log(0.25*2**Rational(3, 4))/2 + phi), and Rational(3, 2). Each is compiled in a child process and checked against math at rel 1e-12. All 4 hang past 20 s on 7408cfc.",
+     "failsBeforeForBugReason": "yes"
+    },
+    {
+     "id": "C6 (NIT, R5-7: linter errors on parenthesised function names and Python-valid Unicode identifiers)",
+     "status": "fixed",
+     "fix": "Names are read as CPython reads them: a run of ASCII letters, digits, _ and any non-ASCII characters, then NFKC normalization, then XID_Start (or _) followed by XID_Continue. The token text is the normalized name, so 'ｐｈｉ' is phi, and 'def V(psi): return ｐｈｉ*psi' is the phi-shadowing refusal. A name that alone fills one or more groups is called by the '(' right after them, as ast reads (exp)(phi). Leading and trailing characters that Python's str.strip() removes (U+00A0, U+3000...) are read as spaces, because the backend parses source.strip().",
+     "tests": "35 backend-generated vectors in scripts/gen_potential_vectors.py and the regenerated fixture: 15 parenthesised-call cases, 17 Unicode cases and 3 strip cases. Also 2 vitests in 'parenthesised calls and Unicode names'. On 7408cfc 16 of these vectors and both tests fail. Differential check against _custom_expr: the 51,858 R5-CAPS snippets plus 39,967 new mutation snippets with parenthesised names and Unicode characters (lintfuzz/gen3.py, seeds 31-35). All 91,825 agree after 973af5e. The first C6 commit had 9 NBSP/U+3000 strip disagreements, fixed in 973af5e.",
+     "failsBeforeForBugReason": "yes"
+    }
+   ],
+   "r19": "The only frontend change is src/lib/potentialValidator.ts, which the Configurator on / reaches; its output for the default snippet is unchanged. I compared two production builds (bun run build) served on workerd (wrangler dev, ports 4630 and 4631). Before was the R5-CAPS build at 0f8d644; git diff 0f8d644 7408cfc -- src public is empty. After was this branch at 973af5e. The renders used R5-CAPS's shoot.cjs procedure with PW_CHROMIUM_PATH=/opt/pw-browsers/chromium (Chrome for Testing 158.0.8127.36): Desktop Chrome at 1440x900, reduced motion, the spec's ready text, networkidle, motion frozen, footer masked, full page. All three pages are byte-identical with 0 differing pixels: / 1440x2478 8fcb46605202ad5a..., /visualizer 5a5f8000df12f548..., /visualizer/kawai-kim-natural 2f3c3daa23b69237.... These match the round-5 hashes, and no error text appeared. scripts/check_r19.sh reports 9 PNGs matching R19.sha256. Nothing under e2e/__screenshots__ or R19.sha256 was touched.",
+   "suites": [
+    {
+     "check": "backend fast: cd backend && uv run --frozen pytest -q -m 'not slow' (4831c4f; code = 973af5e)",
+     "result": "1207 passed, 3 deselected, 1 xfailed (pre-existing V2 xfail), exit 0, 7 min 35 s"
+    },
+    {
+     "check": "backend slow: uv run --frozen pytest -q -m slow",
+     "result": "3 passed, 1208 deselected, exit 0"
+    },
+    {
+     "check": "frozen audit: PYTHONPATH=src uv run pytest audit -q -m 'not slow'",
+     "result": "92 passed, 1 deselected, exit 0"
+    },
+    {
+     "check": "drift dirhash backend/audit/physics",
+     "result": "42805c73538df5eb0f9eb109ead9a541253d5371d71eac5ea04be0ffaf8e92dd = golden.lock physics_dir_hash; no never-edit path differs from c4ddffc"
+    },
+    {
+     "check": "packages: uv run --frozen pytest packages -q --import-mode=importlib; ruff check packages",
+     "result": "404 passed, 7 skipped, exit 0; All checks passed"
+    },
+    {
+     "check": "bun run lint / bunx prettier --check . / bunx tsc --noEmit",
+     "result": "0 errors (15 pre-existing warnings) / all formatted / exit 0"
+    },
+    {
+     "check": "bun run test / bun run build",
+     "result": "35 files, 458 tests passed (413 + 45 new) / build exit 0 at 973af5e"
+    },
+    {
+     "check": "scripts/check_r19.sh",
+     "result": "R19 baselines locked: 9 PNGs match R19.sha256"
+    },
+    {
+     "check": "scripts/gen_sdk_types.sh --check; uv lock --check; gen_potential_vectors.py --check",
+     "result": "SDK types match; exit 0 (423 packages); exit 0"
+    },
+    {
+     "check": "gitleaks git . --redact --no-banner --exit-code 1 before every push",
+     "result": "only the known e6afe486 packages/qcompass-bench/tests/test_report.py:generic-api-key:12 finding; no new findings"
+    },
+    {
+     "check": "targeted fuzz (scratchpad/r5caps2): near-ulp 4 x 30,000; complex-arg 44,000; general 3 x 15,000; linter differential 91,825",
+     "result": "0 unsound bounds, 0 timeouts, 0 non-ValueError exceptions; 0 linter/backend disagreements (7408cfc: 120 unsound in 20,000 near-ulp)"
+    }
+   ],
+   "decisionsByBuild": [
+    "11 (proposed) C1: Float rounding in distance-from-1 floors (_float_gap). Rounding loss 2**-50 relative; the 2**-p spacing near 1 applies only to one real Float. Pinned by test_c1_* and 16 _CONSTANTS entries.",
+    "12 (proposed) C2: disk floors for a complex argument: |tanh z| >= |z|*tanh(r)/r (r < pi/2, no pi) and |e**z - 1| >= |z|*(2 - (e**r - 1)/r) (r < 1.256). Pinned by test_c2_alpha_attractors_with_a_parameter_exponent_are_accepted.",
+    "13 (proposed) C4: a zero float literal is built as sp.Float(0). Pinned by test_c4_a_zero_literal_with_a_huge_exponent_is_not_parsed_by_sympy.",
+    "14 (proposed) C5: log of a Float*surd product is log of one Float. Cost: the symbolic form of every log(Float*surd) changes; the float64 value is the same. Pinned by 4 new _SURD_POWERS cases.",
+    "15 (proposed) C3: the linter stops with one error past 4096 characters and past 200 nested brackets; the AST depth-32 bound stays backend-only because parentheses add no AST depth. Pinned by the 'linear time and the backend's limits' vitests and 5 vectors.",
+    "16 (proposed) C6: names are NFKC-normalized and checked against XID_Start/XID_Continue; strip() whitespace is read as spaces; a name filling groups is called by the following '('. Caveat: the JS engine's Unicode tables (Node 22: Unicode 17) are newer than Python 3.13's (15.1). Pinned by 35 vectors and 2 vitests."
+   ],
+   "remaining": "The lane notes (docs/build/lanes/W1-r5-caps.md) have the follow-up IDs, decisions, Decision-by-build 11-16 (proposed, for the coordinator to number and ledger), Removals and Remaining. The evidence (docs/build/evidence/W1-r5-caps.md, section 'Follow-up') has before/after for each item, the fuzzing, over-refusal, the linter differential, the R19 render and the suites. Corrected tests: none; no existing assertion was changed. The follow-up only adds cases: 22 to _CONSTANTS, 4 to _SURD_POWERS, 40 to SNIPPET_CASES, plus new test functions.\n\nStill open, all minor:\n- The fuzzers cover the operations the floors use. Any other operation that rounds a gap could still need _float_gap.\n- The tanh disk floor, like the upper disk bound, skips complex arguments that may hold pi. That is conservative.\n- The linter's Unicode tables (JS engine) may differ from Python 3.13's for characters added after Unicode 15.1.\n- Pre-existing items from round 5 are unchanged (lane notes, Remaining).\n- The historical gitleaks fingerprint at e6afe48 is still left for the coordinator.\n\nScratch scripts are in /tmp/claude-0/-home-user-cosmic-forge/5afabb9f-3102-53a6-a878-7c900a9ffbae/scratchpad/r5caps2/: fuzz_ulp.py, fuzz_c2.py, probe_c5.py, repro_c1.py, alpha.txt, lintfuzz/gen3.py and r19/."
+  },
+  "verify": [
+   {
+    "lens": "soundness (backend caps): bounds checked against exact values at 450 and 1000 digits, hangs over 10 s, and values beyond float64 at compile",
+    "items": [
+     {
+      "id": "C1 (MEDIUM regression: Float rounding in the distance-from-1 floors, _float_gap)",
+      "verdict": "partial",
+      "evidence": "On head 12f8b50, backend/tests/test_r5_caps_potential_bounds.py passes 131/131. I copied the new test file onto 7408cfc source (PYTHONPATH set to a scratch worktree). The C1 items fail there exactly as claimed: 3 payloads, 12 constants and the 1,500-case fuzz. For the fixer's family, the floors are now sound. I wrote a per-subtree checker that records every _Checker.visit and _isolated bound, builds each constant subtree with _build, and evaluates it exactly in mpmath at 450 and 1000 digits, with Floats taken from their binary _mpf_. It checks hi, floor, d1, im, whole, nonneg, nonpos, cplx, zero, ex and irr. On head, 15,000 near-ulp, 52,000 general and 20,000 complex expressions gave 0 unsound value bounds. Each accepted build ran under a 12 s alarm, with 0 timeouts. The 2**-50 loss and the 2**-p spacing are right for a value that really is one p-bit Float.",
+      "residual": "The fix brings in a new unsound floor of the same class, and it is worse than the original (regression 1 below). The 2**-prec spacing candidate is trusted whenever the operand holds a Float and is neither irr nor cplx. But Float._new returns S.Zero for any zero result, so a Float that cancels leaves an exact Rational: '0.5 - 0.5', '0.0*Rational(1, 3)', 'cosh(3.7e-19) - 1' and '1.0*phi - phi' all do this. 'exp(-5e-14/(1 - (1 + (0.0*Rational(1, 3) + Rational(1, 10**29)))**2))' is accepted with hi 204.8 and builds 10**(1.09e15). Both 7408cfc and c4ddffc refuse it. The fixer's claim of 0 unsound in 120,000 cases holds only for its own grammar, which never produces a Float that cancels."
+     },
+     {
+      "id": "C2 (LOW regression: alpha-attractors with a parameter exponent refused; new tanh and e**z - 1 disk floors)",
+      "verdict": "closed",
+      "evidence": "I checked both proofs. tanh(z)/z is analytic and has no zeros for |z| < pi/2, so by minimum modulus its least value is on the circle. On the circle, d/ds log(cosh sqrt s / cos sqrt t) = tanh(a)/(2a) - tan(b)/(2b) <= 0, so the least value is tanh(r), at y = 0. |e**z - 1| >= 2|z| + 1 - e**|z| >= |z|(2 - expm1(r)/r). A numeric sweep of 60,000 points in mpmath (dps 60, with r near pi/2, near 1.2564 and down to 1e-30) gives a minimum ratio of exactly 1.0 for both. The tanh floor is used only for complex arguments with no pi, and it uses c.hi, which bounds |z|; log's mag includes +pi since R5-9. A complex-argument fuzz of 20,000 cases gave 0 unsound bounds. It covered sqrt(-x), sqrt(-1)*Float, complex sums, |z| near 1.2564 and pi/2, log(-x), and the shapes 1/tanh, tanh**-k, 1/(1 - exp(z)), exp(c/(1 - exp(z))) and 1.0 - exp(z). 1 - T for a complex T uses t.d1 correctly, with no spacing for a complex value. All 6 C2 tests fail on 7408cfc and pass on head.",
+      "residual": "None on soundness. Usability (the 26-shape verdict match against c4ddffc) is outside this lens."
+     },
+     {
+      "id": "C3 (LOW regression: linter quadratic in nesting depth)",
+      "verdict": "out-of-lens",
+      "evidence": "This is the frontend linter (src/lib/potentialValidator.ts), not a backend bound. Not checked under the soundness lens.",
+      "residual": "Doc nit: the lane notes say SNIPPET_CASES grew by 37, but the fixer's report says 40."
+     },
+     {
+      "id": "C4 (R5-5 partial: zero literal with a huge exponent reaches sympy's slow parse)",
+      "verdict": "closed",
+      "evidence": "On head, _custom_expr takes 0.000 to 0.017 s for each of these: 'phi + 0e-99999999999', '0.0e-99999999999', '00000.000e+99999999999', 'phi*0_0e-9_999_999_999', 'phi - 0e-99999999999', '0e99999999999', and a 4,088-character zero. 'phi + 1e-999' still builds 1.0e-999. sp.Float(0) is the same Float as sympy builds from every zero text I tried: prec 53, _mpf_ (0, 0, 0, 0) for '0.0', '0e-5', 40 and 80 zeros, '00.00e+300'. Its 53-bit precision also matches what the bound records, so a sum's prec is unchanged. A non-zero literal still has its exponent checked before the parse.",
+      "residual": "None."
+     },
+     {
+      "id": "C5 (R5-6 partial: exp(r*log(Float*surd)) hangs sympy)",
+      "verdict": "closed",
+      "evidence": "On head these build in 0.00 to 0.02 s. The 4 new tests: (0.25*2**Rational(3,4))**(phi/2) and **(Rational(1,2)*phi); (0.25*sqrt(pi)), (0.25*exp(-700)), (0.25*exp(Rational(1,3))), (0.25*pi**Rational(3,4)), (0.25*log(2)**Rational(3,4)), (0.25*(-2)**Rational(3,4)) and (0.25*sqrt(-1)*2**Rational(3,4)), each **Rational(1,2); sqrt(0.25*2**Rational(3,4))**3; exp(log(0.25*2**Rational(3,4))*Rational(1,2)*phi); and (2**Rational(3,4)*exp(-0.5))**Rational(1,2). check_potential accepts five symbolic-exponent shapes in 0.8 to 1.0 s, for example V0*(phi*0.25*2**Rational(3,4))**(phi/2) and V0*exp(phi*log(phi*0.25*2**Rational(3,4))/2), and their values are correct. Collapsing changes x by at most 2**-53 relative. That stays inside log's bounds (_ZERO_MARGIN 1e-9, and an argument holding a surd is irr, so it gets no near-1 floor).",
+      "residual": "None found."
+     },
+     {
+      "id": "C6 (NIT: linter names and parenthesised calls)",
+      "verdict": "out-of-lens",
+      "evidence": "This is frontend linter behaviour, not a backend bound.",
+      "residual": "Not checked under this lens."
+     }
+    ],
+    "regressions": [
+     {
+      "severity": "MEDIUM",
+      "file": "backend/src/ucgle_f1/m2_scalar/potentials.py",
+      "line": 756,
+      "summary": "Against both 7408cfc and c4ddffc: C1's _float_gap spacing candidate (2**-prec, a value's least distance from 1) is applied to values that are not Floats. It is used in _unit_pair (no_spacing = t.irr or t.cplx, line 756), _power (a.irr or b.irr, line 536) and sqrt (c.irr, line 991), and none of them checks t.ex, a.ex or c.ex. A Float that cancels leaves an exact value, because sympy's Float._new returns S.Zero: Float(0.5) - Float(0.5), 0.0*Rational(1, 3) and Float(1.0) - 1 are each exact Zero, so '1 + (0.0*Rational(1, 3) + R)' builds the exact Rational 1 + R. The _sum single-Float rule (line 477) also marks 'cosh(3.7e-19) - 1 + R' as ex=False, although it builds exactly R, so a t.ex check alone would not close this. In this case 7408cfc took d1 = _floor(t) = -20, which was sound.",
+      "scenario": "Head: '1 + (0.0*Rational(1, 3) + Rational(1, 10**20))' has d1 -15.96, but |v - 1| = 1e-20 (7408cfc: d1 -20). 'log(1 + (0.5 - 0.5 + Rational(1, 10**20)))' has floor -16.48 and value 1e-20. 'log(1 + (-3.3e-16 + 3.3e-16 + Rational(1, 10**29)))**-3' has hi 48.9 and value 10**87. 'exp(-5e-14/(1 - (1 + (0.0*Rational(1, 3) + Rational(1, 100000000000000000000000000000)))**2))' is accepted with hi 204.8, and sympy builds 10**(1.0857e15). check_potential (params V0 = 1e-10, phi0 = 5.5) accepts 'V0*phi**2 + V0*exp(<that>)' in 0.9 s, and the compiled V(5.5) is inf. 'V0*(phi + sin(exp(<that>)))' answers 'compiling it did not finish within 10 s' after 11.0 s and holds a compile slot. Through the ex misclassification: 'exp(-5e-14/(1 - (1 + (cosh(3.7e-19) - 1 + Rational(1, 10**20))**2)**2))' is accepted with hi 204.8 and builds 10**(1.09e26); 'phi + sin(exp(<that>))' did not finish in 20 s. 7408cfc refuses all of these ('exp() of argument up to 10**15.7' or '10**72.6'), and so does c4ddffc ('10**78.7' or '10**176'). My per-subtree fuzz with Float-cancelling atoms found these on head: seed 31, 8,000 cases: 33 unsound d1, 4 floors and 3 his. Seed 13, 8,000 cases: 103 unsound d1. All are in this family.",
+      "fix": "Use the spacing candidate only where the value is provably one Float. (a) In _unit_pair, no_spacing |= (t.ex and not terms[unit].prec): with a Float literal 1.0 the sum is a Float. (b) In _power, pass a.irr or b.irr or a.ex. (c) In sqrt, pass c.irr or c.ex. (d) Fix _sum's single-Float ex rule (new finding 1): an exact term can cancel the Float to S.Zero and leave the rest exact. In a scratch copy, (a) to (c) plus dropping that rule refused every payload above, and 16,000 fuzz cases gave 0 unsound value bounds. Dropping the rule outright also refuses 'log(1.0 + log(1.0 + phi))', which test_r4_api_potential_caps::test_r4_1 accepts, so (d) needs a narrower form. Add the payloads to _CONSTANTS and to the child-process refusal tests.",
+      "confidence": "confirmed"
+     },
+     {
+      "severity": "MEDIUM",
+      "file": "backend/src/ucgle_f1/m2_scalar/potentials.py",
+      "line": 477,
+      "summary": "Against c4ddffc (pre-existing at 7408cfc, which R5-CAPS introduced; the earlier verifier missed it, and this follow-up neither fixes it nor makes it worse except through regression 1): _sum's rule 'one Float that cannot vanish and no other Float to cancel it makes every non-zero value a Float' (ex=False) is false. Sympy returns exact S.Zero when a Float cancels against an exact term, and the exact terms after it stay exact. Two floors that apply only to Floats then hold an exact Rational. log's near-1 floor (line 1020) adds the digits candidate only when c.ex. cos's near-zero floor (line 1054) uses only -(2p+16) bits unless c.ex, c.irr or no prec.",
+      "scenario": "'(1/log(cosh(3.7e-19) - 1 + 1 + Rational(1, 10**20)))**18' is accepted on head and on 7408cfc with hi 293.2, but its value is 10**360. check_potential accepts 'V0*phi**2 + V0*(<that>)', and the compiled V(5.5) is inf. c4ddffc refuses it ('a subexpression may exceed 1.798e+308'). '1/cos(cosh(3.7e-19) - 1 + Rational(63008132762960627316194351129, 40112223136862338672703310447))**8' is accepted on head and on 7408cfc with hi 294, but its value is 10**469.03; that Rational is a convergent of pi/2. The cos floor is -36.75 against a value of 10**-58.63. c4ddffc refuses it. The constants stay exact and symbolic, so sympy does not hang on them, but the float64 bound does not hold.",
+      "fix": "Set ex=False for a sum only when no term may be an exact non-zero number (rule 2, 'floats and not any(t.ex or t.irr)'), or otherwise prove that no exact term can cancel the Float. Symbol terms count too, because phi/phi cancels to 1. Check that honest potentials such as 'log(1.0 + log(1.0 + phi))' stay accepted. Pin both payloads in _CONSTANTS.",
+      "confidence": "confirmed"
+     }
+    ],
+    "newFindings": [
+     {
+      "severity": "LOW",
+      "file": "backend/src/ucgle_f1/m2_scalar/potentials.py",
+      "line": 1387,
+      "summary": "Pre-existing on c4ddffc, outside the follow-up's changes. The caps accept cosh or tanh of phi**Rational(p, q) with a large q. compile_potential's sp.diff then runs time linear in q, or effectively forever: Derivative asks is_zero, cosh._eval_is_real builds Mod(im(arg), pi), and Mod.eval calls gcd, which builds a dense polynomial of degree about q. The caps bound only the exponent's size and digits.",
+      "scenario": "In-process, diff1 of cosh(phi**Rational(1000001, 1000000)) takes 3.2 s, of cosh(phi**Rational(10000001, 10000000)) 29 s, and of tanh(phi**Rational(1000001, 1000000)) 3.7 s. With a 29-digit exponent such as Rational(63008132762960627316194351129, 40112223136862338672703310447) it never returns; my symbolic fuzz had 5 timeouts in 30,000 cases, all this shape. sin and exp of the same power differentiate in 0.02 s. check_potential contains it: the child hits its memory limit and refuses in 2.5 to 2.9 s with 'it does not compile (MemoryError: )', on head and on c4ddffc. The message is misleading, and a caller of compile_potential with no child would hang.",
+      "fix": "Bound the denominator of a non-integer Rational exponent on a symbolic base (for example q <= 10**4), or refuse such a power inside cosh, tanh, sinh and cos, with a clear message. Or record it as contained by the child's memory limit, and change the refusal text so it names the cause.",
+      "confidence": "confirmed"
+     }
+    ]
+   },
+   {
+    "lens": "usability (frontend linter and over-refusal). I checked head 12f8b50 against 7408cfc and c4ddffc. Everything was read-only: base worktrees were in scratch and have been removed, the lane worktree is clean, nothing was committed or pushed. Done at 16:58 UTC.",
+    "items": [
+     {
+      "id": "C1 (Float rounding in distance-from-1 floors)",
+      "verdict": "out-of-lens",
+      "evidence": "Soundness item, so I did not try to break the floors. Over-refusal side only: 42 honest shapes heavy in Floats and Floats near 1 are all accepted on head, 7408cfc and c4ddffc. Examples: V0*(1.0000001 - exp(-phi)), V0*(1 - 0.9999999*exp(-phi)), V0*(1.0 + 3.3e-16*phi), V0*(sqrt(1.0 + phi**2) - 1.0), V0*(1.0 - exp(-phi))**1.5, the default snippet's 2.718281828**(-0.8164965809*phi) form. The fixer's claim 'no verdict changed on the 173-potential corpus' reproduces: head equals 7408cfc on all 173.",
+      "residual": "None for over-refusal. Soundness is left to the soundness lens."
+     },
+     {
+      "id": "C2 (alpha-attractor T-/E-models with a parameter exponent refused)",
+      "verdict": "closed",
+      "evidence": "In my 106-potential standard corpus (Starobinsky x8, T/E alpha-attractors with literal and parameter exponents, natural, hilltop, power-law, Higgs-like, Coleman-Weinberg, misc), head regains every alpha-attractor that 7408cfc refused: 11 here, 13 across all my corpora. Examples: V0*tanh(phi/sqrt(6*alpha))**(2*n), **n, (tanh(..)**2)**n, V0*(1 - exp(-sqrt(2/(3*alpha))*phi))**(2*n), **n, Lambda**4*tanh(..)**(2*n), tanh(sqrt(phi))**(2*n). Head refuses none that 7408cfc accepted. alpha.txt reproduces: head 26/26 = c4ddffc 26/26 (7408cfc 16). Through the API path (check_potential, then compile_potential, phi0=5.5), the T-model and E-model with n=1 are 'check OK; compiled' on head. Targeted pytest on head (test_r4_api_potential_caps, test_potential_vectors, test_r5_caps_potential_bounds, test_frontend_potential_configs): 241 passed.",
+      "residual": "The named shapes are fixed. The root cause is not: the digits floor was restricted in R5-1, so a sum like '1 + T', with T a non-literal power or a parameter-scaled trig term, gets floor -inf. That root cause still refuses other standard potentials that c4ddffc accepted, KKLTI with a parameter exponent among them. Reported separately as a regression against c4ddffc. It is not in the lane's Remaining."
+     },
+     {
+      "id": "C3 (linter quadratic in nesting depth)",
+      "verdict": "closed",
+      "evidence": "Timed with bun on head, best of 5, with the cache cleared between runs.\n- 4096 '(': 0.34 ms on head, 306 ms on 7408cfc.\n- 4093 '(' + phi: 0.14 ms on head, 250 ms on 7408cfc.\n- 2046-deep nested phi: 0.13 ms on head, 119 ms on 7408cfc.\n- 40,000 '(': 0.15 ms on head. 40,003-character nested phi: 0.06 ms.\n- 'def V(x): return ' + 4096 '(': 0.02 ms on head, 233 ms on 7408cfc.\n- Depth-32 snippet sin^32(phi): 0.09-0.12 ms. sin^200(phi): 0.41 ms.\nMessages:\n- More than 4096 characters gives one error at 1:1, 'The snippet is longer than 4096 characters, the backend's limit.' This matches the backend's len(source) check before strip().\n- 201 nested brackets gives one error, 'Brackets are nested more than 200 deep; Python refuses that.' 200 gives none. The backend agrees: 200 nested parens around phi is accepted, 201 is refused.\n- Brackets inside comments or docstrings are not counted, as in Python.\nThe Rational check that reads only the first 3 non-paren tokens agrees with the backend on 26 probes, e.g. Rational((-(1)), 2), Rational(-(-1), 2), Rational(-(1)*2, 3), Rational(1(), 3), Rational(0x10, -0b11), Rational(1, 2,).\nThe cache returns fresh copies, and the vitest for that passes.\nThe head vitest files potentialValidator and potentialEvaluator pass 216/216. With head's test file and fixture on 7408cfc's linter, 24 of 202 fail, including the time-budget and limits tests. The new tests are therefore effective.",
+      "residual": "Two small points, both minor.\n(1) The linter does not flag the backend's AST limits: depth over 32 and over 512 nodes. sin^32(phi), only 163 characters, is clean in the linter but refused by the backend ('expression nested deeper than 32 levels'), as is 'phi+'*1023+'phi'. This was the same on 7408cfc and c4ddffc and is recorded as Decision-by-build 15. That decision's reason, 'parentheses add no AST depth', holds only for parentheses. Calls, powers and unary operators do add depth, and the linter's frame stack could count them.\n(2) Linting is not strictly linear. pyStrip's PY_STRIP regex, /^[ws]+|[ws]+$/g, backtracks quadratically over a run of whitespace inside the snippet: 'x' + 4094 spaces + 'x' takes 11 ms (7408cfc: 0.07 ms). The regex alone takes 0.95, 3.6, 13.9 and 55.6 ms at 1k, 2k, 4k and 8k characters. The 4096-character cap bounds this to about 14 ms per lint. See the NIT in newFindings."
+     },
+     {
+      "id": "C4 (zero literal with huge exponent reached sympy's slow parse)",
+      "verdict": "out-of-lens",
+      "evidence": "This is a hang item. Over-refusal side only: 'phi + 0e-5', 'phi**2 + 0.0', '0.0*phi + 1e-10*phi**2' and 'V0*(1.0 + 0.0*phi)' are accepted on head, 7408cfc and c4ddffc.",
+      "residual": "None for over-refusal."
+     },
+     {
+      "id": "C5 (exp(r*log(Float*surd)) hang; log of Float*surd collapsed)",
+      "verdict": "out-of-lens",
+      "evidence": "This is a hang item. Over-refusal side only: 10 honest shapes with a log of a surd are accepted on all three versions. They include A*phi**4*log(phi/(sqrt(2)*v)), V0*log(0.5*sqrt(2)*phi), lam*phi**4*log(sqrt(2)*phi/0.3), V0*(1 + 0.1*log(0.25*sqrt(2)*phi)), A*phi**4*(log(phi**2/(0.5*sqrt(2))) - 0.5), V0*exp(log(0.25*sqrt(2))*phi) and V0*(0.25*sqrt(2))**phi. I saw no over-refusal from Decision-by-build 14.",
+      "residual": "None for over-refusal."
+     },
+     {
+      "id": "C6 (linter errors on parenthesised function names and Python-valid Unicode identifiers)",
+      "verdict": "partial",
+      "evidence": "I generated grammar snippets with Unicode names (XID letters, XID_Continue marks, ZWJ/ZWNJ, chars that are not XID raw but are XID after NFKC, non-identifier chars, odd whitespace), parenthesised calls, math-alphanumeric and fullwidth function names, and def forms. Seeds 11-14 gave 32,000 snippets: 30,198 shape cases after leaving out magnitude refusals. I compared head's lintPotentialSnippet (bun) with head's _custom_expr.\n- Head: 1,703 disagreements. 0 are cases where the backend accepts and the linter errors. All 1,703 are refusals the linter misses, and all fall in one class (below).\n- 7408cfc on the same set: 4,470 (4,331 linter errors on accepted snippets: parenthesised names, Unicode; 139 missed refusals).\n- c4ddffc: 9,258.\n- A mutation fuzz (seeds 41-42, 19,988 shape cases) gives 18 on head: 17 in the same class and 1 pre-existing form-feed case.\n- 0 disagreements on 92 handcrafted parenthesised-call probes, e.g. (exp)(phi), (\\nexp\\n)(phi), (exp) # c\\n(phi), (-exp)(phi), (exp,)(phi), sin((exp))(phi), (exp)(phi)(phi), (sp.exp)(phi), (Rational)(1, 2.0), (exp)() and (exp)(phi, phi). The strip cases agree too (NBSP, U+3000, \\x0c, \\x0b, \\x1c, U+2028, U+0085, BOM).\n- No honest potential gets a linter error: 0 of 453 on head, 7408cfc and c4ddffc.",
+      "residual": "The claim 'names are read as CPython reads them: ... then NFKC normalization, then XID_Start ... XID_Continue' is wrong about the order. CPython's tokenizer (verify_identifier -> _PyUnicode_ScanIdentifier) checks XID_Start/XID_Continue on the raw characters. Only afterwards does the parser NFKC-normalize the name. The linter (potentialValidator.ts:397-398) tests IDENTIFIER on raw.normalize('NFKC'). So any name holding a raw character that is not XID but becomes XID under NFKC lints clean while Python refuses it:\n- 'phi²'\n- 'm²*phi**2/2'\n- 'φ²'\n- 'def V(φ): return φ²'\n- 'phi**2/2*λ₄'\n- '＿a*phi'\n- '︳a*phi'\n- '™*phi'\n- 'Ⓐ*phi'\n- '㎏*phi'\nThe backend refuses each with 'invalid character '²' (U+00B2)'. This is a regression against 7408cfc, which flagged '`²` is not allowed'; c4ddffc also missed it. See regressions.\nSmaller points:\n(a) Keywords are matched on the NFKC'd text, while Python matches the raw text. 'ｌａｍｂｄａ*phi' and 'ｉｆ*phi' get linter errors but _custom_expr accepts them. Such a snippet can never run, because a 'lambda' parameter name is refused, so nothing reaches the user. 'ｄｅｆ V(x): return x' lints clean but the backend refuses it.\n(b) U+1C89 and U+10D50 (Unicode 16) lint clean on bun but Python 3.13 (15.1) refuses them. The fixer recorded this caveat.\nI tried a prototype of the fix in scratch: test IDENTIFIER on the raw run, and use NFKC only for the token text and the 'bad' character search. It removed all 1,703 + 17 class disagreements, added none, and head's 202 linter vitests passed with it. No current test pins the wrong order, so no test needs correcting (R4)."
+     }
+    ],
+    "regressions": [
+     {
+      "severity": "LOW",
+      "file": "src/lib/potentialValidator.ts",
+      "line": 398,
+      "summary": "C6 regression against 7408cfc (c4ddffc had the same gap). The linter NFKC-normalizes a name before checking XID_Start/XID_Continue, but CPython checks the raw characters first and normalizes later. Names holding superscript or subscript digits, a fullwidth or presentation-form low line, or letterlike symbols such as ™ and ㎏ now lint clean, while the backend refuses them as 'invalid character'. 7408cfc flagged them ('`²` is not allowed in a potential'). The same check feeds the 'bad' character search on lines 399-404.",
+      "scenario": "A user types 'phi²', 'm²*phi**2/2', '0.5*m**2*φ²', 'phi**2/2*λ₄' or 'def V(ψ): return m²*ψ²/2' in the Configurator's custom editor. Head's linter shows no error, so the editor looks valid. On submit the API returns 422 'customPython must be one expression in phi ... it does not parse (invalid character '²' (U+00B2), line 1)'. On 7408cfc the editor marked the ² at once. In my grammar fuzz (30,198 shape cases) this one class covers all 1,703 head disagreements. Characters involved: ², ³, ¹, ⁴, ⁰, ₂, ₀, ＿ (U+FF3F), ︳ (U+FE33) at a name's start, ㎏, Ⓐ, ①, ™. Python check: ast.parse('phi²') gives SyntaxError 'invalid character '²' (U+00B2)', although 'phi2'.isidentifier() is true.",
+      "fix": "In tokenize(), test the raw run: IDENTIFIER.test(raw). The first character must be \\p{XID_Start} or U+005F, the rest \\p{XID_Continue}. Find 'bad' on the raw characters without normalizing. Keep text = raw.normalize('NFKC') for the token. Match KEYWORDS on the raw text, so 'ｌａｍｂｄａ' and 'ｄｅｆ' read as names, as in Python. Add vectors to gen_potential_vectors.py: 'phi²', 'm²*phi**2/2', 'phi**2/2*λ₄', '＿a*phi', '︳a*phi', 'a︳*phi' (accepted), '™*phi', 'def V(x²): return x²'. Correct the describe title 'NFKC, then XID_Start and XID_Continue'. A prototype of this passed all 202 head linter vitests and left 0 disagreements in 50,186 fuzz cases, apart from the pre-existing form-feed case.",
+      "confidence": "confirmed"
+     },
+     {
+      "severity": "LOW",
+      "file": "backend/src/ucgle_f1/m2_scalar/potentials.py",
+      "line": 445,
+      "summary": "Over-refusal against c4ddffc, present since 7408cfc, which C2 did not cover and the lane's Remaining does not list. A sum such as 1 + T, where T is a non-literal power or a parameter-scaled trig term, has floor -inf: the irr branch of _sum, once R5-1 limited the digits floor to a single Rational (_floor :207). Its reciprocal or non-literal power is then refused with the misleading 'a subexpression may exceed 1.798e+308, the largest float64'. c4ddffc accepted all of these. The literal-exponent spellings are accepted on head.",
+      "scenario": "KKLT inflation (Encyclopaedia Inflationaris KKLTI) with a parameter exponent fails through check_potential on head. Params {V0: 1e-10, mu: 1.0, p: 4.0, phi0: 5.5}. 'V0/(1 + (mu/phi)**p)' and 'V0*phi**p/(phi**p + mu**p)' give ValueError 'custom potential: a subexpression may exceed 1.798e+308, the largest float64'. c4ddffc gives 'check OK; compiled' for both. 'V0*phi**4/(phi**4 + mu**4)' is accepted on both. The same holds for each of these in _custom_expr: head and 7408cfc refuse, c4ddffc accepts.\n- 'V0*(1 + (phi/mu)**n)**-1'\n- 'V0/(1 + phi**n)'\n- 'V0/(mu**n + phi**2)'\n- 'V0/(phi**p + mu**p)'\n- 'V0*phi**(2*n)/(1 + phi**(2*n))'\n- 'V0*tanh(phi/mu)**n/(1 + tanh(phi/mu)**n)'\n- 'V0/(1 + alpha*cos(phi/f))'\n- 'V0*log(1 + alpha*cos(phi/f))'\n- 'V0/(alpha + cos(phi/f))'\n- 'V0*(1 + cos(phi/f))**n'\n- 'V0*(1 + alpha*log(phi/mu))**p'\n'V0/(2 + alpha*cos(phi/f))' is accepted, so the refusal depends only on whether the checker can prove dominance. None of these is in the lane's 173-potential, alpha.txt or remaining.txt corpora. On those my runs reproduce the lane's numbers exactly: honest 171/173 on head equals 7408cfc, the only refusal new against c4ddffc is V0/sin(pi*phi); alpha.txt 26/26.",
+      "fix": "Option 1: give a sum a floor, or skip the floor, when it cannot become a number. If some term has a real symbol and no cancelling form (the check R5-2's quadratic floors already use), sympy keeps the sum symbolic, and lambdify evaluates it in float64. Option 2: extend C2's approach to non-literal powers of a possibly negative base. At minimum, record this as a Decision-by-build next to Decision-by-build 12, add KKLTI to the honest corpus, and change the message to say what to do: 'write a literal exponent, or (mu**2/phi**2)**(p/2)'. I checked that this workaround is accepted on head.",
+      "confidence": "confirmed"
+     }
+    ],
+    "newFindings": [
+     {
+      "severity": "NIT",
+      "file": "src/lib/potentialValidator.ts",
+      "line": 234,
+      "summary": "C6's pyStrip (commit 973af5e) uses PY_STRIP = /^[ws]+|[ws]+$/g. The [ws]+$ alternative is retried at every position inside a run of whitespace, which is quadratic, so linting is not linear as C3 claims. The 4096-character cap bounds it to about 14 ms per lint. The editor lints each change once without the cache; its second call hits the cache.",
+      "scenario": "'x' + 4094 spaces + 'x' takes 11 ms on head, 0.07 ms on 7408cfc. 'phi' + 4092 spaces + '#' takes 7.5 ms (0.07 ms on 7408cfc). 'phi' + 4090×U+3000 + '+1' takes 9.5 ms (4.6 ms on 7408cfc). The regex alone takes 0.95, 3.6, 13.9 and 55.6 ms at 1k, 2k, 4k and 8k internal spaces. Without the cap it would grow quadratically.",
+      "fix": "Find the strip bounds with two index loops: forward from 0 and back from the end while the character is in PY_SPACE. Then blank only those ranges, keeping \\n and \\r. Or use a sticky regex at index 0 and a backward scan for the end.",
+      "confidence": "confirmed"
+     },
+     {
+      "severity": "NIT",
+      "file": "src/lib/potentialValidator.ts",
+      "line": 417,
+      "summary": "Pre-existing, and the same on 7408cfc. The linter never flags the backend's AST limits: nesting over 32 levels and over 512 nodes. Decision-by-build 15 keeps them backend-only 'because parentheses add no AST depth', but calls, powers and unary operators do add depth, and the linter already tracks call frames.",
+      "scenario": "'sin('*32 + 'phi' + ')'*32 is 163 characters and has no linter errors, but the backend refuses it with 'expression nested deeper than 32 levels'. 'phi+'*1023 + 'phi' gets no linter errors, but the backend says 'expression too large (> 512 nodes)'. Both versions behave the same way.",
+      "fix": "Optional. Count AST depth from the frame stack: a call adds 1, a power adds 1, a unary minus adds 1, a group adds nothing. Count the nodes, then give one message at depth > 32 or nodes > 512, as the backend does. Or reword Decision-by-build 15's reason to say these limits are deliberately left to the backend.",
+      "confidence": "confirmed"
+     },
+     {
+      "severity": "NIT",
+      "file": "src/lib/potentialValidator.ts",
+      "line": 255,
+      "summary": "Pre-existing, and the same on 7408cfc. A form feed in a def's indentation resets the column to 0 in Python's tokenizer. The linter counts it as ordinary whitespace, so a body indented with spaces then \\f lints clean but does not parse.",
+      "scenario": "'def V(psi):\\n    \\freturn psi**2' and 'def V(psi):\\n   \\f\\\"\\\"\\\"T-model.\\\"\\\"\\\"\\n    return psi**2' get no linter errors. The backend says 'expected an indented block after function definition on line 1'. Found once in 19,988 mutation cases.",
+      "fix": "In the indentation scan, reset the column count to 0 on \\f, as CPython's tokenizer does.",
+      "confidence": "confirmed"
+     }
+    ]
+   }
+  ]
+ }
+]
