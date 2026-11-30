@@ -277,7 +277,7 @@ def _literal_bound(value: object, text: str) -> _Bound:
             f"numeric literals must be 0 or satisfy 1e-{MAX_CUSTOM_CONSTANT_DIGITS} <= |x| <= "
             f"{MAX_CUSTOM_LITERAL:g}",
         )
-    f = sp.Float(text)
+    f = _float_literal(text)
     if f.is_zero:
         return _Bound(digits=0, hi=0.0, lo=0.0, prec=f._prec, nonneg=True, ex=False, irr=False,
                       pi=False)
@@ -286,6 +286,19 @@ def _literal_bound(value: object, text: str) -> _Bound:
         raise _reject(f"numeric literals must satisfy |x| <= {MAX_CUSTOM_LITERAL:g}")
     return _Bound(digits=0, hi=mag, lo=mag, prec=f._prec, nonneg=True, ex=False, irr=False,
                   zero=False, pi=False)
+
+
+def _float_literal(text: str) -> sp.Float:
+    """The sympy Float of a float literal's text. A zero is ``sp.Float(0)``, the
+    same Float (53 bits, value 0) without the parse: ``0e-99999999999`` keeps
+    sympy's parse busy for minutes (W1 R5-CAPS, C4). Any other literal's
+    exponent is bounded before this is called."""
+    try:
+        if not decimal.Decimal(text):
+            return sp.Float(0)
+    except decimal.InvalidOperation:
+        pass
+    return sp.Float(text)
 
 
 def _float_text(node: ast.Constant, source: str) -> str:
@@ -1092,10 +1105,17 @@ def _fractional_power(base: sp.Expr, exponent: sp.Expr) -> sp.Expr:
     precision, the value sympy's own evaluation of such a power gives where
     it returns (``(0.25*3**Rational(1, 3))**Rational(1, 2)`` is
     0.600468477588001 either way)."""
+    if isinstance(exponent, sp.Rational) and not exponent.is_Integer:
+        base = _collapse_float_surd(base)
+    return base**exponent
+
+
+def _collapse_float_surd(base: sp.Expr) -> sp.Expr:
+    """A product holding a Float and a surd (a non-integer power of a Rational),
+    with its numbers evaluated to one Float at the Float's precision; any
+    other expression unchanged (see :func:`_fractional_power`)."""
     if (
         isinstance(base, sp.Mul)
-        and isinstance(exponent, sp.Rational)
-        and not exponent.is_Integer
         and any(isinstance(t, sp.Float) for t in base.args)
         and any(isinstance(t, sp.Pow) and t.base.is_Rational and not t.exp.is_Integer
                 for t in base.args)
@@ -1104,8 +1124,8 @@ def _fractional_power(base: sp.Expr, exponent: sp.Expr) -> sp.Expr:
         numbers = [t for t in base.args if t.is_number]
         others = [t for t in base.args if not t.is_number]
         # One Float (or a complex Float a + b*I for a negative surd's root).
-        base = sp.Mul(sp.Mul(*numbers).evalf(prec_to_dps(prec)), *others)
-    return base**exponent
+        return sp.Mul(sp.Mul(*numbers).evalf(prec_to_dps(prec)), *others)
+    return base
 
 
 def _build(node: ast.AST, source: str, symbols: dict[str, sp.Symbol]) -> sp.Expr:
@@ -1113,7 +1133,7 @@ def _build(node: ast.AST, source: str, symbols: dict[str, sp.Symbol]) -> sp.Expr
     if isinstance(node, ast.Constant):
         if isinstance(node.value, int):
             return sp.Integer(node.value)
-        return sp.Float(_float_text(node, source))
+        return _float_literal(_float_text(node, source))
     if isinstance(node, ast.Name):
         if node.id in symbols:
             return symbols[node.id]
@@ -1145,6 +1165,11 @@ def _build(node: ast.AST, source: str, symbols: dict[str, sp.Symbol]) -> sp.Expr
         arg = _build(node.args[0], source, symbols)
         if node.func.id == "sqrt":
             return _fractional_power(arg, sp.Rational(1, 2))
+        if node.func.id == "log":
+            # Sympy rewrites exp(r*log(x)) as x**r, also inside a sum
+            # (exp(log(x)/2 + phi)), where _fractional_power never sees it:
+            # log's argument gets the same collapse (W1 R5-CAPS, C5).
+            arg = _collapse_float_surd(arg)
         return _SAFE_FUNCTIONS[node.func.id](arg)
     raise _reject(f"{type(node).__name__} not allowed")  # unreachable after _Checker
 

@@ -406,6 +406,13 @@ _SURD_POWERS = [
     ("V0*sqrt(phi*0.25*2**Rational(3, 4))", lambda x: 1e-10 * math.sqrt(x * 0.25 * 2**0.75)),
     ("phi*(0.25*2**Rational(3, 4))**Rational(1, 3)", lambda x: x * (0.25 * 2**0.75) ** (1 / 3)),
     ("phi**2*sqrt(sqrt(0.5/sqrt(sqrt(2))))", lambda x: x**2 * math.sqrt(math.sqrt(0.5 / 2**0.25))),
+    # C5 (R5-CAPS follow-up): sympy's own rewrite exp(r*log(x)) -> x**r, also
+    # inside a sum, which _fractional_power never saw; each hangs on 7408cfc.
+    ("phi*exp(Rational(1, 2)*log(0.25*2**Rational(3, 4)))",
+     lambda x: x * math.sqrt(0.25 * 2**0.75)),
+    ("V0*exp(log(phi*0.25*2**Rational(3, 4))/2)", lambda x: 1e-10 * math.sqrt(x * 0.25 * 2**0.75)),
+    ("exp(log(0.25*2**Rational(3, 4))/2 + phi)", lambda x: math.sqrt(0.25 * 2**0.75) * math.exp(x)),
+    ("phi*exp(Rational(3, 2)*log(0.25*2**Rational(3, 4)))", lambda x: x * (0.25 * 2**0.75) ** 1.5),
 ]
 
 
@@ -472,3 +479,15 @@ def test_r5_5_a_tiny_float_literal_is_refused_before_sympy_parses_it() -> None:
     assert time.monotonic() - started < 2.0
     assert _custom_expr("phi**2 + 1e-1000*phi") is not None
     assert _custom_expr("phi**2 + 0.0*phi") is not None
+
+
+def test_c4_a_zero_literal_with_a_huge_exponent_is_not_parsed_by_sympy() -> None:
+    """C4 (R5-CAPS follow-up): a zero mantissa skipped R5-5's exponent check,
+    and sympy's parse of ``0e-99999999999`` runs for minutes (7408cfc). A zero
+    literal is ``sp.Float(0)``, the Float sympy builds from any zero text."""
+    started = time.monotonic()
+    for source in ("phi + 0e-99999999999", "phi + 0.0e-3000000", "phi + 00.00e-99999999999*phi"):
+        assert _custom_expr(source) == sp.Symbol("phi"), source
+    assert time.monotonic() - started < 2.0
+    zero = _custom_expr("0e-5 + 0*phi")
+    assert zero == 0
