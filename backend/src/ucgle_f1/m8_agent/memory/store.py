@@ -72,15 +72,30 @@ def redact_secrets(value: Any) -> Any:
     Keys are matched case-insensitively at any depth (``_SECRET_KEY_PARTS``).
     In every other string, token-shaped text is replaced (``_TOKEN_SHAPED``,
     round 5), and an unparsed-arguments ``_raw`` value is replaced whole.
+    String keys get the same token-shaped replacement (a token used as a key);
+    two keys that become equal stay apart (``[redacted]#2``), so no value is lost.
     """
     if isinstance(value, dict):
-        return {k: _REDACTED if _is_secret_key(k) and v is not None else redact_secrets(v)
-                for k, v in value.items()}
+        out: dict[Any, Any] = {}
+        for k, v in value.items():
+            key = _redact_key(k, out)
+            out[key] = _REDACTED if _is_secret_key(k) and v is not None else redact_secrets(v)
+        return out
     if isinstance(value, (list, tuple)):
         return [redact_secrets(v) for v in value]
     if isinstance(value, str):
         return _TOKEN_SHAPED.sub(_REDACTED, value)
     return value
+
+
+def _redact_key(key: Any, taken: dict[Any, Any]) -> Any:
+    if not isinstance(key, str):
+        return key
+    redacted = _TOKEN_SHAPED.sub(_REDACTED, key)
+    candidate, n = redacted, 2
+    while candidate in taken:
+        candidate, n = f"{redacted}#{n}", n + 1
+    return candidate
 
 
 def _is_secret_key(key: Any) -> bool:

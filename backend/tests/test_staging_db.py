@@ -16,6 +16,7 @@ import os
 import re
 import uuid
 from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote, urlsplit, urlunsplit
@@ -914,25 +915,219 @@ def test_seed_checks_the_database_before_any_auth_request(empty_database: str) -
     )
 
 
-# ── Decision-by-build 6: a non-empty forged-row report fails the deploy ────
+# ── Decision-by-build 6 (amended, R5-OPS follow-up): the forged-row gate ────
+#
+# The deploy fails only on rows the Gate 1 guards cannot have produced since
+# they exist: a forgery-only kind, or a row that existed when the guards were
+# applied (20261130102000's baseline). Rows that routine operations produce
+# after the guards are reported as counts by kind and do not fail the deploy.
+# The job log carries kinds and counts only: no user or tenant id, no slug.
+
+FORGED_GATE = "20261130102000"
+_UUID = re.compile(
+    r"[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}", re.IGNORECASE
+)
+_BLOCKING = "forged-row report: {n} row(s) block the deploy: {kinds}"
+_CLIENT_RUN = (
+    "insert into public.runs (id, author_user_id, tenant_id, config) values (%s, %s, %s, '{}')"
+)
+_WARNING = (
+    "forged-row report: {n} row(s) that operations after the Gate 1 guards can produce "
+    "(warning, not blocking): {kinds}"
+)
+
+
+def _refusal(n: int, kinds: str) -> str:
+    return (
+        f"admin seed failed: qcompass_forged_row_report lists {n} row(s) that the Gate 1 guards "
+        f"cannot have produced ({kinds}): review them "
+        "(select * from public.qcompass_forged_row_gate() where blocking) "
+        "before the admin is seeded and the API deploys (LEDGER Decision-by-build 6)\n"
+    )
+
+
+def _user(db: str, email: str) -> str:
+    return str(_sql(db, "insert into auth.users (email) values (%s) returning id", email)[0][0])
+
+
+def _tenant(db: str, slug: str, owner: str) -> str:
+    tenant = str(_sql(
+        db, "insert into public.tenants (name, slug, created_by) values (%s, %s, %s) returning id",
+        slug.title(), slug, owner,
+    )[0][0])
+    _member(db, tenant, owner, "owner")
+    return tenant
+
+
+def _member(db: str, tenant: str, user: str, role: str) -> None:
+    _sql(db, "insert into public.tenant_members (tenant_id, user_id, role) values (%s, %s, %s)",
+         tenant, user, role)
+
+
+@contextmanager
+def _as_user(db: str, user_id: str) -> Iterator[psycopg.Connection]:
+    """A connection acting as a verified ``authenticated`` user (PostgREST's convention)."""
+    with psycopg.connect(db) as conn:
+        conn.execute("set local role authenticated")
+        claims = {"sub": user_id, "role": "authenticated", "email_verified": True}
+        conn.execute("select set_config('request.jwt.claims', %s, true)", (json.dumps(claims),))
+        yield conn
+
+
+@contextmanager
+def _rolled_back_from(db: str, version: str) -> Iterator[None]:
+    """Every migration from ``version`` on rolled back for the block, then applied again."""
+    versions = [r[0] for r in _sql(
+        db,
+        "select version from supabase_migrations.schema_migrations"
+        " where version >= %s order by version",
+        version,
+    )]
+    for v in reversed(versions):
+        migrate_mod.rollback(v, db)
+    try:
+        yield
+    finally:
+        assert migrate_mod.apply_migrations(db) == versions
+
+
+def _no_ids_in(log: str, *values: str) -> None:
+    """No user or tenant id and no slug in the job log; no UUID at all in the report's lines."""
+    for value in values:
+        assert value not in log, f"the job log names {value!r}"
+    for line in log.splitlines():
+        if "forged-row" in line:
+            assert not _UUID.search(line), line
 
 
 def test_seed_refuses_while_the_forged_row_report_lists_rows() -> None:
-    """The report runs after the migrations, before any Auth request, on every deploy."""
+    """A tier an owner raised while main's "owners update tenants" allowed it (before
+    tenants_write_guard, 20261102100000) blocks every deploy, before any Auth request,
+    until it is resolved."""
     db = _test_db()
-    tenant = _sql(
-        db,
-        "insert into public.tenants (name, slug, subscription_tier) values ('Paid', 'paid-r5', 'pro')"
-        " returning id::text",
-    )[0][0]
+    sfx = uuid.uuid4().hex[:8]
+    olive, slug = _user(db, f"olive-{sfx}@example.test"), f"paid-r5-{sfx}"
+    with _rolled_back_from(db, "20261102100000"):
+        tenant = _tenant(db, slug, olive)
+        with _as_user(db, olive) as conn:
+            assert conn.execute("update public.tenants set subscription_tier = 'pro' where id = %s",
+                                (tenant,)).rowcount == 1
     rc, out, err = _run(["seed-admin"], _env(db))  # any HTTP request fails the test
     assert rc == 1
-    assert out.startswith(f"forged-row report: tenant_tier_not_free {tenant} (tenant {tenant}): ")
-    assert err == (
-        "admin seed failed: qcompass_forged_row_report lists 1 row(s) (tenant_tier_not_free): "
-        "review them before the admin is seeded and the API deploys (LEDGER Decision-by-build 6)\n"
-    )
-    assert _counts(db) == (0, 0)
+    assert out == _BLOCKING.format(n=1, kinds="tenant_tier_not_free 1") + "\n"
+    assert err == _refusal(1, "tenant_tier_not_free 1")
+    _no_ids_in(out + err, olive, tenant, slug)
+    assert _sql(db, "select count(*) from public.user_roles where role = 'admin'") == [(0,)]
     _sql(db, "update public.tenants set subscription_tier = 'free' where id = %s", tenant)
     fake = FakeAuthAdmin(db)
     assert _run(["seed-admin"], _env(db), fake)[0] == 0  # reviewed and resolved: the seed runs
+
+
+def test_seed_warns_but_runs_after_routine_tenant_operations() -> None:
+    """R5-OPS verifier MEDIUM: a member removed after writing a run (and an object under
+    it), a member demoted, an author's account deleted and a tier set by billing each list a
+    report row; each failed every later staging deploy, and the log named users and tenants."""
+    db = _test_db()
+    _sql(db, "grant select, insert, update, delete on storage.objects to anon, authenticated")
+    sfx = uuid.uuid4().hex[:8]
+    names = ("ada", "bob", "carol", "dan")
+    ada, bob, carol, dan = (_user(db, f"{n}-{sfx}@example.test") for n in names)
+    slug = f"acme-{sfx}"
+    tenant = _tenant(db, slug, ada)
+    runs = {}
+    for name, user in (("bob", bob), ("carol", carol), ("dan", dan)):
+        _member(db, tenant, user, "member")
+        runs[name] = f"qc_{name}_{sfx}"
+        with _as_user(db, user) as conn:  # "authenticated users create runs": a writer may
+            conn.execute(_CLIENT_RUN, (runs[name], user, tenant))
+    with _as_user(db, bob) as conn:
+        conn.execute("insert into storage.objects (bucket_id, name) values ('run-artifacts', %s)",
+                     (f"{runs['bob']}/out.json",))
+    with _as_user(db, ada) as conn:  # "admins manage members"
+        assert conn.execute("delete from public.tenant_members where tenant_id = %s"
+                            " and user_id = %s", (tenant, bob)).rowcount == 1
+        assert conn.execute("update public.tenant_members set role = 'viewer' where tenant_id = %s "
+                            "and user_id = %s", (tenant, dan)).rowcount == 1
+    _sql(db, "delete from auth.users where id = %s", carol)  # offboarding: author_user_id -> null
+    _sql(db, "update public.tenants set subscription_tier = 'pro' where id = %s", tenant)  # billing
+    fake = FakeAuthAdmin(db)
+    rc, out, err = _run(["seed-admin"], _env(db), fake)
+    assert rc == 0, err
+    assert err == ""
+    kinds = ("client_run_without_author 1, run_author_not_a_writer 2, "
+             "storage_object_of_such_run 1, tenant_tier_not_free 1")
+    lines = out.splitlines()
+    assert lines[0] == _WARNING.format(n=5, kinds=kinds)
+    assert lines[1].startswith("admin user ") and lines[2].startswith("admin role: granted")
+    _no_ids_in(out + err, ada, bob, carol, dan, tenant, slug, *runs.values())
+    gate = sorted(_sql(db, "select kind, ref, blocking from public.qcompass_forged_row_gate()"))
+    assert gate == [
+        ("client_run_without_author", runs["carol"], False),
+        ("run_author_not_a_writer", runs["bob"], False),
+        ("run_author_not_a_writer", runs["dan"], False),
+        ("storage_object_of_such_run", f"run-artifacts/{runs['bob']}/out.json", False),
+        ("tenant_tier_not_free", tenant, False),
+    ]
+    admin = _sql(db, "select id::text from auth.users where email = %s", DECISION_20_EMAIL)[0][0]
+    assert _sql(db, "select public.has_role(%s, 'admin')", admin) == [(True,)]
+    # Under GitHub Actions the warning is also an annotation on the run.
+    rc, out, err = _run(["seed-admin"], _env(db, GITHUB_ACTIONS="true"), fake)
+    assert rc == 0, err
+    annotation = f"::warning title=forged-row report::{_WARNING.format(n=5, kinds=kinds)}"
+    assert annotation in out.splitlines()
+    _no_ids_in(out + err, ada, bob, carol, dan, tenant, slug, *runs.values())
+
+
+def test_seed_refuses_a_run_planted_before_the_guards() -> None:
+    """A viewer's 'completed' run, written while runs checked membership only (20261031200200;
+    viewers could write until 20261102100200), blocks the deploy; a routine row next to it is
+    reported as a warning."""
+    db = _test_db()
+    sfx = uuid.uuid4().hex[:8]
+    owen, vic, bob = (_user(db, f"{n}-{sfx}@example.test") for n in ("owen", "vic", "bob"))
+    slug, planted, routine = f"globex-{sfx}", f"qc_planted_{sfx}", f"qc_routine_{sfx}"
+    with _rolled_back_from(db, "20261102100200"):
+        tenant = _tenant(db, slug, owen)
+        _member(db, tenant, vic, "viewer")
+        with _as_user(db, vic) as conn:
+            conn.execute("insert into public.runs (id, author_user_id, tenant_id, status, config) "
+                         "values (%s, %s, %s, 'completed', '{}')", (planted, vic, tenant))
+    _member(db, tenant, bob, "member")
+    with _as_user(db, bob) as conn:
+        conn.execute(_CLIENT_RUN, (routine, bob, tenant))
+    # Since 20261102100200 a viewer writes nothing.
+    with _as_user(db, vic) as conn, pytest.raises(psycopg.errors.InsufficientPrivilege):
+        conn.execute(_CLIENT_RUN, (f"{planted}_again", vic, tenant))
+    _sql(db, "delete from public.tenant_members where tenant_id = %s and user_id = %s", tenant, bob)
+    rc, out, err = _run(["seed-admin"], _env(db))  # any HTTP request fails the test
+    assert rc == 1
+    assert out == (
+        _BLOCKING.format(n=1, kinds="run_author_not_a_writer 1") + "\n"
+        + _WARNING.format(n=1, kinds="run_author_not_a_writer 1") + "\n"
+    )
+    assert err == _refusal(1, "run_author_not_a_writer 1")
+    _no_ids_in(out + err, owen, vic, bob, tenant, slug, planted, routine)
+    gate = sorted(_sql(db, "select kind, ref, blocking from public.qcompass_forged_row_gate()"))
+    assert gate == [
+        ("run_author_not_a_writer", planted, True),
+        ("run_author_not_a_writer", routine, False),
+    ]
+
+
+def test_seed_refuses_a_job_filed_under_another_tenant_at_any_time() -> None:
+    """job_tenant_differs_from_run is forgery-only: since 20261031200100 only the API inserts
+    jobs, with its run, in one transaction; a row of that kind blocks whenever it was made."""
+    db = _test_db()
+    sfx = uuid.uuid4().hex[:8]
+    owner = _user(db, f"owner-{sfx}@example.test")
+    victim, other = _tenant(db, f"victim-{sfx}", owner), _tenant(db, f"other-{sfx}", owner)
+    run_id = f"qc_victim_{sfx}"
+    _sql(db, "insert into public.runs (id, tenant_id, config, origin)"
+             " values (%s, %s, '{}', 'api')", run_id, victim)
+    job = str(_sql(db, "insert into public.jobs (tenant_id, run_id, kind)"
+                       " values (%s, %s, 'qcompass.run') returning id", other, run_id)[0][0])
+    rc, out, err = _run(["seed-admin"], _env(db))
+    assert rc == 1
+    assert out == _BLOCKING.format(n=1, kinds="job_tenant_differs_from_run 1") + "\n"
+    assert err == _refusal(1, "job_tenant_differs_from_run 1")
+    _no_ids_in(out + err, owner, victim, other, job, f"victim-{sfx}", f"other-{sfx}")

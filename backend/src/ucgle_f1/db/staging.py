@@ -48,7 +48,7 @@ import httpx
 from psycopg.conninfo import conninfo_to_dict
 
 from .migrate import apply_migrations
-from .seed_admin import ADMIN_EMAIL, ForgedRowsError, SeedError, seed_admin
+from .seed_admin import ADMIN_EMAIL, ForgedRowsError, SeedError, kind_counts, seed_admin
 
 MIGRATE_NEEDS = ("DATABASE_URL",)
 SEED_NEEDS = ("DATABASE_URL", "SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY")
@@ -297,12 +297,29 @@ def run_migrate(env: Mapping[str, str], out: TextIO, err: TextIO) -> int:
     return 0
 
 
+FORGED_ROWS_BLOCKING = "forged-row report: {n} row(s) block the deploy: {kinds}"
+FORGED_ROWS_WARNING = (
+    "forged-row report: {n} row(s) that operations after the Gate 1 guards can produce "
+    "(warning, not blocking): {kinds}"
+)
+
+
+def _forged_row_warning(counts: Mapping[str, int], env: Mapping[str, str], out: TextIO) -> None:
+    """Counts by kind only: the report's ids, tenants and details never reach the log."""
+    if not counts:
+        return
+    line = FORGED_ROWS_WARNING.format(n=sum(counts.values()), kinds=kind_counts(dict(counts)))
+    out.write(line + "\n")
+    if env.get("GITHUB_ACTIONS") == "true":
+        out.write(f"::warning title=forged-row report::{line}\n")
+
+
 def _seed_failed(exc: Exception, env: Mapping[str, str], out: TextIO, err: TextIO) -> int:
     core = core_secret_values(SEED_NEEDS, env)
     if isinstance(exc, ForgedRowsError):
-        for kind, ref, tenant, detail in exc.rows:
-            out.write(f"forged-row report: {kind} {ref} (tenant {tenant}): "
-                      f"{_one_line(redact(detail, core))}\n")
+        out.write(FORGED_ROWS_BLOCKING.format(n=sum(exc.blocking.values()),
+                                              kinds=kind_counts(exc.blocking)) + "\n")
+        _forged_row_warning(exc.warnings, env, out)
     if isinstance(exc, SeedError):
         # The seed's own messages: fixed text, HTTP status codes, Supabase
         # error codes and user ids. The secrets proper are redacted anyway.
@@ -332,6 +349,7 @@ def run_seed(env: Mapping[str, str], out: TextIO, err: TextIO, *, email: str = A
         )
     except Exception as exc:  # reported redacted, never as a traceback (R9)
         return _seed_failed(exc, env, out, err)
+    _forged_row_warning(result.forged_row_warnings, env, out)
     user = "created" if result.user_created else "already present, unchanged"
     role = "granted" if result.role_granted else "already held, unchanged"
     confirmed = "yes" if result.email_confirmed else "no"

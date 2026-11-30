@@ -21,9 +21,10 @@ name: staging-db
 # successfully without connecting to anything (PLAN R9). The commands mask
 # the values they derive from the secrets before doing anything else, and
 # redact every failure message (round 5). Before any Auth request the seed
-# checks that the database is migrated and that qcompass_forged_row_report()
-# is empty (LEDGER Decision-by-build 6): a listed row fails the job, and
-# deploy.yml then deploys nothing.
+# checks that the database is migrated and reads qcompass_forged_row_gate()
+# (LEDGER Decision-by-build 6, as amended): a row the Gate 1 guards cannot
+# have produced fails the job, and deploy.yml then deploys nothing; rows that
+# routine operations produce are printed as counts by kind, a warning.
 
 on:
   workflow_call:

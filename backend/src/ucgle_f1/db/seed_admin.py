@@ -37,7 +37,7 @@ from __future__ import annotations
 
 import re
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -69,15 +69,28 @@ class SeedError(RuntimeError):
     """The seed cannot finish; the message names the cause, never a secret."""
 
 
-class ForgedRowsError(SeedError):
-    """``qcompass_forged_row_report()`` is not empty (LEDGER Decision-by-build 6)."""
+def kind_counts(counts: dict[str, int]) -> str:
+    """``kind n, kind n`` in kind order: what the job log says about report rows."""
+    return ", ".join(f"{kind} {counts[kind]}" for kind in sorted(counts))
 
-    def __init__(self, rows: list[tuple[str, str, str, str]]) -> None:
-        self.rows = rows
-        kinds = ", ".join(sorted({row[0] for row in rows}))
+
+class ForgedRowsError(SeedError):
+    """The forged-row report lists rows that block the deploy (LEDGER Decision-by-build 6).
+
+    Holds counts by kind only: the rows' ids, tenants and details name users,
+    tenants and slugs, which the job log never prints. The rows themselves are
+    read with ``select * from public.qcompass_forged_row_gate() where blocking``.
+    """
+
+    def __init__(self, blocking: dict[str, int], warnings: dict[str, int] | None = None) -> None:
+        self.blocking = dict(blocking)
+        self.warnings = dict(warnings or {})
+        total = sum(self.blocking.values())
         super().__init__(
-            f"qcompass_forged_row_report lists {len(rows)} row(s) ({kinds}): review them "
-            "before the admin is seeded and the API deploys (LEDGER Decision-by-build 6)"
+            f"qcompass_forged_row_report lists {total} row(s) that the Gate 1 "
+            f"guards cannot have produced ({kind_counts(self.blocking)}): review them "
+            "(select * from public.qcompass_forged_row_gate() where blocking) before the admin is "
+            "seeded and the API deploys (LEDGER Decision-by-build 6)"
         )
 
 
@@ -88,6 +101,9 @@ class SeedResult:
     email_confirmed: bool
     role_granted: bool
     db_role: str
+    # Report rows that routine operations produce after the Gate 1 guards:
+    # counts by kind, a warning that does not fail the deploy.
+    forged_row_warnings: dict[str, int] = field(default_factory=dict)
 
 
 def valid_email(email: str) -> str:
@@ -279,22 +295,31 @@ def check_database(database_url: str) -> None:
         raise SeedError("DATABASE_URL has no public.user_roles or auth.users: run `migrate` first")
 
 
-def check_forged_rows(database_url: str) -> None:
-    """Refuse while ``qcompass_forged_row_report()`` lists anything (Decision-by-build 6).
+def check_forged_rows(database_url: str) -> dict[str, int]:
+    """Refuse while the forged-row report lists a blocking row; return the rest as counts.
 
-    The report lists rows that the guards of Gate 1 can't tell apart from
-    forgeries made before they existed (planted runs, self-raised tiers, ...).
+    ``qcompass_forged_row_report()`` lists rows the Gate 1 guards can't tell
+    apart from forgeries. ``qcompass_forged_row_gate()`` (20261130102000)
+    marks as blocking the rows the guards cannot have produced since they
+    exist: forgery-only kinds (``job_tenant_differs_from_run``) and rows that
+    existed when the guards were applied. Rows that routine operations
+    produce after the guards (a member removed or demoted, an account
+    deleted, a tier billing set) are returned as counts by kind, a warning.
     It runs on every deploy, right after the migrations and before the seed,
-    so a non-empty report fails the staging-db job and nothing deploys until
-    James has reviewed and resolved the rows.
+    so a blocking row fails the staging-db job and nothing deploys until it
+    is resolved (LEDGER Decision-by-build 6, as amended). Only kinds and
+    counts leave the database: no ids, tenants, slugs or details.
     """
     with psycopg.connect(_libpq(database_url)) as conn:
         rows = conn.execute(
-            "select kind, ref, coalesce(tenant_id::text, '-'), detail"
-            " from public.qcompass_forged_row_report() order by 1, 2"
+            "select kind, blocking, count(*) from public.qcompass_forged_row_gate()"
+            " group by 1, 2 order by 1, 2"
         ).fetchall()
-    if rows:
-        raise ForgedRowsError([(str(a), str(b), str(c), str(d)) for a, b, c, d in rows])
+    blocking = {str(kind): int(n) for kind, block, n in rows if block}
+    warnings = {str(kind): int(n) for kind, block, n in rows if not block}
+    if blocking:
+        raise ForgedRowsError(blocking, warnings)
+    return warnings
 
 
 def grant_admin_role(database_url: str, user_id: str) -> tuple[bool, str]:
@@ -334,15 +359,15 @@ def seed_admin(
     """Ensure the admin user exists and holds the admin role. Idempotent.
 
     Order: everything that needs no request (email, URL, key, project refs);
-    the database (answers, migrated, an empty forged-row report); Auth (look
-    up, create); the role row.
+    the database (answers, migrated, no blocking forged-row report row); Auth
+    (look up, create); the role row.
     """
     email = valid_email(email)
     base = https_base(supabase_url)
     key = valid_key(service_role_key)
     check_same_project(base, database_url)
     check_database(database_url)
-    check_forged_rows(database_url)
+    warnings = check_forged_rows(database_url) or {}
     with AuthAdmin(base, key, transport=transport) as auth:
         user, created = ensure_admin_user(auth, email)
         user_id = str(user.get("id") or "")
@@ -374,6 +399,7 @@ def seed_admin(
         email_confirmed=bool(user.get("email_confirmed_at") or user.get("confirmed_at")),
         role_granted=granted,
         db_role=db_role,
+        forged_row_warnings=dict(warnings),
     )
 
 
@@ -391,6 +417,7 @@ __all__ = [
     "ensure_admin_user",
     "grant_admin_role",
     "https_base",
+    "kind_counts",
     "seed_admin",
     "valid_email",
     "valid_key",
