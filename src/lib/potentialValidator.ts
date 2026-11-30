@@ -220,6 +220,7 @@ const NAME_PART = /[\p{L}\p{Nl}\p{Mn}\p{Mc}\p{Nd}\p{Pc}_]/u;
 // single underscores between digits.
 const NUMBER =
   /^(?:0[xX](?:_?[0-9a-fA-F])+|0[oO](?:_?[0-7])+|0[bB](?:_?[01])+|(?:(?:\d(?:_?\d)*)?\.\d(?:_?\d)*|\d(?:_?\d)*\.?)(?:[eE][+-]?\d(?:_?\d)*)?[jJ]?)/;
+const INT_LITERAL = /^(?:0[xX](?:_?[0-9a-fA-F])+|0[oO](?:_?[0-7])+|0[bB](?:_?[01])+|\d(?:_?\d)*)$/;
 const STRING_PREFIX = /^(?:[rRuUbBfF]|[rR][bBfF]|[bBfF][rR])?(?='|")/;
 
 function error(line: number, column: number, message: string): PotentialLintIssue {
@@ -236,7 +237,6 @@ function tokenize(source: string): Tokens {
   let i = 0;
   let line = 1;
   let lineStart = 0;
-  let continued = false; // after a backslash-newline
   const at = (k: number) => ({ line, column: k - lineStart + 1 });
 
   const push = (tok: Tok, start: number, from = lineStart) => {
@@ -257,8 +257,10 @@ function tokenize(source: string): Tokens {
     const ch = source[i];
     if (ch === "\n" || (ch === "\r" && source[i + 1] === "\n")) {
       const width = ch === "\r" ? 2 : 1;
-      if (depth === 0 && !continued) endLine();
-      continued = false;
+      // The backslash branch consumes its own newline, so every newline
+      // seen here ends the logical line outside brackets (a blank line after
+      // a continuation ends it too, as in Python).
+      if (depth === 0) endLine();
       i += width;
       line += 1;
       lineStart = i;
@@ -267,7 +269,6 @@ function tokenize(source: string): Tokens {
     if (ch === "\\") {
       const next = source[i + 1];
       if (next === "\n" || (next === "\r" && source[i + 2] === "\n")) {
-        continued = true;
         i += next === "\r" ? 3 : 2;
         line += 1;
         lineStart = i;
@@ -519,11 +520,20 @@ function lintExpression(toks: Tok[], issues: PotentialLintIssue[]): void {
       return;
     }
     if (frame.call === "Rational") {
-      const integer = (a: Tok[]) =>
-        a.length > 0 &&
-        a.slice(0, -1).every((t) => t.kind === "op" && (t.text === "-" || t.text === "+")) &&
-        a[a.length - 1].kind === "number" &&
-        /^\d(?:_?\d)*$/.test(a[a.length - 1].text);
+      // The backend's `_rational_arg`: an int literal (decimal, hex, octal
+      // or binary) with at most one sign; parentheses are transparent.
+      const integer = (arg: Tok[]) => {
+        const a = arg.filter((t) => !(t.kind === "op" && (t.text === "(" || t.text === ")")));
+        const signs = a.slice(0, -1);
+        const last = a[a.length - 1];
+        return (
+          a.length > 0 &&
+          signs.length <= 1 &&
+          signs.every((t) => t.kind === "op" && (t.text === "-" || t.text === "+")) &&
+          last.kind === "number" &&
+          INT_LITERAL.test(last.text)
+        );
+      };
       if (args.length < 1 || args.length > 2 || !args.every(integer)) {
         err(frame.open, "`Rational()` takes one or two integer literals, e.g. `Rational(1, 3)`.");
       }
@@ -537,7 +547,9 @@ function lintExpression(toks: Tok[], issues: PotentialLintIssue[]): void {
     const prev = toks[k - 1];
     const next = toks[k + 1];
     const frame = stack[stack.length - 1];
-    if (frame) frame.args[frame.args.length - 1].push(t);
+    // Every open call or group holds the token in its current argument, so
+    // an argument's tokens include what is nested in it.
+    for (const f of stack) f.args[f.args.length - 1].push(t);
     if (t.kind === "string") {
       err(t, `String literals are not allowed. ${CANONICAL}`);
       expectValue = false;
@@ -602,8 +614,6 @@ function lintExpression(toks: Tok[], issues: PotentialLintIssue[]): void {
           } else if (f.call === null) {
             closeFrame(f, t);
           }
-          const outer = stack[stack.length - 1];
-          if (outer) outer.args[outer.args.length - 1].push(t);
         }
         expectValue = false;
       } else if (op === ",") {
