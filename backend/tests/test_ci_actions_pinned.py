@@ -44,7 +44,7 @@ def test_every_ci_action_is_pinned_to_a_commit_with_its_release() -> None:
 def test_one_release_is_one_commit_across_the_pinned_workflows() -> None:
     """The same action at the same release has the same SHA everywhere."""
     seen: dict[tuple[str, str], set[str]] = {}
-    for name in ("ci.yml", "deploy.yml", "release-please.yml"):
+    for name in ("ci.yml", "deploy.yml", "release-please.yml", "staging-db.yml"):
         for line in _uses_lines(WORKFLOWS / name):
             m = PINNED_LINE.fullmatch(line)
             if m:

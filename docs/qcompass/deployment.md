@@ -196,11 +196,34 @@ James's (R13). In Settings → Environments → `production`:
 Because a `qcompass-v*` tag deploys production, a tag ruleset that lets only
 maintainers create or move `qcompass-v*` tags closes the last path.
 
+### Staging environment protection (James)
+
+`BLOCKED-ON-JAMES:staging-environment-protection`. The `staging` environment
+holds `DATABASE_URL` and the `SUPABASE_SERVICE_ROLE_KEY` of `qcompass-staging`
+(Decision 20) and has no protection rules, while `staging-db.yml` and
+`deploy.yml` (`environment=staging`) can be dispatched on any branch. Until
+the rule below is set, anyone who can push a branch can run that branch's
+code with the staging secrets, including a changed admin email. In Settings →
+Environments → `staging`:
+
+- **Deployment branches and tags:** selected branches only, branch `main`.
+
+The trade-off: the before-merge route in `docs/build/evidence/W1-staging-db.md`
+(dispatching from a lane branch) stops working; staging then deploys only
+from `main`.
+
 ### Database
 
-Migrations are applied by `supabase db push` (or
-`python -m ucgle_f1.db.migrate up`, which the images contain) against the
-environment's database. The deploy workflow never migrates a database (R13).
+- **Staging** (`qcompass-staging`, LEDGER Decision 20): on a staging target
+  the deploy workflow's `staging-db` job calls `staging-db.yml`, which applies
+  the migrations with the P3-01 runner (`python -m ucgle_f1.db.staging
+  migrate`) and seeds the admin (`seed-admin`) before `gcp` deploys the API.
+  If it fails, nothing deploys. With its secrets missing it reports
+  `BLOCKED-ON-JAMES:<NAME>` and changes nothing.
+- **Production**: the deploy workflow never migrates the production database
+  (R13). Its migrations are applied by `supabase db push` (or
+  `python -m ucgle_f1.db.migrate up`, which the images contain) once the GA
+  project exists.
 
 ## Runtime configuration
 
