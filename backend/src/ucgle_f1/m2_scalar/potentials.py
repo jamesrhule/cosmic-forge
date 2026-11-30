@@ -530,7 +530,7 @@ def _power(a: _Bound, b: _Bound, exponent: ast.AST) -> _Bound:
     n = _int_literal(exponent)
     real_base = not a.cplx
     d1 = a.d1 if n is not None and n >= 1 and real_base and a.nonneg else -math.inf
-    if n is not None and n >= 2 and prec:
+    if n is not None and n >= 2 and prec and math.isfinite(d1):
         # A Float power is rounded (``x**1`` is x itself): the gap shrinks by
         # 2**-50*x**n, down to the spacing near 1 (W1 R5-CAPS, C1).
         d1 = _float_gap(d1, n * max(_hi(a.hi), 0.0), prec, a.irr or b.irr)
@@ -614,15 +614,49 @@ def _log_range_floor(c_floor: float, c_hi: float) -> float:
     return -math.inf
 
 
+def _disk_radius(c_hi: float) -> float | None:
+    """r >= |z| for every value z with log10|z| <= ``c_hi`` (widened by
+    ``_ZERO_MARGIN``), at least 1e-300; None if unbounded."""
+    if not math.isfinite(c_hi):
+        return None
+    return 10.0 ** min(c_hi, 300.0) * (1.0 + _ZERO_MARGIN) if c_hi > -300 else 1e-300
+
+
 def _tanh_disk_hi(c_hi: float) -> float | None:
     """|tanh z| <= tan|z| for |z| < pi/2, any complex z (tan's Taylor coefficients
     are the absolute values of tanh's); None outside that disk (W1 R5-CAPS)."""
-    if not math.isfinite(c_hi):
-        return None
-    radius = 10.0**c_hi * (1.0 + _ZERO_MARGIN) if c_hi > -300 else 1e-300
-    if radius >= math.pi / 2 * (1.0 - _ZERO_MARGIN):
+    radius = _disk_radius(c_hi)
+    if radius is None or radius >= math.pi / 2 * (1.0 - _ZERO_MARGIN):
         return None
     return math.log10(math.tan(radius))
+
+
+def _tanh_disk_lo(c_floor: float, c_hi: float) -> float:
+    """|tanh z| >= |z|*tanh(r)/r for |z| <= r < pi/2, any complex z (W1 R5-CAPS, C2).
+
+    tanh(z)/z is analytic and has no zero in |z| < pi/2 (tanh's zeros are
+    i*k*pi), so its modulus is least on the circle |z| = r. There |tanh z|**2
+    = (cosh 2x - cos 2y)/(cosh 2x + cos 2y) is least where cosh(2x)/cos(2y) is,
+    and with s = (2x)**2, t = (2y)**2 = 4r**2 - s, d/ds log(cosh(sqrt s)/
+    cos(sqrt t)) = tanh(a)/(2a) - tan(b)/(2b) <= 0 (a, b the roots): the least
+    is at y = 0, tanh(r). -inf outside that disk or for an unbounded |z|.
+    """
+    radius = _disk_radius(c_hi)
+    if radius is None or radius >= math.pi / 2 * (1.0 - _ZERO_MARGIN) or not math.isfinite(c_floor):
+        return -math.inf
+    return c_floor + math.log10(math.tanh(radius) / radius)
+
+
+def _expm1_disk_lo(c_floor: float, c_hi: float) -> float:
+    """|e**z - 1| >= |z|*(2 - (e**r - 1)/r) for |z| <= r, any complex z (W1
+    R5-CAPS, C2): |e**z - 1 - z| <= e**|z| - 1 - |z| term by term, and
+    (e**t - 1)/t grows with t. -inf where the factor is not positive (r >=
+    1.256) or |z| is unbounded."""
+    radius = _disk_radius(c_hi)
+    if radius is None or not math.isfinite(c_floor):
+        return -math.inf
+    factor = 2.0 - math.expm1(radius) / radius
+    return c_floor + math.log10(factor) if factor > 1e-6 else -math.inf
 
 
 def _literal_value(node: ast.AST) -> float | None:
@@ -717,15 +751,21 @@ class _Checker:
             # below shrink by the rounding, down to the spacing of Floats near
             # 1 (W1 R5-CAPS, C1: ``1.0 + 3.3e-16`` is 1 + 2.2e-16).
             prec = max(t.prec, terms[unit].prec)
-            if one * signed[other] < 0 and atom and not t.cplx:
+            # A complex value has no spacing bound: its real part can cancel
+            # and leave a tiny imaginary part.
+            no_spacing = t.irr or t.cplx
+            if one * signed[other] < 0 and atom and math.isfinite(t.d1):
                 # 1 - T or -1 + T, T a function value or a power (no parts to
                 # flatten into this sum): |sum| = |T - 1|; the subsets {1}, {T}.
-                gap = (_float_gap(t.d1, max(_hi(t.hi), 0.0), prec, t.irr) if prec
+                # d1 bounds |T - 1| for a complex T too (W1 R5-CAPS, C2:
+                # 1 - exp(-sqrt(2/(3*alpha))*phi)).
+                gap = (_float_gap(t.d1, max(_hi(t.hi), 0.0), prec, no_spacing) if prec
                        else t.d1 - _FLOAT_SLACK)
                 extra_lo = min(0.0, _floor(t), gap)
             if one > 0:
                 # 1 + T - 1 is T.
-                d1 = _float_gap(_floor(t), max(_hi(t.hi), 0.0), prec, t.irr) if prec else _floor(t)
+                d1 = (_float_gap(_floor(t), max(_hi(t.hi), 0.0), prec, no_spacing) if prec
+                      else _floor(t))
             return extra_lo, d1
         return -math.inf, -math.inf
 
@@ -1068,7 +1108,7 @@ class _Checker:
             lo = -mag  # |exp(z)| = exp(Re z) ≥ exp(-|z|): never zero
             if real_arg and c.nonpos:
                 hi = 0.0  # exp(x) ≤ 1 for x ≤ 0 (W1 R5-CAPS: 2 - exp(-phi**2))
-            if real_arg and not c.prec and math.isfinite(fc):
+            if real_arg and math.isfinite(fc):
                 # exp(x) = 1 only at x = 0 (sympy: exactly 1); otherwise
                 # |exp(x) - 1| ≥ 1 - exp(-|x|) ≥ |x|*(1 - |x|/2) (W1 R5-CAPS:
                 # 1/(1 - exp(-phi))).
@@ -1078,6 +1118,14 @@ class _Checker:
                     d1 = fc - _FLOAT_SLACK
                 else:
                     d1 = math.log10(-math.expm1(-(10.0**fc)))
+            elif not real_arg:
+                # Of a complex z near 0 (W1 R5-CAPS, C2: the E-model's
+                # 1 - exp(-sqrt(2/(3*alpha))*phi)).
+                d1 = _expm1_disk_lo(fc, c.hi)
+            if c.prec and math.isfinite(d1):
+                # A Float exp is rounded (2**-50 of |exp|), and a complex one
+                # has no spacing bound (W1 R5-CAPS, C1).
+                d1 = _float_gap(d1, max(hi, 0.0), c.prec, True)
         elif func.id == "cosh" and real_arg:
             lo = 0.0  # cosh(x) ≥ 1
             if not c.prec and math.isfinite(fc):
@@ -1089,6 +1137,10 @@ class _Checker:
                     d1 = _LOG10_2 + 2.0 * math.log10(math.sinh(half))
         elif func.id == "sinh" and real_arg:
             lo = fc - slack  # |sinh x| ≥ |x| (W1 R4-API: was -inf)
+        elif func.id == "tanh" and not c.pi:
+            # |tanh z| >= |z|*tanh(r)/r inside |z| <= r < pi/2 (W1 R5-CAPS, C2:
+            # the T-model tanh(phi/sqrt(6*alpha))**(2*n)); -inf outside it.
+            lo = _tanh_disk_lo(fc, c.hi) - slack - _FLOAT_SLACK
         else:
             lo = -math.inf  # sinh(0) = 0, sin(i·y) and friends can vanish
         nonneg = real_arg and func.id in ("exp", "cosh")

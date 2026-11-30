@@ -214,6 +214,14 @@ _CONSTANTS = [
     "1 - (1.0 + Rational(3, 10**16))",
     "sinh(1/(1 - (1.0 + 3.3e-16)**1))",
     "tanh(1 - sqrt(1.0 + 7.7e-16))",
+    # C2 (R5-CAPS follow-up): |tanh z| >= |z|*tanh(r)/r for |z| <= r < pi/2
+    # and |e**z - 1| >= |z|*(2 - (e**r - 1)/r), for a complex z.
+    "1/tanh(sqrt(-1)*Rational(1, 3) + Rational(1, 5))",
+    "1/(1 - exp(sqrt(Rational(-1, 7))))",
+    "tanh(sqrt(-1)*1.25)**-2",
+    "tanh(sqrt(Rational(-1, 6))*(phi/phi))**-4",
+    "1/(1 - exp(-sqrt(Rational(-2, 3))))",
+    "1/tanh(sqrt(-1)*exp(-700))",
 ]
 
 
@@ -370,6 +378,41 @@ def test_r5_2_honest_potentials_are_accepted_and_compile_to_their_formula(source
     for x in _PHIS:
         got, want = float(model.V(x, *args)), _reference(source, x)
         assert math.isclose(got, want, rel_tol=1e-12, abs_tol=1e-300), (source, x, got, want)
+
+
+# C2 (R5-CAPS follow-up, the verifier's regression 2): alpha-attractor T- and
+# E-models with a parameter exponent. c4ddffc accepted them; 7408cfc refused
+# them ("may exceed 1.798e+308"), because tanh and 1 - exp of a possibly
+# complex argument (sqrt(alpha) may be imaginary) had the floor -inf.
+_ALPHA = {"V0": 1.0e-10, "alpha": 1.0, "n": 1.0, "phi0": 5.5}
+_ALPHA_ATTRACTORS = [
+    ("V0*tanh(phi/sqrt(6*alpha))**(2*n)",
+     lambda x, p: p["V0"] * math.tanh(x / math.sqrt(6 * p["alpha"])) ** (2 * p["n"])),
+    ("V0*(1 - exp(-sqrt(2/(3*alpha))*phi))**(2*n)",
+     lambda x, p: p["V0"] * (1 - math.exp(-math.sqrt(2 / (3 * p["alpha"])) * x)) ** (2 * p["n"])),
+    ("V0*tanh(phi/sqrt(6*alpha))**n",
+     lambda x, p: p["V0"] * math.tanh(x / math.sqrt(6 * p["alpha"])) ** p["n"]),
+    ("V0*(tanh(phi/sqrt(6*alpha))**2)**n",
+     lambda x, p: p["V0"] * (math.tanh(x / math.sqrt(6 * p["alpha"])) ** 2) ** p["n"]),
+    ("V0*tanh(phi/sqrt(6)/sqrt(alpha))**(2*n)",
+     lambda x, p: p["V0"] * math.tanh(x / math.sqrt(6) / math.sqrt(p["alpha"])) ** (2 * p["n"])),
+    ("V0*(1 - exp(-sqrt(2/3)*phi/sqrt(alpha)))**(2*n)",
+     lambda x, p: p["V0"] * (1 - math.exp(-math.sqrt(2 / 3) * x / math.sqrt(p["alpha"])))
+     ** (2 * p["n"])),
+]
+
+
+@pytest.mark.parametrize(("source", "formula"), _ALPHA_ATTRACTORS)
+def test_c2_alpha_attractors_with_a_parameter_exponent_are_accepted(source: str, formula) -> None:
+    for params in (_ALPHA, {**_ALPHA, "alpha": 2.5, "n": 1.5}):
+        model = compile_potential(Potential(kind="custom", params=params, customPython=source))
+        args = [params[name] for name in model.param_names]
+        for x in (*_PHIS, 5.5):
+            got, want = float(model.V(x, *args)), formula(x, params)
+            assert math.isclose(got, want, rel_tol=1e-12), (source, params, x, got, want)
+    # The verifier's values at phi0 = 5.5 (alpha = n = 1).
+    model = compile_potential(Potential(kind="custom", params=_ALPHA, customPython=source))
+    assert float(model.V(5.5, *[_ALPHA[n] for n in model.param_names])) > 9.5e-11
 
 
 def test_r5_2_exp_of_tanh_of_a_possibly_complex_argument_is_accepted_again() -> None:
