@@ -717,6 +717,7 @@ def test_seed_failure_prints_no_secret(
     expected_type = "OperationalError"
     if failure == "auth-transport":
         monkeypatch.setattr(seed_mod, "check_database", lambda _url: None)
+        monkeypatch.setattr(seed_mod, "check_forged_rows", lambda _url: None)
 
         def unreachable(request: httpx.Request) -> httpx.Response:
             raise httpx.ConnectError(leak, request=request)
@@ -911,3 +912,27 @@ def test_seed_checks_the_database_before_any_auth_request(empty_database: str) -
         "admin seed failed: DATABASE_URL has no public.user_roles or auth.users: "
         "run `migrate` first\n"
     )
+
+
+# ── Decision-by-build 6: a non-empty forged-row report fails the deploy ────
+
+
+def test_seed_refuses_while_the_forged_row_report_lists_rows() -> None:
+    """The report runs after the migrations, before any Auth request, on every deploy."""
+    db = _test_db()
+    tenant = _sql(
+        db,
+        "insert into public.tenants (name, slug, subscription_tier) values ('Paid', 'paid-r5', 'pro')"
+        " returning id::text",
+    )[0][0]
+    rc, out, err = _run(["seed-admin"], _env(db))  # any HTTP request fails the test
+    assert rc == 1
+    assert out.startswith(f"forged-row report: tenant_tier_not_free {tenant} (tenant {tenant}): ")
+    assert err == (
+        "admin seed failed: qcompass_forged_row_report lists 1 row(s) (tenant_tier_not_free): "
+        "review them before the admin is seeded and the API deploys (LEDGER Decision-by-build 6)\n"
+    )
+    assert _counts(db) == (0, 0)
+    _sql(db, "update public.tenants set subscription_tier = 'free' where id = %s", tenant)
+    fake = FakeAuthAdmin(db)
+    assert _run(["seed-admin"], _env(db), fake)[0] == 0  # reviewed and resolved: the seed runs

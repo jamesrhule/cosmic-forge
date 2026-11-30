@@ -48,7 +48,7 @@ import httpx
 from psycopg.conninfo import conninfo_to_dict
 
 from .migrate import apply_migrations
-from .seed_admin import ADMIN_EMAIL, SeedError, seed_admin
+from .seed_admin import ADMIN_EMAIL, ForgedRowsError, SeedError, seed_admin
 
 MIGRATE_NEEDS = ("DATABASE_URL",)
 SEED_NEEDS = ("DATABASE_URL", "SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY")
@@ -297,6 +297,21 @@ def run_migrate(env: Mapping[str, str], out: TextIO, err: TextIO) -> int:
     return 0
 
 
+def _seed_failed(exc: Exception, env: Mapping[str, str], out: TextIO, err: TextIO) -> int:
+    core = core_secret_values(SEED_NEEDS, env)
+    if isinstance(exc, ForgedRowsError):
+        for kind, ref, tenant, detail in exc.rows:
+            out.write(f"forged-row report: {kind} {ref} (tenant {tenant}): "
+                      f"{_one_line(redact(detail, core))}\n")
+    if isinstance(exc, SeedError):
+        # The seed's own messages: fixed text, HTTP status codes, Supabase
+        # error codes and user ids. The secrets proper are redacted anyway.
+        return _refused("admin seed", _one_line(redact(str(exc), core)), err)
+    if isinstance(exc, httpx.InvalidURL):
+        return _refused("admin seed", SUPABASE_URL_INVALID, err)
+    return _failed("admin seed", exc, err, secret_values(SEED_NEEDS, env))
+
+
 def run_seed(env: Mapping[str, str], out: TextIO, err: TextIO, *, email: str = ADMIN_EMAIL,
              transport: httpx.BaseTransport | None = None) -> int:
     absent = missing(SEED_NEEDS, env)
@@ -315,15 +330,8 @@ def run_seed(env: Mapping[str, str], out: TextIO, err: TextIO, *, email: str = A
             email=email,
             transport=transport,
         )
-    except SeedError as exc:
-        # The seed's own messages: fixed text, HTTP status codes, Supabase
-        # error codes and user ids. The secrets proper are redacted anyway.
-        message = redact(str(exc), core_secret_values(SEED_NEEDS, env))
-        return _refused("admin seed", _one_line(message), err)
-    except httpx.InvalidURL:
-        return _refused("admin seed", SUPABASE_URL_INVALID, err)
     except Exception as exc:  # reported redacted, never as a traceback (R9)
-        return _failed("admin seed", exc, err, secret_values(SEED_NEEDS, env))
+        return _seed_failed(exc, env, out, err)
     user = "created" if result.user_created else "already present, unchanged"
     role = "granted" if result.role_granted else "already held, unchanged"
     confirmed = "yes" if result.email_confirmed else "no"

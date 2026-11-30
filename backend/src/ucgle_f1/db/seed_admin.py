@@ -69,6 +69,18 @@ class SeedError(RuntimeError):
     """The seed cannot finish; the message names the cause, never a secret."""
 
 
+class ForgedRowsError(SeedError):
+    """``qcompass_forged_row_report()`` is not empty (LEDGER Decision-by-build 6)."""
+
+    def __init__(self, rows: list[tuple[str, str, str, str]]) -> None:
+        self.rows = rows
+        kinds = ", ".join(sorted({row[0] for row in rows}))
+        super().__init__(
+            f"qcompass_forged_row_report lists {len(rows)} row(s) ({kinds}): review them "
+            "before the admin is seeded and the API deploys (LEDGER Decision-by-build 6)"
+        )
+
+
 @dataclass(frozen=True)
 class SeedResult:
     user_id: str
@@ -267,6 +279,24 @@ def check_database(database_url: str) -> None:
         raise SeedError("DATABASE_URL has no public.user_roles or auth.users: run `migrate` first")
 
 
+def check_forged_rows(database_url: str) -> None:
+    """Refuse while ``qcompass_forged_row_report()`` lists anything (Decision-by-build 6).
+
+    The report lists rows that the guards of Gate 1 can't tell apart from
+    forgeries made before they existed (planted runs, self-raised tiers, ...).
+    It runs on every deploy, right after the migrations and before the seed,
+    so a non-empty report fails the staging-db job and nothing deploys until
+    James has reviewed and resolved the rows.
+    """
+    with psycopg.connect(_libpq(database_url)) as conn:
+        rows = conn.execute(
+            "select kind, ref, coalesce(tenant_id::text, '-'), detail"
+            " from public.qcompass_forged_row_report() order by 1, 2"
+        ).fetchall()
+    if rows:
+        raise ForgedRowsError([(str(a), str(b), str(c), str(d)) for a, b, c, d in rows])
+
+
 def grant_admin_role(database_url: str, user_id: str) -> tuple[bool, str]:
     """Insert ``(user_id, 'admin')`` into ``public.user_roles``; returns (granted, db_role)."""
     with psycopg.connect(_libpq(database_url)) as conn, conn.transaction():
@@ -304,13 +334,15 @@ def seed_admin(
     """Ensure the admin user exists and holds the admin role. Idempotent.
 
     Order: everything that needs no request (email, URL, key, project refs);
-    the database (answers, migrated); Auth (look up, create); the role row.
+    the database (answers, migrated, an empty forged-row report); Auth (look
+    up, create); the role row.
     """
     email = valid_email(email)
     base = https_base(supabase_url)
     key = valid_key(service_role_key)
     check_same_project(base, database_url)
     check_database(database_url)
+    check_forged_rows(database_url)
     with AuthAdmin(base, key, transport=transport) as auth:
         user, created = ensure_admin_user(auth, email)
         user_id = str(user.get("id") or "")
@@ -348,10 +380,12 @@ def seed_admin(
 __all__ = [
     "ADMIN_EMAIL",
     "AuthAdmin",
+    "ForgedRowsError",
     "SeedError",
     "SeedResult",
     "api_project_ref",
     "check_database",
+    "check_forged_rows",
     "check_same_project",
     "database_project_ref",
     "ensure_admin_user",
