@@ -434,6 +434,12 @@ and their tests fail there for the finding's reason (evidence file,
      paid-r5-…`); on this branch it passes, and the old planting (owner
      insert after the guards) now yields rc 0 with the warning line, which
      `test_seed_warns_but_runs_after_routine_tenant_operations` pins.
+   - Coordinator addition (verifier NIT, R4 bookkeeping): the old test's
+     `_counts(db) == (0, 0)` could not stay literal, because the new planting
+     creates olive in `auth.users`. The follow-up first replaced it with an
+     admin-role count only. It is restored as `_counts(db) == before ==
+     (before[0], 0)`, taken around the refused seed: no Auth user is
+     created and no admin is granted.
 
 No assertion was weakened, no test removed, skipped or marked.
 

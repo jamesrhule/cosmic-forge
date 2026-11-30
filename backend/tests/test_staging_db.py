@@ -1012,12 +1012,14 @@ def test_seed_refuses_while_the_forged_row_report_lists_rows() -> None:
         with _as_user(db, olive) as conn:
             assert conn.execute("update public.tenants set subscription_tier = 'pro' where id = %s",
                                 (tenant,)).rowcount == 1
+    before = _counts(db)  # olive, no admin
     rc, out, err = _run(["seed-admin"], _env(db))  # any HTTP request fails the test
     assert rc == 1
     assert out == _BLOCKING.format(n=1, kinds="tenant_tier_not_free 1") + "\n"
     assert err == _refusal(1, "tenant_tier_not_free 1")
     _no_ids_in(out + err, olive, tenant, slug)
     assert _sql(db, "select count(*) from public.user_roles where role = 'admin'") == [(0,)]
+    assert _counts(db) == before == (before[0], 0)  # no Auth user created, no admin granted
     _sql(db, "update public.tenants set subscription_tier = 'free' where id = %s", tenant)
     fake = FakeAuthAdmin(db)
     assert _run(["seed-admin"], _env(db), fake)[0] == 0  # reviewed and resolved: the seed runs
