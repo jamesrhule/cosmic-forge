@@ -17,6 +17,7 @@ Item IDs used here, in the evidence and in the test names:
 | R5-6 | found by this lane (fuzzing) | Sympy 1.14 never returns from a non-integer Rational power of a product holding a Float and a surd: `sqrt(0.3*2**Rational(3, 4))`, `V0*sqrt(phi*0.25*2**Rational(3, 4))`. |
 | R5-7 | R4-FEOPS verifier, NIT (`potentialValidator.ts:83`) | The linter's shape rules still differ from the backend parser outside its 47 vectors (a top-level comma, `1j`/`True`/`None`/`...`, `)(`, a trailing backslash, the legacy def's docstring and parameter forms…). |
 | R5-8 | R4-FEOPS verifier, NIT (`potentialEvaluator.ts:57`) | A cleared f or μ makes the V(ψ) preview series all NaN or all -Infinity; the chart draws empty axes. |
+| R5-9 | R4-API's Remaining (pre-existing), found again by this lane's fuzzing | `log` of an exact negative or complex value is bounded without its iπ: `log(-1)**3` (about 31) is bounded as 1, and `sinh(log(-1)**2)` (about 9734) as 2.7. |
 
 I reproduced R5-1, R5-3 and R5-4 on the base before fixing them (evidence:
 two `cos` payloads and four `tanh` payloads hang there, and the `log` and
@@ -62,6 +63,7 @@ payloads of the shapes it describes.
     - argument counts (one for the functions, one or two integer literals for `Rational`).
   - Messages the existing tests pin are kept.
   - The exported API (`lintPotentialSnippet`, `PotentialLintIssue`) is unchanged.
+- **R5-9: `log` counts its iπ for an exact argument too.** Before, `mag += π` applied only to a Float argument that may be negative or complex; it now applies to any such argument. `exp(k*log(x))`'s factor cap is unchanged. Sympy rewrites that form as `x**k`, so for a possibly negative x, k up to 15 stays accepted (|log(±1)| ≤ 1 + π). A larger k is refused with a message that says to write `x**k`, which is accepted up to 64. `exp(64*log(phi**2))` is accepted: φ² ≥ 0 has no iπ.
 - **R5-8: no fake clamp.** `previewIssue(kind, params)` names the field to fill in ("Enter a positive f/μ to preview V(ψ).") or reports that no sample is finite. `PotentialPreviewChart` then shows it in its existing empty-state box (`role="status"`) instead of the chart. With the defaults nothing changes.
 
 ## Decision-by-build (proposed)
@@ -93,6 +95,11 @@ that pins it.
 7. **R5-6's rewrite.** A Float times a surd is collapsed to one Float before a fractional power. This is a workaround for a sympy 1.14 hang; the alternative is to let the 10 s compile child stop it. Pinned by `::test_r5_6_a_fractional_power_of_a_float_times_a_surd_compiles` (4 shapes, each compiled to its formula at rel 1e-12).
 8. **The linter now checks argument counts and grammar.** R4-FEOPS had declared these backend-only; they are shape, since a token reader can see them. Magnitude bounds stay backend-only: exponent, digits, float64's range, literal sizes. Pinned by the 146 backend-generated vectors in `src/lib/__tests__/potentialValidator.test.ts`; 99 are new. A differential check of 51,858 random and mutated snippets against `_custom_expr` found no disagreement once the two fixes in `0f8d644` were in (evidence).
 9. **The preview's empty state** names the field ("Enter a positive f to preview V(ψ)."). It never clamps. Pinned by `src/components/__tests__/potential-preview-chart.test.tsx` and `potentialEvaluator.test.ts` ("V(ψ) preview with a cleared parameter").
+10. **R5-9: the iπ term for an exact `log` argument, and its effect on `exp(k*log(x))`.**
+    - **Why.** It is the only unsoundness the fuzzer still found. R4-API left it for "a ticket that decides that", and Decision 22 puts that choice here.
+    - **The choice.** The term is added, and for a possibly negative x the factor cap stays at its original meaning (|k·log x| ≤ 64), not at k ≤ 64.
+    - **Cost.** `exp(16*log(phi))` is refused, with "write x\*\*k instead". `phi**16` is accepted.
+    - **Pinned by.** `::test_r5_9_exp_of_k_log_x_keeps_its_factor_cap_with_the_i_pi_term` and five constants in `::test_r5_bounds_hold_for_the_value_sympy_builds`.
 
 ## Corrected tests (old → new)
 
@@ -125,8 +132,6 @@ variable was introduced (R9).
   - `V0*exp(-1/(1.0 + 0.95*cos(phi))**2)`: the squared floor puts exp's argument up to 10\*\*3.15.
 
   None of these is in the verifier's list, and all but the first two were refused on the base too.
-- **Pre-existing, not fixed (R4-API's Remaining):** `log` of an exact negative or complex argument is bounded without its iπ term.
-  - This lane's fuzzer (8 × 30,000 random expressions) finds no other unsound bound. That class shows up 51–75 times per 30,000 (see evidence), and each case recomputes inside the bounds once the term is added.
-  - The new range, disk and pole rules skip arguments that may hold pi, so they don't inherit it. Fixing it needs a decision on `exp(k*log(x))`'s factor cap, as R4-API noted.
+- **R5-9 is fixed (Decision-by-build 10).** The range, disk and pole rules still skip a complex argument that may hold pi; that is conservative, and with R5-9 fixed they could be relaxed in a later ticket.
 - **Pre-existing, contained:** one random expression takes over 15 s in `_custom_expr` on both the base and this branch. The cause is sympy's symbolic simplification, not a magnitude: `(((log(1e-30)) / ((1/(1*phi**2 + 1*phi + -1)) * ((sqrt(2))**Rational(1, 2))))**Rational(1, 2)) / (sinh(log(cosh(((2.0*phi/phi)) * (phi)))))`. The 10 s compile child stops it (`check_potential`), as in round 3B.
 - **History scan:** `gitleaks git .` reports one historical finding at `e6afe48` (`packages/qcompass-bench/tests/test_report.py:12`). It is the dummy token `.gitleaksignore` already allows at `8ef2449f`, at a second commit of the base, and this lane did not touch it. `gitleaks git . --log-opts=c4ddffc..HEAD` (this lane's commits) and `gitleaks protect --staged` find nothing. Adding the second fingerprint is left to the coordinator, as R5-PHYS also recorded.

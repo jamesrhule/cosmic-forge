@@ -34,7 +34,7 @@ IDs, decisions, Decision-by-build proposals and remaining work:
 | ID | Fix (the lane notes have the detail) | Regression tests | Base (reason) | After |
 |---|---|---|---|---|
 | R5-1 | Value kinds (`ex`/`irr`/`zero`/`pi`). The digits floor applies only to a Rational. An `irr` sum gets no ulp/digits floor. The range floors for `sin`/`cos`/`log`, `log`'s distance-from-1 floor, and the Float and Rational near-zero floors apply only without pi or `irr`. | `backend/tests/test_r5_caps_potential_bounds.py::test_r5_1_cos_of_a_pi_multiple_plus_a_float_is_refused_quickly` (6) and `::test_r5_1_log_of_a_float_beside_an_exact_tiny_term_is_refused` (4) | 10 failed: 3 "did not finish within 20 s: sympy evaluated an unbounded number", 7 "accepted" | 10 pass, each refused in about 1 s (child start-up included) |
-| | (soundness) | `::test_r5_bounds_hold_for_the_value_sympy_builds` (29 constants; the true \|value\| at 400 digits must lie within the checker's floor and hi) | 9 failed, each "floor 10\*\*F above the value 10\*\*V": `cos(pi/2 + 1e-300)` (F = -36.7, V = -300), `cos(3*pi/2 + 1e-300)`, `sin(pi + exp(-700))` (F = -8, V = -304), `sin(exp(-700))`, `log(1.0 + exp(-700))` (F = -16.3, V = -304), `1 - (1 - exp(-700))`, `cos(pi/2 + sqrt(2)*exp(-700))`, `1 - exp(sqrt(Rational(-7, 2)*1e-300))` (the complex Float ulp floor: F = -25, V = -149.7), `log(1 + exp(-300))`. 20 passed (guards). | 29 pass |
+| | (soundness) | `::test_r5_bounds_hold_for_the_value_sympy_builds` (34 constants, of which 5 are R5-9's below; the true \|value\| at 400 digits must lie within the checker's floor and hi) | 9 failed (plus R5-9's 5), each "floor 10\*\*F above the value 10\*\*V": `cos(pi/2 + 1e-300)` (F = -36.7, V = -300), `cos(3*pi/2 + 1e-300)`, `sin(pi + exp(-700))` (F = -8, V = -304), `sin(exp(-700))`, `log(1.0 + exp(-700))` (F = -16.3, V = -304), `1 - (1 - exp(-700))`, `cos(pi/2 + sqrt(2)*exp(-700))`, `1 - exp(sqrt(Rational(-7, 2)*1e-300))` (the complex Float ulp floor: F = -25, V = -149.7), `log(1 + exp(-300))`. 20 passed (guards). | 34 pass |
 | R5-2 | Quadratic floor (whole sums only), one-sign whole floor, dominance margin 1e-6, range floor for squared `sin`, distance from 1 (`exp`, `cosh`, `cos`, `sqrt`, integer powers), `nonpos` (`exp` ≤ 1). | `::test_r5_2_honest_potentials_are_accepted_and_compile_to_their_formula` (21: `compile_potential`, then V at φ = 0.6, 1.3, 2.7 against Python's `math` on the same formula, rel 1e-12) | 8 failed, all "exp() of argument up to 10\*\*N": the verifier's four (`V0*exp(-1/(phi**2 - 2.0*phi + 2.0))` 10\*\*20, `V0*exp(1/(1.0 + 0.95*cos(phi)))`, `V0*exp(-1/sin(phi/2.0)**2)` 10\*\*73.5, `V0*exp(-0.01/sin(0.5*phi)**2)`) and `V0*exp(-1/(0.5*phi**2 - phi + 1))`, `V0*exp(1/(1 + 0.95*cos(phi/0.1)))`, `V0*exp(1/(1.0 + Rational(99, 100)*cos(phi/10)))`, `V0*exp(-1/sin(phi)**2)`. 13 passed (guards): `V0/(phi**2 + 2.0*phi + 5.0)`, `V0/(1 - sqrt(2)*phi + phi**2)`, `V0*exp(1/(2 + cos(phi/f)))` and the 10 "still accepted". | 21 pass |
 | | | `::test_r5_2_exp_of_tanh_of_a_possibly_complex_argument_is_accepted_again` | failed ("tanh() of a complex argument up to 10\*\*22…", R4-API's pole term) | pass |
 | | (guard) | `::test_r5_2_the_quadratic_floor_needs_a_whole_sum_with_no_real_root` (4: a cancelling copy, a real root, a parenthesised part, an exact real root) | pass (refused) | pass (refused) |
@@ -45,9 +45,10 @@ IDs, decisions, Decision-by-build proposals and remaining work:
 | R5-6 | `_fractional_power`: a Float times a surd becomes one Float before a fractional power. | `::test_r5_6_a_fractional_power_of_a_float_times_a_surd_compiles` (4, `compile_potential` in a child, values against `math` at rel 1e-12) | 4 failed: "did not finish within 20 s (sympy hung)" | 4 pass, about 1 s each |
 | R5-7 | Tokenizing linter. | `src/lib/__tests__/potentialValidator.test.ts`: 146 backend-generated shape vectors (99 new) plus 3 new message tests | 56 failed. 39 refused snippets linted clean: the verifier's tuples, literals, `)(`, trailing backslash, phi-shadowing and two docstrings, plus argument counts, grammar, indentation, invalid numbers and a blank line after a continuation. 14 accepted snippets got an error: `def V(psi,)`, `def V(psi, /)`, raw, `#`, escaped and multi-line docstrings, `(exp\n(phi))`, `"""doc""" ; return psi`, and others. The 3 message tests failed too. | 157 pass |
 | | (backend side) | `backend/tests/test_potential_vectors.py` (4) and `scripts/gen_potential_vectors.py --check` | — (the vectors are regenerated from the backend) | pass, exit 0 |
+| R5-9 | `log` adds π to its bound for any possibly negative or complex argument, exact ones included. | `::test_r5_bounds_hold_for_the_value_sympy_builds`: `log(-1)**3`, `sin(log(-1))`, `1/log(Rational(-7, 2))**3`, `sinh(log(-1)**2)`, `cos(log(-1))`. Also `::test_r5_9_exp_of_k_log_x_keeps_its_factor_cap_with_the_i_pi_term`, which pins Decision-by-build 10. | 6 failed. The 5 constants: "value 10\*\*V above the bound 10\*\*H", e.g. `log(-1)**3` V = 1.49, H = 0, and `sinh(log(-1)**2)` V = 3.99, H = 0.43. The decision test: DID NOT RAISE (`exp(16*log(phi))` passed the factor cap because `log(phi)` was bounded as 1). | 6 pass |
 | R5-8 | `previewIssue`; `PotentialPreviewChart` shows it in the empty-state box. | `src/components/__tests__/potential-preview-chart.test.tsx` (3) and `potentialEvaluator.test.ts` "V(ψ) preview with a cleared parameter" (3) | 4 failed: no `status` element for f = 0 or μ = 0 ("Unable to find an accessible element with the role status"); `previewIssue` is not exported (guard). The NaN and -Infinity series test passes (it documents the bug). | 6 pass |
 
-The base runs: the backend file has 84 tests, of which 43 failed on
+The base runs: the backend file has 90 tests, of which 49 failed on
 `c4ddffc` (above) and 41 passed (guards). The three frontend files have 174
 tests, of which 60 failed on `c4ddffc`.
 
@@ -85,9 +86,13 @@ Remaining lists each honest shape still refused and why.
 - `_custom_expr` must finish within 10 s and raise nothing but `ValueError`;
 - for an accepted constant, the true \|value\| at 40 digits (maxn 3000) must lie within the checker's floor and hi.
 
-A violation is classed KNOWN-log-ipi when a copy of the checker that adds iπ to `log` of any possibly negative or complex argument (R4-API's Remaining) bounds it.
+Before R5-9 was fixed, a violation was classed KNOWN-log-ipi when a copy of the checker that adds iπ to `log` of any possibly negative or complex argument bounded it. With seeds 61–68 (`fuzz_run6.txt`, R5-9 not yet fixed):
+- 0 unsound bounds outside that class, 0 timeouts and 0 other exceptions, with 24,856–25,026 accepted per seed;
+- the KNOWN-log-ipi class showed up 51 and 75 times in the two seeds counted, with a largest `hi` shortfall in seed 62 of 0.63 decades (`cos(log(-1))`).
 
-On the final code, 8 seeds × 30,000 expressions (`fuzz_run6.txt`, seeds 61–68) gave 0 unsound bounds, 0 timeouts and 0 other exceptions, with 24,856–25,026 accepted per seed. The KNOWN-log-ipi class shows up 51 and 75 times in the two seeds counted; its largest `hi` shortfall in seed 62 is 0.63 decades (`cos(log(-1))`).
+On the final code (R5-9 fixed), seeds 71–78 (`fuzz_run7.txt`, 8 × 30,000) gave:
+- 0 KNOWN-log-ipi cases, 0 timeouts and 0 other exceptions;
+- one reported violation, a harness artefact. At 40 digits evalf returns `log(0)` for `log(log(cosh(exp(-700))))` and reports the size as inf. At 1,500 digits the value is 10\*\*2.63, within the bound 10\*\*60.
 
 Earlier runs found what this lane then fixed:
 - the complex-Float ulp floor (`1 - exp(sqrt(Rational(-7, 2) * (1e-300)))`, floor 10\*\*-25, value 10\*\*-149.7, present on the base too);
@@ -128,8 +133,8 @@ on 4 CPUs shared with other lanes.
 
 | Check | Command | Result |
 |---|---|---|
-| backend fast (tests + audits) | `cd backend && uv run --frozen pytest -q -m "not slow"` (local PostgreSQL 16 from the repo's pytest plugin) | 1160 passed, 3 deselected, 1 xfailed (the pre-existing V2 xfail), exit 0, 7 min 8 s. It ran on `6c59daa`, which has the final backend code. `0f8d644` changes only the linter and its vectors; `tests/test_potential_vectors.py` was re-run after it (4 passed) |
-| backend slow | `cd backend && uv run --frozen pytest -q -m slow` | 3 passed, 1161 deselected, exit 0 |
+| backend fast (tests + audits) | `cd backend && uv run --frozen pytest -q -m "not slow"` (local PostgreSQL 16 from the repo's pytest plugin) | 1166 passed, 3 deselected, 1 xfailed (the pre-existing V2 xfail), exit 0, 6 min 59 s, on the final backend code (R5-9 included). An earlier run, on `6c59daa`, gave 1160 passed, 3 deselected, 1 xfailed |
+| backend slow | `cd backend && uv run --frozen pytest -q -m slow` | 3 passed, 1167 deselected, exit 0 |
 | frozen audit (drift alarm's step) | `cd backend && PYTHONPATH=src uv run pytest audit -q -m "not slow"` | 92 passed, 1 deselected, exit 0 |
 | drift dirhash | `uv run --with dirhash==0.5.0 dirhash -i '*.pyc' '__pycache__' '.pytest_cache' --algorithm sha256 backend/audit/physics` | `42805c73538df5eb0f9eb109ead9a541253d5371d71eac5ea04be0ffaf8e92dd`, equal to `golden.lock`. `git diff c4ddffc -- backend/audit` is empty |
 | packages | `uv run --frozen pytest packages -q --import-mode=importlib` | 404 passed, 7 skipped, exit 0 |

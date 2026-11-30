@@ -21,6 +21,8 @@ Item IDs match ``docs/build/lanes/W1-r5-caps.md`` and
   ``1e-1000000`` takes ~9 s (``1e-3000000`` ~80 s).
 * R5-6 (found by this lane): sympy 1.14 hangs on a non-integer Rational
   power of a product holding a Float and a surd.
+* R5-9 (R4-API's Remaining, found again by this lane's fuzzing): ``log`` of an
+  exact negative or complex value was bounded without its i*pi.
 """
 
 from __future__ import annotations
@@ -163,6 +165,13 @@ _CONSTANTS = [
     "tanh(sqrt(-1)*1.5)",
     "exp(-Rational(1, 2)**2)",
     "2 - exp(-Rational(9, 10)**2)",
+    # R5-9: log of an exact negative value is log|x| + i*pi; c4ddffc bounded
+    # it without the i*pi (R4-API's Remaining), e.g. log(-1)**3 (~31) as 1.
+    "log(-1)**3",
+    "sin(log(-1))",
+    "1/log(Rational(-7, 2))**3",
+    "sinh(log(-1)**2)",
+    "cos(log(-1))",
 ]
 
 
@@ -309,6 +318,20 @@ def test_r5_6_a_fractional_power_of_a_float_times_a_surd_compiles(source: str, f
     got = ast.literal_eval(out.strip())
     for x, value in zip((0.6, 1.3, 2.7), got, strict=True):
         assert math.isclose(value, formula(x), rel_tol=1e-12), (source, x, value)
+
+
+# ── R5-9: log of a possibly negative exact value counts its i*pi ─────
+
+
+def test_r5_9_exp_of_k_log_x_keeps_its_factor_cap_with_the_i_pi_term() -> None:
+    """exp(k*log(x)) is x**k to sympy. With |log(±1)| bounded by 1 + pi, k up
+    to 15 stays accepted for a possibly negative x; beyond it the refusal says
+    to write x**k (the honest spelling, accepted up to 64)."""
+    phi = {"phi": sp.Symbol("phi", real=True)}
+    for source in ("exp(-2*log(phi))", "exp(15*log(phi))", "phi**64", "exp(64*log(phi**2))"):
+        assert _custom_expr(source, phi) is not None
+    with pytest.raises(ValueError, match=r"write x\*\*k instead"):
+        _custom_expr("exp(16*log(phi))", phi)
 
 
 # ── R5-5: a float literal's exponent is read before sympy parses it ──

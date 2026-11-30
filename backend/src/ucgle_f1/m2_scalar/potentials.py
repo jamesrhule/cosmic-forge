@@ -898,8 +898,10 @@ class _Checker:
                           im=im, d1=sqrt_d1, **kinds)
         if func.id == "log":
             mag = _LN_10 * size + 1.0
-            if c.prec and (c.cplx or not c.nonneg):
-                mag += math.pi  # log(-x) = log(x) + i·pi, evaluated for a Float
+            if c.cplx or not c.nonneg:
+                # log(-x) = log(x) + i·pi, for an exact value too (W1 R5-CAPS:
+                # log(-1)**3 is (i·pi)**3, ~31, and was bounded as 1).
+                mag += math.pi
             # |log x| >= |log|x||, for the value whatever form sympy keeps it
             # in: a floor wherever |x| stays away from 1 (W1 R5-CAPS). Not
             # for a complex argument that may hold a log of a negative value:
@@ -963,7 +965,11 @@ class _Checker:
         # exp, sinh, cosh, or sin/cos/tanh of a complex argument (sin(i·y) is
         # i·sinh(y)): they grow like exp of the argument's size.
         if c.has_log and not _hi(c.hi) <= _LOG10_MAX_EXPONENT + 1e-12:
-            raise _reject(f"{func.id}() of a log: the factor must satisfy |x| <= {MAX_CUSTOM_EXPONENT}")
+            raise _reject(
+                f"{func.id}() of a log: its argument may reach 10**{c.hi:.3g}, and sympy rewrites "
+                f"exp(k*log(x)) as x**k, so the factor must satisfy |x| <= {MAX_CUSTOM_EXPONENT} "
+                "(a log of a possibly negative x counts its i*pi); write x**k instead",
+            )
         if not _hi(c.hi) <= _LOG10_MAX_EXP_ARGUMENT:
             kind = "" if func.id in ("exp", "sinh", "cosh") else "a complex "
             raise _reject(
