@@ -135,3 +135,66 @@ describe("custom potential linter: tokens, not regexes", () => {
     expect(errors('def V(psi):\n    """a"""\n    """b"""\n    return psi')).toHaveLength(1);
   });
 });
+
+// R5-CAPS follow-up (C3): every token went into every open frame, so linting
+// was quadratic in the nesting depth (4096 `(` took ~0.3 s, 40,000 ~49 s on
+// 7408cfc), and the editor lints each keystroke twice.
+describe("custom potential linter: linear time and the backend's limits", () => {
+  const deep = (open: string, n: number) => `${open.repeat(n)}phi${")".repeat(n)}`;
+
+  it("lints deep and long snippets within a time budget", () => {
+    const cases = [
+      deep("(", 200),
+      deep("sin(", 200),
+      `Rational(${"(".repeat(199)}1${")".repeat(199)})*phi`,
+      `${(deep("(", 100) + "+").repeat(19)}phi`,
+      `phi${"+phi".repeat(1023)}`,
+      "(".repeat(4096),
+      "(".repeat(40000),
+      `def V(x): return ${"(".repeat(4000)}`,
+    ];
+    const started = performance.now();
+    for (const [k, src] of cases.entries()) lintPotentialSnippet(`${src}${" ".repeat(k + 1)}`);
+    expect(performance.now() - started).toBeLessThan(500);
+  });
+
+  it("stops at the backend's 4096 characters and Python's 200 nested brackets, with one message", () => {
+    expect(lintPotentialSnippet("(".repeat(40000))).toEqual([
+      expect.objectContaining({ severity: "error", message: expect.stringMatching(/4096/) }),
+    ]);
+    expect(lintPotentialSnippet(deep("(", 201))).toEqual([
+      expect.objectContaining({
+        severity: "error",
+        message: expect.stringMatching(/nested more than 200/),
+      }),
+    ]);
+    expect(errors(deep("(", 200))).toEqual([]);
+  });
+
+  it("returns a fresh copy of the issues each time", () => {
+    const first = lintPotentialSnippet("phi = 1");
+    first[0].message = "changed";
+    expect(lintPotentialSnippet("phi = 1")[0].message).not.toBe("changed");
+  });
+});
+
+// R5-CAPS follow-up (C6): shapes the backend accepts, which the linter flagged.
+describe("custom potential linter: parenthesised calls and Unicode names", () => {
+  it("reads a called name in parentheses as ast does", () => {
+    for (const src of ["(exp)(phi)", "((sin))((phi))", "(Rational)(1, 2)*phi", "(exp\n)(phi)"]) {
+      expect(errors(src)).toEqual([]);
+    }
+    expect(errors("(exp)(phi)(phi)")[0].message).toMatch(/Calling the result of a call/);
+    expect(errors("(phi)(2)")[0].message).toMatch(/`phi\(\)` is not allowed/);
+  });
+
+  it("reads names as Python does: NFKC, then XID_Start and XID_Continue", () => {
+    for (const src of ["a·b*phi", "℘*phi", "x‍*phi", "ｐｈｉ**2"]) {
+      expect(errors(src)).toEqual([]);
+    }
+    expect(errors("·a*phi")[0].message).toMatch(/`·` is not allowed/);
+    expect(errors("def V(psi): return ｐｈｉ*psi")[0].message).toMatch(
+      /uses `phi` besides its parameter/,
+    );
+  });
+});

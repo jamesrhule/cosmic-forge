@@ -212,16 +212,31 @@ interface LogicalLine {
 interface Tokens {
   lines: LogicalLine[];
   issues: PotentialLintIssue[];
+  /** Brackets nested beyond Python's limit: tokenizing stopped there. */
+  tooDeep?: PotentialLintIssue;
 }
 
-const NAME_START = /[\p{L}\p{Nl}_]/u;
-const NAME_PART = /[\p{L}\p{Nl}\p{Mn}\p{Mc}\p{Nd}\p{Pc}_]/u;
+/**
+ * Python's tokenizer reads a name as a run of ASCII letters, digits, `_` and
+ * any non-ASCII character, then checks the run after NFKC normalization:
+ * XID_Start (or `_`) first, XID_Continue after (`a·b`, `℘`, `x\u200d` and
+ * `ｐｈｉ`, which is `phi`, are names; `·a` and `a×b` are not).
+ */
+const NAME_START = /[A-Za-z_\u0080-\u{10FFFF}]/u;
+const NAME_PART = /[A-Za-z0-9_\u0080-\u{10FFFF}]/u;
+const IDENTIFIER = /^[\p{XID_Start}_]\p{XID_Continue}*$/u;
+/** The backend's `MAX_CUSTOM_SOURCE_CHARS`. */
+const MAX_SOURCE_CHARS = 4096;
+/** Python's tokenizer refuses brackets nested deeper than this (`MAXLEVEL`). */
+const MAX_BRACKET_DEPTH = 200;
 // Python's numeric literals (decimal, hex, octal, binary, imaginary), with
 // single underscores between digits.
 const NUMBER =
   /^(?:0[xX](?:_?[0-9a-fA-F])+|0[oO](?:_?[0-7])+|0[bB](?:_?[01])+|(?:(?:\d(?:_?\d)*)?\.\d(?:_?\d)*|\d(?:_?\d)*\.?)(?:[eE][+-]?\d(?:_?\d)*)?[jJ]?)/;
 const INT_LITERAL = /^(?:0[xX](?:_?[0-9a-fA-F])+|0[oO](?:_?[0-7])+|0[bB](?:_?[01])+|\d(?:_?\d)*)$/;
 const STRING_PREFIX = /^(?:[rRuUbBfF]|[rR][bBfF]|[bBfF][rR])?(?='|")/;
+
+const NON_BLANK = /\S/g;
 
 function error(line: number, column: number, message: string): PotentialLintIssue {
   return { line, column, severity: "error", message };
@@ -272,7 +287,8 @@ function tokenize(source: string): Tokens {
         i += next === "\r" ? 3 : 2;
         line += 1;
         lineStart = i;
-        if (source.slice(i).trim() === "") {
+        NON_BLANK.lastIndex = i;
+        if (!NON_BLANK.test(source)) {
           issues.push(error(line - 1, i - 1, "A backslash ends the snippet; nothing follows it."));
         }
         continue;
@@ -343,7 +359,8 @@ function tokenize(source: string): Tokens {
       const m = NUMBER.exec(rest);
       const text = m ? m[0] : ch;
       const { line: l, column } = at(i);
-      const after = source[i + text.length] ?? "";
+      const afterPoint = source.codePointAt(i + text.length);
+      const after = afterPoint === undefined ? "" : String.fromCodePoint(afterPoint);
       const digits = text.replace(/_/g, "");
       // Python refuses a name right after a number (`1abc`), a double or
       // trailing underscore (`1__0`) and a decimal integer with a leading
@@ -358,11 +375,26 @@ function tokenize(source: string): Tokens {
       i += text.length;
       continue;
     }
-    if (NAME_START.test(ch)) {
-      let j = i + 1;
-      while (j < source.length && NAME_PART.test(source[j])) j += 1;
+    const point = String.fromCodePoint(source.codePointAt(i) ?? 0);
+    if (NAME_START.test(point)) {
+      let j = i + point.length;
+      while (j < source.length) {
+        const next = String.fromCodePoint(source.codePointAt(j) ?? 0);
+        if (!NAME_PART.test(next)) break;
+        j += next.length;
+      }
       const { line: l, column } = at(i);
-      push({ kind: "name", text: source.slice(i, j), line: l, column }, i);
+      const raw = source.slice(i, j);
+      const text = raw.normalize("NFKC");
+      if (!IDENTIFIER.test(text)) {
+        // Python names the first character that breaks the identifier.
+        const chars = [...raw];
+        const bad =
+          chars.find((c, k) => !IDENTIFIER.test(`${k === 0 ? "" : "a"}${c.normalize("NFKC")}`)) ??
+          chars[0];
+        issues.push(error(l, column, `\`${bad}\` is not allowed in a potential. ${CANONICAL}`));
+      }
+      push({ kind: "name", text, line: l, column }, i);
       i = j;
       continue;
     }
@@ -373,7 +405,17 @@ function tokenize(source: string): Tokens {
       i += 1;
       continue;
     }
-    if ("([{".includes(op)) depth += 1;
+    if ("([{".includes(op)) {
+      depth += 1;
+      if (depth > MAX_BRACKET_DEPTH) {
+        const tooDeep = error(
+          l,
+          column,
+          `Brackets are nested more than ${MAX_BRACKET_DEPTH} deep; Python refuses that.`,
+        );
+        return { lines, issues, tooDeep };
+      }
+    }
     if (")]}".includes(op)) {
       depth -= 1;
       if (depth < 0) {
@@ -491,11 +533,35 @@ function legacyDef(lines: LogicalLine[]): DefShape | null {
   return { symbol: param.text, expr };
 }
 
+/**
+ * One argument of an open call or group: how many tokens it holds, nested
+ * ones included, and its first non-parenthesis tokens (enough for
+ * `Rational`'s integer check: a sign and a literal). Only the innermost frame
+ * sees each token, and a closing frame hands its own up, so linting is linear
+ * in the snippet's length (R5-CAPS follow-up: every token went into every
+ * open frame, quadratic in the nesting depth).
+ */
+interface Arg {
+  count: number;
+  head: Tok[];
+}
+
+const HEAD_TOKENS = 3;
+
 interface Frame {
   open: Tok;
   /** The called name, or null for a group (parentheses that are no call). */
   call: string | null;
-  args: Tok[][];
+  args: Arg[];
+  /** The commas between a call's arguments. */
+  commas: Tok[];
+}
+
+const isParen = (t: Tok) => t.kind === "op" && (t.text === "(" || t.text === ")");
+
+function note(arg: Arg, t: Tok): void {
+  arg.count += 1;
+  if (!isParen(t) && arg.head.length < HEAD_TOKENS) arg.head.push(t);
 }
 
 /** The expression grammar the backend accepts, on one expression's tokens. */
@@ -505,7 +571,7 @@ function lintExpression(toks: Tok[], issues: PotentialLintIssue[]): void {
   // true: a value may come next (start, after an operator, `(` or `,`).
   let expectValue = true;
   const closeFrame = (frame: Frame, close: Tok) => {
-    const args = frame.args.filter((a, k) => a.length > 0 || k < frame.args.length - 1);
+    const args = frame.args.filter((a, k) => a.count > 0 || k < frame.args.length - 1);
     if (frame.call === null) {
       if (args.length !== 1 || frame.args.length > 1) {
         err(
@@ -515,15 +581,15 @@ function lintExpression(toks: Tok[], issues: PotentialLintIssue[]): void {
       }
       return;
     }
-    if (args.some((a) => a.length === 0)) {
+    if (args.some((a) => a.count === 0)) {
       err(close, `\`${frame.call}()\` has an empty argument.`);
       return;
     }
     if (frame.call === "Rational") {
       // The backend's `_rational_arg`: an int literal (decimal, hex, octal
       // or binary) with at most one sign; parentheses are transparent.
-      const integer = (arg: Tok[]) => {
-        const a = arg.filter((t) => !(t.kind === "op" && (t.text === "(" || t.text === ")")));
+      const integer = (arg: Arg) => {
+        const a = arg.head;
         const signs = a.slice(0, -1);
         const last = a[a.length - 1];
         return (
@@ -542,14 +608,34 @@ function lintExpression(toks: Tok[], issues: PotentialLintIssue[]): void {
     }
   };
 
+  // A name in parentheses called after them, `(exp)(phi)`: ast drops the
+  // parentheses, so the backend reads exp(phi). The `(` that calls it.
+  const pendingCall = { name: "", at: -1 };
+  /** The name at k is called after r closing `)` of groups it alone fills. */
+  const calledThroughGroups = (k: number): boolean => {
+    let r = 0;
+    while (toks[k + 1 + r]?.kind === "op" && toks[k + 1 + r].text === ")") {
+      const f = stack[stack.length - 1 - r];
+      if (!f || f.call !== null || f.open !== toks[k - 1 - r]) return false;
+      r += 1;
+    }
+    const after = toks[k + 1 + r];
+    if (r === 0 || after?.kind !== "op" || after.text !== "(") return false;
+    pendingCall.name = toks[k].text;
+    pendingCall.at = k + 1 + r;
+    return true;
+  };
+
   for (let k = 0; k < toks.length; k++) {
     const t = toks[k];
     const prev = toks[k - 1];
     const next = toks[k + 1];
     const frame = stack[stack.length - 1];
-    // Every open call or group holds the token in its current argument, so
-    // an argument's tokens include what is nested in it.
-    for (const f of stack) f.args[f.args.length - 1].push(t);
+    // The innermost open call or group holds the token in its current
+    // argument; `)` and a call's `,` are handled below.
+    if (frame && t.text !== ")" && !(t.text === "," && frame.call !== null)) {
+      note(frame.args[frame.args.length - 1], t);
+    }
     if (t.kind === "string") {
       err(t, `String literals are not allowed. ${CANONICAL}`);
       expectValue = false;
@@ -573,7 +659,7 @@ function lintExpression(toks: Tok[], issues: PotentialLintIssue[]): void {
         } else if (!expectValue) {
           err(t, `Two values in a row: an operator is missing. ${CANONICAL}`);
         }
-        const called = next?.kind === "op" && next.text === "(";
+        const called = (next?.kind === "op" && next.text === "(") || calledThroughGroups(k);
         if (prev?.kind === "op" && prev.text === ".") {
           // the attribute's name
         } else if (called && !ALLOWED_CALLS.has(t.text)) {
@@ -587,7 +673,11 @@ function lintExpression(toks: Tok[], issues: PotentialLintIssue[]): void {
       const op = t.text;
       if (op === "(") {
         let call: string | null = null;
-        if (!expectValue) {
+        if (pendingCall.at === k) {
+          // Reported at the name if it is not an allowed call.
+          call = ALLOWED_CALLS.has(pendingCall.name) ? pendingCall.name : "?";
+          pendingCall.at = -1;
+        } else if (!expectValue) {
           if (prev?.kind === "name" && !KEYWORDS.has(prev.text)) {
             call =
               toks[k - 2]?.text === "." ? `${toks[k - 3]?.text ?? ""}.${prev.text}` : prev.text;
@@ -599,15 +689,24 @@ function lintExpression(toks: Tok[], issues: PotentialLintIssue[]): void {
             call = "?";
           }
         }
-        stack.push({ open: t, call, args: [[]] });
+        stack.push({ open: t, call, args: [{ count: 0, head: [] }], commas: [] });
         expectValue = true;
       } else if (op === ")") {
         const f = stack.pop();
         if (f) {
-          f.args[f.args.length - 1].pop(); // the `)` itself
-          if (f.call === null && f.args.length === 1 && f.args[0].length === 0) {
+          const parent = stack[stack.length - 1];
+          if (parent) {
+            // The parent's argument holds what this frame held.
+            const into = parent.args[parent.args.length - 1];
+            note(into, t);
+            f.args.forEach((a, j) => {
+              if (j > 0) note(into, f.commas[j - 1]);
+              for (const h of a.head) note(into, h);
+            });
+          }
+          if (f.call === null && f.args.length === 1 && f.args[0].count === 0) {
             err(f.open, `Tuples are not allowed (\`()\` is an empty tuple). ${CANONICAL}`);
-          } else if (expectValue && f.args[f.args.length - 1].length > 0) {
+          } else if (expectValue && f.args[f.args.length - 1].count > 0) {
             err(t, `The expression is incomplete before \`)\`. ${CANONICAL}`);
           } else if (f.call !== "?" && f.call !== null && !f.call.includes(".")) {
             closeFrame(f, t);
@@ -620,11 +719,11 @@ function lintExpression(toks: Tok[], issues: PotentialLintIssue[]): void {
         if (!frame || frame.call === null) {
           err(t, `Tuples are not allowed (a comma outside a call's parentheses). ${CANONICAL}`);
         } else {
-          frame.args[frame.args.length - 1].pop();
-          if (frame.args[frame.args.length - 1].length === 0 || expectValue) {
+          if (frame.args[frame.args.length - 1].count === 0 || expectValue) {
             err(t, `\`${frame.call}()\` has an empty argument.`);
           }
-          frame.args.push([]);
+          frame.commas.push(t);
+          frame.args.push({ count: 0, head: [] });
         }
         expectValue = true;
       } else if (op === "^") {
@@ -676,9 +775,32 @@ function lintExpression(toks: Tok[], issues: PotentialLintIssue[]): void {
   }
 }
 
+/** The last snippet linted and its issues (the editor lints each change twice). */
+let last: { source: string; issues: PotentialLintIssue[] } | null = null;
+
 export function lintPotentialSnippet(source: string): PotentialLintIssue[] {
+  if (last === null || last.source !== source) {
+    last = { source, issues: lint(source) };
+  }
+  return last.issues.map((issue) => ({ ...issue }));
+}
+
+function lint(source: string): PotentialLintIssue[] {
+  // The backend's length limit and Python's bracket depth limit: past them
+  // the backend refuses the snippet whatever it holds, so one message.
+  if (source.length > MAX_SOURCE_CHARS && [...source].length > MAX_SOURCE_CHARS) {
+    return [
+      error(
+        1,
+        1,
+        `The snippet is longer than ${MAX_SOURCE_CHARS} characters, the backend's limit. ` +
+          CANONICAL,
+      ),
+    ];
+  }
   const issues: PotentialLintIssue[] = [];
-  const { lines, issues: tokenIssues } = tokenize(source);
+  const { lines, issues: tokenIssues, tooDeep } = tokenize(source);
+  if (tooDeep) return [tooDeep];
 
   if (lines.length === 0) {
     return [
