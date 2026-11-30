@@ -32,6 +32,7 @@ import sys
 from dataclasses import dataclass, replace
 from typing import Callable
 
+from mpmath.libmp import prec_to_dps
 import numpy as np
 import sympy as sp
 
@@ -172,6 +173,10 @@ class _Bound:
     (``1 - exp(-phi)`` vanishes only where exp's argument does).
     ``im``: a lower bound on log10|Im v| for every value with Im v != 0
     (log of a real x < 0 has Im = pi).
+    ``whole``: a lower bound on log10|v| that holds only where sympy keeps
+    the sum whole (a divisor, a power's base, a function's argument): a sum
+    of one sign is at least each of its constant terms, which nothing in it
+    can cancel (``(phi - 1.0)**2 + 1.0``).
     """
 
     digits: float
@@ -188,6 +193,7 @@ class _Bound:
     nonpos: bool = False
     d1: float = -math.inf
     im: float = -math.inf
+    whole: float = -math.inf
 
 
 def _within(bound: _Bound) -> _Bound:
@@ -490,6 +496,9 @@ def _power(a: _Bound, b: _Bound, exponent: ast.AST) -> _Bound:
         # an exact base to a non-integer exact power may be irrational.
         ex=a.ex or b.zero, irr=a.irr or b.irr or (n is None and a.ex and b.ex), zero=a.zero,
         pi=a.pi or b.pi,
+        # b**n - 1 = (b - 1)(b**(n-1) + ... + 1), and the second factor is at
+        # least 1 for a real b ≥ 0 (W1 R5-CAPS: 1 - exp(-phi)**2).
+        d1=a.d1 if n is not None and n >= 1 and real_base and a.nonneg else -math.inf,
     )
 
 
@@ -607,10 +616,18 @@ class _Checker:
         a function's argument): a sum there is never flattened into an outer
         sum, so a floor of the whole sum applies (W1 R5-CAPS)."""
         bound = self.visit(node)
-        quad = self._quadratic_floor(node)
-        if quad > _floor(bound):
-            return replace(bound, lo=quad, zero=False)
+        floor = max(self._quadratic_floor(node), bound.whole)
+        if floor > _floor(bound):
+            return replace(bound, lo=floor, zero=False)
         return bound
+
+    def _constant(self, node: ast.AST) -> bool:
+        """No symbol below (``pi`` counts as a number unless it is a parameter)."""
+        for sub in ast.walk(node):
+            if isinstance(sub, ast.Name) and sub.id not in _SAFE_FUNCTIONS and sub.id != _RATIONAL:
+                if sub.id not in _SAFE_CONSTANTS or sub.id in self.symbols:
+                    return False
+        return True
 
     def _unit(self, node: ast.AST) -> float | None:
         """+1.0 or -1.0 for a literal that is exactly ±1 (``1``, ``-1.0``), else None.
@@ -648,9 +665,11 @@ class _Checker:
             call = nodes[other]
             while isinstance(call, ast.UnaryOp) and isinstance(call.op, ast.USub | ast.UAdd):
                 call = call.operand
-            if one * signed[other] < 0 and isinstance(call, ast.Call) and not t.cplx:
-                # 1 - T or -1 + T, T a function value (no parts to flatten
-                # into this sum): |sum| = |T - 1|; the subsets {1} and {T}.
+            atom = isinstance(call, ast.Call) or (isinstance(call, ast.BinOp)
+                                                  and isinstance(call.op, ast.Pow))
+            if one * signed[other] < 0 and atom and not t.cplx:
+                # 1 - T or -1 + T, T a function value or a power (no parts to
+                # flatten into this sum): |sum| = |T - 1|; the subsets {1}, {T}.
                 extra_lo = min(0.0, _floor(t), t.d1 - _FLOAT_SLACK)
             if one > 0:
                 d1 = _floor(t)  # 1 + T - 1 is T
@@ -807,8 +826,16 @@ class _Checker:
                 for op, t in zip(ops, terms, strict=True)
             ]
             subtracts = any(isinstance(op, ast.Sub) for op, _ in rest)
-            extra_lo, d1 = self._unit_pair([first, *(rhs for _, rhs in rest)], ops, terms)
-            return _within(_sum(terms, subtracts=subtracts, signs=signs, extra_lo=extra_lo, d1=d1))
+            nodes = [first, *(rhs for _, rhs in rest)]
+            extra_lo, d1 = self._unit_pair(nodes, ops, terms)
+            out = _sum(terms, subtracts=subtracts, signs=signs, extra_lo=extra_lo, d1=d1)
+            if all(sg == 1 for sg in signs) or all(sg == -1 for sg in signs):
+                # One sign: the whole sum is at least each constant term.
+                consts = [_floor(t) for n, t in zip(nodes, terms, strict=True)
+                          if not t.zero and self._constant(n)]
+                if consts:
+                    out = replace(out, whole=max(consts) - _FLOAT_SLACK)
+            return _within(out)
         if family == "pow":
             # The base of a power other than x**0 and x**1 stays whole.
             whole = _int_literal(node.right) not in (None, 0, 1)
@@ -861,9 +888,14 @@ class _Checker:
         if func.id == "sqrt":
             # Of a real x < 0: i*sqrt(|x|), all imaginary.
             im = _lo(fc / 2 - slack) if real_arg else -math.inf
+            # |sqrt(x) - 1| = |x - 1|/(sqrt(x) + 1) for x ≥ 0 (W1 R5-CAPS:
+            # 1/(sqrt(1 + phi**2) - 1)).
+            sqrt_d1 = -math.inf
+            if real_arg and c.nonneg and math.isfinite(c.d1) and _hi(c.hi) < 600:
+                sqrt_d1 = c.d1 - math.log10(1.0 + 10.0 ** (c.hi / 2)) - slack - _FLOAT_SLACK
             return _Bound(2 * c.digits + 1, _hi(c.hi / 2 + slack), _lo(fc / 2 - slack), c.has_log,
                           c.prec, cplx=c.cplx or not c.nonneg, nonneg=real_arg and c.nonneg,
-                          im=im, **kinds)
+                          im=im, d1=sqrt_d1, **kinds)
         if func.id == "log":
             mag = _LN_10 * size + 1.0
             if c.prec and (c.cplx or not c.nonneg):
@@ -1001,6 +1033,31 @@ class _Checker:
                       d1=d1 - _FLOAT_SLACK, **kinds)
 
 
+def _fractional_power(base: sp.Expr, exponent: sp.Expr) -> sp.Expr:
+    """``base**exponent``, without sympy 1.14's hang on a non-integer Rational
+    power of a product holding a Float and a surd (W1 R5-CAPS, R5-6):
+    ``(0.25*2**Rational(3, 4))**Rational(1, 2)`` never returns
+    (Mul._eval_power -> expand_power_base -> Mul.flatten -> gcd). The
+    product's numbers are first evaluated to one Float at the Float's
+    precision, the value sympy's own evaluation of such a power gives where
+    it returns (``(0.25*3**Rational(1, 3))**Rational(1, 2)`` is
+    0.600468477588001 either way)."""
+    if (
+        isinstance(base, sp.Mul)
+        and isinstance(exponent, sp.Rational)
+        and not exponent.is_Integer
+        and any(isinstance(t, sp.Float) for t in base.args)
+        and any(isinstance(t, sp.Pow) and t.base.is_Rational and not t.exp.is_Integer
+                for t in base.args)
+    ):
+        prec = max(t._prec for t in base.args if isinstance(t, sp.Float))
+        numbers = [t for t in base.args if t.is_number]
+        others = [t for t in base.args if not t.is_number]
+        # One Float (or a complex Float a + b*I for a negative surd's root).
+        base = sp.Mul(sp.Mul(*numbers).evalf(prec_to_dps(prec)), *others)
+    return base**exponent
+
+
 def _build(node: ast.AST, source: str, symbols: dict[str, sp.Symbol]) -> sp.Expr:
     """Evaluate a checked tree with sympy, node by node as ``sympify`` would."""
     if isinstance(node, ast.Constant):
@@ -1030,12 +1087,15 @@ def _build(node: ast.AST, source: str, symbols: dict[str, sp.Symbol]) -> sp.Expr
             elif isinstance(op, ast.Div):
                 acc = acc / b
             else:
-                acc = acc**b
+                acc = _fractional_power(acc, b)
         return acc
     if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
         if node.func.id == _RATIONAL:
             return sp.Rational(*(_rational_arg(a) for a in node.args))
-        return _SAFE_FUNCTIONS[node.func.id](_build(node.args[0], source, symbols))
+        arg = _build(node.args[0], source, symbols)
+        if node.func.id == "sqrt":
+            return _fractional_power(arg, sp.Rational(1, 2))
+        return _SAFE_FUNCTIONS[node.func.id](arg)
     raise _reject(f"{type(node).__name__} not allowed")  # unreachable after _Checker
 
 

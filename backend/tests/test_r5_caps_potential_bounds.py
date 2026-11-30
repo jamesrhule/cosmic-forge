@@ -19,6 +19,8 @@ Item IDs match ``docs/build/lanes/W1-r5-caps.md`` and
   below the exact-argument digits floor.
 * R5-5 (found by this lane): sympy's parse of a float literal such as
   ``1e-1000000`` takes ~9 s (``1e-3000000`` ~80 s).
+* R5-6 (found by this lane): sympy 1.14 hangs on a non-integer Rational
+  power of a product holding a Float and a surd.
 """
 
 from __future__ import annotations
@@ -183,7 +185,9 @@ def test_r5_bounds_hold_for_the_value_sympy_builds(source: str) -> None:
     floor, hi = bounds
     value = _custom_expr(source)
     assert not value.free_symbols, source
-    magnitude = abs(sp.N(value, 60, maxn=2000))
+    # 400 digits: enough to resolve 1 + 1e-304 (log's evalf does not raise
+    # its argument's precision by itself).
+    magnitude = abs(sp.N(value, 400, maxn=4000))
     if magnitude == 0:
         return
     size = float(sp.log(magnitude, 10))
@@ -269,6 +273,42 @@ _NOT_QUADRATIC = [
 def test_r5_2_the_quadratic_floor_needs_a_whole_sum_with_no_real_root(source: str) -> None:
     with pytest.raises(ValueError, match="custom potential"):
         _custom_expr(source)
+
+
+# ── R5-6: sympy's own hang on a fractional power of Float*surd ───────
+
+# Found by this lane's fuzzing: sympy 1.14 never returns from
+# ``(Float*2**Rational(3, 4))**Rational(1, 2)`` (Mul._eval_power ->
+# expand_power_base -> Mul.flatten -> gcd), whatever the bounds say. Each of
+# these hangs on c4ddffc (in _custom_expr); now each compiles quickly, to the
+# value its formula gives.
+_SURD_POWERS = [
+    ("sqrt(0.3*2**Rational(3, 4)) + phi", lambda x: math.sqrt(0.3 * 2**0.75) + x),
+    ("V0*sqrt(phi*0.25*2**Rational(3, 4))", lambda x: 1e-10 * math.sqrt(x * 0.25 * 2**0.75)),
+    ("phi*(0.25*2**Rational(3, 4))**Rational(1, 3)", lambda x: x * (0.25 * 2**0.75) ** (1 / 3)),
+    ("phi**2*sqrt(sqrt(0.5/sqrt(sqrt(2))))", lambda x: x**2 * math.sqrt(math.sqrt(0.5 / 2**0.25))),
+]
+
+
+@pytest.mark.parametrize(("source", "formula"), _SURD_POWERS)
+def test_r5_6_a_fractional_power_of_a_float_times_a_surd_compiles(source: str, formula) -> None:
+    code = (
+        "import sys\n"
+        "from ucgle_f1.domain import Potential\n"
+        "from ucgle_f1.m2_scalar import compile_potential\n"
+        "m = compile_potential(Potential(kind='custom', params={'V0': 1e-10}, "
+        "customPython=sys.argv[1]))\n"
+        "args = [1e-10 if n == 'V0' else 0.0 for n in m.param_names]\n"
+        "print(repr([float(m.V(x, *args)) for x in (0.6, 1.3, 2.7)]))\n"
+    )
+    try:
+        out = subprocess.run([sys.executable, "-c", code, source], capture_output=True,
+                             text=True, timeout=20, check=True).stdout
+    except subprocess.TimeoutExpired:
+        pytest.fail(f"compiling {source!r} did not finish within 20 s (sympy hung)")
+    got = ast.literal_eval(out.strip())
+    for x, value in zip((0.6, 1.3, 2.7), got, strict=True):
+        assert math.isclose(value, formula(x), rel_tol=1e-12), (source, x, value)
 
 
 # ── R5-5: a float literal's exponent is read before sympy parses it ──
