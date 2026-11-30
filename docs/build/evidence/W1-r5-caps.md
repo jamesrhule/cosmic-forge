@@ -138,11 +138,11 @@ on 4 CPUs shared with other lanes.
 
 | Check | Command | Result |
 |---|---|---|
-| backend fast (tests + audits) | `cd backend && uv run --frozen pytest -q -m "not slow"` (local PostgreSQL 16 from the repo's pytest plugin) | 1166 passed, 3 deselected, 1 xfailed (the pre-existing V2 xfail), exit 0, 6 min 59 s, on the final backend code (R5-9 included). An earlier run, on `6c59daa`, gave 1160 passed, 3 deselected, 1 xfailed |
-| backend slow | `cd backend && uv run --frozen pytest -q -m slow` | 3 passed, 1167 deselected, exit 0 |
-| frozen audit (drift alarm's step) | `cd backend && PYTHONPATH=src uv run pytest audit -q -m "not slow"` | 92 passed, 1 deselected, exit 0 |
+| backend fast (tests + audits) | `cd backend && uv run --frozen pytest -q -m "not slow"` (local PostgreSQL 16 from the repo's pytest plugin) | 1169 passed, 3 deselected, 1 xfailed (the pre-existing V2 xfail), exit 0, 7 min 3 s, on `014f8c4`, the final backend code. Earlier runs gave 1160 passed on `6c59daa` and 1166 passed with R5-9 |
+| backend slow | `cd backend && uv run --frozen pytest -q -m slow` | 3 passed, 1170 deselected, exit 0 (`014f8c4`) |
+| frozen audit (drift alarm's step) | `cd backend && PYTHONPATH=src uv run pytest audit -q -m "not slow"` | 92 passed, 1 deselected, exit 0 (`014f8c4`) |
 | drift dirhash | `uv run --with dirhash==0.5.0 dirhash -i '*.pyc' '__pycache__' '.pytest_cache' --algorithm sha256 backend/audit/physics` | `42805c73538df5eb0f9eb109ead9a541253d5371d71eac5ea04be0ffaf8e92dd`, equal to `golden.lock`. `git diff c4ddffc -- backend/audit` is empty |
-| packages | `uv run --frozen pytest packages -q --import-mode=importlib` | 404 passed, 7 skipped, exit 0 |
+| packages | `uv run --frozen pytest packages -q --import-mode=importlib` | 404 passed, 7 skipped, exit 0 (`014f8c4`) |
 | packages ruff | `uv run --frozen ruff check packages` | All checks passed |
 | uv lock | `uv lock --check` | exit 0 (423 packages) |
 | SDK types | `scripts/gen_sdk_types.sh --check` | "SDK types match the API's OpenAPI document." (exit 0) |
@@ -150,7 +150,7 @@ on 4 CPUs shared with other lanes.
 | frontend lint | `bun run lint` | exit 0 (0 errors, 15 warnings, all pre-existing) |
 | prettier | `bunx prettier --check .` | "All matched files use Prettier code style!" |
 | types | `bunx tsc --noEmit` | exit 0 |
-| vitest | `bun run test` | 35 files, 413 tests passed |
+| vitest | `bun run test` | 35 files, 413 tests passed (`0f8d644`, the last frontend change) |
 | build | `bun run build` | exit 0 |
 | R19 | `scripts/check_r19.sh` | "R19 baselines locked: 9 PNGs match R19.sha256" (exit 0) |
 | never-edit paths | `git diff c4ddffc --stat -- backend/audit .github e2e/__screenshots__ docs/build/PLAN.md docs/build/LEDGER.md docs/build/PROGRESS.md supabase/migrations` | empty |
