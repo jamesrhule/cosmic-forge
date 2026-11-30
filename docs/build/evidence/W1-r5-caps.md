@@ -205,6 +205,24 @@ Chrome for Testing 158.0.8127.36 at `/opt/pw-browsers/chromium`:
 The hashes equal the round-5 ones. Nothing under `e2e/__screenshots__/` or
 `R19.sha256` changed.
 
+**Suites (follow-up).** Run once at the end on `4831c4f` (the code as of
+`973af5e`; `4831c4f` adds docs only), commands as in the table below.
+
+| Check | Result |
+|---|---|
+| backend fast | 1207 passed, 3 deselected, 1 xfailed (the pre-existing V2 xfail), exit 0, 7 min 35 s |
+| backend slow | 3 passed, 1208 deselected, exit 0 |
+| frozen audit | 92 passed, 1 deselected, exit 0 |
+| drift dirhash | `42805c73538df5eb0f9eb109ead9a541253d5371d71eac5ea04be0ffaf8e92dd` = `golden.lock`'s `physics_dir_hash` |
+| packages; ruff | 404 passed, 7 skipped, exit 0; "All checks passed!" |
+| `bun run lint` / `bunx prettier --check .` / `bunx tsc --noEmit` | 0 errors (15 pre-existing warnings) / all formatted / exit 0 |
+| `bun run test` | 35 files, 458 tests passed (413 + 45 new) |
+| `bun run build` | exit 0 (`973af5e`, the R19 build above) |
+| `scripts/check_r19.sh` | "R19 baselines locked: 9 PNGs match R19.sha256" |
+| `scripts/gen_sdk_types.sh --check`; `uv lock --check`; `gen_potential_vectors.py --check` | "SDK types match the API's OpenAPI document."; exit 0 (423 packages); exit 0 |
+| never-edit paths | `git diff c4ddffc --name-only -- backend/audit .github e2e/__screenshots__ docs/build/PLAN.md docs/build/LEDGER.md docs/build/PROGRESS.md supabase/migrations R19.sha256` is empty |
+| secrets | `gitleaks git . --redact` before each push: only the known `e6afe48` finding |
+
 ## Suites (this branch)
 
 Commands are as in CI (`.github/workflows/ci.yml`). They ran once at the end,
