@@ -1,0 +1,153 @@
+[
+ {
+  "lane": "R5-PHYS",
+  "fix": {
+   "headSha": "d76879a",
+   "branch": "build/w1-r5phys",
+   "status": "DONE",
+   "items": [
+    {
+     "id": "1-HIGH-independent-V4-route",
+     "status": "fixed",
+     "detail": "The V4 cross-check now goes through an independent route. M6 gains backend/src/ucgle_f1/m6_gw/primordial.py: the physical chiral tensor spectrum at the end of inflation (P_T, chi from V4 Eq. 12, and their h' analogues P_K, chi_K). It is computed without M4's mode solver:\n- canonical u'' + [k^2(1+C) + lambda*A*k + B - a''/a]u = 0, using M3's coefficient chain (couplings._op over the whole trajectory) and a''/a = (aH)^2(2 - eps) from M2's eps;\n- integrated in N with (1 - eps) friction;\n- first-order WKB vacuum at k/(aH) = 300;\n- its own end-point algebra.\nM6's placeholder f_Hz is not used; everything is in k-space.\n\nM4 gains backend/src/ucgle_f1/m4_anomaly/v4_route.py, implementing V4 Eqs. 1, 7, 8, 12, 14:\n- n_A from (2pi^2/k^2)(chi_K P_K - k^2 chi P_T) minus the counterterm;\n- N_chi = 3 (V4 Eq. 1, not the Eq. 8 misprint), with n_L = -Q_A;\n- Y_L = n_L * 3T_reh/(4 rho_end).\nV4 Eqs. 9-11, 13 and 15-18 are V4's radiation-era source model and are not used (Decision-by-build R5-PHYS-1).\n\nanomaly.py:\n- v4_rel_disagreement is now |dN_L(M4) - dN_L(V4 route)|/|dN_L(V4 route)|, and delta_Q_A_V4 is the route's value.\n- If the route cannot run, the value is NaN, v4_error says why, and eta_B is refused.\n- The old time-vs-boundary number is kept as eq7_self_consistency (a diagnostic, no longer a refusal condition); start_sensitivity keeps the x=100 vs x=50 check.\n- The false z''/z wording is corrected in physical.py, in both package docstrings, in test_m4_v4.py, and by a correction note in lanes/W1-p104.md.\n\nAgreement on Kawai-Kim (budget 2.45e-3): fast 5.43e-7, standard 1.81e-7, high 1.75e-6. Nothing was tuned: the first run gave 5.4e-7.\n\nMutation tests, one line of physical.py changed at a time (V4 disagreement at fast):\n- CS normalisation x2: 1.0\n- g' chain without the quotient-rule term: 79\n- friction 2*calH: 0.9986 (the old check stayed at 2.5e-4)\n- dZ sign: 158\n- counterterm order 4->6: 0.82\n- V4 Eq. 8 prefactor: 11.6\n- vacuum dh x5: 259\n- k^3 -> k^2: 0.86\nThe CS x2 mutation also runs end to end: eta_B is refused on the V4 rule and S5 FAILs.\n\nDocumented and pinned blind spot: counterterm order 4->2 (3.7e-5) and counterterm x3 (7.3e-5) stay inside the budget, because the counterterm is under 1e-4 of n_L on this band. Its correctness is pinned by test_m4_adiabatic.\n\nP1-04's done-when is met, provided the coordinator accepts R5-PHYS-1. eta_B stays refused on the UV band.",
+     "tests": "backend/tests/unit/test_m4_v4_route.py, 23 tests:\n- agreement within budget, < 1e-5 asserted;\n- per-mode brackets match (rtol 1e-5);\n- 8 mutations caught (each > 0.5 and > budget);\n- the old self-consistency check misses the friction mutation;\n- end-to-end refusal of a mutated M4, with S5 FAIL;\n- counterterm blind spot: 2 tests plus a counterterm-share < 1e-4 test;\n- V4 Eq. 1 constant;\n- de Sitter P_T = 2H^2/pi^2 (1e-6) with chi = 0;\n- Stewart-Lyth next-to-leading tensor spectrum on Kawai-Kim within 3eps^2;\n- WKB start 300 vs 600 agree to 1e-6;\n- parity flip and zero.\ntest_m4_physical::test_v4_cross_check_* now measures the independent route with its assertions unchanged, and adds eq7_self_consistency < 1e-6."
+    },
+    {
+     "id": "2-MEDIUM-S5-S6-honest",
+     "status": "fixed",
+     "detail": "m7_infer/audit.py.\n\nS5 reads the independent v4_rel_disagreement:\n- PASS_P if within the run's _budget_total (the tolerance is that budget);\n- PASS_S if within 0.5%;\n- otherwise FAIL, including NaN, with notes giving the reason;\n- INAPPLICABLE exactly as before.\n\nS6 reads adiabatic_residual. On the physical path this is now the UV share, i.e. what the fourth-order subtraction leaves unconverged; thresholds are unchanged (1e-6 / 1e-3). On Kawai-Kim fast, S6 is FAIL (5.04).\n\nOld -> new on fast, with proof from running c4ddffc's code via git archive:\n- S5: PASS_S (0.99999999921, ratio 1 by construction) -> PASS_P (5.4e-7);\n- S6: PASS_P (3.77e-7, start-time sensitivity) -> FAIL (5.04).\nThe adapter snapshot's audit_passed goes 12 -> 11 (corrected test, recorded in the lane notes). At high, audit_passed is 12 (S1 PASS_P, S6 FAIL).\n\nThe frozen audit only asserts well-formed verdicts and resolvable references, and stays green (92 fast + 1 slow). The frozen-audit configs also give S5 PASS_P (9.2e-8 and 3.7e-7) and S6 FAIL.",
+     "tests": "test_m4_v4_route::test_s6_reports_what_the_subtraction_leaves and the S5 assertions in test_v4_route_agrees_* and test_a_mutated_m4_is_refused_end_to_end; tests/test_qcompass_adapter/test_adapter_matches_direct_pipeline_eta_b.yml (audit_passed 12->11)."
+    },
+    {
+     "id": "3-LOW-robust-uv-share",
+     "status": "fixed",
+     "detail": "physical.uv_share returns the larger of two shares of the band integral |integral f|:\n- the last ln k interval: integral of |f| over two trapezoid panels through an extra midpoint mode;\n- one more grid step beyond the band: integral of |f| there.\nThe two probe modes run only in M4's main pass (lepton_number(..., uv_probe=True)).\n\nA sign change inside the last interval, which the old signed single panel read as exactly 0, now refuses.\n\nFixture values (old single-panel measure in brackets): fast 5.04 (0.838), standard 3.58 (0.795), high 0.427 (0.321).\n\nCorrected test: test_run_result_refuses_eta_b_while_the_uv_band_is_unconverged now recomputes the new definition from separately solved modes. It also asserts that the old measure is still above policy and that new >= old.",
+     "tests": "test_m4_v4_route::test_uv_share_refuses_a_sign_changing_integrand (old share = 0, new > 0.5%, refusal reads it; midpoint-only sign change caught; converged band passes); corrected test_m4_units_and_refusal UV test."
+    },
+    {
+     "id": "4-NIT-docstring-and-measure-script",
+     "status": "fixed",
+     "detail": "The physical.py docstring now says B is invariant under a->ca (h -> c^-3/2 h, h' -> c^-1/2 h'); it previously said B -> B/c.\n\nCommitted backend/scripts/p104_measure.py. It prints JSON per precision (dN_L, V4 route, disagreement, budget, eq7_self_consistency, normalisation residual, start sensitivity, quad, UV share, n_L, raw eta_B, refusal, S1-S15) and, with --mutations, the mutation table.\n\nEvery round-5 evidence number was regenerated with it at 7cdfecc; later commits change only docstrings, tests and docs. The old fast numbers (1.37e-9 and 8.0e-10) did not reproduce: c4ddffc gives 7.87e-10 and 1.96e-10. This is recorded in the evidence.",
+     "tests": "scripts run: p104_measure.py fast standard --mutations; p104_measure.py high"
+    }
+   ],
+   "measurements": "Kawai-Kim fixture config, seed 0, measured with backend/scripts/p104_measure.py. Columns: fast / standard / high.\n- dN_L (M4): -6.2992328e-44 / -2.8483283e-41 / -4.1470689e-39\n- dN_L (V4 route): -6.2992362e-44 / -2.8483288e-41 / -4.1470616e-39\n- V4 disagreement: 5.43e-7 / 1.81e-7 / 1.75e-6, against a budget of 2.45e-3 (4.5e3x / 1.4e4x / 1.4e3x inside)\n- eq7_self_consistency: 7.9e-10 / 2.4e-9 / 9.7e-9\n- normalisation residual: 1.96e-10 / 8.47e-9 / 1.29e-8\n- start sensitivity: 3.77e-7 / 1.20e-6 / 1.08e-6\n- quad: 0 / 2.6e-16 / 1.1e-16, flag False throughout\n- UV share: 5.04 / 3.58 / 0.427 (the old measure gave 0.838 / 0.795 / 0.321)\n- eta_B: refused on UV at every precision; raw values -3.17e-45 / -1.43e-42 / -2.09e-40\n- audit_passed: 11 / 11 / 12\n- M4 time: 4.5 / 8 / 33 s\n\nMutation table at fast (V4 disagreement):\n- CS x2: 1.0\n- g' chain: 79\n- friction: 0.9986\n- dZ sign: 158\n- counterterm order 6: 0.82\n- Eq. 8 prefactor: 11.6\n- vacuum: 259\n- k^2: 0.86\n- counterterm order 2 / x3: 3.7e-5 / 7.3e-5 (inside the budget, the documented blind spot)\n\nSpectrum anchors: de Sitter P_T = 2H^2/pi^2 to 1e-6. On Kawai-Kim, Stewart-Lyth next-to-leading order matches to 0.22-0.86% (1.2-1.4 eps^2).\n\nOld verdicts at c4ddffc (fast): S5 PASS_S 0.99999999921, S6 PASS_P 3.77e-7, audit_passed 12.",
+   "suites": [
+    {
+     "check": "cd backend && uv run --frozen pytest -q -m \"not slow\"",
+     "result": "1099 passed, 3 deselected, 1 xfailed (V2 eta_B xfail untouched), exit 0, 638 s"
+    },
+    {
+     "check": "cd backend && uv run --frozen pytest -q -m slow",
+     "result": "3 passed, exit 0, 79 s"
+    },
+    {
+     "check": "cd backend && uv run --frozen pytest audit -q -m \"not slow\" (frozen)",
+     "result": "92 passed, 1 deselected, exit 0 (re-run at final state)"
+    },
+    {
+     "check": "cd backend && uv run --frozen pytest audit -q -m slow (frozen)",
+     "result": "1 passed (test_gb_to_zero_decoupling), exit 0"
+    },
+    {
+     "check": "dirhash 0.5.0 sha256 backend/audit/physics",
+     "result": "42805c73538df5eb0f9eb109ead9a541253d5371d71eac5ea04be0ffaf8e92dd = golden.lock; git diff c4ddffc on backend/audit, .github, public, e2e, supabase, uv.lock, pyproject, PLAN/LEDGER/PROGRESS is empty"
+    },
+    {
+     "check": "uv run --frozen pytest packages -q --import-mode=importlib",
+     "result": "404 passed, 7 skipped, exit 0"
+    },
+    {
+     "check": "uv lock --check",
+     "result": "Resolved 423 packages, exit 0"
+    },
+    {
+     "check": "scripts/check_r19.sh",
+     "result": "9 PNGs match R19.sha256, exit 0"
+    },
+    {
+     "check": "gitleaks git --log-opts c4ddffc..HEAD and --staged",
+     "result": "no leaks found in this lane's commits. The full-history scan still reports one finding that predates this lane: e6afe48, packages/qcompass-bench/tests/test_report.py:12. It is the same dummy token .gitleaksignore already allows at 8ef2449f. Noted for the coordinator."
+    }
+   ],
+   "remaining": "No work items left open. For the coordinator:\n(a) Accept or reject Decision-by-build proposals R5-PHYS-1..8 in docs/build/lanes/W1-r5-phys.md. R5-PHYS-1 is the key one: V4's applicable equations are 1, 7, 8, 12, 14; Eqs. 9-11, 13, 15-18 are its radiation-era source model.\n(b) Optionally add the second fingerprint of the historical dummy token (e6afe48:packages/qcompass-bench/tests/test_report.py:generic-api-key:12) to .gitleaksignore.\n(c) The round-2 verifier's residuals outside this lane's items are unchanged: the M2-not-M1 a(tau) deviation and the M5 -7.04^2 conversion. Both are already in lanes/W1-p104.md, ready to ledger.\n(d) eta_B stays refused on the UV band (0.427 even at high). The cutoff-free n_L work stays routed to P1-07/P1-08: orders 6/8 or minimal subtraction, plus a band past the horizon. Publishing P_T/chi from m6_gw.primordial in the API spectra belongs to P1-06."
+  },
+  "verify": {
+   "items": [
+    {
+     "id": "1-HIGH-independent-V4-route",
+     "verdict": "closed",
+     "evidence": "Re-derived independently.\n\nThe relations hold:\n- Bracket identity: Sum_l l k(|h_l'|^2 - k^2|h_l|^2) = (2pi^2/k^2)(chi_K P_K - k^2 chi P_T), with P_T = k^3 Sum|h|^2/(2pi^2) and chi P_T = k^3 Sum l|h|^2/(2pi^2).\n- First-order canonical equation: -z''/z expanded in Q_l = 1 + delta_T - l k g gives -a''/a + B + l k A, with A = g''/2 + calH g' and B = -(delta_T''/2 + calH delta_T'); C = Delta.\n- a''/a = (aH)^2(2 - eps), and u'' = (aH)^2(u_NN + (1 - eps)u_N).\n- WKB first-order data (du, du') and end-point algebra (h, h', dh, dh', dZ, dlnz) all match.\n- The V4 Eq. 1 constant N_chi/(24(4pi)^2) equals V3 Eq. 2.24/2.29's 1/384pi^2. V4 Eq. 8's printed 24(4pi) is a misprint (confirmed in the PDF).\n- Dilution 3T/(4 rho_end) with rho_end = 3H^2 equals M4's T/(4H^2).\n- R5-PHYS-1 is physically right. V4 Eqs. 9-11 model modes that start from zero at tau_in and grow at rate beta_s (radiation-era source); Eqs. 13 and 15-18 follow from that model and do not describe inflationary vacuum modes.\n\nIndependence:\n- v4_route.py and primordial.py import nothing from physical.py.\n- The route uses M3's _op chain on the raw CouplingArrays, M2's eps for a''/a and friction, first-order WKB at x = 300 (M4: fourth-order adiabatic at 100), and its own end-point and k-integral code.\n- Shared by design: the raw arrays, the V3 conventions, first order in the CS coupling, and the AdiabaticJ code (under 1e-4 of n_L).\n\nRe-measured at d76879a with backend/scripts/p104_measure.py, all reproduce exactly:\n- disagreement 5.4287e-7 (fast), 1.8115e-7 (standard), 1.7538e-6 (high), against a budget of 2.4515e-3;\n- dN_L -6.2992328e-44 vs route -6.2992362e-44 (fast); high -4.1470689e-39 vs -4.1470616e-39;\n- eq7 7.87e-10 / 2.36e-9 / 9.74e-9; normalisation residual 1.96e-10 / 8.47e-9 / 1.29e-8; start sensitivity 3.77e-7 / 1.20e-6 / 1.08e-6.\n\nMutation table reproduced exactly: 1.000, 79.4, 0.9986, 158.4, 0.822, 11.57, 259, 0.863, plus blind spots 3.7e-5 and 7.25e-5.\n\n14 extra M4 mutations of my own (scratch only); every physics error larger than the budget is caught:\n- overall sign 2.0; a_end^3 -> a_end^2 3.4e8; dilution 4H^2 -> 3H^2 0.33; prefactor x1.01 1.0e-2;\n- CS source factor 2.4e5; initial h' with +Z 0.058; X_START 3 0.012; dropped dlnz 64.8;\n- aH x1.01 0.0125; 1/z normalisation x sqrt2 1.0.\nInvisible ones are below the budget by size: prefactor x1.001 at 1e-3; GB sound speed x2 at 5e-7, because delta_T and Delta are ~3e-12 on the fixture.\n\nNot tuned: route x_start 30-1000 and rtol 1e-8 to 1e-12 give 5.0e-7 to 7.9e-6.\n\nTargeted tests: 86 passed, 1 xfailed (the pre-existing V2 eta_B xfail).",
+     "residual": "(a) Coordinator acceptance of R5-PHYS-1 is still needed: PLAN cites V4 Eqs. 7-16. I support it on the physics.\n\n(b) The route's absolute bracket-to-charge normalisation is V3's, not V4 Eq. 7's printed prefactor 4/a^3 over d^3q: the docstring writes 'Delta K proportional to'. V4 does not state its polarisation-tensor or mode normalisation, so it cannot pin the prefactor. This is shared with M4 but is not listed in R5-PHYS-3 (new finding).\n\n(c) The overall sign n_L = -Q_A matches V4 Eq. 1 to V3 Eq. 2.24. V4 itself prints n_L,reh = Delta Q_A, and the docstring's gamma5 argument fails for V4's printed J_A = psi-bar gamma5 gamma^mu psi. This is not recorded as a Decision-by-build (new finding).\n\n(d) Counterterm-scale blind spot: documented and pinned.\n\n(e) The GB sector is not exercised by the fixture (delta_T ~ 3e-12). It is irrelevant at the budget."
+    },
+    {
+     "id": "2-MEDIUM-S5-S6-honest",
+     "verdict": "closed",
+     "evidence": "audit.py S5 now reads v4_rel_disagreement:\n- PASS_P when within _budget_total, with tolerance = budget;\n- PASS_S when within 0.5%;\n- FAIL otherwise, including NaN with notes;\n- INAPPLICABLE unchanged.\nS6 reads adiabatic_residual, which is now uv_band_sensitivity on the physical path; thresholds unchanged.\n\nReproduced the old verdicts by running c4ddffc's backend/src via git archive (PYTHONPATH override):\n- S5 PASS_S 0.9999999992132;\n- S6 PASS_P 3.768e-7;\n- audit_passed 12;\n- all other verdicts and values identical to HEAD, and dN_L bit-identical.\n\nAt HEAD:\n- fast: S5 PASS_P 5.43e-7, S6 FAIL 5.04, audit_passed 11;\n- standard: 11;\n- high: 12 (S1 PASS_P 9.39e-13, S6 FAIL 0.427).\nSo the snapshot change audit_passed 12 -> 11 is proven: S6 PASS_P -> FAIL is the only change in count.\n\nThe CS x2 mutation run end to end gives S5 FAIL and eta_B refused with 'V4 cross-check failed' (test passes).\n\nOther test changes are valid:\n- Y_L_V4 -> Y_L_boundary is a field rename;\n- the test_m4_physical V4 assertions are unchanged, plus eq7 < 1e-6;\n- test_m4_v4.py changes only its docstring.\n\nFrozen audit: 92 passed / 1 deselected (fast) and 1 passed (slow). dirhash sha256 of backend/audit/physics = 42805c73...8e92dd, matching golden.lock. The diff vs c4ddffc on backend/audit, .github, public, e2e, supabase, uv.lock, pyproject.toml, PLAN/LEDGER/PROGRESS, R19.sha256 and scripts is empty.\n\nFull non-slow suite: 1099 passed, 3 deselected, 1 xfailed; the tree stayed clean.",
+     "residual": "NIT: S6's docstring says the UV share is 'what V3's adiabatic subtraction leaves unconverged'. On the fast and standard bands every mode is superhorizon at tau_end and the counterterm is under 1e-4 of each bracket. So the share mostly measures truncation of the physical chiral spectrum's k^3 growth at the band edge. It is an honest UV non-convergence FAIL, but the attribution is overstated.\n\nThe legacy/schematic path's S5 moves from PASS_S (ratio) to FAIL (NaN). This is stricter, the path is diagnostic-only, and the audit docstring covers it.\n\nThe start-time sensitivity is no longer audited, but it is subsumed by the route: X_START 3 is caught at 1.2e-2."
+    },
+    {
+     "id": "3-LOW-robust-uv-share",
+     "verdict": "closed",
+     "evidence": "physical.uv_share returns max(last, ext) / |trapz f|:\n- last = (h/4)(|f_{n-1}| + 2|f_mid| + |f_n|), two half-width panels through the geometric midpoint;\n- ext = (h/2)(|f_n| + |f_ext|), with k_ext = k_n^2/k_{n-1}, exactly one ln k step beyond the band.\nIt catches a sign change at the endpoints or one resolved only at the midpoint.\n\nThe probe modes run only in M4's main pass (uv_probe=True). The half-start and rescaled passes use uv_probe=False, and M4's dN_L is bit-identical to c4ddffc.\n\nValues reproduced: 5.0368 (fast), 3.5827 (standard), 0.42675 (high).\n\nThe corrected test_m4_units_and_refusal UV test recomputes the new definition from separately solved modes and still asserts that the old single-panel share exceeds policy and that new >= old. This is a definition change with a proof (test_uv_share_refuses_a_sign_changing_integrand), not a weakening.\n\neta_B is refused on UV at every precision.",
+     "residual": "None for this item. The band's UV non-convergence (0.427 even at high) stays routed to P1-07/P1-08."
+    },
+    {
+     "id": "4-NIT-docstring-and-measure-script",
+     "verdict": "closed",
+     "evidence": "The physical.py docstring now states that B is invariant under a -> ca (h -> c^-3/2 h, h' -> c^-1/2 h'). I verified this: k|h'|^2 and k^3|h|^2 are both invariant.\n\nThe false z''/z claim is corrected in physical.py, the package docstrings and test_m4_v4.py, with a correction note in lanes/W1-p104.md.\n\nbackend/scripts/p104_measure.py is committed. I re-ran it at d76879a ('fast standard --mutations' and 'high') and it reproduces every evidence number.\n\ngit diff 7cdfecc..d76879a -- backend/src touches only the m4_anomaly/__init__ and m6_gw/__init__ docstrings.\n\nThe old fast numbers indeed do not reproduce: c4ddffc gives 7.8678e-10 and 1.9647e-10, as the lane states.",
+     "residual": "NIT: the evidence's 'frozen-audit configs ... Starobinsky 3.7e-7' was measured with xi = 1e-3 (the lane's scratch script). The frozen gb_off_config has xi = 0, which gives 3.106e-7 (natural 9.17e-8 matches). Both are PASS_P with S6 FAIL."
+    }
+   ],
+   "p104Status": "DONE",
+   "regressions": [],
+   "newFindings": [
+    {
+     "severity": "LOW",
+     "file": "backend/src/ucgle_f1/m4_anomaly/v4_route.py",
+     "line": 9,
+     "summary": "The V4 route does not use V4 Eq. 7's printed prefactor (Delta K = (4/a^3) Sum_s s Int d^3q q(...)) with V4's measure. It uses V3's normalisation, a^-3 Int d^3k/(2pi)^3 Sum_l B_l with V3's mode normalisation, written as 'Delta K proportional to'. So the absolute bracket-to-charge normalisation is shared with M4. R5-PHYS-3 does not list it as shared.",
+     "scenario": "With V3's normalisation (standard P_T, effective e.e* = 1), V4's literal Eq. 7 differs by a factor 4 (or 2 if e.e* = 2), and V4 never states its polarisation or mode normalisation. A factor-of-2 error common to both codes' reading of V3 Eq. 2.28/2.29 would agree at 5e-7 and go undetected. The P_T = 2H^2/pi^2 anchor pins the mode normalisation, not the RR~-bracket normalisation.",
+     "fix": "Add 'V3 Eq. 2.28/2.29's bracket-to-<RR~> normalisation (in place of V4 Eq. 7's prefactor 4/a^3 over d^3q, whose conventions V4 does not state)' to R5-PHYS-3's shared list, and say so in v4_route.py's docstring instead of 'proportional to'.",
+     "confidence": "confirmed"
+    },
+    {
+     "severity": "LOW",
+     "file": "backend/src/ucgle_f1/m4_anomaly/v4_route.py",
+     "line": 30,
+     "summary": "The route's sign n_L = -Q_A contradicts V4's printed 'n_L,reh = Delta Q_A(tau_reh)'. The stated justification (gamma5 psi_L = -psi_L, so J_L = -J_A) fails for V4's printed J_A = psi-bar gamma5 gamma^mu psi, which gives +J_L for left-handed fields. The sign actually comes from matching V4 Eq. 1 (N_chi = N_L - N_R) to V3 Eq. 2.24 (N_{R-L}) under one RR~ convention. That is a reasonable choice, but it is V3's sign, and it is not recorded as a Decision-by-build.",
+     "scenario": "The route catches an overall sign flip of M4's prefactor (measured disagreement 2.0). But the route's own sign is aligned to V3 by convention, so a sign error shared with V3's N_{R-L}/RR~ convention cannot be detected. A reader comparing the route with V4's text finds the opposite sign.",
+     "fix": "Record it as Decision-by-build (proposed): 'n_L = -Q_A from V4 Eq. 1 vs V3 Eq. 2.24 (same RR~ convention); V4's n_L,reh = Delta Q_A and its gamma5 gamma^mu ordering are not followed'. Correct the docstring's justification.",
+     "confidence": "confirmed"
+    },
+    {
+     "severity": "LOW",
+     "file": "backend/src/ucgle_f1/m7_infer/pipeline.py",
+     "line": 248,
+     "summary": "Pre-existing and informational. _budget_total's schemeSystematic (max(1e-3, drift)) is nominal. On the fast band, changing the subtraction order 4 -> 6 changes dN_L by 82% (measured mutation), because the adiabatic expansion does not converge for the superhorizon band.",
+     "scenario": "'Agrees within the run's uncertainty budget' uses 2.45e-3, while the measured scheme dependence of the quantity is O(1). The cross-check itself agrees at 5e-7, so the P1-04 verdict is unaffected. eta_B is refused on UV anyway.",
+     "fix": "Route to P1-07/P1-08 with the cutoff-free n_L work: derive the scheme term from a measured order 4 vs 6 (or MS) comparison instead of a constant.",
+     "confidence": "confirmed"
+    },
+    {
+     "severity": "NIT",
+     "file": "backend/src/ucgle_f1/m6_gw/primordial.py",
+     "line": 33,
+     "summary": "'k g ~ 1e-12 on the fixture, so the two helicities cannot be differenced numerically' (also in R5-PHYS-3) is inaccurate. On the fixture |k g| is about 4e-6 at the route's x = 300 start, about 1e-8 at horizon crossing, and 2e-13 to 2e-11 only at tau_end. chi is about -2e-8.",
+     "scenario": "This misstates why the first-order treatment is used. The method is still valid: odd-sum corrections are O((kg)^2) <= 2e-11.",
+     "fix": "State kg at the start and at horizon crossing (4e-6 and 1e-8) and chi of about 2e-8, and keep the first-order justification on its exactness rather than on '1e-12'.",
+     "confidence": "confirmed"
+    },
+    {
+     "severity": "NIT",
+     "file": "backend/src/ucgle_f1/m6_gw/primordial.py",
+     "line": 87,
+     "summary": "The comment says the first-order WKB negative-frequency admixture is O((aH/k)^3) ~ 4e-8 at x = 300. In de Sitter with the full omega^2, |beta| = 0.75 x^-4 = 9.3e-11 at x = 300 (mpmath check). The stated bound is conservative.",
+     "scenario": "No numerical impact. The documentation overstates the vacuum error by about 400x.",
+     "fix": "Say O((aH/k)^4), about 1e-10 at x = 300.",
+     "confidence": "confirmed"
+    }
+   ]
+  }
+ }
+]

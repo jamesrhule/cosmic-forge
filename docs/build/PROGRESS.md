@@ -23,7 +23,7 @@ Statuses: DONE | IN-PROGRESS | CI-PENDING | BLOCKED-ON-JAMES:<x> | OPEN-WITH-GAP
 | W1 | P1-01 | DONE | evidence/P1-01.md | N→τ→N <1e-10; drift-catching unit tests |
 | W1 | P1-02 | DONE | evidence/P1-02.md | slow-roll limit <1e-6; Radau reheating |
 | W1 | P1-03 | DONE | evidence/P1-03.md | Decision 11: physical couplings default; Kawai–Kim natural benchmark (Λ from A_s); A_END_H_END derived; GeV only at the boundary; frozen GB→0 green on default path; known-gap job and --deselect removed |
-| W1 | P1-04 | OPEN-WITH-GAP | evidence/P1-04.md | 4th-order adiabatic subtraction (V3 Eq. 3.21 to 1e-9), physical M4 + reheating matching (normalisation 8e-10), mpmath/scipy 1.1e-16. The V4 cross-check as built cannot fail on wrong physics (verifier HIGH); an independent route (V4 Eqs. 12–15 from M6) is owed. η_B refused (UV band; P1-07/P1-08) |
+| W1 | P1-04 | DONE | evidence/P1-04.md | 4th-order adiabatic subtraction (V3 Eq. 3.21 to 1e-9), physical M4 + reheating matching. Independent V4 route (R5-PHYS, Decision-by-build 30–37; V4 Eqs. 1, 7, 8, 12, 14 from M6's chiral tensor spectrum) agrees at 5.4e-7 / 1.8e-7 / 1.75e-6 (fast/standard/high) vs budget 2.45e-3; 8 mutations caught; S5/S6 honest. η_B refused (UV band; P1-07/P1-08) |
 | W2 | P1-05 | OPEN | | |
 | W2 | P1-06 | OPEN | | |
 | W2 | P1-07 | OPEN | | |
@@ -93,13 +93,13 @@ Statuses: DONE | IN-PROGRESS | CI-PENDING | BLOCKED-ON-JAMES:<x> | OPEN-WITH-GAP
 | Gate 4 | OPEN |
 | Gate 5 | OPEN |
 
-Next ticket: RESUMED 2026-11-30 12:27 UTC, on a new machine rebuilt from the remote. Step 1 is done: CI 16/16 green on `c4ddffc`. Step 2 is done: Decision-by-build 7–29 numbered at `2e91e80`. Step 3 is running: round-5 workflows wf_956c4701-283 (R5-PHYS, `build/w1-r5phys`) and wf_f1576cb3-835 (R5-CAPS `build/w1-r5caps`, R5-OPS `build/w1-r5ops`). On any resume, re-read LEDGER Decisions 11–22 first. Decision 22 and the daily 21:30 UTC stop apply.
+Next ticket: RESUMED 2026-11-30 12:27 UTC, on a new machine rebuilt from the remote. Step 1 is done: CI 16/16 green on `c4ddffc`. Step 2 is done: Decision-by-build 7–29 numbered at `2e91e80`. Step 3 is running: R5-PHYS is merged and verified (P1-04 DONE, Decision-by-build 30–37). R5-CAPS (`build/w1-r5caps`, wf_f1576cb3-835) is in its fix step; R5-OPS (`build/w1-r5ops`) is in a follow-up fix (wf_745f935b-cf4: forged-row deploy gate MEDIUM, API-origin evidence LOW, two NITs). On any resume, re-read LEDGER Decisions 11–22 first. Decision 22 and the daily 21:30 UTC stop apply.
 
 **Merged state**
 - `main` is `5da2546`: W0 plus James's `freeze-tag.yml`. Tag `ucglef1-v1.0.0` exists at `73ae381`.
 - PR #5 (`build/w1-foundations`) holds:
   - rounds 2–4;
-  - P1-04 (OPEN-WITH-GAP);
+  - P1-04 (DONE since round 5, R5-PHYS);
   - the STAGING lane;
   - R19 rebaseline (a), confirmed green on all three browsers at `6484f70`.
 - The four lane merges are `1f67aab`, `c8303ad`, `c90389b` and `4c77f1c`. Local checks before pushing:

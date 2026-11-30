@@ -296,6 +296,65 @@
   - V4 (arXiv:2412.09490) Eq. 8 prints N_χ/(24·4π), against its Eq. 1's N_χ/(24(4π)²). M4 normalises both forms by V3 Eq. 2.29 and takes only V4's functional form, not its constant.
   - V3's quartic coefficient uses κ̃ = 1/√(256/Θ² − 3) (Eq. 3.4), not Θ. With κ̃, Eqs. 3.13/3.21 and 4.6/2.30 agree.
   - **Pinned by.** `backend/tests/unit/test_m4_adiabatic.py::test_each_order_adds_one_term_of_kamada_eq_3_21` (orders 4, 6 and 8 reproduce Eq. 3.21's terms to rel 1e-9) and `backend/tests/unit/test_m4_physical.py::test_v4_cross_check_agrees_within_the_run_budget_on_kawai_kim`.
+- **[Decision-by-build 30] The P1-04 V4 cross-check is V4's spectral route, Eqs. 1, 7, 8, 12 and 14. Eqs. 9–11, 13 and 15–18 are not used in the pipeline.** (lane R5-PHYS, `docs/build/lanes/W1-r5-phys.md`, proposal R5-PHYS-1; accepted by the coordinator on 2026-11-30)
+  - **The decision.** PLAN cites V4 Eqs. 7–16 for P1-04. The pipeline uses the parts that apply to inflationary vacuum modes:
+    - the anomaly (Eq. 1);
+    - the charge as the helicity-odd boundary bracket (Eqs. 7–8);
+    - the chirality split of the tensor spectrum (Eq. 12);
+    - the per-ln q density (Eq. 14).
+  - **Why.** Eqs. 9–11 are V4's phenomenological radiation-era source model: modes start at zero amplitude at τ_in and grow at rates β_±. Eqs. 13 and 15–18 follow from that model. Inflationary vacuum modes do not have that form. Eqs. 9–15 stay tested on V4's own modes (`test_m4_v4.py`). The round-5 verifier supports this on the physics.
+  - **Pinned by.** `backend/tests/unit/test_m4_v4_route.py::test_v4_route_agrees_with_m4_within_the_budget_on_kawai_kim` and `::test_m4_per_mode_bracket_matches_the_spectral_bracket`.
+- **[Decision-by-build 31] The chiral tensor spectrum lives in M6 as a new function.** (lane R5-PHYS, R5-PHYS-2)
+  - **The decision.** The spectrum is `m6_gw/primordial.py`. `compute_sgwb`, its placeholder f_Hz and the API's `RunSpectra.sgwb` are unchanged.
+  - **Why.**
+    - Publishing P_T and χ changes the RunResult contract and the R19 pages, which is P1-06's job.
+    - M6's f_Hz has no expansion history to today, so the route works in k only.
+  - **Pinned by.** `::test_gr_tensor_spectrum_is_2h2_over_pi2_in_de_sitter` and `::test_tensor_spectrum_on_kawai_kim_matches_next_to_leading_slow_roll`.
+- **[Decision-by-build 32] What the V4 route shares with M4.** (lane R5-PHYS, R5-PHYS-3, amended by the coordinator after the verifier's LOW at `v4_route.py:9`)
+  - **What is shared:**
+    - M2's raw background and coupling arrays;
+    - V3's quantisation (z² = a²Q/2, u → e^{−ikτ}/√k), anchored independently on P_T = 2H²/π² in de Sitter and on Stewart–Lyth to O(ε²) on the fixture;
+    - first order in the CS coupling;
+    - V3's adiabatic expansion code (`AdiabaticJ`), evaluated on the route's own background derivatives;
+    - added by the coordinator: the absolute bracket-to-charge normalisation, a^{−3}∫d³k/(2π)³ Σ_λ B_λ with V3's mode normalisation. The route does not use V4 Eq. 7's printed prefactor (4/a³)Σ_s s∫d³q q(…), because V4 states no polarisation-tensor or mode normalisation that could pin it.
+
+    An overall normalisation error common to both routes is caught by the de Sitter and Stewart–Lyth anchors, not by the cross-check.
+  - **Why.** Each shared item is a convention or an analytic result with its own tests. The counterterm-scale blind spot (order 4 → 2 at 3.7e-5, ×3 at 7.3e-5, both inside the 2.45e-3 budget) follows from them and is pinned. Counterterm correctness is pinned separately by `test_m4_adiabatic.py`, against V3 Eq. 3.21 order by order.
+  - **Pinned by.** `::test_counterterm_scale_errors_below_the_budget_are_invisible_by_design` and `::test_the_counterterm_is_a_small_share_of_n_l_on_the_fast_band`.
+- **[Decision-by-build 33] The route's anomaly constant is V4 Eq. 1's, and n_L = −Q_A follows V3's sign.** (lane R5-PHYS, R5-PHYS-4, amended by the coordinator after the verifier's LOW at `v4_route.py:30`)
+  - **The decision.** The route uses N_χ/(24(4π)²) with N_χ = 3, not Eq. 8's printed N_χ/(24·4π).
+    - Eq. 8 contradicts Eq. 1, and V3 Eq. 2.24 agrees with Eq. 1.
+    - M4 with Eq. 8's misprint is one of the caught mutations (11.6×).
+  - **Correction to the lane's reasoning.** The sign n_L = −Q_A does not follow from γ⁵ψ_L = −ψ_L. With V4's printed J_A = ψ̄γ⁵γ^μψ, that argument gives +J_L, and V4 prints n_L,reh = ΔQ_A. The sign comes from matching V4 Eq. 1 (N_χ = N_L − N_R) to V3 Eq. 2.24 (N_{R−L}) under one convention for RR̃. So it is V3's sign, which M4 already uses, and the cross-check compares like with like. The docstring's γ⁵ sentence is a residual for the Gate 1 review round.
+  - **Pinned by.** `::test_v4_constant_is_eq1_and_matches_the_v3_lepton_prefactor`.
+- **[Decision-by-build 34] η_B refusal now uses the independent comparison.** (lane R5-PHYS, R5-PHYS-5)
+  - **The decision.** The V4 condition of `eta_B_refusal` uses `v4_rel_disagreement`, the comparison of M4 against the independent route. The time-vs-boundary number becomes a diagnostic only, `eq7_self_consistency`. The NaN behaviour is unchanged: it fails closed.
+  - **Why.** The old number cannot fail on physics (round-2 verifier; `::test_the_old_self_consistency_check_misses_what_the_v4_route_catches`).
+- **[Decision-by-build 35] S5 and S6 thresholds.** (lane R5-PHYS, R5-PHYS-6)
+  - **S5.** PASS_P when the disagreement is within the run's `_budget_total`, the done-when's "the run's uncertainty budget". PASS_S within 0.5 %. FAIL beyond that, and on NaN. INAPPLICABLE as before.
+  - **S6.** Keeps its thresholds (1e-6 / 1e-3) and now reads the UV share.
+  - **Pinned by.** `::test_s6_reports_what_the_subtraction_leaves` and the S5 assertions in `::test_v4_route_agrees_…` and `::test_a_mutated_m4_is_refused_end_to_end`.
+- **[Decision-by-build 36] The UV share is the larger of two shares.** (lane R5-PHYS, R5-PHYS-7)
+  - **The decision.** UV share = max(the midpoint-refined |f| share of the band's last interval, the |f| share of one grid step beyond the band).
+  - **Why.** It is robust to a sign change inside the last interval and measures the band's UV truncation directly. It costs 2 extra modes in M4's main pass.
+  - **Pinned by.** `::test_uv_share_refuses_a_sign_changing_integrand`, plus the corrected UV test under Corrected tests.
+- **[Decision-by-build 37] Numerical choices for the route.** (lane R5-PHYS, R5-PHYS-8)
+  - **The decision.** `X_START_SPECTRUM = 300`, rtol 1e-10. 300 and 600 agree to 1e-6 (test).
+  - **Not tuned to the comparison (R6).** These are not physics constants. The agreement was 5.4e-7 on the first run, with no adjustment.
+- **[R5-PHYS merged, 2026-11-30] P1-04 is DONE.** `build/w1-r5phys` @ `d76879a` was merged into `build/w1-foundations` with a merge commit, no conflicts. Verifier: `docs/build/evidence/gate1-round2/round5-phys-verify.txt` (4 of 4 items closed, no regression, `p104Status` DONE once Decision-by-build 30 is accepted, which it is).
+  - **Done-when met.** The independent V4 route (Decision-by-build 30–37) agrees with M4's physical path at 5.43e-7 (`fast`), 1.81e-7 (`standard`) and 1.75e-6 (`high`) against the run's 2.45e-3 budget.
+    - Eight one-line mutations of M4 are caught, with disagreements from 0.82 to 259.
+    - The counterterm-scale blind spot is documented and pinned.
+    - η_B stays refused on the UV band (UV share 5.04 / 3.58 / 0.427), as Decision-by-build 26 requires. The cutoff-free n_L stays routed to P1-07/P1-08.
+  - **S5 and S6 are honest** (Decision-by-build 35). The adapter snapshot's `audit_passed` goes 12 → 11 (see Corrected tests).
+  - **Residuals, carried to the Gate 1 final review.**
+    - LOW, `m7_infer/pipeline.py:248`, pre-existing: `_budget_total`'s schemeSystematic, max(1e-3, drift), is nominal. On the `fast` band, subtraction order 4 → 6 changes ΔN_L by 82 %, because the adiabatic expansion does not converge on a superhorizon band. Routed with the cutoff-free n_L to P1-07/P1-08; η_B is refused on that band anyway.
+    - NIT, `m6_gw/primordial.py:33` and R5-PHYS-3: "k g ~ 1e-12" holds only at τ_end. It is about 4e-6 at the x = 300 start and about 1e-8 at horizon crossing.
+    - NIT, `primordial.py:87`: the WKB admixture bound O((aH/k)³) ≈ 4e-8 is conservative. mpmath gives |β| = 9.3e-11 at x = 300 in de Sitter.
+    - NIT, the S6 docstring: on the `fast` and `standard` bands the UV share mostly measures truncation of the chiral spectrum's k³ growth at the band edge, not what the subtraction leaves. It is still an honest FAIL.
+    - NIT, the evidence: "Starobinsky 3.7e-7" was measured with ξ = 1e-3. The frozen `gb_off_config` (ξ = 0) gives 3.106e-7. Both are PASS_P.
+    - The `v4_route.py` docstring's γ⁵ sentence (see Decision-by-build 33).
+  - **gitleaks.** A full-history local scan attributes the bench redaction test's dummy token (`packages/qcompass-bench/tests/test_report.py:12`) to `e6afe48`. `.gitleaksignore` listed it only at `8ef2449`, a commit that no longer exists in a fresh clone (most likely on a branch deleted on 2026-11-02). CI's checkout passes either way. The second fingerprint is now in `.gitleaksignore`, with the same reason; the token is a non-secret test fixture.
 - **[Decision 18 executed, 2026-11-02 18:12 UTC] W0 merged.**
   - **Merge.** PR #3 merged into `main` with a merge commit, `710fb1d`. Head was `4adf2bd`.
   - **Checks at merge.** All 14 required checks were green, including:
@@ -1433,6 +1492,17 @@ and the M8 `/ws/qcompass/...` route already use.
     - The same-machine contract stays exact: `assert adapter_out.F_GB == direct_result.F_GB` is unchanged.
     - The snapshot still pins F_GB to 6 significant digits. Its rounding step (3.6e-7 relative from 2.806134 to the next boundary) is 7× the measured cross-machine spread. Both measured values round to 2.80613e-17.
     - eta_B, eta_B_is_nan and the audit counts stay exact.
+- **[R5-PHYS] Four tests corrected for the independent V4 route** (lane notes `docs/build/lanes/W1-r5-phys.md` → "Corrected tests", full proofs there; verifier `docs/build/evidence/gate1-round2/round5-phys-verify.txt`).
+  - `backend/tests/unit/test_m4_units_and_refusal.py::test_run_result_refuses_eta_b_while_the_uv_band_is_unconverged`.
+    - Old: `uv_band_sensitivity` equals the signed single-panel share.
+    - New: it equals the robust max(last, ext) share (Decision-by-build 36), recomputed from separately solved modes. The old share must still exceed the 0.5 % policy.
+    - Proof the old definition was wrong: `::test_uv_share_refuses_a_sign_changing_integrand` builds an integrand whose signed last panel is exactly 0, which the old measure would not have refused.
+  - `backend/tests/unit/test_m4_physical.py::test_parity_flip_and_zero_cs_coupling`: `Y_L_V4` → `Y_L_boundary`. A field rename only; the assertion `== 0.0` is unchanged.
+  - `backend/tests/unit/test_m4_physical.py::test_v4_cross_check_agrees_within_the_run_budget_on_kawai_kim`: assertions unchanged. They now measure the independent route (5.4e-7). Added: `eq7_self_consistency < 1e-6`, so the old guarantee is kept under its new name.
+  - `backend/tests/test_qcompass_adapter/test_adapter_matches_direct_pipeline_eta_b.yml`: `audit_passed: 12` → `11`.
+    - S5 goes PASS_S → PASS_P. The old value was two evaluations of one ODE solution; the new one is the independent route, 5.4e-7, inside the 2.45e-3 budget.
+    - S6 goes PASS_P → FAIL. The old value, 3.8e-7, was the start-time sensitivity; the new one, 5.04, is the UV share.
+    - Every other verdict is identical. `F_GB`, `audit_total`, `eta_B: NaN` and `eta_B_is_nan` are unchanged. Measured by `backend/scripts/p104_measure.py fast`; on `c4ddffc` the same logic gives S5 PASS_S and S6 PASS_P (12).
 
 ## Removals with replacement
 
