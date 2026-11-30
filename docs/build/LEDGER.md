@@ -149,7 +149,7 @@
       - `https_base` doesn't validate the port;
       - the different-projects check runs after the user is created;
       - the lane notes' "reviewed commit" claim doesn't hold.
-  - **Decision-by-build proposals still to number and ledger** (numbering continues at 7): R4-API (7 proposals), R4-FEOPS (8) and P1-04 (several). Their text is in `docs/build/lanes/W1-r4-api.md`, `W1-r4-feops.md` and `W1-p104.md`.
+  - **Decision-by-build proposals still to number and ledger** (numbering continues at 7): R4-API (7 proposals), R4-FEOPS (8) and P1-04 (several). Their text is in `docs/build/lanes/W1-r4-api.md`, `W1-r4-feops.md` and `W1-p104.md`. Numbered as Decision-by-build 7–29 on 2026-11-30.
 - **[Decision-by-build 3] CAMB under R11.** CAMB stays in `ucgle_f1[cosmo]` as weak copyleft.
   - **What the licence says** (W0-FIX3 lane notes):
     - it is LGPL-3.0-or-later;
@@ -177,6 +177,125 @@
   - **Why they go.** Decision 20 makes `qcompass-staging` (empty) the product database, and production comes at GA with a new project. Neither condition can arise on a fresh database.
   - **What stays.** The migrations keep their NOTICEs and `qcompass_forged_row_report()`. The deploy job prints the report after migrating, and a non-empty report fails the deploy.
   - **Pinned by.** `backend/tests/test_security_gate1_round2.py` (the report and NOTICE tests). The failing-deploy step is added with the staging-db workflow integration.
+- **[Decision-by-build 7] The zero-distance floor for `sin` and `cos` of a Float is `2**-(2p+16)`.** (lane R4-API, `docs/build/lanes/W1-r4-api.md`)
+  - **The decision.** The custom-potential checker takes `2**-(2p+16)` (or `(2/π)|x|` for small x) as the lower bound on |sin x| and |cos x| for a real p-bit Float, instead of a proven bound.
+  - **Why.** The rigorous bound, from π's irrationality measure, is about `2**-(7.6p)` ≈ `10**-121` per `sin`. It would refuse `sin(0.5*phi)**-3` while its exact twin `sin(phi/2)**-3` is accepted. The proven worst case over all doubles is `2**-61`, so 2p+16 bits leaves at least 55 bits of margin. The security property (no hang) needs magnitudes around `10**(10**5)`, a far wider margin.
+  - **Pinned by.** `backend/tests/test_r4_api_potential_caps.py::test_r4_1_ordinary_potentials_are_accepted_and_compile_to_their_formula` (22 verifier examples and 40 corpus potentials), and the unchanged `backend/tests/test_api3_submit_checks.py::test_c3_float_bombs_are_refused_quickly` (20 bombs).
+- **[Decision-by-build 8] Complex exponents and imaginary `tanh` arguments are bounded, not refused.** (lane R4-API, `docs/build/lanes/W1-r4-api.md`)
+  - **The decision.**
+    - A complex power of a base that may be negative or complex widens its bounds by π·|b|max·log10(e), because |arg a| ≤ π. With |b| ≤ 64 that is at most 87.3 decades.
+    - `tanh` of a possibly complex argument always gets a pole term. For an exact argument it is `8·(digits + log10|y| + 1)`: π's irrationality exponent (7.6063, Salikhov 2008) is rounded up to 8.
+  - **Why.** A complex exponent of a symbol is legitimate (`phi**sqrt(phi)`; φ is not known to be ≥ 0), so refusing complex exponents or imaginary arguments outright would refuse real potentials.
+  - **Consequence.** `tanh(sqrt(phi))` now has an upper bound of about `10**22`, so `exp(tanh(sqrt(phi)))`, accepted on `0c4848f`, is refused. No realistic potential takes `tanh` of a possibly complex argument.
+  - **Pinned by.** `backend/tests/test_r4_api_potential_caps.py::test_r4_2_*`.
+- **[Decision-by-build 9] Compile capacity numbers.** (lane R4-API, `docs/build/lanes/W1-r4-api.md`)
+  - **The decision.**
+    - A request waits at most 5 s for one of the 4 compile slots. The 10 s compile limit starts once it has one.
+    - Each tenant may have at most 2 checks running or waiting.
+    - A capacity refusal carries Retry-After 5 s. It is 503 UNAVAILABLE when the server is full and 429 RATE_LIMITED when the tenant is over its share. Its message says the server was busy and to retry, never "simplify".
+  - **Why.** 2 is half the 4 slots, so no tenant can hold every slot.
+  - **Pinned by.** `backend/tests/test_r4_api_capacity_and_scan.py::test_r4_3_*`.
+- **[Decision-by-build 10] The compile child's memory cap and priority.** (lane R4-API, `docs/build/lanes/W1-r4-api.md`)
+  - **The decision.** `RLIMIT_AS` is the child's address-space size after its imports plus 256 MiB, and its niceness is 10.
+  - **Why.**
+    - Measured on this image: after imports the child is 0.54 GiB of address space (0.12 GiB resident); the largest accepted compiles tried (a 29-factor `tanh` product and a 39-term trig sum) peak at 0.59 GiB. 256 MiB is about five times that growth.
+    - Four children stay at about 1.6 GiB resident at most, inside the API container's 2 GiB.
+    - Measuring after the imports means an image with JAX, whose import is larger, is not refused for it.
+    - Niceness 10 yields the API's single vCPU to the API process.
+  - **Pinned by.** `backend/tests/test_r4_api_capacity_and_scan.py::test_r4_4_compile_child_has_an_address_space_cap_and_a_lower_priority` and `::test_r4_4_a_memory_bomb_in_the_child_is_refused_quickly`.
+- **[Decision-by-build 11] Custom parameter names.** (lane R4-API, `docs/build/lanes/W1-r4-api.md`)
+  - **The decision.** Names must be Python identifiers in NFKC normal form, at most 64 characters, not a keyword and not `phi`, with at most 64 parameters per potential. `domain.potential_param_errors` checks this, so a bad name is a 422 before any compile.
+  - **Why.** Unicode is allowed because the expression may use any identifier Python accepts (`α`), and NFKC is the form the expression's parser produces. Names are no longer passed to `sympy.symbols`, where `'a:9999999'` made ten million Symbols.
+  - **Pinned by.** `backend/tests/test_r4_api_capacity_and_scan.py::test_r4_4_custom_parameter_names_must_be_identifiers` and `::test_r4_4_identifier_parameter_names_are_accepted`.
+- **[Decision-by-build 12] Scan caps: 4 axes, 64 points per axis, 256 cells.** (lane R4-API, `docs/build/lanes/W1-r4-api.md`)
+  - **Why.** The agent's own `suggest_next_parameter_scan` makes 81 cells (two axes of 9 points), and each cell is a full pipeline run.
+  - **Pinned by.** `backend/tests/test_r4_api_capacity_and_scan.py::test_r4_5_scan_spec_caps_axes_points_and_cells`.
+- **[Decision-by-build 13] SSE event ids are the `public.job_events` row ids, with no `Last-Event-ID` resume.** (lane R4-API, `docs/build/lanes/W1-r4-api.md`)
+  - **The decision.** Both run-stream routes send each event's row id as `id:`. Events a route makes up (`history`, `end`, the `STREAM_ABORTED` error, a status or result for a run that ended without a terminal event) carry none, and the client's count-based fallback covers them.
+  - **Why no resume.** The ids come from a sequence, not from commit order, so "after id N" can skip an event that commits late. A full replay with deduplication by id on the client recovers it.
+  - **Pinned by.** `backend/tests/test_r4_api_sse_ids.py` and `src/lib/__tests__/streamReconnect.test.ts` ("the API's shape (row ids, an id-less status for a run that ended) is delivered once").
+- **[Decision-by-build 14] M_Pl reaches the browser through `configDefaults.json`, pinned to the engine by a backend test.** (lane R4-FEOPS, `docs/build/lanes/W1-r4-feops.md`)
+  - **The decision.** `src/lib/configDefaults.json` gains `units.M_PL_GEV`, which `configDefaults.ts` exports as `M_PL_GEV`. The V(ψ) preview reads only that.
+  - **Why.** The engine's `M_PL_GEV` lives in frozen physics code (R5) that the browser cannot import. The JSON is the one source the frontend reads (R20), and the test makes a difference impossible to merge.
+  - **Pinned by.** `backend/tests/test_potential_vectors.py::test_the_configurator_converts_with_the_engine_s_m_pl`.
+- **[Decision-by-build 15] The preview uses M2's own natural names when the form holds them.** (lane R4-FEOPS, `docs/build/lanes/W1-r4-feops.md`)
+  - **The decision.** When the form holds `{f_a, Lambda}` (the Kawai–Kim fixture's config), those values are used as they are. Otherwise `{f, Lambda4}` is converted as `Potential.engine()` does, with the Configurator default for a missing key.
+  - **Why.** The engine accepts both forms. A preview that merged the Configurator's default `f` into an M2-form config would draw a potential the run does not use.
+  - **Pinned by.** `src/lib/__tests__/potentialEvaluator.test.ts`, case `natural {"f_a":8.7,"Lambda":0.0071154324599829784}`.
+- **[Decision-by-build 16] The hilltop preview gets the same units fix.** (lane R4-FEOPS, `docs/build/lanes/W1-r4-feops.md`)
+  - **The decision.** μ = mu / M_PL_GEV, not mu / 1e17.
+  - **Why.** It is the same defect; the finding named only natural.
+  - **Pinned by.** `src/lib/__tests__/potentialEvaluator.test.ts`, the three hilltop cases.
+- **[Decision-by-build 17] The preview's ψ sweep stays [−2, 4] M_Pl.** (lane R4-FEOPS, `docs/build/lanes/W1-r4-feops.md`)
+  - **Why.** The finding is about units and sign. A wider or per-kind range is a display choice for the API preview (P4-04). With f_a = 8.7 the sweep shows the bottom of the well (0 to 0.10 Λ⁴), not the slow-roll region near φ* ≈ 15.
+  - **Pinned by.** `src/lib/__tests__/potentialEvaluator.test.ts`, "samples the grid the vectors were computed on".
+- **[Decision-by-build 18] Linter agreement is "no error ⇔ backend accepts", on shape cases only.** (lane R4-FEOPS, `docs/build/lanes/W1-r4-feops.md`)
+  - **The decision.**
+    - Warnings (a legacy `def V`, an expression without phi) are allowed on accepted snippets.
+    - The backend's size, magnitude and argument-count bounds stay backend-only, because the linter cannot evaluate.
+    - One known edge is not a vector: `def V(psi): "doc"; return psi` (one line, `;`) is accepted by the backend, and the linter flags its `;`.
+  - **Pinned by.** `src/lib/__tests__/potentialValidator.test.ts`, "custom potential linter against the backend parser".
+- **[Decision-by-build 19] A refused η_B in a fixture may still carry a finite value.** (lane R4-FEOPS, `docs/build/lanes/W1-r4-feops.md`)
+  - **The decision.** The rule is one-directional: a null or absent η_B needs a non-empty refusal, but a refusal does not forbid a number. A finite value with a refusal is accepted, and `readEtaB` shows it as refused.
+  - **Why.** Nothing in the plan or the wire contract forbids it, and adding the converse would be a rule nobody asked for.
+  - **Pinned by.** `src/lib/__tests__/fixtureSchemas.test.ts`.
+- **[Decision-by-build 20] The release build check is a packages-suite test, not a CI job.** (lane R4-FEOPS, `docs/build/lanes/W1-r4-feops.md`)
+  - **The decision.** `packages/qcompass/tests/test_release_builds.py` runs publish-pypi's build step from `release-please.yml` verbatim, in the suite the existing `packages` job runs.
+  - **Why.** The task prefers a test the existing `packages` job runs. Running the workflow's own step text keeps one copy of the loop (R20).
+  - **Pinned by.** `packages/qcompass/tests/test_release_builds.py`.
+- **[Decision-by-build 21] The generated vector files are in `.prettierignore`.** (lane R4-FEOPS, `docs/build/lanes/W1-r4-feops.md`)
+  - **The files.** `src/lib/__tests__/fixtures/potential-preview.m2.json` and `potential-snippets.backend.json`, like the other generated files.
+  - **Why.** The generator's bytes are its output, and the backend test checks their content.
+  - **Pinned by.** `bun run prettier` (green), as the lane gives it.
+- **[Decision-by-build 22] M4's a(τ) is M2's trajectory, matched to reheating with the run's input T_reh at w = 0.** (lane P1-04, `docs/build/lanes/W1-p104.md`)
+  - **The decision.**
+    - M4 uses the inflationary a(τ) that M3 uses (M2's trajectory via `couplings.py`), not M1's.
+    - For reheating it takes ρ_end = 3H_end² from that trajectory, the run's input T_reh and w = 0. So ΔN_L ≡ Y_L = n_L/s = n_L(τ_end)·T_reh/(4H_end²), and g_* cancels.
+  - **Why.** M1 (P1-01) integrates the post-inflation ρ_φ + ρ_r system from a fixed ρ_φ = 1e-9. It does not cover inflation, where the modes evolve, and it is not matched to M2's ρ_end (2.57e-11 for the fixture).
+  - **Known gap.** The fixture's inputs are not mutually consistent: Γ_φ = 1e8 GeV implies T_reh ≈ 8.4e12 GeV under instantaneous decay, against the 1.5e9 GeV input. M4 uses the input T_reh. Matching M1 to M2's end of inflation is routed to P1-05/P1-07.
+  - **Pinned by.** `backend/tests/unit/test_m4_units_and_refusal.py::test_delta_n_l_divides_by_t_reh_in_reduced_planck_units` and `backend/tests/unit/test_m4_physical.py::test_delta_n_l_is_y_l_at_reheating`.
+- **[Decision-by-build 23] M4's modes start in V3's adiabatic vacuum at k/(aH) = 100.** (lane P1-04, `docs/build/lanes/W1-p104.md`)
+  - **The decision.** Each M4 mode starts at k/(aH) = 100 on the full M2 trajectory, in V3's adiabatic vacuum (arXiv:2007.08029 Eq. 3.14, Ω to the subtraction order), not V3's Whittaker mode (Eq. 2.20). M3's own grid is unchanged: changing it changes the frozen-audit numbers, and it stays P1-07 work.
+  - **Why.** k_min|τ_start| ≫ 1 then holds for every M4 mode (PHYS3 routing 3), and the results do not depend on the start (100 vs 200 agree to < 1e-5).
+  - **Consequence, recorded, not asserted.** On exact de Sitter the subtracted finite part is 6.58, against V3 Eq. 3.13's 6.80 (3 %). V3 Sec. 3.1 notes the finite part depends on the vacuum.
+  - **Pinned by.** `backend/tests/unit/test_m4_physical.py::test_start_of_the_adiabatic_vacuum_does_not_matter`.
+- **[Decision-by-build 24] The parity-odd helicity sum is the exact first-order linear response.** (lane P1-04, `docs/build/lanes/W1-p104.md`)
+  - **The decision.** h_λ = h₀ + λδh, with δh solving the linearised mode equation, so `Σ_λ B_λ = 4k Re(h₀′* δh′ − k² h₀* δh)`. This is exact at first order in the CS coupling, because B is quadratic in h.
+  - **Why.** For the fixture kg ≈ 1e-12, below the ODE's relative tolerance, so integrating both helicities and subtracting gave noise (per-mode values off by up to 5×, normalisation residual 0.14). V3's own results are also first order in κ̃ (Eqs. 3.13, 3.21).
+  - **Pinned by.** `backend/tests/unit/test_m4_v4.py::test_linearised_helicity_sum_is_the_exact_odd_part` and `backend/tests/unit/test_m4_physical.py::test_parity_flip_and_zero_cs_coupling`.
+- **[Decision-by-build 25] Gauss–Bonnet terms enter the adiabatic expansion at order ε².** (lane P1-04, `docs/build/lanes/W1-p104.md`)
+  - **The decision.** V3's expansion is CS-only. M4 adds `couplings.py`'s Gauss–Bonnet functions, δ_T = G_T − 1 in z and Δ = F_T − G_T in Ω̄², each counted as ε² in V3's counting.
+  - **Why.** M4's tensor modes carry the GB sound speed (V3 Eq. 2.14 with Q = 1 + δ_T − λkg, P = Q + Δ). With the GB functions set to zero, the expansion is exactly V3's CS-only model.
+  - **Pinned by.** `backend/tests/unit/test_m4_adiabatic.py::test_constant_sound_speed_gives_k_sqrt_1_plus_c` and `::test_gauss_bonnet_alone_is_parity_even_and_cs_is_odd`.
+- **[Decision-by-build 26] Three new fail-closed η_B refusal conditions.** (lane P1-04, `docs/build/lanes/W1-p104.md`)
+  - **The decision.** `eta_B_refusal` keeps its four conditions and adds three, each refusing on a missing or NaN value:
+    - V4 disagreement > 0.5 %;
+    - n_L ≡ 0 (θ_grav = 0);
+    - UV-band share > 0.5 %.
+
+    The module constant `ADIABATIC_SUBTRACTION_IMPLEMENTED` is True (the scheme exists), and each result reports whether it was subtracted. The legacy proxy reports False and stays refused on it.
+  - **Why.**
+    - The fourth order removes only V3 Eq. 3.21's Λ⁴ divergence. On the pipeline's k-grids n_L comes mostly from the band's UV end (0.838 of it from the last ln k interval at `fast`). A cutoff-free η_B needs a UV/IR prescription, which is routed to P1-07/P1-08, not chosen here (R6).
+    - A parity zero is exact, but its convergence ratios are 0/0. Without the condition η_B was published as −0.0 ± −0.0, which W1-API3's zero-source refusal exists to prevent.
+  - **Pinned by.** `backend/tests/unit/test_m4_units_and_refusal.py::test_run_result_refuses_eta_b_while_the_uv_band_is_unconverged`, `::test_a_zero_source_run_does_not_publish_eta_b_zero`, `::test_eta_b_refusal_rule` and `::test_m4_reports_whether_it_applied_the_adiabatic_subtraction`.
+- **[Decision-by-build 27] M4 degrades to NaN instead of crashing when the physical path fails.** (lane P1-04, `docs/build/lanes/W1-p104.md`)
+  - **The decision.** If the physical path raises (`ValueError`/`RuntimeError`), M4 returns NaN with `physical_error` set, and `eta_B_refusal` refuses with that reason before the normalisation rule.
+  - **Why.** M4 needs its lowest mode at k/(aH) = 100, about 13.8 e-folds before the end for k = 0.1 at `fast`. M3 needs only τ = −5, about 10 e-folds. A trajectory between the two used to complete (η_B refused) and must still complete.
+  - **Pinned by.** `backend/tests/unit/test_m4_physical.py::test_a_trajectory_too_short_for_the_adiabatic_start_degrades_not_crashes` and `::test_a_short_inflation_run_completes_with_eta_b_refused`.
+- **[Decision-by-build 28] What `AnomalyResult`'s fields mean on the physical path.** (lane P1-04, `docs/build/lanes/W1-p104.md`)
+  - **The decision.**
+    - `rr_dual` is the per-k regularised source `k³ Σ_λ (B − B^ad)(τ_end) / (2π²)` on the run's k-grid, the integrand of n_L over ln k. It was a τ-series of the unsubtracted proxy, which nothing else read.
+    - `adiabatic_residual` (S6) is the start-time sensitivity |Y(x=100) − Y(x=50)|/|Y|. It was a trapezoid-vs-quad difference, which PHYS3 showed measured quadrature, not the subtraction.
+    - `quad_rel_disagreement` and `quad_flag` run on the new integrand. New fields: `v4_rel_disagreement`, `uv_band_sensitivity`, `n_L_end`, `adiabatic_order`, `physical_error`.
+  - **Caveat.** The P1-04 verifier calls the resulting S5 and S6 flips definitional, and round 5 owns honest S5/S6 semantics ([W1 merges, 2026-11-09]).
+  - **Pinned by.** `backend/tests/test_qcompass_adapter/test_adapter_matches_direct_pipeline_eta_b.yml` (`audit_passed` 10 → 12: S5 PASS_S, S6 PASS_P).
+- **[Decision-by-build 29] How M4 reads the misprints in V3 and V4.** (lane P1-04, `docs/build/lanes/W1-p104.md`) They are recorded, not "fixed"; in each case the paper's neighbouring equations fix the reading.
+  - V3 Eq. 3.19 prints Ω″/Ω′ where Eq. 3.15 has Ω″/Ω. The code solves 3.15.
+  - The first line of V3 Eq. 3.21 has a^{−3}. It is read as a³, since ∂_η a³ = 3a⁴H gives its second line.
+  - The second line of V3 Eq. 3.21 has −10 ln(2c/H). The first line, and M4's order-8 expansion, give +10 ln(2c/H) in 𝒥, i.e. −10 ln(Λ/c) overall, which M4 uses.
+  - V4 (arXiv:2412.09490) Eq. 8 prints N_χ/(24·4π), against its Eq. 1's N_χ/(24(4π)²). M4 normalises both forms by V3 Eq. 2.29 and takes only V4's functional form, not its constant.
+  - V3's quartic coefficient uses κ̃ = 1/√(256/Θ² − 3) (Eq. 3.4), not Θ. With κ̃, Eqs. 3.13/3.21 and 4.6/2.30 agree.
+  - **Pinned by.** `backend/tests/unit/test_m4_adiabatic.py::test_each_order_adds_one_term_of_kamada_eq_3_21` (orders 4, 6 and 8 reproduce Eq. 3.21's terms to rel 1e-9) and `backend/tests/unit/test_m4_physical.py::test_v4_cross_check_agrees_within_the_run_budget_on_kawai_kim`.
 - **[Decision 18 executed, 2026-11-02 18:12 UTC] W0 merged.**
   - **Merge.** PR #3 merged into `main` with a merge commit, `710fb1d`. Head was `4adf2bd`.
   - **Checks at merge.** All 14 required checks were green, including:
