@@ -93,7 +93,7 @@ Statuses: DONE | IN-PROGRESS | CI-PENDING | BLOCKED-ON-JAMES:<x> | OPEN-WITH-GAP
 | Gate 4 | OPEN |
 | Gate 5 | OPEN |
 
-Next ticket: PAUSED 2026-11-09 ~14:40 UTC at James's request, once the merges were done. On resume ("continue" / "Review the chat and continue"), re-read LEDGER Decisions 11–22 first. Decision 22 and the daily 21:30 UTC stop apply.
+Next ticket: RESUMED 2026-11-30 12:27 UTC, on a new machine rebuilt from the remote. Step 1 is done: CI 16/16 green on `c4ddffc`. Step 2 is done: Decision-by-build 7–29 numbered at `2e91e80`. Step 3 is running: round-5 workflows wf_956c4701-283 (R5-PHYS, `build/w1-r5phys`) and wf_f1576cb3-835 (R5-CAPS `build/w1-r5caps`, R5-OPS `build/w1-r5ops`). On any resume, re-read LEDGER Decisions 11–22 first. Decision 22 and the daily 21:30 UTC stop apply.
 
 **Merged state**
 - `main` is `5da2546`: W0 plus James's `freeze-tag.yml`. Tag `ucglef1-v1.0.0` exists at `73ae381`.
@@ -110,7 +110,7 @@ Next ticket: PAUSED 2026-11-09 ~14:40 UTC at James's request, once the merges we
 
 **Resume steps, in order**
 1. Confirm CI is green on the PR #5 head. Fix anything red.
-2. Number and ledger the Decision-by-build proposals from 7 upward (R4-API 7, R4-FEOPS 8, P1-04's). The lane notes are named in LEDGER "[W1 merges, 2026-11-09]".
+2. ~~Number and ledger the Decision-by-build proposals~~ — DONE 2026-11-30 (7–29, `2e91e80`). The original step was: number and ledger the Decision-by-build proposals from 7 upward (R4-API 7, R4-FEOPS 8, P1-04's). The lane notes are named in LEDGER "[W1 merges, 2026-11-09]".
 3. Round 5 (fix lanes, each with a verifier):
    - **(a) P1-04 physics.**
      - An independent V4 cross-check (ΔQ_A from M6's Ω_gw^± and χ(q), V4 Eqs. 12–15) that can fail on wrong physics.
