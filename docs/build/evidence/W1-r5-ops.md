@@ -86,3 +86,56 @@ the baselines. `scripts/check_r19.sh`: 9 PNGs match `R19.sha256`;
 | SDK types | `scripts/gen_sdk_types.sh --check` | "SDK types match the API's OpenAPI document." |
 | lock | `uv lock --check` | resolved 423 packages, current |
 | secrets | `gitleaks git . --log-opts=c4ddffc..HEAD --redact --no-banner --exit-code 1` | no leaks. The full-history scan reports one historical finding at this shallow clone's boundary commit `e6afe48` (`packages/qcompass-bench/tests/test_report.py:12`, the dummy key `.gitleaksignore` lists under its full-history commit `8ef2449`); it is present at `c4ddffc` too |
+
+## Follow-up: the R5-OPS verifier's findings (F1–F4)
+
+Base of the follow-up: `dca8edc` (the head the verifier reviewed). Commits:
+`68056ba` (F1–F3 code, migrations and tests), then the notes (this section,
+`docs/build/lanes/W1-r5-ops.md`: Decisions, Decision-by-build (proposed)
+15–20, Corrected tests 6, Remaining). The verifier's report is
+`scratchpad/round5/r5ops-verify.json`.
+
+"Before" runs put this branch's new tests against `dca8edc`'s code and
+migrations unchanged (the tests were written and run before any fix), so
+each one meets the bug.
+
+| # | Reproduced on `dca8edc` | New tests | On `dca8edc` | On this branch |
+| - | ----------------------- | --------- | ------------ | -------------- |
+| F1 | Member bob writes a client run in a tenant (allowed: he is a writer), an admin removes him through `tenant_members`: the report lists `run_author_not_a_writer`, and `staging seed-admin` exits 1 with `qcompass_forged_row_report lists 1 row(s) …`; stdout prints `forged-row report: run_author_not_a_writer <run> (tenant <uuid>): run <run> by user <uuid>, whose role in tenant <uuid> is none` (and `slug <slug>` for tier rows) | `test_staging_db.py::test_seed_warns_but_runs_after_routine_tenant_operations` (bob removed after writing a run and an object, dan demoted, carol's account deleted, a tier set by billing), `::test_seed_refuses_a_run_planted_before_the_guards` (a viewer's run written with every migration from 20261102100200 rolled back, then re-applied; plus a routine row), `::test_seed_refuses_a_job_filed_under_another_tenant_at_any_time`, the corrected `::test_seed_refuses_while_the_forged_row_report_lists_rows` (a tier the owner raised with 20261102100000 rolled back); `test_security_gate1_round5_ops.py::test_r5_forged_row_gate_baseline_is_written_once_and_is_service_only` | all 4 staging tests fail: routine operations `admin seed failed: qcompass_forged_row_report lists 5 row(s) (client_run_without_author, run_author_not_a_writer, storage_object_of_such_run, tenant_tier_not_free) …`, `assert 1 == 0`; the three blocking cases exit 1 as they should but print `forged-row report: tenant_tier_not_free e798f129-… (tenant e798f129-…): tenant e798f129-… (slug paid-r5-f3860149) is on tier pro; …`, `… run qc_planted_890dfe98 by user f3f50949-…, whose role in tenant 695ec82e-… is viewer`, `job ac02d712-… of tenant f8596c09-… points at run qc_victim_0a07e222 of tenant 1b878e74-…` (the baseline test exercises the new migration itself and was not run there) | routine operations: rc 0, `forged-row report: 5 row(s) that operations after the Gate 1 guards can produce (warning, not blocking): client_run_without_author 1, run_author_not_a_writer 2, storage_object_of_such_run 1, tenant_tier_not_free 1`, plus a `::warning title=forged-row report::…` annotation under Actions, admin seeded; planted run: rc 1, `forged-row report: 1 row(s) block the deploy: run_author_not_a_writer 1` and the warning line for the routine row; forgery-only job and pre-guard tier: rc 1, one blocking line each, no HTTP request; resolving the tier lets the seed run. No user id, tenant id, slug or run id anywhere in the log; no UUID in any forged-row line |
+| F1 (old planting) | — | the old test's planting (database owner inserts a `pro` tenant after every migration, i.e. what billing does) | rc 1 | rc 0, `forged-row report: 1 row(s) that operations after the Gate 1 guards can produce (warning, not blocking): tenant_tier_not_free 1`, admin seeded (scratch probe, not committed) |
+| F2 | the verifier's probe as a test: roll back to before 20261102120000, plant a 'completed' run with `{"forged": true}` and a member's queued job of kind `no.such.kind`, delete the member, apply through 20261102120200 (origin 'api'), `Worker(JobQueue()).run_once()` writes one `log` event, then apply the rest | `test_security_gate1_round5_ops.py::test_r5_a_worker_event_on_a_planted_job_is_no_api_evidence`, `::test_r5_only_the_enqueue_event_is_api_evidence` (8 event shapes), `::test_r5_origin_fix_cancels_planted_queued_jobs_and_its_down_restores_them` | `a worker's event on a planted job made the run an API run`: `[('api',)] == [('client',)]`; runs with only a `log`, `running`, `failed`, `canceled` or progress event, or a 'log' carrying status 'queued', stay 'api'; the planted queued job stays `('queued', False, None)` | the planted run is 'client', `GET …/runs/qc_planted2` 404, listed as `client_run_without_author`; only the run with the enqueue event under its own tenant stays 'api'; planted queued, deferred (+30 days) and running jobs are `cancelled` with `finished_at` and `cancelled by migration 20261130100000: no API enqueue event`, recorded with their previous values; the API's own job stays queued; a failed job is untouched; the down gives each job back its status, `finished_at` and error; nothing is deleted |
+| F3 | `redact_secrets({'appr_<token>': 1})` returns the key unchanged | `::test_r5_redact_secrets_covers_token_shaped_dict_keys` | `'appr_Kq3vLw…' not in '{"appr_Kq3vLw…": 1, "appr_Mn8pQr…": 2, "nested": [{"by qcompass-tok_ZZZ…": …}], …}'` | keys `[redacted]` and `[redacted]#2` (both values kept), `by [redacted]`, plain and int keys unchanged, a secret-named key's value still replaced |
+| F4 | (the verifier's `wrangler dev` observation; no code change) | n/a | n/a | listed in the lane's Remaining next to the 400 (custom server entry, P3-07/W4) |
+
+Who writes `job_events` (F2's grep, `backend/src` and `supabase/migrations`):
+`JobQueue.enqueue_run` (`jobs.py:176`, `_status("queued")`, the only
+'queued'); `JobQueue.cancel_run` (`jobs.py:433`, 'canceled'); the worker
+through `JobQueue.emit` (`worker.py`: `handle_ucgle_f1_run` 'running' /
+'completed' and the pipeline's log, metric and progress events,
+`handle_qcompass_run` 'running' / 'completed' / progress, `Worker._fail`
+'log' and 'failed', heartbeats, and the child-process `emit` request, which
+relays a handler's own events); `reap_expired_jobs` (20261031200300,
+'failed'). No other SQL inserts into `job_events`; no
+`StatusEvent(status="queued")` exists in `backend/src` or `packages/*/src`.
+
+Before-run outputs: `scratchpad/round5/r5ops-fu-before-staging.txt` (4
+failed) and `scratchpad/round5/r5ops-fu-before-ops.txt` (4 failed).
+
+### Follow-up full suites (code as of `68056ba`; the notes commit adds only docs)
+
+No file under `src/` changed in the follow-up, so the frontend build, SSR
+smoke, Playwright and R19 runs above still stand.
+
+| Check | Command | Result |
+| ----- | ------- | ------ |
+| backend fast | `cd backend && pytest -q -m "not slow"` (local Postgres 16) | 1179 passed, 3 deselected, 1 xfailed (the pre-existing V2 η_B xfail), 417 s |
+| backend slow | `cd backend && pytest -q -m slow` | 3 passed |
+| packages | `pytest packages -q --import-mode=importlib` | 404 passed, 7 skipped |
+| frontend lint | `bun run lint` | 0 errors (15 warnings, unchanged) |
+| prettier | `bunx prettier --check .` | clean |
+| types | `bunx tsc --noEmit` | clean |
+| vitest | `bun run test` | 34 files, 310 tests passed |
+| SDK types | `scripts/gen_sdk_types.sh --check` | "SDK types match the API's OpenAPI document." |
+| lock | `uv lock --check` | resolved 423 packages, current |
+| ruff (files the follow-up touched and that were clean) | `ruff check src/ucgle_f1/db/seed_admin.py src/ucgle_f1/db/staging.py tests/test_staging_db.py` | all checks passed (CI runs ruff on `packages` only) |
+| secrets | `gitleaks git . --redact --no-banner --exit-code 1` | one finding, the known historical `e6afe486…:packages/qcompass-bench/tests/test_report.py:generic-api-key:12` at the shallow boundary; nothing else |

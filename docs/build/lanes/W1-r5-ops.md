@@ -15,9 +15,16 @@ Evidence: `docs/build/evidence/W1-r5-ops.md`.
 | 5 | The staging test's fabricated legacy HS256 JWT was a committed literal | `backend/tests/test_staging_db.py` |
 | 6 | W0-FIX3 LOW: 404s (and redirects, non-2xx routes, error pages) carried no security headers. NIT: `build:dev` got dev framing | `src/start.ts`, `src/lib/csp.ts` |
 | 7 | DB3 residuals: (a) API-origin backfill trusted client-made jobs rows; (b) secrets in string values reached `agent_tool_calls`; (c) the dev guard depended on migration order; (d) JWKS 408/429 dropped the key set; (e) `PlanRef.path` comment | migrations `20261130100000`, `20261130101000`; `m8_agent/*` |
+| F1 | Follow-up (R5-OPS verifier, MEDIUM): the forged-row gate failed every deploy after routine tenant operations, and the log printed user and tenant ids and slugs | migration `20261130102000`; `db/seed_admin.py`, `db/staging.py` |
+| F2 | Follow-up (LOW): the API-origin evidence was any `job_events` row, which the worker, the reaper and `cancel_run` also write for a planted job | migration `20261130100000` (edited in place, never applied anywhere) |
+| F3 | Follow-up (NIT): `redact_secrets` kept token-shaped dict keys | `m8_agent/memory/store.py` |
+| F4 | Follow-up (NIT): the 308 on a double-slash path was missing from Remaining | this file |
 
 Each finding was reproduced on `c4ddffc` first, and each regression test
-fails there for the finding's reason (evidence file).
+fails there for the finding's reason (evidence file). The follow-up items
+F1–F4 were reproduced on `dca8edc` (the lane's head when the verifier ran),
+and their tests fail there for the finding's reason (evidence file,
+"Follow-up").
 
 ## Decisions
 
@@ -95,10 +102,16 @@ fails there for the finding's reason (evidence file).
   X-Frame-Options, `'unsafe-inline' 'unsafe-eval'`); it now gets the
   production set and renders without a CSP error in Chromium.
 - **[7a] API-origin evidence.** New migration `20261130100000`: a run stays
-  `origin = 'api'` only with a `public.job_events` row of its tenant, which
-  `JobQueue.enqueue_run` writes in the same transaction as the run and its
-  job, and which no client could ever insert (job_events has had a read
-  policy only since it exists, 20261031180000). Every other 'api' run goes
+  `origin = 'api'` only with the API's enqueue event, a `public.job_events`
+  row of its tenant with `type = 'status'` and `payload->>'status' =
+  'queued'`, which `JobQueue.enqueue_run` writes in the same transaction as
+  the run and its job and nothing else writes (F2: the first version took
+  any job_events row, but the worker, `reap_expired_jobs` and `cancel_run`
+  also write events for a planted job), and which no client could ever
+  insert (job_events has had a read policy only since it exists,
+  20261031180000). Queued or running jobs without that event for their own
+  id (members' jobs from main's "tenant members enqueue jobs") are cancelled,
+  never deleted, and recorded for the down. Every other 'api' run goes
   back to 'client', is listed by `qcompass_forged_row_report`
   (`client_run_without_author`: the backfill only marked author-less runs)
   and is recorded in `public._qcompass_origin_reset_20261130100000` (RLS on,
@@ -128,11 +141,18 @@ fails there for the finding's reason (evidence file).
 - **[7e]** `PlanRef.path` is documented as
   `agent-sandbox/{tenant id}/{conversationId}/plans/{planId}.json`, relative
   to the artifacts root.
-- **Decision-by-build 6's failing-deploy step.** The ledger says it is added
-  with the staging-db integration: `seed-admin` refuses, before any Auth
-  request, while `qcompass_forged_row_report()` lists rows. It prints each
-  row (`forged-row report: <kind> <ref> (tenant <id>): <detail>`) and exits 1,
-  so `staging-db` fails and `deploy.yml` deploys nothing.
+- **Decision-by-build 6's failing-deploy step (amended by the coordinator
+  in the follow-up, F1).** `seed-admin` reads `qcompass_forged_row_gate()`
+  (migration `20261130102000`) before any Auth request. A blocking row (a
+  forgery-only kind, or a row that existed when the guards were applied)
+  makes it print `forged-row report: N row(s) block the deploy: <kind n, …>`
+  and exit 1, so `staging-db` fails and `deploy.yml` deploys nothing. Rows
+  that routine operations produce after the guards print
+  `forged-row report: N row(s) that operations after the Gate 1 guards can
+  produce (warning, not blocking): <kind n, …>` (and a `::warning::`
+  annotation under Actions), and the seed goes on. The log carries kinds and
+  counts only; the first version printed each row with its user and tenant
+  ids and, for tiers, the slug.
 
 ## Decision-by-build (proposed)
 
@@ -209,10 +229,12 @@ fails there for the finding's reason (evidence file).
    every bundle that can be deployed should refuse framing. *Pinned by:*
    `csp.test.ts` ("productionHeaders", including a check that `src/start.ts`
    derives the mode from `TSS_DEV_SERVER` and never reads NODE_ENV).
-10. **The API's evidence for an 'api' run is a `job_events` row, not a job
-    created after the guard's version time.** *Why:* `jobs.created_at` was
-    client-settable before 20261031200100, so a timestamp cutoff could be
-    dodged; job_events never accepted a client insert. Genuine API runs keep
+10. **The API's evidence for an 'api' run is its enqueue event in
+    `job_events`, not a job created after the guard's version time**
+    (narrowed from "a `job_events` row" by F2, proposal 17). *Why:*
+    `jobs.created_at` was client-settable before 20261031200100, so a
+    timestamp cutoff could be dodged; job_events never accepted a client
+    insert. Genuine API runs keep
     their marker through a rollback and re-apply (the unchanged
     `test_security_gate1_round3b.py::test_r3b_migrations_are_reversible`
     re-applies this migration and still finds the API run 'api'). *Pinned
@@ -243,6 +265,90 @@ fails there for the finding's reason (evidence file).
     a documented answer. *Pinned by:* `test_supabase_auth_jwks.py::test_r5_a_transient_4xx_keeps_stale_if_error[408|429]`,
     `::test_r5_a_transient_4xx_on_a_forced_refetch_keeps_the_fresh_set[408|429]`
     and the unchanged 401/403/404 tests.
+15. **Decision-by-build 6 amended (the coordinator's decision, recorded
+    here for numbering): the deploy fails only on forged-row report rows the
+    Gate 1 guards cannot have produced since they exist.** Blocking: the
+    forgery-only kind `job_tenant_differs_from_run` (since 20261031200100
+    only `JobQueue.enqueue_run` inserts jobs, with its run, one tenant, one
+    transaction; both cascade with the tenant), any kind the report gains
+    later until it is classified (fail closed), and rows of the four other
+    kinds that existed when the guards were applied. Warning only (counts by
+    kind, the deploy goes on): `run_author_not_a_writer` and
+    `storage_object_of_such_run` after a member is removed or demoted,
+    `client_run_without_author` after an account is deleted, and
+    `tenant_tier_not_free` for a tier set since `tenants_write_guard`
+    (20261102100000; only privileged writers set tiers). *Why:* one member's
+    removal, which any owner or admin can do, stopped every later deploy of
+    `qcompass-staging`, the product database until GA (Decision 20), until
+    someone edited product rows by SQL. *Pinned by:*
+    `test_staging_db.py::test_seed_warns_but_runs_after_routine_tenant_operations`
+    (all four routine kinds, rc 0, warning line, annotation under Actions),
+    `::test_seed_refuses_a_run_planted_before_the_guards` (a viewer's run
+    written before 20261102100200 blocks; a routine row next to it warns),
+    `::test_seed_refuses_while_the_forged_row_report_lists_rows` (corrected:
+    a tier an owner raised before 20261102100000 blocks until resolved),
+    `::test_seed_refuses_a_job_filed_under_another_tenant_at_any_time`.
+16. **"Existed when the guards were applied" is a baseline the database
+    writes when `20261130102000` runs, not `created_at`.** The table
+    `public._qcompass_forged_row_baseline_20261130102000` (RLS on, no client
+    grant, service_role reads) lists every run id, every `run-artifacts` /
+    `viz-timelines` object and every tenant with a paid tier at that moment;
+    it is written only when the table is created (re-running the file adds
+    nothing), and a down and re-apply writes it afresh. *Why:*
+    `runs.created_at` is chosen by the client on insert, under main's
+    policies and today's (it only defaults to `now()`), so a pre-guard forgery
+    could be dated after the guards and a member could date a run before them
+    and then leave, failing every deploy; the migration runner records no
+    time of application. On every database without the round-2/3B
+    migrations (`qcompass-staging` and any main-era one) the baseline is
+    written in the same runner invocation that applies the guards; on
+    `qcompass-staging` it is empty. *Pinned by:*
+    `test_security_gate1_round5_ops.py::test_r5_forged_row_gate_baseline_is_written_once_and_is_service_only`
+    and the staging tests of 15.
+17. **API-origin evidence is the enqueue event only** (`type = 'status'`,
+    `payload->>'status' = 'queued'`, the run's own tenant). *Why:* grep of
+    every `job_events` writer: `JobQueue.enqueue_run` (`jobs.py`, the only
+    `_status("queued")`), the worker (`worker.py`: handlers' `running` /
+    `completed` / progress / log events, `Worker._fail`'s `log` and `failed`),
+    `reap_expired_jobs` (`failed`, 20261031200300) and `cancel_run`
+    (`canceled`); no other SQL inserts into job_events, and no
+    `StatusEvent(status="queued")` exists. All but the first also act on a
+    planted job. *Pinned by:*
+    `::test_r5_a_worker_event_on_a_planted_job_is_no_api_evidence` (the
+    verifier's probe, with a real `Worker.run_once()` between
+    20261102120200 and 20261130100000),
+    `::test_r5_only_the_enqueue_event_is_api_evidence` (each writer's event
+    shape, the enqueue event under another tenant, a 'log' with status
+    'queued').
+18. **`20261130100000` cancels main-era client-created queued (and running)
+    jobs; it never deletes them.** A job is client-created when no enqueue
+    event carries its id (every API job has one). They are set to
+    `cancelled` with `finished_at` and the error `cancelled by migration
+    20261130100000: no API enqueue event`, recorded with their previous
+    status, finished_at and error in
+    `public._qcompass_job_cancel_20261130100000`, and the down gives each back
+    its values (unless someone changed the job since). *Why:* main's "tenant
+    members enqueue jobs" let a member choose kind, payload, compute class,
+    priority, max_attempts, run id and a future `scheduled_at`; a worker runs
+    any queued job with the service role, past plan limits and scopes
+    (SEC-H2), and a deferred one would run long after the guards. Cancelling
+    keeps the row for review, and `heartbeat_job` / `complete_job` act on
+    running jobs only, so a worker holding one stops. *Pinned by:*
+    `::test_r5_origin_fix_cancels_planted_queued_jobs_and_its_down_restores_them`
+    (queued, deferred, running; the API's own job stays queued; a failed job
+    is untouched; the down restores; nothing is deleted).
+19. **Token-shaped dict keys are redacted like string values; keys that
+    become equal get `#2`, `#3`.** *Why:* the verifier's NIT (a token as a
+    key reached `requestJson`); a plain replacement would merge two such
+    keys and lose a value. A secret-named key's value is still replaced.
+    *Pinned by:* `::test_r5_redact_secrets_covers_token_shaped_dict_keys`.
+20. **The forged-row lines carry kinds and counts only; the rows are read
+    with `select * from public.qcompass_forged_row_gate() where blocking`
+    (service role).** No ref is printed either: run ids and object names are
+    chosen by clients. The admin's own user id in `admin user <id>: …` stays
+    (pinned by STAGING's unchanged tests; the operator needs it). *Pinned
+    by:* `_no_ids_in` in the four staging tests of 15 (no user or tenant id,
+    no slug, no run id anywhere in the log; no UUID in any forged-row line).
 
 ## Corrected tests (old → new)
 
@@ -301,6 +407,34 @@ fails there for the finding's reason (evidence file).
    answers `DELETE /admin/users/{id}`; `LEGACY_KEY` and `SECRET_KEY` are
    built at runtime with the same values.
 
+6. Follow-up F1: `backend/tests/test_staging_db.py::test_seed_refuses_while_the_forged_row_report_lists_rows`
+   (this lane's own test from `5a99c44`, never merged).
+   - Old: as the database owner, after every migration, insert a tenant with
+     `subscription_tier = 'pro'`; expect rc 1, stdout starting
+     `forged-row report: tenant_tier_not_free <id> (tenant <id>): `, and
+     stderr `… lists 1 row(s) (tenant_tier_not_free): review them …`; then
+     set the tier to 'free' and expect the seed to run.
+   - New: roll back every migration from 20261102100000, create the tenant,
+     and raise its tier as its owner through the `authenticated` role (main's
+     "owners update tenants", which allowed it); re-apply; expect rc 1,
+     stdout exactly `forged-row report: 1 row(s) block the deploy:
+     tenant_tier_not_free 1`, stderr naming the count, the kind and
+     `qcompass_forged_row_gate()`, no user or tenant id or slug in the log,
+     no admin role; then set the tier to 'free' and expect the seed to run
+     (unchanged).
+   - Why the old one is wrong now: a tier written by the database owner after
+     `tenants_write_guard` is exactly what billing does, a row the guards can
+     produce, which the coordinator's amendment of Decision-by-build 6
+     (proposal 15) reports as a warning and does not block; and its stdout
+     assertion pinned the tenant id in the job log, which the amendment
+     forbids. The property it protects (a forged row blocks every deploy,
+     before any Auth request, until resolved) is kept with a row that is
+     forged in fact. Proof: on `dca8edc` the new version fails on its stdout
+     assertion (the old line, with the tenant id three times and `slug
+     paid-r5-…`); on this branch it passes, and the old planting (owner
+     insert after the guards) now yields rc 0 with the warning line, which
+     `test_seed_warns_but_runs_after_routine_tenant_operations` pins.
+
 No assertion was weakened, no test removed, skipped or marked.
 
 ## Removals
@@ -332,13 +466,34 @@ for `vite dev` and a default `vite build`).
   answers it before h3 can build its event, before any app code. It has no
   body. Covering it needs a custom server entry (`wrangler.jsonc` `main`),
   left for P3-07/W4.
+- **The `308 Permanent Redirect` on a double-slash path** (F4, R5-OPS
+  verifier NIT): `GET //evil.example/` is answered `308` with `Location:
+  http://<host>/evil.example/`, `Content-Length: 0` and none of the security
+  headers (no CSP, X-Frame-Options, HSTS or nosniff), also before any app
+  code. It is same-origin and carries no document, so nothing can be framed
+  or sniffed. Same remedy as the 400: a custom server entry, P3-07/W4.
 - **Static assets** are served by Cloudflare's asset layer without the
   Worker, with only `wrangler.jsonc`'s `assets.headers` (Cache-Control).
   `public/` holds no HTML document.
 - **Origin reset scope.** On a database where an operator deleted
-  `job_events` rows, re-applying `20261130100000` would set genuine API runs
-  back to 'client'; they would be listed by the forged-row report and the
-  down migration restores them. No code deletes job_events.
+  `job_events` rows (the enqueue event in particular), re-applying
+  `20261130100000` would set genuine API runs back to 'client' and cancel
+  their still-queued jobs; the forged-row report lists the runs, and the
+  down migration restores both. No code deletes job_events.
+- **Forged-row baseline (F1), conservative edges.** (a) On a database that
+  applied the round-2/3B guards before `20261130102000` (none exists:
+  `qcompass-staging` is empty and its secrets are pending), rows made in
+  between are in the baseline and block if they later become report rows;
+  an operator can delete a reviewed `(object, ref)` from the baseline table
+  (bookkeeping, not product data) to stop it blocking. (b) A run deleted and
+  re-created under a baseline run id is treated as pre-guard. (c) A down
+  and re-apply of `20261130102000` treats every row existing then as
+  pre-guard. Each fails closed; none can hide a pre-guard row.
+- **Redaction NITs the verifier kept (7b):** a token right after a letter or
+  digit (by design, so identifiers don't match), URL-encoded (`appr%5F…`),
+  uppercase (`APPR_…`) or split by a newline is not redacted. Tool outputs
+  are JSON-mode dumps, so `json.dumps(default=str)` sees no other objects
+  today.
 - **STAGING verifier items not in this lane's scope:** an existing
   unconfirmed admin user is granted the role unchanged (LOW 3); the role
   insert's "can't assume service_role" branch has no test (it needs a
