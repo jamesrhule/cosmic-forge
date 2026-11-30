@@ -17,7 +17,19 @@ name: deploy
 # (docs/qcompass/deployment.md lists what each environment needs).
 #
 # Secrets are passed at step level only, to the steps that use them; no job
-# or workflow `env` reads `secrets` (Gate 1 c6).
+# or workflow `env` reads `secrets` (Gate 1 c6). The one exception in form is
+# `staging-db`, which calls `staging-db.yml`: a job that calls a reusable
+# workflow has no steps, so it passes the three secrets it needs by name
+# (`secrets:`, never `inherit`), and the called workflow gives each one to the
+# single step that uses it.
+#
+# Staging database (LEDGER Decision 20): on a staging target, `staging-db`
+# applies the migrations and seeds the admin before `gcp` deploys the API, so
+# the API never starts on an unmigrated schema; if it fails, nothing deploys.
+# It never runs for production (staging-db.yml always uses the `staging`
+# environment). Until James sets the `staging` environment's deployment
+# branches, a dispatch from any branch can run its own code with the staging
+# secrets (BLOCKED-ON-JAMES:staging-environment-protection).
 #
 # Production comes only from main or a qcompass-v* tag (Gate 1 c6). Every job
 # repeats the same `if` guard, because a job-level `if` cannot read `env`:
@@ -60,12 +72,31 @@ env:
   TARGET_ENV: ${{ inputs.environment || (startsWith(github.ref, 'refs/tags/') && 'production') || 'staging' }}
 
 jobs:
+  staging-db:
+    name: staging database (migrations + admin seed)
+    # Staging targets only; GitHub forbids `environment` on a calling job.
+    if: ${{ (inputs.environment || (startsWith(github.ref, 'refs/tags/') && 'production') || 'staging') == 'staging' }}
+    permissions:
+      contents: read
+    uses: ./.github/workflows/staging-db.yml
+    secrets:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+
   gcp:
     name: cloud run (${{ inputs.environment || (startsWith(github.ref, 'refs/tags/') && 'production') || 'staging' }})
+    # After the staging database. Production skips staging-db, and GitHub
+    # skips the dependents of a skipped job unless their `if` has a status
+    # function, so this job and the two below check `!cancelled()` and their
+    # needs' results explicitly instead of the implicit success().
+    needs: [staging-db]
     if: >-
-      ${{ (inputs.environment || (startsWith(github.ref, 'refs/tags/') && 'production') || 'staging') == 'staging'
+      ${{ !cancelled()
+      && (needs.staging-db.result == 'success' || needs.staging-db.result == 'skipped')
+      && ((inputs.environment || (startsWith(github.ref, 'refs/tags/') && 'production') || 'staging') == 'staging'
       || ((inputs.environment || (startsWith(github.ref, 'refs/tags/') && 'production') || 'staging') == 'production'
-      && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/qcompass-v'))) }}
+      && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/qcompass-v')))) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     environment: ${{ inputs.environment || (startsWith(github.ref, 'refs/tags/') && 'production') || 'staging' }}
@@ -289,7 +320,8 @@ jobs:
     name: workbench build (${{ inputs.environment || (startsWith(github.ref, 'refs/tags/') && 'production') || 'staging' }})
     needs: [gcp, web-check]
     if: >-
-      ${{ ((inputs.environment || (startsWith(github.ref, 'refs/tags/') && 'production') || 'staging') == 'staging'
+      ${{ !cancelled() && needs.gcp.result == 'success' && needs.web-check.result == 'success'
+      && ((inputs.environment || (startsWith(github.ref, 'refs/tags/') && 'production') || 'staging') == 'staging'
       || ((inputs.environment || (startsWith(github.ref, 'refs/tags/') && 'production') || 'staging') == 'production'
       && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/qcompass-v'))))
       && needs.web-check.outputs.ready == 'true' }}
@@ -380,7 +412,8 @@ jobs:
     name: cloudflare worker (${{ inputs.environment || (startsWith(github.ref, 'refs/tags/') && 'production') || 'staging' }})
     needs: [web-build]
     if: >-
-      ${{ ((inputs.environment || (startsWith(github.ref, 'refs/tags/') && 'production') || 'staging') == 'staging'
+      ${{ !cancelled() && needs.web-build.result == 'success'
+      && ((inputs.environment || (startsWith(github.ref, 'refs/tags/') && 'production') || 'staging') == 'staging'
       || ((inputs.environment || (startsWith(github.ref, 'refs/tags/') && 'production') || 'staging') == 'production'
       && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/qcompass-v'))))
       && needs.web-build.outputs.ready == 'true' }}

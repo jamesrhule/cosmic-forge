@@ -44,6 +44,7 @@ from .api_errors import (
     install_error_handlers,
     invalid_input,
     status_for,
+    validation_problems,
 )
 from .api_models import SSE_RESPONSES, ApprovalResponse, OkResponse, StartRunResponse
 from .health import mount_health
@@ -307,6 +308,14 @@ def _mount_chat(app: FastAPI) -> None:
                     except ServiceError as e:
                         result = ToolResult(
                             id=call.id, ok=False, output=e.to_dict(),
+                        )
+                    except ValidationError as e:
+                        # The problems, never the refused input: str(e)
+                        # repeats it (input_value=...), and this result is
+                        # logged to agent_tool_calls (round 5, DB3 verifier).
+                        result = ToolResult(
+                            id=call.id, ok=False,
+                            output={"code": "INVALID_INPUT", "message": validation_problems(e)},
                         )
                     except Exception as e:  # noqa: BLE001
                         result = ToolResult(

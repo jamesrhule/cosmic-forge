@@ -113,18 +113,30 @@ def status_for(code: str) -> int:
     return HTTP_STATUS_FOR_CODE.get(code, 500)
 
 
+def validation_problems(exc: ValidationError) -> str:
+    """Each problem of a refused payload as ``loc: msg``, joined by '; '.
+
+    Never the input: pydantic's own ``str(exc)`` repeats each refused value
+    (``input_value=...``), which can hold an approval token or a key, and
+    some of these messages reach logs that every tenant member reads
+    (agent_tool_calls; round 5, DB3 verifier).
+    """
+    errors = exc.errors(include_url=False, include_context=False, include_input=False)
+    parts = []
+    for e in errors:
+        msg = str(e["msg"]).removeprefix("Value error, ")
+        loc = ".".join(str(x) for x in e["loc"])
+        parts.append(f"{loc}: {msg}" if loc else msg)
+    return "; ".join(parts)
+
+
 def invalid_input(exc: Exception, what: str) -> HTTPException:
     """422 INVALID_INPUT for a payload a model refused, naming each problem
     (W1-PARAMS: e.g. ambiguous or missing potential parameters)."""
     if isinstance(exc, ValidationError):
         errors = exc.errors(include_url=False, include_context=False, include_input=False)
-        parts = []
-        for e in errors:
-            msg = str(e["msg"]).removeprefix("Value error, ")
-            loc = ".".join(str(x) for x in e["loc"])
-            parts.append(f"{loc}: {msg}" if loc else msg)
         return HTTPException(422, detail={
-            "code": "INVALID_INPUT", "message": f"invalid {what}: " + "; ".join(parts),
+            "code": "INVALID_INPUT", "message": f"invalid {what}: " + validation_problems(exc),
             "errors": jsonable_encoder(errors),
         })
     return HTTPException(422, detail={"code": "INVALID_INPUT", "message": f"invalid {what}: {exc}"})

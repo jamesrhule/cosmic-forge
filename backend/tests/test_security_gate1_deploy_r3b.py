@@ -28,10 +28,13 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+import yaml
 
 from test_security_gate1_deploy import (
     _CLEAN,
+    _TARGET,
     REPO,
+    _ctx,
     _evaluate,
     _resolve,
     _run_after_handover,
@@ -226,14 +229,14 @@ def test_m2_allowlist_runs_from_the_checkout_after_the_download() -> None:
 # ── Production only from the exact refs ─────────────────────────────────────
 
 _GUARD_NAME = "production only from main or a qcompass-v tag"
-_READY = {
-    name: {"outputs": {"ready": "true", "api_url": "https://api.example.test", "artifact_id": "1"}}
-    for name in ("gcp", "web-check", "web-build")
-}
+# The one job without steps: it calls the staging database workflow (Decision 20).
+_STAGING_DB_CALL = "./.github/workflows/staging-db.yml"
 
 
 def _first_step_refuses(job: dict[str, Any], target_env: str, ref: str, tmp_path: Path) -> bool:
     """Run the job's first step as the runner would; True if it fails the job."""
+    if not _steps(job):
+        return False  # a reusable-workflow call (staging-db) has no step of its own
     first = _steps(job)[0]
     if "run" not in first or "if" in first:
         return False  # an action or a conditional step refuses nothing
@@ -278,21 +281,30 @@ def test_production_proceeds_only_from_exact_main_or_release_tag(
     tmp_path: Path, event: str, environment: str | None, ref: str, proceeds: bool
 ) -> None:
     wf = _wf()
-    ctx = {
-        "inputs": {} if environment is None else {"environment": environment},
-        "github": {"ref": ref, "event_name": event},
-        "needs": _READY,
-    }
+    # needs carry GitHub's `result` too; staging-db succeeds on a staging target, else skipped.
+    ctx = _ctx(event, environment, ref)
     target_env = str(_evaluate(str(wf["env"]["TARGET_ENV"]), ctx))
+    staging = str(_evaluate(_TARGET, ctx)).casefold() == "staging"
     for name, job in wf["jobs"].items():
         admitted = _truthy(_evaluate(str(job.get("if", "true")), ctx))
         runs = admitted and not _first_step_refuses(job, target_env, ref, tmp_path)
-        assert runs is proceeds, f"{name}: {event} {environment or '(default)'} on {ref}"
+        # The staging database job (a workflow call, no steps) runs iff the target is staging.
+        expected = proceeds and staging if name == "staging-db" else proceeds
+        assert runs is expected, f"{name}: {event} {environment or '(default)'} on {ref}"
 
 
 def test_every_job_starts_with_the_same_unconditional_ref_check() -> None:
     jobs = _wf()["jobs"]
-    firsts = {name: _steps(job)[0] for name, job in jobs.items()}
+    # A job that calls a reusable workflow has no steps (GitHub). The only one
+    # is the staging database call: admitted for staging targets alone, and its
+    # job always runs in the `staging` environment, so no production ref reaches it.
+    calls = {name: job for name, job in jobs.items() if "steps" not in job}
+    assert set(calls) == {"staging-db"}, set(calls)
+    assert calls["staging-db"]["uses"] == _STAGING_DB_CALL
+    assert calls["staging-db"]["if"] == "${{ (" + _TARGET + ") == 'staging' }}"
+    called = yaml.safe_load((REPO / _STAGING_DB_CALL).read_text(encoding="utf-8"))
+    assert {job["environment"] for job in called["jobs"].values()} == {"staging"}
+    firsts = {name: _steps(job)[0] for name, job in jobs.items() if name not in calls}
     for name, first in firsts.items():
         assert first.get("name") == _GUARD_NAME, f"{name}: the ref check is not the first step"
         assert "uses" not in first and "if" not in first and "env" not in first, name

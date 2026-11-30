@@ -27,7 +27,15 @@
  *     PostHog is configured.
  *   - Production sends frame-ancestors 'none' and, for older user agents
  *     (e.g. corp proxies), X-Frame-Options DENY. Dev sends neither, so an
- *     editor preview iframe of `vite dev` keeps working.
+ *     editor preview iframe of `vite dev` keeps working. "Dev" means the Vite
+ *     dev server itself (`productionHeaders(process.env.TSS_DEV_SERVER)`),
+ *     not the build mode: a `vite build --mode development` bundle
+ *     (`build:dev`) gets the production headers wherever it is served.
+ *   - Every response carries them, 404s, redirects and error pages included.
+ *     h3 copies the event's headers (`setResponseHeaders`) into 2xx responses
+ *     only, so the middleware also sets them on the response itself
+ *     (`withSecurityHeaders`), and answers an error thrown below it with a
+ *     plain 500 that carries them (Gate 1 round 5, W0-FIX3 verifier).
  *   - setResponseHeaders() receives a Headers object. The locked
  *     @tanstack/start-server-core 1.167.19 iterated it with Object.entries(),
  *     which yields nothing for a Headers instance, so none of these headers
@@ -47,15 +55,18 @@ import {
   connectOriginsFor,
   createCspNonce,
   cspSources,
+  productionHeaders,
   rjsfFormReachable,
   securityHeaders,
+  withSecurityHeaders,
 } from "@/lib/csp";
 
 // The Supabase project the Worker is configured with at runtime.
 const SUPABASE_HOST =
   connectOriginsFor(process.env.SUPABASE_URL ?? process.env.VITE_SUPABASE_URL)[0] ?? "";
 
-const PRODUCTION = process.env.NODE_ENV === "production";
+// The production headers everywhere but on the Vite dev server (see csp.ts).
+const PRODUCTION = productionHeaders(process.env.TSS_DEV_SERVER);
 // Build-time origins: the QCompass API (and its visualization socket), the
 // Supabase project the browser client was built with, and PostHog when it is
 // configured.
@@ -71,23 +82,38 @@ const RJSF_FORM = rjsfFormReachable(FEATURES);
 
 const securityHeadersMiddleware = createMiddleware().server(async ({ next, request }) => {
   const cspNonce = createCspNonce();
-  const result = await next({ context: { cspNonce } });
+  const headers = securityHeaders({
+    production: PRODUCTION,
+    nonce: cspNonce,
+    supabaseHost: SUPABASE_HOST,
+    connectOrigins: CONNECT_ORIGINS,
+    scriptOrigins: SCRIPT_ORIGINS,
+    rjsfForm: RJSF_FORM,
+    https: new URL(request.url).protocol === "https:",
+  });
 
-  setResponseHeaders(
-    new Headers(
-      securityHeaders({
-        production: PRODUCTION,
-        nonce: cspNonce,
-        supabaseHost: SUPABASE_HOST,
-        connectOrigins: CONNECT_ORIGINS,
-        scriptOrigins: SCRIPT_ORIGINS,
-        rjsfForm: RJSF_FORM,
-        https: new URL(request.url).protocol === "https:",
+  let result;
+  try {
+    result = await next({ context: { cspNonce } });
+  } catch (error) {
+    if (request.signal.aborted) throw error;
+    // Anything thrown below (a server-function id that does not exist, a bug)
+    // would leave as h3's bare 500 without these headers.
+    console.error(error);
+    return withSecurityHeaders(
+      new Response("Internal Server Error", {
+        status: 500,
+        headers: { "Content-Type": "text/plain; charset=utf-8" },
       }),
-    ),
-  );
+      headers,
+    );
+  }
 
-  return result;
+  // 2xx: through the event, as before; h3 merges these into 2xx only.
+  setResponseHeaders(new Headers(headers));
+  // Every status (404, redirects, error pages): on the response itself.
+  const response = withSecurityHeaders(result.response, headers);
+  return response === result.response ? result : response;
 });
 
 export const startInstance = createStart(() => ({
