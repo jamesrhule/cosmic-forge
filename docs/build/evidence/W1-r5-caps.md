@@ -46,9 +46,10 @@ IDs, decisions, Decision-by-build proposals and remaining work:
 | R5-7 | Tokenizing linter. | `src/lib/__tests__/potentialValidator.test.ts`: 146 backend-generated shape vectors (99 new) plus 3 new message tests | 56 failed. 39 refused snippets linted clean: the verifier's tuples, literals, `)(`, trailing backslash, phi-shadowing and two docstrings, plus argument counts, grammar, indentation, invalid numbers and a blank line after a continuation. 14 accepted snippets got an error: `def V(psi,)`, `def V(psi, /)`, raw, `#`, escaped and multi-line docstrings, `(exp\n(phi))`, `"""doc""" ; return psi`, and others. The 3 message tests failed too. | 157 pass |
 | | (backend side) | `backend/tests/test_potential_vectors.py` (4) and `scripts/gen_potential_vectors.py --check` | — (the vectors are regenerated from the backend) | pass, exit 0 |
 | R5-9 | `log` adds π to its bound for any possibly negative or complex argument, exact ones included. | `::test_r5_bounds_hold_for_the_value_sympy_builds`: `log(-1)**3`, `sin(log(-1))`, `1/log(Rational(-7, 2))**3`, `sinh(log(-1)**2)`, `cos(log(-1))`. Also `::test_r5_9_exp_of_k_log_x_keeps_its_factor_cap_with_the_i_pi_term`, which pins Decision-by-build 10. | 6 failed. The 5 constants: "value 10\*\*V above the bound 10\*\*H", e.g. `log(-1)**3` V = 1.49, H = 0, and `sinh(log(-1)**2)` V = 3.99, H = 0.43. The decision test: DID NOT RAISE (`exp(16*log(phi))` passed the factor cap because `log(phi)` was bounded as 1). | 6 pass |
+| R5-10 | `_custom_expr` and `compile_potential` turn sympy's `TypeError`/`ArithmeticError` into a refusal. | `::test_r5_10_a_sympy_type_error_is_a_refusal` (3, from the compile fuzzer) | 3 failed: `TypeError: Invalid NaN comparison` (2) and `TypeError: Invalid comparison of non-real log(cos(exp(-40)))` | 3 pass |
 | R5-8 | `previewIssue`; `PotentialPreviewChart` shows it in the empty-state box. | `src/components/__tests__/potential-preview-chart.test.tsx` (3) and `potentialEvaluator.test.ts` "V(ψ) preview with a cleared parameter" (3) | 4 failed: no `status` element for f = 0 or μ = 0 ("Unable to find an accessible element with the role status"); `previewIssue` is not exported (guard). The NaN and -Infinity series test passes (it documents the bug). | 6 pass |
 
-The base runs: the backend file has 90 tests, of which 49 failed on
+The base runs: the backend file has 93 tests, of which 52 failed on
 `c4ddffc` (above) and 41 passed (guards). The three frontend files have 174
 tests, of which 60 failed on `c4ddffc`.
 
@@ -101,6 +102,10 @@ Earlier runs found what this lane then fixed:
 - the disk rule with a `log(-1)` inside it.
 
 One pre-existing timeout, which is sympy simplification and present on the base too, is in the lane notes' Remaining.
+
+**Compile fuzzing.** `scratchpad/r5caps/fuzz_compile.py` runs the same generator, with φ in every expression, through `compile_potential`. Each expression must finish within 10 s and raise nothing but `ValueError`.
+- Before R5-10 (seeds 82–85, 4 × 20,000): 0 timeouts, and 11 `TypeError`s of the two kinds in R5-10's row.
+- After it (seeds 83 and 86, 2 × 20,000): 0 timeouts and 0 other exceptions, with 16,851 and 16,931 compiled.
 
 ## R19: Chromium before/after render
 

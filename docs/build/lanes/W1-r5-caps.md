@@ -17,6 +17,7 @@ Item IDs used here, in the evidence and in the test names:
 | R5-6 | found by this lane (fuzzing) | Sympy 1.14 never returns from a non-integer Rational power of a product holding a Float and a surd: `sqrt(0.3*2**Rational(3, 4))`, `V0*sqrt(phi*0.25*2**Rational(3, 4))`. |
 | R5-7 | R4-FEOPS verifier, NIT (`potentialValidator.ts:83`) | The linter's shape rules still differ from the backend parser outside its 47 vectors (a top-level comma, `1j`/`True`/`None`/`...`, `)(`, a trailing backslash, the legacy def's docstring and parameter forms…). |
 | R5-8 | R4-FEOPS verifier, NIT (`potentialEvaluator.ts:57`) | A cleared f or μ makes the V(ψ) preview series all NaN or all -Infinity; the chart draws empty axes. |
+| R5-10 | found by this lane (compile fuzzing), pre-existing | Sympy's own `TypeError`s on a bounded expression escape `_custom_expr`/`compile_potential` as `TypeError`, not a refusal: "Invalid NaN comparison" from `sp.diff` of `cosh(phi/(phi - phi))`, "Invalid comparison of non-real log(cos(exp(-40)))" from an assumption query in `_build`. `check_potential`'s child reports any exception as a refusal, so submit answered 422; other callers would have raised. |
 | R5-9 | R4-API's Remaining (pre-existing), found again by this lane's fuzzing | `log` of an exact negative or complex value is bounded without its iπ: `log(-1)**3` (about 31) is bounded as 1, and `sinh(log(-1)**2)` (about 9734) as 2.7. |
 
 I reproduced R5-1, R5-3 and R5-4 on the base before fixing them (evidence:
@@ -34,7 +35,7 @@ payloads of the shapes it describes.
   - `sin`/`cos` of a real argument:
     - The new range floor `_trig_range_floor` takes the range of |x| from `fc` and `hi`. If the range lies between two zeros, |f| is at least its smaller end value, because |sin| and |cos| are concave there. This holds for the value, so also where sympy peels a multiple of pi/2 off the argument.
     - Otherwise, an argument that may hold pi gets no floor.
-    - An argument without pi keeps the per-kind floors: a Float is 2\*\*-(2p+16) from a zero (Decision-by-build 1 of R4-API); an exact value is about 10\*\*-(digits+1) from a non-zero zero; and `(2/pi)·|x|` covers the zero at 0, so `sin(exp(-700))` is 1e-304.
+    - An argument without pi keeps the per-kind floors: a Float is 2\*\*-(2p+16) from a zero (Decision-by-build 1 of R4-API); an exact value with no pi is about 10\*\*-(digits+1) from a non-zero zero; and `(2/pi)·|x|` covers the zero at 0, so `sin(exp(-700))` is 1e-304.
   - `log`: |log x| ≥ \|log\|x\|\|, read off the range wherever \|x\| stays away from 1, and ≥ \|x - 1\|/max(x, 1), from the argument's distance to 1 (`d1`). Otherwise the 2\*\*-(p+1) Float floor and the Rational floor apply only to an argument with no `irr` part. `log(1.0 + exp(-700))` now has the floor 1e-304.
 - **R5-2: sound floors for the honest shapes the verifier named.**
   - *Completed square* (`_quadratic_floor`): a sum with one term of each degree in one symbol, with numeric coefficients (literals, `Rational`, `pi`, `sqrt`, products and powers of these) and b² < 4ac. Its floor is min over real s of \|a s² + b s + c\|. Such a sum is never a constant, so the floor also holds for every real φ. It is applied only where sympy keeps the sum whole: a divisor, the base of a power other than `x**0`/`x**1`, or a function's argument (`_isolated`). Elsewhere sympy flattens the sum into its parent.
@@ -44,7 +45,7 @@ payloads of the shapes it describes.
   - *Distance from 1* (`d1`) keeps sound floors on shapes the base accepted with a digits floor that is not sound for an exact irrational. It covers `exp` (\|e\*\*x - 1\| ≥ 1 - e\*\*-\|x\|), `cosh` (≥ x²/2), `cos` (from the range), `sqrt` (\|x - 1\|/(√x + 1)) and an integer power of a non-negative real. `1 ± T` uses it where T is a function value or a power, so T has no parts to flatten. With it, `V0/(1 - exp(-phi))`, `V0/(cosh(phi) - 1)`, `V0*log(1 - exp(-phi))` and `1/(sqrt(1 + phi**2) - 1)` stay accepted.
   - A sign flag `nonpos`: `exp` of a non-positive real argument is at most 1, so `V0*log(2 - exp(-phi**2))` is accepted.
 - **R5-3: `tanh` of a complex argument.**
-  - Inside \|z\| < π/2, |tanh z| ≤ tan\|z\|. This holds for any complex z, because tan's Taylor coefficients are the absolute values of tanh's. It is not used when pi may occur in z, because a log of a negative value inside z is bounded without its iπ (below).
+  - Inside \|z\| < π/2, |tanh z| ≤ tan\|z\|. This holds for any complex z, because tan's Taylor coefficients are the absolute values of tanh's. It is not used when pi may occur in z. When this was written, a log of a negative value inside z was bounded without its iπ (R5-9); that is now fixed, and keeping the rule off for pi is conservative.
   - Beyond that disk, an argument that may hold pi is refused with "tanh() of a complex argument … that may sit at a pole". Sympy peels i·π/2 off it (`tanh(i(π/2 + x))` is `i·cot(x)`, `tanh(x + iπ/2)` is `coth(x)`) and evaluates the remainder.
   - An argument without pi keeps the pole term. Its Float part is now 2\*\*-(2p+16), as for `sin`/`cos`.
 - **R5-5: a float literal's decimal exponent is read first** (`decimal.Decimal`, linear time). Literals below 1e-1000 are refused before sympy parses them.
@@ -63,8 +64,9 @@ payloads of the shapes it describes.
     - argument counts (one for the functions, one or two integer literals for `Rational`).
   - Messages the existing tests pin are kept.
   - The exported API (`lintPotentialSnippet`, `PotentialLintIssue`) is unchanged.
-- **R5-9: `log` counts its iπ for an exact argument too.** Before, `mag += π` applied only to a Float argument that may be negative or complex; it now applies to any such argument. `exp(k*log(x))`'s factor cap is unchanged. Sympy rewrites that form as `x**k`, so for a possibly negative x, k up to 15 stays accepted (|log(±1)| ≤ 1 + π). A larger k is refused with a message that says to write `x**k`, which is accepted up to 64. `exp(64*log(phi**2))` is accepted: φ² ≥ 0 has no iπ.
+- **R5-10: sympy's `TypeError`/`ArithmeticError` is a refusal.** `_custom_expr` wraps `_build`, and `compile_potential` wraps the custom potential's derivatives; each raises `ValueError("custom potential: sympy could not evaluate/differentiate it (…)")`. Built-in kinds re-raise unchanged.
 - **R5-8: no fake clamp.** `previewIssue(kind, params)` names the field to fill in ("Enter a positive f/μ to preview V(ψ).") or reports that no sample is finite. `PotentialPreviewChart` then shows it in its existing empty-state box (`role="status"`) instead of the chart. With the defaults nothing changes.
+- **R5-9: `log` counts its iπ for an exact argument too.** Before, `mag += π` applied only to a Float argument that may be negative or complex; it now applies to any such argument. `exp(k*log(x))`'s factor cap is unchanged. Sympy rewrites that form as `x**k`, so for a possibly negative x, k up to 15 stays accepted (|log(±1)| ≤ 1 + π). A larger k is refused with a message that says to write `x**k`, which is accepted up to 64. `exp(64*log(phi**2))` is accepted: φ² ≥ 0 has no iπ.
 
 ## Decision-by-build (proposed)
 
@@ -74,8 +76,8 @@ that pins it.
 1. **Value kinds and pi-awareness in the caps.**
    - **The choice.** A floor may use a Float's precision or a Rational's digits only where the value is one Float or one Rational. Where a value may hold an exact irrational, only value bounds count: range, sign, dominance, distance from 1, quadratic. Where pi may occur in a trig argument beyond its first zero, there is no floor.
    - **Why.** It is the only way the floors hold for what sympy builds (R5-1, R5-4).
-   - **Cost.** One shape the base accepted is refused: `V0/sin(pi*phi)`. Its argument holds pi beyond the first zero of sin. Also refused: `V0/(exp(phi) - exp(-phi))`, two exact irrationals that can cancel; `2*V0/sinh(phi)` is the accepted spelling.
-   - **Pinned by.** `backend/tests/test_r5_caps_potential_bounds.py::test_r5_bounds_hold_for_the_value_sympy_builds` (29 constants, 9 of them break the base's bounds) and the R5-1/R5-3/R5-4 payload tests.
+   - **Cost.** Two shapes the base accepted are refused. `V0/sin(pi*phi)`: its argument holds pi beyond the first zero of sin. `V0/(exp(phi) - exp(-phi))`: two exact irrationals that can cancel; `2*V0/sinh(phi)` is the accepted spelling.
+   - **Pinned by.** `backend/tests/test_r5_caps_potential_bounds.py::test_r5_bounds_hold_for_the_value_sympy_builds` (34 constants; 14 break the base's bounds, 5 of them R5-9's) and the R5-1/R5-3/R5-4 payload tests.
 2. **Dominance margin 0.05 → 1e-6 decades.**
    - **Why.** The floor log10(1 - 10\*\*-margin) is valid for any positive margin, because the terms' bounds already carry their Float slack.
    - **Effect.** `1.0 + c*cos(...)` is accepted for a Float c up to about 0.97; `_FLOAT_SLACK` (0.01 decades per Float operation) is unchanged. An exact c (`Rational(99, 100)`) is accepted.
@@ -83,7 +85,7 @@ that pins it.
 3. **Float literals below 1e-1000 are refused** ("numeric literals must be 0 or satisfy 1e-1000 <= |x| <= 1e+30"). 1000 is `MAX_CUSTOM_CONSTANT_DIGITS`. No physical constant in reduced-Planck units is that small, and the parse costs nothing below it. Pinned by `::test_r5_5_a_tiny_float_literal_is_refused_before_sympy_parses_it`.
 4. **A trig argument with no pi keeps the digits heuristic** (`-(digits + 1)`, as for a Rational), together with the value bound `(2/π)·|x|` at the zero at 0.
    - **Why.** Sympy never reduces such an argument, so it stays symbolic and is never evaluated eagerly.
-   - **The rigorous alternative.** A transcendence measure would be far weaker and would refuse e.g. `1/sin(sqrt(2)*phi*3)`.
+   - **The rigorous alternative.** A transcendence measure would be far weaker. `1/sin(sqrt(2)*(phi + 3))` shows what is at stake: the argument's range spans π, so it has the digits floor 10\*\*-7 and is accepted.
    - **Pinned by.** `::test_r5_bounds_hold_for_the_value_sympy_builds` (`sin(exp(-700))`, `1 - cos(Rational(1, 10**100))`).
 5. **`tanh` of a complex argument:**
    - the disk bound tan\|z\| inside \|z\| < π/2;

@@ -1202,7 +1202,13 @@ def _custom_expr(source: str, symbols: dict[str, sp.Symbol] | None = None) -> sp
     tree = ast.Expression(body=expr)
     _check_shape(tree)
     _Checker(names, text).visit(expr)
-    return _build(expr, text, names)
+    try:
+        return _build(expr, text, names)
+    except (TypeError, ArithmeticError) as exc:
+        # Sympy's own failures on a bounded expression ("Invalid comparison of
+        # non-real …" from an assumption query) are refusals, not 500s (W1
+        # R5-CAPS, R5-10).
+        raise _reject(f"sympy could not evaluate it ({type(exc).__name__}: {exc})") from exc
 
 
 def compile_potential(pot: Potential) -> ScalarModel:
@@ -1256,8 +1262,16 @@ def compile_potential(pot: Potential) -> ScalarModel:
     else:
         raise ValueError(f"Unknown potential kind: {pot.kind}")
 
-    Vp = sp.diff(expr, phi)
-    Vpp = sp.diff(Vp, phi)
+    try:
+        Vp = sp.diff(expr, phi)
+        Vpp = sp.diff(Vp, phi)
+    except (TypeError, ArithmeticError) as exc:
+        if pot.kind != "custom":
+            raise
+        # ``cosh(phi/(phi - phi))``: sympy's derivative of zoo raises "Invalid
+        # NaN comparison" (W1 R5-CAPS, R5-10).
+        msg = f"custom potential: sympy could not differentiate it ({type(exc).__name__}: {exc})"
+        raise ValueError(msg) from exc
     if pot.kind == "custom" and any(e.has(sp.zoo, sp.oo, -sp.oo, sp.nan) for e in (expr, Vp, Vpp)):
         # ``log(0)``, ``1/0``…: lambdify cannot print them (a KeyError, which
         # used to be a 500), and V would not be a finite number anyway.

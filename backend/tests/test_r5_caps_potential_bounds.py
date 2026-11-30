@@ -23,6 +23,8 @@ Item IDs match ``docs/build/lanes/W1-r5-caps.md`` and
   power of a product holding a Float and a surd.
 * R5-9 (R4-API's Remaining, found again by this lane's fuzzing): ``log`` of an
   exact negative or complex value was bounded without its i*pi.
+* R5-10 (found by this lane's compile fuzzing): sympy's own TypeErrors on a
+  bounded expression escaped as TypeError instead of a refusal.
 """
 
 from __future__ import annotations
@@ -332,6 +334,24 @@ def test_r5_9_exp_of_k_log_x_keeps_its_factor_cap_with_the_i_pi_term() -> None:
         assert _custom_expr(source, phi) is not None
     with pytest.raises(ValueError, match=r"write x\*\*k instead"):
         _custom_expr("exp(16*log(phi))", phi)
+
+
+# ── R5-10: sympy's own TypeErrors are refusals ───────────────────────
+
+# Found by this lane's compile fuzzing: on c4ddffc these raise TypeError (from
+# sympy's arithmetic in _build, or from sp.diff of zoo), which a caller
+# outside check_potential's child would turn into a 500.
+_SYMPY_TYPE_ERRORS = [
+    "sqrt(cosh((phi) / ((phi - phi))))",
+    "(sinh((phi) / ((phi - phi)))) / ((phi)**2)",
+    "(((1 - sqrt((2.0*phi/phi))) / (sinh((phi) - (phi)))) - (sqrt(log(cos(exp(-40)))))) * (1.0000000000000002)",
+]
+
+
+@pytest.mark.parametrize("source", _SYMPY_TYPE_ERRORS)
+def test_r5_10_a_sympy_type_error_is_a_refusal(source: str) -> None:
+    with pytest.raises(ValueError, match="custom potential"):
+        compile_potential(Potential(kind="custom", params={}, customPython=source))
 
 
 # ── R5-5: a float literal's exponent is read before sympy parses it ──
