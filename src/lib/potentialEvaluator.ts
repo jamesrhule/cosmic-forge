@@ -38,6 +38,29 @@ export function samplePotential(
   return samples;
 }
 
+/**
+ * Why the preview cannot draw V(ψ) for these parameters, or null when it
+ * can (R5-CAPS, round-4 FEOPS verifier). A cleared f or μ field reads as 0
+ * (`SciInput` parses "" as 0), which makes every sample NaN or -Infinity;
+ * the chart then says so instead of drawing empty axes. Nothing is clamped:
+ * the backend refuses f ≤ 0 and μ ≤ 0 as well.
+ */
+export function previewIssue(kind: PotentialKind, given: Record<string, number>): string | null {
+  if (kind === "custom") return null;
+  const p = { ...defaultsForPotential(kind), ...given };
+  const positive = (v: number | undefined) => typeof v === "number" && Number.isFinite(v) && v > 0;
+  if (kind === "natural") {
+    const m2Names = "f_a" in given && "Lambda" in given;
+    if (!positive(m2Names ? given.f_a : p.f)) return "Enter a positive f to preview V(ψ).";
+  }
+  if (kind === "hilltop" && !positive(p.mu)) return "Enter a positive μ to preview V(ψ).";
+  const samples = samplePotential(kind, given) ?? [];
+  if (!samples.some((s) => Number.isFinite(s.V))) {
+    return "V(ψ) has no finite value for these parameters; check them to preview it.";
+  }
+  return null;
+}
+
 function evalAt(kind: PotentialKind, given: Record<string, number>, psi: number): number {
   // A parameter the form does not hold falls back to the Configurator's
   // default (configDefaults.json, the one source).

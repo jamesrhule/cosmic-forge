@@ -12,11 +12,20 @@
  *
  * The shape rules follow the backend parser: a snippet the backend refuses
  * for its shape gets an error here, and one it accepts gets none. The
- * vitest checks this on backend-generated vectors
+ * snippet is tokenized as Python tokenizes it (strings with their prefixes
+ * and escapes, comments, bracket and backslash line joining, indentation)
+ * and read with a small expression grammar, so a top-level comma (a tuple),
+ * a non-numeric literal (`1j`, `True`, `None`, `...`), a call of a call
+ * (`)(`), a starred or keyword argument, a wrong argument count, a trailing
+ * backslash, two values in a row or an incomplete expression are flagged,
+ * and a docstring holding `#` or `return`, a raw docstring, `def V(psi,)`,
+ * `def V(psi, /)` and a call split across lines are not (R5-CAPS, round-4
+ * FEOPS verifier). The vitest checks this on backend-generated vectors
  * (`src/lib/__tests__/fixtures/potential-snippets.backend.json`, written by
  * `scripts/gen_potential_vectors.py` and kept current by
  * `backend/tests/test_potential_vectors.py`). The backend's size and
- * magnitude bounds stay backend-only.
+ * magnitude bounds (exponents, digits, float64's range, literal sizes) stay
+ * backend-only.
  */
 export interface PotentialLintIssue {
   line: number; // 1-indexed
@@ -40,179 +49,692 @@ const ALLOWED_CALLS = new Set([
 
 const CANONICAL = "Write one sympy expression in phi, e.g. `0.5 * m**2 * phi**2`.";
 
+const DEF_SHAPE =
+  "Only a `def V(<name>)` whose body is one `return <expr>` (a docstring may precede " +
+  `it) is accepted; any other function is refused. ${CANONICAL}`;
+
+/** Python's keywords (`keyword.kwlist`). */
+const KEYWORDS = new Set([
+  "False",
+  "None",
+  "True",
+  "and",
+  "as",
+  "assert",
+  "async",
+  "await",
+  "break",
+  "class",
+  "continue",
+  "def",
+  "del",
+  "elif",
+  "else",
+  "except",
+  "finally",
+  "for",
+  "from",
+  "global",
+  "if",
+  "import",
+  "in",
+  "is",
+  "lambda",
+  "nonlocal",
+  "not",
+  "or",
+  "pass",
+  "raise",
+  "return",
+  "try",
+  "while",
+  "with",
+  "yield",
+]);
+
+/** Keywords that start a statement (a snippet is one expression). */
+const STATEMENT_KEYWORDS = new Set([
+  "import",
+  "from",
+  "return",
+  "for",
+  "while",
+  "with",
+  "class",
+  "global",
+  "nonlocal",
+  "del",
+  "pass",
+  "raise",
+  "try",
+  "assert",
+  "break",
+  "continue",
+  "def",
+  "async",
+  "elif",
+  "except",
+  "finally",
+]);
+
+/** Operators outside `+ - * / **`, with the backend's reason. */
+const COMPARISONS = new Set(["==", "!=", "<", ">", "<=", ">="]);
+const ASSIGNMENTS = new Set([
+  "=",
+  ":=",
+  "+=",
+  "-=",
+  "*=",
+  "/=",
+  "//=",
+  "%=",
+  "**=",
+  "@=",
+  "&=",
+  "|=",
+  "^=",
+  "<<=",
+  ">>=",
+]);
+const OTHER_OPERATORS = new Set(["%", "//", "<<", ">>", "&", "|", "~", "@"]);
+const BINARY = new Set(["+", "-", "*", "/", "**"]);
+
+/** Operator tokens, longest first. */
+const OPERATORS = [
+  "**=",
+  "//=",
+  ">>=",
+  "<<=",
+  "...",
+  "!=",
+  "==",
+  "<=",
+  ">=",
+  "**",
+  "//",
+  "<<",
+  ">>",
+  "->",
+  ":=",
+  "+=",
+  "-=",
+  "*=",
+  "/=",
+  "%=",
+  "&=",
+  "|=",
+  "^=",
+  "@=",
+  "+",
+  "-",
+  "*",
+  "/",
+  "%",
+  "@",
+  "&",
+  "|",
+  "^",
+  "~",
+  "<",
+  ">",
+  "(",
+  ")",
+  "[",
+  "]",
+  "{",
+  "}",
+  ",",
+  ":",
+  ".",
+  ";",
+  "=",
+];
+
+type TokKind = "name" | "number" | "string" | "op";
+
+interface Tok {
+  kind: TokKind;
+  text: string;
+  line: number;
+  column: number;
+  /** A string's prefix letters, lower-cased (`r`, `b`, `f`...). */
+  prefix?: string;
+}
+
+/** One logical line: its tokens and the indentation of its first one. */
+interface LogicalLine {
+  toks: Tok[];
+  indent: number;
+  /** The line starts at the snippet's first non-blank character (strip()). */
+  atStart: boolean;
+}
+
+interface Tokens {
+  lines: LogicalLine[];
+  issues: PotentialLintIssue[];
+}
+
+const NAME_START = /[\p{L}\p{Nl}_]/u;
+const NAME_PART = /[\p{L}\p{Nl}\p{Mn}\p{Mc}\p{Nd}\p{Pc}_]/u;
+// Python's numeric literals (decimal, hex, octal, binary, imaginary), with
+// single underscores between digits.
+const NUMBER =
+  /^(?:0[xX](?:_?[0-9a-fA-F])+|0[oO](?:_?[0-7])+|0[bB](?:_?[01])+|(?:(?:\d(?:_?\d)*)?\.\d(?:_?\d)*|\d(?:_?\d)*\.?)(?:[eE][+-]?\d(?:_?\d)*)?[jJ]?)/;
+const STRING_PREFIX = /^(?:[rRuUbBfF]|[rR][bBfF]|[bBfF][rR])?(?='|")/;
+
+function error(line: number, column: number, message: string): PotentialLintIssue {
+  return { line, column, severity: "error", message };
+}
+
+/** Python's tokenizer, enough for the backend's shape rules. */
+function tokenize(source: string): Tokens {
+  const issues: PotentialLintIssue[] = [];
+  const lines: LogicalLine[] = [];
+  const firstChar = source.search(/\S/);
+  let current: LogicalLine | null = null;
+  let depth = 0;
+  let i = 0;
+  let line = 1;
+  let lineStart = 0;
+  let continued = false; // after a backslash-newline
+  const at = (k: number) => ({ line, column: k - lineStart + 1 });
+
+  const push = (tok: Tok, start: number, from = lineStart) => {
+    if (!current) {
+      const prefix = source.slice(from, start);
+      let indent = 0;
+      for (const ch of prefix) indent = ch === "\t" ? indent - (indent % 8) + 8 : indent + 1;
+      current = { toks: [], indent, atStart: start === firstChar };
+    }
+    current.toks.push(tok);
+  };
+  const endLine = () => {
+    if (current) lines.push(current);
+    current = null;
+  };
+
+  while (i < source.length) {
+    const ch = source[i];
+    if (ch === "\n" || (ch === "\r" && source[i + 1] === "\n")) {
+      const width = ch === "\r" ? 2 : 1;
+      if (depth === 0 && !continued) endLine();
+      continued = false;
+      i += width;
+      line += 1;
+      lineStart = i;
+      continue;
+    }
+    if (ch === "\\") {
+      const next = source[i + 1];
+      if (next === "\n" || (next === "\r" && source[i + 2] === "\n")) {
+        continued = true;
+        i += next === "\r" ? 3 : 2;
+        line += 1;
+        lineStart = i;
+        if (source.slice(i).trim() === "") {
+          issues.push(error(line - 1, i - 1, "A backslash ends the snippet; nothing follows it."));
+        }
+        continue;
+      }
+      const { line: l, column } = at(i);
+      issues.push(
+        error(
+          l,
+          column,
+          next === undefined
+            ? "A backslash ends the snippet; nothing follows it."
+            : "A backslash continues a line only at its end.",
+        ),
+      );
+      i += 1;
+      continue;
+    }
+    if (ch === " " || ch === "\t" || ch === "\f" || ch === "\r") {
+      i += 1;
+      continue;
+    }
+    if (ch === "#") {
+      while (i < source.length && source[i] !== "\n") i += 1;
+      continue;
+    }
+    const rest = source.slice(i);
+    const prefixMatch = STRING_PREFIX.exec(rest);
+    if (prefixMatch) {
+      const start = i;
+      const startOfLine = lineStart;
+      const { line: l, column } = at(i);
+      const prefix = prefixMatch[0].toLowerCase();
+      i += prefixMatch[0].length;
+      const quote = source.startsWith(source[i].repeat(3), i) ? source[i].repeat(3) : source[i];
+      i += quote.length;
+      let closed = false;
+      while (i < source.length) {
+        if (source[i] === "\\") {
+          if (source[i + 1] === "\n") {
+            line += 1;
+            lineStart = i + 2;
+          }
+          i += 2;
+          continue;
+        }
+        if (source.startsWith(quote, i)) {
+          i += quote.length;
+          closed = true;
+          break;
+        }
+        if (source[i] === "\n") {
+          if (quote.length === 1) break;
+          line += 1;
+          lineStart = i + 1;
+        }
+        i += 1;
+      }
+      if (!closed) issues.push(error(l, column, "Unterminated string literal."));
+      push(
+        { kind: "string", text: source.slice(start, i), line: l, column, prefix },
+        start,
+        startOfLine,
+      );
+      continue;
+    }
+    const number = /\d/.test(ch) || (ch === "." && /\d/.test(source[i + 1] ?? ""));
+    if (number) {
+      const m = NUMBER.exec(rest);
+      const text = m ? m[0] : ch;
+      const { line: l, column } = at(i);
+      const after = source[i + text.length] ?? "";
+      const digits = text.replace(/_/g, "");
+      // Python refuses a name right after a number (`1abc`), a double or
+      // trailing underscore (`1__0`) and a decimal integer with a leading
+      // zero (`0777`; `00` and `01.5` are fine).
+      if (
+        NAME_PART.test(after) ||
+        (/^0\d/.test(digits) && !/[.eEjJ]/.test(digits) && /[1-9]/.test(digits))
+      ) {
+        issues.push(error(l, column, `\`${text}${after}\` is not a valid number.`));
+      }
+      push({ kind: "number", text, line: l, column }, i);
+      i += text.length;
+      continue;
+    }
+    if (NAME_START.test(ch)) {
+      let j = i + 1;
+      while (j < source.length && NAME_PART.test(source[j])) j += 1;
+      const { line: l, column } = at(i);
+      push({ kind: "name", text: source.slice(i, j), line: l, column }, i);
+      i = j;
+      continue;
+    }
+    const op = OPERATORS.find((o) => source.startsWith(o, i));
+    const { line: l, column } = at(i);
+    if (!op) {
+      issues.push(error(l, column, `\`${ch}\` is not allowed in a potential. ${CANONICAL}`));
+      i += 1;
+      continue;
+    }
+    if ("([{".includes(op)) depth += 1;
+    if (")]}".includes(op)) {
+      depth -= 1;
+      if (depth < 0) {
+        issues.push(error(l, column, `Unbalanced parentheses. ${CANONICAL}`));
+        depth = 0;
+      }
+    }
+    push({ kind: "op", text: op, line: l, column }, i);
+    i += op.length;
+  }
+  if (depth > 0) {
+    issues.push(error(line, 1, `Unbalanced parentheses. ${CANONICAL}`));
+  }
+  endLine();
+  return { lines, issues };
+}
+
+/** Split a logical line's tokens at top-level `;`. */
+function statements(toks: Tok[]): Tok[][] {
+  const out: Tok[][] = [[]];
+  let depth = 0;
+  for (const t of toks) {
+    if (t.kind === "op" && "([{".includes(t.text)) depth += 1;
+    if (t.kind === "op" && ")]}".includes(t.text)) depth -= 1;
+    if (depth === 0 && t.kind === "op" && t.text === ";") out.push([]);
+    else out[out.length - 1].push(t);
+  }
+  return out;
+}
+
+/** A docstring statement: string literals only, `str` (not bytes, not f-strings). */
+function isDocstring(toks: Tok[]): boolean {
+  let inner = toks;
+  while (
+    inner.length >= 2 &&
+    inner[0].text === "(" &&
+    inner[inner.length - 1].text === ")" &&
+    inner[0].kind === "op"
+  ) {
+    inner = inner.slice(1, -1);
+  }
+  return (
+    inner.length > 0 && inner.every((t) => t.kind === "string" && !/[bf]/.test(t.prefix ?? ""))
+  );
+}
+
+interface DefShape {
+  symbol: string;
+  expr: Tok[];
+}
+
 /**
- * `def V(<name>): return <expr>`, the legacy shape the API still accepts:
- * one positional parameter and a body of one `return`, which a docstring
- * may precede (backend `_function_return`).
+ * The backend's `_function_return`: exactly one top-level `def V` with one
+ * positional parameter (`(p)`, `(p,)`, `(p, /)`, `(p, /,)`), whose body is
+ * one `return <expr>`, optionally after a docstring. Null for anything else.
  */
-const LEGACY_DEF =
-  /^\s*def\s+V\s*\(\s*([A-Za-z_]\w*)\s*\)\s*:\s*(?:\n\s*)?(?:(?:"""[\s\S]*?"""|'''[\s\S]*?'''|"[^"\n]*"|'[^'\n]*')\s*\n\s*)?return\s+(\S[\s\S]*)$/;
+function legacyDef(lines: LogicalLine[]): DefShape | null {
+  const head = lines[0].toks;
+  const close = head.findIndex((t) => t.kind === "op" && t.text === ")");
+  if (
+    head.length < 6 ||
+    head[1].kind !== "name" ||
+    head[1].text !== "V" ||
+    head[2].text !== "(" ||
+    close < 4 ||
+    head[close + 1]?.text !== ":"
+  ) {
+    return null;
+  }
+  const params = head.slice(3, close).map((t) => t.text);
+  const param = head[3];
+  const shapes = [
+    [param.text],
+    [param.text, ","],
+    [param.text, ",", "/"],
+    [param.text, ",", "/", ","],
+  ];
+  if (
+    param.kind !== "name" ||
+    KEYWORDS.has(param.text) ||
+    !shapes.some((s) => s.length === params.length && s.every((p, k) => p === params[k]))
+  ) {
+    return null;
+  }
+  if (!lines[0].atStart && lines[0].indent > 0) return null; // unexpected indent
+  // A line's statements; a `;` may end a line but not leave an empty one.
+  const split = (toks: Tok[]): Tok[][] | null => {
+    const out = statements(toks);
+    if (out.length > 1 && out[out.length - 1].length === 0) out.pop();
+    return out.some((st) => st.length === 0) ? null : out;
+  };
+  // The body: the rest of the header line, or an indented block.
+  const inline = head.slice(close + 2);
+  let body: Tok[][] = [];
+  if (inline.length > 0) {
+    if (lines.length > 1) return null; // a second statement (or a stray indent)
+    const parts = split(inline);
+    if (!parts) return null;
+    body = parts;
+  } else {
+    const block = lines.slice(1);
+    if (block.length === 0) return null;
+    const indent = block[0].indent;
+    if (indent === 0 || block.some((l) => l.indent !== indent)) return null;
+    for (const l of block) {
+      const parts = split(l.toks);
+      if (!parts) return null;
+      body.push(...parts);
+    }
+  }
+  if (body.length === 2 && isDocstring(body[0])) body = body.slice(1);
+  if (body.length !== 1) return null;
+  const [ret, ...expr] = body[0];
+  if (ret.kind !== "name" || ret.text !== "return" || expr.length === 0) return null;
+  return { symbol: param.text, expr };
+}
 
-/** The line of a legacy def that holds its `return`. */
-const RETURN_LINE = /^\s*return\b|^\s*def\b.*:\s*return\b/;
+interface Frame {
+  open: Tok;
+  /** The called name, or null for a group (parentheses that are no call). */
+  call: string | null;
+  args: Tok[][];
+}
 
-/** Python statement keywords that cannot appear in a single expression. */
-const STATEMENT =
-  /^\s*(?:import|from|return|for|while|with|class|global|nonlocal|del|pass|raise|try|assert)\b/;
+/** The expression grammar the backend accepts, on one expression's tokens. */
+function lintExpression(toks: Tok[], issues: PotentialLintIssue[]): void {
+  const err = (t: Tok, message: string) => issues.push(error(t.line, t.column, message));
+  const stack: Frame[] = [];
+  // true: a value may come next (start, after an operator, `(` or `,`).
+  let expectValue = true;
+  const closeFrame = (frame: Frame, close: Tok) => {
+    const args = frame.args.filter((a, k) => a.length > 0 || k < frame.args.length - 1);
+    if (frame.call === null) {
+      if (args.length !== 1 || frame.args.length > 1) {
+        err(
+          frame.open,
+          `Tuples are not allowed (a comma outside a call's parentheses). ${CANONICAL}`,
+        );
+      }
+      return;
+    }
+    if (args.some((a) => a.length === 0)) {
+      err(close, `\`${frame.call}()\` has an empty argument.`);
+      return;
+    }
+    if (frame.call === "Rational") {
+      const integer = (a: Tok[]) =>
+        a.length > 0 &&
+        a.slice(0, -1).every((t) => t.kind === "op" && (t.text === "-" || t.text === "+")) &&
+        a[a.length - 1].kind === "number" &&
+        /^\d(?:_?\d)*$/.test(a[a.length - 1].text);
+      if (args.length < 1 || args.length > 2 || !args.every(integer)) {
+        err(frame.open, "`Rational()` takes one or two integer literals, e.g. `Rational(1, 3)`.");
+      }
+    } else if (args.length !== 1) {
+      err(frame.open, `\`${frame.call}()\` takes exactly one argument.`);
+    }
+  };
 
-/** Expression keywords the backend's allow-list refuses (Lambda, IfExp, BoolOp, Not, Compare). */
-const KEYWORD = /\b(lambda|if|else|and|or|not|in|is|yield|await)\b/g;
-
-/** Comparisons (`Compare` is refused); `<<` and `>>` are shifts, see OPERATOR. */
-const COMPARISON = /==|!=|<=|>=|(?<![<>])[<>](?![<>=])/g;
-
-/** Operators outside `+ - * / **` (`^` has its own message). */
-const OPERATOR = /\/\/|<<|>>|[%@&|~]/g;
-
-/** An attribute that is not called (a called one is a disallowed call). */
-const ATTRIBUTE = /\b[A-Za-z_]\w*\s*\.\s*[A-Za-z_]\w*\b(?!\s*\()/g;
-
-/** An allowed function's name used without a call (`'exp' must be called`). */
-const UNCALLED = /\b(sqrt|log|exp|sin|cos|tanh|cosh|sinh|Rational)\b(?!\s*\()/g;
+  for (let k = 0; k < toks.length; k++) {
+    const t = toks[k];
+    const prev = toks[k - 1];
+    const next = toks[k + 1];
+    const frame = stack[stack.length - 1];
+    if (frame) frame.args[frame.args.length - 1].push(t);
+    if (t.kind === "string") {
+      err(t, `String literals are not allowed. ${CANONICAL}`);
+      expectValue = false;
+    } else if (t.kind === "number") {
+      if (!expectValue) err(t, `Two values in a row: an operator is missing. ${CANONICAL}`);
+      if (/[jJ]$/.test(t.text)) err(t, `Complex literals (\`${t.text}\`) are not allowed.`);
+      expectValue = false;
+    } else if (t.kind === "name") {
+      if (t.text === "True" || t.text === "False" || t.text === "None") {
+        err(t, `\`${t.text}\` is not a number; write numbers as integers or decimals.`);
+        expectValue = false;
+      } else if (STATEMENT_KEYWORDS.has(t.text)) {
+        err(t, `Statements are not allowed (\`${t.text}\`). ${CANONICAL}`);
+        expectValue = true;
+      } else if (KEYWORDS.has(t.text)) {
+        err(t, `\`${t.text}\` is not allowed in a potential. ${CANONICAL}`);
+        expectValue = true;
+      } else {
+        if (prev?.kind === "op" && prev.text === ".") {
+          // reported at the dot
+        } else if (!expectValue) {
+          err(t, `Two values in a row: an operator is missing. ${CANONICAL}`);
+        }
+        const called = next?.kind === "op" && next.text === "(";
+        if (prev?.kind === "op" && prev.text === ".") {
+          // the attribute's name
+        } else if (called && !ALLOWED_CALLS.has(t.text)) {
+          err(t, `\`${t.text}()\` is not allowed; calls: ${[...ALLOWED_CALLS].join(", ")}.`);
+        } else if (!called && ALLOWED_CALLS.has(t.text)) {
+          err(t, `\`${t.text}\` must be called, e.g. \`${t.text}(phi)\`.`);
+        }
+        expectValue = false;
+      }
+    } else {
+      const op = t.text;
+      if (op === "(") {
+        let call: string | null = null;
+        if (!expectValue) {
+          if (prev?.kind === "name" && !KEYWORDS.has(prev.text)) {
+            call =
+              toks[k - 2]?.text === "." ? `${toks[k - 3]?.text ?? ""}.${prev.text}` : prev.text;
+          } else if (prev?.kind === "op" && prev.text === ")") {
+            err(t, "Calling the result of a call (`)(`) is not allowed.");
+            call = "?";
+          } else {
+            err(t, `Only the allowed functions can be called. ${CANONICAL}`);
+            call = "?";
+          }
+        }
+        stack.push({ open: t, call, args: [[]] });
+        expectValue = true;
+      } else if (op === ")") {
+        const f = stack.pop();
+        if (f) {
+          f.args[f.args.length - 1].pop(); // the `)` itself
+          if (f.call === null && f.args.length === 1 && f.args[0].length === 0) {
+            err(f.open, `Tuples are not allowed (\`()\` is an empty tuple). ${CANONICAL}`);
+          } else if (expectValue && f.args[f.args.length - 1].length > 0) {
+            err(t, `The expression is incomplete before \`)\`. ${CANONICAL}`);
+          } else if (f.call !== "?" && f.call !== null && !f.call.includes(".")) {
+            closeFrame(f, t);
+          } else if (f.call === null) {
+            closeFrame(f, t);
+          }
+          const outer = stack[stack.length - 1];
+          if (outer) outer.args[outer.args.length - 1].push(t);
+        }
+        expectValue = false;
+      } else if (op === ",") {
+        if (!frame || frame.call === null) {
+          err(t, `Tuples are not allowed (a comma outside a call's parentheses). ${CANONICAL}`);
+        } else {
+          frame.args[frame.args.length - 1].pop();
+          if (frame.args[frame.args.length - 1].length === 0 || expectValue) {
+            err(t, `\`${frame.call}()\` has an empty argument.`);
+          }
+          frame.args.push([]);
+        }
+        expectValue = true;
+      } else if (op === "^") {
+        err(t, "`^` is XOR in Python and is refused; write powers as `**`.");
+        expectValue = true;
+      } else if (op === ";") {
+        err(t, `\`;\` separates statements. ${CANONICAL}`);
+        expectValue = true;
+      } else if (ASSIGNMENTS.has(op)) {
+        err(t, `Assignments are not allowed; use a parameter name instead. ${CANONICAL}`);
+        expectValue = true;
+      } else if (COMPARISONS.has(op)) {
+        err(t, `Comparisons (\`${op}\`) are not allowed. ${CANONICAL}`);
+        expectValue = true;
+      } else if (OTHER_OPERATORS.has(op)) {
+        err(t, `\`${op}\` is not allowed; operators: + - * / **.`);
+        expectValue = true;
+      } else if ("[]{}".includes(op)) {
+        err(t, `Lists, dicts, sets and indexing are not allowed. ${CANONICAL}`);
+        expectValue = op === "[" || op === "{";
+      } else if (op === ".") {
+        const owner = prev?.text ?? "";
+        err(
+          prev ?? t,
+          `Attributes (\`${owner}.${next?.text ?? ""}\`) are not allowed. ${CANONICAL}`,
+        );
+        expectValue = true;
+      } else if (op === "...") {
+        err(t, `Ellipsis (\`...\`) is not allowed. ${CANONICAL}`);
+        expectValue = false;
+      } else if (op === ":" || op === "->") {
+        err(t, `\`${op}\` is not allowed in a potential. ${CANONICAL}`);
+        expectValue = true;
+      } else if (BINARY.has(op)) {
+        // `+` and `-` may be unary; `*` and `**` there unpack (a starred
+        // argument), and `/` is a syntax error.
+        if (expectValue && (op === "*" || op === "**")) {
+          err(t, `\`${op}\` here unpacks a sequence and is not allowed. ${CANONICAL}`);
+        } else if (expectValue && op === "/") {
+          err(t, `An operator where a value is expected. ${CANONICAL}`);
+        }
+        expectValue = true;
+      }
+    }
+  }
+  const last = toks[toks.length - 1];
+  if (last && expectValue && stack.length === 0) {
+    err(last, `The expression is incomplete: it ends with \`${last.text}\`. ${CANONICAL}`);
+  }
+}
 
 export function lintPotentialSnippet(source: string): PotentialLintIssue[] {
   const issues: PotentialLintIssue[] = [];
-  const lines = source.split("\n");
-  // Code lines: comments and blank lines dropped (the backend's tokenizer
-  // ignores them too), keeping each line's 1-indexed number.
-  const code = lines
-    .map((text, idx) => ({ text: text.replace(/#.*$/, ""), line: idx + 1 }))
-    .filter((l) => l.text.trim() !== "");
+  const { lines, issues: tokenIssues } = tokenize(source);
 
-  if (code.length === 0) {
-    return [{ line: 1, column: 1, severity: "error", message: `Empty snippet. ${CANONICAL}` }];
+  if (lines.length === 0) {
+    return [
+      ...tokenIssues,
+      { line: 1, column: 1, severity: "error", message: `Empty snippet. ${CANONICAL}` },
+    ];
   }
 
-  const body = code.map((l) => l.text).join("\n");
-  const legacy = LEGACY_DEF.exec(body);
-  let exprLines = code;
+  let exprLines: Tok[][];
   let symbol = "phi";
-
-  if (legacy) {
+  const head = lines[0].toks[0];
+  if (head.kind === "name" && head.text === "def") {
+    const shape = legacyDef(lines);
+    if (!shape) {
+      return [error(head.line, 1, DEF_SHAPE), ...tokenIssues];
+    }
     // Accepted by the API, which reads the returned expression with the
     // parameter renamed to phi (Decision 17); flag it, never block it.
-    symbol = legacy[1];
+    symbol = shape.symbol;
     issues.push({
-      line: code[0].line,
+      line: head.line,
       column: 1,
       severity: "warning",
       message:
         "Legacy `def V(...): return <expr>` shape: the API accepts it and uses the " +
         `returned expression with \`${symbol}\` read as phi. ${CANONICAL}`,
     });
-    const first = code.findIndex((l) => RETURN_LINE.test(l.text));
-    exprLines = code
-      .slice(first)
-      .map((l, i) => (i === 0 ? { ...l, text: l.text.replace(/^.*?\breturn\b/, "") } : l));
-  } else if (/^\s*def\b/m.test(body)) {
-    const at = code.find((l) => /^\s*def\b/.test(l.text)) ?? code[0];
-    issues.push({
-      line: at.line,
-      column: 1,
-      severity: "error",
-      message:
-        "Only a `def V(<name>)` whose body is one `return <expr>` (a docstring may precede " +
-        `it) is accepted; any other function is refused. ${CANONICAL}`,
-    });
-    return issues;
+    if (symbol !== "phi") {
+      const shadow = shape.expr.find((t) => t.kind === "name" && t.text === "phi");
+      if (shadow) {
+        issues.push(
+          error(
+            shadow.line,
+            shadow.column,
+            `V's body uses \`phi\` besides its parameter \`${symbol}\`, which is read as phi; ` +
+              "rename one of them.",
+          ),
+        );
+      }
+    }
+    exprLines = [shape.expr];
+  } else {
+    exprLines = lines.map((l) => l.toks);
+    if (!lines[0].atStart && lines[0].indent > 0) {
+      issues.push(error(head.line, head.column, `Unexpected indentation. ${CANONICAL}`));
+    }
   }
 
-  // Bracket depth across lines: a line break outside brackets (and without a
-  // trailing backslash) ends the expression, so a next line is a second
-  // statement, which the backend refuses.
-  let depth = 0;
-  for (const [idx, { text, line }] of exprLines.entries()) {
-    const stmt = STATEMENT.exec(text);
-    if (stmt) {
-      issues.push({
-        line,
-        column: text.search(/\S/) + 1,
-        severity: "error",
-        message: `Statements are not allowed (\`${stmt[0].trim()}\`). ${CANONICAL}`,
-      });
-    }
-    const assign = /(^|[^=!<>])=(?!=)/.exec(text);
-    if (assign) {
-      issues.push({
-        line,
-        column: assign.index + assign[1].length + 1,
-        severity: "error",
-        message: `Assignments are not allowed; use a parameter name instead. ${CANONICAL}`,
-      });
-    }
-    if (text.includes(";")) {
-      issues.push({
-        line,
-        column: text.indexOf(";") + 1,
-        severity: "error",
-        message: `\`;\` separates statements. ${CANONICAL}`,
-      });
-    }
-    const caret = text.indexOf("^");
-    if (caret >= 0) {
-      issues.push({
-        line,
-        column: caret + 1,
-        severity: "error",
-        message: "`^` is XOR in Python and is refused; write powers as `**`.",
-      });
-    }
-    for (const call of text.matchAll(/([A-Za-z_][\w.]*)\s*\(/g)) {
-      if (!ALLOWED_CALLS.has(call[1])) {
-        issues.push({
-          line,
-          column: (call.index ?? 0) + 1,
-          severity: "error",
-          message: `\`${call[1]}()\` is not allowed; calls: ${[...ALLOWED_CALLS].join(", ")}.`,
-        });
-      }
-    }
-    const rules: Array<[RegExp, (m: RegExpMatchArray) => string]> = [
-      [KEYWORD, (m) => `\`${m[0]}\` is not allowed in a potential. ${CANONICAL}`],
-      [COMPARISON, (m) => `Comparisons (\`${m[0]}\`) are not allowed. ${CANONICAL}`],
-      [OPERATOR, (m) => `\`${m[0]}\` is not allowed; operators: + - * / **.`],
-      [/[[\]{}]/g, () => `Lists, dicts, sets and indexing are not allowed. ${CANONICAL}`],
-      [/["']/g, () => `String literals are not allowed. ${CANONICAL}`],
-      [ATTRIBUTE, (m) => `Attributes (\`${m[0]}\`) are not allowed. ${CANONICAL}`],
-      [UNCALLED, (m) => `\`${m[0]}\` must be called, e.g. \`${m[0]}(phi)\`.`],
-    ];
-    for (const [rule, message] of rules) {
-      const m = [...text.matchAll(rule)][0];
-      if (m) {
-        issues.push({ line, column: (m.index ?? 0) + 1, severity: "error", message: message(m) });
-      }
-    }
-
-    for (const ch of text) {
-      if ("([{".includes(ch)) depth += 1;
-      else if (")]}".includes(ch)) depth -= 1;
-    }
-    const next = exprLines[idx + 1];
-    if (next && depth <= 0 && !text.trimEnd().endsWith("\\")) {
-      issues.push({
-        line: next.line,
-        column: next.text.search(/\S/) + 1,
-        severity: "error",
-        message:
+  issues.push(...tokenIssues);
+  for (const [idx, toks] of exprLines.entries()) {
+    if (idx > 0) {
+      issues.push(
+        error(
+          toks[0].line,
+          toks[0].column,
           "A new line outside parentheses starts a second statement; the snippet is one " +
-          `expression (wrap a multi-line one in parentheses). ${CANONICAL}`,
-      });
+            `expression (wrap a multi-line one in parentheses). ${CANONICAL}`,
+        ),
+      );
     }
-  }
-  if (depth !== 0) {
-    const last = exprLines[exprLines.length - 1];
-    issues.push({
-      line: last.line,
-      column: 1,
-      severity: "error",
-      message: `Unbalanced parentheses. ${CANONICAL}`,
-    });
+    lintExpression(toks, issues);
   }
 
-  const usesSymbol = new RegExp(`\\b${symbol}\\b`);
-  if (!exprLines.some((l) => usesSymbol.test(l.text))) {
+  if (!exprLines.some((toks) => toks.some((t) => t.kind === "name" && t.text === symbol))) {
     issues.push({
-      line: exprLines[0]?.line ?? 1,
+      line: exprLines[0][0]?.line ?? 1,
       column: 1,
       severity: "warning",
       message: `The expression does not use \`${symbol}\`; V would be constant.`,

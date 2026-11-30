@@ -236,6 +236,476 @@
       "snippet": "",
       "backend_verdict": "refuse",
       "backend_reason": "custom potential: customPython must be one expression in phi, the canonical form (e.g. 'm**2*phi**2/2' or 'Lambda**4*(1 - cos(phi/f_a))'); 'def V(<name>): return <expression>' is also accepted; a snippet is one expression or one 'def V(<name>)', not nothing"
+    },
+    {
+      "snippet": "phi, 1",
+      "backend_verdict": "refuse",
+      "backend_reason": "custom potential: Tuple not allowed"
+    },
+    {
+      "snippet": "phi**2,",
+      "backend_verdict": "refuse",
+      "backend_reason": "custom potential: Tuple not allowed"
+    },
+    {
+      "snippet": "(phi,)",
+      "backend_verdict": "refuse",
+      "backend_reason": "custom potential: Tuple not allowed"
+    },
+    {
+      "snippet": "()",
+      "backend_verdict": "refuse",
+      "backend_reason": "custom potential: Tuple not allowed"
+    },
+    {
+      "snippet": "def V(psi): return psi*phi",
+      "backend_verdict": "refuse",
+      "backend_reason": "custom potential: customPython must be one expression in phi, the canonical form (e.g. 'm**2*phi**2/2' or 'Lambda**4*(1 - cos(phi/f_a))'); 'def V(<name>): return <expression>' is also accepted; V's body uses the name 'phi' besides its parameter 'psi', which is renamed to phi; rename one of them"
+    },
+    {
+      "snippet": "1j*phi",
+      "backend_verdict": "refuse",
+      "backend_reason": "custom potential: literal 1j not allowed"
+    },
+    {
+      "snippet": "1e5j",
+      "backend_verdict": "refuse",
+      "backend_reason": "custom potential: literal 100000j not allowed"
+    },
+    {
+      "snippet": "True*phi",
+      "backend_verdict": "refuse",
+      "backend_reason": "custom potential: literal True not allowed"
+    },
+    {
+      "snippet": "False",
+      "backend_verdict": "refuse",
+      "backend_reason": "custom potential: literal False not allowed"
+    },
+    {
+      "snippet": "None",
+      "backend_verdict": "refuse",
+      "backend_reason": "custom potential: literal None not allowed"
+    },
+    {
+      "snippet": "...",
+      "backend_verdict": "refuse",
+      "backend_reason": "custom potential: literal Ellipsis not allowed"
+    },
+    {
+      "snippet": "phi**2 \\",
+      "backend_verdict": "refuse",
+      "backend_reason": "custom potential: customPython must be one expression in phi, the canonical form (e.g. 'm**2*phi**2/2' or 'Lambda**4*(1 - cos(phi/f_a))'); 'def V(<name>): return <expression>' is also accepted; it does not parse (unexpected EOF while parsing, line 1)"
+    },
+    {
+      "snippet": "phi\\\n",
+      "backend_verdict": "refuse",
+      "backend_reason": "custom potential: customPython must be one expression in phi, the canonical form (e.g. 'm**2*phi**2/2' or 'Lambda**4*(1 - cos(phi/f_a))'); 'def V(<name>): return <expression>' is also accepted; it does not parse (unexpected EOF while parsing, line 1)"
+    },
+    {
+      "snippet": "phi \\ \n+ 1",
+      "backend_verdict": "refuse",
+      "backend_reason": "custom potential: customPython must be one expression in phi, the canonical form (e.g. 'm**2*phi**2/2' or 'Lambda**4*(1 - cos(phi/f_a))'); 'def V(<name>): return <expression>' is also accepted; it does not parse (unexpected character after line continuation character, line 1)"
+    },
+    {
+      "snippet": "exp(phi)(2)",
+      "backend_verdict": "refuse",
+      "backend_reason": "custom potential: call to 'Call(func=Name(id='exp', ctx=Load()), args=[Name(id='phi', ctx=Load())])' not allowed"
+    },
+    {
+      "snippet": "Rational(1, 2)(phi)",
+      "backend_verdict": "refuse",
+      "backend_reason": "custom potential: call to 'Call(func=Name(id='Rational', ctx=Load()), args=[Constant(value=1), Constant(value=2)])' not allowed"
+    },
+    {
+      "snippet": "2(phi)",
+      "backend_verdict": "refuse",
+      "backend_reason": "custom potential: call to 'Constant(value=2)' not allowed"
+    },
+    {
+      "snippet": "phi(2)",
+      "backend_verdict": "refuse",
+      "backend_reason": "custom potential: call to 'Name(id='phi', ctx=Load())' not allowed"
+    },
+    {
+      "snippet": "def V(psi):\n    \"\"\"a\"\"\"\n    \"\"\"b\"\"\"\n    return psi",
+      "backend_verdict": "refuse",
+      "backend_reason": "custom potential: customPython must be one expression in phi, the canonical form (e.g. 'm**2*phi**2/2' or 'Lambda**4*(1 - cos(phi/f_a))'); 'def V(<name>): return <expression>' is also accepted; V's body must be exactly one 'return <expression>' (a docstring may precede it), not Expr, Return"
+    },
+    {
+      "snippet": "def V(psi):\n    b\"doc\"\n    return psi",
+      "backend_verdict": "refuse",
+      "backend_reason": "custom potential: customPython must be one expression in phi, the canonical form (e.g. 'm**2*phi**2/2' or 'Lambda**4*(1 - cos(phi/f_a))'); 'def V(<name>): return <expression>' is also accepted; V's body must be exactly one 'return <expression>' (a docstring may precede it), not Expr, Return"
+    },
+    {
+      "snippet": "exp(phi, 2)",
+      "backend_verdict": "refuse",
+      "backend_reason": "custom potential: exp() takes exactly one argument"
+    },
+    {
+      "snippet": "exp(*phi)",
+      "backend_verdict": "refuse",
+      "backend_reason": "custom potential: exp() takes exactly one argument"
+    },
+    {
+      "snippet": "exp(**phi)",
+      "backend_verdict": "refuse",
+      "backend_reason": "custom potential: exp() takes no keyword arguments"
+    },
+    {
+      "snippet": "exp()",
+      "backend_verdict": "refuse",
+      "backend_reason": "custom potential: exp() takes exactly one argument"
+    },
+    {
+      "snippet": "exp(phi,,)",
+      "backend_verdict": "refuse",
+      "backend_reason": "custom potential: customPython must be one expression in phi, the canonical form (e.g. 'm**2*phi**2/2' or 'Lambda**4*(1 - cos(phi/f_a))'); 'def V(<name>): return <expression>' is also accepted; it does not parse (invalid syntax, line 1)"
+    },
+    {
+      "snippet": "Rational(phi)",
+      "backend_verdict": "refuse",
+      "backend_reason": "custom potential: Rational() takes integer literals only"
+    },
+    {
+      "snippet": "Rational(1, 2, 3)",
+      "backend_verdict": "refuse",
+      "backend_reason": "custom potential: Rational() takes one or two integer literals"
+    },
+    {
+      "snippet": "Rational(1.5, 2)",
+      "backend_verdict": "refuse",
+      "backend_reason": "custom potential: Rational() takes integer literals only"
+    },
+    {
+      "snippet": "phi phi",
+      "backend_verdict": "refuse",
+      "backend_reason": "custom potential: customPython must be one expression in phi, the canonical form (e.g. 'm**2*phi**2/2' or 'Lambda**4*(1 - cos(phi/f_a))'); 'def V(<name>): return <expression>' is also accepted; it does not parse (invalid syntax, line 1)"
+    },
+    {
+      "snippet": "phi +",
+      "backend_verdict": "refuse",
+      "backend_reason": "custom potential: customPython must be one expression in phi, the canonical form (e.g. 'm**2*phi**2/2' or 'Lambda**4*(1 - cos(phi/f_a))'); 'def V(<name>): return <expression>' is also accepted; it does not parse (invalid syntax, line 1)"
+    },
+    {
+      "snippet": "phi * / 2",
+      "backend_verdict": "refuse",
+      "backend_reason": "custom potential: customPython must be one expression in phi, the canonical form (e.g. 'm**2*phi**2/2' or 'Lambda**4*(1 - cos(phi/f_a))'); 'def V(<name>): return <expression>' is also accepted; it does not parse (invalid syntax, line 1)"
+    },
+    {
+      "snippet": "/ phi",
+      "backend_verdict": "refuse",
+      "backend_reason": "custom potential: customPython must be one expression in phi, the canonical form (e.g. 'm**2*phi**2/2' or 'Lambda**4*(1 - cos(phi/f_a))'); 'def V(<name>): return <expression>' is also accepted; it does not parse (invalid syntax, line 1)"
+    },
+    {
+      "snippet": "phi;",
+      "backend_verdict": "refuse",
+      "backend_reason": "custom potential: customPython must be one expression in phi, the canonical form (e.g. 'm**2*phi**2/2' or 'Lambda**4*(1 - cos(phi/f_a))'); 'def V(<name>): return <expression>' is also accepted; a snippet is one expression or one 'def V(<name>)', not Expr"
+    },
+    {
+      "snippet": "# c\n  phi",
+      "backend_verdict": "refuse",
+      "backend_reason": "custom potential: customPython must be one expression in phi, the canonical form (e.g. 'm**2*phi**2/2' or 'Lambda**4*(1 - cos(phi/f_a))'); 'def V(<name>): return <expression>' is also accepted; it does not parse (unexpected indent, line 2)"
+    },
+    {
+      "snippet": "# c\n  def V(psi): return psi",
+      "backend_verdict": "refuse",
+      "backend_reason": "custom potential: customPython must be one expression in phi, the canonical form (e.g. 'm**2*phi**2/2' or 'Lambda**4*(1 - cos(phi/f_a))'); 'def V(<name>): return <expression>' is also accepted; it does not parse (unexpected indent, line 2)"
+    },
+    {
+      "snippet": "1abc",
+      "backend_verdict": "refuse",
+      "backend_reason": "custom potential: customPython must be one expression in phi, the canonical form (e.g. 'm**2*phi**2/2' or 'Lambda**4*(1 - cos(phi/f_a))'); 'def V(<name>): return <expression>' is also accepted; it does not parse (invalid decimal literal, line 1)"
+    },
+    {
+      "snippet": "0777",
+      "backend_verdict": "refuse",
+      "backend_reason": "custom potential: customPython must be one expression in phi, the canonical form (e.g. 'm**2*phi**2/2' or 'Lambda**4*(1 - cos(phi/f_a))'); 'def V(<name>): return <expression>' is also accepted; it does not parse (leading zeros in decimal integer literals are not permitted; use an 0o prefix for octal integers, line 1)"
+    },
+    {
+      "snippet": "1__0",
+      "backend_verdict": "refuse",
+      "backend_reason": "custom potential: customPython must be one expression in phi, the canonical form (e.g. 'm**2*phi**2/2' or 'Lambda**4*(1 - cos(phi/f_a))'); 'def V(<name>): return <expression>' is also accepted; it does not parse (invalid decimal literal, line 1)"
+    },
+    {
+      "snippet": "phi!",
+      "backend_verdict": "refuse",
+      "backend_reason": "custom potential: customPython must be one expression in phi, the canonical form (e.g. 'm**2*phi**2/2' or 'Lambda**4*(1 - cos(phi/f_a))'); 'def V(<name>): return <expression>' is also accepted; it does not parse (invalid syntax, line 1)"
+    },
+    {
+      "snippet": "$phi",
+      "backend_verdict": "refuse",
+      "backend_reason": "custom potential: customPython must be one expression in phi, the canonical form (e.g. 'm**2*phi**2/2' or 'Lambda**4*(1 - cos(phi/f_a))'); 'def V(<name>): return <expression>' is also accepted; it does not parse (invalid syntax, line 1)"
+    },
+    {
+      "snippet": "phi @ phi",
+      "backend_verdict": "refuse",
+      "backend_reason": "custom potential: operator MatMult not allowed"
+    },
+    {
+      "snippet": "f'x'",
+      "backend_verdict": "refuse",
+      "backend_reason": "custom potential: JoinedStr not allowed"
+    },
+    {
+      "snippet": "b'x'",
+      "backend_verdict": "refuse",
+      "backend_reason": "custom potential: literal b'x' not allowed"
+    },
+    {
+      "snippet": "phi.__class__",
+      "backend_verdict": "refuse",
+      "backend_reason": "custom potential: imports / attributes not allowed"
+    },
+    {
+      "snippet": "exp(phi)[0]",
+      "backend_verdict": "refuse",
+      "backend_reason": "custom potential: Subscript not allowed"
+    },
+    {
+      "snippet": "await phi",
+      "backend_verdict": "refuse",
+      "backend_reason": "custom potential: Await not allowed"
+    },
+    {
+      "snippet": "async def V(psi): return psi",
+      "backend_verdict": "refuse",
+      "backend_reason": "custom potential: customPython must be one expression in phi, the canonical form (e.g. 'm**2*phi**2/2' or 'Lambda**4*(1 - cos(phi/f_a))'); 'def V(<name>): return <expression>' is also accepted; a snippet is one expression or one 'def V(<name>)', not AsyncFunctionDef"
+    },
+    {
+      "snippet": "def V(psi) -> float: return psi",
+      "backend_verdict": "refuse",
+      "backend_reason": "custom potential: customPython must be one expression in phi, the canonical form (e.g. 'm**2*phi**2/2' or 'Lambda**4*(1 - cos(phi/f_a))'); 'def V(<name>): return <expression>' is also accepted; V takes no annotations"
+    },
+    {
+      "snippet": "def V(psi: float): return psi",
+      "backend_verdict": "refuse",
+      "backend_reason": "custom potential: customPython must be one expression in phi, the canonical form (e.g. 'm**2*phi**2/2' or 'Lambda**4*(1 - cos(phi/f_a))'); 'def V(<name>): return <expression>' is also accepted; V takes no annotations"
+    },
+    {
+      "snippet": "def V(psi=1): return psi",
+      "backend_verdict": "refuse",
+      "backend_reason": "custom potential: customPython must be one expression in phi, the canonical form (e.g. 'm**2*phi**2/2' or 'Lambda**4*(1 - cos(phi/f_a))'); 'def V(<name>): return <expression>' is also accepted; V's parameter takes no default value"
+    },
+    {
+      "snippet": "def V(*psi): return psi",
+      "backend_verdict": "refuse",
+      "backend_reason": "custom potential: customPython must be one expression in phi, the canonical form (e.g. 'm**2*phi**2/2' or 'Lambda**4*(1 - cos(phi/f_a))'); 'def V(<name>): return <expression>' is also accepted; V takes exactly one positional parameter (no *args, **kwargs or keyword-only parameters)"
+    },
+    {
+      "snippet": "def V():\n    return 1",
+      "backend_verdict": "refuse",
+      "backend_reason": "custom potential: customPython must be one expression in phi, the canonical form (e.g. 'm**2*phi**2/2' or 'Lambda**4*(1 - cos(phi/f_a))'); 'def V(<name>): return <expression>' is also accepted; V takes exactly one positional parameter, not 0"
+    },
+    {
+      "snippet": "def V(psi):\n    return psi\n    \"\"\"after\"\"\"",
+      "backend_verdict": "refuse",
+      "backend_reason": "custom potential: customPython must be one expression in phi, the canonical form (e.g. 'm**2*phi**2/2' or 'Lambda**4*(1 - cos(phi/f_a))'); 'def V(<name>): return <expression>' is also accepted; V's body must be exactly one 'return <expression>' (a docstring may precede it), not Return, Expr"
+    },
+    {
+      "snippet": "def V(psi):\n    pass\n    return psi",
+      "backend_verdict": "refuse",
+      "backend_reason": "custom potential: customPython must be one expression in phi, the canonical form (e.g. 'm**2*phi**2/2' or 'Lambda**4*(1 - cos(phi/f_a))'); 'def V(<name>): return <expression>' is also accepted; V's body must be exactly one 'return <expression>' (a docstring may precede it), not Pass, Return"
+    },
+    {
+      "snippet": "def V(psi): return",
+      "backend_verdict": "refuse",
+      "backend_reason": "custom potential: customPython must be one expression in phi, the canonical form (e.g. 'm**2*phi**2/2' or 'Lambda**4*(1 - cos(phi/f_a))'); 'def V(<name>): return <expression>' is also accepted; V's body must be exactly one 'return <expression>' (a docstring may precede it), not Return"
+    },
+    {
+      "snippet": "def V(psi):\n    return psi\n  + 1",
+      "backend_verdict": "refuse",
+      "backend_reason": "custom potential: customPython must be one expression in phi, the canonical form (e.g. 'm**2*phi**2/2' or 'Lambda**4*(1 - cos(phi/f_a))'); 'def V(<name>): return <expression>' is also accepted; it does not parse (unindent does not match any outer indentation level, line 3)"
+    },
+    {
+      "snippet": "def V(psi):\n    return psi;;",
+      "backend_verdict": "refuse",
+      "backend_reason": "custom potential: customPython must be one expression in phi, the canonical form (e.g. 'm**2*phi**2/2' or 'Lambda**4*(1 - cos(phi/f_a))'); 'def V(<name>): return <expression>' is also accepted; it does not parse (invalid syntax, line 2)"
+    },
+    {
+      "snippet": "@dec\ndef V(psi): return psi",
+      "backend_verdict": "refuse",
+      "backend_reason": "custom potential: customPython must be one expression in phi, the canonical form (e.g. 'm**2*phi**2/2' or 'Lambda**4*(1 - cos(phi/f_a))'); 'def V(<name>): return <expression>' is also accepted; V takes no decorators"
+    },
+    {
+      "snippet": "def V(psi,): return psi**2",
+      "backend_verdict": "accept",
+      "backend_reason": ""
+    },
+    {
+      "snippet": "def V(psi, /): return psi**2",
+      "backend_verdict": "accept",
+      "backend_reason": ""
+    },
+    {
+      "snippet": "def V(psi, /,): return psi",
+      "backend_verdict": "accept",
+      "backend_reason": ""
+    },
+    {
+      "snippet": "def V(psi):\n    r\"\"\"doc\"\"\"\n    return psi",
+      "backend_verdict": "accept",
+      "backend_reason": ""
+    },
+    {
+      "snippet": "def V(psi):\n    \"\"\"doc # x\"\"\"\n    return psi",
+      "backend_verdict": "accept",
+      "backend_reason": ""
+    },
+    {
+      "snippet": "def V(psi):\n    \"\"\"doc\nreturn x\n    \"\"\"\n    return psi",
+      "backend_verdict": "accept",
+      "backend_reason": ""
+    },
+    {
+      "snippet": "def V(psi):\n    \"do\\\"c\"\n    return psi",
+      "backend_verdict": "accept",
+      "backend_reason": ""
+    },
+    {
+      "snippet": "def V(psi):\n    (\"doc\")\n    return psi",
+      "backend_verdict": "accept",
+      "backend_reason": ""
+    },
+    {
+      "snippet": "def V(psi):\n    \"a\" \"b\"\n    return psi",
+      "backend_verdict": "accept",
+      "backend_reason": ""
+    },
+    {
+      "snippet": "def V(psi):\n    \"\"\"doc\"\"\" ; return psi",
+      "backend_verdict": "accept",
+      "backend_reason": ""
+    },
+    {
+      "snippet": "def V(psi):\n    \"\"\"doc\"\"\";\n    return psi",
+      "backend_verdict": "accept",
+      "backend_reason": ""
+    },
+    {
+      "snippet": "def V(psi): return psi;",
+      "backend_verdict": "accept",
+      "backend_reason": ""
+    },
+    {
+      "snippet": "def V(psi):\n  return psi\n    ",
+      "backend_verdict": "accept",
+      "backend_reason": ""
+    },
+    {
+      "snippet": "def V(psi):\n\treturn psi",
+      "backend_verdict": "accept",
+      "backend_reason": ""
+    },
+    {
+      "snippet": "def V(psi):\n\n    return psi\n\n",
+      "backend_verdict": "accept",
+      "backend_reason": ""
+    },
+    {
+      "snippet": "def V(psi): return (psi\n+ 1)",
+      "backend_verdict": "accept",
+      "backend_reason": ""
+    },
+    {
+      "snippet": "def V(phi): return phi",
+      "backend_verdict": "accept",
+      "backend_reason": ""
+    },
+    {
+      "snippet": "def V(ψ): return ψ**2",
+      "backend_verdict": "accept",
+      "backend_reason": ""
+    },
+    {
+      "snippet": "(exp\n(phi))",
+      "backend_verdict": "accept",
+      "backend_reason": ""
+    },
+    {
+      "snippet": "exp (phi)",
+      "backend_verdict": "accept",
+      "backend_reason": ""
+    },
+    {
+      "snippet": "exp(phi,)",
+      "backend_verdict": "accept",
+      "backend_reason": ""
+    },
+    {
+      "snippet": "Rational(1, 2,)",
+      "backend_verdict": "accept",
+      "backend_reason": ""
+    },
+    {
+      "snippet": "Rational(-7, 2)*phi",
+      "backend_verdict": "accept",
+      "backend_reason": ""
+    },
+    {
+      "snippet": "Rational(1_000, 3)*phi",
+      "backend_verdict": "accept",
+      "backend_reason": ""
+    },
+    {
+      "snippet": "1_000*phi",
+      "backend_verdict": "accept",
+      "backend_reason": ""
+    },
+    {
+      "snippet": "0x10*phi",
+      "backend_verdict": "accept",
+      "backend_reason": ""
+    },
+    {
+      "snippet": "00 + phi",
+      "backend_verdict": "accept",
+      "backend_reason": ""
+    },
+    {
+      "snippet": "01.5*phi",
+      "backend_verdict": "accept",
+      "backend_reason": ""
+    },
+    {
+      "snippet": "-phi",
+      "backend_verdict": "accept",
+      "backend_reason": ""
+    },
+    {
+      "snippet": "+phi",
+      "backend_verdict": "accept",
+      "backend_reason": ""
+    },
+    {
+      "snippet": "phi**-2",
+      "backend_verdict": "accept",
+      "backend_reason": ""
+    },
+    {
+      "snippet": "phi * -1",
+      "backend_verdict": "accept",
+      "backend_reason": ""
+    },
+    {
+      "snippet": "ψ*phi",
+      "backend_verdict": "accept",
+      "backend_reason": ""
+    },
+    {
+      "snippet": "  phi",
+      "backend_verdict": "accept",
+      "backend_reason": ""
+    },
+    {
+      "snippet": "\n\nphi\n\n",
+      "backend_verdict": "accept",
+      "backend_reason": ""
+    },
+    {
+      "snippet": "phi ** 2  # c\n# d\n",
+      "backend_verdict": "accept",
+      "backend_reason": ""
     }
   ]
 }

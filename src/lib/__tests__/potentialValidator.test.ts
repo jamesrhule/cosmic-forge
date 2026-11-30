@@ -100,3 +100,38 @@ describe("custom potential linter against the backend parser", () => {
     });
   }
 });
+
+// Round 5 (R5-CAPS): the round-4 FEOPS verifier's divergences, by message.
+describe("custom potential linter: tokens, not regexes", () => {
+  it("flags a tuple, a non-numeric literal, a call of a call and a trailing backslash", () => {
+    expect(errors("phi, 1")[0].message).toMatch(/Tuples are not allowed/);
+    expect(errors("(phi,)")[0].message).toMatch(/Tuples are not allowed/);
+    expect(errors("1j*phi")[0].message).toMatch(/Complex literals \(`1j`\)/);
+    expect(errors("True*phi")[0].message).toMatch(/`True` is not a number/);
+    expect(errors("...")[0].message).toMatch(/Ellipsis/);
+    expect(errors("exp(phi)(2)")[0].message).toMatch(/Calling the result of a call/);
+    expect(errors("phi**2 \\")[0].message).toMatch(/backslash ends the snippet/);
+    expect(errors("exp(phi, 2)")[0].message).toMatch(/`exp\(\)` takes exactly one argument/);
+    expect(errors("Rational(phi)")[0].message).toMatch(/integer literals/);
+  });
+
+  it("flags a legacy body that uses phi besides its parameter", () => {
+    expect(errors("def V(psi): return psi*phi")[0]).toMatchObject({
+      line: 1,
+      column: 24,
+      message: expect.stringMatching(/uses `phi` besides its parameter `psi`/),
+    });
+  });
+
+  it("reads docstrings and strings as Python does: #, quotes and return inside them", () => {
+    for (const src of [
+      'def V(psi):\n    """doc # not a comment"""\n    return psi',
+      'def V(psi):\n    r"""raw \\d"""\n    return psi',
+      'def V(psi):\n    """doc\nreturn x\n    """\n    return psi',
+      'def V(psi):\n    "say \\"hi\\""\n    return psi',
+    ]) {
+      expect(errors(src)).toEqual([]);
+    }
+    expect(errors('def V(psi):\n    """a"""\n    """b"""\n    return psi')).toHaveLength(1);
+  });
+});

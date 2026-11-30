@@ -1,6 +1,6 @@
 import { Suspense, lazy } from "react";
 import type { PotentialKind } from "@/types/domain";
-import { samplePotential } from "@/lib/potentialEvaluator";
+import { previewIssue, samplePotential } from "@/lib/potentialEvaluator";
 import { ResponsiveChart } from "@/components/charts/responsive-chart";
 import { PanelSkeleton } from "@/components/visualizer/panel-skeleton";
 
@@ -16,14 +16,18 @@ export interface PotentialPreviewChartProps {
 
 export function PotentialPreviewChart({ kind, params, height = 200 }: PotentialPreviewChartProps) {
   const samples = samplePotential(kind, params);
+  // A cleared f or μ (read as 0) gives no finite sample: say so rather than
+  // draw empty axes (R5-CAPS).
+  const issue = samples ? previewIssue(kind, params) : null;
 
-  if (!samples) {
+  if (!samples || issue) {
     return (
       <div
         className="flex items-center justify-center rounded-md border border-dashed bg-muted/30 px-4 py-8 text-center text-xs text-muted-foreground"
         style={{ height }}
+        role={issue ? "status" : undefined}
       >
-        Preview unavailable for custom potential — backend will compute V(ψ).
+        {issue ?? "Preview unavailable for custom potential — backend will compute V(ψ)."}
       </div>
     );
   }

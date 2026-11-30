@@ -14,11 +14,19 @@ Floats (magnitude, with Float cancellation), keep every subexpression within
 float64 (the physics lambdifies to it), and keep ``exp``/``sinh``/``cosh``
 (and ``sin``/``cos``/``tanh`` of a possibly complex argument) within
 float64's exponent range (W1 API3, round-2 WORKER verifier).
+
+A lower bound on the size of a value holds for the value itself, whatever
+form sympy keeps it in: sympy peels multiples of pi/2 off a trig argument
+(``cos(pi/2 + x)`` is ``-sin(x)``) and keeps an exact irrational next to a
+Float symbolic (``log(1.0 + exp(-700))``), so the precision- and
+digits-based floors apply only where the value is one Float or one Rational
+(W1 R5-CAPS).
 """
 
 from __future__ import annotations
 
 import ast
+import decimal
 import math
 import sys
 from dataclasses import dataclass, replace
@@ -105,8 +113,15 @@ _PI_IRRATIONALITY = 8.0
 _LOG10_TANH_1 = math.log10(math.tanh(1.0))
 # log10(2/pi): |sin x| >= (2/pi)*|x| for |x| <= pi/2.
 _LOG10_2_OVER_PI = math.log10(2.0 / math.pi)
-# Dominance margin of a sum, in log10 (the dominant term is >= 1.12x the rest).
-_DOMINANCE = 0.05
+# Dominance margin of a sum, in log10: any positive margin gives a valid
+# floor, log10(1 - 10**-margin) below the dominant term (W1 R5-CAPS: 0.05
+# refused 1.0 + 0.95*cos(phi/0.1), whose floor is 0.05).
+_DOMINANCE = 1e-6
+# Relative margin kept from a zero of sin/cos, the pole of tanh and the point
+# 1 of log when a floor is read off the argument's range (W1 R5-CAPS).
+_ZERO_MARGIN = 1e-9
+# Ranges this far out are not checked against the zeros (float64 trig).
+_MAX_RANGE_CHECK = 1e6
 _FAMILY = {ast.Add: "add", ast.Sub: "add", ast.Mult: "mul", ast.Div: "mul", ast.Pow: "pow"}
 
 
@@ -143,6 +158,20 @@ class _Bound:
     ``cplx``: it may be non-real (``sqrt``/``log``/a fractional power of a
     possibly negative number); ``sin(i·y)`` is ``i·sinh(y)``.
     ``nonneg``: it is real and ≥ 0 for every value of its symbols.
+
+    What kind of number a constant value is (W1 R5-CAPS), each a "may be":
+    ``ex``: a non-zero exact number (no Float in it), e.g. ``1/3`` or
+    ``exp(1)``; ``irr``: it holds an exact non-rational number (``pi``,
+    ``sqrt(2)``, ``exp(-700)``, ``I``), which sympy keeps symbolic, so the
+    value can sit arbitrarily close to anything, a multiple of pi included;
+    ``zero``: exactly 0. A value that is none of ``ex``/``irr``/``zero`` is
+    one Float. ``pi``: pi may occur in it (sympy peels multiples of pi/2 off
+    a trig argument holding it). The defaults are the conservative ones.
+    ``nonpos``: it is real and ≤ 0 for every value of its symbols.
+    ``d1``: a lower bound on log10|v - 1| for every value v != 1
+    (``1 - exp(-phi)`` vanishes only where exp's argument does).
+    ``im``: a lower bound on log10|Im v| for every value with Im v != 0
+    (log of a real x < 0 has Im = pi).
     """
 
     digits: float
@@ -152,6 +181,13 @@ class _Bound:
     prec: int = 0
     cplx: bool = False
     nonneg: bool = False
+    ex: bool = True
+    irr: bool = True
+    zero: bool = True
+    pi: bool = True
+    nonpos: bool = False
+    d1: float = -math.inf
+    im: float = -math.inf
 
 
 def _within(bound: _Bound) -> _Bound:
@@ -163,13 +199,14 @@ def _within(bound: _Bound) -> _Bound:
 
 
 def _floor(b: _Bound) -> float:
-    """A lower bound on log10|v| of any non-zero *number* sympy builds from ``b``.
+    """A lower bound on log10|v| of any non-zero value ``b`` may take.
 
-    Without a Float below, sympy only builds Integers and Rationals of at most
-    ``digits`` digits (|v| ≥ 10**-digits); everything else stays symbolic and
-    is never evaluated. A Float subtree has its tracked ``lo``.
+    Without a Float or an exact irrational below, every value is an Integer
+    or Rational of at most ``digits`` digits (|v| ≥ 10**-digits). Otherwise
+    the tracked ``lo``: an exact irrational is no Rational, and its size is
+    not bounded by its digits (``sin(pi + exp(-700))`` is ~1e-304; W1 R5-CAPS).
     """
-    if b.prec:
+    if b.prec or b.irr:
         return _lo(b.lo)
     return max(_lo(b.lo), -(b.digits + 1.0))
 
@@ -190,19 +227,33 @@ def _literal_bound(value: object, text: str) -> _Bound:
         raise _reject(f"numeric literals must satisfy |x| <= {MAX_CUSTOM_LITERAL:g}")
     if isinstance(value, int):
         if value == 0:
-            return _Bound(digits=1, hi=0.0, lo=0.0, nonneg=True)
+            return _Bound(digits=1, hi=0.0, lo=0.0, nonneg=True, ex=False, irr=False, pi=False)
         mag = math.log10(value)
-        return _Bound(digits=_int_digits(value), hi=mag, lo=mag, nonneg=True)
+        return _Bound(digits=_int_digits(value), hi=mag, lo=mag, nonneg=True, irr=False, zero=False,
+                      pi=False)
     # A float literal is the sympy Float :func:`_build` makes from its text
     # (``1e-1000`` is 0.0 to Python but 1.0e-1000 to sympy): inexact, so it
-    # never grows exact digits, at the precision its digits imply.
+    # never grows exact digits, at the precision its digits imply. Its decimal
+    # exponent is read first: sympy's parse of ``1e-1000000`` takes ~9 s, and
+    # of ``1e-3000000`` ~80 s (W1 R5-CAPS).
+    try:
+        dec = decimal.Decimal(text)
+    except decimal.InvalidOperation as exc:
+        raise _reject(f"literal {text!r} not allowed") from exc
+    if dec and dec.adjusted() < -MAX_CUSTOM_CONSTANT_DIGITS:
+        raise _reject(
+            f"numeric literals must be 0 or satisfy 1e-{MAX_CUSTOM_CONSTANT_DIGITS} <= |x| <= "
+            f"{MAX_CUSTOM_LITERAL:g}",
+        )
     f = sp.Float(text)
     if f.is_zero:
-        return _Bound(digits=0, hi=0.0, lo=0.0, prec=f._prec, nonneg=True)
+        return _Bound(digits=0, hi=0.0, lo=0.0, prec=f._prec, nonneg=True, ex=False, irr=False,
+                      pi=False)
     mag = _log10_abs(f)
     if mag > math.log10(MAX_CUSTOM_LITERAL) + 1e-9:  # (1e30's text rounds a hair above)
         raise _reject(f"numeric literals must satisfy |x| <= {MAX_CUSTOM_LITERAL:g}")
-    return _Bound(digits=0, hi=mag, lo=mag, prec=f._prec, nonneg=True)
+    return _Bound(digits=0, hi=mag, lo=mag, prec=f._prec, nonneg=True, ex=False, irr=False,
+                  zero=False, pi=False)
 
 
 def _float_text(node: ast.Constant, source: str) -> str:
@@ -331,27 +382,59 @@ def _sum_floor(terms: list[_Bound], signs: list[int]) -> float:
     return lo
 
 
-def _sum(terms: list[_Bound], *, subtracts: bool, signs: list[int] | None = None) -> _Bound:
-    """One flattened Add of ``terms`` (sympy sums its numbers in one Add)."""
+def _sum(
+    terms: list[_Bound], *, subtracts: bool, signs: list[int] | None = None,
+    extra_lo: float = -math.inf, d1: float = -math.inf,
+) -> _Bound:
+    """One flattened Add of ``terms`` (sympy sums its numbers in one Add).
+
+    ``extra_lo``: a further floor the caller proved for every subset sum;
+    ``d1``: the caller's floor on |sum - 1| (W1 R5-CAPS).
+    """
     n = len(terms)
     digits = sum(t.digits for t in terms) + (n - 1)
     hi = _hi(max(t.hi for t in terms) + math.log10(n))
     prec = max(t.prec for t in terms)
-    if prec:
+    irr = any(t.irr for t in terms)
+    cplx = [t for t in terms if t.cplx]
+    if irr or (prec and len(cplx) > 1) or (prec and cplx and not math.isfinite(cplx[0].im)):
+        # An exact irrational stays symbolic next to Floats and Rationals, and
+        # a sum holding one can come arbitrarily close to 0 (``1 - (1 -
+        # exp(-700))`` is exp(-700), ~1e-304): no ulp or digits bound applies
+        # (W1 R5-CAPS). Nor for complex Floats: the real parts can cancel
+        # and leave an imaginary part far below the modulus' ulp (``1 -
+        # exp(sqrt(-3.5e-300))`` is ~1.9e-150*i). Only a sum that provably
+        # cannot cancel has a floor.
+        lo = -math.inf
+        if prec:
+            hi += _FLOAT_SLACK
+    elif prec:
         # Float addition: each term (an exact number converted to a Float, or
         # a Float) is a multiple of its ulp, ulp(x) ≥ |x|·2**-prec, so every
         # partial sum is a multiple of the smallest one and a non-zero sum is
         # at least that ulp. ``1.0000001 - 1.0`` is ~1e-7, not ~1e-1.
         lo = min(-digits, *(_floor(t) for t in terms)) - prec * _LOG10_2 - 1.0
+        if cplx:
+            # One complex term: a real value (the bound above), or its
+            # imaginary part, which nothing else cancels (W1 R5-CAPS).
+            lo = min(lo, cplx[0].im)
         hi += _FLOAT_SLACK
     else:
         lo = -digits  # a non-zero sum of Rationals with these digits
     # Where the terms provably cannot cancel, a tighter bound (W1 R4-API: the
     # generic one refused ``exp(-1/(phi**2 + 0.1))`` as exp of 10**19).
-    lo = max(lo, _sum_floor(terms, signs if signs is not None else [0] * n))
+    signs = signs if signs is not None else [0] * n
+    lo = max(lo, _sum_floor(terms, signs), extra_lo)
+    # One Float that cannot vanish, and no other Float to cancel it, makes
+    # every non-zero value a Float (or a Float beside an exact irrational).
+    floats = [t for t in terms if t.prec]
+    ex = not (len(floats) == 1 and not floats[0].ex and not floats[0].zero)
+    nonneg = all(s == 1 for s in signs) or (not subtracts and all(t.nonneg for t in terms))
     return _Bound(
-        digits, hi, lo, any(t.has_log for t in terms), prec, any(t.cplx for t in terms),
-        not subtracts and all(t.nonneg for t in terms),
+        digits, hi, lo, any(t.has_log for t in terms), prec, bool(cplx),
+        nonneg, ex=ex, irr=irr, zero=True, pi=any(t.pi for t in terms),
+        nonpos=all(s == -1 for s in signs), d1=d1,
+        im=cplx[0].im if len(cplx) == 1 else -math.inf,
     )
 
 
@@ -360,11 +443,21 @@ def _product(a: _Bound, op: ast.operator, b: _Bound) -> _Bound:
     slack = _FLOAT_SLACK if prec else 0.0
     if isinstance(op, ast.Mult):
         hi, lo = a.hi + b.hi, _floor(a) + _floor(b)
+        zero = a.zero or b.zero
+        # Im(a*b) = Im(a)*b for a real b.
+        im = (a.im + _floor(b) if a.cplx and not b.cplx else
+              b.im + _floor(a) if b.cplx and not a.cplx else -math.inf)
     else:  # Div
         hi, lo = a.hi - _floor(b), _floor(a) - b.hi
+        zero = a.zero
+        im = a.im - b.hi if a.cplx and not b.cplx else -math.inf
+    # A Float factor makes the product a Float (``1.0*pi`` stays a product
+    # beside an exact irrational: ``irr``).
     return _Bound(
         a.digits + b.digits, _hi(hi + slack), _lo(lo - slack), a.has_log or b.has_log, prec,
-        a.cplx or b.cplx, a.nonneg and b.nonneg,
+        a.cplx or b.cplx, (a.nonneg and b.nonneg) or (a.nonpos and b.nonpos),
+        ex=a.ex and b.ex, irr=a.irr or b.irr, zero=zero, pi=a.pi or b.pi,
+        nonpos=(a.nonneg and b.nonpos) or (a.nonpos and b.nonneg), im=_lo(im - slack),
     )
 
 
@@ -393,7 +486,106 @@ def _power(a: _Bound, b: _Bound, exponent: ast.AST) -> _Bound:
         a.digits * e_max + b.digits, _hi(hi + slack), _lo(lo - slack), a.has_log or b.has_log, prec,
         cplx=a.cplx or b.cplx or (not a.nonneg and n is None),
         nonneg=real_base and not b.cplx and (a.nonneg or (n is not None and n % 2 == 0)),
+        # A Float base or exponent gives a Float (``2**0.5``); ``x**0`` is 1;
+        # an exact base to a non-integer exact power may be irrational.
+        ex=a.ex or b.zero, irr=a.irr or b.irr or (n is None and a.ex and b.ex), zero=a.zero,
+        pi=a.pi or b.pi,
     )
+
+
+def _magnitude_range(c_floor: float, c_hi: float) -> tuple[float, float] | None:
+    """[a, b] holding |x| for every non-zero value x with these bounds, widened
+    by ``_ZERO_MARGIN``; None if unbounded or too large to check in float64."""
+    if not (math.isfinite(c_hi) and c_hi <= math.log10(_MAX_RANGE_CHECK)):
+        return None
+    top = 10.0**c_hi * (1.0 + _ZERO_MARGIN)
+    bottom = 10.0 ** min(c_floor, c_hi) * (1.0 - _ZERO_MARGIN) if math.isfinite(c_floor) else 0.0
+    return bottom, top
+
+
+def _trig_range_floor(func: str, c_floor: float, c_hi: float) -> float:
+    """A lower bound on log10|sin x| (or |cos x|) from the range of |x| alone (W1 R5-CAPS).
+
+    It holds for the value x, whatever form sympy keeps it in (sympy peels a
+    multiple of pi/2 off a sum holding pi: ``cos(pi/2 + x)`` is ``-sin(x)``).
+    The range must avoid every zero (multiples of pi for sin, odd multiples
+    of pi/2 for cos); |f| is concave between two zeros, so it is then at
+    least its smaller end value. -inf where the range reaches a zero.
+    """
+    rng = _magnitude_range(c_floor, c_hi)
+    if rng is None:
+        return -math.inf
+    bottom, top = rng
+    if func == "sin":
+        if top < math.pi * (1.0 - _ZERO_MARGIN):
+            # (0, pi): |sin x| >= (2/pi)|x| up to pi/2, then >= sin(top).
+            ends = [c_floor + _LOG10_2_OVER_PI]
+            if top > math.pi / 2:
+                ends.append(math.log10(math.sin(top)))
+            return min(ends)
+        k = math.floor(bottom / math.pi)
+        left, right = k * math.pi, (k + 1) * math.pi
+        f = math.sin
+    else:
+        if top < math.pi / 2 * (1.0 - _ZERO_MARGIN):
+            return math.log10(math.cos(top))  # (-pi/2, pi/2): cos x >= cos(top) > 0
+        k = math.floor(bottom / math.pi - 0.5)
+        left, right = (k + 0.5) * math.pi, (k + 1.5) * math.pi
+        f = math.cos
+    if k >= 1 and bottom > left * (1.0 + _ZERO_MARGIN) and top < right * (1.0 - _ZERO_MARGIN):
+        return math.log10(min(abs(f(bottom)), abs(f(top))))
+    return -math.inf
+
+
+def _cos_d1(c_floor: float, c_hi: float) -> float:
+    """A floor on log10(1 - cos x) for x != 0 from the range of |x|: 1 - cos x =
+    2*sin(x/2)**2, which is concave-bounded between its zeros at 2*k*pi (W1 R5-CAPS)."""
+    rng = _magnitude_range(c_floor, c_hi)
+    if rng is None or rng[0] <= 0.0 or rng[1] >= 2.0 * math.pi * (1.0 - _ZERO_MARGIN):
+        return -math.inf
+    # log10 of 2*sin(x/2)**2 at both ends; sin(x/2) > 0 on (0, 2*pi), and the
+    # logs keep a tiny end from underflowing.
+    ends = [2.0 * (math.log10(math.sin(x / 2.0)) if x > 1e-300 else math.log10(x) - _LOG10_2)
+            for x in rng]
+    return _LOG10_2 + min(ends) - _FLOAT_SLACK
+
+
+def _log_range_floor(c_floor: float, c_hi: float) -> float:
+    """|log x| >= |log|x|| (complex x too): a floor where |x| stays away from 1 (W1 R5-CAPS)."""
+    if math.isfinite(c_hi) and c_hi < -_ZERO_MARGIN:
+        return math.log10(-c_hi * _LN_10)  # |x| <= 10**c_hi < 1
+    if math.isfinite(c_floor) and c_floor > _ZERO_MARGIN:
+        return math.log10(c_floor * _LN_10)  # |x| >= 10**c_floor > 1
+    return -math.inf
+
+
+def _tanh_disk_hi(c_hi: float) -> float | None:
+    """|tanh z| <= tan|z| for |z| < pi/2, any complex z (tan's Taylor coefficients
+    are the absolute values of tanh's); None outside that disk (W1 R5-CAPS)."""
+    if not math.isfinite(c_hi):
+        return None
+    radius = 10.0**c_hi * (1.0 + _ZERO_MARGIN) if c_hi > -300 else 1e-300
+    if radius >= math.pi / 2 * (1.0 - _ZERO_MARGIN):
+        return None
+    return math.log10(math.tan(radius))
+
+
+def _literal_value(node: ast.AST) -> float | None:
+    """The value of a numeric literal: ``2``, ``0.5``, ``Rational(1, 3)``, optionally negated."""
+    sign = 1.0
+    while isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub | ast.UAdd):
+        sign = -sign if isinstance(node.op, ast.USub) else sign
+        node = node.operand
+    if isinstance(node, ast.Constant) and type(node.value) in (int, float):
+        value = float(node.value)
+        return sign * value if math.isfinite(value) else None
+    if (isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == _RATIONAL
+            and 1 <= len(node.args) <= 2 and not node.keywords):
+        parts = [_int_literal(a) for a in node.args]
+        if None in parts or (len(parts) == 2 and parts[1] == 0):
+            return None
+        return sign * (parts[0] / (parts[1] if len(parts) == 2 else 1))  # type: ignore[operator]
+    return None
 
 
 class _Checker:
@@ -410,6 +602,166 @@ class _Checker:
     def visit(self, node: ast.AST) -> _Bound:
         return _within(self._visit(node))
 
+    def _isolated(self, node: ast.AST) -> _Bound:
+        """``visit`` for a subtree sympy keeps whole (a divisor, a power's base,
+        a function's argument): a sum there is never flattened into an outer
+        sum, so a floor of the whole sum applies (W1 R5-CAPS)."""
+        bound = self.visit(node)
+        quad = self._quadratic_floor(node)
+        if quad > _floor(bound):
+            return replace(bound, lo=quad, zero=False)
+        return bound
+
+    def _unit(self, node: ast.AST) -> float | None:
+        """+1.0 or -1.0 for a literal that is exactly ±1 (``1``, ``-1.0``), else None.
+        ``1.00000000000000000001`` is 1.0 to Python but not to sympy."""
+        sign = 1.0
+        while isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub | ast.UAdd):
+            sign = -sign if isinstance(node.op, ast.USub) else sign
+            node = node.operand
+        if not (isinstance(node, ast.Constant) and type(node.value) in (int, float)):
+            return None
+        try:
+            exact = decimal.Decimal(_float_text(node, self.source)) == 1
+        except decimal.InvalidOperation:
+            return None
+        return sign if exact else None
+
+    def _unit_pair(
+        self, nodes: list[ast.AST], ops: list[ast.operator], terms: list[_Bound],
+    ) -> tuple[float, float]:
+        """For ``1 ± T`` or ``T ± 1`` (the literal exactly 1): a floor on every
+        subset sum, from T's distance to 1, and the floor on |sum - 1| (W1 R5-CAPS).
+
+        ``1 - exp(-phi)`` is 0 only where exp's argument is, so it is at least
+        T's ``d1`` from 0, and ``1 + T`` is ``T`` away from 1.
+        """
+        if len(nodes) != 2:
+            return -math.inf, -math.inf
+        signed = [(-1.0 if isinstance(op, ast.Sub) else 1.0) for op in ops]
+        for unit, other in ((0, 1), (1, 0)):
+            value = self._unit(nodes[unit])
+            if value is None:
+                continue
+            one, t = value * signed[unit], terms[other]
+            extra_lo = d1 = -math.inf
+            call = nodes[other]
+            while isinstance(call, ast.UnaryOp) and isinstance(call.op, ast.USub | ast.UAdd):
+                call = call.operand
+            if one * signed[other] < 0 and isinstance(call, ast.Call) and not t.cplx:
+                # 1 - T or -1 + T, T a function value (no parts to flatten
+                # into this sum): |sum| = |T - 1|; the subsets {1} and {T}.
+                extra_lo = min(0.0, _floor(t), t.d1 - _FLOAT_SLACK)
+            if one > 0:
+                d1 = _floor(t)  # 1 + T - 1 is T
+            return extra_lo, d1
+        return -math.inf, -math.inf
+
+    def _numeric(self, node: ast.AST, depth: int = 0) -> float | None:
+        """The float value of a symbol-free coefficient: literals, ``Rational()``,
+        ``pi``, ``sqrt``, products, quotients and integer powers. No sums: a
+        cancelling sum's float value can be far from its exact one."""
+        value = _literal_value(node)
+        if value is not None or depth > MAX_CUSTOM_DEPTH:
+            return value
+        try:
+            if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub | ast.UAdd):
+                inner = self._numeric(node.operand, depth + 1)
+                if inner is None:
+                    return None
+                return -inner if isinstance(node.op, ast.USub) else inner
+            if isinstance(node, ast.Name):
+                pi = node.id in _SAFE_CONSTANTS and node.id not in self.symbols
+                return math.pi if pi else None
+            if (isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+                    and node.func.id == "sqrt" and len(node.args) == 1 and not node.keywords):
+                inner = self._numeric(node.args[0], depth + 1)
+                return math.sqrt(inner) if inner is not None and inner >= 0.0 else None
+            if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Mult | ast.Div):
+                left = self._numeric(node.left, depth + 1)
+                right = self._numeric(node.right, depth + 1)
+                if left is None or right is None or (isinstance(node.op, ast.Div) and right == 0.0):
+                    return None
+                out = left * right if isinstance(node.op, ast.Mult) else left / right
+                return out if math.isfinite(out) and out != 0.0 else None
+            if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Pow):
+                base, power = self._numeric(node.left, depth + 1), _int_literal(node.right)
+                if base is None or power is None or abs(power) > MAX_CUSTOM_EXPONENT or base == 0.0:
+                    return None
+                out = base**power
+                return out if math.isfinite(out) and out != 0.0 else None
+        except (OverflowError, ValueError, ZeroDivisionError):
+            return None
+        return None
+
+    def _monomial(self, node: ast.AST) -> tuple[str, int, float] | None:
+        """``c``, ``s``, ``s**k``, ``c*s``, ``s*c``, ``c*s**k``, ``s/c``... (k = 1, 2, c a numeric
+        literal, s a symbol): (s or '', k, c)."""
+        sign = 1.0
+        while isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub | ast.UAdd):
+            sign = -sign if isinstance(node.op, ast.USub) else sign
+            node = node.operand
+        value = self._numeric(node)
+        if value is not None:
+            return "", 0, sign * value
+        if isinstance(node, ast.Name):
+            symbolic = node.id not in _SAFE_FUNCTIONS and node.id != _RATIONAL and (
+                node.id not in _SAFE_CONSTANTS or node.id in self.symbols)
+            return (node.id, 1, sign) if symbolic else None
+        if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Pow):
+            base, power = self._monomial(node.left), _int_literal(node.right)
+            if base is None or base[0] == "" or base[1:] != (1, 1.0) or power not in (1, 2):
+                return None
+            return base[0], power, sign
+        if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Mult | ast.Div):
+            right = self._numeric(node.right)
+            left = self._monomial(node.left)
+            if left is not None and right is not None and right != 0.0:
+                coeff = left[2] * right if isinstance(node.op, ast.Mult) else left[2] / right
+                return left[0], left[1], sign * coeff
+            if isinstance(node.op, ast.Mult):
+                factor, rest = self._numeric(node.left), self._monomial(node.right)
+                if factor is not None and rest is not None:
+                    return rest[0], rest[1], sign * factor * rest[2]
+        return None
+
+    def _quadratic_floor(self, node: ast.AST) -> float:
+        """log10 min over real s of |a*s**2 + b*s + c|, for a sum of one term
+        of each degree in one symbol s (numeric literal coefficients, a != 0,
+        b**2 < 4ac); -inf otherwise (W1 R5-CAPS: the completed square
+        ``phi**2 - 2.0*phi + 2.0``).
+
+        Such a sum is never a constant (its s**2 and s terms cannot cancel each
+        other), so the bound holds for every value of s, real ones included.
+        """
+        if not (isinstance(node, ast.BinOp) and _FAMILY.get(type(node.op)) == "add"):
+            return -math.inf
+        first, rest = _chain(node)
+        terms = [(ast.Add(), first), *rest]
+        coeffs = {0: 0.0, 1: 0.0, 2: 0.0}
+        seen: set[int] = set()
+        symbol = None
+        for op, term in terms:
+            mono = self._monomial(term)
+            if mono is None:
+                return -math.inf
+            name, power, coeff = mono
+            if power:
+                if power in seen or (symbol is not None and name != symbol):
+                    return -math.inf
+                seen.add(power)
+                symbol = name
+            coeffs[power] += -coeff if isinstance(op, ast.Sub) else coeff
+        a, b, c = coeffs[2], coeffs[1], coeffs[0]
+        if 2 not in seen or a == 0.0:
+            return -math.inf
+        # Keep a relative margin for the literals' rounding (a sympy Float
+        # holds its text to at least 53 bits).
+        if not b * b < 4.0 * a * c * (1.0 - 1e-9):
+            return -math.inf
+        least = abs(c - b * b / (4.0 * a))
+        return math.log10(least) - _FLOAT_SLACK if least > 0.0 else -math.inf
+
     def _visit(self, node: ast.AST) -> _Bound:
         if isinstance(node, ast.Constant):
             return _literal_bound(node.value, _float_text(node, self.source))
@@ -417,13 +769,16 @@ class _Checker:
             if node.id in _SAFE_FUNCTIONS or node.id == _RATIONAL:
                 raise _reject(f"'{node.id}' must be called")
             if node.id in _SAFE_CONSTANTS and node.id not in self.symbols:
-                return _Bound(digits=1, hi=0.5, lo=0.49, nonneg=True)
-            return _Bound(digits=0, hi=0.0, lo=0.0)
+                return _Bound(digits=1, hi=0.5, lo=0.49, nonneg=True, zero=False)  # pi
+            # A symbol: 0 or ±1 where it cancels (an exact rational).
+            return _Bound(digits=0, hi=0.0, lo=0.0, irr=False, pi=False)
         if isinstance(node, ast.UnaryOp):
             if not isinstance(node.op, ast.USub | ast.UAdd):
                 raise _reject(f"operator {type(node.op).__name__} not allowed")
             operand = self.visit(node.operand)
-            return operand if isinstance(node.op, ast.UAdd) else replace(operand, nonneg=False)
+            if isinstance(node.op, ast.UAdd):
+                return operand
+            return replace(operand, nonneg=operand.nonpos, nonpos=operand.nonneg, d1=-math.inf)
         if isinstance(node, ast.BinOp):
             return self._binop(node)
         if isinstance(node, ast.Call):
@@ -444,18 +799,26 @@ class _Checker:
         family = _FAMILY[type(node.op)]
         if family == "add":
             terms = [self.visit(first)] + [self.visit(rhs) for _, rhs in rest]
-            # +1: known ≥ 0, -1: known ≤ 0 (a subtracted term ≥ 0), 0: unknown.
-            signs = [1 if terms[0].nonneg else 0] + [
-                (-1 if isinstance(op, ast.Sub) else 1) if t.nonneg else 0
-                for (op, _), t in zip(rest, terms[1:], strict=True)
+            ops = [ast.Add(), *(op for op, _ in rest)]
+            # +1: the term adds a value ≥ 0, -1: one ≤ 0 (a subtracted term
+            # ≥ 0, or an added term ≤ 0), 0: unknown.
+            signs = [
+                (1 if t.nonneg else -1 if t.nonpos else 0) * (-1 if isinstance(op, ast.Sub) else 1)
+                for op, t in zip(ops, terms, strict=True)
             ]
             subtracts = any(isinstance(op, ast.Sub) for op, _ in rest)
-            return _within(_sum(terms, subtracts=subtracts, signs=signs))
+            extra_lo, d1 = self._unit_pair([first, *(rhs for _, rhs in rest)], ops, terms)
+            return _within(_sum(terms, subtracts=subtracts, signs=signs, extra_lo=extra_lo, d1=d1))
         if family == "pow":
-            return _within(_power(self.visit(node.left), self.visit(node.right), node.right))
+            # The base of a power other than x**0 and x**1 stays whole.
+            whole = _int_literal(node.right) not in (None, 0, 1)
+            base = self._isolated(node.left) if whole else self.visit(node.left)
+            return _within(_power(base, self.visit(node.right), node.right))
         acc = self.visit(first)
         for op, rhs in rest:
-            acc = _within(_product(acc, op, self.visit(rhs)))
+            # A divisor stays whole (a/b is a*b**-1).
+            b = self._isolated(rhs) if isinstance(op, ast.Div) else self.visit(rhs)
+            acc = _within(_product(acc, op, b))
         return acc
 
     def _call(self, node: ast.Call) -> _Bound:
@@ -472,31 +835,65 @@ class _Checker:
             if q == 0:
                 raise _reject("Rational() with a zero denominator")
             if p == 0:
-                return _Bound(digits=1 + _int_digits(q), hi=0.0, lo=0.0, nonneg=True)
+                return _Bound(digits=1 + _int_digits(q), hi=0.0, lo=0.0, nonneg=True, ex=False,
+                              irr=False, pi=False)
             mag = math.log10(abs(p)) - math.log10(abs(q))
-            return _Bound(_int_digits(p) + _int_digits(q), mag, mag, nonneg=p * q > 0)
+            return _Bound(_int_digits(p) + _int_digits(q), mag, mag, nonneg=p * q > 0, irr=False,
+                          zero=False, pi=False)
         if len(node.args) != 1 or isinstance(node.args[0], ast.Starred):
             raise _reject(f"{func.id}() takes exactly one argument")
-        c = self.visit(node.args[0])
+        c = self._isolated(node.args[0])
         fc = _floor(c)
         size = max(abs(c.hi), abs(fc))
         slack = _FLOAT_SLACK if c.prec else 0.0
         real_arg = not c.cplx
+        # What kind of number the result is (W1 R5-CAPS): a function of a Float
+        # is a Float; of an exact non-zero value it may be irrational (sin(1/2),
+        # sqrt(2), exp(1)); cos, exp and cosh of 0 are 1. exp never vanishes,
+        # cosh not for a real argument.
+        kinds = {
+            "ex": c.ex or c.irr or (c.zero and func.id in ("cos", "exp", "cosh")),
+            "irr": c.irr or c.ex,
+            "zero": not (func.id == "exp" or (func.id == "cosh" and real_arg)),
+            # log(-1) is i*pi, log(i) is i*pi/2.
+            "pi": c.pi or (func.id == "log" and (c.cplx or not c.nonneg)),
+        }
         if func.id == "sqrt":
+            # Of a real x < 0: i*sqrt(|x|), all imaginary.
+            im = _lo(fc / 2 - slack) if real_arg else -math.inf
             return _Bound(2 * c.digits + 1, _hi(c.hi / 2 + slack), _lo(fc / 2 - slack), c.has_log,
-                          c.prec, cplx=c.cplx or not c.nonneg, nonneg=real_arg and c.nonneg)
+                          c.prec, cplx=c.cplx or not c.nonneg, nonneg=real_arg and c.nonneg,
+                          im=im, **kinds)
         if func.id == "log":
             mag = _LN_10 * size + 1.0
             if c.prec and (c.cplx or not c.nonneg):
                 mag += math.pi  # log(-x) = log(x) + i·pi, evaluated for a Float
-            lo = -math.inf
-            if c.prec and real_arg:
-                # |log x| for a real p-bit Float x != 1: at least 2**-(p+1) near
-                # 1 (its neighbours are 1 -/+ 2**-p), pi for x < 0; an exact
-                # value (Floats cancelled) has at most ``digits`` (W1 R4-API).
-                lo = min(-(c.prec + 1) * _LOG10_2, -(c.digits + 2.0)) - slack - _FLOAT_SLACK
-            return _Bound(c.digits + 1, _hi(math.log10(mag) + slack), lo, True, c.prec,
-                          cplx=c.cplx or not c.nonneg)
+            # |log x| >= |log|x||, for the value whatever form sympy keeps it
+            # in: a floor wherever |x| stays away from 1 (W1 R5-CAPS). Not
+            # for a complex argument that may hold a log of a negative value:
+            # log(-1) = i*pi is bounded as 1 (R4-API, Remaining), so its
+            # ``hi`` is not a bound on |x|.
+            lo = _log_range_floor(fc, c.hi) if real_arg or not c.pi else -math.inf
+            if real_arg and math.isfinite(c.d1):
+                # |log x| >= |x - 1|/max(x, 1) for x > 0, and >= pi for x < 0.
+                lo = max(lo, min(c.d1 - max(_hi(c.hi), 0.0), math.log10(math.pi)))
+            if real_arg and not c.irr:
+                # |log x| for a real x != 1 that is one p-bit Float: at least
+                # 2**-(p+1) (its neighbours are 1 -/+ 2**-p), pi for x < 0; one
+                # Rational (Floats cancelled) has at most ``digits`` (W1 R4-API).
+                # An exact irrational beside a Float stays symbolic and can sit
+                # next to 1 (log(1.0 + exp(-700)) is ~1e-304): no such floor.
+                near_one = []
+                if c.prec:
+                    near_one.append(-(c.prec + 1) * _LOG10_2)
+                if c.ex or not c.prec:
+                    near_one.append(-(c.digits + 2.0))
+                lo = max(lo, min(near_one))
+            # Of a real x < 0: log|x| + i*pi.
+            im = math.log10(math.pi) - slack - _FLOAT_SLACK if real_arg else -math.inf
+            return _Bound(c.digits + 1, _hi(math.log10(mag) + slack),
+                          _lo(lo - slack - _FLOAT_SLACK), True, c.prec,
+                          cplx=c.cplx or not c.nonneg, im=im, **kinds)
         # Of a log, sympy rewrites these algebraically (tanh(log(x)) is
         # (x**2 - 1)/(x**2 + 1), exp(k*log(x)) is x**k): bound them as such.
         digits = 2 * c.digits + 2 if c.has_log else c.digits + 1
@@ -505,17 +902,32 @@ class _Checker:
             # ``1/sin(0.5*phi)`` and ``log(tanh(0.5*phi))`` as beyond float64).
             if func.id == "tanh":
                 lo = min(fc, 0.0) + _LOG10_TANH_1  # |tanh x| >= tanh(1)*min(|x|, 1)
-            elif c.prec:
-                # Zeros at multiples of pi/2: a p-bit Float is at least
-                # 2**-(2p+16) from one; a small x keeps |sin x| >= (2/pi)|x|;
-                # an exact value (Floats cancelled) has at most ``digits``.
-                scale, extra = _TRIG_ZERO_BITS
-                lo = min(-(scale * c.prec + extra) * _LOG10_2, -(digits + 1.0))
-                if func.id == "sin":
-                    lo = min(lo, fc + _LOG10_2_OVER_PI)
             else:
-                lo = -math.inf  # exact: _floor bounds it by its digits
-            return _Bound(digits, 0.0, _lo(lo - slack), c.has_log, c.prec)
+                # From the argument's range: it holds for the value, so also
+                # where sympy peels a multiple of pi/2 off it (W1 R5-CAPS).
+                lo = _trig_range_floor(func.id, fc, c.hi)
+                if not c.pi:
+                    # Zeros at multiples of pi/2: a p-bit Float is at least
+                    # 2**-(2p+16) from one, an exact value (a Rational, or an
+                    # exact irrational with no pi in it, which sympy never
+                    # reduces) with ``digits`` digits ~10**-(digits+1) from
+                    # one other than 0, and a small x keeps |sin x| >=
+                    # (2/pi)|x|. With pi in the argument sympy peels a
+                    # multiple of pi/2 off it and keeps the remainder, which
+                    # can be anything (``sin(pi + exp(-700))`` is ~1e-304,
+                    # ``cos(pi/2 + 1e-300)`` -1e-300): no such floor.
+                    near_zero = []
+                    if c.prec:
+                        scale, extra = _TRIG_ZERO_BITS
+                        near_zero.append(-(scale * c.prec + extra) * _LOG10_2)
+                    if c.ex or c.irr or not c.prec:
+                        near_zero.append(-(digits + 1.0))
+                    if func.id == "sin" and (c.prec or c.irr):
+                        near_zero.append(fc + _LOG10_2_OVER_PI)
+                    lo = max(lo, min(near_zero))
+            d1 = _cos_d1(fc, c.hi) if func.id == "cos" and not c.prec else -math.inf
+            return _Bound(digits, 0.0, _lo(lo - slack - _FLOAT_SLACK), c.has_log, c.prec, d1=d1,
+                          **kinds)
         # exp, sinh, cosh, or sin/cos/tanh of a complex argument (sin(i·y) is
         # i·sinh(y)): they grow like exp of the argument's size.
         if c.has_log and not _hi(c.hi) <= _LOG10_MAX_EXPONENT + 1e-12:
@@ -530,23 +942,63 @@ class _Checker:
         grow = MAX_CUSTOM_EXPONENT if c.has_log else 1
         hi = mag
         if func.id == "tanh":
-            # tanh of a complex argument can sit next to a pole (tanh(i*y) is
-            # i*tan(y), y near pi/2): a Float is at least ~2**-prec from one,
-            # an exact number with d digits at least ~10**-(8*(d + log10|y|))
-            # (pi's irrationality exponent). W1 R4-API: the exact case had no
-            # pole term, so tanh(sqrt(-1)*Rational(...)) ~ 1e16*I passed as ~4.8.
-            pole = _PI_IRRATIONALITY * (c.digits + max(_hi(c.hi), 0.0) + 1.0)
-            hi = mag + (c.prec * _LOG10_2 if c.prec else 0.0) + pole + 6.0
+            # tanh of a complex argument has poles at i*(pi/2 + k*pi). Sympy
+            # peels i*pi/2 multiples off it (tanh(i*(pi/2 + x)) is i*cot(x),
+            # tanh(x + i*pi/2) is coth(x)) and evaluates the remainder, so the
+            # bound is read off the value (W1 R5-CAPS):
+            # (Not with pi in the argument: a log of a negative value inside
+            # is bounded without its i*pi, so ``hi`` may be short of |z|.)
+            disk = None if c.pi else _tanh_disk_hi(c.hi)
+            if disk is not None:
+                hi = disk  # |z| < pi/2: |tanh z| <= tan|z|
+            elif c.pi:
+                # Holding pi, the argument can sit arbitrarily close to a
+                # pole, and sympy evaluates what is left beside it.
+                raise _reject(
+                    "tanh() of a complex argument of size up to "
+                    f"10**{c.hi:.3g} that may sit at a pole (an odd multiple of i*pi/2); "
+                    "only |argument| < pi/2 is bounded",
+                )
+            else:
+                # One Float (complex): at least 2**-(2p+16) from a pole, as
+                # for sin/cos; an exact value with d digits and no pi (which
+                # sympy never reduces) at least about 10**-(8*(d + log10|y|))
+                # (pi's irrationality exponent).
+                scale, extra = _TRIG_ZERO_BITS
+                pole = _PI_IRRATIONALITY * (c.digits + max(_hi(c.hi), 0.0) + 1.0)
+                float_pole = (scale * c.prec + extra) * _LOG10_2 if c.prec else 0.0
+                hi = mag + float_pole + pole + 6.0
+        d1 = -math.inf
         if func.id == "exp":
             lo = -mag  # |exp(z)| = exp(Re z) ≥ exp(-|z|): never zero
+            if real_arg and c.nonpos:
+                hi = 0.0  # exp(x) ≤ 1 for x ≤ 0 (W1 R5-CAPS: 2 - exp(-phi**2))
+            if real_arg and not c.prec and math.isfinite(fc):
+                # exp(x) = 1 only at x = 0 (sympy: exactly 1); otherwise
+                # |exp(x) - 1| ≥ 1 - exp(-|x|) ≥ |x|*(1 - |x|/2) (W1 R5-CAPS:
+                # 1/(1 - exp(-phi))).
+                if fc >= 2.0:
+                    d1 = 0.0 - _FLOAT_SLACK
+                elif fc < -300.0:
+                    d1 = fc - _FLOAT_SLACK
+                else:
+                    d1 = math.log10(-math.expm1(-(10.0**fc)))
         elif func.id == "cosh" and real_arg:
             lo = 0.0  # cosh(x) ≥ 1
+            if not c.prec and math.isfinite(fc):
+                # cosh(x) - 1 = 2*sinh(x/2)**2 ≥ 2*sinh(|x|/2)**2 ≥ x**2/2.
+                if fc < -100.0:
+                    d1 = 2.0 * fc - _LOG10_2
+                else:
+                    half = 10.0 ** min(fc, 2.0) / 2.0
+                    d1 = _LOG10_2 + 2.0 * math.log10(math.sinh(half))
         elif func.id == "sinh" and real_arg:
             lo = fc - slack  # |sinh x| ≥ |x| (W1 R4-API: was -inf)
         else:
             lo = -math.inf  # sinh(0) = 0, sin(i·y) and friends can vanish
         nonneg = real_arg and func.id in ("exp", "cosh")
-        return _Bound(digits * grow, _hi(hi + slack), lo, c.has_log, c.prec, c.cplx, nonneg)
+        return _Bound(digits * grow, _hi(hi + slack), lo, c.has_log, c.prec, c.cplx, nonneg,
+                      d1=d1 - _FLOAT_SLACK, **kinds)
 
 
 def _build(node: ast.AST, source: str, symbols: dict[str, sp.Symbol]) -> sp.Expr:
