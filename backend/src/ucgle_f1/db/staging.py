@@ -168,7 +168,7 @@ def _password_forms(url: str) -> set[str]:
     return forms
 
 
-def secret_values(names: Sequence[str], env: Mapping[str, str]) -> set[str]:
+def values_to_hide(names: Sequence[str], env: Mapping[str, str]) -> set[str]:
     """Every value derived from the secrets in ``names`` that a message could show."""
     values: set[str] = set()
     for name in names:
@@ -199,7 +199,7 @@ def derived_values(names: Sequence[str], env: Mapping[str, str]) -> list[str]:
     """The values to mask under Actions, one per line."""
     # One workflow command per line; a value with a line break is masked line by line.
     lines = {
-        line for value in secret_values(names, env) for line in value.splitlines() if line.strip()
+        line for value in values_to_hide(names, env) for line in value.splitlines() if line.strip()
     }
     return sorted(lines)
 
@@ -290,7 +290,7 @@ def run_migrate(env: Mapping[str, str], out: TextIO, err: TextIO) -> int:
     try:
         applied = apply_migrations(url)
     except Exception as exc:  # reported redacted, never as a traceback (R9)
-        return _failed("migrations", exc, err, secret_values(MIGRATE_NEEDS, env))
+        return _failed("migrations", exc, err, values_to_hide(MIGRATE_NEEDS, env))
     for version in applied:
         out.write(f"applied {version}\n")
     out.write(f"migrations: {len(applied)} applied\n")
@@ -326,7 +326,7 @@ def _seed_failed(exc: Exception, env: Mapping[str, str], out: TextIO, err: TextI
         return _refused("admin seed", _one_line(redact(str(exc), core)), err)
     if isinstance(exc, httpx.InvalidURL):
         return _refused("admin seed", SUPABASE_URL_INVALID, err)
-    return _failed("admin seed", exc, err, secret_values(SEED_NEEDS, env))
+    return _failed("admin seed", exc, err, values_to_hide(SEED_NEEDS, env))
 
 
 def run_seed(env: Mapping[str, str], out: TextIO, err: TextIO, *, email: str = ADMIN_EMAIL,

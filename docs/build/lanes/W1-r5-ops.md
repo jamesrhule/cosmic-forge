@@ -42,7 +42,7 @@ and their tests fail there for the finding's reason (evidence file,
   `staging.redact(text, secrets)` replaces every secret value, and every
   piece of one 4 or more characters long (`MIN_FRAGMENT`), with `***`;
   shorter secrets are replaced where they appear whole. Library and unknown
-  exceptions are redacted with every secret value (`secret_values`): the
+  exceptions are redacted with every secret value (`values_to_hide`): the
   password as each parser reads it (written and decoded), the service-role
   key, the whole `DATABASE_URL` (raw, libpq form, decoded) and
   `SUPABASE_URL`. Any exception (`except Exception`) is one redacted line
