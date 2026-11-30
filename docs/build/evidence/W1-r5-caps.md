@@ -131,6 +131,80 @@ All three pages are byte-identical, and no error text appeared on either build.
 - The last two hashes equal R4-FEOPS's.
 - Nothing under `e2e/__screenshots__/` changed, and `R19.sha256` is untouched.
 
+## Follow-up: the R5-CAPS verifier's findings on `7408cfc` (C1–C6)
+
+The verifier's report is `scratchpad/round5/r5caps-result.json` (key
+`verify`). Each item was reproduced on `7408cfc` first. "Before" ran the new
+tests against `7408cfc`'s `backend/src` (extracted with `git archive` and put
+first on `PYTHONPATH`, with `supabase/` beside it for the conftest) or, for
+the linter, with `src/lib/potentialValidator.ts` put back to `7408cfc`.
+Scripts are in `scratchpad/r5caps2/`.
+
+**Reproduced on `7408cfc`** (`repro_c1.py`, `probe_c5.py`):
+
+| Payload | `7408cfc` | This branch |
+|---|---|---|
+| `1 - (1.0 + 3.3e-16)**1` | floor 10\*\*-15.49, value 10\*\*-15.65 (unsound) | floor 10\*\*-15.96 |
+| `1 - sqrt(1.0 + 7.7e-16)` | floor 10\*\*-15.53, value 10\*\*-15.65 (unsound) | floor 10\*\*-15.96 |
+| `exp(exp(exp(-5.846623e-16/(1 - (1.0 + 3.3e-16)**1))))` | accepted (builds 6.7e+480509) | refused at once ("exp() of argument up to 10\*\*110") |
+| `exp(-2.2e-13/(1 - (1.0 + 3.3e-16)**1))` | accepted with hi 303 (builds 1.97e+430) | refused ("10\*\*3.32") |
+| `phi + sin(exp(exp(7.600520e-155/(1 - (1.0 + 3.3e-16)**1)**10)))` | passes the caps, then sympy hangs | refused ("10\*\*5.55") |
+| `V0*tanh(phi/sqrt(6*alpha))**(2*n)`, `V0*(1 - exp(-sqrt(2/(3*alpha))*phi))**(2*n)` | refused ("may exceed 1.798e+308") | accepted, V as the formula |
+| `phi*exp(Rational(1, 2)*log(0.25*2**Rational(3, 4)))`, `V0*exp(log(phi*0.25*2**Rational(3, 4))/2)`, `exp(log(0.25*2**Rational(3, 4))/2 + phi)`, and the same with `Rational(3, 2)`, `/3`, `+ 1`, `+ log(phi)` | did not finish in 12 s | accepted in < 0.03 s |
+| `phi + 0e-99999999999` | did not finish (sympy's parse) | accepted in 0.02 s |
+| linter, 4096 `(` / 40,000 `(` | 354 ms / about 49 s | 1.4 ms / 0.2 ms (one message) |
+| linter, `(exp)(phi)`, `((sin))((phi))`, `(Rational)(1, 2)*phi`, `(exp\n)(phi)`, `a·b*phi`, `℘*phi`, `x\u200d*phi` | errors ("`exp` must be called", "`)(`", "`·` is not allowed", "Unexpected indentation") | none |
+
+**Per item.**
+
+| ID | Fix | Regression tests | `7408cfc` (reason) | After |
+|---|---|---|---|---|
+| C1 | `_float_gap` in `1 ± T`, `sqrt`, `x**n` (n ≥ 2) and a Float `exp`; a sum of Floats only is one Float | `backend/tests/test_r5_caps_potential_bounds.py::test_c1_a_float_next_to_1_keeps_only_its_rounded_distance` (4, in a child) | 3 failed: "accepted" (the verifier's three); `exp(-2.2e-13/(1 - sqrt(1.0 + 7.7e-16)))` was refused already (guard) | 4 pass, each refused in about 1 s |
+| | (soundness) | `::test_r5_bounds_hold_for_the_value_sympy_builds`, 16 new constants | 12 failed, each "floor 10\*\*F above the value 10\*\*V" (the verifier's two and 10 fuzz finds); 4 guards | pass |
+| | (fuzz) | `::test_c1_bounds_hold_for_constants_built_from_floats_next_to_1` (seed 20261130, 1,500 constants) | failed: 10 unsound bounds | pass |
+| C2 | \|tanh z\| ≥ \|z\|·tanh(r)/r; \|e\*\*z − 1\| ≥ \|z\|·(2 − (e\*\*r − 1)/r); `1 - T` with a complex T | `::test_c2_alpha_attractors_with_a_parameter_exponent_are_accepted` (6, V at φ = 0.6, 1.3, 2.7, 5.5 for (α, n) = (1, 1) and (2.5, 1.5), rel 1e-12); 6 constants (guards: `7408cfc` refuses them or bounds them soundly) | 6 failed: "a subexpression may exceed 1.798e+308" | pass |
+| C3 | linear frames; one message past 4096 characters or 200 brackets; one-entry cache | `src/lib/__tests__/potentialValidator.test.ts` "linear time and the backend's limits" (3) and 5 vectors | the time budget test took 127.7 s (budget 0.5 s), the limits test failed, 2 vectors failed | pass (the budget test in a few ms) |
+| C4 | a zero literal is `sp.Float(0)` | `::test_c4_a_zero_literal_with_a_huge_exponent_is_not_parsed_by_sympy` | did not finish (stopped at 60 s) | pass in < 2 s |
+| C5 | `log`'s Float×surd argument is collapsed | 4 new shapes in `::test_r5_6_a_fractional_power_of_a_float_times_a_surd_compiles` | 4 failed: "did not finish within 20 s (sympy hung)" | pass, values at rel 1e-12 |
+| C6 | Python's name rule (run, NFKC, XID) and strip; a called name in groups | 35 vectors and "parenthesised calls and Unicode names" (2) | 16 vectors and both tests failed: 15 accepted shapes got an error, and `def V(psi): return ｐｈｉ*psi` got none | pass |
+
+On `7408cfc` the backend file's new tests: 16 failed for C1 (of 55 selected), 6 for
+C2, 1 for C4 and 4 for C5. The linter file: 22 of 199 failed (before the strip
+vectors). The full validator file now has 202 tests.
+
+**Fuzzing (C1, C2).**
+- Near-ulp fuzz (`fuzz_ulp.py`): constants from 53-bit Floats near 2\*\*-52 (`1 ± T` with 2, 3, 4 or 17 digits, `sqrt`, `x**n`, `exp`/`cosh`/`cos` of T, `exp(log(x))`, `1 + T*phi/phi`, Rationals), their distance from 1 and descendants (`1/Y`, `sinh`, `tanh`, `Y**-3`, `exp(c/Y)`, `exp(exp(…))`). On `7408cfc`: 120 unsound in 20,000 (seed 11). Final code: seeds 11–14, 4 × 30,000, 0 unsound, 0 timeouts, 0 other exceptions.
+- Complex-argument fuzz (`fuzz_c2.py`): `tanh(z)`, `1 - exp(z)`, their reciprocals and powers, for z built from `sqrt(-1)`, `sqrt(x - 2)`, `log(-1)/sqrt(-1)`, Floats up to 1.6 and the radius edges 1.1–1.3 and 1.5–1.58. Seeds 1–3 (4,000 + 2 × 20,000): 0 unsound.
+- R5-CAPS's general fuzz (`scratchpad/r5caps/fuzz.py`), seeds 21–23 (3 × 15,000): 0 unsound, 0 timeouts.
+
+**Over-refusal.** The 173-potential corpus gives the same verdicts as
+`7408cfc`. A 26-shape alpha-attractor and power corpus (`alpha.txt`) gives
+exactly `c4ddffc`'s verdicts; against `7408cfc`, 10 are newly accepted
+(T- and E-models with `**n` or `**(2*n)`, `tanh(sqrt(phi))**(2*n)`) and none
+newly refused.
+
+**Linter differential check.** The R5-CAPS sets (51,858 snippets) and five
+new mutation sets with parenthesised names and Unicode characters
+(`lintfuzz/gen3.py`, seeds 31–35, 39,967 snippets) against `_custom_expr`,
+magnitude refusals left out. After C6's first commit the new sets showed 9
+disagreements, all a leading or trailing U+00A0 or U+3000, which Python's
+`str.strip()` removes; after `973af5e` all 91,825 agree.
+
+**R19.** The changed frontend code is the linter (`potentialValidator.ts`).
+Production builds served on workerd (`wrangler dev`, ports 4630 and 4631):
+before is the R5-CAPS build at `0f8d644` (`git diff 0f8d644 7408cfc -- src
+public` is empty), after is `973af5e`. The same `shoot.cjs` procedure with
+Chrome for Testing 158.0.8127.36 at `/opt/pw-browsers/chromium`:
+
+| Route | Size | Differing pixels | sha256 (before = after) |
+| ----- | ---- | ---------------- | ----------------------- |
+| `/` | 1440×2478 | 0 | `8fcb46605202ad5aedb030d764c67708ceed321cfc56a5dd5e6fb324a9dd94cc` |
+| `/visualizer` | 1440×900 | 0 | `5a5f8000df12f5486393264f237645105be7893d386f045b8338ee1d61154510` |
+| `/visualizer/kawai-kim-natural` | 1440×900 | 0 | `2f3c3daa23b692379932d6b2c869162815eea81db0b49ff4e8e93df42e2e88b0` |
+
+The hashes equal the round-5 ones. Nothing under `e2e/__screenshots__/` or
+`R19.sha256` changed.
+
 ## Suites (this branch)
 
 Commands are as in CI (`.github/workflows/ci.yml`). They ran once at the end,
