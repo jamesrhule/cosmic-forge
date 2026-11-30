@@ -31,6 +31,33 @@ for r in "${routes[@]}"; do
   echo "$code $r"
   [ "$code" = "200" ] || fail=1
 done
+# Every response the Worker renders carries the production security headers,
+# a 404, a redirect and a disabled domain's page included (Gate 1 round 5,
+# W0-FIX3 verifier: h3 copied them into 2xx responses only).
+header_routes=("/ 200" "/r5-security-headers-probe 404")
+if [ "${1:-}" != "all-domains" ]; then
+  # Default build: the admin page and disabled domains are not found, and an
+  # unknown run id redirects to the visualizer's canonical search.
+  header_routes+=("/admin/verdict 404" "/domains/chemistry.molecular/configurator 404"
+    "/visualizer/r5-security-headers-probe 307")
+fi
+for entry in "${header_routes[@]}"; do
+  r="${entry% *}"; want="${entry##* }"
+  hdrs="$(curl -s -D - -o /dev/null "http://127.0.0.1:$PORT$r" | tr -d '\r')"
+  code="$(printf '%s\n' "$hdrs" | head -1 | cut -d' ' -f2)"
+  missing=()
+  [ "$code" = "$want" ] || missing+=("status $code, not $want")
+  printf '%s\n' "$hdrs" | grep -qi "^content-security-policy:.*frame-ancestors 'none'" || missing+=("CSP frame-ancestors 'none'")
+  printf '%s\n' "$hdrs" | grep -qi '^x-frame-options: DENY$' || missing+=("X-Frame-Options DENY")
+  printf '%s\n' "$hdrs" | grep -qi '^strict-transport-security: max-age=' || missing+=("HSTS")
+  printf '%s\n' "$hdrs" | grep -qi '^x-content-type-options: nosniff$' || missing+=("nosniff")
+  if [ "${#missing[@]}" -gt 0 ]; then
+    echo "headers $r: missing $(IFS=,; echo "${missing[*]}")"
+    fail=1
+  else
+    echo "headers $code $r"
+  fi
+done
 if grep -q 'ERROR' "$LOG"; then
   echo "Worker logged errors:"; grep -A5 'ERROR' "$LOG" | head -40
   fail=1

@@ -32,6 +32,16 @@
  * TanStack Start upgrade (lane W0-npm) no header from the middleware was sent
  * at all, so dev had no framing restriction then either.
  *
+ * Which set a response gets depends on where the code runs, not on the build
+ * mode (`productionHeaders`): the dev set only on the Vite dev server itself.
+ * Any bundle `vite build` produced, `--mode development` (`build:dev`)
+ * included, gets the production set wherever it is served (Gate 1 round 5).
+ *
+ * Every response the Worker renders carries them, 404 and error pages
+ * included (`withSecurityHeaders`): h3 copies headers set through the event
+ * (`setResponseHeaders`) into 2xx responses only, so before round 5 a 404,
+ * a redirect or an error page went out with none of them.
+ *
  * `upgrade-insecure-requests` is sent only on https. On a plain-http origin
  * (local `wrangler dev`, the e2e servers) the document itself is insecure, so
  * the directive secures nothing and only turns same-origin asset loads into
@@ -256,6 +266,38 @@ export function securityHeaders(options: CspOptions): Record<string, string> {
     "Cross-Origin-Opener-Policy": "same-origin",
     "X-DNS-Prefetch-Control": "off",
   };
+}
+
+/**
+ * True unless the code runs on the Vite dev server. TanStack Start's Vite
+ * plugin defines `process.env.TSS_DEV_SERVER` as "true" for `vite dev` (the
+ * `serve` command) and "false" for every `vite build`, whatever `--mode`, so
+ * a bundle that can be deployed never gets the frameable dev headers.
+ * `NODE_ENV` is not used: `vite build --mode development` can set it to
+ * "development" in a bundle that is then served like any other.
+ */
+export function productionHeaders(tssDevServer: string | undefined): boolean {
+  return tssDevServer !== "true";
+}
+
+/**
+ * `response` with every header in `headers` set on it, the same object when
+ * its headers can be changed, otherwise a copy (same status, body and other
+ * headers). Used for every response the request middleware sees: h3 copies
+ * headers set through the event into 2xx responses only (h3 2.x
+ * `prepareResponse`), so 404s, redirects and error pages need them on the
+ * response itself.
+ */
+export function withSecurityHeaders(response: Response, headers: Record<string, string>): Response {
+  try {
+    for (const [name, value] of Object.entries(headers)) response.headers.set(name, value);
+    return response;
+  } catch {
+    // Immutable headers (e.g. Response.redirect(), fetch()): copy the response.
+    const copy = new Response(response.body, response);
+    for (const [name, value] of Object.entries(headers)) copy.headers.set(name, value);
+    return copy;
+  }
 }
 
 /** 128 random bits, base64 (CSP nonce-source grammar). */
