@@ -229,6 +229,15 @@ const IDENTIFIER = /^[\p{XID_Start}_]\p{XID_Continue}*$/u;
 const MAX_SOURCE_CHARS = 4096;
 /** Python's tokenizer refuses brackets nested deeper than this (`MAXLEVEL`). */
 const MAX_BRACKET_DEPTH = 200;
+/** Python's `str.isspace()` characters: the backend parses `source.strip()`. */
+const PY_SPACE = "\t\n\v\f\r\x1c-\x20\x85\xa0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000";
+const PY_STRIP = new RegExp(`^[${PY_SPACE}]+|[${PY_SPACE}]+$`, "g");
+const PY_NON_SPACE = new RegExp(`[^${PY_SPACE}]`);
+
+/** What `strip()` removes, as spaces (newlines kept), so positions stay put. */
+function pyStrip(source: string): string {
+  return source.replace(PY_STRIP, (run) => run.replace(/[^\n\r]/g, " "));
+}
 // Python's numeric literals (decimal, hex, octal, binary, imaginary), with
 // single underscores between digits.
 const NUMBER =
@@ -246,7 +255,7 @@ function error(line: number, column: number, message: string): PotentialLintIssu
 function tokenize(source: string): Tokens {
   const issues: PotentialLintIssue[] = [];
   const lines: LogicalLine[] = [];
-  const firstChar = source.search(/\S/);
+  const firstChar = source.search(PY_NON_SPACE);
   let current: LogicalLine | null = null;
   let depth = 0;
   let i = 0;
@@ -799,7 +808,7 @@ function lint(source: string): PotentialLintIssue[] {
     ];
   }
   const issues: PotentialLintIssue[] = [];
-  const { lines, issues: tokenIssues, tooDeep } = tokenize(source);
+  const { lines, issues: tokenIssues, tooDeep } = tokenize(pyStrip(source));
   if (tooDeep) return [tooDeep];
 
   if (lines.length === 0) {

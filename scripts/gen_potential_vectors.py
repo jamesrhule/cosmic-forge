@@ -252,6 +252,9 @@ SNIPPET_CASES: list[str] = [
     "phi\u00a0+ 1",
     "\U0001d465*phi",
     "\u0661*phi",
+    "\u00a0phi**2\u3000",
+    "\u2028\n phi\u00a0",
+    "\ufeffphi",
     # The backend's length limit and Python's bracket depth limit (C3).
     "phi**2  # " + "c" * 4086,
     "phi**2  # " + "c" * 4087,
