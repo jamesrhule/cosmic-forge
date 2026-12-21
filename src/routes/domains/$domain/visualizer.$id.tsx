@@ -1,9 +1,10 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { DomainShell, resolveDomain } from "@/components/domain-shell";
 import { getDomainVisualization, getVisualization } from "@/services/qcompass/visualizer";
 import { openDomainStream } from "@/services/visualizerStream";
 import { FEATURES } from "@/config/features";
+import { usesApi } from "@/lib/sdk";
 import { DomainVisualizerSurface } from "@/components/visualizer/domain-layouts/surface";
 import type { VisualizationTimeline } from "@/lib/domains/types";
 import type { DomainTimelineResponse } from "@/types/manifest";
@@ -17,15 +18,21 @@ import { SyntheticFramesLabel } from "@/components/visualizer/synthetic-frames-l
  * P0-02 folded the router-branch `/visualizer/$domain/$id` route in
  * here: every non-cosmology domain renders its panel layout
  * (`DomainVisualizerSurface`); with `FEATURES.liveDomainStream` on,
- * frames from `openDomainStream` are appended live. Cosmology keeps the
- * existing behaviour unchanged (its full surface lives at
- * `/visualizer/$runId`).
+ * frames from `openDomainStream` are appended live. Cosmology's full surface
+ * lives at `/visualizer/$runId`: bundled runs are sent there, and API builds
+ * keep this route's summary card.
  */
 export const Route = createFileRoute("/domains/$domain/visualizer/$id")({
   // The loader returns only the (serialisable) domain id: the plugin
   // object carries functions, which SSR dehydration cannot serialise.
   loader: ({ params }) => {
     const plugin = resolveDomain(params.domain);
+    // A bundled cosmology run has one visualizer, `/visualizer/$runId`. This
+    // route has no fixture of its own for it and used to end on "No visualizer
+    // timeline is available" for every run.
+    if (plugin.id === "cosmology.ucglef1" && !usesApi()) {
+      throw redirect({ to: "/visualizer/$runId", params: { runId: params.id } });
+    }
     return { domainId: plugin.id, label: plugin.label };
   },
   component: VisualizerDetail,
