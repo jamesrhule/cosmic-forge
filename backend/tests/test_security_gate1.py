@@ -54,15 +54,15 @@ def _url() -> str:
 
 
 def _user(conn: psycopg.Connection, email: str) -> str:
-    return str(conn.execute("insert into auth.users (email) values (%s) returning id", (email,)).fetchone()[0])
+    return str(conn.execute(
+        "insert into auth.users (email, email_confirmed_at) values (%s, now()) returning id", (email,),
+    ).fetchone()[0])
 
 
-def _as(conn: psycopg.Connection, user_id: str, *, verified: bool = False) -> None:
+def _as(conn: psycopg.Connection, user_id: str) -> None:
     """Act as a Supabase ``authenticated`` user (PostgREST's convention)."""
     conn.execute("set local role authenticated")
-    claims: dict[str, Any] = {"sub": user_id, "role": "authenticated"}
-    if verified:
-        claims["email_verified"] = True
+    claims = {"sub": user_id, "role": "authenticated"}
     conn.execute("select set_config('request.jwt.claims', %s, true)", (json.dumps(claims),))
 
 
@@ -273,13 +273,13 @@ def test_h1_tenant_slug_dev_and_uuid_shapes_are_reserved() -> None:
               "{0b9c0e1e-6a8e-4c1e-9d52-0d6a3c1b2f10}")
     for slug in shaped:
         with psycopg.connect(url) as conn:
-            _as(conn, mallory, verified=True)
+            _as(conn, mallory)
             with pytest.raises(psycopg.errors.CheckViolation):
                 conn.execute(
                     "insert into public.tenants (name, slug, created_by) values ('x', %s, %s)", (slug, mallory),
                 )
     with psycopg.connect(url) as conn:
-        _as(conn, mallory, verified=True)
+        _as(conn, mallory)
         conn.execute("insert into public.tenants (name, slug, created_by) values ('m', 'mallory-co', %s)", (mallory,))
         conn.commit()
     with psycopg.connect(url) as conn, pytest.raises(psycopg.errors.CheckViolation):
@@ -900,7 +900,8 @@ def test_sf4_agent_memory_is_tenant_scoped(tenants: dict[str, Any]) -> None:
         with psycopg.connect(url) as conn:
             _as(conn, user)
             assert conn.execute("select count(*) from public.agent_patches").fetchone()[0] == expected
-            assert conn.execute("select count(*) from public.agent_approval_tokens").fetchone()[0] == 0
+            with pytest.raises(psycopg.errors.InsufficientPrivilege):  # a token id is a bearer secret
+                conn.execute("select count(*) from public.agent_approval_tokens")
             conn.rollback()
 
 
