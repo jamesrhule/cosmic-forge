@@ -1677,6 +1677,111 @@ and the M8 `/ws/qcompass/...` route already use.
     - Why the old one is wrong now: a tier written by the database owner after `tenants_write_guard` is exactly what billing does, a row the guards can produce, which Decision-by-build 52 (the amendment of Decision-by-build 6) reports as a warning and does not block. Its stdout assertion also pinned the tenant id in the job log, which the amendment forbids (kinds and counts only, Decision-by-build 57). The property it protects (a forged row blocks every deploy, before any Auth request, until resolved) is kept with a row that is forged in fact.
     - Proof: on `dca8edc` the new version fails on its stdout assertion (the old line, with the tenant id three times and `slug paid-r5-…`); on the lane branch it passes. The old planting (an owner insert after the guards) now yields rc 0 with the warning line, which `test_seed_warns_but_runs_after_routine_tenant_operations` pins. The follow-up verifier notes the stdout assertion got stronger (starts-with → exact match).
     - Coordinator addition (`32c4303`; the follow-up verifier's NIT, R4 bookkeeping): the old `_counts(db) == (0, 0)` could not stay literal, because the new planting creates olive in `auth.users`. The follow-up had replaced it with an admin-role count only. It is restored as `_counts(db) == before == (before[0], 0)`, taken around the refused seed: no Auth user is created and no admin is granted.
+- **[P1-04] Seven tests corrected for the physical M4 path** (lane notes `docs/build/lanes/W1-p104.md` → "Corrected tests (old → new, with proof)", full proofs there; commit `1c90b3f`). All in `backend/tests/unit/test_m4_units_and_refusal.py` unless stated. Each old assertion pinned the pre-P1-04 proxy, which PHYS3 routed to P1-04 to change ("P1-04 corrects it to ≈ 0, with this lane's end-to-end rescale as proof"). Every old assertion that still describes the legacy proxy is kept and now runs on that path. The later R5 route changed some of these again; see `[R5-PHYS]` above.
+  - `test_delta_n_l_divides_by_t_reh_in_reduced_planck_units`.
+    - Old: `pr.anomaly.delta_N_L == approx(source/(16π² T_reh³), rel=1e-10)`. In the file the call is `pytest.approx(expected, rel=1e-10, abs=0)` with `expected = source / (16.0 * np.pi**2 * (T_REH_GEV / M_PL_GEV) ** 3)`.
+    - New: the same assertion on the legacy proxy (`delta_N_L(AnomalyInputs(..., background=None))`), plus, for the pipeline, `delta_N_L == approx(n_L_end·T_reh/(4H_end²), rel=1e-12, abs=0)` with T_reh in M_Pl.
+    - Why the old one was wrong: the pipeline no longer uses the proxy, whose value scales ∝ c.
+  - `test_normalisation_residual_matches_a_full_rescaled_run`.
+    - Old: `resid == approx(c − 1, rel=1e-9)`; end-to-end ratio `approx(1 + resid, rel=1e-2)` (both with `abs=0` in the file).
+    - New: `resid <= 1e-6`; end-to-end physical ratio `approx(1 + resid, rel=1e-6)` (tighter); the legacy proxy keeps `ratio == approx(c, rel=1e-2)` and its own residual `approx(c − 1, rel=1e-9)`.
+    - Measured: resid 8.0e-10; end-to-end ratio 1 ± 1e-9.
+  - `test_run_result_refuses_eta_b_on_the_normalisation` → `test_run_result_refuses_eta_b_while_the_uv_band_is_unconverged` (renamed).
+    - Old: reason contains "normalisation".
+    - New: budget, normalisation residual and V4 disagreement are all ≤ 0.5 %, the UV share is > 0.5 %, the reason contains "UV", RunResult η_B and its uncertainty are NaN, and the UV share equals an independent band cut (rel 1e-6).
+    - Why the old one was wrong: the normalisation residual is 8e-10, so the old reason no longer holds.
+    - Later change: the UV-share assertion is now the robust max(last, ext) share of the R5 route (see `[R5-PHYS]` above).
+  - `_fake` helper. New optional `v4`, `uv` and `n_l` attributes, defaults 0, 0, 1, so every old assertion keeps its meaning. Eight assertions were added to `test_eta_b_refusal_rule` for the new conditions (V4 disagreement, parity zero, UV band), including fail-closed on NaN and on absence.
+  - `test_m4_reports_that_it_has_not_applied_the_adiabatic_subtraction` → `test_m4_reports_whether_it_applied_the_adiabatic_subtraction` (renamed).
+    - Old: the module constant is False, the pipeline flag is False, `_adiabatic_subtraction` is zero.
+    - New: the constant is True, the pipeline flag is True, `adiabatic_order == 4`, the legacy proxy's flag is False, and `_adiabatic_subtraction` is still zero (the legacy hook).
+  - `test_a_zero_source_run_does_not_publish_eta_b_zero`.
+    - Old: reason contains "adiabatic subtraction".
+    - New: `n_L_end == 0.0` and the reason contains "parity". η_B NaN and S8/S14 FAIL with value None are unchanged.
+    - Why the old one was wrong: with the subtraction implemented, the old reason no longer applies. Without the new parity condition, η_B was published as −0.0 ± −0.0 (measured on the lane branch), which is what that test exists to prevent.
+  - `test_s8_s14_do_not_publish_a_refused_eta_b`.
+    - Old: notes contain "normalisation".
+    - New: notes contain "UV". Verdict FAIL, value None and references are unchanged.
+  - `backend/tests/unit/test_eta_b_gating.py::test_the_fixture_run_is_refused_everywhere`: docstring only ("M4 normalisation" → "n_L not converged in the UV"). Assertions unchanged.
+  - Not repeated here: the adapter snapshot `backend/tests/test_qcompass_adapter/test_adapter_matches_direct_pipeline_eta_b.yml` (`audit_passed: 10` → `12`, with S5 and S6 flipping FAIL → PASS_S and FAIL → PASS_P) is already recorded under Decisions, and `[R5-PHYS]` above records its later `12` → `11`. The V2 η_B `xfail` is untouched.
+  - Repository check: each new assertion above is in the named file on this branch, and each old one was last present in `1c90b3f^` (`git log -S` finds `1c90b3f`).
+- **[API3] One test fixture corrected, four assertions added** (lane notes `docs/build/lanes/W1-api3.md` → "Corrected tests (old → new, proof)"; commit `0096bae`).
+  - `[PHYS3-ZERO]` `backend/tests/unit/test_m4_units_and_refusal.py::test_eta_b_refusal_rule`.
+    - Old: `_fake(drift, resid)` built an `anomaly` with `normalisation_residual` only, and `assert eta_B_refusal(_fake(1e-6, 0.0)) is None` / `assert eta_B_refusal(_fake(1e-6, 1e-3)) is None`.
+    - New: `_fake(drift, resid, *, subtracted=True)` also sets `anomaly.adiabatic_subtraction_implemented = subtracted` (`None` leaves it unset). The two `is None` assertions and the four refusal assertions are unchanged; four assertions are added: `subtracted=False` and an unset flag are refused with "adiabatic subtraction", and with `subtracted=False` the normalisation and budget cases keep their own reasons.
+    - Why the old fixture is wrong now: the rule has a fourth condition, the item's whole point. An `AnomalyResult` always carries the flag (M4 sets it on every run); a fake without it stands for no real result, and the rule fails closed on it. With the flag set to True the fake again means "every condition met", which is what the two `is None` assertions test. Coverage rises: every old assertion is kept and the new condition is tested both ways.
+  - No other existing test was changed. The SF6 test is added beside the three existing SF6 tests, which are unchanged.
+  - The same test was edited again by P1-04 (eight assertions, see `[P1-04]` above). API3's parser also forced the change of `test_frontend_potential_configs.py::test_configurator_custom_snippet_is_refused_with_a_clear_422_message`, which is recorded under `[FE3]` below.
+  - Repository check: the old `_fake(drift: float, resid: float)` is in `0096bae^`; the new signature and the four assertions are in `0096bae` and in the file now.
+- **[DB3] Nine tests corrected in round 3B** (lane notes `docs/build/lanes/W1-db3.md` → "Corrected tests (old → new, proof)"; commit `2f8f6a1`). "Before" for the round-3B items is `15e4e3c`; for R3B-D14 it is `3d2355a`. Logs are in the lane's evidence file. No test was removed or skipped.
+  - `[R3B-D14]` `backend/tests/test_security_gate1.py::test_h2_run_reads_ignore_rows_written_under_another_tenant` (rewritten, tightened).
+    - Old: seeded globex's run, `q.emit(None, run, acme, "status", {"completed", forged})`, `q.save_result(...)`, then `q.events(run, tenant_uuid=victim)`, `q.result(..., tenant_uuid=...)`, `q.result_text(..., tenant_uuid=...)`. On `3d2355a`: `TypeError: JobQueue.events() got an unexpected keyword argument 'tenant_uuid'`.
+    - New: the same forged event, plus a provenance row filed under acme (`q.save_provenance(run, acme, …)`, which `3d2355a` has), and globex's own terminal event; then globex's `GET …/runs/run_mixed` must not show "forged" and its SSE stream (bounded) must not replay it and must end. Then every old assertion, plus `q.provenance(run, tenant_uuid=victim) is None`. On `3d2355a`: `AssertionError: the run shows provenance filed under another tenant`. On `15e4e3c` and the lane branch: pass.
+  - `[R3B-D14]` `…::test_sf1_dead_letter_fails_the_run_and_writes_a_terminal_event` (rewritten, tightened).
+    - Old: set the run running with the lease (`set_run_status(…, job_id=, worker_id=, attempt=)`), reaped, then read events with `tenant_uuid=`. On `3d2355a`: `TypeError: JobQueue.set_run_status() got an unexpected keyword argument 'job_id'`.
+    - New: the dying worker sets the run running with the lease-free call every tree has; after the reap, the run must be failed and `q.events(run)` must end with the failed status event; then the tenant-filtered events give the same last event; added: the dead attempt's lease-carrying write (`set_run_status(…, "completed", job_id=…, attempt=…)`) is refused. The stream check is unchanged. On `3d2355a`: `AssertionError: the dead-lettered job left its run running` (`'running' == 'failed'`). On `15e4e3c` and the lane branch: pass.
+    - Why: the lease on the "running" write was incidental to SF1; lease-carrying writes are covered by the SF2 tests and the new last assertion. (The round-2 WORKER edit of the same test is recorded above under `[c3-attempt-lease]`.)
+  - `[R3B-D14]` `…::test_sf2_a_stale_worker_cannot_touch_a_reclaimed_job` (tightened).
+    - Old: every step after the reclaim used the post-fix signatures (`complete(…, worker_id=, attempt=)`, lease kwargs). On `3d2355a`: `TypeError` on the first `set_run_status(…, job_id=…)`.
+    - New: right after B claims the reclaimed job, worker A calls main's completion RPC through SQL as the service role, `public.complete_job(job, result, error)` (every tree has it; on the fixed tree it raises), and B's job must still be running. Then every old step and assertion, unchanged. On `3d2355a`: `AssertionError: a stale worker completed the job another worker holds` (`'succeeded' == 'running'`). On `15e4e3c` and the lane branch: pass.
+  - `[R3B-D14]` `src/lib/__tests__/cosmologyLive.test.ts` case 3, "reads agent (ucgle_f1.run) payloads, which are the RunResult itself, on the same route" (rewritten, tightened).
+    - Old: called `cosmologyRunResult(...)` directly. On `3d2355a`: `cosmologyRunResult is not a function` (the export did not exist).
+    - New: a fetch mock that serves the agent run on the platform route (payload = the RunResult) and also on the legacy `/api/runs/run_a` route, as the backend does; `getRun("run_a")` (present on `3d2355a`) must return it and must have fetched only the platform route; then the old direct call. On `3d2355a`: `expected [ 'http://api.test/api/runs/run_a' ] to deeply equal [ …/api/qcompass/domains/cosmology.ucglef1/runs/run_a ]`, i.e. `getRun` read the legacy route, the route split SF5 removed. For an agent run that legacy route still answered on `3d2355a`, so this case is not counted as SF5's regression test; case 1 is (on `3d2355a` it fails with `ServiceError` NOT_FOUND from `GET /api/runs/qc_c1`, without waiting for the run). Case 2 passes on both trees and is a guard.
+  - `[R3B-API-ORIGIN]` `backend/tests/test_plan_limits.py::test_runs_per_month_at_and_over_the_boundary` (setup only).
+    - Old: the 30 last-month and 24 this-month rows standing for API runs were inserted with no author, which round 2 took as "API-created".
+    - New: the same rows are inserted with `origin = 'api'`, as `enqueue_run` writes them. Assertions unchanged (25th run allowed, 26th is `PLAN_RUNS_PER_MONTH_EXCEEDED` with limit 25, used 25).
+    - Proof: the old version on the lane branch fails with `DID NOT RAISE PlanLimitExceeded`, because author-less rows are no longer API runs (exactly the R3B-API-ORIGIN fix); the new version can't run on `15e4e3c` (no `origin` column).
+  - `[R3B-SLUG-SQUAT]` `backend/tests/test_security_gate1_round2.py::test_r2_owner_cannot_raise_their_own_plan` (setup only).
+    - Old: `get_auth_store().issue(slug, …)` with the slug of alice's personal tenant.
+    - New: `get_auth_store().issue(personal, …)`, the tenant's UUID. The headers still use the slug. Assertions unchanged.
+    - Proof: the old version on the lane branch fails at `issue()` with `AuthError TENANT_RESERVED` (a user's tenant is never adopted by slug: the fix); the new version passes on `15e4e3c` too.
+  - `[R3B-TIER-REPORT]` `…::test_r2_forged_row_report_lists_and_keeps_forged_rows` (expected set extended).
+    - Old: the report equals exactly the three forged rows.
+    - New: the three forged rows plus `("tenant_tier_not_free", acme)` and `("tenant_tier_not_free", globex)`, the fixture's two enterprise tenants.
+    - Proof: the fixture sets both tiers to `enterprise`; the new kind lists every non-free tier by design. On `15e4e3c` the new version fails (the tier rows are missing: the residual itself).
+  - `[R3B-PLAN-PATH]` `…::test_r2_plans_stay_in_the_tenant_sandbox_and_store_a_relative_path` (expected path).
+    - Old: `plan.path == f"agent-sandbox/{tenant}/c_shared/plans/{plan.planId}.json"` with the slug.
+    - New: the same with the tenant's UUID. The other assertions (unsafe ids refused, nothing escaped, relative path, file content) unchanged.
+    - Proof: the slug key is the finding; on `15e4e3c` the new version fails on the path, the old version fails on the lane branch on the path.
+  - `[R3B-PROV-UPLOAD]` `backend/tests/test_worker_queue.py::test_provenance_is_a_row_and_a_run_artifacts_object` (pinned path).
+    - Old: `artifact_path == f"run-artifacts/{run_id}/provenance.json"`, and the single request's path is that object.
+    - New: `artifact_path == f"run-artifacts/{run_id}/provenance-{job_id}-{attempt}.json"` (job id and attempt read from `public.jobs`), the single request is a POST to that path. Everything else unchanged (one upload, status `stored`, hash in the object and the API response).
+    - Proof: the fixed name is the finding (a stale attempt's upload overwrote the reclaiming attempt's object); the old version on the lane branch and the new version on `15e4e3c` each fail on the path only.
+    - Note: the `[c3-provenance-upload]` Decision text above, which says the object path "stays `run-artifacts/<run>/provenance.json`", describes round 3A; round 3B changed it as recorded here.
+  - Repository check: all eight test names and each new assertion are in the named files on this branch; each old assertion was found with `git log -S` and is changed by `2f8f6a1` (earlier versions: `3f8e240`, `96b557c`, `9b00d56`).
+- **[FE3] Five tests corrected in round 3B** (lane notes `docs/build/lanes/W1-fe3.md` → "Corrected tests (old → new, proof)"; commit `67c6917`).
+  - `[D15]` `src/lib/__tests__/configDefaults.test.ts`, Decision 15 corrections:
+    - `"keeps the V2 natural default the Configurator displays (R19)"`: `params: { f: 7e16, Lambda4: 2.5e-7 }` → `"makes the V2 natural default the paper benchmark in Configurator units (Decision 15)"`: `params: { f: 2.118624e19, Lambda4: 2.563334027300118e-9 }`. Tightened with `f / 2.4352e18 === 8.7` and `|Λ⁴^¼ / 0.0071154324599829784 − 1| < 1e-15`.
+    - `"returns fresh objects…"`: `defaultsForPotential("natural").f).toBe(7e16)` → `.toBe(2.118624e19)`; `params.Lambda4).toBe(2.5e-7)` → `.toBe(2.563334027300118e-9)`. The mutation check is unchanged.
+    - Proof: the old values pin the default Decision 15 replaced.
+  - `[D15]` `backend/tests/test_frontend_potential_configs.py::test_configurator_defaults_come_from_the_json`: `assert _defaults()["potentialParams"]["natural"] == {"f": 7e16, "Lambda4": 2.5e-7}` (commented "R19: … unchanged") → `== {"f": 2.118624e19, "Lambda4": 2.563334027300118e-9}`, plus a new assertion that the backend converts it to `{"f_a": 8.7, "Lambda": 0.0071154324599829784}`. Proof: Decision 15.
+  - `[D17]` `backend/tests/test_frontend_potential_configs.py::test_configurator_custom_snippet_is_refused_with_a_clear_422_message`:
+    - Old: it read `DEFAULT_CUSTOM_PYTHON` from `configDefaults.ts` and asserted `validate_problem` raises "customPython must be one expression in phi".
+    - New, two tests:
+      - `test_configurator_custom_snippet_is_accepted_and_computes_main_s_potential`: the default (now canonical) passes `CosmologyManifest`, `validate_problem` and `compile_potential`, and V(φ) equals main's function at five points (rel 1e-12).
+      - `test_main_s_two_statement_custom_default_is_refused_naming_the_expression_form`: main's old default, embedded verbatim, still raises with "expression in phi". This keeps the old test's refusal coverage. The match is the substring both the current message and a Decision 17 message naming the canonical form contain.
+    - Proof: Decision 17 makes the Configurator's default the canonical form, so "the default is refused" is no longer the contract.
+    - Note: API3 owns the parser and may edit the same file; the two edits touch different tests. The later `phi0 = 5.5` correction of the first new test is recorded under Decisions (Decision-by-build 1).
+  - `[c5 LOW routes]` `src/lib/visualizer/__tests__/domainFrames.test.ts`, `"routes gravity/statmech to the M8 qcompass paths"` → `"routes every domain to the M8 qcompass paths, which the API serves (c5)"`:
+    - Old: `expect(domainVisualizationPath("api", "chemistry", "r")).toBe("/api/runs/chemistry/r/visualization")`.
+    - New: `.toBe("/api/qcompass/domains/chemistry.molecular/runs/r/visualization")`, plus a loop over all 8 domains asserting the api/ws paths and `sse === null`. The gravity WS and statmech SSE assertions are unchanged.
+    - Proof: a scratch backend test (not committed; `scratchpad/fe3/_fe3_test_viz_paths.py`, run in `backend/tests` on the lane branch and deleted) seeded one run per domain. `GET /api/runs/{short}/{id}/visualization` → **404 for all 8 domains**; `GET /api/qcompass/domains/{id}/runs/{id}/visualization` → **200, `synthetic: true`, for all 8**. The `(+2)` listed for this file under the round-3A "New tests" counts new tests only; this changed expectation is not in it.
+  - `[η_B refusal]` `e2e/live/workbench-live.spec.ts`, cosmology test:
+    - Old: `await expect(status).toContainText("η_B =")`, `expect(["number","string"]).toContain(typeof etaB)` and, for a string, `toContainText(\`η_B = ${etaB}\`)`.
+    - New: when `run_result.eta_B.refusal` is set, the value must be `null` or `"NaN"` (never a number) and the page shows exactly `η_B not published — ${refusal}`. Otherwise the value must be a finite number and the page shows "η_B =". The test also asserts the submitted potential is D15's default.
+    - Proof: the item requires the refused display, which the old assertion forbade. On `15e4e3c` the page printed the stored marker verbatim, "η_B = NaN", with no reason (vitest `etaBDisplay.test.tsx` on `15e4e3c`: received `'qc_refusedcompletedη_B = NaN'`).
+  - Repository check: each new assertion above is in the named file on this branch; each old one is in `67c6917^` (`git show 67c6917^:<file>`). The lane notes quote the old e2e `toContainText` pair; the file also had `await expect(status).toContainText(runId)` before it, unchanged.
+- **[OPS2] Two test-harness corrections in round 3B** (lane notes `docs/build/lanes/W1-ops2.md` → "Corrected tests (old → new, proof)"; commit `84fa5b8`).
+  - `[SEC-M2-allowlist]` `backend/tests/test_security_gate1_deploy.py`, the positive control's config.
+    - Old: `_CLEAN = {"name": "x", "main": "index.js", "compatibility_date": "2025-09-24", "no_bundle": True}`, with `test_m2_clean_build_output_deploys` asserting `code == 0 and token_step_ran` and `"deployed" in output` for it.
+    - New: `_CLEAN` is the real `dist/server/wrangler.json` from `bun run build` (`backend/tests/data/wrangler_build_output.json`, the build checkout path written as `${WORKSPACE}`); the assertions are unchanged.
+    - Proof the old one is wrong: the finding requires the deploy job to refuse every config except the one the build generates. The old `_CLEAN` is a hand-written four-key config the build never produces (`name` `x`, no `assets`, `rules` or binding lists; the real one has 44 top-level keys), so a correct fix must refuse it. With the old `_CLEAN` the allowlist refuses it on the lane branch for exactly that reason (`config.name: "x" is not "tanstack-start-app"` and 40 missing keys). The real config passes on `15e4e3c` and on the lane branch, so coverage is kept, and raised: the seven planted cases now sit on the real config, and the positive control now runs the allowlist step as well as the dry run.
+  - `[SEC-M2-allowlist]` Same file, the harness `_run_after_handover`. No assertion changed.
+    - The workspace now holds what the deploy job's fresh checkout holds besides `node_modules` (`wrangler.jsonc` and `scripts/check_wrangler_deploy_config.mjs`, each copied when the commit has it) and an empty `dist/client` with an `index.html` (the real config's assets directory); `${WORKSPACE}` in the planted config becomes the workspace path; two optional parameters, `outdir` (the dry run's `--outdir`) and `plant` (adds files after `dist/` is written), serve the new tests.
+    - Proof: without the checkout's files the new step cannot run, so the old harness would refuse every config, including the real one, for a reason that is not the policy; the step order, the env handling and the dry-run substitution are unchanged. The file's 22 tests pass on the lane branch, and also on `15e4e3c` with the corrected harness (the planted `build`/`containers`/`unsafe`/`.env` cases are refused there by the `jq` step, as before).
+  - Repository check: `_CLEAN` loads `data/wrangler_build_output.json` (44 top-level keys), the harness has the `outdir` and `plant` parameters; the old four-key `_CLEAN` is in `84fa5b8^`.
+- **[Gate 1 round 3B] The round-3B items "carried" in the round-3A verifier lines are closed or routed** (verifier file `docs/build/evidence/gate1-round2/round3b-fix-verify.txt`; lane heads FE3 `73429ff`, API3 `0c4848f`, DB3 `441baaf`, OPS2 `5062978`). Every `Carried into round 3B` line under the round-3A verifier outcomes (the DB R2-VIEWER-PLANT, R2-QUOTA, alias-index, API-origin, slug-squat, agent-dev-guard, redaction and `TENANT_RESERVED` lines; the WORKER c3-expr-caps, c3-provenance-upload and submit-time-compile lines; the PHYS3 θ_grav = 0, placeholder-flag and Born-helper lines; the OPS SEC-M2, branch-guard, pypi-pins and polyfill lines) is matched by an item of one of the four lanes in the verifier file. The verifier's verdicts: FE3 13 closed, 1 partial (`WORKER-NIT-replay-by-id`: the client reads SSE ids, the API route sends none yet, routed in the lane notes) and 1 not-a-bug-confirmed; API3 7 closed, 1 partial (`c3-expr-caps`); DB3 14 closed, 2 partial (`R3B-API-ORIGIN`, `R3B-REDACT`); OPS2 5 closed, 2 routing-accepted (`SEC-L5-wif`, `c6-cuda12-publish`, both BLOCKED-ON-JAMES). New findings and regressions the verifier raised are in the same file. This entry only records that the carried lines are no longer open as written; it does not restate the later rounds' outcomes.
+  - **Polyfill line.** The `[Gate 1 round 3, lane OPS]` note and the OPS "new LOW (`mkdocs.yml:66`)" line say the docs site loads `polyfill.io` and an unpinned `mathjax@3` and that it is unfixed. That is no longer so: `84fa5b8` removed the `polyfill.io` script and pinned `https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-mml-chtml.js`; `mkdocs.yml:66-70` states it (checked in the repository on this branch). The earlier lines are left as written.
 
 ## Removals with replacement
 
@@ -1820,3 +1925,33 @@ and the M8 `/ws/qcompass/...` route already use.
 - **[c6-gcp-job-env]** The gcp job's `env:` block → step-level `env` on the steps that use each value; the check step's `${!name}` over values → `HAS_*` booleans; `${{ steps.images.outputs.* }}` in the deploy step's shell → `IMAGE_*` step env.
 - **[c6-release-please]** Workflow-level `permissions` (five write scopes) → `permissions: {}` plus per-job permissions; `pip install mkdocs mkdocs-material pymdown-extensions` → hash-locked install from `docs/requirements.txt`; tag/branch refs → commit SHAs.
 - **[c7-uv-workspace-members]** `members = ["backend", "packages/*", "workers"]` and the `packages/__pycache__` exclude → the explicit member list.
+
+**[W1 round 3B and round 4 lanes, folded in from the lane notes]**
+
+- **[API3]** (lane notes `docs/build/lanes/W1-api3.md` → "Removals with replacement")
+  - `worker.py`: the definitions of `_confine_child` and `_cpu_count` → `ucgle_f1/proc_limits.py` (`confine_child`, `cpu_count`), imported back into `worker.py` under the old names. Same code, also used by the API's compile child (R20).
+  - `adapters/qcompass.py` `validate_problem`'s inline `potential_args(compile_potential(...))` → `check_potential` (the same check, plus the time limit, the `phi0` rule and exception mapping).
+  - `tools/simulator.py` `scan_parameters`: the inline cell loop (and a dead `_ = build_run_result`) → `_scan_cells` (validation) plus the run loop. Same cells, same order, same `_scan_cell`.
+  - `ucgle_f1/db/engine.py` and `qcompass_core/db.py`: the inline `create_engine` keywords → `ENGINE_KWARGS` (same values).
+- **[DB3]** (lane notes `docs/build/lanes/W1-db3.md` → "Removals with replacement")
+  - `[R3B-API-ORIGIN]` "No author means the API created the run" (`JobQueue._API_RUN = "author_user_id is null"`, the result query, `plans.enforce_at_enqueue`, the alias index predicate) → `runs.origin = 'api'`, a service-only column.
+  - `[R3B-ALIAS-INDEX]` Clients writing `runs.client_run_id` → forced null for non-privileged writers on insert, refused on update.
+  - `[R3B-SLUG-SQUAT]` `AuthStore.issue()` adopting any tenant with the slug (`ensure_tenant`) → `_key_tenant`: by slug only a tenant with no creator and no member, else by UUID.
+  - `[R3B-PLAN-PATH]` `agent-sandbox/<tenant slug>/…` → `agent-sandbox/<tenant UUID>/…`.
+  - `[R3B-PROV-UPLOAD]` One fixed object per run, `<run>/provenance.json` → one object per attempt, referenced by the row; unreferenced ones deleted.
+  - `[R3B-JWKS-4XX]` Stale-if-error on any fetch failure → on network errors, timeouts and 5xx only.
+  - `[R3B-TIMEOUT-PARSE]` Job time limits in (0, `TIMEOUT_MAX`] → in [0.1, `TIMEOUT_MAX`] s.
+- **[FE3]** (lane notes `docs/build/lanes/W1-fe3.md` → "Removals with replacement")
+  - `QCOMPASS_ONLY_DOMAINS` (`src/lib/visualizer/domainFrames.ts`) → `QCOMPASS_DOMAIN_IDS`, which covers every domain. Nothing else imported it.
+  - The inline synthetic label in `domain-layouts/surface.tsx` → `components/visualizer/synthetic-frames-label.tsx` (same text and test id), shared with the cosmology card.
+  - `src/routes/index.tsx`'s `V2_FIXTURE_RUN_ID` / `v2Fixture` (one hard-coded fixture id) → `listRunFixtureSummaries()` over the fixture registry.
+- **[OPS2]** (lane notes `docs/build/lanes/W1-ops2.md` → "Removals with replacement")
+  - `[docs-polyfill]` `https://polyfill.io/v3/polyfill.min.js?features=es6` → nothing. It polyfilled ES6 for old browsers; MathJax 3's `es5` build is self-contained. `mathjax@3` → `mathjax@3.2.2` (same file).
+  - `[c6-cuda12-publish]` The cuda12 leg of `publish-docker` → `exclude`d until `BLOCKED-ON-JAMES:cuda-image-r11` is answered. The image is still built from `docker/Dockerfile.cuda12` by `deploy.yml` (GPU worker) and can be published again by deleting the `exclude`.
+  - `[c6-pypi-pins]` `|| true` after `uv build` → none (a failed build fails the job).
+- **[R4-API]** (lane notes `docs/build/lanes/W1-r4-api.md` → "Removals with replacement")
+  - `check._compile_in_child(pot, remaining, limit)` → `_compile_in_child(pot, limit)`. The limit now starts when the slot is acquired.
+  - `compile_potential`: `sp.symbols(sorted(names))` → one `sp.Symbol(name, real=True)` per name. The Symbols are identical for every name `Potential` admits.
+  - `RunRegistry.stream` → a wrapper over `stream_with_ids` (same events, same order).
+- **[R4-FEOPS]** (lane notes `docs/build/lanes/W1-r4-feops.md` → "Removals")
+  - `[tool.hatch.build.targets.wheel.force-include]` in the seven qfull-* `pyproject.toml` files. Replaced by `packages = ["src/<pkg>"]`, which was already there and ships the same instance files. `test_release_builds.py` checks that every tracked file under the package is in the wheel, once. No capability is lost: before this, no wheel could be built at all.
