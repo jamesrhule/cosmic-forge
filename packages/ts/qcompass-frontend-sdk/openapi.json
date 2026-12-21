@@ -341,9 +341,16 @@
             "type": "string"
           },
           "provider": {
-            "default": "anthropic",
-            "title": "Provider",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Overrides the provider that serves modelId; normally omitted.",
+            "title": "Provider"
           },
           "runContext": {
             "anyOf": [

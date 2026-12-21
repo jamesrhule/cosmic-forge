@@ -670,9 +670,9 @@ export interface components {
             modelId: string;
             /**
              * Provider
-             * @default anthropic
+             * @description Overrides the provider that serves modelId; normally omitted.
              */
-            provider?: string;
+            provider?: string | null;
             /** Runcontext */
             runContext?: {
                 [key: string]: unknown;

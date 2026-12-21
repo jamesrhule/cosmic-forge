@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 from typing import AsyncIterator
 
-from .base import ChatEvent, Message, ProviderConfig
+from .base import ChatEvent, Message, ProviderConfig, ProviderUnavailableError, require
 
 
 class LlamaCppProvider:
@@ -18,14 +18,12 @@ class LlamaCppProvider:
         messages: list[Message],
         tools: list[dict],
     ) -> AsyncIterator[ChatEvent]:
-        try:
-            from llama_cpp import Llama
-        except ImportError as exc:  # pragma: no cover
-            raise RuntimeError("install backend[llamacpp]") from exc
+        require(package="llama_cpp", extra="llamacpp")
+        from llama_cpp import Llama
 
         model_path = Path.home() / ".ucgle_f1" / "models" / f"{self.config.model_id}.gguf"
         if not model_path.exists():
-            raise RuntimeError(f"model not installed: {model_path}")
+            raise ProviderUnavailableError(f"the model {self.config.model_id!r} is not installed on this server")
         llm = Llama(model_path=str(model_path), n_ctx=self.config.max_tokens * 2, seed=self.config.seed or 0)
 
         payload = [{"role": m.role, "content": m.content} for m in messages]

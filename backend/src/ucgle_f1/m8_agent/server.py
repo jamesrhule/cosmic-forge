@@ -12,6 +12,7 @@ import argparse
 import asyncio
 import json
 import logging
+import traceback
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from typing import Any, AsyncIterator
@@ -25,6 +26,7 @@ from ..domain import (
     AssistantEvent,
     AuditReport,
     BenchmarkIndex,
+    ErrorEvent,
     ModelDescriptor,
     ModelStatus,
     RunResult,
@@ -55,7 +57,7 @@ from .principal import Principal, require_scope
 from .memory import get_store
 from .memory.store import APPROVAL_MAX_TTL_SECONDS, ApprovalScope
 from .models import ProviderConfig, get_provider
-from .models.base import Message
+from .models.base import Message, ProviderUnavailableError
 from .models.registry import install_model, list_models, model_status, uninstall_model
 from .prompts import build_system_prompt
 from .runs import get_registry
@@ -253,7 +255,9 @@ class ChatRequest(BaseModel):
     messages: list[ChatMessage]
     modelId: str
     runContext: dict[str, Any] | None = None
-    provider: str = "anthropic"
+    provider: str | None = Field(
+        default=None, description="Overrides the provider that serves modelId; normally omitted.",
+    )
     temperature: float = 0.0
     seed: int = 0
 
@@ -272,7 +276,10 @@ def _mount_chat(app: FastAPI) -> None:
             model_id=req.modelId, provider=req.provider,  # type: ignore[arg-type]
             temperature=req.temperature, seed=req.seed,
         )
-        provider = get_provider(cfg)
+        try:
+            provider = get_provider(cfg)
+        except ValueError as e:
+            raise HTTPException(422, detail={"code": "INVALID_INPUT", "message": str(e)}) from e
 
         # Compose system prompt from live tool specs.
         system = Message(role="system", content=build_system_prompt(ALL_TOOL_SPECS))
@@ -290,7 +297,7 @@ def _mount_chat(app: FastAPI) -> None:
             for t in ALL_TOOL_SPECS
         ]
 
-        async def event_stream() -> AsyncIterator[dict]:
+        async def answer() -> AsyncIterator[dict]:
             from .mcp_server import _dispatch
 
             buffered_tokens: list[str] = []
@@ -352,14 +359,35 @@ def _mount_chat(app: FastAPI) -> None:
                     yield _sse(MessageCompleteEvent(message=msg))
                     return
                 elif ev.type == "error":
-                    yield {"event": "error", "data": json.dumps({"message": ev.error})}
+                    yield _error("UPSTREAM_FAILURE", ev.error or "the model's provider reported an error")
                     return
+            yield _error("UPSTREAM_FAILURE", "the model's provider stopped before finishing its answer")
+
+        async def event_stream() -> AsyncIterator[dict]:
+            """``answer()``, whose failure is a last typed event, never a cut stream (R9)."""
+            try:
+                async for event in answer():
+                    yield event
+            except (ProviderUnavailableError, DatabaseNotConfigured) as e:
+                yield _error("UNAVAILABLE", str(e))
+            except Exception as e:  # noqa: BLE001 - the response has started: no status can say it
+                # The exception's text may quote a key or an address: neither
+                # the user nor the log gets it, only its type and where.
+                where = "".join(traceback.format_tb(e.__traceback__))
+                log.warning("chat with model %r failed: %s\n%s", req.modelId, type(e).__name__, where)
+                name = getattr(provider, "config", cfg).provider or "model"
+                yield _error("UPSTREAM_FAILURE", f"the {name} provider failed ({type(e).__name__})")
 
         return EventSourceResponse(event_stream())
 
 
 def _sse(event: AssistantEvent) -> dict[str, Any]:
     return {"event": event.type, "data": event.model_dump_json()}
+
+
+def _error(code: str, message: str) -> dict[str, Any]:
+    """The chat's last event when no answer can finish: ``type``, ``code`` and what is missing."""
+    return {"event": "error", "data": json.dumps({**ErrorEvent(message=message).model_dump(), "code": code})}
 
 
 def _status(e: ServiceError) -> int:
