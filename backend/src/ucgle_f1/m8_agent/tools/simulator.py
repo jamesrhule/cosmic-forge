@@ -412,7 +412,10 @@ TOOL_SPECS: list[ToolSpec] = [
     ),
     ToolSpec(
         name="get_validation", family="simulator",
-        description="Fetch the V1–V8 validation report for a run.",
+        description=(
+            "Fetch the validation report for a run (η_B against the observed value, "
+            "id OBS; V1–V8 are benchmark papers)."
+        ),
         approvalRequired=False,
         inputSchema={"properties": {"run_id": {"type": "string"}}, "required": ["run_id"]},
         outputSchema=_schema(ValidationReport),

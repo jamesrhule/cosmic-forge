@@ -32,4 +32,4 @@ precision: standard
 
 agent:
   conversationId: conv_config_demo
-  hypothesisId: hyp_v2_recovery
+  hypothesisId: hyp_kawai_kim_baseline
