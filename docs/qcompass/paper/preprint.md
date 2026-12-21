@@ -51,8 +51,9 @@ particle-research-aware visualizer.
 For each domain: kinds, classical reference, per-domain audit
 contract. Tables of pinned numerical results (chiral condensate for
 HEP, etc.) cite the per-domain references in the bibliography. The
-cosmology table holds mechanism quantities only; it has no η_B row
-while the kernel refuses η_B (`docs/build/evidence/P1-04.md`).
+cosmology table will hold mechanism quantities only, once P1-08 lands
+with its committed script; it will have no η_B row while the kernel
+refuses η_B (`docs/build/evidence/P1-04.md`).
 
 ## 4. Phase-3 verdict pipeline
 
