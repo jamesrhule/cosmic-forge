@@ -626,7 +626,7 @@ export interface components {
             /** Description */
             description: string;
             /** Expectedeta B */
-            expectedEta_B: number;
+            expectedEta_B?: number | null;
             /** Id */
             id: string;
             /** Label */

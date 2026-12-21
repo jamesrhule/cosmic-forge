@@ -208,8 +208,15 @@
             "type": "string"
           },
           "expectedEta_B": {
-            "title": "Expectedeta B",
-            "type": "number"
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expectedeta B"
           },
           "id": {
             "title": "Id",
@@ -225,8 +232,7 @@
           "label",
           "arxivId",
           "description",
-          "config",
-          "expectedEta_B"
+          "config"
         ],
         "title": "BenchmarkEntry",
         "type": "object"
@@ -3034,6 +3040,8 @@
             "required": false,
             "schema": {
               "default": 100,
+              "maximum": 500,
+              "minimum": 1,
               "title": "Limit",
               "type": "integer"
             }
@@ -3044,6 +3052,8 @@
             "required": false,
             "schema": {
               "default": 0,
+              "maximum": 2147483647,
+              "minimum": 0,
               "title": "Offset",
               "type": "integer"
             }
@@ -3763,6 +3773,8 @@
             "required": false,
             "schema": {
               "default": 100,
+              "maximum": 1000,
+              "minimum": 1,
               "title": "Limit",
               "type": "integer"
             }
@@ -4664,6 +4676,8 @@
             "required": false,
             "schema": {
               "default": 100,
+              "maximum": 1000,
+              "minimum": 1,
               "title": "Limit",
               "type": "integer"
             }

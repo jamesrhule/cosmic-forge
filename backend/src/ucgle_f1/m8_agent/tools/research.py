@@ -29,6 +29,7 @@ from ...domain import (
 )
 from ..memory import get_store
 from ..runs import get_registry
+from .inputs import RunIdInput
 
 _BIB_PATH = Path(__file__).resolve().parents[1] / "bibliography.json"
 
@@ -52,6 +53,10 @@ class SavePlanInput(BaseModel):
     plan: ExperimentPlan
     approval_token: str
     conversation_id: str
+
+
+class CitePaperInput(BaseModel):
+    arxiv_id: str
 
 
 class ExplainAuditInput(BaseModel):
@@ -196,6 +201,16 @@ def _schema(m: type[BaseModel]) -> dict:
     return m.model_json_schema()
 
 
+TOOL_INPUTS: dict[str, type[BaseModel]] = {
+    "propose_experiments": ProposeExperimentsInput,
+    "record_hypothesis": RecordHypothesisInput,
+    "save_plan": SavePlanInput,
+    "cite_paper": CitePaperInput,
+    "explain_audit": ExplainAuditInput,
+    "summarize_literature": SummarizeLiteratureInput,
+    "suggest_next_parameter_scan": RunIdInput,
+}
+
 TOOL_SPECS: list[ToolSpec] = [
     ToolSpec(
         name="propose_experiments", family="research",
@@ -222,8 +237,7 @@ TOOL_SPECS: list[ToolSpec] = [
         name="cite_paper", family="research",
         description="Resolve an arXiv ID against the shipped bibliography.",
         approvalRequired=False,
-        inputSchema={"properties": {"arxiv_id": {"type": "string"}},
-                     "required": ["arxiv_id"]},
+        inputSchema=_schema(CitePaperInput),
         outputSchema=_schema(CitationRecord),
     ),
     ToolSpec(
@@ -244,8 +258,7 @@ TOOL_SPECS: list[ToolSpec] = [
         name="suggest_next_parameter_scan", family="research",
         description="Propose a follow-up ScanSpec anchored on a completed run.",
         approvalRequired=False,
-        inputSchema={"properties": {"run_id": {"type": "string"}},
-                     "required": ["run_id"]},
+        inputSchema=_schema(RunIdInput),
         outputSchema=_schema(ScanSpec),
     ),
 ]

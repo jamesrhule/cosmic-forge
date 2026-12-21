@@ -17,9 +17,11 @@ from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from typing import Any, AsyncIterator
 
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, ValidationError
+from sqlalchemy.exc import DataError
 from sse_starlette.sse import EventSourceResponse
 
 from ..domain import (
@@ -32,7 +34,6 @@ from ..domain import (
     RunResult,
     ChatMessage,
     MessageCompleteEvent,
-    RunConfig,
     ServiceError,
     TokenEvent,
     ToolCall,
@@ -45,6 +46,7 @@ from . import mcp_server
 from .api_errors import (
     BodySizeLimitMiddleware,
     ErrorEnvelope,
+    error_response,
     install_error_handlers,
     invalid_input,
     status_for,
@@ -83,6 +85,14 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
     yield
 
 
+async def _unstorable_value(req: Request, exc: Exception) -> JSONResponse:
+    """422 for a value the database refuses as data (SQLSTATE class 22: a NUL in
+    text, a number out of range). Every statement here is fixed, so the value
+    came from the request. The error quotes statement and values: log its type."""
+    log.warning("unstorable value on %s %s: %s", req.method, req.url.path, type(getattr(exc, "orig", exc)).__name__)
+    return error_response(422, "INVALID_INPUT", "a value in the request cannot be stored")
+
+
 def build_app() -> FastAPI:
     app = FastAPI(
         title="UCGLE-F1 Agent Orchestrator",
@@ -105,6 +115,7 @@ def build_app() -> FastAPI:
     )
     app.add_middleware(BodySizeLimitMiddleware)
     install_error_handlers(app)
+    app.add_exception_handler(DataError, _unstorable_value)
     mount_health(app)
     app.include_router(mcp_server.build_router())
     _mount_rest(app)
@@ -163,15 +174,13 @@ def _mount_rest(app: FastAPI) -> None:
     async def start(cfg: dict, principal: Principal = run) -> dict:
         # Delegate to start_run with the approval_token extracted from
         # a header-populated field; the frontend passes it in the body.
-        from .tools.simulator import start_run
+        from .tools.simulator import StartRunInput, start_run
         try:
-            config = RunConfig.model_validate(cfg["config"])
-        except ValidationError as e:  # W1-PARAMS: a refused config is 422, not 500
-            raise invalid_input(e, "config") from e
+            req = StartRunInput.model_validate({"approval_token": "", **cfg})
+        except ValidationError as e:  # W1-PARAMS: a refused or missing config is 422, not 500
+            raise invalid_input(e, "run request") from e
         try:
-            out = await start_run(
-                config, approval_token=cfg.get("approval_token", ""), tenant=principal.tenant_id,
-            )
+            out = await start_run(req.config, approval_token=req.approval_token, tenant=principal.tenant_id)
             return {"runId": out.run_id}
         except ServiceError as e:
             raise HTTPException(status_for(e.code), detail=e.to_dict()) from e

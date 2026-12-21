@@ -6,6 +6,7 @@ from pydantic import BaseModel
 
 from ...domain import Capabilities, ToolSpec
 from ..memory.store import APPROVAL_SCOPES
+from .inputs import NoInput
 
 
 class DescribeToolInput(BaseModel):
@@ -50,12 +51,18 @@ def _schema(m: type[BaseModel]) -> dict:
     return m.model_json_schema()
 
 
+TOOL_INPUTS: dict[str, type[BaseModel]] = {
+    "list_tools": NoInput,
+    "describe_tool": DescribeToolInput,
+    "get_capabilities": NoInput,
+}
+
 TOOL_SPECS: list[ToolSpec] = [
     ToolSpec(
         name="list_tools", family="introspection",
         description="Return every tool spec exposed by the server.",
         approvalRequired=False,
-        inputSchema={}, outputSchema={"type": "array"},
+        inputSchema=_schema(NoInput), outputSchema={"type": "array"},
     ),
     ToolSpec(
         name="describe_tool", family="introspection",
@@ -68,6 +75,6 @@ TOOL_SPECS: list[ToolSpec] = [
         name="get_capabilities", family="introspection",
         description="Return the server capability envelope.",
         approvalRequired=False,
-        inputSchema={}, outputSchema=_schema(Capabilities),
+        inputSchema=_schema(NoInput), outputSchema=_schema(Capabilities),
     ),
 ]
