@@ -32,34 +32,51 @@ reproduced on `7408cfc` before it was fixed (evidence, "Follow-up"):
 | C5 | verifier, R5-6 partial | Sympy's own rewrite `exp(r*log(x))` → `x**r` reached R5-6's hang without `_fractional_power`: `phi*exp(Rational(1, 2)*log(0.25*2**Rational(3, 4)))`, `V0*exp(log(phi*0.25*2**Rational(3, 4))/2)`, and inside a sum, `exp(log(0.25*2**Rational(3, 4))/2 + phi)`. |
 | C6 | verifier, R5-7 partial, NIT | The linter erred on shapes the backend accepts: a called name in parentheses (`(exp)(phi)`, `((sin))((phi))`, `(Rational)(1, 2)*phi`, `(exp\n)(phi)`) and Unicode names Python accepts (`a·b*phi`, `℘*phi`, `x\u200d*phi`). |
 
-I reproduced R5-1, R5-3 and R5-4 on the base before fixing them (evidence:
-two `cos` payloads and four `tanh` payloads hang there, and the `log` and
-`sin(pi + …)` ones are accepted with a value beyond float64). The verifier's
-own payload strings are not in the verify file, so the regression tests use
-payloads of the shapes it describes.
+**Round 3 (the two verifiers' reports on `12f8b50`).** Each was reproduced on
+`12f8b50` before the fix (evidence, "Round 3"):
+
+| ID | Finding |
+|---|---|
+| D1 | MEDIUM regression: C1's 2\*\*-p spacing floor applied to exact values. Sympy returns exact 0 when a Float cancels, so `1 + (0.0*Rational(1, 3) + R)` is an exact Rational: `exp(-5e-14/(1 - (that)**2))` built 10\*\*(1.09e15). |
+| D2 | MEDIUM, since `7408cfc`: "one Float makes the sum a Float" is false for the same reason: `(1/log(cosh(3.7e-19) - 1 + 1 + 1/10**20))**18` is 10\*\*360. |
+| D3 | LOW over-refusal: KKLTI `V0/(1 + (mu/phi)**p)` and 12 other shapes, plus `V0/sin(pi*phi)` and `V0/(exp(phi) - exp(-phi))`. |
+| D4 | LOW, linter: names were checked after NFKC, Python checks them as typed (`phi²`, `λ₄`, `™`). |
+| D5 | LOW, pre-existing: sympy's derivative never ends for cosh/tanh of `phi**Rational(p, q)` with a long p. |
+| D6 | NITs, linter and notes. |
+| D7 | Hardening: a potential that is not finite where the run starts. |
+
+## Design (round 3): measure constants, don't predict them
+
+Rounds R4-API, R5 and the follow-up each fixed one unsound lower bound and
+introduced or exposed another, because they predicted from the source how
+Floats, Rationals and irrationals cancel inside sympy. Round 3 removes the
+prediction. `potentials.py` builds and checks together (`_Builder`), and the
+new `number_size.py` measures what was built.
+
+1. **One operation at a time.** Children are built first and have passed every check. A chain `a + b - c` goes step by step.
+2. **Pre-check, before the operation.** Only four can make sympy compute something huge:
+   - a power: exponent at most 64; digits and |log10| of what it raises, times the exponent;
+   - `exp`/`sinh`/`cosh`, and `sin`/`cos`/`tanh` of a complex number: the argument at most 709.78;
+   - `exp` of a log: `k*log(x)` becomes `x**k`, also deep inside the argument (sympy's `logcombine`), so its digits count k times and k is at most 64;
+   - a quotient, a negative power or a log of a number that may be 0.
+3. **Measurement, after the operation** (`Sizes`). A number is enclosed in intervals (outward rounding, elementary functions padded) at 64, 256, 1024 and 4096 bits until |v| is known to 2\*\*-20. A value still not told from 0 has no lower bound, and step 2 then refuses what needs one. Results are memoised per subexpression and precision, so the cost is one evaluation per new node.
+4. **Symbols.** Sympy evaluates nothing until they cancel, and the number they leave is measured. `hi` bounds the numbers a sum or product can take out of a built expression, every symbol, function value and reciprocal of a sum counting as 1. `pull` bounds what a power can take out: coefficients, numeric bases, exp's argument. A sum's terms are not taken out of a power (`Add._eval_power` in 1.14), so a sum has `pull` 0 and needs no floor. That is what makes D3's shapes sound, and `(2**phi)**(1/(1.0*phi - phi + 1/10**29*phi))` is refused because its built exponent is `1e29/phi`.
+5. **CPU time.** Bounded numbers do not bound sympy's own algorithms (D5; expanding a product of n complex sums into 2\*\*n terms; evalf's repeated evaluation in nested functions of a complex constant). Building has 2 s of CPU and compiling 5 s. A watcher thread raises an exception in the compiling thread, never inside an import or a lock.
+
+**Deviations from the mandate.** None in the approach. Two details differ:
+the CPU limit, because a cap on D5's exponent alone missed the same hang
+through `exp(-1/(R + sin(phi*sqrt(-1))))` (found by this round's fuzz); and
+"distance from 1" is not measured, because the value of the function that
+would need it is measured after the operation.
 
 ## Decisions
 
-- **R5-1, R5-4: a floor holds for the value, whatever form sympy keeps it in.** The checker keeps R4-API's model (a symbol counts as 0 or ±1). Each bound now also records what kind of number a constant value can be (`_Bound` fields, each a "may be"):
-  - `ex`, a non-zero exact number; `irr`, one holding an exact non-rational number (`pi`, `sqrt(2)`, `exp(-700)`, `I`), which sympy keeps symbolic; `zero`; `pi`, pi may occur in it. A value that is none of `ex`/`irr`/`zero` is one Float.
-  - `_floor` uses the `digits` bound only for a value that is one Rational (no Float, no `irr`). Elsewhere the tracked `lo` counts, and every `lo` is now a bound on the value.
-  - A sum holding an `irr` term gets no ulp or digits floor, since `1 - (1 - exp(-700))` is `exp(-700)`. Nor does a Float sum with two complex terms, or one complex term whose imaginary part is unbounded below: `1 - exp(sqrt(-3.5e-300))` is about 1.9e-150·i. Such a sum keeps only the one-sign and dominance floors (`_sum_floor`), which are value bounds.
-  - `sin`/`cos` of a real argument:
-    - The new range floor `_trig_range_floor` takes the range of |x| from `fc` and `hi`. If the range lies between two zeros, |f| is at least its smaller end value, because |sin| and |cos| are concave there. This holds for the value, so also where sympy peels a multiple of pi/2 off the argument.
-    - Otherwise, an argument that may hold pi gets no floor.
-    - An argument without pi keeps the per-kind floors: a Float is 2\*\*-(2p+16) from a zero (Decision-by-build 1 of R4-API); an exact value with no pi is about 10\*\*-(digits+1) from a non-zero zero; and `(2/pi)·|x|` covers the zero at 0, so `sin(exp(-700))` is 1e-304.
-  - `log`: |log x| ≥ \|log\|x\|\|, read off the range wherever \|x\| stays away from 1, and ≥ \|x - 1\|/max(x, 1), from the argument's distance to 1 (`d1`). Otherwise the 2\*\*-(p+1) Float floor and the Rational floor apply only to an argument with no `irr` part. `log(1.0 + exp(-700))` now has the floor 1e-304.
-- **R5-2: sound floors for the honest shapes the verifier named.**
-  - *Completed square* (`_quadratic_floor`): a sum with one term of each degree in one symbol, with numeric coefficients (literals, `Rational`, `pi`, `sqrt`, products and powers of these) and b² < 4ac. Its floor is min over real s of \|a s² + b s + c\|. Such a sum is never a constant, so the floor also holds for every real φ. It is applied only where sympy keeps the sum whole: a divisor, the base of a power other than `x**0`/`x**1`, or a function's argument (`_isolated`). Elsewhere sympy flattens the sum into its parent.
-  - *One-sign sums kept whole* (`whole`): such a sum is at least each of its constant terms, so `exp(-1/((phi - 1.0)**2 + 1.0))` is accepted.
-  - *`1 + c*cos`*: the dominance margin drops from 0.05 to 1e-6 decades. Any positive margin gives the valid floor log10(1 - 10\*\*-margin) under the dominant term.
-  - *Squared Float sin*: the range floor (`sin(phi/2.0)` is at least (2/π)·0.5).
-  - *Distance from 1* (`d1`) keeps sound floors on shapes the base accepted with a digits floor that is not sound for an exact irrational. It covers `exp` (\|e\*\*x - 1\| ≥ 1 - e\*\*-\|x\|), `cosh` (≥ x²/2), `cos` (from the range), `sqrt` (\|x - 1\|/(√x + 1)) and an integer power of a non-negative real. `1 ± T` uses it where T is a function value or a power, so T has no parts to flatten. With it, `V0/(1 - exp(-phi))`, `V0/(cosh(phi) - 1)`, `V0*log(1 - exp(-phi))` and `1/(sqrt(1 + phi**2) - 1)` stay accepted.
-  - A sign flag `nonpos`: `exp` of a non-positive real argument is at most 1, so `V0*log(2 - exp(-phi**2))` is accepted.
-- **R5-3: `tanh` of a complex argument.**
-  - Inside \|z\| < π/2, |tanh z| ≤ tan\|z\|. This holds for any complex z, because tan's Taylor coefficients are the absolute values of tanh's. It is not used when pi may occur in z. When this was written, a log of a negative value inside z was bounded without its iπ (R5-9); that is now fixed, and keeping the rule off for pi is conservative.
-  - Beyond that disk, an argument that may hold pi is refused with "tanh() of a complex argument … that may sit at a pole". Sympy peels i·π/2 off it (`tanh(i(π/2 + x))` is `i·cot(x)`, `tanh(x + iπ/2)` is `coth(x)`) and evaluates the remainder.
-  - An argument without pi keeps the pole term. Its Float part is now 2\*\*-(2p+16), as for `sin`/`cos`.
+Superseded by the design above, and removed from the code: the value kinds,
+range floors and pi rules (R5-1, R5-4), the quadratic, whole-sum, dominance
+and distance-from-1 floors (R5-2), `tanh`'s disk and pole bounds (R5-3),
+`_float_gap` (C1) and the complex disk floors (C2). Still in force:
+
+
 - **R5-5: a float literal's decimal exponent is read first** (`decimal.Decimal`, linear time). Literals below 1e-1000 are refused before sympy parses them.
 - **R5-6: `_fractional_power`.**
   - Before a non-integer Rational power of a product that holds a Float and a surd (a non-integer power of a Rational), `_build` evaluates the product's numbers to one Float at the Float's precision.
@@ -78,83 +95,71 @@ payloads of the shapes it describes.
   - The exported API (`lintPotentialSnippet`, `PotentialLintIssue`) is unchanged.
 - **R5-10: sympy's `TypeError`/`ArithmeticError` is a refusal.** `_custom_expr` wraps `_build`, and `compile_potential` wraps the custom potential's derivatives; each raises `ValueError("custom potential: sympy could not evaluate/differentiate it (…)")`. Built-in kinds re-raise unchanged.
 - **R5-8: no fake clamp.** `previewIssue(kind, params)` names the field to fill in ("Enter a positive f/μ to preview V(ψ).") or reports that no sample is finite. `PotentialPreviewChart` then shows it in its existing empty-state box (`role="status"`) instead of the chart. With the defaults nothing changes.
-- **R5-9: `log` counts its iπ for an exact argument too.** Before, `mag += π` applied only to a Float argument that may be negative or complex; it now applies to any such argument. `exp(k*log(x))`'s factor cap is unchanged. Sympy rewrites that form as `x**k`, so for a possibly negative x, k up to 15 stays accepted (|log(±1)| ≤ 1 + π). A larger k is refused with a message that says to write `x**k`, which is accepted up to 64. `exp(64*log(phi**2))` is accepted: φ² ≥ 0 has no iπ.
-
-- **C1: a distance from 1 keeps only what Float rounding leaves** (`_float_gap`).
-  - With a Float on either side of `1 ± T`, or a Float `sqrt(x)` or `x**n` (n ≥ 2), the exact gap shrinks by 2\*\*-50·(1 + the operands' size): sympy rounds the operation, and any exact operand it converts, to at least 53 bits. 2\*\*-50 is the relative rounding `_FLOAT_SLACK` already assumes.
-  - Where the value is one real Float (no `irr`, not complex), a non-zero gap from 1 is also at least the spacing of p-bit Floats there, 2\*\*-p. A complex value gets no spacing bound: its real part can cancel and leave a tiny imaginary part.
-  - `x**1` is x itself, so it passes `d1` through unchanged; `exp`'s `d1` for a Float argument also goes through `_float_gap` (before, `exp`, `cosh` and `cos` had no `d1` for a Float).
-  - A sum of Floats and zeros only is one Float (`ex = False`), so `1 - sqrt(1.0 + 7.7e-16)` keeps the floor 2\*\*-53 instead of none.
-- **C2: floors for `tanh` and `e**z - 1` of a complex argument near 0.**
-  - |tanh z| ≥ \|z\|·tanh(r)/r for \|z\| ≤ r < π/2. tanh(z)/z is analytic with no zero in \|z\| < π/2, so its modulus is least on the circle \|z\| = r. There \|tanh z\|² = (cosh 2x − cos 2y)/(cosh 2x + cos 2y) is least where cosh(2x)/cos(2y) is; with s = (2x)², t = (2y)² = 4r² − s, d/ds log(cosh √s / cos √t) = tanh(a)/(2a) − tan(b)/(2b) ≤ 0, so the least is at y = 0, tanh r. Not used when pi may occur, as for the upper disk bound.
-  - \|e\*\*z − 1\| ≥ \|z\|·(2 − (e\*\*r − 1)/r) for \|z\| ≤ r (Taylor: \|e\*\*z − 1 − z\| ≤ e\*\*\|z\| − 1 − \|z\|; positive for r < 1.256). It is `exp`'s `d1` for a complex argument, and `1 - T` now uses `d1` for a complex T.
-  - The E-model's `sqrt(2/(3*alpha))*phi` is at most 0.82 in modulus and the T-model's `phi/sqrt(6*alpha)` 0.41, so both are well inside.
+- **R5-9: `log` of a negative value** needs no rule any more: `log(-1)**3` is measured. `exp(k*log(x))` has the cap of an exponent, k ≤ 64, whatever x's sign.
 - **C3: the linter is linear, and stops at the backend's limits.** Each token goes into the innermost frame only; a closing frame hands its token count and first non-parenthesis tokens (enough for `Rational`'s integer check) to its parent. Past 4096 characters (the backend's `MAX_CUSTOM_SOURCE_CHARS`) or 200 nested brackets (Python's tokenizer refuses 201: "too many nested parentheses") it returns one error. A one-entry cache serves the editor's second lint of the same text.
 - **C4: a zero float literal is `sp.Float(0)`**, the same 53-bit zero sympy builds from any zero text (checked for `0.0`, `0e-5` and 40 zeros), without the parse.
 - **C5: `log`'s argument gets R5-6's collapse** (`_collapse_float_surd`): a product holding a Float and a surd becomes one Float times the rest before `log`. Sympy's `exp(r*log(x))` → `x**r` rewrite then never meets the hanging shape, inside a sum included.
-- **C6: names and parenthesised calls as Python reads them.** A name is a run of ASCII letters, digits, `_` and non-ASCII characters, valid after NFKC normalization when it is XID_Start (or `_`) then XID_Continue, as in CPython's tokenizer; the token text is the normalized name, so `ｐｈｉ` is `phi` (and a legacy body using it is the phi-shadowing refusal). A name filling one or more groups is called by the `(` right after them, as `ast` reads `(exp)(phi)`.
+- **C6 and D4: names and parenthesised calls as Python reads them.** A name is a run of ASCII letters, digits, `_` and non-ASCII characters. Its characters and keywords are checked as typed (XID_Start or `_`, then XID_Continue), and only then is it NFKC-normalized: `ｐｈｉ` is `phi`, `phi²` is an error, `ｉｆ` is a plain name. A name filling one or more groups is called by the `(` right after them.
+- **D6, linter:** `strip()` is two index loops; a form feed in an indentation goes back to column 0; the backend's 512-node and 32-level limits are counted on snippets that lint clean (`sizeIssue`).
+- **D7: the submit check evaluates V, V' and V''** with numpy at the run's starting value (`initial_field`) and parameters, in the compile child, and refuses a value that is not a finite real number. It uses numpy with either backend, because JAX's first evaluation starts a compiler inside the child's memory cap.
 
 ## Decision-by-build (proposed)
 
 The coordinator numbers and ledgers these. Each has its reason and the test
-that pins it.
+that pins it. **Superseded by 17 (nothing to ledger): 1, 2, 4, 5, 6, 11, 12.**
+Round 3 rewrote 10, 15 and 16.
 
-1. **Value kinds and pi-awareness in the caps.**
-   - **The choice.** A floor may use a Float's precision or a Rational's digits only where the value is one Float or one Rational. Where a value may hold an exact irrational, only value bounds count: range, sign, dominance, distance from 1, quadratic. Where pi may occur in a trig argument beyond its first zero, there is no floor.
-   - **Why.** It is the only way the floors hold for what sympy builds (R5-1, R5-4).
-   - **Cost.** Two shapes the base accepted are refused. `V0/sin(pi*phi)`: its argument holds pi beyond the first zero of sin. `V0/(exp(phi) - exp(-phi))`: two exact irrationals that can cancel; `2*V0/sinh(phi)` is the accepted spelling.
-   - **Pinned by.** `backend/tests/test_r5_caps_potential_bounds.py::test_r5_bounds_hold_for_the_value_sympy_builds` (34 constants; 14 break the base's bounds, 5 of them R5-9's) and the R5-1/R5-3/R5-4 payload tests.
-2. **Dominance margin 0.05 → 1e-6 decades.**
-   - **Why.** The floor log10(1 - 10\*\*-margin) is valid for any positive margin, because the terms' bounds already carry their Float slack.
-   - **Effect.** `1.0 + c*cos(...)` is accepted for a Float c up to about 0.97; `_FLOAT_SLACK` (0.01 decades per Float operation) is unchanged. An exact c (`Rational(99, 100)`) is accepted.
-   - **Pinned by.** `::test_r5_2_honest_potentials_are_accepted_and_compile_to_their_formula`.
+1. ~~Value kinds and pi-awareness.~~ Superseded by 17.
+2. ~~Dominance margin.~~ Superseded by 17.
 3. **Float literals below 1e-1000 are refused** ("numeric literals must be 0 or satisfy 1e-1000 <= |x| <= 1e+30"). 1000 is `MAX_CUSTOM_CONSTANT_DIGITS`. No physical constant in reduced-Planck units is that small, and the parse costs nothing below it. Pinned by `::test_r5_5_a_tiny_float_literal_is_refused_before_sympy_parses_it`.
-4. **A trig argument with no pi keeps the digits heuristic** (`-(digits + 1)`, as for a Rational), together with the value bound `(2/π)·|x|` at the zero at 0.
-   - **Why.** Sympy never reduces such an argument, so it stays symbolic and is never evaluated eagerly.
-   - **The rigorous alternative.** A transcendence measure would be far weaker. `1/sin(sqrt(2)*(phi + 3))` shows what is at stake: the argument's range spans π, so it has the digits floor 10\*\*-7 and is accepted.
-   - **Pinned by.** `::test_r5_bounds_hold_for_the_value_sympy_builds` (`sin(exp(-700))`, `1 - cos(Rational(1, 10**100))`).
-5. **`tanh` of a complex argument:**
-   - the disk bound tan\|z\| inside \|z\| < π/2;
-   - refusal beyond it when pi may occur (pi appears, or a log of a possibly negative or complex value does);
-   - otherwise the pole term with a 2\*\*-(2p+16) Float part.
-
-   `tanh(2*sqrt(phi))` stays accepted, and `exp(tanh(sqrt(phi)))`, which R4-API's pole term refused, is accepted again. Pinned by `::test_r5_3_*` and `::test_r5_2_exp_of_tanh_of_a_possibly_complex_argument_is_accepted_again`.
-6. **The quadratic and whole-sum floors apply only where sympy keeps the sum whole** (a divisor, a power's base with an integer exponent other than 0 and 1, a function's argument). Pinned by `::test_r5_2_the_quadratic_floor_needs_a_whole_sum_with_no_real_root` (4 shapes refused) and the accepted completed squares.
+4. ~~Digits heuristic for a trig argument with no pi.~~ Superseded by 17.
+5. ~~`tanh` of a complex argument.~~ Superseded by 17.
+6. ~~Where the quadratic and whole-sum floors apply.~~ Superseded by 17.
 7. **R5-6's rewrite.** A Float times a surd is collapsed to one Float before a fractional power. This is a workaround for a sympy 1.14 hang; the alternative is to let the 10 s compile child stop it. Pinned by `::test_r5_6_a_fractional_power_of_a_float_times_a_surd_compiles` (4 shapes, each compiled to its formula at rel 1e-12).
 8. **The linter now checks argument counts and grammar.** R4-FEOPS had declared these backend-only; they are shape, since a token reader can see them. Magnitude bounds stay backend-only: exponent, digits, float64's range, literal sizes. Pinned by the 146 backend-generated vectors in `src/lib/__tests__/potentialValidator.test.ts`; 99 are new. A differential check of 51,858 random and mutated snippets against `_custom_expr` found no disagreement once the two fixes in `0f8d644` were in (evidence).
 9. **The preview's empty state** names the field ("Enter a positive f to preview V(ψ)."). It never clamps. Pinned by `src/components/__tests__/potential-preview-chart.test.tsx` and `potentialEvaluator.test.ts` ("V(ψ) preview with a cleared parameter").
-10. **R5-9: the iπ term for an exact `log` argument, and its effect on `exp(k*log(x))`.**
-    - **Why.** It is the only unsoundness the fuzzer still found. R4-API left it for "a ticket that decides that", and Decision 22 puts that choice here.
-    - **The choice.** The term is added, and for a possibly negative x the factor cap stays at its original meaning (|k·log x| ≤ 64), not at k ≤ 64.
-    - **Cost.** `exp(16*log(phi))` is refused, with "write x\*\*k instead". `phi**16` is accepted.
-    - **Pinned by.** `::test_r5_9_exp_of_k_log_x_keeps_its_factor_cap_with_the_i_pi_term` and five constants in `::test_r5_bounds_hold_for_the_value_sympy_builds`.
-
-11. **C1: Float rounding in the distance-from-1 floors** (`_float_gap`: 2\*\*-50 relative loss, and the 2\*\*-p spacing near 1 only for one real Float).
-    - **Why.** The verifier's regression 1: exact-arithmetic gaps applied to Floats let a hang and values beyond float64 through.
-    - **Cost.** A `1.0 + T` whose T is within a few ulps of 1 keeps only the spacing floor (about 10\*\*-16), so `1/(1 - (1.0 + 3.3e-16)**1)` is accepted with a floor 10\*\*-15.97 but exp of 1e-13 over it is refused. No honest potential changed (173-potential corpus).
-    - **Pinned by.** `::test_c1_a_float_next_to_1_keeps_only_its_rounded_distance` (4, in a child), 16 constants in `::test_r5_bounds_hold_for_the_value_sympy_builds`, and `::test_c1_bounds_hold_for_constants_built_from_floats_next_to_1` (a seeded fuzz of 1,500 near-ulp constants).
-12. **C2: disk floors for a complex argument**: \|tanh z\| ≥ \|z\|·tanh(r)/r (r < π/2, no pi) and \|e\*\*z − 1\| ≥ \|z\|·(2 − (e\*\*r − 1)/r) (r < 1.256).
-    - **Why.** The verifier's regression 2. A sound floor exists, so no refusal (and no message change) is needed.
-    - **Effect.** The 26-shape alpha-attractor corpus is now exactly `c4ddffc`'s verdicts, 10 of them regained from `7408cfc`.
-    - **Pinned by.** `::test_c2_alpha_attractors_with_a_parameter_exponent_are_accepted` (6 shapes, two parameter sets, values at rel 1e-12) and 6 constants.
+10. **`exp(k*log(x))` is capped at |k| ≤ 64**, the cap of `x**k`, whatever x's sign (round 2 had 15 for a possibly negative x). Beyond it the message says "write x\*\*k instead". Pinned by `::test_r5_9_exp_of_k_log_x_keeps_its_factor_cap_with_the_i_pi_term`.
+11. ~~Float rounding in the distance-from-1 floors.~~ Superseded by 17.
+12. ~~Disk floors for a complex argument.~~ Superseded by 17.
 13. **C4: a zero float literal is built as `sp.Float(0)`.** Pinned by `::test_c4_a_zero_literal_with_a_huge_exponent_is_not_parsed_by_sympy`.
 14. **C5: `log` of a Float times a surd is `log` of one Float.**
     - **Why.** The rewrite to `x**r` happens inside sympy (`exp.eval`, and per term of a sum), where `_build` cannot intercept the power.
     - **Cost.** The symbolic form changes for every `log(Float*surd)`, not only the hanging ones: `phi*log(0.25*sqrt(2))` is now `-1.03972077083992*phi`, and `phi*exp(-log(0.25*2**Rational(3, 4))/2)` is `1.54221082540794*phi` (before: `1.0*2**(5/8)*phi`). The float64 value is the same (lambdify evaluated the old form in float64 too).
     - **Pinned by.** Four more shapes in `::test_r5_6_a_fractional_power_of_a_float_times_a_surd_compiles`.
-15. **C3: the linter's limits.** It stops with one error past 4096 characters and past 200 nested brackets, both refusals the backend makes whatever the snippet holds. The backend's AST depth limit (32) stays backend-only: parentheses alone add no AST depth (`((…(phi)…))` with 200 pairs is depth 1 and accepted), so a bracket-depth-32 rule would err on accepted snippets.
-    - **Pinned by.** `potentialValidator.test.ts` "linear time and the backend's limits" (a 500 ms budget for eight deep or long snippets; on `7408cfc` the 40,000-`(` case alone takes about 49 s) and 5 backend vectors (4096 and 4097 characters, 200 and 201 brackets, 20 nested calls).
-16. **C6: names after NFKC with XID_Start/XID_Continue, and called names in parentheses.**
+15. **C3, D6: the linter's limits.** One error past 4096 characters or 200 nested brackets, and, on a snippet that otherwise lints clean, one past the backend's 512 syntax tree nodes or 32 levels. Round 2 kept the last two backend-only because parentheses add no depth; calls, powers, signs and mixed operators do, and the linter can count them. Pinned by 15 backend vectors and "names the backend's node and nesting limits".
+16. **C6, D4: names with XID_Start/XID_Continue as typed, then NFKC, and called names in parentheses.**
     - **Why.** "No error ⇔ backend accepts" on shape cases, which the verifier found broken for these.
     - **Pinned by.** 32 backend-generated vectors and the "parenthesised calls and Unicode names" tests. The JS engine's Unicode tables (Node 22: Unicode 17) are newer than Python 3.13's (15.1); a character added in between could differ.
+17. **Constants are measured on the object sympy built; nothing is predicted from the source.**
+    - **Why.** Three rounds of predicted floors were each unsound somewhere (D1, D2), and refused honest potentials where they could not be proved (D3).
+    - **Effect.** Every honest potential of the lane's corpora is accepted, the ones `c4ddffc` and `12f8b50` refused included. A quotient by a sum with symbols is no longer refused for a real root: `V0*exp(-1/(phi - 1.0))` is accepted, and decision 20 covers a root at the starting value.
+    - **Pinned by.** `backend/tests/test_r5_caps_round3.py::test_every_number_built_lies_within_its_measured_size`, `::test_measured_sizes_hold_on_a_seeded_fuzz_of_cancelling_values`, `::test_d1_d2_*`, `::test_d3_*`.
+18. **A number that cannot be told from 0 at 4096 bits counts as possibly 0**, so dividing by it, a negative or symbolic power of it, and its log are refused, saying so. 4096 bits resolve the smallest literal, 1e-1000. Pinned by `::test_d1_d2_*` (`1/(sin(1)**2 + cos(1)**2 - 1)`).
+19. **CPU limits: 2 s to build, 5 s to compile** (derivatives and code), refused with a message that names the usual causes.
+    - **Why.** They bound what no size bound does (D5 and the design's point 5). The largest honest build takes 0.04 s. Both together end before the child's 10 s.
+    - **Cost.** A product of more than about 50 `tanh` factors, which took over 5 s to compile, is refused by this message instead of the child's.
+    - **Pinned by.** `::test_d5_*` and `::test_the_cpu_limit_stops_its_own_thread_only_and_leaves_nothing_behind`.
+20. **D7: V, V' and V'' must be finite real numbers at the starting field value.** The trajectory does not use V'', but it is the potential's own curvature; one that is infinite where the run starts is refused too. Pinned by `::test_d7_*`.
 
 ## Corrected tests (old → new)
 
-None. No existing assertion was changed or removed, in round 5 or in its
-follow-up. The follow-up adds test cases and fixture vectors only:
-`_CONSTANTS` grew by 22, `_SURD_POWERS` by 4, `SNIPPET_CASES` by 37.
-- `potentialEvaluator.test.ts` only adds `previewIssue` to an import line.
-- `potential-snippets.backend.json` is generated (`scripts/gen_potential_vectors.py`). Its 47 existing cases are unchanged and 99 are appended (`SNIPPET_CASES`).
+No assertion merged at `c4ddffc` was changed. In the lane's own
+`test_r5_caps_potential_bounds.py`:
+
+- `_bounds()`: `_Checker(...).visit(...)` with `_floor(bound), bound.hi` → `_Builder(...)` with `size.lo, size.hi`. The predicted bound no longer exists; the assertion (the 400-digit value lies within the bounds) is unchanged.
+- `test_r5_2_the_quadratic_floor_needs_a_whole_sum_with_no_real_root` (4 refusals) → `test_r5_2_a_sum_with_a_real_root_or_cancelling_symbols_is_measured`: the same four are accepted with the value of their formula, and the cancelling one is refused when its true argument is 1000 (`1e-297`). They were refused only because no floor could be predicted: `exp(-1/(phi**2 - 2*phi + 1))` has no large number in it, and `1e-298/1e-300` is 100.
+- `test_r5_9_*`: `exp(16*log(phi))` refused → it equals `phi**16`; k = 65, -10\*\*30 and 65 inside a sum are refused with "write x\*\*k instead". 16 was a limit of the predicted bound on log(phi).
+- `_TANH_POLE_REMAINDER`: `sin(1e-82*sqrt(-1)*tanh(sqrt(-1)*(pi/2 + 1e-300)))` refused → accepted in under 15 s with |value| ≤ 1 (`test_r5_3_sin_of_a_large_real_product_of_two_imaginary_factors_is_accepted_quickly`). Its argument is the real number -1e218, whose sine is ordinary.
+
+In `potentialValidator.test.ts` one title changed ("NFKC, then XID_Start and
+XID_Continue" → "XID_Start and XID_Continue as typed, then NFKC", D4);
+assertions were only added.
+
+Five older payloads write a tiny number as `Rational(1, 10**k)`, which is
+refused for its non-literal argument and so tests nothing. They stay, and
+`test_r5_caps_round3.py` has the same payloads written `1/10**k`.
+`SNIPPET_CASES` grew by 40 in the follow-up (these notes said 37) and by
+36 in round 3.
 
 ## Removals with replacement
 
@@ -167,6 +172,11 @@ Follow-up:
 - `potentials.py`: `_fractional_power`'s inline Float×surd collapse → `_collapse_float_surd`, which `log` also calls; `_tanh_disk_hi`'s radius → `_disk_radius`, shared with `_tanh_disk_lo` and `_expm1_disk_lo`; `sp.Float(text)` for a literal → `_float_literal(text)`.
 - `potentialValidator.ts`: `Frame.args: Tok[][]` (every token in every open frame) → `Arg` (a count and the first three non-parenthesis tokens, innermost frame only); the name regexes `\p{L}…` → Python's run-then-NFKC-then-XID rule.
 
+Round 3:
+- `potentials.py`: `_Bound`, `_Checker`, `_build`, `_floor`, `_float_gap`, `_sum`, `_sum_floor`, `_product`, `_power`, the trig, log, tanh, expm1 and cos floors, `_unit_pair`, `_quadratic_floor`, `_monomial`, `_numeric` and their constants → `_Builder` and `number_size.Sizes` (1,424 lines → 714 + 611).
+- `sp.zoo`/`oo`/`nan` in V: refused by `compile_potential` after the build → refused by the builder where it appears, still "not finite".
+- `ScalarModel` gains `symbolic_Vp` and `symbolic_Vpp` (optional; D7 evaluates them).
+
 ## BLOCKED-ON-JAMES
 
 None. No secret, paid resource or setting is involved, and no new environment
@@ -174,21 +184,9 @@ variable was introduced (R9).
 
 ## Remaining
 
-**Follow-up (C1–C6).** All six are fixed. Still open:
-- The near-ulp fuzz, the complex-argument fuzz and the general fuzz found no unsound bound on the final code (evidence). They cover the operations the floors use; another operation that rounds a gap could still need `_float_gap`.
-- The `tanh` disk floor, like the upper disk bound, skips a complex argument that may hold pi.
-
-- **Honest shapes still refused, and why:**
-  - `V0/sin(pi*phi)`: pi in a trig argument beyond its first zero. Newly refused; base accepted it with an unsound floor.
-  - `V0/(exp(phi) - exp(-phi))`: two exact irrationals that can cancel. Newly refused; `2*V0/sinh(phi)` is accepted.
-  - `V0*exp(-1/(phi - 1.0))`: a real pole at φ = 1.
-  - `V0*exp(1/(1.0 + 0.99*cos(phi/0.1)))`: a Float c above about 0.977, because of the 0.01-decade Float slack.
-  - `V0*exp(-1/(2.0*(phi**2 - 2.0*phi + 2.0)))`: a quadratic scaled by a number, which sympy distributes.
-  - `V0*exp(-1/(phi**4 - 2.0*phi**2 + 2.0))`: degree 4.
-  - `V0*exp(-1/(phi**2 - 2.0*phi*mu + 2.0))`: a parameter in a coefficient.
-  - `V0*exp(-1/(1.0 + 0.95*cos(phi))**2)`: the squared floor puts exp's argument up to 10\*\*3.15.
-
-  None of these is in the verifier's list, and all but the first two were refused on the base too.
-- **R5-9 is fixed (Decision-by-build 10).** The range, disk and pole rules still skip a complex argument that may hold pi; that is conservative, and with R5-9 fixed they could be relaxed in a later ticket.
-- **Pre-existing, contained:** one random expression takes over 15 s in `_custom_expr` on both the base and this branch. The cause is sympy's symbolic simplification, not a magnitude: `(((log(1e-30)) / ((1/(1*phi**2 + 1*phi + -1)) * ((sqrt(2))**Rational(1, 2))))**Rational(1, 2)) / (sinh(log(cosh(((2.0*phi/phi)) * (phi)))))`. The 10 s compile child stops it (`check_potential`), as in round 3B.
+- **Honest potentials refused:** none known. The 173-potential corpus, the 26 alpha-attractors, D3's 15 shapes and the 23 shapes this section used to list are all accepted.
+- **CPU-limited, not bounded:** V'' of a product of n functions has about n² terms of n factors, so 50 or more `tanh` factors end at the 5 s limit, with a clear message.
+- **The CPU limit's exception** needs CPython (`PyThreadState_SetAsyncExc`) and lands between bytecodes, so one long C call would not be interrupted. The size caps bound those (integers of at most 1000 digits, Float scales within 10\*\*±1e5).
+- **The fuzz's reference** is mpmath at 600 and 1600 digits, and the measurement uses mpmath's elementary functions too (padded by 2\*\*-prec relative after 12 guard bits).
+- `Mod`'s gcd inside sympy is the cause of D5; an upstream fix would make the limit's message rarer.
 - **History scan:** `gitleaks git .` reports one historical finding at `e6afe48` (`packages/qcompass-bench/tests/test_report.py:12`). It is the dummy token `.gitleaksignore` already allows at `8ef2449f`, at a second commit of the base, and this lane did not touch it. `gitleaks git . --log-opts=c4ddffc..HEAD` (this lane's commits) and `gitleaks protect --staged` find nothing. Adding the second fingerprint is left to the coordinator, as R5-PHYS also recorded.

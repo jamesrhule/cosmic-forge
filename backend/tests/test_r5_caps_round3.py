@@ -318,7 +318,7 @@ def test_d3_the_honest_corpus_is_accepted() -> None:
             _custom_expr(source, _SYMBOLS)
         except ValueError as exc:
             refused.append(f"{source}: {exc}")
-        assert time.thread_time() - started < potentials.MAX_CUSTOM_BUILD_SECONDS / 4, source
+        assert time.thread_time() - started < 0.5, source
     assert not refused, "\n".join(refused)
 
 

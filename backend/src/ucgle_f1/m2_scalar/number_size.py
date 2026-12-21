@@ -101,8 +101,11 @@ class Unsupported(Exception):
     """The expression holds a function this module cannot bound."""
 
 
-Interval = tuple  # (lower, upper), two mpmath raw floats
-Box = tuple  # (real part, imaginary part or None if the number is real)
+# An mpmath raw float; (lower, upper) bounds of a real; a complex number's
+# (real part, imaginary part), the latter None if the number is real.
+Raw = tuple[int, int, int, int]
+Interval = tuple[Raw, Raw]
+Box = tuple[Interval, "Interval | None"]
 
 _ONE: Interval = (fone, fone)
 _ZERO: Interval = (fzero, fzero)
@@ -111,14 +114,14 @@ _ZERO: Interval = (fzero, fzero)
 # ── Intervals ────────────────────────────────────────────────────────
 
 
-def _pad(x: tuple, prec: int, rnd: str) -> tuple:
+def _pad(x: Raw, prec: int, rnd: str) -> Raw:
     if x[1] == 0:
         return x
     slack = mpf_shift(mpf_abs(x), -prec)
     return mpf_add(x, mpf_neg(slack) if rnd == round_floor else slack, prec + _GUARD_BITS, rnd)
 
 
-def _rising(f: Callable, x: Interval, prec: int) -> Interval:
+def _rising(f: Callable[..., Raw], x: Interval, prec: int) -> Interval:
     """The image of ``x`` under an increasing mpmath function."""
     wp = prec + _GUARD_BITS
     return (_pad(f(x[0], wp, round_floor), prec, round_floor),
@@ -421,7 +424,7 @@ def log10_sum(xs: Iterable[float]) -> float:
     return top + math.log10(sum(10.0 ** (x - top) for x in xs))
 
 
-def _log10(x: tuple, up: bool) -> float:
+def _log10(x: Raw, up: bool) -> float:
     """log10|x| of a raw float, rounded outward."""
     _sign, man, exp, _bc = x
     if not man:
