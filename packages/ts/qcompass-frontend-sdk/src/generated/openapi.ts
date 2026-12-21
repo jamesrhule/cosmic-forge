@@ -294,10 +294,11 @@ export interface paths {
         };
         /**
          * List Tenants
-         * @description Tenants the caller can act in (P3-04).
+         * @description Tenants the caller can act in (P3-04); no tenant needs to be named.
          *
-         *     A Supabase user gets every ``tenant_members`` row; an API key or the
-         *     dev principal gets its one tenant.
+         *     A Supabase user gets every ``tenant_members`` row of theirs, from the
+         *     verified token alone; an API key or the dev principal gets its one
+         *     tenant.
          */
         get: operations["list_tenants_api_qcompass_tenants_get"];
         put?: never;
@@ -315,7 +316,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Latest Verdict */
+        /**
+         * Latest Verdict
+         * @description The newest report the verdict pipeline wrote; 404 ``NO_VERDICT_REPORT`` without one.
+         */
         get: operations["latest_verdict_api_qcompass_verdict_get"];
         put?: never;
         post?: never;
@@ -1245,7 +1249,10 @@ export interface components {
         };
         /** Tenant */
         Tenant: {
-            /** Id */
+            /**
+             * Id
+             * @description What to send as X-QCompass-Tenant to act in this tenant.
+             */
             id: string;
             /** Label */
             label: string;
@@ -1382,6 +1389,8 @@ export interface components {
             reviewer: string;
             /** Rows */
             rows: components["schemas"]["VerdictRow"][];
+            /** Synthetic */
+            synthetic?: boolean | null;
         };
         /** VisualizationResponse */
         VisualizationResponse: {

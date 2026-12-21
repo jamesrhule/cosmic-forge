@@ -1959,6 +1959,7 @@
         "additionalProperties": false,
         "properties": {
           "id": {
+            "description": "What to send as X-QCompass-Tenant to act in this tenant.",
             "title": "Id",
             "type": "string"
           },
@@ -2322,6 +2323,17 @@
             },
             "title": "Rows",
             "type": "array"
+          },
+          "synthetic": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Synthetic"
           }
         },
         "required": [
@@ -4100,7 +4112,7 @@
     },
     "/api/qcompass/tenants": {
       "get": {
-        "description": "Tenants the caller can act in (P3-04).\n\nA Supabase user gets every ``tenant_members`` row; an API key or the\ndev principal gets its one tenant.",
+        "description": "Tenants the caller can act in (P3-04); no tenant needs to be named.\n\nA Supabase user gets every ``tenant_members`` row of theirs, from the\nverified token alone; an API key or the dev principal gets its one\ntenant.",
         "operationId": "list_tenants_api_qcompass_tenants_get",
         "parameters": [
           {
@@ -4187,6 +4199,7 @@
     },
     "/api/qcompass/verdict": {
       "get": {
+        "description": "The newest report the verdict pipeline wrote; 404 ``NO_VERDICT_REPORT`` without one.",
         "operationId": "latest_verdict_api_qcompass_verdict_get",
         "parameters": [
           {
