@@ -165,8 +165,9 @@ def test_worker_queue_migration_is_reversible_without_data_loss() -> None:
             "insert into public.job_events (run_id, tenant_id, type) values ('run_keep', %s, 'status')",
             (tenant,),
         )
-    # 20261031200300 and 20261102105000 replace functions this migration
-    # created (and add overloads of them): roll them back first, newest first.
+    # 20261031200300, 20261102105000 and 20261221100000 replace functions this
+    # migration created (and add overloads of them): roll them back first, newest first.
+    rollback("20261221100000", url)
     rollback("20261102105000", url)
     rollback("20261031200300", url)
     rollback("20261031180000", url)
@@ -178,7 +179,8 @@ def test_worker_queue_migration_is_reversible_without_data_loss() -> None:
             ).fetchall() == [("run_keep",)], "R13: rollback must not drop data"
             assert conn.execute("select to_regproc('public.heartbeat_job')").fetchone()[0] is None
     finally:
-        assert apply_migrations(url) == ["20261031180000", "20261031200300", "20261102105000"]
+        assert apply_migrations(url) == [
+            "20261031180000", "20261031200300", "20261102105000", "20261221100000"]
         restate_grants(url)
         with psycopg.connect(url, autocommit=True) as conn:
             conn.execute("drop table if exists public._deprecated_job_events_20261031180000 cascade")
