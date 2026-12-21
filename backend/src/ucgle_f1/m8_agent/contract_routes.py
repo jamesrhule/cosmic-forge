@@ -22,13 +22,13 @@ from typing import Literal
 
 import yaml
 from fastapi import Depends, FastAPI, HTTPException
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from qcompass_core import wire
 
 from .._paths import UnsafePathError, safe_component, safe_join
 from .auth import get_auth_store
-from .principal import Principal, require_scope
+from .principal import Principal, SignedInUser, identify_caller
 from .supabase_auth import SupabaseUser, require_supabase_admin
 
 _DATA = Path(__file__).resolve().parent / "data"
@@ -37,7 +37,7 @@ _DATA = Path(__file__).resolve().parent / "data"
 class Tenant(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    id: str
+    id: str = Field(description="What to send as X-QCompass-Tenant to act in this tenant.")
     label: str
     role: Literal["admin", "member", "viewer"]
 
@@ -80,20 +80,21 @@ def _literature(name: str) -> list[LiteratureReference]:
 
 def mount_contract_routes(app: FastAPI) -> None:
     @app.get("/api/qcompass/tenants", response_model=list[Tenant])
-    def list_tenants(principal: Principal = Depends(require_scope("read"))) -> list[Tenant]:
-        """Tenants the caller can act in (P3-04).
+    def list_tenants(caller: Principal | SignedInUser = Depends(identify_caller)) -> list[Tenant]:
+        """Tenants the caller can act in (P3-04); no tenant needs to be named.
 
-        A Supabase user gets every ``tenant_members`` row; an API key or the
-        dev principal gets its one tenant.
+        A Supabase user gets every ``tenant_members`` row of theirs, from the
+        verified token alone; an API key or the dev principal gets its one
+        tenant.
         """
-        if principal.kind == "supabase":
+        if isinstance(caller, SignedInUser):
             # main's tenant_role has 'owner'; the frontend's Tenant has three
             # roles, and an owner has every admin capability.
             return [
-                Tenant(id=tid, label=tid, role="admin" if role == "owner" else role)  # type: ignore[arg-type]
-                for tid, role in get_auth_store().memberships(principal.subject)
+                Tenant(id=m.header, label=m.slug, role="admin" if m.role == "owner" else m.role)  # type: ignore[arg-type]
+                for m in get_auth_store().memberships(caller.subject)
             ]
-        return [Tenant(id=principal.tenant_id, label=principal.tenant_id, role=_role_for(principal.scopes))]
+        return [Tenant(id=caller.tenant_slug, label=caller.tenant_slug, role=_role_for(caller.scopes))]
 
     @app.get(
         "/api/qcompass/verdict",
