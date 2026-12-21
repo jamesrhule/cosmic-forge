@@ -275,9 +275,9 @@ also compiled. "Timeout" is 10 s of CPU.
 | `old`: round 1's grammar | 12,000 (701, 702) | 10,542 | 2,842 | 16,067 | 0 | 0 | 0 |
 | `pay`: 113 payloads of all rounds, half with one literal changed | 5,000 (801, 802) | 3,055 | 357 | 14,429 | 0 | 0 | 0 |
 | `ulp`: round 2's near-ulp constants | 5,000 (901) | 3,682 | — | 241 | 0 | 0 | 0 |
-| `exact`: long rational exponents, logs, big integers | 10,000 (1001, 1002) | 6,179 | 3,896 | 24,740 | 0 | 0 | 0 |
+| `exact`: long rational exponents, logs, big integers | 20,000 (1001–1004) | 12,294 | 7,771 | 49,562 | 0 | 0 | 0 |
 
-72,000 expressions. All but `exact` ran just before the last code commit, which also
+82,000 expressions. All but `exact` ran just before the last code commit, which also
 rounds a Float's lower bound down and rewords one message; the slowest took 4.4 s of CPU (D5
 payloads, at the limit). No accepted constant exceeds float64.
 
