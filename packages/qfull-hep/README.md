@@ -24,7 +24,7 @@ High-energy / lattice-gauge domain plugin for QCompass. Module:
 PROMPT 5 §B asks us to "vendor the minimal Python version under
 `src/qfull_hep/scadapt_vqe/`". The Phase-1 implementation ships a
 **stub module** that documents the upstream reference
-(arXiv:2401.04188, Farrell et al. 2024) and lazy-imports any
+(arXiv:2308.04481, Farrell et al. 2024) and lazy-imports any
 candidate package named `scadapt_vqe`. Vendoring the actual code
 needs a license review (research-code IP) and is left for a
 follow-up that goes through the `physics-reviewed` PR label.

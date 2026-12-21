@@ -2,7 +2,7 @@
 
 PROMPT 5 §B asks us to "vendor the minimal Python version under
 ``src/qfull_hep/scadapt_vqe/``" to enable Schwinger-model SC-ADAPT-VQE
-runs (Farrell et al., arXiv:2401.04188 / IQuS).
+runs (Farrell et al., arXiv:2308.04481 / IQuS).
 
 The Phase-1 implementation ships a **stub module** that documents
 the upstream reference and lazy-imports any candidate ``scadapt_vqe``
@@ -22,7 +22,7 @@ from typing import Any
 from ..classical import compute_reference
 from ..manifest import HEPProblem
 
-VENDOR_REFERENCE = "arXiv:2401.04188 — Farrell et al. 2024 (IQuS SC-ADAPT-VQE)"
+VENDOR_REFERENCE = "arXiv:2308.04481 — Farrell et al. 2024 (IQuS SC-ADAPT-VQE)"
 
 
 def is_available() -> bool:
