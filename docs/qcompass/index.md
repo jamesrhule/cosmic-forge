@@ -35,5 +35,3 @@ python -c "from qcompass import list_domains; print(list_domains())"
   [Phase-3 verdict pipeline](architecture/bench.md).
 - **Domains** — each plugin's docs walk through its kinds, the
   classical reference, and the per-domain S-\* audit.
-- **Paper** — the arXiv preprint skeleton lives under
-  [paper/preprint.md](paper/preprint.md).

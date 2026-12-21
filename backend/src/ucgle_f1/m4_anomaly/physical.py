@@ -39,8 +39,10 @@ physics cross-check is the independent V4 route (``v4_route.py``: the
 lepton number from the chiral tensor spectrum of ``m6_gw.primordial``,
 computed without this module), compared in ``anomaly.py`` as
 ``v4_rel_disagreement``. Both use V3's normalisation (Eq. 2.29); V4's
-Eq. 8 prints the prefactor N_χ/(24·4π), which contradicts its own Eq. 1
-(N_χ/(24(4π)²)).
+Eq. 1 prints the prefactor N_χ/(24(4π)²), which V3 Eq. 2.24 also gives and
+which is used here; its Eq. 8 prints N_χ/(24·4π), with which this module's
+Y_L is 4π times the route's (relative disagreement 11.6,
+``tests/unit/test_m4_v4_route.py``).
 
 Mode equation (V3 Eq. 2.14 with the Gauss–Bonnet sound speed of
 ``m7_infer/couplings.py``): u″ + [k² P/Q − z″/z] u = 0, u = z h,

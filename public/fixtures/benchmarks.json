@@ -4,7 +4,7 @@
       "id": "bench-kawai-kim",
       "label": "Kawai-Kim 2017 (natural inflation)",
       "arxivId": "1702.07689",
-      "description": "V2 baseline used for \u03b7_B recovery checks.",
+      "description": "Natural inflation with UCGLE-F1's couplings. The paper gives no \u03b7_B value; the reference is the observed one (Planck 2018, arXiv:1807.06209).",
       "config": {
         "potential": {
           "kind": "natural",
@@ -33,7 +33,7 @@
       "id": "bench-starobinsky",
       "label": "Starobinsky R\u00b2 (standard couplings)",
       "arxivId": "2007.08029",
-      "description": "Reference Starobinsky inflation with mid-strength GB coupling.",
+      "description": "Reference Starobinsky inflation with mid-strength GB coupling. The \u03b7_B reference is synthetic.",
       "config": {
         "potential": {
           "kind": "starobinsky",
@@ -61,7 +61,7 @@
       "id": "bench-gb-off",
       "label": "GB decoupling control",
       "arxivId": "2412.09490",
-      "description": "Same as Kawai-Kim but with \u03be\u21920 to verify the BAU vanishes.",
+      "description": "Same as Kawai-Kim but with \u03be\u21920 to verify the BAU vanishes. The \u03b7_B reference is synthetic.",
       "config": {
         "potential": {
           "kind": "natural",
@@ -88,9 +88,9 @@
     },
     {
       "id": "bench-adshead",
-      "label": "Adshead-Martinec chirality benchmark",
-      "arxivId": "1308.4399",
-      "description": "Pure CS coupling to recover V1 chirality target.",
+      "label": "Adshead-Martinec-Wyman chirality benchmark",
+      "arxivId": "1301.2598",
+      "description": "Pure CS coupling to compare with V1's chirality. The \u03b7_B reference is synthetic.",
       "config": {
         "potential": {
           "kind": "starobinsky",

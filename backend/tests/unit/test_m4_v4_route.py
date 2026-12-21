@@ -9,7 +9,7 @@ arXiv:2412.09490 Eqs. 1, 7, 8, 12 and 14. This file checks
 
 * agreement within the run's uncertainty budget on the Kawai–Kim
   configuration (P1-04 done-when), at the run's ``fast`` precision;
-* that the comparison fails when one ingredient of M4 is wrong: each
+* that the comparison fails when one ingredient of M4 is changed: each
   mutation below edits one line of ``physical.py`` (loaded as a separate
   module) and the disagreement must exceed both the budget and the 0.5 %
   η_B policy; one of them is also run end to end through the pipeline,
@@ -112,7 +112,7 @@ def _mutant(old: str, new: str) -> types.ModuleType:
     return mod
 
 
-# One wrong ingredient of M4 each (measured disagreements on the fast band, round 5:
+# One changed ingredient of M4 each (measured disagreements on the fast band, round 5:
 # 1.0, 79, 0.9986, 158, 0.82, 11.6, 259, 0.86).
 CAUGHT = {
     "cs_normalisation_x2": (
@@ -125,7 +125,7 @@ CAUGHT = {
     "cs_response_sign": (
         "dZ = 0.5 * e1 / Q - 0.5 * dT1 * e0 / Q**2", "dZ = -0.5 * e1 / Q - 0.5 * dT1 * e0 / Q**2"),
     "counterterm_order_6": ("J = AdiabaticJ(order)", "J = AdiabaticJ(order + 2)"),
-    "prefactor_v4_eq8_misprint": (
+    "prefactor_v4_eq8_as_printed": (
         "ANOMALY_PREFACTOR = N_R_MINUS_L / (24.0 * (4.0 * math.pi) ** 2)",
         "ANOMALY_PREFACTOR = N_R_MINUS_L / (24.0 * 4.0 * math.pi)"),
     "initial_vacuum_dh_x5": ("dh = (du - dlnz * u) * s", "dh = 5.0 * (du - dlnz * u) * s"),
@@ -163,7 +163,7 @@ def test_m4_per_mode_bracket_matches_the_spectral_bracket(arrays: CouplingArrays
 
 
 @pytest.mark.parametrize("name", list(CAUGHT))
-def test_the_cross_check_fails_when_an_m4_ingredient_is_wrong(
+def test_the_cross_check_fails_when_an_m4_ingredient_is_changed(
     arrays: CouplingArrays, v4_y: float, name: str,
 ) -> None:
     old, new = CAUGHT[name]
