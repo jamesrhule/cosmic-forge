@@ -82,3 +82,18 @@ privilege as before), `test_the_guard_migration_is_reversible`,
 `test_the_migrations_are_idempotent`.
 
 ## Full suites
+
+Run in parts side by side with other lanes; `-m "not slow"` as in CI.
+
+| Suite | Result |
+|---|---|
+| Backend part A: DB, security and deploy files (475 tests) | 474 passed, 1 failed: `test_c3_attempt_lease_migration_is_reversible` rolled `20261102105000` back under the newer `20261221100000`. Corrected (lane notes) |
+| Part A again after that correction: `test_postgres_stores`, `test_security_gate1`, `…_g1db`, `…_worker`, `test_db_privileges` | exit 0: 132 passed |
+| Backend part B: everything else (`tests` and `audit`) | exit 0: 794 passed, 1 xfailed (V2 η_B, pre-existing) |
+| `pytest packages/qcompass-router packages/qcompass-bench packages/qcompass-core --import-mode=importlib` | exit 0: 222 passed, 1 skipped |
+| `ruff check packages` | exit 0 |
+
+`test_l3_hung_handler_is_abandoned_and_the_job_fails_with_job_timeout` failed
+once in an earlier part-A run at a load average of 9 on 4 CPUs (the handler
+process had not started within its timeout) and passed alone and in the two
+later runs. This lane does not touch it.
