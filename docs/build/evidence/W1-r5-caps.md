@@ -223,6 +223,103 @@ The hashes equal the round-5 ones. Nothing under `e2e/__screenshots__/` or
 | never-edit paths | `git diff c4ddffc --name-only -- backend/audit .github e2e/__screenshots__ docs/build/PLAN.md docs/build/LEDGER.md docs/build/PROGRESS.md supabase/migrations R19.sha256` is empty |
 | secrets | `gitleaks git . --redact` before each push: only the known `e6afe48` finding |
 
+## Round 3: constants measured, not predicted (D1–D8)
+
+Base for "before": `12f8b50`. The new tests ran against its source
+(`git archive 12f8b50`, `PYTHONPATH`), and the new vitests against its
+`potentialValidator.ts`. Versions as above.
+
+| ID | Payload or shape | Before (`12f8b50`) | After | Tests |
+|---|---|---|---|---|
+| D1 | `exp(-5e-14/(1 - (1 + (0.0*Rational(1, 3) + 1e-29 exact))**2))`, and with `cosh(3.7e-19) - 1` for the zero | accepted (true size 10\*\*(1.09e15) and 10\*\*(1.09e26)) | refused in < 1 s, child start-up included | `test_r5_caps_round3.py::test_d1_d2_numbers_no_cap_allows_are_refused_quickly` |
+| D1 | `phi + sin(exp(…))` of both | did not finish in 20 s | refused in < 1 s | same |
+| D2 | `(1/log(cosh(3.7e-19) - 1 + 1 + 1/10**20))**18`; `1/cos(cosh(3.7e-19) - 1 + <convergent of pi/2>)**8` | accepted (10\*\*360, 10\*\*469) | refused | same |
+| D1, D2 | the sizes themselves: `log(1 + (-3.3e-16 + 3.3e-16 + R29))**-3`, `log(1 + (0.5 - 0.5 + 1/10**20))`, `1/log(cosh(3.7e-19) - 1 + 1 + 1/10**20)`, `cos(cosh(3.7e-19) - 1 + <convergent>)` | 4 unsound of the 26 constants, e.g. bound 10\*\*48.9 for 10\*\*87, floor 10\*\*-36.7 for 10\*\*-58.6 (old checker, `sp.N` at 400 digits) | all 26 within their measured size, to about 1e-6 decades | `::test_every_number_built_lies_within_its_measured_size`, `::test_a_measured_size_is_tight` (they read the new API, so on `12f8b50` they fail at import; the payload tests above are D1's and D2's regression tests) |
+| — | Numbers hidden behind symbols or sympy's rewrites: `(2**phi)**(1/(1.0*phi - phi + 1/10**29*phi))`, `2**(10**30*log(1 + 1/10**29)/log(2))`, `exp(phi*sin(10**30*log(3)))`, … (8) | refused | refused (guards) | the first test |
+| D3 | KKLTI and 12 other shapes; `V0/sin(pi*phi)`, `V0/(exp(phi) - exp(-phi))` | 15 refused | 15 accepted, V equal to the formula at rel 1e-12 | `::test_d3_honest_potentials_are_accepted_and_compile_to_their_formula` |
+| D3 | 6 shapes `c4ddffc` refused too (`V0*exp(-1/(phi - 1.0))`, …) | 5 refused | 6 accepted | same |
+| D4 | `phi²`, `m²*phi**2/2`, `λ₄`, `＿a`, `™`, … (12); `ｉｆ*phi`, `ｌａｍｂｄａ*phi`, `ｄｅｆ V(x): …` | the first 12 and `ｄｅｆ` lint clean, `ｉｆ` and `ｌａｍｂｄａ` do not | as the backend | 17 vectors, "reads names as Python does: XID_Start and XID_Continue as typed, then NFKC" |
+| D5 | `cosh(phi**R)`, `tanh(phi**R)`, R = a convergent of pi/2 (28 digits) | did not finish in 30 s; through `check_potential`, "it does not compile (MemoryError: )" | refused within the 4 s CPU limit: "differentiating it takes sympy more than 4 s; simplify the expression (common causes: a rational exponent … inside cosh or tanh, which can be written as a decimal; …)" | `::test_d5_*` |
+| D5 | Same class, found by this round's worst cases and fuzz: 22 factors `1 + sqrt(phi + a)` under `**1.5)**0.3`; `(1 - cos(` nested 12 deep | did not finish in 30 s | refused within the 2 s build limit, same advice | same |
+| D6 | `x` + 4094 spaces + `x`; `phi` + 4090 U+3000 + `+1` | 8.5 ms; 11.7 ms | 0.05 ms; 0.27 ms | "strips in linear time" |
+| D6 | Form feed in an indentation; 512 nodes; 32 levels | lint clean, backend refuses | an error for each | 19 vectors, "names the backend's node and nesting limits" |
+| D7 | `V0/(phi - 5.5)`, `V0*log(phi - 6)`, `V0*sqrt(phi - 5.5)` (V'), `V0*(phi - 5.5)**1.5` (V'') at phi0 = 5.5, and 3 more | accepted | "V is not a finite real number at the starting field value phi0 = 5.5 with these parameters (it is inf)" | `::test_d7_*` |
+| D8 | `(5/10**20)**R`, `(12*phi)**R`, R as in D5 | did not finish in 12 s on `c4ddffc`, 15 s on `12f8b50` | refused in < 1 s: "a constant subexpression may exceed 1000 digits (a rational exponent counts its denominator, too: write a long one as a decimal)" | 7 payloads in `::test_d1_d2_numbers_no_cap_allows_are_refused_quickly`; `::test_d8_*` (ordinary denominators accepted) |
+
+On `12f8b50`, 71 of 89 backend tests fail and 18 pass (guards); 30 of the 71
+fail only because they use the new API. One more test was added after that
+run. 28 of the 240 linter tests fail there.
+
+**Honest potentials.** Verdicts of this branch, `12f8b50` and `c4ddffc`:
+
+| Corpus | This branch | `12f8b50` | `c4ddffc` |
+|---|---|---|---|
+| 173 potentials (`backend/tests/honest_potentials.txt`) | 173 | 171 | 164 |
+| 26 alpha-attractors (same file) | 26 | 26 | 26 |
+| D3's 15 shapes | 15 | 0 | 15 |
+| 23 shapes the lane notes listed as refused | 23 | not run | 13 |
+
+No honest potential in them is refused. Where `c4ddffc` accepts one too, the
+sympy expression is identical. Through the submit check at phi0 = 5.5, two
+are refused for their value there (NaN): `log(cos(phi/2.0))` and
+`V0*log(sin(pi*phi/4))`.
+
+**Fuzz** (`scratchpad/r5caps3/fuzz3.py`; at most two processes). Every number
+built on the way is compared with mpmath at 600 and 1600 digits (Floats from
+their binary value), refused expressions included; a potential with symbols is
+also compiled. "Timeout" is 10 s of CPU.
+
+| Grammar | Expressions (seeds) | Accepted | Compiled (symbols) | Numbers checked | Unsound | Over 10 s | Other exceptions |
+|---|---|---|---|---|---|---|---|
+| `mix`: cancelling Floats and symbols, irrationals, complex, near 0, 1 and pi/2 | 40,000 (601–607, 304) | 34,206 | 6,971 | 139,193 | 0 | 0 | 0 |
+| `old`: round 1's grammar | 12,000 (701, 702) | 10,542 | 2,842 | 16,067 | 0 | 0 | 0 |
+| `pay`: 113 payloads of all rounds, half with one literal changed | 5,000 (801, 802) | 3,055 | 357 | 14,429 | 0 | 0 | 0 |
+| `ulp`: round 2's near-ulp constants | 5,000 (901) | 3,682 | — | 241 | 0 | 0 | 0 |
+| `exact`: long rational exponents, logs, big integers | 10,000 (1001, 1002) | 6,179 | 3,896 | 24,740 | 0 | 0 | 0 |
+
+72,000 expressions. All but `exact` ran just before the last code commit, which also
+rounds a Float's lower bound down and rewords one message; the slowest took 4.4 s of CPU (D5
+payloads, at the limit). No accepted constant exceeds float64.
+
+Earlier in the round the same fuzz found:
+- two compile timeouts in 10,000 expressions (`sinh(exp(-1/(R + sin(phi*sqrt(-1)))))` and one that did not repeat), which led to the CPU limit;
+- D8, as one expression of 20,000 that took 9.9 s, which led to the denominators in the power check (seed 304 is that run's).
+
+- *Symbolic side* (`model.py`, 3 seeds): 13,416 single operations on symbolic operands, 11,097 of which left a number behind; none exceeded what the operands' sizes allow. A 600-case version is `::test_a_symbolic_operand_s_size_bounds_the_number_it_leaves_behind`.
+- *CPU limit* (`stress.py`): 30,000 blocks interrupted at random points in two threads; each gave the result or the refusal. The first version could interrupt an import and leave its module lock taken; `_interruptible` is the fix.
+- *Linter* (`lintgen.py`, `lintcmp.ts`, 5 seeds): 29,983 grammar, mutation, depth and size snippets; 0 disagreements with `_custom_expr` (3,015 with `12f8b50`'s linter).
+
+**R19.** Production builds of `build/w1-foundations` (`80ddc50`) and of this
+branch merged with it, served on workerd and shot with `shoot.cjs`:
+
+| Route | Differing pixels | sha256 (before = after) |
+|---|---|---|
+| `/` | 0 | `8fcb46605202ad5aedb030d764c67708ceed321cfc56a5dd5e6fb324a9dd94cc` |
+| `/visualizer` | 0 | `5a5f8000df12f5486393264f237645105be7893d386f045b8338ee1d61154510` |
+| `/visualizer/kawai-kim-natural` | 0 | `51bcfec5ae51e598a4d7509865089bebe6e604447967f39a62e595d06033d01a` |
+
+The last hash differs from the follow-up's because `build/w1-foundations`
+changed since; it is the same before and after this lane.
+
+**Suites (round 3).** Run on the final code, `ae7c61c`, on 4 CPUs shared with
+another workflow. The frontend checks ran on `2299803`; no frontend file
+changed after it. Later commits change only docs.
+
+| Check | Result |
+|---|---|
+| backend fast | 1431 passed, 3 deselected, 1 xfailed (the pre-existing V2 xfail), exit 0, 15 min 46 s |
+| backend slow | 3 passed, 1432 deselected, exit 0 |
+| frozen audit | 92 passed, 1 deselected, exit 0 |
+| drift dirhash | `42805c73538df5eb0f9eb109ead9a541253d5371d71eac5ea04be0ffaf8e92dd` = `golden.lock`'s `physics_dir_hash` |
+| packages; ruff | 404 passed, 7 skipped, exit 0; "All checks passed!" |
+| `bun run lint` / `bunx prettier --check .` / `bunx tsc --noEmit` | 0 errors (15 pre-existing warnings) / all formatted / exit 0 |
+| `bun run test` | 35 files, 501 tests passed |
+| `bun run build` | exit 0 (the R19 build above) |
+| `scripts/check_r19.sh` | "R19 baselines locked: 9 PNGs match R19.sha256" |
+| `scripts/gen_sdk_types.sh --check`; `uv lock --check`; `gen_potential_vectors.py --check` | "SDK types match the API's OpenAPI document."; exit 0 (423 packages); exit 0 |
+| never-edit paths | against the merge base: no change under `backend/audit`, `.github`, `e2e`, `supabase`, PLAN, LEDGER, PROGRESS or `R19.sha256` |
+| secrets | `gitleaks git . --redact --no-banner --exit-code 1`: no leaks found, before each push |
+
 ## Suites (this branch)
 
 Commands are as in CI (`.github/workflows/ci.yml`). They ran once at the end,
