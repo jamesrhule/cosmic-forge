@@ -479,6 +479,16 @@
       - The lane's local gitleaks note (`test_report.py:12` at the shallow boundary `e6afe48`) is covered by the `.gitleaksignore` entry under [R5-PHYS merged, 2026-11-30].
     - From the round-1 fix report: `e2e/visualizer-domain.spec.ts` "cosmology keeps its existing visualizer view" is a pre-existing flake. Against `c4ddffc`'s build it failed 2 of 5 runs; against the lane's build, 0 of 5 when rerun alone. When the first fixture read is slow it renders "No visualizer timeline is available". CI retries it twice.
   - **`BLOCKED-ON-JAMES:staging-environment-protection`** (a repository setting; R13 bars the build). Settings → Environments → `staging` → Deployment branches and tags: **Selected branches**, branch `main`. Until then any branch with push access can run its own code with the staging `DATABASE_URL` and service-role key (`gh workflow run staging-db.yml --ref <branch>` once the file is on `main`, or `deploy.yml` with `environment=staging`), including a changed admin email. Trade-off: the before-merge dispatch route in `docs/build/evidence/W1-staging-db.md` then stops working. Recorded in `docs/build/PROGRESS.md` (BLOCKED-ON-JAMES §3), `docs/qcompass/deployment.md` and the `deploy.yml` header.
+- **[npm advisories, 2026-12-21] Seven new high or critical advisories, patched within range.** CI's audit gate failed on the docs-only commit `49c22ab`: the advisories were published after the last green run (`66e1430`, 2026-11-30). Nothing is allowlisted.
+  - **Upgrades.**
+    - `vite` 7.3.7 → 7.3.8 (exact pin; critical, GHSA-p4f5-76q4-ffq7, remote code execution on a network-exposed dev server);
+    - `cross-spawn` 7.0.6 → 7.1.1 (critical and high, Windows only, build tooling);
+    - `ws` override 8.21.0 → 8.23.2 (high, GHSA-37g9-w4hg-h9qr);
+    - `dompurify` 3.4.17 → 3.5.0 (high, through `posthog-js`);
+    - `hast-util-from-html` 2.0.3 → 2.1.0, which moves `rehype-katex` to `parse5` 8.1.1 (high, GHSA-wp8c-jm64-5g84).
+    - `bun audit fix` also took the in-range moderates and lows: `semver`, `i18next` 26.3.4, `protobufjs` 7.6.6, `esbuild` 0.28.1 and their Babel dependencies.
+  - **Left, all below the gate** (3 moderate, 2 low), each blocked by a dependent's range: `@opentelemetry/core` (`posthog-js`), `minimatch` 10 (`typescript-eslint`), `esbuild` 0.27.3 (`wrangler` 4.82.2), `katex` 0.16 (`rehype-katex`; "existing prototype pollution can bypass trust restrictions").
+  - **Checks.** Audit gate OK, npm licence gate 793 packages with 0 violations, lint, prettier, tsc, 310 vitests, build and SSR smoke. R19 is checked by CI's 3-browser job.
 - **[Decision 18 executed, 2026-11-02 18:12 UTC] W0 merged.**
   - **Merge.** PR #3 merged into `main` with a merge commit, `710fb1d`. Head was `4adf2bd`.
   - **Checks at merge.** All 14 required checks were green, including:
