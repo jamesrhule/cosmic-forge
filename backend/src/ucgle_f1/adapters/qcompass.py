@@ -156,8 +156,8 @@ class LeptogenesisSimulation:
     ) -> dict[str, Any]:
         """Compare against a literature ``η_B`` value (or skip if ``None``).
 
-        The reference is the *target* literature value (e.g. V2's
-        6.1×10⁻¹⁰); the audit details are already captured in
+        The reference is the value to compare with (e.g. the observed
+        6.1×10⁻¹⁰, Planck 2018); the audit details are already captured in
         ``result.run_result.audit``. We surface a compact summary
         the caller can record in their bench harness.
         """

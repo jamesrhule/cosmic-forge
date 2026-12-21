@@ -34,5 +34,5 @@ def test_build_run_result_and_audit() -> None:
     result = build_run_result("run_test", cfg, pr, audit_runner=run_audit)
     assert result.audit.summary.total == 15
     # At least half the S-checks should PASS on the seed smoke
-    # configuration. Full V2 recovery requires precision='high'.
+    # configuration.
     assert result.audit.summary.passed >= 7
