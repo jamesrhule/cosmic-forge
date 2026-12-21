@@ -76,13 +76,13 @@ def test_a_missing_key_is_named_for_the_models_own_provider(
 ) -> None:
     from ucgle_f1.m8_agent.models import base
 
-    monkeypatch.setattr(base, "_installed", lambda _name: True)
+    monkeypatch.setattr(base, "_installed", lambda _name: True, raising=False)
     error = _only_error(_chat(client, model))
     assert error["code"] == "UNAVAILABLE"
     assert f"BLOCKED-ON-JAMES:{key}" in error["message"]
     # The package is the only thing missing: it is named, and no key marker is claimed.
     monkeypatch.setenv(key, "test-value-not-a-key")
-    monkeypatch.setattr(base, "_installed", lambda _name: False)
+    monkeypatch.setattr(base, "_installed", lambda _name: False, raising=False)
     error = _only_error(_chat(client, model))
     assert error["code"] == "UNAVAILABLE"
     assert repr(package) in error["message"] and "BLOCKED-ON-JAMES" not in error["message"]
@@ -99,7 +99,7 @@ def test_a_local_model_never_goes_to_a_hosted_provider(
     assert error["code"] == "UNAVAILABLE"
     assert "llama_cpp" in error["message"]
     assert "ANTHROPIC" not in error["message"] and "anthropic" not in error["message"]
-    monkeypatch.setattr(base, "_installed", lambda _name: True)
+    monkeypatch.setattr(base, "_installed", lambda _name: True, raising=False)
     monkeypatch.setitem(sys.modules, "llama_cpp", type(sys)("llama_cpp"))
     sys.modules["llama_cpp"].Llama = object  # type: ignore[attr-defined]
     error = _only_error(_chat(client, model))
@@ -187,19 +187,32 @@ def test_an_unreachable_vllm_server_is_named(client: TestClient, monkeypatch: py
     assert str(closed) not in error["message"]
 
 
-def test_a_missing_database_mid_chat_names_it(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize("failure", ["not-configured", "down", "unstorable-conversation-id"])
+def test_a_database_failure_mid_chat_does_not_blame_the_model(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch, failure: str,
+) -> None:
+    from sqlalchemy.exc import OperationalError
+
     from ucgle_f1.db.engine import DatabaseNotConfigured
     from ucgle_f1.m8_agent import server
 
     def missing() -> Any:
+        if failure == "down":
+            raise OperationalError("select 1", {}, Exception("connection to db.internal refused"))
         raise DatabaseNotConfigured
 
     _provider(monkeypatch, [ChatEvent(type="tool_call", tool_call={"id": "t", "name": "list_tools", "arguments": {}}),
                             ChatEvent(type="finish")])
-    monkeypatch.setattr(server, "get_store", missing)
-    events = _chat(client, "m", provider="scripted")
-    assert events[-1]["type"] == "error" and events[-1]["code"] == "UNAVAILABLE"
-    assert events[-1]["message"] == "BLOCKED-ON-JAMES:DATABASE_URL"
+    extra = {"conversationId": "c\u0000"} if failure == "unstorable-conversation-id" else {}
+    if not extra:
+        monkeypatch.setattr(server, "get_store", missing)
+    events = _chat(client, "m", provider="scripted", **extra)
+    assert events[-1]["type"] == "error"
+    assert (events[-1]["code"], events[-1]["message"]) == {
+        "not-configured": ("UNAVAILABLE", "BLOCKED-ON-JAMES:DATABASE_URL"),
+        "down": ("UNAVAILABLE", "database unavailable"),
+        "unstorable-conversation-id": ("INVALID_INPUT", "a value in the request cannot be stored"),
+    }[failure]
 
 
 def test_a_real_server_sends_the_event_and_closes_cleanly(tmp_path: Path) -> None:

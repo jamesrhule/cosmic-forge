@@ -21,7 +21,7 @@ from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, ValidationError
-from sqlalchemy.exc import DataError
+from sqlalchemy.exc import DataError, SQLAlchemyError
 from sse_starlette.sse import EventSourceResponse
 
 from ..domain import (
@@ -85,12 +85,15 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
     yield
 
 
+_UNSTORABLE = "a value in the request cannot be stored"
+
+
 async def _unstorable_value(req: Request, exc: Exception) -> JSONResponse:
     """422 for a value the database refuses as data (SQLSTATE class 22: a NUL in
     text, a number out of range). Every statement here is fixed, so the value
     came from the request. The error quotes statement and values: log its type."""
     log.warning("unstorable value on %s %s: %s", req.method, req.url.path, type(getattr(exc, "orig", exc)).__name__)
-    return error_response(422, "INVALID_INPUT", "a value in the request cannot be stored")
+    return error_response(422, "INVALID_INPUT", _UNSTORABLE)
 
 
 def build_app() -> FastAPI:
@@ -379,6 +382,12 @@ def _mount_chat(app: FastAPI) -> None:
                     yield event
             except (ProviderUnavailableError, DatabaseNotConfigured) as e:
                 yield _error("UNAVAILABLE", str(e))
+            except SQLAlchemyError as e:  # the tool-call log, not the model
+                log.warning("chat with model %r failed: %s", req.modelId, type(e).__name__)
+                if isinstance(e, DataError):
+                    yield _error("INVALID_INPUT", _UNSTORABLE)
+                else:
+                    yield _error("UNAVAILABLE", "database unavailable")
             except Exception as e:  # noqa: BLE001 - the response has started: no status can say it
                 # The exception's text may quote a key or an address: neither
                 # the user nor the log gets it, only its type and where.
