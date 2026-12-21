@@ -1,0 +1,143 @@
+{
+ "lane": "G1-DB",
+ "fix": {
+  "branch": "build/w1-g1-db",
+  "headSha": "dde751c6c8f0f2d15a9ce5ee0c2c6a356ca96ced",
+  "items": [
+   {
+    "id": "db-grants",
+    "status": "fixed",
+    "fix": "supabase/migrations/20261221100300_qcompass_explicit_grants.sql, with a down that restores the recorded previous privileges. Every table, sequence and function in public (main's seven migrations included) first loses all privileges of PUBLIC, anon, authenticated and service_role, then gets explicit least grants. Clients get a command only where an RLS policy lets them use it. service_role gets what the SQL of the API, worker, package stores and seed uses. Narrower than the table: profiles for anon (never id), api_keys (never key_hash), tenant_members (update of role only), tenant_invitations (insert of three columns). The result is the same whatever the project grants by default. No ALTER DEFAULT PRIVILEGES. On a database with a new project's defaults, base 307d4b1 failed 45 of its own tests, and seed-admin ended with 'InsufficientPrivilege: permission denied for table user_roles'.",
+    "test": "backend/tests/test_db_privileges.py: before exit 1 (11 failed, 1 passed), after exit 0 (12 passed). Covers the exact matrix on three kinds of project, grants compared with policies, every .from()/.rpc() name in src, client flows as PostgREST runs them, server SQL as service_role, idempotency and the down migration.",
+    "failsBefore": "yes"
+   },
+   {
+    "id": "critic-supabase-shim",
+    "status": "fixed",
+    "fix": "supabase_shim.sql now has a new project's default privileges as Supabase documents them: only TRUNCATE/REFERENCES/TRIGGER(/MAINTAIN on Postgres 17) on tables, UPDATE on sequences, and EXECUTE on functions through PUBLIC. The backend suites and the router, bench and core package suites ran on it. Migration 20261221100100_qcompass_email_confirmed_source.sql (with a down): claim_admin reads the address and its confirmation from auth.users. The tool_call_audit and tenants insert policies read the same non-existent email_verified claim and refused everyone on a real project, so they use the same helper, which answers only for the caller.",
+    "test": "test_db_privileges.py::test_the_matrix_catches_a_forgotten_grant_and_one_too_many and the matrix tests; test_security_gate1_g1db.py::test_the_first_confirmed_user_claims_admin_with_a_real_token, ::test_an_unconfirmed_user_never_claims_admin_whatever_the_token_says, ::test_audit_rows_and_tenants_need_a_confirmed_email_not_a_claim",
+    "failsBefore": "yes"
+   },
+   {
+    "id": "authdb-null-role",
+    "status": "fixed",
+    "fix": "Migration 20261221100000_qcompass_service_role_guards.sql (with a down): claim_next_job, reap_expired_jobs, heartbeat_job and complete_job now compare auth.role() with 'is distinct from'. claim_next_job is revoked from PUBLIC as well as from anon and authenticated, because revoking it from the two roles alone would have changed nothing. All four are granted to service_role.",
+    "test": "test_security_gate1_g1db.py::test_a_job_function_refuses_a_session_without_a_role_claim (4 functions), ::test_clients_cannot_execute_a_job_function_at_all, ::test_no_function_in_public_has_a_null_unsafe_role_guard (catches the class), ::test_the_guard_migration_is_reversible",
+    "failsBefore": "yes"
+   },
+   {
+    "id": "authdb-conscript",
+    "status": "fixed",
+    "fix": "Migration 20261221100200_qcompass_tenant_invitations.sql (the down restores main's policy and renames the table, so no invitation is lost). Owners and admins insert into tenant_invitations; only the invited user turns an invitation into a membership, with accept_tenant_invitation(<invitation id>); either side can delete it; it lapses once its sender is no longer owner or admin. Clients can no longer insert into tenant_members, and a trigger keeps a membership's tenant and user fixed for every writer. Role changes and removals work as before. The service's own path, AuthStore.add_member, is unchanged and asks nobody.",
+    "test": "test_security_gate1_g1db.py::test_an_owner_cannot_make_anyone_a_member, ::test_no_consent_rule_holds_without_the_column_grants, ::test_an_invited_user_joins_by_accepting, ::test_only_owners_and_admins_invite_and_only_those_concerned_see_it, ::test_an_invitation_can_be_withdrawn_or_declined, ::test_an_invitation_ends_with_its_senders_role, ::test_the_invitation_migration_is_reversible_without_data_loss. Whole file: before 22 failed, 6 passed; after 28 passed.",
+    "failsBefore": "yes"
+   },
+   {
+    "id": "ops-seed-unconfirmed",
+    "status": "fixed",
+    "fix": "seed_admin.py marks the account it creates in app_metadata (qcompass_admin_seed), which only a service key can write. An account that was already there gets the role only with that mark and a confirmed email. One that already is an admin and has a confirmed email is left unchanged. Any other fails the job, nothing changed, with a message that says what to do and names no address. Refusal was chosen over takeover because a new password revokes sessions and pending links but leaves linked identities, a phone number and MFA factors the registrant may have added. 'Confirmed' now reads email_confirmed_at only; confirmed_at is also set by a confirmed phone.",
+    "test": "test_staging_db.py::test_seed_refuses_an_account_it_did_not_create (8 cases), ::test_seed_does_not_take_a_confirmed_phone_for_a_confirmed_email, ::test_seed_finishes_what_an_interrupted_run_started, ::test_seed_leaves_an_account_that_already_is_admin_unchanged. Whole file: before 10 failed, 111 passed; after 121 passed.",
+    "failsBefore": "yes"
+   }
+  ],
+  "correctedTests": [
+   "test_staging_db.py::test_seed_reuses_a_user_who_signed_up_and_leaves_it_unchanged. Old: an unconfirmed sign-up gets exit 0 and the admin role. New: replaced by test_seed_refuses_an_account_it_did_not_create (exit 1, no role, account unchanged; the seed works once that user is deleted). The old test asserted ops-seed-unconfirmed as correct.",
+   "test_staging_db.py::test_seed_handles_email_exists_from_the_create. Old: the same grant through 422 email_exists. New: the 'create' cases of the refusal test, plus test_seed_leaves_an_account_that_already_is_admin_unchanged[create] for the path that still succeeds.",
+   "test_staging_db.py::test_seed_creates_the_admin_once_with_no_password_and_grants_the_role. Old create body: email and email_confirm. New: also app_metadata {qcompass_admin_seed: true}.",
+   "test_staging_db.py::test_seed_never_deletes_a_user_it_did_not_create. Set-up only: the existing account is now an earlier run's (confirmed and marked), because an unconfirmed one is refused earlier. Assertions unchanged.",
+   "test_security_gate1.py::test_sf4_agent_memory_is_tenant_scoped. Old: a member's count(*) of agent_approval_tokens == 0. New: raises InsufficientPrivilege (stricter).",
+   "packages/qcompass-router/tests/test_postgres_stores.py::test_rls_free_tier_rows_are_tenant_scoped_and_platform_data_read_only. Old: a client's update has rowcount == 0. New: raises InsufficientPrivilege (stricter).",
+   "_user/_as helpers in test_security_gate1.py, test_security_gate1_round2.py, test_security_gate1_round3b.py, test_security_gate1_round5_ops.py and test_staging_db.py. Old: claims carry a top-level email_verified and users are unconfirmed. New: no such claim, and users have email_confirmed_at. No Supabase token has that claim, so the suite could not see the defect.",
+   "The tests in test_staging_db.py and test_security_gate1_round5_ops.py that roll back to main's schema and then act as a client. Old: relied on the shim's blanket default grants. New: call grant_as_older_projects_did() after the rollback.",
+   "test_worker_queue_migration_is_reversible_without_data_loss, test_sf1_sf2_queue_migration_is_reversible and test_c3_attempt_lease_migration_is_reversible. Old: roll back from 20261102105000 down. New: roll back 20261221100000 first and expect it re-applied last, because it replaces bodies those tests roll back.",
+   "test_postgres_stores.py, the four single-version rollback tests: restate_grants() after re-applying, because a re-created table has only the project's default privileges."
+  ],
+  "removals": [
+   "The shim's 'grant all' default privileges: replaced by the migrations' own explicit grants, which the suite now tests.",
+   "Policy 'admins manage members' on public.tenant_members: replaced by 'admins change member roles', 'admins remove members' and the invitation with accept_tenant_invitation(). The down migration restores it."
+  ],
+  "decisionsByBuild": [
+   "Explicit grants per object, no ALTER DEFAULT PRIVILEGES: it would bind objects nobody has written yet, leave today's as they are, and change a setting that belongs to the project. Pinned by test_every_object_in_public_has_exactly_the_expected_privileges[new, old, bare].",
+   "A migration that adds an object to public grants it in the same file and adds its row to backend/tests/test_db_privileges.py. Pinned by the same test.",
+   "api_keys.key_hash is not readable through the Data API, although tenant admins may read the other columns of their keys. No client reads it.",
+   "The seed refuses an account it did not create and does not take it over (reason under ops-seed-unconfirmed). Cost: someone who registers the admin address before the first seed stops the staging deploy until James deletes that user in the Supabase dashboard. Pinned by test_seed_refuses_an_account_it_did_not_create.",
+   "Consent is per invitation: accepting takes the invitation's id, so an invitation withdrawn and re-issued with another role is not accepted by an earlier click, and it lapses with its sender's role. Pinned in test_security_gate1_g1db.py."
+  ],
+  "handedToOtherLane": [
+   "Every lane that adds a migration: grant each new object in the same file and add its row to TABLES, COLUMNS, SEQUENCES or FUNCTIONS in backend/tests/test_db_privileges.py, or CI fails. Timestamps 20261221100000 to 20261221100300 are taken.",
+   "docs/audit.md (docs owner). Replace 'which checks `auth.jwt() ->> 'email'` and inserts an `admin` row in' with 'which compares it with your confirmed address in `auth.users` and, while there is no admin, inserts an `admin` row in'.",
+   "src/lib/emailVerification.ts (G1-FE, comment only). Replace '`claim_admin` function's `email_verified` check). The client-side' with '`claim_admin` function: both read `auth.users.email_confirmed_at`). The client-side'.",
+   "P4-06 (W3). List: select id, tenant_id, role, invited_by from tenant_invitations. Accept: rpc('accept_tenant_invitation', { _invitation: id }), false when there is nothing to accept. Decline or withdraw: delete. The invited user cannot read the tenant's name before accepting, so the API must supply it. A route that adds a member on a user's request must create an invitation, not call AuthStore.add_member. src/integrations/supabase/types.ts then needs the new table and function.",
+   "Coordinator: LESSONS.md row 'Relying on a platform default that changes' is now caught by supabase_shim.sql and backend/tests/test_db_privileges.py. Row 'Tests that use fixture-shaped data': the email_verified claim in five test files was another case."
+  ],
+  "suites": [
+   "Backend part A (DB, security and deploy files, 475 tests): exit 1, 474 passed, 1 failed (test_c3_attempt_lease_migration_is_reversible, corrected afterwards). The whole of part A was not run again.",
+   "After that correction, test_postgres_stores, test_security_gate1, test_security_gate1_g1db, test_security_gate1_worker and test_db_privileges: exit 0, 132 passed",
+   "Backend part B (everything else, -m 'not slow'): exit 0, 794 passed, 1 xfailed (V2 eta_B, pre-existing)",
+   "pytest packages/qcompass-router packages/qcompass-bench packages/qcompass-core: exit 0, 222 passed, 1 skipped",
+   "ruff check packages: exit 0",
+   "scripts/loop_invariants.sh plan freeze physics_hash uv_lock secrets ratchet: all ok",
+   "Flake seen once: test_l3_hung_handler_is_abandoned_and_the_job_fails_with_job_timeout failed in one earlier run under heavy machine load; it passed alone and in the later runs. Not touched by this lane."
+  ],
+  "remaining": "Nothing ran against a real Supabase project. supabase.com is blocked here, so the documented default privileges and the token's claims were read in Supabase's sources on raw.githubusercontent.com; the dates (2026-05-30 for new projects, 2026-10-30 for all) come from search results only, and qcompass-staging's own defaults are unconfirmed, though the migration does not depend on them. On the first staging deploy, check that staging-db seeds the admin and that a signed-in user can read public.runs through PostgREST.\n\nOther open points:\n- The shim's MAINTAIN branch needs Postgres 17; CI and this machine have 16.\n- Rolling back one older migration under newer ones re-creates its tables and functions without the later grants and guards, so roll back from the newest down.\n- Pre-existing, left for P4-06: a client that creates a second tenant is not made its owner and cannot see it. The brief names create_tenant, but no such function exists in the repository; ensure_personal_tenant and AuthStore.ensure_tenant still work.\n- Pre-existing: is_tenant_member and tenant_role answer for any pair of ids to roles that may execute them; the policies need them.\n\nLane notes: /tmp/claude-0/-home-user-cosmic-forge/5afabb9f-3102-53a6-a878-7c900a9ffbae/scratchpad/wt/w1-g1-db/docs/build/lanes/W1-g1-db.md. Evidence: /tmp/claude-0/-home-user-cosmic-forge/5afabb9f-3102-53a6-a878-7c900a9ffbae/scratchpad/wt/w1-g1-db/docs/build/evidence/W1-g1-db.md."
+ },
+ "verify": {
+  "items": [
+   {
+    "id": "db-grants",
+    "verdict": "closed",
+    "evidence": "Lane test at head: tests/test_db_privileges.py passes (12, in a 40-passed run with test_security_gate1_g1db.py). On base code: 10 failed, 2 passed with base's old shim, e.g. 65 differences such as expected ('', 'r', 'ra'), is ('rawdDxt', 'rawdDxt', 'rawdDxt').\nIndependent check: I built a more realistic project than the shim. The migration role is a non-superuser, auth.users has a different owner, and the defaults are a new project's.\n- Base: the seed ends with 'InsufficientPrivilege: permission denied for table user_roles'. authenticated gets 42501 on runs, user_roles, tenants and tool_call_audit. anon gets it on runs, run_results and storage.objects.\n- Head: all 31 migrations apply as the non-superuser. The seed grants the role as service_role and a second run changes nothing. The same client reads and writes succeed.\nDown and up of the four migrations, compared with pg_dump on a new and an old project: the only leftovers are the renamed invitations table and extra EXECUTE for service_role on the job functions. Re-applying gives an identical dump, and running the files twice changes nothing.\nSupabase's documentation source on GitHub confirms what 'Automatically expose new tables' off leaves behind. Nothing ran against a real Supabase project or a real PostgREST."
+   },
+   {
+    "id": "critic-supabase-shim",
+    "verdict": "closed",
+    "evidence": "The shim now grants only TRUNCATE/REFERENCES/TRIGGER (MAINTAIN on 17) on tables and UPDATE on sequences, as the Supabase docs source describes.\nMatrix mutations of my own: 9 of 11 were caught (new view, new materialized view, grant to PUBLIC, sequence grant to anon, loose sequence, revoked sequence usage, extra column insert, column REFERENCES, new table with a grant). Two were missed: WITH GRANT OPTION, and RLS switched off on an existing table (see findings).\nclaim_admin on base code: a confirmed user with a real token's claims gets False, and a forged top-level email_verified on an unconfirmed user gets True. Both are reversed at head. supabase/auth internal/tokens/service.go (AccessTokenClaims) has no email_verified, so the diagnosis is right.\nSuites at head: 680 backend tests over 26 DB, API, staging and deploy files gave 646 passed and 34 failed. All 34 are in the two deploy files and failed with 'run bun install first' because my scratch copy has no node_modules; those two files pass in the lane's worktree (68 passed). Router, bench and core packages: 222 passed, 1 skipped."
+   },
+   {
+    "id": "authdb-null-role",
+    "verdict": "closed",
+    "evidence": "Base code fails the lane's four null-role cases with 'DID NOT RAISE RaiseException', and claim_next_job as anon and authenticated with 'DID NOT RAISE InsufficientPrivilege'.\nMy own calls, no claims set: on base, claim_next_job('evil', ...) returns ('running', 'evil') as the owner, service_role, anon and authenticated, and also with claims {\"role\": null}. At head, the owner and service_role get 'claim_next_job requires service role', anon and authenticated get 'permission denied for function', and {\"role\": null} raises. No pg_cron job calls these functions, and JobQueue sets the service_role claim, so no caller broke (worker and queue tests pass)."
+   },
+   {
+    "id": "authdb-conscript",
+    "verdict": "closed",
+    "evidence": "Base code: test_an_owner_cannot_make_anyone_a_member fails with 'DID NOT RAISE InsufficientPrivilege'.\nAt head, as a tenant owner, I tried a direct insert, upsert, MERGE, COPY, changing user_id on an existing membership, ensure_personal_tenant(victim), an invitation signed as someone else, an invitation into a tenant I do not run, creating a tenant as the victim, and changing tenants.created_by. All were refused. Accepting someone else's invitation returned False, and anon cannot execute the function. The victim's memberships stayed at 1. Accepting one's own invitation works. The new flow has one gap of its own, listed under findings."
+   },
+   {
+    "id": "ops-seed-unconfirmed",
+    "verdict": "closed",
+    "evidence": "Base seed_admin.py on a planted unconfirmed account: SeedResult(user_created=False, email_confirmed=False, role_granted=True), and that account holds admin. The lane's 8 refusal cases fail on base for that reason (test_staging_db.py on base: 10 failed, 111 passed).\nHead: refused while unconfirmed, and refused again after I confirmed the planted account ('this job did not create it'). Nothing is granted, and no address appears in the message. A normal seed followed by a re-run is idempotent. supabase/auth admin.go merges the caller's app_metadata on create, so the mark works as designed. The GitHub API returned 404 for runs of staging-db.yml and deploy.yml, and LEDGER Decision 20 describes the staging database as empty, so I found no sign of an unmarked account from an earlier seed."
+   }
+  ],
+  "findings": [
+   {
+    "severity": "LOW",
+    "kind": "new",
+    "file": "supabase/migrations/20261221100200_qcompass_tenant_invitations.sql",
+    "line": 84,
+    "summary": "A pending invitation for someone who is already a member survives their removal, so the removed person can rejoin with the invited role. Accepting while still a member returns true but does not change the role.",
+    "scenario": "As owner Ada: insert an invitation (lab, mia, 'admin') while Mia is a 'member' (accepted, 1 row). Ada then deletes Mia's membership (1 row, Mia has no membership). Mia calls accept_tenant_invitation(id): returns True, and Mia is now 'admin' of the tenant.\nSecond case: Mia is 'admin' and is invited as 'viewer'. Accept returns True, the invitation is used up and her role stays 'admin'.\nRated LOW because it needs an owner or admin to invite an existing member, no page creates invitations before P4-06, and the owner can see and withdraw the row. It should be closed before P4-06 ships its page, because 'invite again to promote' is then an easy mistake.",
+    "fix": "In a new migration: delete pending invitations for (tenant_id, user_id) when a membership is deleted (AFTER DELETE trigger on tenant_members), and refuse an invitation for an existing member in the insert policy (not is_tenant_member(tenant_id, user_id)). Have accept return false when the insert conflicts. Add a test: invite a member, remove them, accept returns false."
+   },
+   {
+    "severity": "LOW",
+    "kind": "new",
+    "file": "supabase/migrations/20261221100100_qcompass_email_confirmed_source.sql",
+    "line": 62,
+    "summary": "claim_admin now works on real projects, and the seed now refuses a planted account. Together, a refused seed leaves a migrated database with no admin, where any confirmed user can make themselves admin.",
+    "scenario": "New project, all migrations applied. An unconfirmed account registered with the admin address and a confirmed mallory@example.test exist. seed-admin fails with 'an Auth user with the admin email already exists and its email address is not confirmed'. Mallory calls claim_admin with her own address: returns True, and the only admin in user_roles is Mallory. On base's migrations the same claim returned False, because it read a claim that real tokens do not have.\nThe 'first user claims admin' design is main's and documented in docs/audit.md, and the brief asked for this repair. Rated LOW because the attacker needs the project's publishable key before the first deploy, and a refused seed deploys nothing. It matters more for the GA production project, where deploy.yml skips staging-db and so no seed closes the window.",
+    "fix": "Ledger the behaviour as a decision. Then either have seed-admin also fail or warn when another account already holds admin, with a count and no address, or limit claim_admin to a configured address or remove it on projects that are seeded. Before GA, seed production's admin in the same job as its migrations."
+   },
+   {
+    "severity": "LOW",
+    "kind": "new",
+    "file": "backend/tests/test_db_privileges.py",
+    "line": 322,
+    "summary": "The privilege matrix does not notice a granted table whose row-level security is off. Clients now have explicit grants, so a missing 'enable row level security' exposes every tenant's rows while the suite stays green.",
+    "scenario": "At head, user B sees 0 of tenant A's jobs. After 'alter table public.jobs disable row level security', B sees 1. _differences() still returns [], and test_clients_have_a_command_exactly_where_a_policy_lets_them_use_it still passes because the policies still exist. No test in backend/tests or packages/*/tests reads relrowsecurity. A future migration that adds a table, a policy, a grant and a matrix row but forgets to enable RLS would pass CI. No table is affected today.",
+    "fix": "In test_db_privileges.py, assert that every table in public (relkind 'r' or 'p') has relrowsecurity = true, and add 'disable row level security' to the statements in test_the_matrix_catches_a_forgotten_grant_and_one_too_many."
+   }
+  ],
+  "rules": "No HIGH or MEDIUM finding. All five items are closed; three LOW findings go to residuals under LOOP 5.4.\n\nR2: no capability dropped. 'admins manage members' is replaced by role change, removal and invitation. Role changes and removals work as before, and the down migration restores the old policy. The shim's blanket defaults are replaced by explicit grants. No code in the repository uses the service_role access that was narrowed on older projects (profiles, tool_call_audit, audit_reports, viz_timelines and system_incidents); supabaseAdmin has no importer.\n\nR4: no weakened test found. I read every changed test in the diff. The two replaced seed tests asserted the defect itself, and their 'create' path is still covered. The two count-to-refusal changes are stricter. The helpers drop a claim no Supabase token has. The rollback tests state main-era grants explicitly instead of relying on the shim. No new skip or xfail. Test functions in backend/tests rose from 541 to 568; router stayed at 98. The coordinator still has to write the 'Corrected tests' ledger entries. The lane had not re-run all of part A after its last correction; I re-ran it as described under critic-supabase-shim, and the only failures came from my copy lacking node_modules.\n\nR6: not touched. No physics, coupling or displayed number is in the diff.\n\nR7: no fabricated results found. The lane's failing-before counts that I re-ran match: 22 failed/6 passed and 10 failed/111 passed. For test_db_privileges.py I got 10 failed/2 passed with base's old shim, against the lane's 11/1 under a different set-up. The lane's statements about Supabase's defaults, token claims and app_metadata match Supabase's sources; it says openly that the dates come from search results only and that nothing ran on a real project.\n\nR9: gitleaks on 307d4b1..HEAD found no leaks. The seed's refusal names no address or id. Missing secrets still report BLOCKED-ON-JAMES (staging tests pass).\n\nAlso checked: the diff does not touch backend/audit, PLAN.md, LEDGER.md, e2e or the drift-alarm workflow. The branch merges into origin/build/w1-foundations without conflicts.\n\nLimits of this check: I downloaded a PostgREST binary to test over HTTP, but the command that would have run it was refused by the permission system. I deleted it and simulated PostgREST in SQL (set local role plus request.jwt.claims), so no real PostgREST or Supabase project was exercised. I did not re-run the lane's backend part B in full. The worktree is unchanged at dde751c, and my scratch copies and test cluster are removed."
+ }
+}
