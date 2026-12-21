@@ -117,6 +117,29 @@
   - **Earlier entries reworded, technical content unchanged (2026-12-21, branch `build/w1-decision23`).** Decision-by-build 29 and 33, `docs/build/lanes/{W1-p104,W1-r5-phys}.md`, the docstrings of `m4_anomaly/{adiabatic,physical,v4_route}.py` and two raw reviewer reports (`docs/build/evidence/gate1-round2/{p104-staging-fix,round5-phys}-verify.txt`, each edit marked `[reworded, Decision 23]`) now state what each paper prints, which form the code uses and what we were unable to reproduce. Every equation, number and pinning test is as before.
 - **[JAMES DECISION 24, 2026-12-21] zenodo.org.** Fetch the Schmitz PLISC data in CI, pinned by record DOI and SHA-256, with the record's licence recorded (R11). No environment change.
   - With Decisions 23 and 24, James also confirmed: provider cassettes (labelled replicas until the keys exist) and the computed uncertainty budget (P1-07) proceed as described. Everything else in PROGRESS.md and LEDGER.md stands.
+- **[Decision 23 applied, 2026-12-21] Labels, citations and wording** (branch `build/w1-decision23`, from `80ddc50`).
+  - **What 6.1e-10 is.** Planck 2018 (arXiv:1807.06209), Table 2, TT,TE,EE+lowE+lensing: Ω_b h² = 0.02237 ± 0.00015. That paper prints no η_B. With η₁₀ = 273.754 Ω_b h² (Fields et al., arXiv:1912.01132, Eq. A24) it gives (6.12 ± 0.04)e-10, and the code keeps two figures (`m8_agent/runs.py::OBSERVED_ETA_B`).
+  - **The validation row.** The worker's row was `{id: "V2", label: "Kawai-Kim 1702.07689", arxivId: "1702.07689"}`. It is now `{id: "OBS", label: "Observed η_B (Planck 2018)", arxivId: "1807.06209"}`.
+    - `ValidationBenchmarkId` gains `OBS` in the API, the SDK types and `src/types/domain.ts`. V1–V8 stay valid, so results stored before this still load (R2).
+    - A refused η_B still yields no row.
+  - **S8 and S14.** Both cite Planck instead of Kawai & Kim. S14 was named "V2 Kawai-Kim recovery band"; it is the band 1e-14 to 1e-7, so its name is now "η_B order-of-magnitude band". Verdicts, thresholds and the frozen audit are unchanged.
+  - **Fixtures.** Labels and arXiv ids change in the four cosmology runs, `benchmarks.json`, `F1-F7.json` and two chat transcripts. No result value, shape or `synthetic` flag does.
+    - Four arXiv ids belonged to unrelated papers. Three have a real paper that the label names: 1308.4399 → 1301.2598 (Adshead, Martinec, Wyman); 1208.4173 → 1208.2807 (Maleknejad, Noorbala, Sheikh-Jabbari); 2007.10977 → 2007.09150 (ULYSSES).
+    - The fourth, 1607.04489 ("Bastero-Gil GB inflation"), is a heavy-ion paper, and arXiv lists no Gauss–Bonnet paper by Bastero-Gil, so the id is removed. F2 and F6 lose the ids that did not match their mechanism.
+    - Rows whose targets were invented now say "(synthetic target)".
+    - `backend/tests/data/gate1_run_result.json` keeps the old labels: it is a frozen copy of main's payload, and shows that stored legacy results still validate.
+  - **Bibliography.** Every entry of `docs/qcompass/references.bib` and `m8_agent/bibliography.json` was checked against arXiv.
+    - `qcompass-cosmology-kawaikim-2024` ("Phys. Rev. D 110, 123456") was invented. It is replaced by Phys. Lett. B 789, 145 (2019).
+    - Corrected: the OTOC entry (Maldacena, Shenker, Stanford 2016), the 0νββ title and page, the QAE title, volume and year, Farrell et al.'s arXiv id (2308.04481), and the titles of V2–V5.
+    - The sparse-SYK paper (arXiv:2008.02303) has no journal version we could find. Its key leaves the `qcompass-<domain>` namespace, so `phase3_verdict` now reports gravity's "peer-reviewed citation" criterion as not met (it was met). Every domain's status stays PENDING.
+  - **Preprint.** The abstract no longer claims a V1–V8 recovery. It gives the two-route agreement from `evidence/P1-04.md` and says η_B is refused.
+  - **R19.** Before and after renders in Chromium: `/` and `/visualizer` are byte-identical. `/visualizer/kawai-kim-natural` has several render-to-render variants on the base build too; the common ones are the same on both builds (19 renders each), and the changed fields are not drawn there. Nothing is deferred to the W2 rebaseline beyond the result fields Decision 23 already names.
+  - **Open findings, not fixed here:**
+    - `release-please.yml`'s `publish-docs` job deploys `docs/qcompass/`, including `paper/preprint.md`, to GitHub Pages when a release is cut. Decision 23 requires James's sign-off before the preprint leaves the repository, so the page must leave the site, or be signed off, before the next release.
+    - The literature tables (`public/fixtures/literature/*.json` and their API copies) cite arXiv ids of unrelated papers: 1909.12380, 2102.04893, 2105.10663, 2208.09384, 1906.10866, 2207.10532 and 2304.11926. 2010.00026 is a lattice paper on another theory. The HEP and nuclear pages show these numbers as literature values. They need real sources or a synthetic label (P4-03).
+    - V5: we did not find a ghost bound in arXiv:2403.09373 (v1 to v3; the word occurs once, in "ghost-free scalar-tensor gravity"). PLAN, S10's name and the demo notebook attribute one to it. P1-08 needs another source for that test.
+    - `phase3_verdict` looks for `qcompass-cosmology.ucglef1`, which no key matches, so cosmology's citation criterion was and is not met.
+    - The H₂ bench manifest's DOI 10.1007/978-3-319-16729-9 could not be verified (doi.org and Crossref are not reachable from here).
 - **[Decision-by-build 1] The Configurator's custom-potential default carries `phi0 = 5.5`.**
   - **Why.** After the round-3B merge (`0b8bf5b`), API3's submit-time check needs `params['phi0']` for custom potentials, because `couplings.initial_field` has no physics default for an arbitrary expression. FE3's default had `params: {}`, so the default custom config could not run (FE3 verifier, MEDIUM).
   - **Value.** The default snippet is main's Starobinsky potential, so it takes the code's documented Starobinsky starting value, φ₀ = 5.5 M_Pl (≈ 60 e-folds, `initial_field`). Nothing new is invented, and the UI renders the key as an editable field.
@@ -1673,6 +1696,13 @@ and the M8 `/ws/qcompass/...` route already use.
     - Why the old one is wrong now: a tier written by the database owner after `tenants_write_guard` is exactly what billing does, a row the guards can produce, which Decision-by-build 52 (the amendment of Decision-by-build 6) reports as a warning and does not block. Its stdout assertion also pinned the tenant id in the job log, which the amendment forbids (kinds and counts only, Decision-by-build 57). The property it protects (a forged row blocks every deploy, before any Auth request, until resolved) is kept with a row that is forged in fact.
     - Proof: on `dca8edc` the new version fails on its stdout assertion (the old line, with the tenant id three times and `slug paid-r5-…`); on the lane branch it passes. The old planting (an owner insert after the guards) now yields rc 0 with the warning line, which `test_seed_warns_but_runs_after_routine_tenant_operations` pins. The follow-up verifier notes the stdout assertion got stronger (starts-with → exact match).
     - Coordinator addition (`32c4303`; the follow-up verifier's NIT, R4 bookkeeping): the old `_counts(db) == (0, 0)` could not stay literal, because the new planting creates olive in `auth.users`. The follow-up had replaced it with an admin-role count only. It is restored as `_counts(db) == before == (before[0], 0)`, taken around the refused seed: no Auth user is created and no admin is granted.
+- **[Decision 23] Two tests corrected for the observed-value label** (`build/w1-decision23`). Both old assertions attributed the observed η_B to Kawai & Kim, whose paper gives no η_B value.
+  - `backend/tests/unit/test_eta_b_gating.py::test_a_publishable_eta_b_still_yields_the_v2_row` → `::test_a_publishable_eta_b_yields_the_observed_row`.
+    - Old: `(row.id, row.observed, row.relativeError, row.status) == ("V2", _IN_BAND, 0.0, "match")`.
+    - New: the same with `"OBS"`, plus `(row.label, row.arxivId, row.target) == ("Observed η_B (Planck 2018)", "1807.06209", OBSERVED_ETA_B)` and the bibliography title of that id. Coverage rises.
+  - `backend/tests/unit/test_m4_units_and_refusal.py::test_s8_s14_do_not_publish_a_refused_eta_b`.
+    - Old: `c.references == ["1702.07689"]`. New: `c.references == ["1807.06209"]`. Verdict FAIL, value None and the "UV" note are unchanged.
+  - Not assertions: the id of the V4 Eq. 8 prefactor mutation in `test_m4_v4_route.py` is now `prefactor_v4_eq8_as_printed`, and the reason text of the V2 `xfail` in `test_qcompass_adapter.py`. The `xfail` itself, `strict=False` and the test body are untouched.
 
 ## Removals with replacement
 
