@@ -25,6 +25,11 @@ starts when it has one. A refusal for capacity is a
 RATE_LIMITED when the tenant has its share running), with a Retry-After; it
 never says to simplify the expression.
 
+The caps bound the numbers sympy computes, not V's values: ``1/(phi - phi0)``
+is a fine expression. So the child also evaluates V, V' and V'' in float64 at
+the starting field value the run would use, with the bound parameters, and
+refuses the potential if one is not a finite real number (W1 R5-CAPS, D7).
+
 Every other failure is a :class:`ValueError` whose message says what is
 wrong; the routes answer it with 422 INVALID_INPUT.
 """
@@ -35,15 +40,20 @@ import math
 import multiprocessing
 import os
 import threading
+import warnings
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from multiprocessing.connection import Connection
 from typing import Any
 
+import numpy as np
+import sympy as sp
+
 from ..domain import EnginePotential, Potential
 from ..proc_limits import cap_address_space, confine_child
 from . import potentials
+from .potentials import ScalarModel
 from .trajectory import potential_args
 
 # Wall-clock limit of one custom-potential compile (an accepted one takes
@@ -142,15 +152,48 @@ def _refusal(kind: str, exc: BaseException) -> str:
     return f"{kind} potential: it does not compile ({type(exc).__name__}: {exc})"[:_MAX_MESSAGE_CHARS]
 
 
-def _compile_and_bind(compile_fn: Callable[[Potential], Any], pot: EnginePotential) -> None:
-    potential_args(compile_fn(pot), dict(pot.params))
+def _compile_and_bind(
+    compile_fn: Callable[[Potential], Any], pot: EnginePotential, start: float | None = None,
+) -> None:
+    model = compile_fn(pot)
+    args = potential_args(model, dict(pot.params))
+    if start is not None:
+        _check_finite(model, start, args)
+
+
+def _check_finite(model: ScalarModel, start: float, args: tuple[float, ...]) -> None:
+    """Refuse V, V' or V'' that is not a finite real number where the run starts.
+
+    With numpy, whichever backend the run uses: both evaluate the same
+    expression in float64, and JAX's first evaluation starts a compiler and
+    thread pools that need not fit the child's memory cap.
+    """
+    names = ("phi", *model.param_names)
+    # V'' of |phi| (sqrt(phi**2)) holds a delta function numpy does not have.
+    modules = [{"DiracDelta": lambda x, *_: np.inf if x == 0 else 0.0}, "numpy"]
+    for label, expr in (("V", model.symbolic_V), ("V'", model.symbolic_Vp),
+                        ("V''", model.symbolic_Vpp)):
+        f = sp.lambdify([sp.Symbol(n, real=True) for n in names], expr, modules=modules)
+        value: Any
+        try:
+            with np.errstate(all="ignore"), warnings.catch_warnings():
+                warnings.simplefilter("ignore")
+                value = f(np.float64(start), *args)
+        except ArithmeticError as exc:  # 1/0 or an overflow among the parameters
+            value = type(exc).__name__
+        if isinstance(value, str) or np.iscomplexobj(value) or not np.isfinite(value):
+            raise ValueError(
+                f"custom potential: {label} is not a finite real number at the starting field "
+                f"value phi0 = {start:g} with these parameters (it is {value})",
+            )
 
 
 def _child_main(
     conn: Connection, compile_fn: Callable[[Potential], Any], kind: str,
-    params: dict[str, float], source: str | None, parent_pid: int, cpu_seconds: int,
+    params: dict[str, float], source: str | None, start: float | None, parent_pid: int,
+    cpu_seconds: int,
 ) -> None:
-    """Entry point of the compile child: compile, bind, report one outcome."""
+    """Entry point of the compile child: compile, bind, evaluate once, report one outcome."""
     confine_child(parent_pid, cpu_seconds, niceness=COMPILE_NICENESS)
     try:  # compile_potential's preferred backend, loaded before the memory cap
         import jax  # noqa: F401
@@ -160,7 +203,7 @@ def _child_main(
     outcome: tuple[str, str | None]
     try:
         pot = EnginePotential.model_construct(kind=kind, params=params, customPython=source)
-        _compile_and_bind(compile_fn, pot)
+        _compile_and_bind(compile_fn, pot, start)
         outcome = ("ok", None)
     except BaseException as exc:  # noqa: BLE001 - reported to the API as the refusal
         outcome = ("refused", _refusal(kind, exc))
@@ -183,7 +226,7 @@ def _stop(proc: Any) -> None:
     proc.close()
 
 
-def _compile_in_child(pot: EnginePotential, limit: float) -> None:
+def _compile_in_child(pot: EnginePotential, limit: float, start: float | None) -> None:
     reader, writer = _SPAWN.Pipe(duplex=False)
     cpu_seconds = math.ceil(limit) + _CPU_SLACK_SECONDS
     proc = _SPAWN.Process(
@@ -191,7 +234,7 @@ def _compile_in_child(pot: EnginePotential, limit: float) -> None:
         # The compile function is passed by reference, so the child runs the
         # one this module sees (``potentials.compile_potential``).
         args=(writer, potentials.compile_potential, pot.kind, dict(pot.params),
-              pot.customPython, os.getpid(), cpu_seconds),
+              pot.customPython, start, os.getpid(), cpu_seconds),
         name="potential-check", daemon=True,
     )
     outcome: tuple[str, str | None] | None = None
@@ -231,7 +274,8 @@ def check_potential(
 
     It must compile in M2's units with every parameter bound
     (``compile_potential`` + ``potential_args``) and have a starting field
-    value (``initial_field``: a custom potential needs ``params['phi0']``).
+    value (``initial_field``: a custom potential needs ``params['phi0']``),
+    where a custom potential's V, V' and V'' are finite.
     A custom potential's compile has ``timeout`` seconds (default
     :data:`CUSTOM_COMPILE_TIMEOUT_SECONDS`) from when it has a slot; it waits
     at most ``wait`` seconds (default :data:`CUSTOM_COMPILE_WAIT_SECONDS`) for
@@ -242,6 +286,8 @@ def check_potential(
     limit = CUSTOM_COMPILE_TIMEOUT_SECONDS if timeout is None else timeout
     slot_wait = CUSTOM_COMPILE_WAIT_SECONDS if wait is None else wait
     owner = tenant if tenant is not None else (_TENANT.get() or _NO_TENANT)
+    from ..m7_infer.couplings import initial_field  # the pipeline's own rule
+
     try:
         if engine.kind == "custom":
             with _tenant_share(owner):
@@ -253,13 +299,14 @@ def check_potential(
                         f"was not checked; retry in {CAPACITY_RETRY_AFTER_SECONDS} s",
                     )
                 try:
-                    _compile_in_child(engine, limit)
+                    # Without one, initial_field below refuses it, after any
+                    # refusal of the expression itself.
+                    start = initial_field(engine) if "phi0" in engine.params else None
+                    _compile_in_child(engine, limit, start)
                 finally:
                     _SLOTS.release()
         else:
             _compile_and_bind(potentials.compile_potential, engine)
-        from ..m7_infer.couplings import initial_field  # the pipeline's own rule
-
         initial_field(engine)
     except ValueError:
         raise

@@ -41,7 +41,7 @@ import sympy as sp
 
 from ucgle_f1.domain import Potential
 from ucgle_f1.m2_scalar import compile_potential
-from ucgle_f1.m2_scalar.potentials import _check_shape, _Checker, _custom_expr, _floor
+from ucgle_f1.m2_scalar.potentials import _Builder, _check_shape, _custom_expr
 
 
 def _verdict_in_a_child(source: str, limit: float = 20.0) -> tuple[str, float]:
@@ -88,7 +88,6 @@ _LOG_EXACT_TINY = [
 ]
 _TANH_POLE_REMAINDER = [
     "exp(1e-82*sqrt(-1)*tanh(sqrt(-1)*(pi/2 + 1e-300)))",
-    "sin(1e-82*sqrt(-1)*tanh(sqrt(-1)*(pi/2 + 1e-300)))",
     "exp(1e-82*tanh(1e-300 + sqrt(-1)*pi/2))",
     "exp(1e-82*tanh(sqrt(-1)*(3*pi/2 + 1e-300)))",
     "exp(1e-90*tanh(sqrt(-1)*(pi/2 + 1e-1000)))",
@@ -143,6 +142,16 @@ def test_r5_3_tanh_next_to_a_pole_through_a_pi_multiple_is_refused_quickly(sourc
     out, seconds = _verdict_in_a_child(source)
     assert out.startswith("rejected: custom potential:"), f"{source!r}: {out}"
     assert seconds < 15.0, (source, seconds)
+
+
+def test_r5_3_sin_of_a_large_real_product_of_two_imaginary_factors_is_accepted_quickly() -> None:
+    """i*1e-82 times tanh(i*(pi/2 + 1e-300)) = i*1e300 is the real -1e218, whose
+    sine is an ordinary number (its exp, above, is not)."""
+    out, seconds = _verdict_in_a_child("sin(1e-82*sqrt(-1)*tanh(sqrt(-1)*(pi/2 + 1e-300)))")
+    assert out.startswith("accepted"), out
+    assert seconds < 15.0
+    value = sp.N(_custom_expr("sin(1e-82*sqrt(-1)*tanh(sqrt(-1)*(pi/2 + 1e-300)))"))
+    assert value.is_real and abs(value) <= 1
 
 
 @pytest.mark.parametrize("source", _SIN_PI_EXACT_TINY)
@@ -226,14 +235,16 @@ _CONSTANTS = [
 
 
 def _bounds(source: str) -> tuple[float, float] | None:
-    """(floor, hi) of the checker for ``source``; None where it refuses."""
+    """(floor, hi) of ``source``'s value as the builder measures it; None where
+    it refuses. (Round 3: read off the built object, not off its source.)"""
     expr = ast.parse(source, mode="eval").body
     try:
         _check_shape(ast.Expression(body=expr))
-        bound = _Checker({}, source).visit(expr)
+        builder = _Builder({}, source)
+        size = builder.sizes.of(builder.visit(expr))
     except ValueError:
         return None
-    return _floor(bound), bound.hi
+    return size.lo, size.hi
 
 
 @pytest.mark.parametrize("source", _CONSTANTS)
@@ -421,20 +432,27 @@ def test_r5_2_exp_of_tanh_of_a_possibly_complex_argument_is_accepted_again() -> 
     assert _custom_expr("exp(tanh(sqrt(phi)))", {"phi": sp.Symbol("phi", real=True)}).free_symbols
 
 
-# A sum that only looks like a completed square, or whose parts sympy can
-# flatten into an outer sum, gets no quadratic floor.
-_NOT_QUADRATIC = [
-    "exp(1e-298/(phi**2 - 2.0*phi + 2.0 - phi**2 + 2.0*phi - 2.0 + 1e-300))",
-    "exp(-1/(phi**2 - 2.0*phi + 1.0))",
-    "exp(-1/(phi**2 + (2.0 - 2.0*phi)))",
-    "exp(-1/(phi**2 - 2*phi + 1))",
+# Round 3: 7408cfc and 12f8b50 refused these, because their predicted floors
+# could not tell a real root from cancellation. A quotient by a sum with
+# symbols holds no number to bound, so they are accepted, with the value of
+# their formula, and a sum whose symbols cancel is measured.
+_REAL_ROOT = [
+    ("exp(-1/(phi**2 - 2.0*phi + 1.0))", lambda x: math.exp(-1 / (x - 1) ** 2)),
+    ("exp(-1/(phi**2 + (2.0 - 2.0*phi)))", lambda x: math.exp(-1 / (x * x + 2 - 2 * x))),
+    ("exp(-1/(phi**2 - 2*phi + 1))", lambda x: math.exp(-1 / (x - 1) ** 2)),
+    ("phi + exp(1e-298/(phi**2 - 2.0*phi + 2.0 - phi**2 + 2.0*phi - 2.0 + 1e-300))",
+     lambda x: x + math.exp(100)),
 ]
 
 
-@pytest.mark.parametrize("source", _NOT_QUADRATIC)
-def test_r5_2_the_quadratic_floor_needs_a_whole_sum_with_no_real_root(source: str) -> None:
-    with pytest.raises(ValueError, match="custom potential"):
-        _custom_expr(source)
+@pytest.mark.parametrize(("source", "formula"), _REAL_ROOT)
+def test_r5_2_a_sum_with_a_real_root_or_cancelling_symbols_is_measured(source: str, formula) -> None:
+    model = compile_potential(Potential(kind="custom", params={}, customPython=source))
+    for x in _PHIS:
+        got = float(model.V(x, *[0.0 for _ in model.param_names]))
+        assert math.isclose(got, formula(x), rel_tol=1e-9), (source, x, got)
+    with pytest.raises(ValueError, match=r"exp\(\) of argument up to 10\*\*3"):
+        _custom_expr("exp(1e-297/(phi**2 - 2.0*phi + 2.0 - phi**2 + 2.0*phi - 2.0 + 1e-300))")
 
 
 # ── R5-6: sympy's own hang on a fractional power of Float*surd ───────
@@ -484,14 +502,16 @@ def test_r5_6_a_fractional_power_of_a_float_times_a_surd_compiles(source: str, f
 
 
 def test_r5_9_exp_of_k_log_x_keeps_its_factor_cap_with_the_i_pi_term() -> None:
-    """exp(k*log(x)) is x**k to sympy. With |log(±1)| bounded by 1 + pi, k up
-    to 15 stays accepted for a possibly negative x; beyond it the refusal says
-    to write x**k (the honest spelling, accepted up to 64)."""
-    phi = {"phi": sp.Symbol("phi", real=True)}
+    """exp(k*log(x)) is x**k to sympy, so k has the cap of an exponent, 64,
+    whatever x's sign; beyond it the refusal says to write x**k."""
+    phi = sp.Symbol("phi", real=True)
     for source in ("exp(-2*log(phi))", "exp(15*log(phi))", "phi**64", "exp(64*log(phi**2))"):
-        assert _custom_expr(source, phi) is not None
-    with pytest.raises(ValueError, match=r"write x\*\*k instead"):
-        _custom_expr("exp(16*log(phi))", phi)
+        assert _custom_expr(source, {"phi": phi}) is not None
+    assert _custom_expr("exp(16*log(phi))", {"phi": phi}) == phi**16
+    assert _custom_expr("exp(-64*log(phi))", {"phi": phi}) == phi**-64
+    for source in ("exp(65*log(phi))", "exp(-10**30*log(phi))", "exp(phi + 65*log(phi))"):
+        with pytest.raises(ValueError, match=r"write x\*\*k instead"):
+            _custom_expr(source, {"phi": phi})
 
 
 # ── R5-10: sympy's own TypeErrors are refusals ───────────────────────
