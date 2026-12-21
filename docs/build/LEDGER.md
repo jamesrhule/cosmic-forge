@@ -1325,6 +1325,10 @@ CLI: `bake` (JSON + Zarr, `--formula-variant`), `demo`, `serve`, `check` (now 8 
 
 ## Corrected tests
 
+- **[LOOP §3.2b, 2026-12-21] One latency test corrected: a single sample measured the garbage collector.** `backend/tests/viz/test_server.py::test_full_timeline_under_150ms`.
+  - Old: one timed request, `assert elapsed_ms < 150.0`.
+  - New: nine timed requests, every one 200, and `assert statistics.median(samples_ms) < 150.0`. The budget is unchanged.
+  - Why the old one was wrong: the request typically takes 12 to 22 ms, while one full collection of a large heap took 815 ms in a probe. CI job 157183672086 measured 227.7 ms after 1,000 other tests, on a commit that changed only documents. Coverage does not fall: an endpoint whose usual latency is over 150 ms always fails the median, and failed the single sample only when that sample was typical.
 - **[LOOP §3.2b, 2026-12-21] One browser test corrected: it passed only while the page was still loading.** `e2e/visualizer-domain.spec.ts` "cosmology keeps its existing visualizer view".
   - Old: `expect(page.getByTestId("visualizer-coming-online").or(page.getByText(/Loading timeline/))).toBeVisible()`.
   - New: the page's URL becomes `/visualizer/kawai-kim-natural`, the F1 panel is visible, and neither `domain-visualizer` nor `visualizer-unavailable` exists.

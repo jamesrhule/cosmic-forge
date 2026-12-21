@@ -163,6 +163,9 @@ Found by the final Gate 1 reviews of 2026-12-21 (`evidence/gate1-round2/gate1-fi
 | critic-worker-memory | MEDIUM | The worker job child has no memory cap: a Heisenberg L=14 manifest, which the plugin accepts, needs more than 4 GiB. | G1-RESULTS | OPEN |
 | gate-live-6 | MEDIUM | A failed run shows only 'Run X failed: failed', with no reason. Invalid manifests for the seven non-cosmology domains are accepted, fail in the worker, and use up the monthly run allowance. | G1-RESULTS | OPEN |
 | r2-capabilities-7 | MEDIUM | Agent runs with precision 'high' are sent to the gpu_small class, which no worker serves by default. They are refused on the free plan and wait forever on paid plans. The same config sent from the workbench is queued as cpu. | G1-RESULTS | OPEN |
+| d23-literature | HIGH | The literature tables (public/fixtures/literature and the API's copies) show numbers as literature values under arXiv ids of unrelated papers (R7). | G1-CITE | OPEN |
+| d23-preprint-release | MEDIUM | release-please's publish-docs job would publish docs/qcompass/paper/preprint.md at the next release, without the sign-off Decision 23 requires. | G1-OPS | OPEN |
+| d23-other-citations | LOW | F4, F5 and F7 in F1-F7.json cite papers that do not obviously match; the H2 manifest's DOI could not be verified. | G1-CITE | OPEN |
 | caps-D1 | MEDIUM | The custom-potential checker applies the Float spacing floor to values where a Float cancelled exactly (potentials.py). | R5-CAPS | OPEN |
 | caps-D2 | MEDIUM | The custom-potential checker takes a sum with one Float for a Float when an exact term can cancel it (potentials.py). | R5-CAPS | OPEN |
 | r16-claims-1 | MEDIUM | Five merged W1 lanes changed test assertions and expected values, but LEDGER 'Corrected tests' has no entry for them (R4, R15). Their removals are missing from 'Removals with replacement' too (R2). | coordinator | FIXED `efdf884` |
