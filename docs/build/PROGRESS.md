@@ -93,7 +93,7 @@ Statuses: DONE | IN-PROGRESS | CI-PENDING | BLOCKED-ON-JAMES:<x> | OPEN-WITH-GAP
 | Gate 4 | OPEN |
 | Gate 5 | OPEN |
 
-Next ticket: PAUSED 2026-11-30 at about 17:15 UTC, on James's "Finish your current task then pause". Resume at step 3(b), the R5-CAPS round 3 fix. Done today: CI 16/16 green on `c4ddffc`; Decision-by-build 7–29 numbered (`2e91e80`); R5-PHYS merged (P1-04 DONE, Decision-by-build 30–37); R5-OPS merged with its follow-up (Decision-by-build 38–57); the CodeQL rename (Decision-by-build 58). R5-CAPS is **not merged**: `build/w1-r5caps` is at `12f8b50`, and its follow-up's soundness verifier found two MEDIUMs (open items under step 3(b)). On any resume, re-read LEDGER Decisions 11–22 first. Decision 22 and the daily 21:30 UTC stop apply.
+Next ticket: RESUMED 2026-12-21 21:18 UTC; James waived tonight's 21:30 stop (LEDGER "[James, 2026-12-21]"). CI is 16/16 green on `66e1430`. Running side by side: step 3(b), R5-CAPS round 3 on `build/w1-r5caps` (from `12f8b50`), and step 4's reviews on everything R5-CAPS does not touch. R5-PHYS and R5-OPS are merged (Decision-by-build 30–58). On any resume, re-read LEDGER Decisions 11–22 first. Decision 22 and the daily 21:30 UTC stop apply from the next restart.
 
 **Merged state**
 - `main` is `5da2546`: W0 plus James's `freeze-tag.yml`. Tag `ucglef1-v1.0.0` exists at `73ae381`.
