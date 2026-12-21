@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import logging
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from typing import Any, AsyncIterator
@@ -37,6 +38,7 @@ from ..domain import (
     ToolResult,
     ToolResultEvent,
 )
+from ..db.engine import DatabaseNotConfigured
 from . import mcp_server
 from .api_errors import (
     BodySizeLimitMiddleware,
@@ -59,11 +61,18 @@ from .prompts import build_system_prompt
 from .runs import get_registry
 from .tools import ALL_TOOL_SPECS
 
+log = logging.getLogger(__name__)
+
 
 @asynccontextmanager
 async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
-    # Touch the memory store so the DB is created eagerly.
-    get_store()
+    # Build the store now, so a missing DATABASE_URL shows in the start-up log.
+    # It never stops the process (R9): /healthz answers, /readyz reports not
+    # ready, and every route that needs the database is 503 with the marker.
+    try:
+        get_store()
+    except DatabaseNotConfigured as exc:
+        log.warning("%s: started without a database", exc)
     # PROMPT 10 v2 §A / P3-05: the tenant-budget hook on the router's
     # PricingEngine (no-op when qcompass-router isn't installed).
     from .auth import install_budget_hook
