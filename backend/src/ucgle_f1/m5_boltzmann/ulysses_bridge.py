@@ -2,8 +2,7 @@
 
 We construct a subclass at import time when ULYSSES is installed;
 otherwise we fall back to a closed-form analytic estimate of η_B
-from ΔN_L, sufficient for the degenerate-hierarchy regime used by
-V2 (Kawai-Kim, 1702.07689).
+from ΔN_L (sphaleron factor 28/79).
 
 Analytic fallback:
     η_B ≈ (28/79) × ΔN_L / s(T_EW)

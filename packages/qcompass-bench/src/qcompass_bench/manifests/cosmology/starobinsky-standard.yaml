@@ -15,7 +15,6 @@ budget:
   tolerance: 0.50
   relative: true
   notes: >-
-    Wide ±50% band — Starobinsky alone undershoots observed η_B by
-    construction.
-references:
-  - "1702.07689"
+    Synthetic reference with a wide ±50% band; no paper or observation
+    gives this number.
+references: []

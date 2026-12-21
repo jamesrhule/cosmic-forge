@@ -90,7 +90,9 @@ PHASE_TERMS: dict[str, dict[str, list[str]]] = {
     },
 }
 
-# (timeline-id, formula-variant, backing-run-id, eta_B_target, A_max, color_mode,
+# Every eta_B below is synthetic: the value the drawn eta_B_running ends at. The
+# 6.10e-10 equals the observed one (Planck 2018); no paper predicts it (Decision 23).
+# (timeline-id, formula-variant, backing-run-id, synthetic eta_B, A_max, color_mode,
 #  extra_overlays, kk_levels|None, xi_override|None)
 SPECS: list[tuple[str, str, str, float, float, str, list[str], list[int] | None, float | None]] = [
     ("kawai-kim-natural",   "F1", "kawai-kim-natural",   6.10e-10, 3.5, "chirality", [],                       None,                None),
