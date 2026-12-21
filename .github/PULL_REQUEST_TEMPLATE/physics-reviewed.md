@@ -13,21 +13,27 @@ Pick this template when opening the PR by appending
 ## Why this PR moves the freeze
 
 <!-- One paragraph: which calibration / measurement / numerical
-fix is the bump anchored to? Cite the V2 benchmark suite + commit
+fix is the bump anchored to? Cite the benchmark evidence + commit
 SHA + reproduction command. -->
 
-## V1-V8 recovery — must be ≥ previous
+## Benchmark evidence (V1-V8) and the observed η_B
 
-| Recovery | Previous | This PR | Δ   | Notes |
-| -------- | -------- | ------- | --- | ----- |
-| V1       |          |         |     |       |
-| V2       |          |         |     |       |
-| V3       |          |         |     |       |
-| V4       |          |         |     |       |
-| V5       |          |         |     |       |
-| V6       |          |         |     |       |
-| V7       |          |         |     |       |
-| V8       |          |         |     |       |
+V1-V8 are benchmark papers. The observed η_B (Planck 2018) is an
+observation, not a prediction of any of them, so it has its own row (OBS).
+Say "not computed" where the engine computes nothing for a row, and give
+the committed script behind each number.
+
+| Row | Previous | This PR | Δ   | Notes                                                                                 |
+| --- | -------- | ------- | --- | ------------------------------------------------------------------------------------- |
+| V1  |          |         |     |                                                                                       |
+| V2  |          |         |     | mechanism quantities only (n_s, m, onset, Ξ); no η_B value in the paper               |
+| V3  |          |         |     |                                                                                       |
+| V4  |          |         |     |                                                                                       |
+| V5  |          |         |     |                                                                                       |
+| V6  |          |         |     |                                                                                       |
+| V7  |          |         |     |                                                                                       |
+| V8  |          |         |     |                                                                                       |
+| OBS |          |         |     | observed η_B (Planck 2018, 6.1e-10) against the run's η_B, or refused with the reason |
 
 Reproduction:
 
@@ -61,7 +67,10 @@ For every per-check delta the bump introduces:
 ## Sign-off
 
 - [ ] Physics reviewer: <handle> — <date>
-- [ ] V1-V8 recovery is ≥ previous on every row.
+- [ ] The benchmark evidence (V1-V8) is no worse than before on every row
+      the engine computes, and every "not computed" row says so.
+- [ ] The OBS row compares with the observed η_B (Planck 2018) or gives
+      the refusal and its reason; neither is counted as a V1-V8 result.
 - [ ] Every changed S-check carries a one-line rationale.
 - [ ] `physics-reviewed` label applied (CI blocks otherwise).
 - [ ] `acceptance/sprint1-baseline.log` appended with the
