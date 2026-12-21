@@ -125,7 +125,7 @@ _MAX_LOG10_SIZE = 1e5
 # and evalf's cost grows up to 20 times per level of nested functions of a
 # complex constant. A real potential takes a few hundredths of a second.
 MAX_CUSTOM_BUILD_SECONDS = 2.0
-MAX_CUSTOM_DERIVATIVE_SECONDS = 5.0
+MAX_CUSTOM_DERIVATIVE_SECONDS = 4.0
 _FAMILY = {ast.Add: "add", ast.Sub: "add", ast.Mult: "mul", ast.Div: "mul", ast.Pow: "pow"}
 
 

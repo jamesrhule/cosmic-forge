@@ -61,7 +61,7 @@ new `number_size.py` measures what was built.
    - a quotient, a negative power or a log of a number that may be 0.
 3. **Measurement, after the operation** (`Sizes`). A number is enclosed in intervals (outward rounding, elementary functions padded) at 64, 256, 1024 and 4096 bits until |v| is known to 2\*\*-20. A value still not told from 0 has no lower bound, and step 2 then refuses what needs one. Results are memoised per subexpression and precision, so the cost is one evaluation per new node.
 4. **Symbols.** Sympy evaluates nothing until they cancel, and the number they leave is measured. `hi` bounds the numbers a sum or product can take out of a built expression, every symbol, function value and reciprocal of a sum counting as 1. `pull` bounds what a power can take out: coefficients, numeric bases, exp's argument. A sum's terms are not taken out of a power (`Add._eval_power` in 1.14), so a sum has `pull` 0 and needs no floor. That is what makes D3's shapes sound, and `(2**phi)**(1/(1.0*phi - phi + 1/10**29*phi))` is refused because its built exponent is `1e29/phi`.
-5. **CPU time.** Bounded numbers do not bound sympy's own algorithms (D5; expanding a product of n complex sums into 2\*\*n terms; evalf's repeated evaluation in nested functions of a complex constant). Building has 2 s of CPU and compiling 5 s. A watcher thread raises an exception in the compiling thread, never inside an import or a lock.
+5. **CPU time.** Bounded numbers do not bound sympy's own algorithms (D5; expanding a product of n complex sums into 2\*\*n terms; evalf's repeated evaluation in nested functions of a complex constant). Building has 2 s of CPU and compiling 4 s. A watcher thread raises an exception in the compiling thread, never inside an import or a lock.
 
 **Deviations from the mandate.** None in the approach. Two details differ:
 the CPU limit, because a cap on D5's exponent alone missed the same hang
@@ -135,9 +135,9 @@ Round 3 rewrote 10, 15 and 16.
     - **Effect.** Every honest potential of the lane's corpora is accepted, the ones `c4ddffc` and `12f8b50` refused included. A quotient by a sum with symbols is no longer refused for a real root: `V0*exp(-1/(phi - 1.0))` is accepted, and decision 20 covers a root at the starting value.
     - **Pinned by.** `backend/tests/test_r5_caps_round3.py::test_every_number_built_lies_within_its_measured_size`, `::test_measured_sizes_hold_on_a_seeded_fuzz_of_cancelling_values`, `::test_d1_d2_*`, `::test_d3_*`.
 18. **A number that cannot be told from 0 at 4096 bits counts as possibly 0**, so dividing by it, a negative or symbolic power of it, and its log are refused, saying so. 4096 bits resolve the smallest literal, 1e-1000. Pinned by `::test_d1_d2_*` (`1/(sin(1)**2 + cos(1)**2 - 1)`).
-19. **CPU limits: 2 s to build, 5 s to compile** (derivatives and code), refused with a message that names the usual causes.
+19. **CPU limits: 2 s to build, 4 s to compile** (derivatives and code), refused with a message that names the usual causes.
     - **Why.** They bound what no size bound does (D5 and the design's point 5). The largest honest build takes 0.04 s. Both together end before the child's 10 s.
-    - **Cost.** A product of more than about 50 `tanh` factors, which took over 5 s to compile, is refused by this message instead of the child's.
+    - **Cost.** A product of more than about 35 `tanh` factors, which takes over 4 s to compile, is refused by this message instead of the child's.
     - **Pinned by.** `::test_d5_*` and `::test_the_cpu_limit_stops_its_own_thread_only_and_leaves_nothing_behind`.
 20. **D7: V, V' and V'' must be finite real numbers at the starting field value.** The trajectory does not use V'', but it is the potential's own curvature; one that is infinite where the run starts is refused too. Pinned by `::test_d7_*`.
 
@@ -185,7 +185,7 @@ variable was introduced (R9).
 ## Remaining
 
 - **Honest potentials refused:** none known. The 173-potential corpus, the 26 alpha-attractors, D3's 15 shapes and the 23 shapes this section used to list are all accepted.
-- **CPU-limited, not bounded:** V'' of a product of n functions has about n² terms of n factors, so 50 or more `tanh` factors end at the 5 s limit, with a clear message.
+- **CPU-limited, not bounded:** V'' of a product of n functions has about n² terms of n factors, so more than about 35 `tanh` factors end at the 4 s limit, with a clear message.
 - **The CPU limit's exception** needs CPython (`PyThreadState_SetAsyncExc`) and lands between bytecodes, so one long C call would not be interrupted. The size caps bound those (integers of at most 1000 digits, Float scales within 10\*\*±1e5).
 - **The fuzz's reference** is mpmath at 600 and 1600 digits, and the measurement uses mpmath's elementary functions too (padded by 2\*\*-prec relative after 12 guard bits).
 - `Mod`'s gcd inside sympy is the cause of D5; an upstream fix would make the limit's message rarer.
