@@ -931,6 +931,186 @@
       "snippet": "sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(phi))))))))))))))))))))",
       "backend_verdict": "accept",
       "backend_reason": ""
+    },
+    {
+      "snippet": "phi²",
+      "backend_verdict": "refuse",
+      "backend_reason": "custom potential: customPython must be one expression in phi, the canonical form (e.g. 'm**2*phi**2/2' or 'Lambda**4*(1 - cos(phi/f_a))'); 'def V(<name>): return <expression>' is also accepted; it does not parse (invalid character '²' (U+00B2), line 1)"
+    },
+    {
+      "snippet": "m²*phi**2/2",
+      "backend_verdict": "refuse",
+      "backend_reason": "custom potential: customPython must be one expression in phi, the canonical form (e.g. 'm**2*phi**2/2' or 'Lambda**4*(1 - cos(phi/f_a))'); 'def V(<name>): return <expression>' is also accepted; it does not parse (invalid character '²' (U+00B2), line 1)"
+    },
+    {
+      "snippet": "φ²",
+      "backend_verdict": "refuse",
+      "backend_reason": "custom potential: customPython must be one expression in phi, the canonical form (e.g. 'm**2*phi**2/2' or 'Lambda**4*(1 - cos(phi/f_a))'); 'def V(<name>): return <expression>' is also accepted; it does not parse (invalid character '²' (U+00B2), line 1)"
+    },
+    {
+      "snippet": "0.5*m**2*φ²",
+      "backend_verdict": "refuse",
+      "backend_reason": "custom potential: customPython must be one expression in phi, the canonical form (e.g. 'm**2*phi**2/2' or 'Lambda**4*(1 - cos(phi/f_a))'); 'def V(<name>): return <expression>' is also accepted; it does not parse (invalid character '²' (U+00B2), line 1)"
+    },
+    {
+      "snippet": "def V(ψ): return m²*ψ²/2",
+      "backend_verdict": "refuse",
+      "backend_reason": "custom potential: customPython must be one expression in phi, the canonical form (e.g. 'm**2*phi**2/2' or 'Lambda**4*(1 - cos(phi/f_a))'); 'def V(<name>): return <expression>' is also accepted; it does not parse (invalid character '²' (U+00B2), line 1)"
+    },
+    {
+      "snippet": "def V(x²): return x²",
+      "backend_verdict": "refuse",
+      "backend_reason": "custom potential: customPython must be one expression in phi, the canonical form (e.g. 'm**2*phi**2/2' or 'Lambda**4*(1 - cos(phi/f_a))'); 'def V(<name>): return <expression>' is also accepted; it does not parse (invalid character '²' (U+00B2), line 1)"
+    },
+    {
+      "snippet": "phi**2/2*λ₄",
+      "backend_verdict": "refuse",
+      "backend_reason": "custom potential: customPython must be one expression in phi, the canonical form (e.g. 'm**2*phi**2/2' or 'Lambda**4*(1 - cos(phi/f_a))'); 'def V(<name>): return <expression>' is also accepted; it does not parse (invalid character '₄' (U+2084), line 1)"
+    },
+    {
+      "snippet": "＿a*phi",
+      "backend_verdict": "refuse",
+      "backend_reason": "custom potential: customPython must be one expression in phi, the canonical form (e.g. 'm**2*phi**2/2' or 'Lambda**4*(1 - cos(phi/f_a))'); 'def V(<name>): return <expression>' is also accepted; it does not parse (invalid character '＿' (U+FF3F), line 1)"
+    },
+    {
+      "snippet": "︳a*phi",
+      "backend_verdict": "refuse",
+      "backend_reason": "custom potential: customPython must be one expression in phi, the canonical form (e.g. 'm**2*phi**2/2' or 'Lambda**4*(1 - cos(phi/f_a))'); 'def V(<name>): return <expression>' is also accepted; it does not parse (invalid character '︳' (U+FE33), line 1)"
+    },
+    {
+      "snippet": "a︳*phi",
+      "backend_verdict": "accept",
+      "backend_reason": ""
+    },
+    {
+      "snippet": "™*phi",
+      "backend_verdict": "refuse",
+      "backend_reason": "custom potential: customPython must be one expression in phi, the canonical form (e.g. 'm**2*phi**2/2' or 'Lambda**4*(1 - cos(phi/f_a))'); 'def V(<name>): return <expression>' is also accepted; it does not parse (invalid character '™' (U+2122), line 1)"
+    },
+    {
+      "snippet": "Ⓐ*phi",
+      "backend_verdict": "refuse",
+      "backend_reason": "custom potential: customPython must be one expression in phi, the canonical form (e.g. 'm**2*phi**2/2' or 'Lambda**4*(1 - cos(phi/f_a))'); 'def V(<name>): return <expression>' is also accepted; it does not parse (invalid character 'Ⓐ' (U+24B6), line 1)"
+    },
+    {
+      "snippet": "㎏*phi",
+      "backend_verdict": "refuse",
+      "backend_reason": "custom potential: customPython must be one expression in phi, the canonical form (e.g. 'm**2*phi**2/2' or 'Lambda**4*(1 - cos(phi/f_a))'); 'def V(<name>): return <expression>' is also accepted; it does not parse (invalid character '㎏' (U+338F), line 1)"
+    },
+    {
+      "snippet": "ｌａｍｂｄａ*phi",
+      "backend_verdict": "accept",
+      "backend_reason": ""
+    },
+    {
+      "snippet": "ｉｆ*phi",
+      "backend_verdict": "accept",
+      "backend_reason": ""
+    },
+    {
+      "snippet": "ｄｅｆ V(x): return x",
+      "backend_verdict": "refuse",
+      "backend_reason": "custom potential: customPython must be one expression in phi, the canonical form (e.g. 'm**2*phi**2/2' or 'Lambda**4*(1 - cos(phi/f_a))'); 'def V(<name>): return <expression>' is also accepted; it does not parse (invalid syntax, line 1)"
+    },
+    {
+      "snippet": "def V(ｉｆ): return ｉｆ",
+      "backend_verdict": "accept",
+      "backend_reason": ""
+    },
+    {
+      "snippet": "def V(psi):\n    \freturn psi**2",
+      "backend_verdict": "refuse",
+      "backend_reason": "custom potential: customPython must be one expression in phi, the canonical form (e.g. 'm**2*phi**2/2' or 'Lambda**4*(1 - cos(phi/f_a))'); 'def V(<name>): return <expression>' is also accepted; it does not parse (expected an indented block after function definition on line 1, line 2)"
+    },
+    {
+      "snippet": "def V(psi):\n    \f    return psi**2",
+      "backend_verdict": "accept",
+      "backend_reason": ""
+    },
+    {
+      "snippet": "def V(psi):\n   \f\"\"\"T-model.\"\"\"\n    return psi**2",
+      "backend_verdict": "refuse",
+      "backend_reason": "custom potential: customPython must be one expression in phi, the canonical form (e.g. 'm**2*phi**2/2' or 'Lambda**4*(1 - cos(phi/f_a))'); 'def V(<name>): return <expression>' is also accepted; it does not parse (expected an indented block after function definition on line 1, line 2)"
+    },
+    {
+      "snippet": "def V(psi):\n\f  return psi**2",
+      "backend_verdict": "accept",
+      "backend_reason": ""
+    },
+    {
+      "snippet": "phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi",
+      "backend_verdict": "accept",
+      "backend_reason": ""
+    },
+    {
+      "snippet": "phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi+phi",
+      "backend_verdict": "refuse",
+      "backend_reason": "custom potential: expression too large (> 512 nodes)"
+    },
+    {
+      "snippet": "phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi*phi",
+      "backend_verdict": "accept",
+      "backend_reason": ""
+    },
+    {
+      "snippet": "sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(phi)))))))))))))))))))))))))))))))",
+      "backend_verdict": "accept",
+      "backend_reason": ""
+    },
+    {
+      "snippet": "sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(phi))))))))))))))))))))))))))))))))",
+      "backend_verdict": "refuse",
+      "backend_reason": "custom potential: expression nested deeper than 32 levels"
+    },
+    {
+      "snippet": "-------------------------------phi",
+      "backend_verdict": "accept",
+      "backend_reason": ""
+    },
+    {
+      "snippet": "--------------------------------phi",
+      "backend_verdict": "refuse",
+      "backend_reason": "custom potential: expression nested deeper than 32 levels"
+    },
+    {
+      "snippet": "phi**phi**phi**phi**phi**phi**phi**phi**phi**phi**phi**phi**phi**phi**phi**phi**phi**phi**phi**phi**phi**phi**phi**phi**phi**phi**phi**phi**phi**phi**phi**phi",
+      "backend_verdict": "accept",
+      "backend_reason": ""
+    },
+    {
+      "snippet": "phi**phi**phi**phi**phi**phi**phi**phi**phi**phi**phi**phi**phi**phi**phi**phi**phi**phi**phi**phi**phi**phi**phi**phi**phi**phi**phi**phi**phi**phi**phi**phi**phi",
+      "backend_verdict": "refuse",
+      "backend_reason": "custom potential: expression nested deeper than 32 levels"
+    },
+    {
+      "snippet": "phi*(1+phi*(1+phi*(1+phi*(1+phi*(1+phi*(1+phi*(1+phi*(1+phi*(1+phi*(1+phi*(1+phi*(1+phi*(1+phi*(1+phi*(1+phi)))))))))))))))",
+      "backend_verdict": "accept",
+      "backend_reason": ""
+    },
+    {
+      "snippet": "phi*(1+phi*(1+phi*(1+phi*(1+phi*(1+phi*(1+phi*(1+phi*(1+phi*(1+phi*(1+phi*(1+phi*(1+phi*(1+phi*(1+phi*(1+phi*(1+phi))))))))))))))))",
+      "backend_verdict": "refuse",
+      "backend_reason": "custom potential: expression nested deeper than 32 levels"
+    },
+    {
+      "snippet": "phi-(1+phi-(1+phi-(1+phi-(1+phi-(1+phi-(1+phi-(1+phi-(1+phi-(1+phi-(1+phi-(1+phi-(1+phi-(1+phi-(1+phi-(1+phi-(1+phi-(1+phi-(1+phi-(1+phi-(1+phi-(1+phi-(1+phi-(1+phi-(1+phi-(1+phi-(1+phi-(1+phi-(1+phi-(1+phi-(1+phi-(1+phi)))))))))))))))))))))))))))))))",
+      "backend_verdict": "refuse",
+      "backend_reason": "custom potential: expression nested deeper than 32 levels"
+    },
+    {
+      "snippet": "(((((((((((((((((((((((((((((((phi+1)-phi+1)-phi+1)-phi+1)-phi+1)-phi+1)-phi+1)-phi+1)-phi+1)-phi+1)-phi+1)-phi+1)-phi+1)-phi+1)-phi+1)-phi+1)-phi+1)-phi+1)-phi+1)-phi+1)-phi+1)-phi+1)-phi+1)-phi+1)-phi+1)-phi+1)-phi+1)-phi+1)-phi+1)-phi+1)-phi+1)-phi",
+      "backend_verdict": "accept",
+      "backend_reason": ""
+    },
+    {
+      "snippet": "sin(-sin(-sin(-sin(-sin(-sin(-sin(-sin(-sin(-sin(-sin(-sin(-sin(-sin(-sin(-phi**2)))))))))))))))",
+      "backend_verdict": "accept",
+      "backend_reason": ""
+    },
+    {
+      "snippet": "def V(x): return sin(-sin(-sin(-sin(-sin(-sin(-sin(-sin(-sin(-sin(-sin(-sin(-sin(-sin(-sin(-sin(-x))))))))))))))))",
+      "backend_verdict": "refuse",
+      "backend_reason": "custom potential: expression nested deeper than 32 levels"
     }
   ]
 }

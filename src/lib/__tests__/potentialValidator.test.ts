@@ -158,6 +158,26 @@ describe("custom potential linter: linear time and the backend's limits", () => 
     expect(performance.now() - started).toBeLessThan(500);
   });
 
+  it("strips in linear time, whatever whitespace is inside the snippet", () => {
+    // R5-CAPS round 3 (D6): one lint of each took 7 to 11 ms on 12f8b50.
+    const runs = [
+      `x${" ".repeat(4094)}x`,
+      `phi${" ".repeat(4000)}#`,
+      `phi${"\u3000".repeat(4000)}`,
+    ];
+    const started = performance.now();
+    for (let k = 0; k < 40; k++) for (const src of runs) lintPotentialSnippet(`${src}${k}`);
+    expect(performance.now() - started).toBeLessThan(400);
+  });
+
+  it("names the backend's node and nesting limits (512, 32)", () => {
+    expect(errors(deep("sin(", 31))).toEqual([]);
+    expect(errors(deep("sin(", 32))[0].message).toMatch(/nested deeper than 32 levels/);
+    expect(errors(`phi${"+phi".repeat(255)}`)).toEqual([]);
+    expect(errors(`phi${"+phi".repeat(256)}`)[0].message).toMatch(/more than 512 numbers/);
+    expect(errors(`${"-".repeat(4000)}phi`)[0].message).toMatch(/more than 512 numbers/);
+  });
+
   it("stops at the backend's 4096 characters and Python's 200 nested brackets, with one message", () => {
     expect(lintPotentialSnippet("(".repeat(40000))).toEqual([
       expect.objectContaining({ severity: "error", message: expect.stringMatching(/4096/) }),
@@ -188,11 +208,25 @@ describe("custom potential linter: parenthesised calls and Unicode names", () =>
     expect(errors("(phi)(2)")[0].message).toMatch(/`phi\(\)` is not allowed/);
   });
 
-  it("reads names as Python does: NFKC, then XID_Start and XID_Continue", () => {
+  it("reads names as Python does: XID_Start and XID_Continue as typed, then NFKC", () => {
     for (const src of ["a·b*phi", "℘*phi", "x‍*phi", "ｐｈｉ**2"]) {
       expect(errors(src)).toEqual([]);
     }
     expect(errors("·a*phi")[0].message).toMatch(/`·` is not allowed/);
+    // R5-CAPS round 3 (D4): NFKC makes these identifiers, Python does not.
+    for (const [src, bad] of [
+      ["phi²", "²"],
+      ["m²*phi**2/2", "²"],
+      ["phi**2/2*λ₄", "₄"],
+      ["＿a*phi", "＿"],
+      ["™*phi", "™"],
+      ["def V(ψ): return ψ²", "²"],
+    ]) {
+      expect(errors(src)[0].message).toContain(`\`${bad}\` is not allowed`);
+    }
+    // Keywords, too, are matched as typed.
+    expect(errors("ｌａｍｂｄａ*phi")).toEqual([]);
+    expect(errors("ｄｅｆ V(x): return x").length).toBeGreaterThan(0);
     expect(errors("def V(psi): return ｐｈｉ*psi")[0].message).toMatch(
       /uses `phi` besides its parameter/,
     );

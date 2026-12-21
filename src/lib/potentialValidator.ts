@@ -23,9 +23,9 @@
  * FEOPS verifier). The vitest checks this on backend-generated vectors
  * (`src/lib/__tests__/fixtures/potential-snippets.backend.json`, written by
  * `scripts/gen_potential_vectors.py` and kept current by
- * `backend/tests/test_potential_vectors.py`). The backend's size and
- * magnitude bounds (exponents, digits, float64's range, literal sizes) stay
- * backend-only.
+ * `backend/tests/test_potential_vectors.py`). The backend's limits on the
+ * expression's size (nodes and nesting) are checked here too; its magnitude
+ * bounds (exponents, digits, float64's range, literal sizes) stay backend-only.
  */
 export interface PotentialLintIssue {
   line: number; // 1-indexed
@@ -199,6 +199,8 @@ interface Tok {
   column: number;
   /** A string's prefix letters, lower-cased (`r`, `b`, `f`...). */
   prefix?: string;
+  /** A name that is a Python keyword (as typed: `ｉｆ` is a plain name). */
+  keyword?: boolean;
 }
 
 /** One logical line: its tokens and the indentation of its first one. */
@@ -218,9 +220,11 @@ interface Tokens {
 
 /**
  * Python's tokenizer reads a name as a run of ASCII letters, digits, `_` and
- * any non-ASCII character, then checks the run after NFKC normalization:
- * XID_Start (or `_`) first, XID_Continue after (`a·b`, `℘`, `x\u200d` and
- * `ｐｈｉ`, which is `phi`, are names; `·a` and `a×b` are not).
+ * any non-ASCII character, and checks the characters as typed: XID_Start (or
+ * `_`) first, XID_Continue after. So `a·b`, `℘` and `x\u200d` are names;
+ * `phi²`, `·a`, `a×b` and `™` are not, though NFKC would turn `²` into `2`.
+ * Keywords are matched as typed too. Only then is the name NFKC-normalized:
+ * `ｐｈｉ` is `phi`.
  */
 const NAME_START = /[A-Za-z_\u0080-\u{10FFFF}]/u;
 const NAME_PART = /[A-Za-z0-9_\u0080-\u{10FFFF}]/u;
@@ -231,12 +235,19 @@ const MAX_SOURCE_CHARS = 4096;
 const MAX_BRACKET_DEPTH = 200;
 /** Python's `str.isspace()` characters: the backend parses `source.strip()`. */
 const PY_SPACE = "\t\n\v\f\r\x1c-\x20\x85\xa0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000";
-const PY_STRIP = new RegExp(`^[${PY_SPACE}]+|[${PY_SPACE}]+$`, "g");
 const PY_NON_SPACE = new RegExp(`[^${PY_SPACE}]`);
+/** The backend's `MAX_CUSTOM_AST_NODES` and `MAX_CUSTOM_DEPTH`. */
+const MAX_NODES = 512;
+const MAX_DEPTH = 32;
 
 /** What `strip()` removes, as spaces (newlines kept), so positions stay put. */
 function pyStrip(source: string): string {
-  return source.replace(PY_STRIP, (run) => run.replace(/[^\n\r]/g, " "));
+  let start = 0;
+  let end = source.length;
+  while (start < end && !PY_NON_SPACE.test(source[start])) start += 1;
+  while (end > start && !PY_NON_SPACE.test(source[end - 1])) end -= 1;
+  const blank = (run: string) => run.replace(/[^\n\r]/g, " ");
+  return blank(source.slice(0, start)) + source.slice(start, end) + blank(source.slice(end));
 }
 // Python's numeric literals (decimal, hex, octal, binary, imaginary), with
 // single underscores between digits.
@@ -267,7 +278,11 @@ function tokenize(source: string): Tokens {
     if (!current) {
       const prefix = source.slice(from, start);
       let indent = 0;
-      for (const ch of prefix) indent = ch === "\t" ? indent - (indent % 8) + 8 : indent + 1;
+      for (const ch of prefix) {
+        // A tab goes to the next multiple of 8, a form feed back to column 0.
+        if (ch === "\t") indent += 8 - (indent % 8);
+        else indent = ch === "\f" ? 0 : indent + 1;
+      }
       current = { toks: [], indent, atStart: start === firstChar };
     }
     current.toks.push(tok);
@@ -394,16 +409,14 @@ function tokenize(source: string): Tokens {
       }
       const { line: l, column } = at(i);
       const raw = source.slice(i, j);
-      const text = raw.normalize("NFKC");
-      if (!IDENTIFIER.test(text)) {
+      if (!IDENTIFIER.test(raw)) {
         // Python names the first character that breaks the identifier.
         const chars = [...raw];
-        const bad =
-          chars.find((c, k) => !IDENTIFIER.test(`${k === 0 ? "" : "a"}${c.normalize("NFKC")}`)) ??
-          chars[0];
+        const bad = chars.find((c, k) => !IDENTIFIER.test(k === 0 ? c : `a${c}`)) ?? chars[0];
         issues.push(error(l, column, `\`${bad}\` is not allowed in a potential. ${CANONICAL}`));
       }
-      push({ kind: "name", text, line: l, column }, i);
+      const text = raw.normalize("NFKC");
+      push({ kind: "name", text, line: l, column, keyword: KEYWORDS.has(raw) }, i);
       i = j;
       continue;
     }
@@ -504,7 +517,7 @@ function legacyDef(lines: LogicalLine[]): DefShape | null {
   ];
   if (
     param.kind !== "name" ||
-    KEYWORDS.has(param.text) ||
+    param.keyword ||
     !shapes.some((s) => s.length === params.length && s.every((p, k) => p === params[k]))
   ) {
     return null;
@@ -538,7 +551,7 @@ function legacyDef(lines: LogicalLine[]): DefShape | null {
   if (body.length === 2 && isDocstring(body[0])) body = body.slice(1);
   if (body.length !== 1) return null;
   const [ret, ...expr] = body[0];
-  if (ret.kind !== "name" || ret.text !== "return" || expr.length === 0) return null;
+  if (!ret.keyword || ret.text !== "return" || expr.length === 0) return null;
   return { symbol: param.text, expr };
 }
 
@@ -653,13 +666,13 @@ function lintExpression(toks: Tok[], issues: PotentialLintIssue[]): void {
       if (/[jJ]$/.test(t.text)) err(t, `Complex literals (\`${t.text}\`) are not allowed.`);
       expectValue = false;
     } else if (t.kind === "name") {
-      if (t.text === "True" || t.text === "False" || t.text === "None") {
+      if (t.keyword && (t.text === "True" || t.text === "False" || t.text === "None")) {
         err(t, `\`${t.text}\` is not a number; write numbers as integers or decimals.`);
         expectValue = false;
-      } else if (STATEMENT_KEYWORDS.has(t.text)) {
+      } else if (t.keyword && STATEMENT_KEYWORDS.has(t.text)) {
         err(t, `Statements are not allowed (\`${t.text}\`). ${CANONICAL}`);
         expectValue = true;
-      } else if (KEYWORDS.has(t.text)) {
+      } else if (t.keyword) {
         err(t, `\`${t.text}\` is not allowed in a potential. ${CANONICAL}`);
         expectValue = true;
       } else {
@@ -687,7 +700,7 @@ function lintExpression(toks: Tok[], issues: PotentialLintIssue[]): void {
           call = ALLOWED_CALLS.has(pendingCall.name) ? pendingCall.name : "?";
           pendingCall.at = -1;
         } else if (!expectValue) {
-          if (prev?.kind === "name" && !KEYWORDS.has(prev.text)) {
+          if (prev?.kind === "name" && !prev.keyword) {
             call =
               toks[k - 2]?.text === "." ? `${toks[k - 3]?.text ?? ""}.${prev.text}` : prev.text;
           } else if (prev?.kind === "op" && prev.text === ")") {
@@ -784,6 +797,90 @@ function lintExpression(toks: Tok[], issues: PotentialLintIssue[]): void {
   }
 }
 
+/** A subtree of the expression's syntax tree: its height and operator family. */
+interface Node {
+  height: number;
+  family: "add" | "mul" | null;
+}
+
+/**
+ * Why the backend refuses the size of an expression that lints clean, if it
+ * does (`_check_shape`): more than 512 syntax tree nodes (numbers, names,
+ * operators and calls), or nesting deeper than 32 levels. A power, a call, a
+ * sign and an operator of another precedence each nest one level; the terms
+ * of one sum or product share a level, and parentheses add none.
+ */
+function sizeIssue(toks: Tok[]): string | null {
+  let k = 0;
+  let nodes = 0;
+  const tooLarge = `The expression has more than ${MAX_NODES} numbers, names, operators and calls, the backend's limit.`;
+  const isOp = (...ops: string[]) => toks[k]?.kind === "op" && ops.includes(toks[k].text);
+  const node = (family: Node["family"], ...children: Node[]): Node => {
+    nodes += 1;
+    // Recursion is bounded: every level but a parenthesis (at most 200) adds
+    // a node before it goes deeper, or on its way back.
+    if (nodes > MAX_NODES) throw new RangeError(tooLarge);
+    return { height: 1 + Math.max(0, ...children.map((c) => c.height)), family };
+  };
+  const run = (family: "add" | "mul", ops: string[], operand: () => Node): Node => {
+    let left = operand();
+    while (isOp(...ops)) {
+      k += 1;
+      const same = left.family === family;
+      const right = operand();
+      const spine = left.height;
+      left = node(family, right, ...(same ? [] : [left]));
+      if (same) left.height = Math.max(left.height, spine);
+    }
+    return left;
+  };
+  const sum = (): Node => run("add", ["+", "-"], () => run("mul", ["*", "/"], signed));
+  function signed(): Node {
+    let signs = 0;
+    while (isOp("+", "-")) {
+      k += 1;
+      signs += 1;
+    }
+    let out = power();
+    for (; signs > 0; signs -= 1) out = node(null, out);
+    return out;
+  }
+  function power(): Node {
+    let out: Node;
+    if (isOp("(")) {
+      k += 1;
+      out = sum();
+      k += 1; // `)`
+    } else {
+      k += 1;
+      out = node(null);
+    }
+    while (isOp("(")) {
+      const args: Node[] = [];
+      do {
+        k += 1; // `(` or `,`
+        if (!isOp(")")) args.push(sum());
+      } while (isOp(","));
+      k += 1; // `)`
+      out = node(null, out, ...args);
+    }
+    if (isOp("**")) {
+      // Right-associative: `a**b**c` nests to the right.
+      k += 1;
+      out = node(null, out, signed());
+    }
+    return out;
+  }
+  try {
+    return sum().height > MAX_DEPTH
+      ? `The expression is nested deeper than ${MAX_DEPTH} levels, the backend's limit.`
+      : null;
+  } catch (exc) {
+    if (exc instanceof RangeError) return tooLarge;
+    throw exc;
+  }
+}
+
 /** The last snippet linted and its issues (the editor lints each change twice). */
 let last: { source: string; issues: PotentialLintIssue[] } | null = null;
 
@@ -821,7 +918,7 @@ function lint(source: string): PotentialLintIssue[] {
   let exprLines: Tok[][];
   let symbol = "phi";
   const head = lines[0].toks[0];
-  if (head.kind === "name" && head.text === "def") {
+  if (head.keyword && head.text === "def") {
     const shape = legacyDef(lines);
     if (!shape) {
       return [error(head.line, 1, DEF_SHAPE), ...tokenIssues];
@@ -871,6 +968,10 @@ function lint(source: string): PotentialLintIssue[] {
       );
     }
     lintExpression(toks, issues);
+  }
+  if (exprLines.length === 1 && !issues.some((i) => i.severity === "error")) {
+    const size = sizeIssue(exprLines[0]);
+    if (size) issues.push(error(exprLines[0][0].line, exprLines[0][0].column, size));
   }
 
   if (!exprLines.some((toks) => toks.some((t) => t.kind === "name" && t.text === symbol))) {
