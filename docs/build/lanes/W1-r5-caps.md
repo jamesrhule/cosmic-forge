@@ -44,6 +44,7 @@ reproduced on `7408cfc` before it was fixed (evidence, "Follow-up"):
 | D5 | LOW, pre-existing: sympy's derivative never ends for cosh/tanh of `phi**Rational(p, q)` with a long p. |
 | D6 | NITs, linter and notes. |
 | D7 | Hardening: a potential that is not finite where the run starts. |
+| D8 | Found by this round's fuzz, pre-existing (`c4ddffc` hangs too): `(5/10**20)**Rational(p, q)` and `(12*phi)**Rational(p, q)` with a long q. Sympy pulls `n**(p/q)` apart into integer powers up to `n**(q - 1)`, one C call. |
 
 ## Design (round 3): measure constants, don't predict them
 
@@ -55,9 +56,9 @@ new `number_size.py` measures what was built.
 
 1. **One operation at a time.** Children are built first and have passed every check. A chain `a + b - c` goes step by step.
 2. **Pre-check, before the operation.** Only four can make sympy compute something huge:
-   - a power: exponent at most 64; digits and |log10| of what it raises, times the exponent;
+   - a power: exponent at most 64; the |log10| of what it raises times the exponent; and the digits of its exact rational factors times the exponent and its denominators, at most 3000 (D8);
    - `exp`/`sinh`/`cosh`, and `sin`/`cos`/`tanh` of a complex number: the argument at most 709.78;
-   - `exp` of a log: `k*log(x)` becomes `x**k`, also deep inside the argument (sympy's `logcombine`), so its digits count k times and k is at most 64;
+   - `exp` of a log: `k*log(x)` becomes `x**k`, also deep inside the argument (sympy's `logcombine`), so its digits count k times (and k's denominators) and k is at most 64;
    - a quotient, a negative power or a log of a number that may be 0.
 3. **Measurement, after the operation** (`Sizes`). A number is enclosed in intervals (outward rounding, elementary functions padded) at 64, 256, 1024 and 4096 bits until |v| is known to 2\*\*-20. A value still not told from 0 has no lower bound, and step 2 then refuses what needs one. Results are memoised per subexpression and precision, so the cost is one evaluation per new node.
 4. **Symbols.** Sympy evaluates nothing until they cancel, and the number they leave is measured. `hi` bounds the numbers a sum or product can take out of a built expression, every symbol, function value and reciprocal of a sum counting as 1. `pull` bounds what a power can take out: coefficients, numeric bases, exp's argument. A sum's terms are not taken out of a power (`Add._eval_power` in 1.14), so a sum has `pull` 0 and needs no floor. That is what makes D3's shapes sound, and `(2**phi)**(1/(1.0*phi - phi + 1/10**29*phi))` is refused because its built exponent is `1e29/phi`.
@@ -140,6 +141,10 @@ Round 3 rewrote 10, 15 and 16.
     - **Cost.** A product of more than about 35 `tanh` factors, which takes over 4 s to compile, is refused by this message instead of the child's.
     - **Pinned by.** `::test_d5_*` and `::test_the_cpu_limit_stops_its_own_thread_only_and_leaves_nothing_behind`.
 20. **D7: V, V' and V'' must be finite real numbers at the starting field value.** The trajectory does not use V'', but it is the potential's own curvature; one that is infinite where the run starts is refused too. Pinned by `::test_d7_*`.
+21. **D8: an exact rational power counts its exponent's denominator.** Digits of the base × max(1, |e|) × the denominators in e may not exceed 3000; the message says to write a long exponent as a decimal.
+    - **Why.** Sympy computes that integer in C, where the CPU limit cannot stop it. A product can merge two such powers and multiply their denominators, so the limit also keeps products cheap.
+    - **Cost.** `(2*phi)**Rational(p, q)` needs q ≤ about 1500, and `12**Rational(p, q)` q ≤ about 1000. `(1 + phi)**Rational(p, q)` and `phi**Rational(p, q)` raise no number and are not limited by this.
+    - **Pinned by.** `::test_d1_d2_numbers_no_cap_allows_are_refused_quickly` (7 payloads) and `::test_d8_exact_rational_powers_with_ordinary_denominators_are_accepted`.
 
 ## Corrected tests (old → new)
 
@@ -173,7 +178,7 @@ Follow-up:
 - `potentialValidator.ts`: `Frame.args: Tok[][]` (every token in every open frame) → `Arg` (a count and the first three non-parenthesis tokens, innermost frame only); the name regexes `\p{L}…` → Python's run-then-NFKC-then-XID rule.
 
 Round 3:
-- `potentials.py`: `_Bound`, `_Checker`, `_build`, `_floor`, `_float_gap`, `_sum`, `_sum_floor`, `_product`, `_power`, the trig, log, tanh, expm1 and cos floors, `_unit_pair`, `_quadratic_floor`, `_monomial`, `_numeric` and their constants → `_Builder` and `number_size.Sizes` (1,424 lines → 714 + 611).
+- `potentials.py`: `_Bound`, `_Checker`, `_build`, `_floor`, `_float_gap`, `_sum`, `_sum_floor`, `_product`, `_power`, the trig, log, tanh, expm1 and cos floors, `_unit_pair`, `_quadratic_floor`, `_monomial`, `_numeric` and their constants → `_Builder` and `number_size.Sizes` (1,424 lines → 724 + 640).
 - `sp.zoo`/`oo`/`nan` in V: refused by `compile_potential` after the build → refused by the builder where it appears, still "not finite".
 - `ScalarModel` gains `symbolic_Vp` and `symbolic_Vpp` (optional; D7 evaluates them).
 
@@ -186,7 +191,7 @@ variable was introduced (R9).
 
 - **Honest potentials refused:** none known. The 173-potential corpus, the 26 alpha-attractors, D3's 15 shapes and the 23 shapes this section used to list are all accepted.
 - **CPU-limited, not bounded:** V'' of a product of n functions has about n² terms of n factors, so more than about 35 `tanh` factors end at the 4 s limit, with a clear message.
-- **The CPU limit's exception** needs CPython (`PyThreadState_SetAsyncExc`) and lands between bytecodes, so one long C call would not be interrupted. The size caps bound those (integers of at most 1000 digits, Float scales within 10\*\*±1e5).
+- **The CPU limit's exception** needs CPython (`PyThreadState_SetAsyncExc`) and lands between bytecodes, so one long C call would not be interrupted. D8 was one. The size caps bound the ones known (a power's integers have at most 3000 digits, a product of two such powers at most 10\*\*7, Float scales lie within 10\*\*±1e5); I looked for others in the sympy code a build reaches and found none.
 - **The fuzz's reference** is mpmath at 600 and 1600 digits, and the measurement uses mpmath's elementary functions too (padded by 2\*\*-prec relative after 12 guard bits).
 - `Mod`'s gcd inside sympy is the cause of D5; an upstream fix would make the limit's message rarer.
 - **History scan:** `gitleaks git .` reports one historical finding at `e6afe48` (`packages/qcompass-bench/tests/test_report.py:12`). It is the dummy token `.gitleaksignore` already allows at `8ef2449f`, at a second commit of the base, and this lane did not touch it. `gitleaks git . --log-opts=c4ddffc..HEAD` (this lane's commits) and `gitleaks protect --staged` find nothing. Adding the second fingerprint is left to the coordinator, as R5-PHYS also recorded.

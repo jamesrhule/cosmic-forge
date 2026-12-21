@@ -49,7 +49,7 @@ from mpmath.libmp import prec_to_dps
 from sympy.core.cache import clear_cache
 
 from ..domain import HILLTOP_P_DEFAULT, Potential
-from .number_size import NotFinite, Size, Sizes, Unsupported, pow10, times
+from .number_size import NotFinite, Size, Sizes, Unsupported, pow10, power_digits, times
 
 # Functions a custom potential may call (one positional argument each), and
 # its one named constant. ``Rational(p, q)`` is also allowed, with integer
@@ -117,6 +117,12 @@ _LOG10_MAX_EXP_ARGUMENT = math.log10(MAX_CUSTOM_EXP_ARGUMENT) + 1e-9
 # (Below it a Float's exponent alone is a number to be computed with: sin(pi*x)
 # recasts a tiny Float x as a Rational.)
 _MAX_LOG10_SIZE = 1e5
+# Digits of the largest integer a power may make sympy compute on the way to a
+# result, the constant's own limit applying after. A product merges the powers
+# of a base in its two factors, whose exponents' denominators then multiply, so
+# this limit is what keeps a product cheap: at most its square, 10**7 digits.
+# (One such integer power runs in C, where no CPU limit can interrupt it.)
+_MAX_POWER_DIGITS = 3000
 # CPU seconds sympy may take to build a custom potential, and to compile it (two
 # derivatives and their code; :func:`_within_cpu_time`). The caps bound every
 # number, not sympy's own algorithms: a derivative asks whether ``cosh(phi**Rational(p, q))`` is real
@@ -133,7 +139,10 @@ def _reject(why: str) -> ValueError:
     return ValueError(f"custom potential: {why}")
 
 
-_TOO_MANY_DIGITS = f"a constant subexpression may exceed {MAX_CUSTOM_CONSTANT_DIGITS} digits"
+_TOO_MANY_DIGITS = (
+    f"a constant subexpression may exceed {MAX_CUSTOM_CONSTANT_DIGITS} digits (a rational "
+    "exponent counts its denominator, too: write a long one as a decimal)"
+)
 _UNTOLD = "{} is a number that is 0 or cannot be told from 0"
 _TOO_LARGE = f"a subexpression may exceed {FLOAT64_MAX:.4g}, the largest float64"
 
@@ -292,7 +301,8 @@ class _Builder:
     @staticmethod
     def _check(expr: sp.Expr, size: Size) -> None:
         """The caps, on every subexpression of a result."""
-        if isinstance(expr, sp.Rational) and size.digits > MAX_CUSTOM_CONSTANT_DIGITS:
+        limit = MAX_CUSTOM_CONSTANT_DIGITS if isinstance(expr, sp.Rational) else _MAX_POWER_DIGITS
+        if size.digits > limit:
             raise _reject(_TOO_MANY_DIGITS)
         if not size.hi <= MAX_CUSTOM_LOG10_MAGNITUDE:
             raise _reject(_TOO_LARGE)
@@ -318,7 +328,7 @@ class _Builder:
             if not (b.zero or positive):
                 raise _reject(f"a power is not finite: {_UNTOLD.format('its base')}")
             pull = max(b.hi, 0.0)  # x**e with e > 0, or a zero sympy keeps as it is
-        if times(b.digits, max(k, 1.0)) + e.digits > MAX_CUSTOM_CONSTANT_DIGITS:
+        if power_digits(b, e) > _MAX_POWER_DIGITS:
             raise _reject(_TOO_MANY_DIGITS)
         if times(pull, k) > _MAX_LOG10_SIZE:
             raise _reject(_TOO_LARGE)
@@ -335,7 +345,7 @@ class _Builder:
             # (exp(log(x)/2 + phi)), where _fractional_power never sees it:
             # log's argument gets the same collapse (W1 R5-CAPS, C5).
             return sp.log(_collapse_float_surd(arg))
-        if func == "exp" and size.has_log:
+        if func == "exp":
             # Sympy rewrites exp(k*log(x)) as x**k, and tries it (logcombine)
             # on every log below, too: a power like any other.
             if self.sizes.log_factor(arg) > _LOG10_MAX_EXPONENT:
@@ -343,7 +353,7 @@ class _Builder:
                     "exp() of a log: sympy rewrites exp(k*log(x)) as x**k, so the factor must "
                     f"satisfy |k| <= {MAX_CUSTOM_EXPONENT}; write x**k instead",
                 )
-            if size.digits > MAX_CUSTOM_CONSTANT_DIGITS:
+            if size.log_digits > _MAX_POWER_DIGITS:
                 raise _reject(_TOO_MANY_DIGITS)
         # A number's sin, cos and tanh grow like exp of its imaginary part. (With
         # symbols nothing is evaluated: sin(i*x) is i*sinh(x), checked after.)
