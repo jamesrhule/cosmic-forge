@@ -1,4 +1,4 @@
-"""Adiabatic regularisation of ⟨RR̃⟩ (P1-04), after Kamada, Kokubu, Soda,
+"""Adiabatic regularisation of ⟨RR̃⟩ (P1-04), after Kamada, Kume and
 Yamada (arXiv:2007.08029, "V3"), Sec. 3.2.
 
 What is computed
@@ -28,9 +28,9 @@ and its 𝒥 integrand is (Eq. 3.17)
 Counting (Eqs. 3.18–3.20): one power of the adiabatic parameter ε per
 conformal-time derivative of the background, and one for f′ itself
 (z² = (a²/2)(1 − λ k ε f′/a²)). Ω is expanded strictly in ε,
-Ω = k + Σ_{n≥1} ω_n εⁿ, solving Eq. 3.15 order by order (the paper's
-recursion 3.19 prints the last term as Ω″/Ω′; Eq. 3.15 has Ω″/Ω, which is
-what is solved here). ⟨RR̃⟩ = a⁻⁴ ε ∂_η 𝒥 (Eq. 3.21), so ⟨RR̃⟩ to adiabatic
+Ω = k + Σ_{n≥1} ω_n εⁿ, solving Eq. 3.15 order by order (Eq. 3.15
+prints the last term as Ω″/Ω and recursion 3.19 prints it as Ω″/Ω′; this
+module uses Eq. 3.15). ⟨RR̃⟩ = a⁻⁴ ε ∂_η 𝒥 (Eq. 3.21), so ⟨RR̃⟩ to adiabatic
 order N is 𝒥 to ε^{N−1}. Kamada et al. find the quartic UV divergence at
 ε⁴, the quadratic at ε⁶ and the logarithm at ε⁸ (Eq. 3.21, de Sitter with
 constant Θ = −8 H f′/a):
@@ -38,9 +38,10 @@ constant Θ = −8 H f′/a):
     𝒥_ad = a³ H⁵ κ̃ / (π² M_Pl²) · { (Λ/H)⁴ + 3 (Λ/H)² − 10 ln(2Λ/H) + 10 ln(2c/H) },
     κ̃ = 1/√(256/Θ² − 3) ≃ Θ/16                                           (3.4)
 
-(their a^{−3} in the first line of 3.21 must read a³: ∂_η a³ = 3a⁴H gives the
-second line). ``tests/unit/test_m4_adiabatic.py`` checks each order against
-these coefficients.
+(the first line of 3.21 prints a^{−3}; this module uses a³, with which
+∂_η a³ = 3a⁴H gives the 3 of the second line's prefactor).
+``tests/unit/test_m4_adiabatic.py`` checks each order against these
+coefficients.
 
 P1-04 asks for the subtraction "to fourth adiabatic order"
 (``ADIABATIC_ORDER``); per Eq. 3.21 that removes the quartic divergence

@@ -114,6 +114,7 @@
   - 6.1e-10 is relabelled everywhere as the observed value (Planck), never as a V2 prediction: runs.py, fixtures, validation rows, docs, bibliography titles, and preprint.md's line about reproducing the Kawai-Kim recovery suite.
   - Decision 13(b) is re-scoped. The second authorised R19 rebaseline fires when the cosmology fixture's result fields are replaced with what the engine actually computes (mechanism quantities and a refused η_B with its reason), together with the visualizer lane's collected W2 changes, in one rebaseline. It no longer waits for a publishable η_B.
   - Wording about other authors' papers: this repository is public. In LEDGER, evidence, the book and the preprint draft, say what our computation finds and what we could not reproduce, with numbers and the committed script. Do not write that a published equation is wrong or does not follow from another until the independent re-derivation is done, and then as "we were unable to reproduce". Add one line at the top of the w2-scout evidence marking it as unreviewed probe results. Nothing about these papers is released outside the repository (preprint, DOI, methods note) without James's sign-off.
+  - **Earlier entries reworded, technical content unchanged (2026-12-21, branch `build/w1-decision23`).** Decision-by-build 29 and 33, `docs/build/lanes/{W1-p104,W1-r5-phys}.md`, the docstrings of `m4_anomaly/{adiabatic,physical,v4_route}.py` and two raw reviewer reports (`docs/build/evidence/gate1-round2/{p104-staging-fix,round5-phys}-verify.txt`, each edit marked `[reworded, Decision 23]`) now state what each paper prints, which form the code uses and what we were unable to reproduce. Every equation, number and pinning test is as before.
 - **[JAMES DECISION 24, 2026-12-21] zenodo.org.** Fetch the Schmitz PLISC data in CI, pinned by record DOI and SHA-256, with the record's licence recorded (R11). No environment change.
   - With Decisions 23 and 24, James also confirmed: provider cassettes (labelled replicas until the keys exist) and the computed uncertainty budget (P1-07) proceed as described. Everything else in PROGRESS.md and LEDGER.md stands.
 - **[Decision-by-build 1] The Configurator's custom-potential default carries `phi0 = 5.5`.**
@@ -299,11 +300,11 @@
     - `quad_rel_disagreement` and `quad_flag` run on the new integrand. New fields: `v4_rel_disagreement`, `uv_band_sensitivity`, `n_L_end`, `adiabatic_order`, `physical_error`.
   - **Caveat.** The P1-04 verifier calls the resulting S5 and S6 flips definitional, and round 5 owns honest S5/S6 semantics ([W1 merges, 2026-11-09]).
   - **Pinned by.** `backend/tests/test_qcompass_adapter/test_adapter_matches_direct_pipeline_eta_b.yml` (`audit_passed` 10 → 12: S5 PASS_S, S6 PASS_P).
-- **[Decision-by-build 29] How M4 reads the misprints in V3 and V4.** (lane P1-04, `docs/build/lanes/W1-p104.md`) They are recorded, not "fixed"; in each case the paper's neighbouring equations fix the reading.
-  - V3 Eq. 3.19 prints Ω″/Ω′ where Eq. 3.15 has Ω″/Ω. The code solves 3.15.
-  - The first line of V3 Eq. 3.21 has a^{−3}. It is read as a³, since ∂_η a³ = 3a⁴H gives its second line.
-  - The second line of V3 Eq. 3.21 has −10 ln(2c/H). The first line, and M4's order-8 expansion, give +10 ln(2c/H) in 𝒥, i.e. −10 ln(Λ/c) overall, which M4 uses.
-  - V4 (arXiv:2412.09490) Eq. 8 prints N_χ/(24·4π), against its Eq. 1's N_χ/(24(4π)²). M4 normalises both forms by V3 Eq. 2.29 and takes only V4's functional form, not its constant.
+- **[Decision-by-build 29] Which printed forms of V3 and V4 M4 uses.** (lane P1-04, `docs/build/lanes/W1-p104.md`) Where two printed equations differ, this records which form the code uses and what our computation gives.
+  - V3 Eq. 3.15 prints the term Ω″/Ω, and the recursion Eq. 3.19 prints Ω″/Ω′. The code solves 3.15.
+  - The first line of V3 Eq. 3.21 prints a^{−3}. The code uses a³, with which ∂_η a³ = 3a⁴H gives the 3 of the second line's prefactor.
+  - The second line of V3 Eq. 3.21 prints −10 ln(2c/H), and its first line prints +10 ln(2c/H). M4's order-8 expansion gives +10 ln(2c/H) in 𝒥, i.e. −10 ln(Λ/c) overall, which M4 uses. We were unable to reproduce the second line's sign of that term.
+  - V4 (arXiv:2412.09490) Eq. 8 prints N_χ/(24·4π), and its Eq. 1 prints N_χ/(24(4π)²). M4 normalises both forms by V3 Eq. 2.29 and takes only V4's functional form, not its constant.
   - V3's quartic coefficient uses κ̃ = 1/√(256/Θ² − 3) (Eq. 3.4), not Θ. With κ̃, Eqs. 3.13/3.21 and 4.6/2.30 agree.
   - **Pinned by.** `backend/tests/unit/test_m4_adiabatic.py::test_each_order_adds_one_term_of_kamada_eq_3_21` (orders 4, 6 and 8 reproduce Eq. 3.21's terms to rel 1e-9) and `backend/tests/unit/test_m4_physical.py::test_v4_cross_check_agrees_within_the_run_budget_on_kawai_kim`.
 - **[Decision-by-build 30] The P1-04 V4 cross-check is V4's spectral route, Eqs. 1, 7, 8, 12 and 14. Eqs. 9–11, 13 and 15–18 are not used in the pipeline.** (lane R5-PHYS, `docs/build/lanes/W1-r5-phys.md`, proposal R5-PHYS-1; accepted by the coordinator on 2026-11-30)
@@ -333,9 +334,9 @@
   - **Pinned by.** `::test_counterterm_scale_errors_below_the_budget_are_invisible_by_design` and `::test_the_counterterm_is_a_small_share_of_n_l_on_the_fast_band`.
 - **[Decision-by-build 33] The route's anomaly constant is V4 Eq. 1's, and n_L = −Q_A follows V3's sign.** (lane R5-PHYS, R5-PHYS-4, amended by the coordinator after the verifier's LOW at `v4_route.py:30`)
   - **The decision.** The route uses N_χ/(24(4π)²) with N_χ = 3, not Eq. 8's printed N_χ/(24·4π).
-    - Eq. 8 contradicts Eq. 1, and V3 Eq. 2.24 agrees with Eq. 1.
-    - M4 with Eq. 8's misprint is one of the caught mutations (11.6×).
-  - **Correction to the lane's reasoning.** The sign n_L = −Q_A does not follow from γ⁵ψ_L = −ψ_L. With V4's printed J_A = ψ̄γ⁵γ^μψ, that argument gives +J_L, and V4 prints n_L,reh = ΔQ_A. The sign comes from matching V4 Eq. 1 (N_χ = N_L − N_R) to V3 Eq. 2.24 (N_{R−L}) under one convention for RR̃. So it is V3's sign, which M4 already uses, and the cross-check compares like with like. The docstring's γ⁵ sentence is a residual for the Gate 1 review round.
+    - V3 Eq. 2.24 also gives Eq. 1's constant.
+    - We were unable to reproduce Q_A with Eq. 8's printed prefactor: M4 with it is 4π times the route's value (relative disagreement 11.6, one of the caught mutations in `backend/tests/unit/test_m4_v4_route.py`).
+  - **Correction to the lane's reasoning.** The lane's derivation of the sign n_L = −Q_A from γ⁵ψ_L = −ψ_L does not hold with V4's printed J_A = ψ̄γ⁵γ^μψ: it gives +J_L there, and V4 prints n_L,reh = ΔQ_A. Our sign comes from matching V4 Eq. 1 (N_χ = N_L − N_R) to V3 Eq. 2.24 (N_{R−L}) under one convention for RR̃. So it is V3's sign, which M4 already uses, and the cross-check compares like with like. The docstring's γ⁵ sentence is a residual for the Gate 1 review round.
   - **Pinned by.** `::test_v4_constant_is_eq1_and_matches_the_v3_lepton_prefactor`.
 - **[Decision-by-build 34] η_B refusal now uses the independent comparison.** (lane R5-PHYS, R5-PHYS-5)
   - **The decision.** The V4 condition of `eta_B_refusal` uses `v4_rel_disagreement`, the comparison of M4 against the independent route. The time-vs-boundary number becomes a diagnostic only, `eq7_self_consistency`. The NaN behaviour is unchanged: it fails closed.

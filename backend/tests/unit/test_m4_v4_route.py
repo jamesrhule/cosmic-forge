@@ -125,7 +125,7 @@ CAUGHT = {
     "cs_response_sign": (
         "dZ = 0.5 * e1 / Q - 0.5 * dT1 * e0 / Q**2", "dZ = -0.5 * e1 / Q - 0.5 * dT1 * e0 / Q**2"),
     "counterterm_order_6": ("J = AdiabaticJ(order)", "J = AdiabaticJ(order + 2)"),
-    "prefactor_v4_eq8_misprint": (
+    "prefactor_v4_eq8_as_printed": (
         "ANOMALY_PREFACTOR = N_R_MINUS_L / (24.0 * (4.0 * math.pi) ** 2)",
         "ANOMALY_PREFACTOR = N_R_MINUS_L / (24.0 * 4.0 * math.pi)"),
     "initial_vacuum_dh_x5": ("dh = (du - dlnz * u) * s", "dh = 5.0 * (du - dlnz * u) * s"),
