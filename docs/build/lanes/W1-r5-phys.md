@@ -2,7 +2,7 @@
 
 Branch `build/w1-r5phys`, from `build/w1-foundations` @ `c4ddffc`. Ticket P1-04 (OPEN-WITH-GAP after the round-2 verifier, `docs/build/evidence/gate1-round2/p104-staging-fix-verify.txt`, lane "P1-04"). Evidence: `docs/build/evidence/P1-04.md`, section "2026-11-30, round 5, lane R5-PHYS". Main folds this file into the LEDGER.
 
-Papers: V3 = Kamada, Kokubu, Soda, Yamada, arXiv:2007.08029; V4 = Maleknejad, arXiv:2412.09490; Kawai & Kim, arXiv:1702.07689 (PDFs in the round's scratchpad). Stewart & Lyth (gr-qc/9302019) for the next-to-leading slow-roll tensor spectrum used as a normalisation anchor in one test.
+Papers: V3 = Kamada, Kume, Yamada, arXiv:2007.08029; V4 = Maleknejad, arXiv:2412.09490; Kawai & Kim, arXiv:1702.07689 (PDFs in the round's scratchpad). Stewart & Lyth (gr-qc/9302019) for the next-to-leading slow-roll tensor spectrum used as a normalisation anchor in one test.
 
 Not touched: `docs/build/{PLAN,LEDGER,PROGRESS}.md`, `backend/audit/**` (physics and `golden.lock`), `.github/workflows/**`, `e2e/__screenshots__/**`, `R19.sha256`, `public/fixtures/**`, `supabase/**`, `uv.lock`, `pyproject.toml`. No secret or environment variable is read or introduced.
 
@@ -60,7 +60,7 @@ Not touched: `docs/build/{PLAN,LEDGER,PROGRESS}.md`, `backend/audit/**` (physics
   - Reason: these are conventions or analytic results with their own tests. The counterterm-scale blind spot follows from them, and is pinned.
   - Pinning tests: `::test_counterterm_scale_errors_below_the_budget_are_invisible_by_design` and `::test_the_counterterm_is_a_small_share_of_n_l_on_the_fast_band`.
 - **[R5-PHYS-4] The route's anomaly constant is V4 Eq. 1's N_χ/(24(4π)²) with N_χ = 3 and n_L = −Q_A, not Eq. 8's printed N_χ/(24·4π).**
-  - Reason: Eq. 8 contradicts Eq. 1, and V3 Eq. 2.24 agrees with Eq. 1. Using Eq. 8's misprint in M4 is one of the caught mutations (11.6×).
+  - Reason (reworded, Decision 23): V3 Eq. 2.24 also gives Eq. 1's constant. We were unable to reproduce Q_A with Eq. 8's printed prefactor: M4 with it is 4π times the route's value (relative disagreement 11.6, one of the caught mutations).
   - Pinning test: `::test_v4_constant_is_eq1_and_matches_the_v3_lepton_prefactor`.
 - **[R5-PHYS-5] The refusal rule's V4 condition now uses the independent comparison; the time-vs-boundary number is a diagnostic only (`eq7_self_consistency`).**
   - Reason: that number cannot fail on physics (verifier, round 2; `::test_the_old_self_consistency_check_misses_what_the_v4_route_catches`).

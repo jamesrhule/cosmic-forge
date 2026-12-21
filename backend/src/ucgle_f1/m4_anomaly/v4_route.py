@@ -7,8 +7,9 @@ spectrum. Its chain, with V4's equation numbers:
   for the SM's three left-handed neutrinos;
 * the chiral gravitational charge as a boundary term,
   Δ𝒦 ∝ a⁻³ Σ_s s ∫d³q q (|∂_τ h_s|² − q²|h_s|²)|_{τ_in}^{τ} (Eq. 7),
-  so ΔQ_A = N_χ/(24(4π)²) Δ𝒦 (Eq. 8 with Eq. 1's constant: Eq. 8 prints
-  24·4π, which contradicts Eq. 1; the lane notes record this);
+  so ΔQ_A = N_χ/(24(4π)²) Δ𝒦 (Eq. 8 with Eq. 1's constant, which V3
+  Eq. 2.24 also gives; Eq. 8 prints N_χ/(24·4π), with which we were unable
+  to reproduce Q_A: M4 with it is 4π times this route's value);
 * the spectrum split by chirality, Ω_gw^± = (1 ± χ)/2 Ω_gw (Eq. 12), and
   ΔQ_A = N_χ a⁻³ ∫ d ln q n_A(q) (Eq. 14) with n_A(q) the per-ln q density.
 

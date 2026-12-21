@@ -252,4 +252,4 @@ def test_s8_s14_do_not_publish_a_refused_eta_b(pr: PipelineResult) -> None:
         c = checks[cid]
         assert c.verdict == "FAIL" and c.value is None
         assert "UV" in c.notes
-        assert c.references == ["1702.07689"]
+        assert c.references == ["1807.06209"]  # the band is around the observed η_B (Planck 2018)

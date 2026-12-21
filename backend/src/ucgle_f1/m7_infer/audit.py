@@ -150,7 +150,7 @@ def run_s7_energy_conservation(pr: PipelineResult) -> AuditCheck:
 def _refused_eta(cid: AuditCheckId, name: str, reason: str) -> AuditCheck:
     # A refused η_B (pipeline.eta_B_refusal) is not published here either:
     # FAIL, no value, the reason in the notes.
-    return _mk(cid, name, "FAIL", value=None, references=["1702.07689"],
+    return _mk(cid, name, "FAIL", value=None, references=["1807.06209"],
                notes=f"η_B refused: {reason}")
 
 
@@ -163,7 +163,7 @@ def run_s8_sphaleron_decoupling(pr: PipelineResult) -> AuditCheck:
     return _mk(
         "S8", "η_B within physical band",
         "PASS_S" if ok else "FAIL", value=float(eta),
-        references=["1702.07689"],
+        references=["1807.06209"],
     )
 
 
@@ -211,22 +211,23 @@ def run_s13_sgwb_chirality(pr: PipelineResult) -> AuditCheck:
 
 
 def run_s14_validation_v2(pr: PipelineResult) -> AuditCheck:
-    # Check agreement with the V2 benchmark band [1e-14, 1e-7].
+    # Order-of-magnitude band [1e-14, 1e-7] around the observed η_B (Planck 2018).
+    # Not a recovery of Kawai & Kim, who give no η_B value (Decision 23).
     if (reason := eta_B_refusal(pr)) is not None:
-        return _refused_eta("S14", "V2 Kawai-Kim recovery band", reason)
+        return _refused_eta("S14", "η_B order-of-magnitude band", reason)
     eta = pr.eta_B
     ok = 1e-14 < abs(eta) < 1e-7 if np.isfinite(eta) else False
     return _mk(
-        "S14", "V2 Kawai-Kim recovery band",
+        "S14", "η_B order-of-magnitude band",
         "PASS_S" if ok else "FAIL", value=float(eta),
-        references=["1702.07689"],
+        references=["1807.06209"],
     )
 
 
 def run_s15_citation_integrity(_: PipelineResult) -> AuditCheck:
     # Verified statically via audit/agent/test_a2_citation_integrity.
     return _mk("S15", "Citations resolvable", "PASS_R",
-               references=["1702.07689", "2007.08029", "2412.09490", "2403.09373"])
+               references=["1702.07689", "2007.08029", "2412.09490", "2403.09373", "1807.06209"])
 
 
 ALL_CHECKS = [

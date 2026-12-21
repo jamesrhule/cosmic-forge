@@ -21,13 +21,14 @@ import pytest
 from ucgle_f1.domain import RunConfig
 from ucgle_f1.m7_infer import pipeline as pipeline_mod
 from ucgle_f1.m7_infer.pipeline import RunPipeline, eta_B_refusal
-from ucgle_f1.m8_agent.runs import validation_benchmarks_for
+from ucgle_f1.m8_agent.runs import OBSERVED_ETA_B, validation_benchmarks_for
+from ucgle_f1.m8_agent.tools.research import cite_paper
 from ucgle_f1.m8_agent.tools.simulator import _scan_cell
 
 _FIXTURE = (
     Path(__file__).resolve().parents[3] / "public" / "fixtures" / "runs" / "kawai-kim-natural.json"
 )
-_IN_BAND = 6.1e-10  # exactly the V2 target: a raw value here would read "match"
+_IN_BAND = 6.1e-10  # exactly the observed η_B: a raw value here would read "match"
 
 
 def _stub_pr(eta_b: float) -> SimpleNamespace:
@@ -39,10 +40,14 @@ def test_a_refused_eta_b_never_yields_a_validation_row(monkeypatch: pytest.Monke
     assert validation_benchmarks_for(_stub_pr(_IN_BAND)) == []
 
 
-def test_a_publishable_eta_b_still_yields_the_v2_row(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_publishable_eta_b_yields_the_observed_row(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(pipeline_mod, "eta_B_refusal", lambda pr: None)
     (row,) = validation_benchmarks_for(_stub_pr(_IN_BAND))
-    assert (row.id, row.observed, row.relativeError, row.status) == ("V2", _IN_BAND, 0.0, "match")
+    assert (row.id, row.observed, row.relativeError, row.status) == ("OBS", _IN_BAND, 0.0, "match")
+    # The reference is an observation, never attributed to Kawai & Kim (Decision 23).
+    assert (row.label, row.arxivId, row.target) == (
+        "Observed η_B (Planck 2018)", "1807.06209", OBSERVED_ETA_B)
+    assert cite_paper(row.arxivId).title == "Planck 2018 results. VI. Cosmological parameters"
 
 
 def test_a_refused_eta_b_is_nan_in_a_scan_cell(monkeypatch: pytest.MonkeyPatch) -> None:
