@@ -222,7 +222,7 @@ def test_a_real_server_sends_the_event_and_closes_cleanly(tmp_path: Path) -> Non
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]
-    env = {k: v for k, v in os.environ.items() if k not in {*KEYS, "DATABASE_URL"}}
+    env = {k: v for k, v in os.environ.items() if k not in KEYS}  # DATABASE_URL: the test database
     env |= {"QCOMPASS_ENV": "dev", "QCOMPASS_DEV_ALLOW_ANONYMOUS": "1", "HOME": str(tmp_path)}
     log = tmp_path / "server.log"
     with log.open("w") as out:
