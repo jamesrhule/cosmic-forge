@@ -81,7 +81,26 @@ $$;
 create or replace function cron.unschedule(job_id bigint) returns boolean
 language sql as $$ delete from cron.job where jobid = job_id returning true $$;
 
--- Supabase grants the API roles access to public objects by default.
-alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
-alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
-alter default privileges in schema public grant execute on functions to anon, authenticated, service_role;
+-- Default privileges on new public objects: those of a NEW Supabase project,
+-- which is what the product database is (LEDGER Decision 20). Until
+-- 2026-05-30 Supabase granted anon, authenticated and service_role everything
+-- on every new table, sequence and function; a new project grants them nothing
+-- the Data API uses, so a migration that relies on the old default passes
+-- against the old shim and fails with 42501 on the real project (Gate 1,
+-- db-grants). What a new project still hands out (Supabase docs, "Securing
+-- your API", section "Default privileges"): TRUNCATE, REFERENCES, TRIGGER and,
+-- on Postgres 17, MAINTAIN on tables; UPDATE on sequences; and EXECUTE on
+-- functions, through Postgres' own global default for PUBLIC. The migrations
+-- revoke those and grant what each role needs, per object
+-- (20261221100300_qcompass_explicit_grants.sql); backend/tests/
+-- test_db_privileges.py asserts the result for every object.
+do $$
+begin
+  alter default privileges in schema public
+    grant truncate, references, trigger on tables to anon, authenticated, service_role;
+  if current_setting('server_version_num')::int >= 170000 then
+    execute 'alter default privileges in schema public grant maintain on tables to anon, authenticated, service_role';
+  end if;
+  alter default privileges in schema public
+    grant update on sequences to anon, authenticated, service_role;
+end $$;

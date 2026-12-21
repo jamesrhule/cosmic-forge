@@ -148,10 +148,6 @@ def test_rls_free_tier_rows_are_tenant_scoped_and_platform_data_read_only(
     ):
         with psycopg.connect(url) as conn:
             _as_user(conn, alice)
-            if stmt.startswith("update"):
-                # RLS has no update policy: the update matches no rows.
-                assert conn.execute(stmt).rowcount == 0
-            else:
-                with pytest.raises(psycopg.errors.InsufficientPrivilege):
-                    conn.execute(stmt)
+            with pytest.raises(psycopg.errors.InsufficientPrivilege):
+                conn.execute(stmt)
             conn.rollback()
