@@ -23,7 +23,7 @@ Statuses: DONE | IN-PROGRESS | CI-PENDING | BLOCKED-ON-JAMES:<x> | OPEN-WITH-GAP
 | W1 | P1-01 | DONE | evidence/P1-01.md | N→τ→N <1e-10; drift-catching unit tests |
 | W1 | P1-02 | DONE | evidence/P1-02.md | slow-roll limit <1e-6; Radau reheating |
 | W1 | P1-03 | DONE | evidence/P1-03.md | Decision 11: physical couplings default; Kawai–Kim natural benchmark (Λ from A_s); A_END_H_END derived; GeV only at the boundary; frozen GB→0 green on default path; known-gap job and --deselect removed |
-| W1 | P1-04 | OPEN-WITH-GAP | evidence/P1-04.md | 4th-order adiabatic subtraction (V3 Eq. 3.21 to 1e-9), physical M4 + reheating matching (normalisation 8e-10), mpmath/scipy 1.1e-16. The V4 cross-check as built cannot fail on wrong physics (verifier HIGH); an independent route (V4 Eqs. 12–15 from M6) is owed. η_B refused (UV band; P1-07/P1-08) |
+| W1 | P1-04 | DONE | evidence/P1-04.md | 4th-order adiabatic subtraction (V3 Eq. 3.21 to 1e-9), physical M4 + reheating matching. Independent V4 route (R5-PHYS, Decision-by-build 30–37; V4 Eqs. 1, 7, 8, 12, 14 from M6's chiral tensor spectrum) agrees at 5.4e-7 / 1.8e-7 / 1.75e-6 (fast/standard/high) vs budget 2.45e-3; 8 mutations caught; S5/S6 honest. η_B refused (UV band; P1-07/P1-08) |
 | W2 | P1-05 | OPEN | | |
 | W2 | P1-06 | OPEN | | |
 | W2 | P1-07 | OPEN | | |
@@ -93,13 +93,13 @@ Statuses: DONE | IN-PROGRESS | CI-PENDING | BLOCKED-ON-JAMES:<x> | OPEN-WITH-GAP
 | Gate 4 | OPEN |
 | Gate 5 | OPEN |
 
-Next ticket: PAUSED 2026-11-09 ~14:40 UTC at James's request, once the merges were done. On resume ("continue" / "Review the chat and continue"), re-read LEDGER Decisions 11–22 first. Decision 22 and the daily 21:30 UTC stop apply.
+Next ticket: RESUMED 2026-12-21 21:18 UTC; James waived tonight's 21:30 stop (LEDGER "[James, 2026-12-21]"). CI is 16/16 green on `66e1430`. Running side by side: step 3(b), R5-CAPS round 3 on `build/w1-r5caps` (from `12f8b50`), and step 4's reviews on everything R5-CAPS does not touch. R5-PHYS and R5-OPS are merged (Decision-by-build 30–58). On any resume, re-read LEDGER Decisions 11–22 first. Decision 22 and the daily 21:30 UTC stop apply from the next restart.
 
 **Merged state**
 - `main` is `5da2546`: W0 plus James's `freeze-tag.yml`. Tag `ucglef1-v1.0.0` exists at `73ae381`.
 - PR #5 (`build/w1-foundations`) holds:
   - rounds 2–4;
-  - P1-04 (OPEN-WITH-GAP);
+  - P1-04 (DONE since round 5, R5-PHYS);
   - the STAGING lane;
   - R19 rebaseline (a), confirmed green on all three browsers at `6484f70`.
 - The four lane merges are `1f67aab`, `c8303ad`, `c90389b` and `4c77f1c`. Local checks before pushing:
@@ -110,30 +110,26 @@ Next ticket: PAUSED 2026-11-09 ~14:40 UTC at James's request, once the merges we
 
 **Resume steps, in order**
 1. Confirm CI is green on the PR #5 head. Fix anything red.
-2. Number and ledger the Decision-by-build proposals from 7 upward (R4-API 7, R4-FEOPS 8, P1-04's). The lane notes are named in LEDGER "[W1 merges, 2026-11-09]".
+2. ~~Number and ledger the Decision-by-build proposals~~ — DONE 2026-11-30 (7–29, `2e91e80`). The original step was: number and ledger the Decision-by-build proposals from 7 upward (R4-API 7, R4-FEOPS 8, P1-04's). The lane notes are named in LEDGER "[W1 merges, 2026-11-09]".
 3. Round 5 (fix lanes, each with a verifier):
-   - **(a) P1-04 physics.**
-     - An independent V4 cross-check (ΔQ_A from M6's Ω_gw^± and χ(q), V4 Eqs. 12–15) that can fail on wrong physics.
-     - Honest S5/S6 semantics; correct the snapshot if they change.
-     - A `uv_band_sensitivity` robust to sign changes.
-     - The physical.py docstring NIT, and the P1-04 evidence measured with a committed script.
-   - **(b) Caps.**
-     - The R4-API MEDIUM: Float cos/log floors are unsound under sympy reductions.
-     - The R4-1 and R4-2 partial items, and the sin/cos digits-floor LOW.
-     - The R4-FEOPS NITs: linter shape divergences, and the preview NaN for empty fields.
-   - **(c) Staging and ops.**
-     - STAGING MEDIUMs: libpq-consistent masking, and a failure-path leak test.
-     - STAGING LOWs: `https_base` port validation, the different-projects check before creating the user, and the lane-notes wording.
-     - Add the `staging-db` job to `deploy.yml`, per the STAGING lane notes (two deploy tests need adjusting).
-     - In `test_staging_db.py`, build the fake legacy JWT at runtime.
-     - W0-FIX3's LOW: 404 responses get no security headers. Also the `build:dev` framing NIT.
-     - DB3 LOWs:
-       - an API-origin backfill that trusts jobs rows clients inserted before the fix;
-       - secrets in string values in `agent_tool_calls`;
-       - the dev-guard migration-order NIT;
-       - JWKS treating 408/429 as "keys gone";
-       - the `Plan.path` comment.
-     - A BLOCKED-ON-JAMES entry for staging environment protection (deployment branches), a setting.
+   - **(a) P1-04 physics** — DONE: R5-PHYS merged at `0738f13`, ledgered at `68dcaa5` (Decision-by-build 30–37). Evidence: `evidence/gate1-round2/round5-phys-verify.txt`.
+   - **(c) Staging and ops** — DONE: R5-OPS and its follow-up merged at `b2a4627`, ledgered at `d05c7a5` (Decision-by-build 38–57; 58 is the CodeQL rename `3fed040`). Evidence: `evidence/gate1-round2/round5-ops-verify.txt`.
+   - **(b) Caps (R5-CAPS)** — OPEN, not merged. Branch `build/w1-r5caps` at `12f8b50`. Two rounds so far; both are in `evidence/gate1-round2/round5-caps-verify.txt`, with each verifier's payloads and suggested fixes.
+     - Round 1 (`7408cfc`): fixed R5-1..R5-9. Its verifier found a MEDIUM regression (Float distance-from-1 floors) and two LOWs.
+     - Round 2, the follow-up (`12f8b50`): C1–C6. The verifiers closed C2, C3, C4 and C5. C1 and C6 are partial.
+     - The lane's proposed Decision-by-build 11–16 (lane notes `docs/build/lanes/W1-r5-caps.md`) get numbered from 59 at merge. It has no corrected tests so far.
+     - **Next: a round 3 fix lane on `build/w1-r5caps` for the items below, then two independent verifiers (soundness, usability). Merge into `build/w1-foundations` only if neither reports a regression or anything MEDIUM or above. Then ledger it (Decision-by-build from 59) and confirm CI.**
+     - Open items (file:line at `12f8b50`):
+       1. MEDIUM, new in round 2 (against both `7408cfc` and `c4ddffc`). `potentials.py` uses `_float_gap`'s 2**-prec spacing candidate on values that are not one Float. The sites are `_unit_pair` :756, `_power` :536 and sqrt :991. Sympy's `Float._new` returns exact `S.Zero` when a Float cancels, so `0.0*Rational(1, 3)`, `0.5 - 0.5` and `cosh(3.7e-19) - 1` leave exact values. Example: `exp(-5e-14/(1 - (1 + (0.0*Rational(1, 3) + Rational(1, 10**29)))**2))` is accepted with hi 204.8 but builds 10**(1.09e15). Inside `phi + sin(exp(...))` it ties up a compile slot for 10 s. Suggested fix: add `t.ex`/`a.ex`/`c.ex` to the no-spacing guards. That needs item 2 as well.
+       2. MEDIUM, from round 1 (`7408cfc`; `c4ddffc` refused these). The `_sum` single-Float rule at :477 marks a sum ex=False, but an exact term can cancel the Float. log's near-1 floor (:1020) and cos's near-zero floor (:1054) then hold an exact value. Examples: `(1/log(cosh(3.7e-19) - 1 + 1 + Rational(1, 10**20)))**18` is accepted with hi 293 but has the value 10**360; the cos convergent-of-pi/2 payload is 10**469. The fix must keep `log(1.0 + log(1.0 + phi))` accepted (test_r4_1). Symbol terms count too, because phi/phi cancels.
+       3. LOW, over-refusal since `7408cfc` (`c4ddffc` accepted these). A sum `1 + T` gets floor -inf when T is a non-literal power or a parameter-scaled trig term. Examples: `V0/(1 + (mu/phi)**p)` (KKLTI), `V0/(1 + alpha*cos(phi/f))`, `V0*(1 + cos(phi/f))**n`. They are refused with the misleading "may exceed 1.798e+308". Fix the floor, or record a Decision-by-build with a message that names the workaround. Add KKLTI to the honest corpus either way.
+       4. LOW, a round-2 regression against `7408cfc`. `potentialValidator.ts` :397-398 checks XID_Start/XID_Continue after NFKC, but CPython checks the raw characters first. So `phi²`, `m²*phi**2/2`, `φ²`, `λ₄`, `＿a`, `™` and similar lint clean but get a backend 422. Fix: test the raw run, keep NFKC for the token text, and match keywords on the raw text. Add the verifier's vectors to `gen_potential_vectors.py`.
+       5. LOW, pre-existing. `cosh`/`tanh` of `phi**Rational(p, q)` with a large q make `sp.diff` effectively hang. The child's memory limit contains it, but the message is a misleading "MemoryError". Bound q, or name the cause in the message.
+       6. NITs:
+          - `pyStrip`'s regex is quadratic over internal whitespace, about 14 ms at the cap. Use index loops.
+          - The linter does not flag the backend's AST depth (32) and node (512) limits. Count them, or reword Decision-by-build 15's reason.
+          - A form feed in a def's indentation should reset the column.
+          - The lane notes say 37 SNIPPET_CASES were added; the fixer's report says 40.
 4. Final Gate 1 verification on the merged head, with CI green: the R16 review, a security review (auth, API, sandbox), a physics review and a critic. Fix what they find, then close Gate 1. Gate 1 can pass with P1-04 OPEN-WITH-GAP only if its tests are green and the gap is recorded (R14). Then merge PR #5 with a merge commit and record `BLOCKED-ON-JAMES:branch-protection-w1`.
 5. W2 per PLAN.
 
@@ -212,6 +208,10 @@ These are not secrets; the build sets them:
   - Cloudflare and GCP values kept as environment secrets.
 
   See `docs/qcompass/deployment.md`.
+- `staging-environment-protection` (R5-OPS): the GitHub `staging` environment needs:
+  - Settings → Environments → `staging` → Deployment branches and tags: **Selected branches**, branch `main`.
+
+  Until then any branch can run its own code with the staging `DATABASE_URL` and service-role key. Trade-off: the before-merge dispatch route (`docs/build/evidence/W1-staging-db.md`) stops working. See `docs/qcompass/deployment.md` and LEDGER "[R5-OPS merged, 2026-11-30]".
 - GCP project setup:
   - an Artifact Registry repo `qcompass`;
   - Secret Manager entries `DATABASE_URL`, `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`;

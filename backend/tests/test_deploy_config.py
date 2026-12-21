@@ -151,7 +151,25 @@ def test_deploy_workflow_pins_every_action_and_scopes_the_cloudflare_token() -> 
     wf = yaml.safe_load(text)
     uses_lines = [ln for ln in text.splitlines() if re.match(r"\s*(-\s+)?uses:", ln)]
     assert uses_lines
+    # A job-level `uses:` calls this repository's own workflow, pinned by the
+    # commit that contains it (Decision 20's staging-db.yml); its actions are
+    # held to the same SHA rule. Every step-level `uses:` is SHA-pinned.
+    job_level = {job["uses"] for job in wf["jobs"].values() if "uses" in job}
+    assert job_level <= {"./.github/workflows/staging-db.yml"}, job_level
     for line in uses_lines:
+        ref = line.split("uses:", 1)[1].strip()
+        if ref in job_level and not line.lstrip().startswith("-"):
+            called = REPO / ref
+            called_uses = [
+                ln for ln in called.read_text(encoding="utf-8").splitlines()
+                if re.match(r"\s*(-\s+)?uses:", ln)
+            ]
+            assert called_uses, ref
+            for called_line in called_uses:
+                assert re.search(
+                    r"uses:\s*[\w.-]+/[\w./-]+@[0-9a-f]{40} # v\d", called_line
+                ), f"{ref}: action not pinned to a full SHA with a # vX comment: {called_line}"
+            continue
         assert re.search(r"uses:\s*[\w.-]+/[\w./-]+@[0-9a-f]{40} # v\d", line), (
             f"action not pinned to a full SHA with a # vX comment: {line.strip()}"
         )

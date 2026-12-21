@@ -13,9 +13,11 @@ and finds for the Eq. 7 integrand at τ ≫ τ_* (Eq. 13)
 so that, with Ω_gw,0(q) = Σ_s (2π q⁵/3H₀²)|h_s(τ_0)|² and Ω^± = (1 ± χ)Ω/2
 (Eq. 12), the helicity sum carries [2b_χ + (1 + b_χ²)χ] (Eqs. 14–15).
 These tests feed V4's modes to M4's ``boundary_bracket`` (the per-mode
-integrand M4 evaluates for its V4 cross-check) and recover Eq. 13 and the
-Eq. 15 helicity factor. The linearised helicity sum M4 integrates is the
-exact odd part of that bracket.
+Eq. 7 integrand) and recover Eq. 13 and the Eq. 15 helicity factor. The
+linearised helicity sum M4 integrates is the exact odd part of that
+bracket. (V4's mode model describes a radiation-era source, not
+inflationary vacuum modes; the pipeline's V4 cross-check is the spectral
+route of ``m4_anomaly/v4_route.py``, tested in ``test_m4_v4_route.py``.)
 """
 
 from __future__ import annotations

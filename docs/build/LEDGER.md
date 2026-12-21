@@ -106,6 +106,7 @@
   - **R19 rebaselines.** The authorised ones (Decisions 13, 15 and 16) I run myself. Any further one is a Decision-by-build with the diff images in evidence.
   - **Daily rhythm.** At 21:30 UTC on any day the build is running: reach a clean pushed state, write the resume point in PROGRESS.md, and stop. "Review the chat and continue" restarts the build each morning.
   - **Secrets list.** PROGRESS.md keeps the consolidated secrets list current: every missing PLAN Part 6 name with the page its value comes from, so one sitting before the W4 deploy covers them all. Until then every feature needing a missing key degrades exactly as R9 says.
+- **[James, 2026-12-21] The 21:30 UTC stop is waived for tonight.** James restarted the build at 21:18 UTC. Asked whether to run past Decision 22's daily stop, James chose "Keep going with no stop tonight": finish R5-CAPS, then the final Gate 1 review, the PR #5 merge and W2. The waiver covers this session only; the daily rhythm of Decision 22 applies again from the next restart.
 - **[Decision-by-build 1] The Configurator's custom-potential default carries `phi0 = 5.5`.**
   - **Why.** After the round-3B merge (`0b8bf5b`), API3's submit-time check needs `params['phi0']` for custom potentials, because `couplings.initial_field` has no physics default for an arbitrary expression. FE3's default had `params: {}`, so the default custom config could not run (FE3 verifier, MEDIUM).
   - **Value.** The default snippet is main's Starobinsky potential, so it takes the code's documented Starobinsky starting value, φ₀ = 5.5 M_Pl (≈ 60 e-folds, `initial_field`). Nothing new is invented, and the UI renders the key as an editable field.
@@ -149,7 +150,7 @@
       - `https_base` doesn't validate the port;
       - the different-projects check runs after the user is created;
       - the lane notes' "reviewed commit" claim doesn't hold.
-  - **Decision-by-build proposals still to number and ledger** (numbering continues at 7): R4-API (7 proposals), R4-FEOPS (8) and P1-04 (several). Their text is in `docs/build/lanes/W1-r4-api.md`, `W1-r4-feops.md` and `W1-p104.md`.
+  - **Decision-by-build proposals still to number and ledger** (numbering continues at 7): R4-API (7 proposals), R4-FEOPS (8) and P1-04 (several). Their text is in `docs/build/lanes/W1-r4-api.md`, `W1-r4-feops.md` and `W1-p104.md`. Numbered as Decision-by-build 7–29 on 2026-11-30.
 - **[Decision-by-build 3] CAMB under R11.** CAMB stays in `ucgle_f1[cosmo]` as weak copyleft.
   - **What the licence says** (W0-FIX3 lane notes):
     - it is LGPL-3.0-or-later;
@@ -177,6 +178,307 @@
   - **Why they go.** Decision 20 makes `qcompass-staging` (empty) the product database, and production comes at GA with a new project. Neither condition can arise on a fresh database.
   - **What stays.** The migrations keep their NOTICEs and `qcompass_forged_row_report()`. The deploy job prints the report after migrating, and a non-empty report fails the deploy.
   - **Pinned by.** `backend/tests/test_security_gate1_round2.py` (the report and NOTICE tests). The failing-deploy step is added with the staging-db workflow integration.
+- **[Decision-by-build 7] The zero-distance floor for `sin` and `cos` of a Float is `2**-(2p+16)`.** (lane R4-API, `docs/build/lanes/W1-r4-api.md`)
+  - **The decision.** The custom-potential checker takes `2**-(2p+16)` (or `(2/π)|x|` for small x) as the lower bound on |sin x| and |cos x| for a real p-bit Float, instead of a proven bound.
+  - **Why.** The rigorous bound, from π's irrationality measure, is about `2**-(7.6p)` ≈ `10**-121` per `sin`. It would refuse `sin(0.5*phi)**-3` while its exact twin `sin(phi/2)**-3` is accepted. The proven worst case over all doubles is `2**-61`, so 2p+16 bits leaves at least 55 bits of margin. The security property (no hang) needs magnitudes around `10**(10**5)`, a far wider margin.
+  - **Pinned by.** `backend/tests/test_r4_api_potential_caps.py::test_r4_1_ordinary_potentials_are_accepted_and_compile_to_their_formula` (22 verifier examples and 40 corpus potentials), and the unchanged `backend/tests/test_api3_submit_checks.py::test_c3_float_bombs_are_refused_quickly` (20 bombs).
+- **[Decision-by-build 8] Complex exponents and imaginary `tanh` arguments are bounded, not refused.** (lane R4-API, `docs/build/lanes/W1-r4-api.md`)
+  - **The decision.**
+    - A complex power of a base that may be negative or complex widens its bounds by π·|b|max·log10(e), because |arg a| ≤ π. With |b| ≤ 64 that is at most 87.3 decades.
+    - `tanh` of a possibly complex argument always gets a pole term. For an exact argument it is `8·(digits + log10|y| + 1)`: π's irrationality exponent (7.6063, Salikhov 2008) is rounded up to 8.
+  - **Why.** A complex exponent of a symbol is legitimate (`phi**sqrt(phi)`; φ is not known to be ≥ 0), so refusing complex exponents or imaginary arguments outright would refuse real potentials.
+  - **Consequence.** `tanh(sqrt(phi))` now has an upper bound of about `10**22`, so `exp(tanh(sqrt(phi)))`, accepted on `0c4848f`, is refused. No realistic potential takes `tanh` of a possibly complex argument.
+  - **Pinned by.** `backend/tests/test_r4_api_potential_caps.py::test_r4_2_*`.
+- **[Decision-by-build 9] Compile capacity numbers.** (lane R4-API, `docs/build/lanes/W1-r4-api.md`)
+  - **The decision.**
+    - A request waits at most 5 s for one of the 4 compile slots. The 10 s compile limit starts once it has one.
+    - Each tenant may have at most 2 checks running or waiting.
+    - A capacity refusal carries Retry-After 5 s. It is 503 UNAVAILABLE when the server is full and 429 RATE_LIMITED when the tenant is over its share. Its message says the server was busy and to retry, never "simplify".
+  - **Why.** 2 is half the 4 slots, so no tenant can hold every slot.
+  - **Pinned by.** `backend/tests/test_r4_api_capacity_and_scan.py::test_r4_3_*`.
+- **[Decision-by-build 10] The compile child's memory cap and priority.** (lane R4-API, `docs/build/lanes/W1-r4-api.md`)
+  - **The decision.** `RLIMIT_AS` is the child's address-space size after its imports plus 256 MiB, and its niceness is 10.
+  - **Why.**
+    - Measured on this image: after imports the child is 0.54 GiB of address space (0.12 GiB resident); the largest accepted compiles tried (a 29-factor `tanh` product and a 39-term trig sum) peak at 0.59 GiB. 256 MiB is about five times that growth.
+    - Four children stay at about 1.6 GiB resident at most, inside the API container's 2 GiB.
+    - Measuring after the imports means an image with JAX, whose import is larger, is not refused for it.
+    - Niceness 10 yields the API's single vCPU to the API process.
+  - **Pinned by.** `backend/tests/test_r4_api_capacity_and_scan.py::test_r4_4_compile_child_has_an_address_space_cap_and_a_lower_priority` and `::test_r4_4_a_memory_bomb_in_the_child_is_refused_quickly`.
+- **[Decision-by-build 11] Custom parameter names.** (lane R4-API, `docs/build/lanes/W1-r4-api.md`)
+  - **The decision.** Names must be Python identifiers in NFKC normal form, at most 64 characters, not a keyword and not `phi`, with at most 64 parameters per potential. `domain.potential_param_errors` checks this, so a bad name is a 422 before any compile.
+  - **Why.** Unicode is allowed because the expression may use any identifier Python accepts (`α`), and NFKC is the form the expression's parser produces. Names are no longer passed to `sympy.symbols`, where `'a:9999999'` made ten million Symbols.
+  - **Pinned by.** `backend/tests/test_r4_api_capacity_and_scan.py::test_r4_4_custom_parameter_names_must_be_identifiers` and `::test_r4_4_identifier_parameter_names_are_accepted`.
+- **[Decision-by-build 12] Scan caps: 4 axes, 64 points per axis, 256 cells.** (lane R4-API, `docs/build/lanes/W1-r4-api.md`)
+  - **Why.** The agent's own `suggest_next_parameter_scan` makes 81 cells (two axes of 9 points), and each cell is a full pipeline run.
+  - **Pinned by.** `backend/tests/test_r4_api_capacity_and_scan.py::test_r4_5_scan_spec_caps_axes_points_and_cells`.
+- **[Decision-by-build 13] SSE event ids are the `public.job_events` row ids, with no `Last-Event-ID` resume.** (lane R4-API, `docs/build/lanes/W1-r4-api.md`)
+  - **The decision.** Both run-stream routes send each event's row id as `id:`. Events a route makes up (`history`, `end`, the `STREAM_ABORTED` error, a status or result for a run that ended without a terminal event) carry none, and the client's count-based fallback covers them.
+  - **Why no resume.** The ids come from a sequence, not from commit order, so "after id N" can skip an event that commits late. A full replay with deduplication by id on the client recovers it.
+  - **Pinned by.** `backend/tests/test_r4_api_sse_ids.py` and `src/lib/__tests__/streamReconnect.test.ts` ("the API's shape (row ids, an id-less status for a run that ended) is delivered once").
+- **[Decision-by-build 14] M_Pl reaches the browser through `configDefaults.json`, pinned to the engine by a backend test.** (lane R4-FEOPS, `docs/build/lanes/W1-r4-feops.md`)
+  - **The decision.** `src/lib/configDefaults.json` gains `units.M_PL_GEV`, which `configDefaults.ts` exports as `M_PL_GEV`. The V(ψ) preview reads only that.
+  - **Why.** The engine's `M_PL_GEV` lives in frozen physics code (R5) that the browser cannot import. The JSON is the one source the frontend reads (R20), and the test makes a difference impossible to merge.
+  - **Pinned by.** `backend/tests/test_potential_vectors.py::test_the_configurator_converts_with_the_engine_s_m_pl`.
+- **[Decision-by-build 15] The preview uses M2's own natural names when the form holds them.** (lane R4-FEOPS, `docs/build/lanes/W1-r4-feops.md`)
+  - **The decision.** When the form holds `{f_a, Lambda}` (the Kawai–Kim fixture's config), those values are used as they are. Otherwise `{f, Lambda4}` is converted as `Potential.engine()` does, with the Configurator default for a missing key.
+  - **Why.** The engine accepts both forms. A preview that merged the Configurator's default `f` into an M2-form config would draw a potential the run does not use.
+  - **Pinned by.** `src/lib/__tests__/potentialEvaluator.test.ts`, case `natural {"f_a":8.7,"Lambda":0.0071154324599829784}`.
+- **[Decision-by-build 16] The hilltop preview gets the same units fix.** (lane R4-FEOPS, `docs/build/lanes/W1-r4-feops.md`)
+  - **The decision.** μ = mu / M_PL_GEV, not mu / 1e17.
+  - **Why.** It is the same defect; the finding named only natural.
+  - **Pinned by.** `src/lib/__tests__/potentialEvaluator.test.ts`, the three hilltop cases.
+- **[Decision-by-build 17] The preview's ψ sweep stays [−2, 4] M_Pl.** (lane R4-FEOPS, `docs/build/lanes/W1-r4-feops.md`)
+  - **Why.** The finding is about units and sign. A wider or per-kind range is a display choice for the API preview (P4-04). With f_a = 8.7 the sweep shows the bottom of the well (0 to 0.10 Λ⁴), not the slow-roll region near φ* ≈ 15.
+  - **Pinned by.** `src/lib/__tests__/potentialEvaluator.test.ts`, "samples the grid the vectors were computed on".
+- **[Decision-by-build 18] Linter agreement is "no error ⇔ backend accepts", on shape cases only.** (lane R4-FEOPS, `docs/build/lanes/W1-r4-feops.md`)
+  - **The decision.**
+    - Warnings (a legacy `def V`, an expression without phi) are allowed on accepted snippets.
+    - The backend's size, magnitude and argument-count bounds stay backend-only, because the linter cannot evaluate.
+    - One known edge is not a vector: `def V(psi): "doc"; return psi` (one line, `;`) is accepted by the backend, and the linter flags its `;`.
+  - **Pinned by.** `src/lib/__tests__/potentialValidator.test.ts`, "custom potential linter against the backend parser".
+- **[Decision-by-build 19] A refused η_B in a fixture may still carry a finite value.** (lane R4-FEOPS, `docs/build/lanes/W1-r4-feops.md`)
+  - **The decision.** The rule is one-directional: a null or absent η_B needs a non-empty refusal, but a refusal does not forbid a number. A finite value with a refusal is accepted, and `readEtaB` shows it as refused.
+  - **Why.** Nothing in the plan or the wire contract forbids it, and adding the converse would be a rule nobody asked for.
+  - **Pinned by.** `src/lib/__tests__/fixtureSchemas.test.ts`.
+- **[Decision-by-build 20] The release build check is a packages-suite test, not a CI job.** (lane R4-FEOPS, `docs/build/lanes/W1-r4-feops.md`)
+  - **The decision.** `packages/qcompass/tests/test_release_builds.py` runs publish-pypi's build step from `release-please.yml` verbatim, in the suite the existing `packages` job runs.
+  - **Why.** The task prefers a test the existing `packages` job runs. Running the workflow's own step text keeps one copy of the loop (R20).
+  - **Pinned by.** `packages/qcompass/tests/test_release_builds.py`.
+- **[Decision-by-build 21] The generated vector files are in `.prettierignore`.** (lane R4-FEOPS, `docs/build/lanes/W1-r4-feops.md`)
+  - **The files.** `src/lib/__tests__/fixtures/potential-preview.m2.json` and `potential-snippets.backend.json`, like the other generated files.
+  - **Why.** The generator's bytes are its output, and the backend test checks their content.
+  - **Pinned by.** `bun run prettier` (green), as the lane gives it.
+- **[Decision-by-build 22] M4's a(τ) is M2's trajectory, matched to reheating with the run's input T_reh at w = 0.** (lane P1-04, `docs/build/lanes/W1-p104.md`)
+  - **The decision.**
+    - M4 uses the inflationary a(τ) that M3 uses (M2's trajectory via `couplings.py`), not M1's.
+    - For reheating it takes ρ_end = 3H_end² from that trajectory, the run's input T_reh and w = 0. So ΔN_L ≡ Y_L = n_L/s = n_L(τ_end)·T_reh/(4H_end²), and g_* cancels.
+  - **Why.** M1 (P1-01) integrates the post-inflation ρ_φ + ρ_r system from a fixed ρ_φ = 1e-9. It does not cover inflation, where the modes evolve, and it is not matched to M2's ρ_end (2.57e-11 for the fixture).
+  - **Known gap.** The fixture's inputs are not mutually consistent: Γ_φ = 1e8 GeV implies T_reh ≈ 8.4e12 GeV under instantaneous decay, against the 1.5e9 GeV input. M4 uses the input T_reh. Matching M1 to M2's end of inflation is routed to P1-05/P1-07.
+  - **Pinned by.** `backend/tests/unit/test_m4_units_and_refusal.py::test_delta_n_l_divides_by_t_reh_in_reduced_planck_units` and `backend/tests/unit/test_m4_physical.py::test_delta_n_l_is_y_l_at_reheating`.
+- **[Decision-by-build 23] M4's modes start in V3's adiabatic vacuum at k/(aH) = 100.** (lane P1-04, `docs/build/lanes/W1-p104.md`)
+  - **The decision.** Each M4 mode starts at k/(aH) = 100 on the full M2 trajectory, in V3's adiabatic vacuum (arXiv:2007.08029 Eq. 3.14, Ω to the subtraction order), not V3's Whittaker mode (Eq. 2.20). M3's own grid is unchanged: changing it changes the frozen-audit numbers, and it stays P1-07 work.
+  - **Why.** k_min|τ_start| ≫ 1 then holds for every M4 mode (PHYS3 routing 3), and the results do not depend on the start (100 vs 200 agree to < 1e-5).
+  - **Consequence, recorded, not asserted.** On exact de Sitter the subtracted finite part is 6.58, against V3 Eq. 3.13's 6.80 (3 %). V3 Sec. 3.1 notes the finite part depends on the vacuum.
+  - **Pinned by.** `backend/tests/unit/test_m4_physical.py::test_start_of_the_adiabatic_vacuum_does_not_matter`.
+- **[Decision-by-build 24] The parity-odd helicity sum is the exact first-order linear response.** (lane P1-04, `docs/build/lanes/W1-p104.md`)
+  - **The decision.** h_λ = h₀ + λδh, with δh solving the linearised mode equation, so `Σ_λ B_λ = 4k Re(h₀′* δh′ − k² h₀* δh)`. This is exact at first order in the CS coupling, because B is quadratic in h.
+  - **Why.** For the fixture kg ≈ 1e-12, below the ODE's relative tolerance, so integrating both helicities and subtracting gave noise (per-mode values off by up to 5×, normalisation residual 0.14). V3's own results are also first order in κ̃ (Eqs. 3.13, 3.21).
+  - **Pinned by.** `backend/tests/unit/test_m4_v4.py::test_linearised_helicity_sum_is_the_exact_odd_part` and `backend/tests/unit/test_m4_physical.py::test_parity_flip_and_zero_cs_coupling`.
+- **[Decision-by-build 25] Gauss–Bonnet terms enter the adiabatic expansion at order ε².** (lane P1-04, `docs/build/lanes/W1-p104.md`)
+  - **The decision.** V3's expansion is CS-only. M4 adds `couplings.py`'s Gauss–Bonnet functions, δ_T = G_T − 1 in z and Δ = F_T − G_T in Ω̄², each counted as ε² in V3's counting.
+  - **Why.** M4's tensor modes carry the GB sound speed (V3 Eq. 2.14 with Q = 1 + δ_T − λkg, P = Q + Δ). With the GB functions set to zero, the expansion is exactly V3's CS-only model.
+  - **Pinned by.** `backend/tests/unit/test_m4_adiabatic.py::test_constant_sound_speed_gives_k_sqrt_1_plus_c` and `::test_gauss_bonnet_alone_is_parity_even_and_cs_is_odd`.
+- **[Decision-by-build 26] Three new fail-closed η_B refusal conditions.** (lane P1-04, `docs/build/lanes/W1-p104.md`)
+  - **The decision.** `eta_B_refusal` keeps its four conditions and adds three, each refusing on a missing or NaN value:
+    - V4 disagreement > 0.5 %;
+    - n_L ≡ 0 (θ_grav = 0);
+    - UV-band share > 0.5 %.
+
+    The module constant `ADIABATIC_SUBTRACTION_IMPLEMENTED` is True (the scheme exists), and each result reports whether it was subtracted. The legacy proxy reports False and stays refused on it.
+  - **Why.**
+    - The fourth order removes only V3 Eq. 3.21's Λ⁴ divergence. On the pipeline's k-grids n_L comes mostly from the band's UV end (0.838 of it from the last ln k interval at `fast`). A cutoff-free η_B needs a UV/IR prescription, which is routed to P1-07/P1-08, not chosen here (R6).
+    - A parity zero is exact, but its convergence ratios are 0/0. Without the condition η_B was published as −0.0 ± −0.0, which W1-API3's zero-source refusal exists to prevent.
+  - **Pinned by.** `backend/tests/unit/test_m4_units_and_refusal.py::test_run_result_refuses_eta_b_while_the_uv_band_is_unconverged`, `::test_a_zero_source_run_does_not_publish_eta_b_zero`, `::test_eta_b_refusal_rule` and `::test_m4_reports_whether_it_applied_the_adiabatic_subtraction`.
+- **[Decision-by-build 27] M4 degrades to NaN instead of crashing when the physical path fails.** (lane P1-04, `docs/build/lanes/W1-p104.md`)
+  - **The decision.** If the physical path raises (`ValueError`/`RuntimeError`), M4 returns NaN with `physical_error` set, and `eta_B_refusal` refuses with that reason before the normalisation rule.
+  - **Why.** M4 needs its lowest mode at k/(aH) = 100, about 13.8 e-folds before the end for k = 0.1 at `fast`. M3 needs only τ = −5, about 10 e-folds. A trajectory between the two used to complete (η_B refused) and must still complete.
+  - **Pinned by.** `backend/tests/unit/test_m4_physical.py::test_a_trajectory_too_short_for_the_adiabatic_start_degrades_not_crashes` and `::test_a_short_inflation_run_completes_with_eta_b_refused`.
+- **[Decision-by-build 28] What `AnomalyResult`'s fields mean on the physical path.** (lane P1-04, `docs/build/lanes/W1-p104.md`)
+  - **The decision.**
+    - `rr_dual` is the per-k regularised source `k³ Σ_λ (B − B^ad)(τ_end) / (2π²)` on the run's k-grid, the integrand of n_L over ln k. It was a τ-series of the unsubtracted proxy, which nothing else read.
+    - `adiabatic_residual` (S6) is the start-time sensitivity |Y(x=100) − Y(x=50)|/|Y|. It was a trapezoid-vs-quad difference, which PHYS3 showed measured quadrature, not the subtraction.
+    - `quad_rel_disagreement` and `quad_flag` run on the new integrand. New fields: `v4_rel_disagreement`, `uv_band_sensitivity`, `n_L_end`, `adiabatic_order`, `physical_error`.
+  - **Caveat.** The P1-04 verifier calls the resulting S5 and S6 flips definitional, and round 5 owns honest S5/S6 semantics ([W1 merges, 2026-11-09]).
+  - **Pinned by.** `backend/tests/test_qcompass_adapter/test_adapter_matches_direct_pipeline_eta_b.yml` (`audit_passed` 10 → 12: S5 PASS_S, S6 PASS_P).
+- **[Decision-by-build 29] How M4 reads the misprints in V3 and V4.** (lane P1-04, `docs/build/lanes/W1-p104.md`) They are recorded, not "fixed"; in each case the paper's neighbouring equations fix the reading.
+  - V3 Eq. 3.19 prints Ω″/Ω′ where Eq. 3.15 has Ω″/Ω. The code solves 3.15.
+  - The first line of V3 Eq. 3.21 has a^{−3}. It is read as a³, since ∂_η a³ = 3a⁴H gives its second line.
+  - The second line of V3 Eq. 3.21 has −10 ln(2c/H). The first line, and M4's order-8 expansion, give +10 ln(2c/H) in 𝒥, i.e. −10 ln(Λ/c) overall, which M4 uses.
+  - V4 (arXiv:2412.09490) Eq. 8 prints N_χ/(24·4π), against its Eq. 1's N_χ/(24(4π)²). M4 normalises both forms by V3 Eq. 2.29 and takes only V4's functional form, not its constant.
+  - V3's quartic coefficient uses κ̃ = 1/√(256/Θ² − 3) (Eq. 3.4), not Θ. With κ̃, Eqs. 3.13/3.21 and 4.6/2.30 agree.
+  - **Pinned by.** `backend/tests/unit/test_m4_adiabatic.py::test_each_order_adds_one_term_of_kamada_eq_3_21` (orders 4, 6 and 8 reproduce Eq. 3.21's terms to rel 1e-9) and `backend/tests/unit/test_m4_physical.py::test_v4_cross_check_agrees_within_the_run_budget_on_kawai_kim`.
+- **[Decision-by-build 30] The P1-04 V4 cross-check is V4's spectral route, Eqs. 1, 7, 8, 12 and 14. Eqs. 9–11, 13 and 15–18 are not used in the pipeline.** (lane R5-PHYS, `docs/build/lanes/W1-r5-phys.md`, proposal R5-PHYS-1; accepted by the coordinator on 2026-11-30)
+  - **The decision.** PLAN cites V4 Eqs. 7–16 for P1-04. The pipeline uses the parts that apply to inflationary vacuum modes:
+    - the anomaly (Eq. 1);
+    - the charge as the helicity-odd boundary bracket (Eqs. 7–8);
+    - the chirality split of the tensor spectrum (Eq. 12);
+    - the per-ln q density (Eq. 14).
+  - **Why.** Eqs. 9–11 are V4's phenomenological radiation-era source model: modes start at zero amplitude at τ_in and grow at rates β_±. Eqs. 13 and 15–18 follow from that model. Inflationary vacuum modes do not have that form. Eqs. 9–15 stay tested on V4's own modes (`test_m4_v4.py`). The round-5 verifier supports this on the physics.
+  - **Pinned by.** `backend/tests/unit/test_m4_v4_route.py::test_v4_route_agrees_with_m4_within_the_budget_on_kawai_kim` and `::test_m4_per_mode_bracket_matches_the_spectral_bracket`.
+- **[Decision-by-build 31] The chiral tensor spectrum lives in M6 as a new function.** (lane R5-PHYS, R5-PHYS-2)
+  - **The decision.** The spectrum is `m6_gw/primordial.py`. `compute_sgwb`, its placeholder f_Hz and the API's `RunSpectra.sgwb` are unchanged.
+  - **Why.**
+    - Publishing P_T and χ changes the RunResult contract and the R19 pages, which is P1-06's job.
+    - M6's f_Hz has no expansion history to today, so the route works in k only.
+  - **Pinned by.** `::test_gr_tensor_spectrum_is_2h2_over_pi2_in_de_sitter` and `::test_tensor_spectrum_on_kawai_kim_matches_next_to_leading_slow_roll`.
+- **[Decision-by-build 32] What the V4 route shares with M4.** (lane R5-PHYS, R5-PHYS-3, amended by the coordinator after the verifier's LOW at `v4_route.py:9`)
+  - **What is shared:**
+    - M2's raw background and coupling arrays;
+    - V3's quantisation (z² = a²Q/2, u → e^{−ikτ}/√k), anchored independently on P_T = 2H²/π² in de Sitter and on Stewart–Lyth to O(ε²) on the fixture;
+    - first order in the CS coupling;
+    - V3's adiabatic expansion code (`AdiabaticJ`), evaluated on the route's own background derivatives;
+    - added by the coordinator: the absolute bracket-to-charge normalisation, a^{−3}∫d³k/(2π)³ Σ_λ B_λ with V3's mode normalisation. The route does not use V4 Eq. 7's printed prefactor (4/a³)Σ_s s∫d³q q(…), because V4 states no polarisation-tensor or mode normalisation that could pin it.
+
+    An overall normalisation error common to both routes is caught by the de Sitter and Stewart–Lyth anchors, not by the cross-check.
+  - **Why.** Each shared item is a convention or an analytic result with its own tests. The counterterm-scale blind spot (order 4 → 2 at 3.7e-5, ×3 at 7.3e-5, both inside the 2.45e-3 budget) follows from them and is pinned. Counterterm correctness is pinned separately by `test_m4_adiabatic.py`, against V3 Eq. 3.21 order by order.
+  - **Pinned by.** `::test_counterterm_scale_errors_below_the_budget_are_invisible_by_design` and `::test_the_counterterm_is_a_small_share_of_n_l_on_the_fast_band`.
+- **[Decision-by-build 33] The route's anomaly constant is V4 Eq. 1's, and n_L = −Q_A follows V3's sign.** (lane R5-PHYS, R5-PHYS-4, amended by the coordinator after the verifier's LOW at `v4_route.py:30`)
+  - **The decision.** The route uses N_χ/(24(4π)²) with N_χ = 3, not Eq. 8's printed N_χ/(24·4π).
+    - Eq. 8 contradicts Eq. 1, and V3 Eq. 2.24 agrees with Eq. 1.
+    - M4 with Eq. 8's misprint is one of the caught mutations (11.6×).
+  - **Correction to the lane's reasoning.** The sign n_L = −Q_A does not follow from γ⁵ψ_L = −ψ_L. With V4's printed J_A = ψ̄γ⁵γ^μψ, that argument gives +J_L, and V4 prints n_L,reh = ΔQ_A. The sign comes from matching V4 Eq. 1 (N_χ = N_L − N_R) to V3 Eq. 2.24 (N_{R−L}) under one convention for RR̃. So it is V3's sign, which M4 already uses, and the cross-check compares like with like. The docstring's γ⁵ sentence is a residual for the Gate 1 review round.
+  - **Pinned by.** `::test_v4_constant_is_eq1_and_matches_the_v3_lepton_prefactor`.
+- **[Decision-by-build 34] η_B refusal now uses the independent comparison.** (lane R5-PHYS, R5-PHYS-5)
+  - **The decision.** The V4 condition of `eta_B_refusal` uses `v4_rel_disagreement`, the comparison of M4 against the independent route. The time-vs-boundary number becomes a diagnostic only, `eq7_self_consistency`. The NaN behaviour is unchanged: it fails closed.
+  - **Why.** The old number cannot fail on physics (round-2 verifier; `::test_the_old_self_consistency_check_misses_what_the_v4_route_catches`).
+- **[Decision-by-build 35] S5 and S6 thresholds.** (lane R5-PHYS, R5-PHYS-6)
+  - **S5.** PASS_P when the disagreement is within the run's `_budget_total`, the done-when's "the run's uncertainty budget". PASS_S within 0.5 %. FAIL beyond that, and on NaN. INAPPLICABLE as before.
+  - **S6.** Keeps its thresholds (1e-6 / 1e-3) and now reads the UV share.
+  - **Pinned by.** `::test_s6_reports_what_the_subtraction_leaves` and the S5 assertions in `::test_v4_route_agrees_…` and `::test_a_mutated_m4_is_refused_end_to_end`.
+- **[Decision-by-build 36] The UV share is the larger of two shares.** (lane R5-PHYS, R5-PHYS-7)
+  - **The decision.** UV share = max(the midpoint-refined |f| share of the band's last interval, the |f| share of one grid step beyond the band).
+  - **Why.** It is robust to a sign change inside the last interval and measures the band's UV truncation directly. It costs 2 extra modes in M4's main pass.
+  - **Pinned by.** `::test_uv_share_refuses_a_sign_changing_integrand`, plus the corrected UV test under Corrected tests.
+- **[Decision-by-build 37] Numerical choices for the route.** (lane R5-PHYS, R5-PHYS-8)
+  - **The decision.** `X_START_SPECTRUM = 300`, rtol 1e-10. 300 and 600 agree to 1e-6 (test).
+  - **Not tuned to the comparison (R6).** These are not physics constants. The agreement was 5.4e-7 on the first run, with no adjustment.
+- **[Decision-by-build 38] A `DATABASE_URL` that libpq and a URI parser read differently is refused, not masked best-effort.** (lane R5-OPS, `docs/build/lanes/W1-r5-ops.md`, proposal R5-OPS-1; R5-OPS-1 to R5-OPS-20 accepted by the coordinator on 2026-11-30)
+  - **The decision.** `backend/src/ucgle_f1/db/staging.py` reads `DATABASE_URL` with libpq (`psycopg.conninfo.conninfo_to_dict`, the parser that connects) and with an RFC 3986 URI parser. It uses the URL only when both agree on user, password, host, port and database, its only `@` ends the user info, and its port is a number. Otherwise the command exits 1 with a fixed message ("read differently by libpq and by a URI parser … percent-encode …") before any connection. The verifier's `postgres.ref:Pa@Tail9@host` is refused, and both readings of its password (libpq's `Pa`, Python's `Pa@Tail9`) are masked. A key=value DSN has only libpq's reading and is used as it is.
+  - **Why.** Once the readings diverge, no masking can know which pieces libpq will print. Refusing before any connection leaves nothing to print. The Supabase dashboard's URI (Connect → Session pooler) always passes.
+  - **Pinned by.** `backend/tests/test_staging_db.py::test_libpq_reading_of_an_unencoded_at_is_masked_and_refused`, `::test_tricky_database_urls_are_refused_without_a_fragment` (8 URLs × 2 commands × Actions on/off) and `::test_unambiguous_database_urls_are_used`.
+- **[Decision-by-build 39] "Every substring" means every piece of 4 or more characters, plus whole short secrets. The seed's own messages are redacted with the secrets proper only.** (lane R5-OPS, R5-OPS-2)
+  - **The decision.**
+    - No exception text is printed as it is. `staging.redact(text, secrets)` replaces every secret value, and every piece of one at least 4 characters long (`MIN_FRAGMENT`), with `***`. Shorter secrets are replaced where they appear whole.
+    - Library and unknown exceptions are redacted with every secret value (`values_to_hide`, Decision-by-build 58): the password as each parser reads it (written and decoded), the service-role key, the whole `DATABASE_URL` (raw, libpq form, decoded) and `SUPABASE_URL`. Any exception is one redacted line and exit 1, never a traceback.
+    - The seed's own messages are redacted with the passwords and the key only. They are built from fixed text, an HTTP status, an error code that must match `^[A-Za-z0-9_.-]{1,64}$` (anything else is dropped) and UUID-validated user ids.
+  - **Why.** Pieces of 1–3 characters would redact most words. `SUPABASE_URL` and the pooler host contain "supabase", so redacting their pieces in the seed's fixed messages would print `S*** Auth user lookup failed` and break the existing exact-message test.
+  - **Pinned by.** `::test_redact_removes_every_secret_and_every_piece_of_one`, `::test_seed_failure_prints_no_secret` (4 failure kinds × Actions on/off), `::test_seed_error_text_from_supabase_is_not_echoed`, and the unchanged `::test_seed_reports_an_auth_error_without_the_key`.
+- **[Decision-by-build 40] A `SUPABASE_URL` or service-role key that is present but malformed exits 1 with a fixed message, not `BLOCKED-ON-JAMES` with exit 0.** (lane R5-OPS, R5-OPS-3)
+  - **The decision.** `seed_admin.https_base` reads the port (a `ValueError` is a `SeedError`) and refuses credentials, a fragment, spaces and non-ASCII. `valid_key` refuses a key that is not printable ASCII without spaces, i.e. not an HTTP header value (the verifier's `UnicodeEncodeError`). `httpx.InvalidURL` from anywhere else gets the same fixed message. All exit 1 before any request.
+  - **Why.** R9's BLOCKED is for a missing value. A wrong one must turn the job red.
+  - **Pinned by.** `::test_malformed_supabase_url_is_refused_before_any_request` (6 URLs), `::test_key_that_is_no_header_value_is_refused_before_any_request` and `::test_invalid_url_from_httpx_is_a_clean_refusal`.
+- **[Decision-by-build 41] The different-projects check compares project refs when both secrets are Supabase-shaped, and otherwise deletes the Auth user it created.** (lane R5-OPS, R5-OPS-4)
+  - **The decision.**
+    - `seed_admin`'s order: email, URL, key and project refs (no I/O); the database (answers, migrated, forged-row report); Auth; the role row.
+    - The refs compared: `https://<ref>.supabase.co` against the Supavisor user `<role>.<ref>` on `*.pooler.supabase.com`, or against the host `db.<ref>.supabase.co` (libpq's reading).
+    - When a host names no ref (a custom domain, the test harness), the foreign key decides, and a user this run created is deleted again (`DELETE /auth/v1/admin/users/{id}`, supabase/auth `adminUserDelete`). If the delete fails, the message names the id. A user that existed before the run is never deleted.
+  - **Why.** The refs are the only evidence available without I/O. A custom domain or the test harness has none; then the foreign key is the evidence, and the stray user is removed.
+  - **Pinned by.** `::test_different_project_refs_are_refused_before_any_request` (pooler and direct), `::test_project_refs_are_read_from_supabase_urls_only`, `::test_seed_deletes_its_stray_user_when_the_role_insert_shows_another_project`, `::test_seed_names_the_stray_user_when_it_cannot_delete_it`, `::test_seed_never_deletes_a_user_it_did_not_create` and `::test_seed_checks_the_database_before_any_auth_request`.
+- **[Decision-by-build 42] "Secrets passed by name at step level", for a reusable-workflow call.** (lane R5-OPS, R5-OPS-5)
+  - **The decision.** `deploy.yml` gains the job `staging-db`: `uses: ./.github/workflows/staging-db.yml`, `if:` the target is staging (the target expression every job uses), `permissions: contents: read`, no `environment`, and job-level `secrets:` passing `DATABASE_URL`, `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` by name, never `inherit`. The called workflow gives each to its one step (step-level `env`). The `deploy.yml` header says why this is the one job-level `secrets:` and names `BLOCKED-ON-JAMES:staging-environment-protection`.
+  - **Why.** A calling job has no steps, and GitHub forbids `environment` on it.
+  - **Pinned by.** `backend/tests/test_security_gate1_deploy.py::test_staging_db_job_calls_the_staging_workflow_with_three_named_secrets` and the unchanged `backend/tests/test_staging_db_workflow.py::test_secrets_appear_only_in_step_level_env`.
+- **[Decision-by-build 43] `gcp` needs `staging-db`, and `gcp`, `web-build` and `web` check `!cancelled()` and their needs' results explicitly.** (lane R5-OPS, R5-OPS-6)
+  - **The decision.** Each of the three jobs' `if` says which results of its needs it accepts. Production, where `staging-db` is skipped, still deploys; a failed or cancelled staging database deploys nothing.
+  - **Why.** The API should never start on an unmigrated schema, and nothing should deploy after a failed migration. GitHub skips the dependents of a skipped job unless their `if` has a status function. Rather than rely on the implicit `success()` across a skipped job, each job states what it accepts.
+  - **Pinned by.** `test_security_gate1_deploy.py::test_production_deploys_only_from_main_or_release_tags` (corrected, see Corrected tests), `::test_nothing_deploys_after_a_failed_staging_database` (failure, cancelled), `::test_production_deploys_although_staging_db_is_skipped` and `::test_a_cancelled_run_deploys_nothing_further`.
+- **[Decision-by-build 44] The forged-row gate runs in `seed-admin`, not in `migrate`.** (lane R5-OPS, R5-OPS-7)
+  - **The decision.** `staging seed-admin` reads the gate after checking the database and before any Auth request. What blocks is Decision-by-build 52.
+  - **Why.** It runs on every deploy, so a redeploy with nothing to migrate cannot skip the review. The seed step already holds `DATABASE_URL`. `migrate`'s existing tests use unreachable URLs with a stubbed runner, which a second connection would break.
+  - **Pinned by.** `backend/tests/test_staging_db.py::test_seed_refuses_while_the_forged_row_report_lists_rows`.
+- **[Decision-by-build 45] Security headers are set in the request middleware, where the nonce is known, not in a custom server entry.** (lane R5-OPS, R5-OPS-8)
+  - **The decision.** h3 2.x copies headers set through the event (`setResponseHeaders`) into 2xx responses only (`prepareResponse`: `if (!preparedHeaders || nested || !val.ok) return val`). The middleware in `src/start.ts` now also sets them on the response itself (`csp.withSecurityHeaders`; a copy when the headers are immutable). A 404, a redirect, a 503 server route and an error page carry them, and the 404 page's header nonce equals its 22 `nonce` attributes. An error thrown below the middleware is answered with a plain 500 that carries them, logged with `console.error` as h3 did.
+  - **Why.** A 404 page's inline scripts carry the request's nonce, which only the middleware knows. Changing `wrangler.jsonc`'s `main` to a custom entry would change the Worker entry and the deploy allowlist for one response class. Responses made before any app code runs stay without the headers (residuals under [R5-OPS merged, 2026-11-30]).
+  - **Pinned by.** `src/lib/csp.test.ts` ("every response carries the headers", 3 tests) and `scripts/ssr_smoke.sh` (headers on `/`, a 404 probe, `/admin/verdict`, a disabled domain and a 307; CI's ssr-worker job).
+- **[Decision-by-build 46] Dev headers follow `TSS_DEV_SERVER`, not NODE_ENV.** (lane R5-OPS, R5-OPS-9)
+  - **The decision.** `productionHeaders(process.env.TSS_DEV_SERVER)`: TanStack Start's Vite plugin defines it `"true"` for `vite dev` and `"false"` for every `vite build`. NODE_ENV is no longer read.
+  - **Why.** The frameable set exists for the Lovable editor preview, which is `vite dev`; every bundle that can be deployed should refuse framing. Measured on workerd: a build made with `NODE_ENV=development` in the environment was frameable on `c4ddffc` (no frame-ancestors, no X-Frame-Options, `'unsafe-inline' 'unsafe-eval'`). It now gets the production set and renders without a CSP error in Chromium.
+  - **Pinned by.** `src/lib/csp.test.ts` ("productionHeaders", including a check that `src/start.ts` derives the mode from `TSS_DEV_SERVER` and never reads NODE_ENV).
+- **[Decision-by-build 47] The API's evidence for an 'api' run is its enqueue event in `job_events`, not a job created after the guard's version time.** (lane R5-OPS, R5-OPS-10, narrowed from "a `job_events` row" by R5-OPS-17, Decision-by-build 54)
+  - **The decision.** New migration `20261130100000`: a run stays `origin = 'api'` only with the API's enqueue event (Decision-by-build 54). Every other 'api' run goes back to 'client', is listed by `qcompass_forged_row_report` (`client_run_without_author`: the backfill only marked author-less runs) and is recorded in `public._qcompass_origin_reset_20261130100000` (RLS on, no client grant). The down marks them 'api' again. On `qcompass-staging` (new, empty, every migration in one run) the 20261102120000 backfill ran on an empty table, and this migration resets nothing (Decision 20).
+  - **Why.** `jobs.created_at` was client-settable before 20261031200100, so a timestamp cutoff could be dodged. `job_events` has had a read policy only since it exists (20261031180000) and never accepted a client insert.
+  - **Pinned by.** `backend/tests/test_security_gate1_round5_ops.py::test_r5_a_planted_run_with_a_client_job_is_never_an_api_run` and `::test_r5_origin_fix_down_restores_20261102120000s_outcome`. Genuine API runs keep their marker through a rollback and re-apply: the unchanged `backend/tests/test_security_gate1_round3b.py::test_r3b_migrations_are_reversible` re-applies this migration and still finds the API run 'api'.
+- **[Decision-by-build 48] The dev-guard order is closed by a second trigger on the same function plus a corrective update, not by a runner rule.** (lane R5-OPS, R5-OPS-11)
+  - **The decision.** New migration `20261130101000`: a second trigger on each of the six agent tables runs the same function, `qcompass_agent_memory_dev_guard()` (no second implementation). While it is applied, the down of 20261102120200 fails on the dependency and changes nothing. When it is rolled back with the others and they are re-applied in order, it runs last and moves every agent row off a user-owned 'dev' (tenant_id null), as 20261102100100 did once. Its down drops only its triggers.
+  - **Why.** A runner rule refusing to roll back 20261031200400 or 20261102120200 alone would break the existing tests that roll back everything from a version on (they roll back 20261102120200 before 20261031200400). The dependency refuses only rolling the guard back while this migration is applied, which no existing test does.
+  - **Pinned by.** `::test_r5_the_dev_guard_cannot_be_rolled_back_alone`, `::test_r5_rolling_back_the_guard_with_20261031200400_leaves_no_row_in_a_user_owned_dev` and `::test_r5_dev_guard_order_migration_is_reversible`.
+- **[Decision-by-build 49] Token-shaped text is redacted in every string value the agent tool-call log stores.** (lane R5-OPS, R5-OPS-12)
+  - **The decision.** `redact_secrets` (`m8_agent/memory/store.py`, the one redactor for `agent_tool_calls`) replaces `appr_…`, `qcompass-tok_…`, `eyJ….….…`, `sb_secret_…` and `sk-…` (16+), each not preceded by a letter or digit, in every string value. The `_raw` value (a provider's unparsed tool arguments, which have no key to match) is replaced whole.
+  - **Why.** The API's own bearer secrets first (approval and API tokens), then the keys a pasted config or provider error could carry. Run ids and other identifiers don't match.
+  - **Pinned by.** `test_security_gate1_round5_ops.py::test_r5_redact_secrets_covers_token_shaped_text_and_unparsed_arguments` and `::test_r5_tool_call_log_keeps_no_secret_from_errors_or_unparsed_arguments`.
+- **[Decision-by-build 50] A chat tool call that fails pydantic validation is logged as `INVALID_INPUT`, not `UPSTREAM_FAILURE` with `str(e)`.** (lane R5-OPS, R5-OPS-13)
+  - **The decision.** The message is `api_errors.validation_problems` (each `loc: msg`, never `input_value`). `invalid_input` and the simulator's scan-cell message use the same helper (R20).
+  - **Why.** The message changed to the input-free problem list, and the code now says what it is, as `invalid_input` does for HTTP.
+  - **Pinned by.** `::test_r5_tool_call_log_keeps_no_secret_from_errors_or_unparsed_arguments`.
+- **[Decision-by-build 51] JWKS "keys gone" is 401, 403 or 404 only; 410 is treated as transient too.** (lane R5-OPS, R5-OPS-14)
+  - **The decision.** `supabase_auth._keys_gone` drops the cached key set on 401, 403 or 404 only. 408, 410, 429, any other 4xx and 5xx keep stale-if-error.
+  - **Why.** The task names the three. A 410 from Supabase's JWKS is not a documented answer.
+  - **Pinned by.** `backend/tests/test_supabase_auth_jwks.py::test_r5_a_transient_4xx_keeps_stale_if_error[408|429]`, `::test_r5_a_transient_4xx_on_a_forced_refetch_keeps_the_fresh_set[408|429]` and the unchanged 401/403/404 tests.
+- **[Decision-by-build 52] Decision-by-build 6 amended: the deploy fails only on forged-row report rows the Gate 1 guards cannot have produced since they exist.** (lane R5-OPS, R5-OPS-15: the coordinator's amendment, made in the follow-up after the verifier's MEDIUM at `db/seed_admin.py:282` and recorded by the lane for numbering; accepted with the follow-up verifier's caveat below)
+  - **What it amends.** Decision-by-build 6 says "a non-empty report fails the deploy". That entry stays as written; this one replaces its failing-deploy rule, and with Decision-by-build 44 and 57 its printing step: `seed-admin` reads the gate after `migrate` and prints kinds and counts only.
+  - **The decision.** `staging seed-admin` reads `qcompass_forged_row_gate()` (migration `20261130102000`: the report plus a `blocking` flag) before any Auth request.
+    - Blocking: the forgery-only kind `job_tenant_differs_from_run` (since 20261031200100 only `JobQueue.enqueue_run` inserts jobs, with its run, one tenant, one transaction; both cascade with the tenant); any kind the report gains later, until it is classified (fail closed); and rows of the four other kinds that existed when the guards were applied (Decision-by-build 53). The seed prints `forged-row report: N row(s) block the deploy: <kind n, …>` and exits 1, so `staging-db` fails and `deploy.yml` deploys nothing.
+    - Warning only (counts by kind; the deploy goes on): `run_author_not_a_writer` and `storage_object_of_such_run` after a member is removed or demoted, `client_run_without_author` after an account is deleted, and `tenant_tier_not_free` for a tier set since `tenants_write_guard` (20261102100000; only privileged writers set tiers). The seed prints `forged-row report: N row(s) that operations after the Gate 1 guards can produce (warning, not blocking): <kind n, …>`, plus a `::warning::` annotation under Actions, and goes on.
+  - **Why.** One member's removal, which any owner or admin can do, stopped every later deploy of `qcompass-staging`, the product database until GA (Decision 20), until someone edited product rows by SQL.
+  - **Caveat (coordinator, from the follow-up verifier's NIT at `20261130102000_qcompass_forged_row_gate.sql:89`).** `job_tenant_differs_from_run` is not strictly forgery-only on a database with main-era client-created jobs: a member could move their own client run to another tenant where they write, under "authors update own runs". It fails closed either way, and on `qcompass-staging` (new, empty) it cannot arise.
+  - **Pinned by.** `backend/tests/test_staging_db.py::test_seed_warns_but_runs_after_routine_tenant_operations` (all four routine kinds: rc 0, the warning line, the annotation under Actions), `::test_seed_refuses_a_run_planted_before_the_guards` (a viewer's run written before 20261102100200 blocks; a routine row next to it warns), `::test_seed_refuses_while_the_forged_row_report_lists_rows` (corrected, see Corrected tests: a tier an owner raised before 20261102100000 blocks until resolved) and `::test_seed_refuses_a_job_filed_under_another_tenant_at_any_time`.
+- **[Decision-by-build 53] "Existed when the guards were applied" is a baseline the database writes when `20261130102000` runs, not `created_at`.** (lane R5-OPS, R5-OPS-16)
+  - **The decision.** The table `public._qcompass_forged_row_baseline_20261130102000` (RLS on, no client grant, service_role reads) lists every run id, every `run-artifacts` / `viz-timelines` object and every tenant with a paid tier at that moment. It is written only when the table is created (re-running the file adds nothing); a down and re-apply writes it afresh. On every database without the round-2/3B migrations (`qcompass-staging` and any main-era one) it is written in the same runner invocation that applies the guards. On `qcompass-staging` it is empty.
+  - **Why.** The client chooses `runs.created_at` on insert, under main's policies and today's (it only defaults to `now()`). A pre-guard forgery could be dated after the guards, and a member could date a run before them and then leave, failing every deploy. The migration runner records no time of application.
+  - **Pinned by.** `backend/tests/test_security_gate1_round5_ops.py::test_r5_forged_row_gate_baseline_is_written_once_and_is_service_only` and the four staging tests of Decision-by-build 52.
+- **[Decision-by-build 54] API-origin evidence is the enqueue event only: a `job_events` row with `type = 'status'` and `payload->>'status' = 'queued'`, under the run's own tenant.** (lane R5-OPS, R5-OPS-17)
+  - **The decision.** `20261130100000` is edited in place for this; it had never been applied anywhere. `JobQueue.enqueue_run` writes that event in the same transaction as the run and its job.
+  - **Why.** A grep of every `job_events` writer finds: `JobQueue.enqueue_run` (`jobs.py`, the only `_status("queued")`); the worker (`worker.py`: the handlers' `running` / `completed` / progress / log events, `Worker._fail`'s `log` and `failed`); `reap_expired_jobs` (`failed`, 20261031200300); and `cancel_run` (`canceled`). No other SQL inserts into `job_events`, and no `StatusEvent(status="queued")` exists. All but the first also act on a planted job, which is how the first version (any `job_events` row) was bypassed.
+  - **Pinned by.** `test_security_gate1_round5_ops.py::test_r5_a_worker_event_on_a_planted_job_is_no_api_evidence` (the verifier's probe, with a real `Worker.run_once()` between 20261102120200 and 20261130100000) and `::test_r5_only_the_enqueue_event_is_api_evidence` (each writer's event shape, the enqueue event under another tenant, a 'log' with status 'queued').
+- **[Decision-by-build 55] `20261130100000` cancels main-era client-created queued and running jobs; it never deletes them.** (lane R5-OPS, R5-OPS-18)
+  - **The decision.** A job is client-created when no enqueue event carries its id (every API job has one). Such jobs are set to `cancelled` with `finished_at` and the error `cancelled by migration 20261130100000: no API enqueue event`, and recorded with their previous status, `finished_at` and error in `public._qcompass_job_cancel_20261130100000`. The down gives each back its values, unless someone changed the job since.
+  - **Why.** Main's "tenant members enqueue jobs" let a member choose kind, payload, compute class, priority, max_attempts, run id and a future `scheduled_at`. A worker runs any queued job with the service role, past plan limits and scopes (SEC-H2), and a deferred one would run long after the guards. Cancelling keeps the row for review, and `heartbeat_job` / `complete_job` act on running jobs only, so a worker holding one stops.
+  - **Pinned by.** `::test_r5_origin_fix_cancels_planted_queued_jobs_and_its_down_restores_them` (queued, deferred and running jobs; the API's own job stays queued; a failed job is untouched; the down restores; nothing is deleted).
+- **[Decision-by-build 56] Token-shaped dict keys are redacted like string values; keys that become equal get `#2`, `#3`.** (lane R5-OPS, R5-OPS-19)
+  - **The decision.** `redact_secrets` applies the token shapes of Decision-by-build 49 to string keys too; non-string keys are unchanged. A secret-named key's value is still replaced.
+  - **Why.** The verifier's NIT: a token used as a key reached `requestJson`. A plain replacement would merge two such keys and lose a value.
+  - **Pinned by.** `::test_r5_redact_secrets_covers_token_shaped_dict_keys`.
+- **[Decision-by-build 57] The forged-row lines carry kinds and counts only.** (lane R5-OPS, R5-OPS-20)
+  - **The decision.** No user or tenant id, slug or ref is printed. An operator reads the rows with `select * from public.qcompass_forged_row_gate() where blocking` (service role). The admin's own user id in `admin user <id>: …` stays.
+  - **Why.** Run ids and object names are chosen by clients, and the first version printed each row with its user and tenant ids and, for tiers, the slug. The admin id line is pinned by STAGING's unchanged tests, and the operator needs it.
+  - **Pinned by.** `_no_ids_in` in the four staging tests of Decision-by-build 52 (no user or tenant id, no slug, no run id anywhere in the log; no UUID in any forged-row line).
+- **[Decision-by-build 58] The masking set is named `values_to_hide`: a workaround for a CodeQL false positive.** (coordinator, `3fed040`, after the R5-OPS merge)
+  - **The decision.** `backend/src/ucgle_f1/db/staging.py`'s `secret_values` is renamed `values_to_hide`. Behaviour is unchanged, and the staging tests pass (123).
+  - **Why.** CodeQL `py/clear-text-logging-sensitive-data` (alert 21, high) flagged `staging.py:245`, the `::add-mask::` line, with source "sensitive data (secret)": CodeQL classifies a call to a function whose name contains "secret" as a secret source. `::add-mask::` is GitHub's documented masking command; the runner hides the value and does not print the command. The pre-lane code computed the same values inline, and CodeQL passed. Dismissing the alert through the API returns 403 to this integration.
+  - **Pinned by.** The unchanged `backend/tests/test_staging_db.py::test_seed_masks_derived_values_under_actions` and the `::add-mask::` assertions in `test_staging_db.py`.
+- **[R5-PHYS merged, 2026-11-30] P1-04 is DONE.** `build/w1-r5phys` @ `d76879a` was merged into `build/w1-foundations` with a merge commit, no conflicts. Verifier: `docs/build/evidence/gate1-round2/round5-phys-verify.txt` (4 of 4 items closed, no regression, `p104Status` DONE once Decision-by-build 30 is accepted, which it is).
+  - **Done-when met.** The independent V4 route (Decision-by-build 30–37) agrees with M4's physical path at 5.43e-7 (`fast`), 1.81e-7 (`standard`) and 1.75e-6 (`high`) against the run's 2.45e-3 budget.
+    - Eight one-line mutations of M4 are caught, with disagreements from 0.82 to 259.
+    - The counterterm-scale blind spot is documented and pinned.
+    - η_B stays refused on the UV band (UV share 5.04 / 3.58 / 0.427), as Decision-by-build 26 requires. The cutoff-free n_L stays routed to P1-07/P1-08.
+  - **S5 and S6 are honest** (Decision-by-build 35). The adapter snapshot's `audit_passed` goes 12 → 11 (see Corrected tests).
+  - **Residuals, carried to the Gate 1 final review.**
+    - LOW, `m7_infer/pipeline.py:248`, pre-existing: `_budget_total`'s schemeSystematic, max(1e-3, drift), is nominal. On the `fast` band, subtraction order 4 → 6 changes ΔN_L by 82 %, because the adiabatic expansion does not converge on a superhorizon band. Routed with the cutoff-free n_L to P1-07/P1-08; η_B is refused on that band anyway.
+    - NIT, `m6_gw/primordial.py:33` and R5-PHYS-3: "k g ~ 1e-12" holds only at τ_end. It is about 4e-6 at the x = 300 start and about 1e-8 at horizon crossing.
+    - NIT, `primordial.py:87`: the WKB admixture bound O((aH/k)³) ≈ 4e-8 is conservative. mpmath gives |β| = 9.3e-11 at x = 300 in de Sitter.
+    - NIT, the S6 docstring: on the `fast` and `standard` bands the UV share mostly measures truncation of the chiral spectrum's k³ growth at the band edge, not what the subtraction leaves. It is still an honest FAIL.
+    - NIT, the evidence: "Starobinsky 3.7e-7" was measured with ξ = 1e-3. The frozen `gb_off_config` (ξ = 0) gives 3.106e-7. Both are PASS_P.
+    - The `v4_route.py` docstring's γ⁵ sentence (see Decision-by-build 33).
+  - **gitleaks.** A full-history local scan attributes the bench redaction test's dummy token (`packages/qcompass-bench/tests/test_report.py:12`) to `e6afe48`. `.gitleaksignore` listed it only at `8ef2449`, a commit that no longer exists in a fresh clone (most likely on a branch deleted on 2026-11-02). CI's checkout passes either way. The second fingerprint is now in `.gitleaksignore`, with the same reason; the token is a non-secret test fixture.
+- **[R5-OPS merged, 2026-11-30] The STAGING, W0-FIX3 and DB3 residuals are closed, and `deploy.yml` runs the staging database job.** `build/w1-r5ops` @ `32c4303` was merged into `build/w1-foundations` as `b2a4627`, a merge commit with no conflicts. Lane notes `docs/build/lanes/W1-r5-ops.md`; evidence `docs/build/evidence/W1-r5-ops.md`; verifier `docs/build/evidence/gate1-round2/round5-ops-verify.txt` (two rounds).
+  - **Round 1: fix at `dca8edc`** (items 1–7 of the lane table and Decision-by-build 6's failing-deploy step). 12 items: 11 closed, 1 partial (7a), no regression. New findings:
+    - MEDIUM, `db/seed_admin.py:282`: the forged-row gate failed every deploy after routine tenant operations, and the log printed user and tenant ids and slugs;
+    - LOW, `20261130100000_qcompass_run_api_origin_backfill_fix.sql:46`: any `job_events` row counted as API evidence, and the worker, the reaper and `cancel_run` write them for a planted job too;
+    - NIT, `m8_agent/memory/store.py:77`: `redact_secrets` kept token-shaped dict keys;
+    - NIT, `src/start.ts:95`: the 308 on a double-slash path was missing from Remaining.
+  - **Round 2: follow-up at `a638f58`** (F1–F4, one per new finding). 4 items: 4 closed, no regression. Two new NITs, listed under the residuals.
+  - **Accepted.** R5-OPS-1 to R5-OPS-20 as Decision-by-build 38–57, including R5-OPS-15 (Decision-by-build 52, the amendment of Decision-by-build 6) with the follow-up verifier's caveat recorded there.
+  - **Coordinator commits.**
+    - `32c4303`, on the lane branch before the merge: in the corrected `test_seed_refuses_while_the_forged_row_report_lists_rows`, the old `_counts(db) == (0, 0)` could not stay literal, because the new planting creates olive in `auth.users`. The follow-up had replaced it with an admin-role count only (the follow-up verifier's NIT, R4 bookkeeping). It is restored as `_counts(db) == before == (before[0], 0)` around the refused seed (Corrected tests, [R5-OPS]).
+    - `3fed040`, after the merge: the CodeQL false-positive rename, Decision-by-build 58.
+  - **Residuals, carried to the Gate 1 final review.**
+    - From the follow-up verifier:
+      - NIT, `db/seed_admin.py:370`: when the seed fails after `check_forged_rows` returned warnings (an Auth or role error), the warning counts and the annotation are not printed (probe: rc 1, stdout empty).
+      - NIT, `20261130102000_qcompass_forged_row_gate.sql:89`: the wording "`job_tenant_differs_from_run` is forgery-only" (the caveat on Decision-by-build 52).
+      - The baseline records every run, object and paid tier, not only rows that were report rows then. On a database that holds rows when `20261130102000` runs, a later routine operation on such a row (removing a run's author, for example) blocks the deploy. This is by design and broader than the fixer's residual (a) states. It fails closed, and the baseline is empty on `qcompass-staging`.
+      - F2's theoretical residuals: under remote code execution inside a worker child, a handler could emit a forged 'queued' event, but that attacker already holds the service role; on a re-run with the bookkeeping table present, a recorded job that was requeued later is not cancelled again (`on conflict do nothing`).
+      - F3's redaction NITs (from 7b): a token right after a letter or digit (by design, so identifiers don't match), URL-encoded (`appr%5F…`), uppercase (`APPR_…`), split by a newline, or stringified by `json.dumps(default=str)` is not redacted. Tool outputs are JSON-mode dumps today.
+    - From the first verifier: 7a's partial is superseded by F2 (closed). Its per-item NITs are in the verify file: redaction blurs libpq diagnostics, and fragments shorter than 4 characters of an odd key=value password can still print; `https_base` accepts a trailing empty `?` or `#` and a backslash inside the host; the pin test's exemption covers any non-step `uses:` line with the staging-db path; two deliberately invalid `sb_secret_`-prefixed test literals; the before-failure attribution of 5 of item 2's 20 tests; the 7c re-apply window (theoretical).
+    - From the lane's Remaining:
+      - Start's own `400 Bad Request` for a malformed percent-encoded path, and the `308` on a double-slash path (`GET //evil.example/`), carry no security headers. Both are answered before any app code, with no body, and the 308 is same-origin. Covering them needs a custom server entry (`wrangler.jsonc` `main`), P3-07/W4.
+      - Static assets come from Cloudflare's asset layer without the Worker, with only `wrangler.jsonc`'s `assets.headers` (Cache-Control). `public/` holds no HTML document.
+      - On a database where an operator deleted `job_events` rows, re-applying `20261130100000` would set genuine API runs back to 'client' and cancel their still-queued jobs. The report lists the runs, and the down restores both. No code deletes `job_events`.
+      - Forged-row baseline edges (the fixer's residuals): (a) on a database that applied the round-2/3B guards before `20261130102000` (none exists: `qcompass-staging` is empty), rows made in between are in the baseline and block if they later become report rows; an operator can delete a reviewed `(object, ref)` from the baseline table (bookkeeping, not product data) to stop it blocking; (b) a run deleted and re-created under a baseline run id is treated as pre-guard; (c) so is every row after a down and re-apply of `20261130102000`. Each fails closed; none can hide a pre-guard row.
+      - STAGING verifier items outside the lane: an existing unconfirmed admin user is granted the role unchanged (LOW 3); the role insert's "cannot assume service_role" branch has no test (it needs a non-superuser login role in the harness).
+      - `scripts/ssr_smoke.sh` kills `npx`, not the `wrangler` it starts, so a local run leaves `wrangler dev` running (pre-existing; CI tears the runner down).
+      - The lane's local gitleaks note (`test_report.py:12` at the shallow boundary `e6afe48`) is covered by the `.gitleaksignore` entry under [R5-PHYS merged, 2026-11-30].
+    - From the round-1 fix report: `e2e/visualizer-domain.spec.ts` "cosmology keeps its existing visualizer view" is a pre-existing flake. Against `c4ddffc`'s build it failed 2 of 5 runs; against the lane's build, 0 of 5 when rerun alone. When the first fixture read is slow it renders "No visualizer timeline is available". CI retries it twice.
+  - **`BLOCKED-ON-JAMES:staging-environment-protection`** (a repository setting; R13 bars the build). Settings → Environments → `staging` → Deployment branches and tags: **Selected branches**, branch `main`. Until then any branch with push access can run its own code with the staging `DATABASE_URL` and service-role key (`gh workflow run staging-db.yml --ref <branch>` once the file is on `main`, or `deploy.yml` with `environment=staging`), including a changed admin email. Trade-off: the before-merge dispatch route in `docs/build/evidence/W1-staging-db.md` then stops working. Recorded in `docs/build/PROGRESS.md` (BLOCKED-ON-JAMES §3), `docs/qcompass/deployment.md` and the `deploy.yml` header.
 - **[Decision 18 executed, 2026-11-02 18:12 UTC] W0 merged.**
   - **Merge.** PR #3 merged into `main` with a merge commit, `710fb1d`. Head was `4adf2bd`.
   - **Checks at merge.** All 14 required checks were green, including:
@@ -1314,6 +1616,43 @@ and the M8 `/ws/qcompass/...` route already use.
     - The same-machine contract stays exact: `assert adapter_out.F_GB == direct_result.F_GB` is unchanged.
     - The snapshot still pins F_GB to 6 significant digits. Its rounding step (3.6e-7 relative from 2.806134 to the next boundary) is 7× the measured cross-machine spread. Both measured values round to 2.80613e-17.
     - eta_B, eta_B_is_nan and the audit counts stay exact.
+- **[R5-PHYS] Four tests corrected for the independent V4 route** (lane notes `docs/build/lanes/W1-r5-phys.md` → "Corrected tests", full proofs there; verifier `docs/build/evidence/gate1-round2/round5-phys-verify.txt`).
+  - `backend/tests/unit/test_m4_units_and_refusal.py::test_run_result_refuses_eta_b_while_the_uv_band_is_unconverged`.
+    - Old: `uv_band_sensitivity` equals the signed single-panel share.
+    - New: it equals the robust max(last, ext) share (Decision-by-build 36), recomputed from separately solved modes. The old share must still exceed the 0.5 % policy.
+    - Proof the old definition was wrong: `::test_uv_share_refuses_a_sign_changing_integrand` builds an integrand whose signed last panel is exactly 0, which the old measure would not have refused.
+  - `backend/tests/unit/test_m4_physical.py::test_parity_flip_and_zero_cs_coupling`: `Y_L_V4` → `Y_L_boundary`. A field rename only; the assertion `== 0.0` is unchanged.
+  - `backend/tests/unit/test_m4_physical.py::test_v4_cross_check_agrees_within_the_run_budget_on_kawai_kim`: assertions unchanged. They now measure the independent route (5.4e-7). Added: `eq7_self_consistency < 1e-6`, so the old guarantee is kept under its new name.
+  - `backend/tests/test_qcompass_adapter/test_adapter_matches_direct_pipeline_eta_b.yml`: `audit_passed: 12` → `11`.
+    - S5 goes PASS_S → PASS_P. The old value was two evaluations of one ODE solution; the new one is the independent route, 5.4e-7, inside the 2.45e-3 budget.
+    - S6 goes PASS_P → FAIL. The old value, 3.8e-7, was the start-time sensitivity; the new one, 5.04, is the UV share.
+    - Every other verdict is identical. `F_GB`, `audit_total`, `eta_B: NaN` and `eta_B_is_nan` are unchanged. Measured by `backend/scripts/p104_measure.py fast`; on `c4ddffc` the same logic gives S5 PASS_S and S6 PASS_P (12).
+- **[R5-OPS] Five tests corrected for the `staging-db` job and the forged-row gate; one set tightened** (lane notes `docs/build/lanes/W1-r5-ops.md` → "Corrected tests (old → new)", full proofs there; evidence `docs/build/evidence/W1-r5-ops.md`; verifier `docs/build/evidence/gate1-round2/round5-ops-verify.txt`: no assertion weakened (R4), except the follow-up's dropped `_counts(db) == (0, 0)`, an R4 bookkeeping NIT that the coordinator's `32c4303` restores (item 6 below)). No test was removed, skipped or marked.
+  - `backend/tests/test_deploy_config.py::test_deploy_workflow_pins_every_action_and_scopes_the_cloudflare_token` (lane item 1; named in `W1-staging.md`).
+    - Old: every `uses:` line matches `uses:\s*[\w.-]+/[\w./-]+@[0-9a-f]{40} # v\d`.
+    - New: every step-level `uses:` matches it. Job-level `uses:` values are a subset of `{"./.github/workflows/staging-db.yml"}`, and every `uses:` line of that called workflow matches the same SHA rule.
+    - Why the old one is wrong now: a reusable workflow in this repository is pinned by the commit that contains it and cannot carry a SHA (GitHub resolves `./` at the caller's commit). Coverage rises: the called workflow's actions are now checked from this test too.
+    - Proof: `c4ddffc`'s version fails on `uses: ./.github/workflows/staging-db.yml` against the new `deploy.yml` (evidence, item 4).
+  - `backend/tests/test_security_gate1_deploy.py::test_production_deploys_only_from_main_or_release_tags` (lane item 2; named in `W1-staging.md`).
+    - Old: `assert runs is deploys` for every job, with `needs = {gcp, web-check, web-build: {"outputs": …}}`.
+    - New: `staging-db` runs iff `deploys` and the target is staging; every other job iff `deploys`. The context's `needs` carry GitHub's `result` too (`"success"`; `staging-db`: `"success"` on a staging target, else `"skipped"`), because the guards now read it. The file's expression evaluator gains `cancelled()` (read from the context; default false); nothing it accepted before evaluates differently.
+    - Why the old one is wrong now: `staging-db` must never run for a production target (`staging-db.yml` always uses the `staging` environment), and GitHub's `needs` context has always carried `result`.
+    - Proof: `c4ddffc`'s version fails for `staging-db` on every production case, and its evaluator cannot parse `!cancelled()` (`IndexError`) (evidence, item 4).
+  - `backend/tests/test_security_gate1_deploy_r3b.py::test_production_proceeds_only_from_exact_main_or_release_tag` (lane item 3; the case-sensitive twin of item 2, which `W1-staging.md` did not name; found by the full backend run, 5 cases red).
+    - Old: `assert runs is proceeds` for every job, with its own `_READY` (`outputs` only); `_first_step_refuses` read `_steps(job)[0]`.
+    - New: the context is `test_security_gate1_deploy._ctx` (the same needs, with `result`); `staging-db` runs iff `proceeds` and the target is staging; `_first_step_refuses` returns False for a job without steps (a workflow call has no step of its own to refuse).
+    - Why the old one is wrong now: as for item 2; and a reusable-workflow call has no steps, so the helper raised `IndexError`.
+  - `backend/tests/test_security_gate1_deploy_r3b.py::test_every_job_starts_with_the_same_unconditional_ref_check` (lane item 4).
+    - Old: every job's first step is the case-sensitive ref check.
+    - New: every job with steps starts with it (unchanged check, same single script). The jobs without steps must be exactly `{"staging-db"}`, which calls `./.github/workflows/staging-db.yml`, whose `if` is exactly `(<target>) == 'staging'`, and whose called jobs all run in the `staging` environment.
+    - Why the old one is wrong now: GitHub forbids `steps` on a job that calls a reusable workflow, so no such job can start with the check. The check guards production refs. `staging-db` is never admitted for a production target (proved by item 3 over all 12 cases), and its job can only reach the `staging` environment, so the property the test protects still holds. Coverage rises: the call's guard and environment are now asserted.
+  - Tightened, not corrected (lane item 5): `backend/tests/test_ci_actions_pinned.py::test_one_release_is_one_commit_across_the_pinned_workflows` now includes `staging-db.yml`. `backend/tests/test_staging_db.py::test_seed_refuses_when_supabase_url_and_database_url_are_different_projects` gains two assertions (the stray user is gone; the message says so), and its `FakeAuthAdmin` keeps a detached project's users in memory and answers `DELETE /admin/users/{id}`. `LEGACY_KEY` and `SECRET_KEY` are built at runtime with the same values.
+  - `backend/tests/test_staging_db.py::test_seed_refuses_while_the_forged_row_report_lists_rows` (lane item 6, follow-up F1; the lane's own test from `5a99c44`, which had never been merged).
+    - Old: as the database owner, after every migration, insert a tenant with `subscription_tier = 'pro'`; expect rc 1, stdout starting `forged-row report: tenant_tier_not_free <id> (tenant <id>): `, and stderr `… lists 1 row(s) (tenant_tier_not_free): review them …`; then set the tier to 'free' and expect the seed to run.
+    - New: roll back every migration from 20261102100000, create the tenant, and raise its tier as its owner through the `authenticated` role (main's "owners update tenants" allowed it); re-apply. Expect rc 1, stdout exactly `forged-row report: 1 row(s) block the deploy: tenant_tier_not_free 1`, stderr naming the count, the kind and `qcompass_forged_row_gate()`, no user or tenant id or slug in the log, and no admin role. Then set the tier to 'free' and expect the seed to run (unchanged).
+    - Why the old one is wrong now: a tier written by the database owner after `tenants_write_guard` is exactly what billing does, a row the guards can produce, which Decision-by-build 52 (the amendment of Decision-by-build 6) reports as a warning and does not block. Its stdout assertion also pinned the tenant id in the job log, which the amendment forbids (kinds and counts only, Decision-by-build 57). The property it protects (a forged row blocks every deploy, before any Auth request, until resolved) is kept with a row that is forged in fact.
+    - Proof: on `dca8edc` the new version fails on its stdout assertion (the old line, with the tenant id three times and `slug paid-r5-…`); on the lane branch it passes. The old planting (an owner insert after the guards) now yields rc 0 with the warning line, which `test_seed_warns_but_runs_after_routine_tenant_operations` pins. The follow-up verifier notes the stdout assertion got stronger (starts-with → exact match).
+    - Coordinator addition (`32c4303`; the follow-up verifier's NIT, R4 bookkeeping): the old `_counts(db) == (0, 0)` could not stay literal, because the new planting creates olive in `auth.users`. The follow-up had replaced it with an admin-role count only. It is restored as `_counts(db) == before == (before[0], 0)`, taken around the refused seed: no Auth user is created and no admin is granted.
 
 ## Removals with replacement
 

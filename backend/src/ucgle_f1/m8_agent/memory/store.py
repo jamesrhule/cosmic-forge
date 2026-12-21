@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import secrets
 import threading
 from dataclasses import dataclass
@@ -43,6 +44,25 @@ _REDACTED = "[redacted]"
 # 'token' and '*_token', so RunConfig's agent.approvalTokenId was logged).
 _SECRET_KEY_PARTS = ("token", "secret", "password", "apikey")
 
+# Token-shaped text inside any string value (round 5, DB3 verifier): a
+# secret under a harmless key, in an error message or in the unparsed
+# argument text of a model's tool call. The API's own bearer secrets
+# (approval tokens appr_..., API tokens qcompass-tok_..., memory/store.py and
+# auth.py), JWTs, Supabase secret keys and provider keys (sk-...).
+_TOKEN_SHAPED = re.compile(
+    r"(?<![A-Za-z0-9])(?:"
+    r"appr_[A-Za-z0-9_-]+"
+    r"|qcompass-tok_[A-Za-z0-9_-]+"
+    r"|eyJ[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]*"
+    r"|sb_secret_[A-Za-z0-9_-]+"
+    r"|sk-[A-Za-z0-9_-]{16,}"
+    r")"
+)
+# A provider that cannot parse a tool call's arguments passes the text on as
+# {"_raw": "<text>"} (models/openai.py, local_*.py); secrets in it have no
+# key to be found by, so the whole text is redacted.
+_UNPARSED_ARGUMENTS_KEY = "_raw"
+
 
 def redact_secrets(value: Any) -> Any:
     """Copy of ``value`` with the value of every secret-named key replaced.
@@ -50,18 +70,39 @@ def redact_secrets(value: Any) -> Any:
     Tool-call logs (``agent_tool_calls``) are readable by every member of the
     tenant, viewers included; a token id is a bearer secret (round 2, c4).
     Keys are matched case-insensitively at any depth (``_SECRET_KEY_PARTS``).
+    In every other string, token-shaped text is replaced (``_TOKEN_SHAPED``,
+    round 5), and an unparsed-arguments ``_raw`` value is replaced whole.
+    String keys get the same token-shaped replacement (a token used as a key);
+    two keys that become equal stay apart (``[redacted]#2``), so no value is lost.
     """
     if isinstance(value, dict):
-        return {k: _REDACTED if _is_secret_key(k) and v is not None else redact_secrets(v)
-                for k, v in value.items()}
+        out: dict[Any, Any] = {}
+        for k, v in value.items():
+            key = _redact_key(k, out)
+            out[key] = _REDACTED if _is_secret_key(k) and v is not None else redact_secrets(v)
+        return out
     if isinstance(value, (list, tuple)):
         return [redact_secrets(v) for v in value]
+    if isinstance(value, str):
+        return _TOKEN_SHAPED.sub(_REDACTED, value)
     return value
+
+
+def _redact_key(key: Any, taken: dict[Any, Any]) -> Any:
+    if not isinstance(key, str):
+        return key
+    redacted = _TOKEN_SHAPED.sub(_REDACTED, key)
+    candidate, n = redacted, 2
+    while candidate in taken:
+        candidate, n = f"{redacted}#{n}", n + 1
+    return candidate
 
 
 def _is_secret_key(key: Any) -> bool:
     if not isinstance(key, str):
         return False
+    if key == _UNPARSED_ARGUMENTS_KEY:
+        return True
     folded = key.lower().replace("_", "").replace("-", "").replace(".", "")
     return any(part in folded for part in _SECRET_KEY_PARTS)
 

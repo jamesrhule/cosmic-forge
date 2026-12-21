@@ -67,8 +67,9 @@ def _build_jobs(wf: dict[str, Any]) -> list[str]:
 # ── A small evaluator for GitHub Actions expressions ────────────────────────
 # Enough of https://docs.github.com/actions/learn-github-actions/expressions
 # for the deploy guards: literals, property paths, ( ), !, ==, !=, &&, ||
-# (which return operands, as in GitHub) and startsWith. String comparison
-# ignores case, as GitHub's does.
+# (which return operands, as in GitHub), startsWith, and the status function
+# cancelled() (true when the context says the run was cancelled). String
+# comparison ignores case, as GitHub's does.
 
 _TOKEN = re.compile(
     r"\s*(?:(?P<str>'(?:[^']|'')*')|(?P<op>==|!=|&&|\|\||[()!,])|(?P<num>\d+(?:\.\d+)?)"
@@ -180,6 +181,9 @@ class _Eval:
             return {"true": True, "false": False, "null": None}[text]
         if self.peek() == "(":
             self.take("(")
+            if text == "cancelled":
+                self.take(")")
+                return bool(self.ctx.get("cancelled", False))
             args = [self.or_()]
             while self.peek() == ",":
                 self.take()
@@ -204,6 +208,9 @@ def test_expression_evaluator_follows_github_semantics() -> None:
     assert _evaluate(tag_env, ctx) == "production"
     assert _evaluate("'Production' == 'production'", ctx) is True
     assert _evaluate("!(1 == 1) || ''", ctx) == ""
+    assert _evaluate("!cancelled()", ctx) is True
+    assert _evaluate("!cancelled()", {**ctx, "cancelled": True}) is False
+    assert _evaluate("needs.staging-db.result", {"needs": {"staging-db": {"result": "x"}}}) == "x"
 
 
 # ── SEC-M2 residual ─────────────────────────────────────────────────────────
@@ -438,9 +445,24 @@ def test_no_secret_in_workflow_or_job_env() -> None:
 # ── Production only from main or a release tag ─────────────────────────────
 
 _READY = {
-    name: {"outputs": {"ready": "true", "api_url": "https://api.example.test", "artifact_id": "1"}}
+    name: {
+        "result": "success",
+        "outputs": {"ready": "true", "api_url": "https://api.example.test", "artifact_id": "1"},
+    }
     for name in ("gcp", "web-check", "web-build")
 }
+_TARGET = "inputs.environment || (startsWith(github.ref, 'refs/tags/') && 'production') || 'staging'"
+
+
+def _ctx(event: str, environment: str | None, ref: str) -> dict[str, Any]:
+    ctx: dict[str, Any] = {
+        "inputs": {} if environment is None else {"environment": environment},
+        "github": {"ref": ref, "event_name": event},
+    }
+    staging = str(_evaluate(_TARGET, ctx)).casefold() == "staging"
+    # staging-db runs (and here succeeds) only for a staging target.
+    ctx["needs"] = {**_READY, "staging-db": {"result": "success" if staging else "skipped"}}
+    return ctx
 
 
 @pytest.mark.parametrize(
@@ -461,11 +483,59 @@ _READY = {
 def test_production_deploys_only_from_main_or_release_tags(
     event: str, environment: str | None, ref: str, deploys: bool
 ) -> None:
-    ctx = {
-        "inputs": {} if environment is None else {"environment": environment},
-        "github": {"ref": ref, "event_name": event},
-        "needs": _READY,
-    }
+    ctx = _ctx(event, environment, ref)
+    staging = str(_evaluate(_TARGET, ctx)).casefold() == "staging"
     for name, job in _wf()["jobs"].items():
         runs = _truthy(_evaluate(str(job.get("if", "true")), ctx))
-        assert runs is deploys, f"{name}: {event} {environment or '(default)'} on {ref}"
+        # The staging database job runs iff the target is staging (Decision 20).
+        expected = deploys and staging if name == "staging-db" else deploys
+        assert runs is expected, f"{name}: {event} {environment or '(default)'} on {ref}"
+
+
+# ── Round 5: the staging database job (Decision 20, lane R5-OPS) ───────────
+
+
+def test_staging_db_job_calls_the_staging_workflow_with_three_named_secrets() -> None:
+    job = _wf()["jobs"]["staging-db"]
+    assert job["uses"] == "./.github/workflows/staging-db.yml"
+    assert job["permissions"] == {"contents": "read"}
+    # A calling job can't name an environment; the called job is in `staging`.
+    assert "environment" not in job and "steps" not in job and "env" not in job
+    assert job["secrets"] == {
+        name: f"${{{{ secrets.{name} }}}}"
+        for name in ("DATABASE_URL", "SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY")
+    }, "the three secrets, each by its own name, never `inherit`"
+    called = yaml.safe_load((REPO / ".github" / "workflows" / "staging-db.yml").read_text())
+    for called_job in called["jobs"].values():
+        assert called_job["environment"] == "staging"
+
+
+@pytest.mark.parametrize("result", ["failure", "cancelled"])
+def test_nothing_deploys_after_a_failed_staging_database(result: str) -> None:
+    ctx = _ctx("push", None, "refs/heads/main")
+    ctx["needs"]["staging-db"] = {"result": result}
+    jobs = _wf()["jobs"]
+    assert not _truthy(_evaluate(jobs["gcp"]["if"], ctx))
+    # GitHub then reports gcp as skipped: the web build and deploy stay off.
+    ctx["needs"]["gcp"] = {"result": "skipped", "outputs": {}}
+    assert not _truthy(_evaluate(jobs["web-build"]["if"], ctx))
+    ctx["needs"]["web-build"] = {"result": "skipped", "outputs": {}}
+    assert not _truthy(_evaluate(jobs["web"]["if"], ctx))
+
+
+def test_production_deploys_although_staging_db_is_skipped() -> None:
+    """GitHub skips dependents of a skipped job unless their `if` has a status function."""
+    ctx = _ctx("push", None, "refs/tags/qcompass-v1.2.3")
+    assert ctx["needs"]["staging-db"] == {"result": "skipped"}
+    jobs = _wf()["jobs"]
+    for name in ("gcp", "web-build", "web"):
+        assert "!cancelled()" in jobs[name]["if"], f"{name}: no status function"
+        assert _truthy(_evaluate(jobs[name]["if"], ctx)), name
+    assert not _truthy(_evaluate(jobs["staging-db"]["if"], ctx))
+
+
+def test_a_cancelled_run_deploys_nothing_further() -> None:
+    ctx = {**_ctx("push", None, "refs/heads/main"), "cancelled": True}
+    jobs = _wf()["jobs"]
+    for name in ("gcp", "web-build", "web"):
+        assert not _truthy(_evaluate(jobs[name]["if"], ctx)), name

@@ -34,6 +34,7 @@ from ...domain import (
     potential_forms_text,
 )
 from ...m2_scalar.check import CompileCapacityError, check_potential
+from ..api_errors import validation_problems
 from ..memory import get_store
 from ..runs import get_registry
 
@@ -283,7 +284,12 @@ def _scan_cells(spec: ScanSpec, *, tenant: str | None = None) -> list[tuple[dict
             for axis, value in zip(spec.axes, combo):
                 _set_path(cfg_dict, axis.path, float(value))
             cfg = RunConfig.model_validate(cfg_dict)
-        except (KeyError, TypeError, ValidationError) as exc:
+        except ValidationError as exc:
+            # Never str(exc): it repeats the cell's config, agent.approvalTokenId
+            # included, and the message reaches agent_tool_calls (round 5).
+            problems = validation_problems(exc)
+            raise ServiceError("INVALID_INPUT", f"scan cell {coords}: {problems}") from exc
+        except (KeyError, TypeError) as exc:
             raise ServiceError("INVALID_INPUT", f"scan cell {coords}: {exc}") from exc
         key = cfg.model_dump_json(exclude={"agent"})
         if key not in checked:  # one check per distinct config, one compile per potential

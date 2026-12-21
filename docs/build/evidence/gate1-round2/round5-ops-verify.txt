@@ -1,0 +1,424 @@
+[
+ {
+  "lane": "R5-OPS",
+  "round": "fix",
+  "fix": {
+   "headSha": "dca8edc3590debc27a8ff7e59dfa41589a68184b",
+   "branch": "build/w1-r5ops",
+   "status": "DONE",
+   "items": [
+    {
+     "id": "1-STAGING-MEDIUM-libpq-masking",
+     "status": "fixed",
+     "fix": "backend/src/ucgle_f1/db/staging.py: DATABASE_URL is read by libpq (psycopg.conninfo.conninfo_to_dict) and by an RFC 3986 URI parser; it is used only when both agree on user/password/host/port/dbname, its only '@' ends the userinfo and its port is numeric, else exit 1 with a fixed message before any connection (the verifier's Pa@Tail9 URL is refused). libpq's password reading is masked too. Every failure message goes through staging.redact(): each secret value and every 4+ char piece of one (passwords as each parser reads them, written/decoded, the service-role key, the whole DATABASE_URL raw/libpq/decoded, SUPABASE_URL) becomes ***; any exception is one redacted line, exit 1, never a traceback. Seed's own SeedError text is redacted with the passwords and key (Decision-by-build proposed 2; error_code filtered to a token, user ids UUID-validated).",
+     "tests": "backend/tests/test_staging_db.py: test_libpq_reading_of_an_unencoded_at_is_masked_and_refused, test_tricky_database_urls_are_refused_without_a_fragment (8 URLs x migrate/seed x Actions on/off), test_unambiguous_database_urls_are_used (6), test_redact_removes_every_secret_and_every_piece_of_one",
+     "failsBeforeForBugReason": "yes"
+    },
+    {
+     "id": "2-STAGING-MEDIUM-failure-path-leak-tests",
+     "status": "fixed",
+     "fix": "Failure-path tests with secrets built at runtime: forced psycopg.Error (OperationalError, InsufficientPrivilege), generic RuntimeError/OSError/KeyError in run_migrate; httpx.ConnectError, psycopg error, generic RuntimeError and a real unreachable server in run_seed; real libpq error for migrate; each asserts rc 1, one line, and that neither DATABASE_URL, its password (raw/encoded) nor SUPABASE_SERVICE_ROLE_KEY nor any 4-char piece appears in stdout/stderr (add-mask lines excluded under Actions).",
+     "tests": "test_staging_db.py: test_migrate_failure_prints_no_secret (10), test_migrate_against_an_unreachable_server_prints_no_secret, test_seed_failure_prints_no_secret (8), test_seed_error_text_from_supabase_is_not_echoed; all 20 fail on c4ddffc (URL/password printed, tracebacks, echoed key)",
+     "failsBeforeForBugReason": "yes"
+    },
+    {
+     "id": "3-STAGING-LOWs",
+     "status": "fixed",
+     "fix": "seed_admin.https_base validates port, credentials, fragment, spaces, non-ASCII (fixed SeedError); valid_key refuses non-printable/space keys; httpx.InvalidURL anywhere is a fixed refusal; all exit 1 before any request. Different-projects: project refs compared before any request (<ref>.supabase.co vs pooler user <role>.<ref> or db.<ref>.supabase.co), database checked (answers, migrated) before Auth, and a user the run created is deleted again (DELETE /auth/v1/admin/users/{id}) when the FK still shows another project. W1-staging.md 'reviewed commit' claim corrected; STAGING evidence failure modes corrected; BLOCKED-ON-JAMES:staging-environment-protection recorded in docs/build/lanes/W1-r5-ops.md, deploy.yml header and docs/qcompass/deployment.md.",
+     "tests": "test_staging_db.py: test_malformed_supabase_url_is_refused_before_any_request (6), test_key_that_is_no_header_value_is_refused_before_any_request (3), test_invalid_url_from_httpx_is_a_clean_refusal, test_different_project_refs_are_refused_before_any_request (2), test_project_refs_are_read_from_supabase_urls_only, test_seed_deletes_its_stray_user_when_the_role_insert_shows_another_project, test_seed_names_the_stray_user_when_it_cannot_delete_it, test_seed_never_deletes_a_user_it_did_not_create, test_seed_checks_the_database_before_any_auth_request; existing detached test tightened",
+     "failsBeforeForBugReason": "yes"
+    },
+    {
+     "id": "4-deploy-staging-db-job",
+     "status": "fixed",
+     "fix": "deploy.yml: job staging-db (uses ./.github/workflows/staging-db.yml, if target == staging, permissions contents:read, no environment, secrets DATABASE_URL/SUPABASE_URL/SUPABASE_SERVICE_ROLE_KEY passed by name, never inherit; the called workflow gives each to its one step). gcp needs it; gcp, web-build and web check !cancelled() and their needs' results explicitly so production (staging-db skipped) still deploys and a failed migration deploys nothing. Corrected tests (old -> new in lane notes): the two named (pin test accepts exactly the local staging-db.yml as job-level uses and SHA-checks its actions; branch-guard test expects staging-db iff staging) plus their r3b twins found by the full run (test_security_gate1_deploy_r3b.py: production_proceeds..., every_job_starts_with_the_same_unconditional_ref_check). Evaluator gains cancelled(). SHA pins, no job-level env secrets, wrangler allowlist and branch guard tests all green.",
+     "tests": "test_security_gate1_deploy.py: test_staging_db_job_calls_the_staging_workflow_with_three_named_secrets, test_nothing_deploys_after_a_failed_staging_database[failure,cancelled], test_production_deploys_although_staging_db_is_skipped, test_a_cancelled_run_deploys_nothing_further; test_ci_actions_pinned one-release-one-commit tightened with staging-db.yml; deploy test files 105 passed",
+     "failsBeforeForBugReason": "n/a"
+    },
+    {
+     "id": "5-runtime-fake-jwt",
+     "status": "fixed",
+     "fix": "LEGACY_KEY built at runtime from base64url({\"alg\":\"HS256\"}).base64url({\"role\":\"service_role\"}).TEST-ONLY-signature (same string; old commit stays in .gitleaksignore); SECRET_KEY and all new fake secrets joined at runtime; no new literal; gitleaks over c4ddffc..HEAD clean.",
+     "tests": "existing test_seed_sends_a_legacy_jwt_key_as_bearer_too passes with the runtime key",
+     "failsBeforeForBugReason": "n/a"
+    },
+    {
+     "id": "6-W0-FIX3-headers-404-and-runtime-mode",
+     "status": "fixed",
+     "fix": "src/start.ts + src/lib/csp.ts: h3 merges event headers into 2xx only, so the middleware also sets the headers on the response itself (withSecurityHeaders; copy when immutable) and answers a thrown error with a plain 500 carrying them; 404/307/503/500 and error pages now carry CSP/XFO/HSTS/nosniff, 404 page nonce matches. Production/dev choice now productionHeaders(process.env.TSS_DEV_SERVER) (true only for vite dev), NODE_ENV no longer read: a NODE_ENV=development build was frameable on c4ddffc (verified on workerd), now gets production headers and renders without CSP errors in Chromium (plain build:dev already got production headers). Residual: Start's own 400 for malformed percent-encoding (before any app code, no body).",
+     "tests": "src/lib/csp.test.ts (withSecurityHeaders x3, productionHeaders + start.ts wiring); scripts/ssr_smoke.sh header checks on /, a 404 probe, /admin/verdict, disabled domain, 307 (fails on c4ddffc build, passes now, both CI builds)",
+     "failsBeforeForBugReason": "yes"
+    },
+    {
+     "id": "7a-DB3-api-origin-backfill",
+     "status": "fixed",
+     "fix": "New migration 20261130100000 (+down): a run stays origin 'api' only with a job_events row of its tenant (written by JobQueue.enqueue_run with the run and job; never client-insertable). Other 'api' runs go back to 'client', are listed by qcompass_forged_row_report (client_run_without_author) and recorded in public._qcompass_origin_reset_20261130100000 (RLS, no client grant); down marks them 'api' again. Decision 20 recorded: on the new empty qcompass-staging nothing is reset. Genuine API runs survive rollback/re-apply (existing reversibility test green).",
+     "tests": "backend/tests/test_security_gate1_round5_ops.py: test_r5_a_planted_run_with_a_client_job_is_never_an_api_run, test_r5_origin_fix_down_restores_20261102120000s_outcome",
+     "failsBeforeForBugReason": "yes"
+    },
+    {
+     "id": "7b-DB3-secrets-in-string-values",
+     "status": "fixed",
+     "fix": "memory/store.redact_secrets replaces token-shaped text (appr_, qcompass-tok_, JWT, sb_secret_, sk-) in every string and the providers' {\"_raw\": ...} value whole; ValidationError in a chat tool call is logged as INVALID_INPUT with api_errors.validation_problems (no input_value); invalid_input and simulator scan-cell messages use the same helper.",
+     "tests": "test_security_gate1_round5_ops.py: test_r5_redact_secrets_covers_token_shaped_text_and_unparsed_arguments, test_r5_tool_call_log_keeps_no_secret_from_errors_or_unparsed_arguments (real /v1/chat, live token, read as viewer), test_r5_validation_problems_never_repeat_the_input",
+     "failsBeforeForBugReason": "yes"
+    },
+    {
+     "id": "7c-DB3-dev-guard-order",
+     "status": "fixed",
+     "fix": "New migration 20261130101000 (+down): second trigger on the six agent tables bound to the same qcompass_agent_memory_dev_guard() (dependency blocks rolling back 20261102120200 alone) plus a corrective update moving agent rows off a user-owned 'dev' when re-applied last.",
+     "tests": "test_r5_the_dev_guard_cannot_be_rolled_back_alone, test_r5_rolling_back_the_guard_with_20261031200400_leaves_no_row_in_a_user_owned_dev, test_r5_dev_guard_order_migration_is_reversible",
+     "failsBeforeForBugReason": "yes"
+    },
+    {
+     "id": "7d-DB3-JWKS-408-429",
+     "status": "fixed",
+     "fix": "supabase_auth._keys_gone: only 401/403/404 drop the cached key set; 408, 429, other 4xx and 5xx keep stale-if-error.",
+     "tests": "test_supabase_auth_jwks.py: test_r5_a_transient_4xx_keeps_stale_if_error[408,429], test_r5_a_transient_4xx_on_a_forced_refetch_keeps_the_fresh_set[408,429]",
+     "failsBeforeForBugReason": "yes"
+    },
+    {
+     "id": "7e-DB3-PlanRef-path-comment",
+     "status": "fixed",
+     "fix": "domain.py PlanRef.path comment: agent-sandbox/{tenant id}/{conversationId}/plans/{planId}.json relative to the artifacts root.",
+     "tests": "comment only",
+     "failsBeforeForBugReason": "n/a"
+    },
+    {
+     "id": "D6-forged-row-report-gate",
+     "status": "fixed",
+     "fix": "LEDGER Decision-by-build 6's failing-deploy step (tied to the staging-db integration): seed-admin refuses before any Auth request while qcompass_forged_row_report() lists rows, printing each row; staging-db then fails and deploy.yml deploys nothing.",
+     "tests": "test_staging_db.py::test_seed_refuses_while_the_forged_row_report_lists_rows",
+     "failsBeforeForBugReason": "n/a"
+    }
+   ],
+   "r19": "Cosmology pages not visibly changed. Item 6 changes the server bundle, so /, /visualizer and /visualizer/kawai-kim-natural were rendered with e2e/cosmology-byte-identity.spec.ts (sandbox Chromium, PW_CHROMIUM_PATH=/opt/pw-browsers/chromium, --update-snapshots none, output outside the repo) against c4ddffc's and this branch's default production builds on wrangler dev: actual PNGs byte-identical (sha256 8fcb46605202ad5a…, 5a5f8000df12f548…, 2f3c3daa23b69237…). Both differ equally from the CI baselines (known sandbox-revision difference). scripts/check_r19.sh: 9 PNGs match R19.sha256; e2e/__screenshots__/** and R19.sha256 untouched.",
+   "suites": [
+    {
+     "check": "backend fast (pytest -m 'not slow', local Postgres 16)",
+     "result": "1171 passed, 3 deselected, 1 xfailed (pre-existing V2 xfail); first run found 6 r3b deploy-test cases, corrected and rerun green"
+    },
+    {
+     "check": "backend slow (pytest -m slow)",
+     "result": "3 passed"
+    },
+    {
+     "check": "packages (pytest packages --import-mode=importlib)",
+     "result": "404 passed, 7 skipped"
+    },
+    {
+     "check": "bun run lint",
+     "result": "0 errors (15 pre-existing warnings)"
+    },
+    {
+     "check": "bunx prettier --check .",
+     "result": "clean (deployment.md code-span fix in 7e22d5e)"
+    },
+    {
+     "check": "bunx tsc --noEmit",
+     "result": "clean"
+    },
+    {
+     "check": "bun run test (vitest)",
+     "result": "34 files, 310 tests passed"
+    },
+    {
+     "check": "bun run build",
+     "result": "built (default and all-domains)"
+    },
+    {
+     "check": "scripts/ssr_smoke.sh as CI (default; all-domains build + all-domains arg; ports 8796/8797)",
+     "result": "both rc 0, every route 200, security headers present on /, 404 probe, /admin/verdict, disabled domain, 307"
+    },
+    {
+     "check": "Playwright chromium (bunx playwright test --project chromium --update-snapshots none)",
+     "result": "58 passed, 4 failed: 3 cosmology-byte-identity screenshots (sandbox Chromium difference, identical before/after) + visualizer-domain 'cosmology keeps its existing visualizer view', a pre-existing flake (fails 2/5 on c4ddffc's build, 0/5 on this branch rerun alone)"
+    },
+    {
+     "check": "scripts/check_r19.sh",
+     "result": "9 PNGs match R19.sha256"
+    },
+    {
+     "check": "scripts/gen_sdk_types.sh --check",
+     "result": "SDK types match the API's OpenAPI document"
+    },
+    {
+     "check": "uv lock --check",
+     "result": "current (423 packages)"
+    },
+    {
+     "check": "gitleaks git . --log-opts=c4ddffc..HEAD --redact --no-banner --exit-code 1",
+     "result": "no leaks; full-history local scan shows only the pre-existing shallow-clone boundary artifact e6afe48 (test_report.py:12, ignored as 8ef2449 with full history), present at c4ddffc too"
+    }
+   ],
+   "blockedOnJames": [
+    "BLOCKED-ON-JAMES:staging-environment-protection — Settings → Environments → staging → Deployment branches and tags: Selected branches, main (until then any branch can run its own code with the staging DATABASE_URL and service-role key; trade-off: the before-merge dispatch route stops working)",
+    "Unchanged from Decision 20: staging environment values DATABASE_URL, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, SUPABASE_PUBLISHABLE_KEY and variables VITE_SUPABASE_URL, VITE_SUPABASE_PUBLISHABLE_KEY, VITE_SUPABASE_PROJECT_ID"
+   ],
+   "remaining": "Lane notes docs/build/lanes/W1-r5-ops.md (14 Decision-by-build proposals, 4 corrected tests old→new, BLOCKED item) and evidence docs/build/evidence/W1-r5-ops.md are pushed. Open residuals: (1) Start's own 400 Bad Request for a malformed percent-encoded path has no security headers (answered before any app code, no body; needs a custom server entry, P3-07/W4); (2) static assets go through Cloudflare's asset layer with only wrangler's Cache-Control headers (no HTML in public/); (3) if an operator deletes job_events rows, re-applying 20261130100000 would reset genuine API runs (reported; the down restores them); (4) STAGING verifier items outside this lane: an existing unconfirmed admin user is granted unchanged, and the 'cannot assume service_role' branch is untested; (5) ssr_smoke.sh leaves wrangler running locally (kills npx only; pre-existing); (6) the visualizer-domain 'cosmology keeps its existing visualizer view' e2e is flaky on base and branch; (7) the coordinator still has to number the Decision-by-build proposals and merge; a0049f2 alone fails prettier (fixed at 7e22d5e)."
+  },
+  "verify": {
+   "lane": "R5-OPS",
+   "items": [
+    {
+     "id": "1-STAGING-MEDIUM-libpq-masking",
+     "verdict": "closed",
+     "evidence": "I read staging.py at dca8edc. DATABASE_URL is parsed by both libpq (conninfo_to_dict) and the RFC 3986 view. Exactly one '@' may end the userinfo, the port must be numeric, any mismatch gets a fixed refusal before connecting, and every _failed message goes through redact(), which uses the whole URL (raw, libpq form, decoded), each password form, the key and SUPABASE_URL. Fuzz test: 40,000 random passwords mixing reserved characters (@ / ? # & % : ; = [ ] space quote backslash tab), sometimes partially percent-encoded, across 9 templates (pooler URI, URI with query, postgres://, +psycopg, IPv6, password in the query, key=value plain and quoted). 16,672 URLs were accepted. For none of them did libpq's host/port/user/dbname, or a redacted libpq-style error built from those fields, contain a 4-character piece of the intended password. Real libpq failures under GITHUB_ACTIONS=true (encoded '@', quoted key=value password, sslmode=bogus, host and password set in the query) printed only redacted single lines. ?port=<secret> is refused. The verifier's Pa@Tail9 URL is refused with a fixed message, and both 'Pa' and 'Pa@Tail9' are masked. Mutations on a scratch copy: an unredacted _failed makes 19 tests fail, and dropping the ambiguity check makes 21 fail. All 235 targeted staging and deploy tests pass on head.",
+     "residual": "NIT: redaction removes every 4+ character piece of the whole URL, so diagnostics get blurry ('***ion to server at \"***\", port 1 failed: C***ion refused', where 'conn' comes from connect_timeout). Fragments shorter than 4 characters of an odd key=value password can still print. Neither is a realistic leak."
+    },
+    {
+     "id": "2-STAGING-MEDIUM-failure-path-leak-tests",
+     "verdict": "closed",
+     "evidence": "I copied head's test_staging_db.py into a scratch worktree of c4ddffc and ran it against base code. 15 of the 20 new failure-path tests fail there because a secret is printed or a traceback escapes: the URL and password printed whole ('postgresql://postgres.ref:LeakProbe-p4ss%21w0rd%2Fx@...'), RuntimeError/OSError/KeyError tracebacks, and the key echoed from the Supabase error body ('HTTP 500 bad key sb_secret_LeakProbe_...'). All 20 pass on head. Mutation checks on head (unredacted _failed) are caught by the suite, which closes the verifier's mutation scenario.",
+     "residual": "The claim that all 20 fail on c4ddffc because a secret leaks is overstated for 5 of them. (1) test_migrate_against_an_unreachable_server_prints_no_secret fails on base only because the non-secret host piece '127.' appears; base printed no secret in that case. (2) test_seed_failure_prints_no_secret[auth-transport-*] fails on base with AttributeError, because monkeypatch.setattr targets check_database/check_forged_rows, which do not exist there. (3) [unreachable-*] fails with 'unexpected request GET /auth/v1/admin/users', which reflects the new DB-before-Auth order, not a leak. The coverage on head is real; only the before-failure attribution is imprecise."
+    },
+    {
+     "id": "3-STAGING-LOWs",
+     "verdict": "closed",
+     "evidence": "https_base refuses ':54x3', ':99999', ':+443', credentials, '/#x', spaces, non-ASCII and '\\\\@evil.com'. valid_key refuses non-printable or space-containing keys. httpx.InvalidURL gets a fixed refusal. check_same_project compares <ref>.supabase.co with the pooler user postgres.<ref> or db.<ref>.supabase.co before any I/O. check_database and check_forged_rows run before Auth. A user created by this run is deleted with DELETE /admin/users/{id}, and a user that already existed is never deleted. All tests pass, and the lane's before-run shows the failures on base. W1-staging.md now corrects the 'reviewed commit' claim, W1-staging-db.md corrects the failure modes, and BLOCKED-ON-JAMES:staging-environment-protection is recorded in lane notes, the deploy.yml header and deployment.md.",
+     "residual": "NIT: https_base accepts a trailing empty '?' or '#' (requests go to https://<ref>.supabase.co/?/auth/v1/admin/users on the same host) and a backslash inside the host. Neither sends the key anywhere but the intended https host. Two STAGING verifier residuals stay open and are listed in the lane's Remaining: an existing unconfirmed user is granted unchanged, and the cannot-assume-service_role branch is untested."
+    },
+    {
+     "id": "4-deploy-staging-db-job",
+     "verdict": "closed",
+     "evidence": "In deploy.yml, staging-db has `uses ./.github/workflows/staging-db.yml`, if target == 'staging', `contents: read`, no environment/steps/env, and three secrets passed by name. gcp needs it with !cancelled() && result in {success, skipped}. web-build and web check !cancelled() plus explicit needs results; transitive skips are handled because web-build requires needs.gcp.result == 'success'. The only external caller, release-please.yml, calls deploy.yml with environment: production (secrets: inherit), so staging-db is skipped there. Permissions stay contents: read throughout the nesting. I reviewed the corrected tests: the pin test still SHA-checks every step-level uses and, newly, every uses line in staging-db.yml. The branch-guard twins require staging-db iff staging. The ref-check test exempts only staging-db, and in exchange asserts its exact `if` and that the called job runs in environment staging. No assertion was weakened (R4). 161 further targeted tests pass, including gate1, round2, round3b, release and verdict.",
+     "residual": "NIT: the pin-test exemption applies to any 'uses:' line not starting with '-' whose value is the staging-db path. A multi-line step `uses: ./.github/workflows/staging-db.yml` would also be exempt, though it could not run."
+    },
+    {
+     "id": "5-runtime-fake-jwt",
+     "verdict": "closed",
+     "evidence": "gitleaks git . --log-opts=c4ddffc..HEAD scanned 6 commits with no leaks. LEGACY_KEY is built at runtime from base64url({\"alg\":\"HS256\"}) and base64url({\"role\":\"service_role\"}), which equal the old literal's segments, plus the dummy signature. SECRET_KEY, LEAK_KEY, PASSWORD and the round5_ops appr_/qcompass-tok_/sb_secret_ fakes are all joined at runtime.",
+     "residual": "NIT: test_key_that_is_no_header_value parametrizes the literals 'sb_secret_café-key' and 'sb_secret_two words'. They are deliberately invalid and not token-shaped, and gitleaks passes, but strictly they are new sb_secret_-prefixed literals."
+    },
+    {
+     "id": "6-W0-FIX3-headers-404-and-runtime-mode",
+     "verdict": "closed",
+     "evidence": "I copied the lane's built dist (built after 818b5c1; no src changes since) and served it on wrangler dev. These responses all carry CSP frame-ancestors 'none', XFO DENY, HSTS and nosniff, with exactly one CSP line each: GET/HEAD/POST /nope 404, OPTIONS / 200, /visualizer/<x> 307, /pricing/ 307, /api/public/status 503, GET and POST /_serverFn/abc 500, /assets/missing.js 404, /fixtures/missing.json 404, /domains/nope/configurator 404, /auth/callback 307 and /robots.txt. On the 404 pages the header nonce matches all 22 nonce attributes. Thrown Responses (auth-middleware 401/503) are converted inside Start's executeMiddleware runNext (`err instanceof Response`), so they never reach the new catch, which only turns real errors into 500s. h3's mergeHeaders uses set, so the 2xx path does not duplicate headers. start-plugin-core vite/planning.js defines TSS_DEV_SERVER as 'true' only for command 'serve'. csp.test.ts pins the wiring.",
+     "residual": "Responses produced before any app code still carry no headers. The 400 for malformed percent-encoding is acknowledged. A 308 for double-slash paths (GET //evil.example/ -> 308, Location http://host/evil.example/, empty body) is not listed in the lane's residuals; it is harmless, being same-origin with no document. Static assets such as /favicon.ico come from the asset layer, which is acknowledged. I did not re-render the R19 pages; by inspection only headers change, with identical values on 2xx."
+    },
+    {
+     "id": "7a-DB3-api-origin-backfill",
+     "verdict": "partial",
+     "evidence": "The lane's tests pass on head and fail on base for the bug reason ('the planted run is an API run'; no down migration). The migration is new with a down, the bookkeeping table has RLS and no anon/authenticated grant, and genuine API runs keep 'api'. I refuted the claim that job_events rows are the API's own evidence with a probe on a scratch head worktree. Steps: roll back to before 20261102120000. Plant a 'completed' run, run_results {forged:true}, and a main-policy queued job (status queued, created_by the member, kind 'no.such.kind'), then delete the member. Apply up to 20261102120200; the backfill sets origin 'api'. Worker(JobQueue()).run_once() claims the job and _fail emits a 'log' job_events row; that write is checked only against the lease, and the run stays 'completed' because terminal runs never change. Then apply 20261130100000 and 20261130101000. Result: origin 'api', GET /api/qcompass/domains/chemistry/runs/qc_planted2 returns 200 {\"payload\":{\"forged\":true}}, and qcompass_forged_row_report lists nothing for it. Besides enqueue_run, job_events is also written by the worker's handlers (status running before any check), by reap_expired_jobs and by cancel_run.",
+     "residual": "The fix holds for a one-shot deploy, where nothing writes job_events before 20261130100000. It is bypassed on any database where a worker processed a main-era client-enqueued job between 20261031180000 and 20261130100000. It is also bypassed after a down plus re-apply of 20261130100000 once the worker has claimed a deferred planted job, since main's policy did not restrict scheduled_at. Precondition is the same as the original LOW (main-era rows), so this is LOW. Fix: accept only the enqueue evidence, i.e. job_events with type='status' and payload->>'status'='queued', which only JobQueue.enqueue_run writes. Alternatively, cancel main-era client-created queued jobs."
+    },
+    {
+     "id": "7b-DB3-secrets-in-string-values",
+     "verdict": "closed",
+     "evidence": "The three tests pass on head. On base the token is found in the stored responseJson (input_value=...) and in _raw, and validation_problems is missing. redact_secrets now recurses into strings with the _TOKEN_SHAPED regex, and _raw is redacted whole. The chat ValidationError path logs INVALID_INPUT with validation_problems (include_input=False), and simulator scan cells use the same helper. No other ValidationError handler in m8_agent prints str(exc). A probe confirmed that plain text, JSON-in-string, a bytes repr, tuples and nested _raw are redacted.",
+     "residual": "NIT: dict keys are never redacted (a token used as a key survives). Also kept: a token immediately after a letter or digit (by design), URL-encoded 'appr%5F...', uppercase 'APPR_', and a token split by a newline. json.dumps(default=str) stringifies non-JSON objects after redaction, but tool outputs are JSON-mode dumps today."
+    },
+    {
+     "id": "7c-DB3-dev-guard-order",
+     "verdict": "closed",
+     "evidence": "On base the new tests fail for the bug reason ('DID NOT RAISE DependentObjectsStillExist'; squatter reads [('victim-convo',)]; 0 triggers). On head they pass. rollback() runs each down inside conn.transaction(), so 20261102120200's down fails atomically while the _dev_guard_order triggers depend on the function. The corrective update in 20261130101000 runs last on re-apply. Its down drops only its own triggers. The migrations are new files, each with a down (R13).",
+     "residual": "Theoretical only: during a full re-apply there is a window between the commit of 20261031200400 and the commit of 20261130101000, which matters only with a concurrent reader."
+    },
+    {
+     "id": "7d-DB3-JWKS-408-429",
+     "verdict": "closed",
+     "evidence": "_keys_gone is now status in {401, 403, 404}. On base, test_r5_a_transient_4xx_keeps_stale_if_error[408,429] and the forced-refetch twins fail with '503 == 200 (a 408/429 dropped the cached set)'. All pass on head, and the existing 401/403/404 and 5xx JWKS tests still pass.",
+     "residual": "None. 410 is treated as transient, recorded as Decision-by-build 14."
+    },
+    {
+     "id": "7e-DB3-PlanRef-path-comment",
+     "verdict": "closed",
+     "evidence": "The domain.py PlanRef comment now reads agent-sandbox/{tenant id}/{conversationId}/plans/{planId}.json relative to the artifacts root. This matches memory/store.py save_plan, which builds safe_join(root, 'agent-sandbox', tenant_uuid, conversation, 'plans', f'{pid}.json').relative_to(root).",
+     "residual": "None."
+    },
+    {
+     "id": "D6-forged-row-report-gate",
+     "verdict": "closed",
+     "evidence": "seed_admin calls check_forged_rows after check_database and before any Auth request. A non-empty qcompass_forged_row_report() raises ForgedRowsError, each row is printed, rc is 1, staging-db fails, and gcp/web-build/web are skipped. test_seed_refuses_while_the_forged_row_report_lists_rows passes. This matches LEDGER Decision-by-build 6: 'a non-empty report fails the deploy'.",
+     "residual": "The gate works as specified, but the report includes kinds produced by routine operations, so the gate blocks deploys after normal use (see new finding). The evidence's line 'On the new, empty qcompass-staging the report is empty' is true only at first deploy."
+    }
+   ],
+   "regressions": [],
+   "newFindings": [
+    {
+     "severity": "MEDIUM",
+     "file": "backend/src/ucgle_f1/db/seed_admin.py",
+     "line": 282,
+     "summary": "The forged-row deploy gate fails every staging deploy after routine tenant operations, and nothing lets a reviewed row stop blocking. qcompass_forged_row_report lists run_author_not_a_writer (an author removed from or demoted in the tenant), client_run_without_author (an author's account deleted) and tenant_tier_not_free (any paid tier).",
+     "scenario": "Probe on a scratch head worktree. Member bob writes a client run in tenant acme, which the 'authenticated users create runs' policy allows. A tenant admin then removes bob from tenant_members. qcompass_forged_row_report returns [('run_author_not_a_writer','qc_bob_run')], and `staging seed-admin` exits 1 with 'qcompass_forged_row_report lists 1 row(s)...'. Every later staging deploy (API and frontend, qcompass-staging being the product DB until GA per Decision 20) deploys nothing until an operator edits or deletes product rows by SQL. Any tenant owner or admin can trigger this, deliberately or not. The printed detail also writes user and tenant UUIDs (and, for tier rows, tenant slugs) into the job log.",
+     "fix": "Keep the report but gate only on rows the Gate 1 guards cannot have produced since they exist. For example, gate on rows created before the guard migrations' timestamps, or on the forgery-only kinds (job_tenant_differs_from_run, rows older than 20261102100200). Alternatively, add a service-only 'reviewed' table that the report excludes, so James can acknowledge a row without deleting product data. Record the choice as a Decision-by-build for the coordinator, since LEDGER Decision-by-build 6 currently says any non-empty report fails the deploy.",
+     "confidence": "confirmed"
+    },
+    {
+     "severity": "LOW",
+     "file": "supabase/migrations/20261130100000_qcompass_run_api_origin_backfill_fix.sql",
+     "line": 46,
+     "summary": "The API-origin evidence ('any job_events row of the run's tenant') is not exclusive to the API. Worker handlers and Worker._fail, reap_expired_jobs and cancel_run all write job_events for a client-planted main-era job, so a planted forged run keeps origin 'api'.",
+     "scenario": "Roll back to before 20261102120000. As a member, insert run qc_planted2 (completed) with run_results {forged:true}, and a jobs row (queued, kind 'no.such.kind', created_by the member) as main's policy allowed; then delete the member. Apply through 20261102120200; the backfill sets 'api'. Worker.run_once() claims the job and _fail emits a 'log' event; terminal runs never change status, so the run stays completed. Applying 20261130100000 leaves origin 'api'. GET /api/qcompass/domains/chemistry/runs/qc_planted2 returns 200 {\"payload\":{\"forged\":true}}, and the forged-row report lists nothing. This was reproduced in a scratch probe. It needs a worker to have run between 20261031180000 and 20261130100000, or a down plus re-apply of 20261130100000 after a deferred planted job (main's policy did not restrict scheduled_at) was claimed.",
+     "fix": "Require the enqueue evidence only: `exists (select 1 from public.job_events e where e.run_id = r.id and e.tenant_id = r.tenant_id and e.type = 'status' and e.payload->>'status' = 'queued')`, which only JobQueue.enqueue_run writes. Also cancel main-era client-created queued jobs (created_by not null) so workers never run them with the service role.",
+     "confidence": "confirmed"
+    },
+    {
+     "severity": "NIT",
+     "file": "backend/src/ucgle_f1/m8_agent/memory/store.py",
+     "line": 77,
+     "summary": "redact_secrets never redacts dict keys, so a token used as a key in tool-call arguments or outputs reaches agent_tool_calls unchanged. Tokens immediately after a letter or digit, URL-encoded ('appr%5F'), uppercase or split by a newline are also kept.",
+     "scenario": "redact_secrets({'appr_<live token>': 1}) returns the token unchanged in the JSON stored in requestJson, which every tenant viewer can read.",
+     "fix": "Apply _TOKEN_SHAPED.sub to string keys as well: `{(_TOKEN_SHAPED.sub(_REDACTED, k) if isinstance(k, str) else k): ...}`.",
+     "confidence": "confirmed"
+    },
+    {
+     "severity": "NIT",
+     "file": "src/start.ts",
+     "line": 95,
+     "summary": "Besides the acknowledged 400, Start or the runtime answers a double-slash path with a 308 that carries none of the security headers. The lane's Remaining list doesn't mention it.",
+     "scenario": "On wrangler dev serving the lane's build, GET //evil.example/ returns 308 Permanent Redirect with Location http://127.0.0.1:8893/evil.example/, Content-Length 0 and no CSP, XFO, HSTS or nosniff. It is same-origin and has no document, so the impact is nil.",
+     "fix": "List it with the 400 in Remaining (custom server entry, P3-07/W4).",
+     "confidence": "confirmed"
+    }
+   ]
+  }
+ },
+ {
+  "lane": "R5-OPS",
+  "round": "follow-up",
+  "fix": {
+   "headSha": "a638f581ad5b82d7d8c09bc95209f698997685f7",
+   "branch": "build/w1-r5ops",
+   "status": "DONE",
+   "items": [
+    {
+     "id": "F1",
+     "status": "fixed",
+     "fix": "New migration 20261130102000 (with down) adds the service-only function qcompass_forged_row_gate() (the report plus a blocking flag) and a baseline table, public._qcompass_forged_row_baseline_20261130102000: RLS on, no client grant. When the migration runs, the baseline records every run id, every run-artifacts/viz-timelines object and every paid-tier tenant. It is written only when the table is created; a down followed by a re-apply writes it afresh. These rows block the deploy: job_tenant_differs_from_run (forgery-only), any kind the report gains later (fail closed), and rows of the four routine kinds that are in the baseline. Routine rows created after the guards (member removed or demoted, account deleted, tier set by billing) produce a warning only. seed_admin.check_forged_rows reads only kind, blocking and count. Blocking rows raise ForgedRowsError and exit 1. Warnings print 'forged-row report: N row(s) ... (warning, not blocking): kind n, ...', plus a ::warning:: annotation under Actions, and the seed continues. The log carries kinds and counts only: no user or tenant UUIDs, slugs or run ids. I used a baseline instead of created_at because runs.created_at is set by the client: a forger could date a row after the guards, and a member could backdate a run and then leave, failing every deploy. The runner also records no apply time. Also updated the staging-db.yml header comment and the W1-staging-db.md failure mode.",
+     "tests": "test_staging_db.py: test_seed_warns_but_runs_after_routine_tenant_operations (bob removed after writing a run and an object, dan demoted, carol's account deleted, tier set by billing: rc 0, warning line plus annotation, admin seeded); test_seed_refuses_a_run_planted_before_the_guards (viewer run written with migrations from 20261102100200 rolled back, then re-applied: rc 1, plus a warning for the routine row); test_seed_refuses_a_job_filed_under_another_tenant_at_any_time; test_seed_refuses_while_the_forged_row_report_lists_rows, corrected (old to new plus proof in the lane notes' Corrected tests 6). Each test asserts that no user or tenant id, slug or run id appears in the log and that no forged-row line contains a UUID. test_security_gate1_round5_ops.py::test_r5_forged_row_gate_baseline_is_written_once_and_is_service_only covers the baseline semantics, the down/up cycle, idempotent re-run, and the privileges (authenticated is refused, service_role is allowed). All 4 staging tests fail on dca8edc for the bug's reason: rc 1 after routine operations, and the old lines print user and tenant UUIDs and the slug.",
+     "failsBeforeForBugReason": "yes"
+    },
+    {
+     "id": "F2",
+     "status": "fixed",
+     "fix": "Edited 20261130100000 in place; it has never been applied anywhere. A run stays 'api' only if a job_events row exists for that run and its tenant with type='status' and payload->>'status'='queued'. I grepped every writer: only JobQueue.enqueue_run writes 'queued'. The worker handlers, Worker._fail (log and failed), heartbeats, reap_expired_jobs (failed) and cancel_run (canceled) write other events, and no StatusEvent(status='queued') exists. Decision: the migration also cancels queued or running jobs that have no enqueue event for their own id (main-era client-created jobs). They are never deleted: status becomes 'cancelled', finished_at is set, and the error names the migration. Previous status, finished_at and error are recorded in public._qcompass_job_cancel_20261130100000. The down restores them unless the job changed since, and also re-marks the reset runs as 'api'. Recorded as proposed Decision-by-build 18 (with 17 for the enqueue-only evidence).",
+     "tests": "test_security_gate1_round5_ops.py::test_r5_a_worker_event_on_a_planted_job_is_no_api_evidence is the verifier's probe: a real Worker(JobQueue()).run_once() between 20261102120200 and 20261130100000 writes one 'log' event; the run ends 'client', GET returns 404 and the report lists it. ::test_r5_only_the_enqueue_event_is_api_evidence covers 8 event shapes, including the enqueue event under another tenant and a 'log' event with status 'queued'. ::test_r5_origin_fix_cancels_planted_queued_jobs_and_its_down_restores_them covers queued, deferred and running jobs: they are cancelled and recorded, the API's own job stays queued, a failed job is untouched, the down restores them, and nothing is deleted. All 3 fail on dca8edc for the bug's reason: the planted run stays 'api', and the planted job stays queued.",
+     "failsBeforeForBugReason": "yes"
+    },
+    {
+     "id": "F3",
+     "status": "fixed",
+     "fix": "redact_secrets now applies _TOKEN_SHAPED to string dict keys as well. Keys that become equal get a #2, #3 suffix so no value is lost. A secret-named key's value is still replaced. Non-string keys are unchanged.",
+     "tests": "test_security_gate1_round5_ops.py::test_r5_redact_secrets_covers_token_shaped_dict_keys. It fails on dca8edc: the appr_ token key survives in the output.",
+     "failsBeforeForBugReason": "yes"
+    },
+    {
+     "id": "F4",
+     "status": "fixed",
+     "fix": "Added to the lane notes' Remaining, next to the 400: 'GET //evil.example/' returns 308 with Location http://<host>/evil.example/, Content-Length 0 and no security headers. It is same-origin and carries no document; the remedy is a custom server entry (P3-07/W4). Docs only, no code.",
+     "tests": "n/a (documentation)",
+     "failsBeforeForBugReason": "n/a"
+    }
+   ],
+   "suites": [
+    {
+     "check": "backend fast (pytest -m 'not slow', local Postgres 16)",
+     "result": "1179 passed, 3 deselected, 1 xfailed (pre-existing V2 eta_B xfail), 417 s"
+    },
+    {
+     "check": "backend slow (pytest -m slow)",
+     "result": "3 passed"
+    },
+    {
+     "check": "packages (pytest packages --import-mode=importlib)",
+     "result": "404 passed, 7 skipped"
+    },
+    {
+     "check": "bun run lint",
+     "result": "0 errors, 15 warnings (unchanged)"
+    },
+    {
+     "check": "bunx prettier --check .",
+     "result": "clean"
+    },
+    {
+     "check": "bunx tsc --noEmit",
+     "result": "clean"
+    },
+    {
+     "check": "bun run test (vitest)",
+     "result": "34 files, 310 tests passed"
+    },
+    {
+     "check": "scripts/gen_sdk_types.sh --check",
+     "result": "SDK types match the API's OpenAPI document"
+    },
+    {
+     "check": "uv lock --check",
+     "result": "resolved 423 packages, current"
+    },
+    {
+     "check": "frontend build",
+     "result": "not run: no file under src/ changed"
+    },
+    {
+     "check": "gitleaks git . --redact --no-banner --exit-code 1",
+     "result": "only the known e6afe486...:packages/qcompass-bench/tests/test_report.py:generic-api-key:12; nothing else"
+    },
+    {
+     "check": "ruff on clean files touched (seed_admin.py, staging.py, test_staging_db.py)",
+     "result": "all checks passed"
+    }
+   ],
+   "decisionsByBuild": [
+    "15 (coordinator's amendment of Decision-by-build 6, recorded for numbering): the deploy fails only on rows the Gate 1 guards cannot have produced since they exist. These are forgery-only job_tenant_differs_from_run, any kind added to the report later (fail closed), and rows of the four routine kinds that existed when the guards were applied. Routine rows created after the guards are reported as counts by kind (a warning) and do not fail the deploy.",
+    "16: 'existed when the guards were applied' is a baseline written by migration 20261130102000 when it runs (on every real database, in the same runner invocation that applies the guards; on qcompass-staging it is empty), not runs.created_at. created_at is client-set and the runner records no apply time.",
+    "17: API-origin evidence is the enqueue event only: job_events with type='status' and payload->>'status'='queued', for the run's own tenant. JobQueue.enqueue_run is the only writer.",
+    "18: 20261130100000 cancels, and never deletes, main-era client-created queued or running jobs (those with no enqueue event for their id). Their previous values are recorded, and the down restores them.",
+    "19: token-shaped dict keys are redacted like string values; keys that collide get #2, #3 so no value is lost.",
+    "20: forged-row log lines carry kinds and counts only. The rows are read with 'select * from public.qcompass_forged_row_gate() where blocking' as service role. The admin's own id line stays (pinned by STAGING's unchanged tests)."
+   ],
+   "remaining": "Pushed to build/w1-r5ops at a638f58. Commits: 68056ba (code, migrations and tests) and a638f58 (docs). I took no action outside the branch: no PR, no other branch, no settings change. Residuals are in the lane notes' Remaining. (a) On a database that applied the round-2/3B guards before 20261130102000 (none exists today), rows created in between are in the baseline and block if they later become report rows. An operator can delete a reviewed (object, ref) from the bookkeeping table to stop it blocking. (b) A run re-created under a baseline run id, or any row after a down/re-apply of 20261130102000, is treated as pre-guard. Both fail closed. (c) The verifier's 7b redaction NITs stay: a token right after a letter or digit, URL-encoded, uppercase, or split by a newline is not redacted. The 400 and 308 responses still carry no security headers (P3-07/W4). The coordinator still has to number proposals 15-20 and ledger the amendment of Decision-by-build 6. Backend ruff is not enforced in CI; the new round5_ops tests follow that file's existing long-line style. Per the user's instruction, I am pausing after this task."
+  },
+  "verify": {
+   "items": [
+    {
+     "id": "F1",
+     "verdict": "closed",
+     "evidence": "I read migration 20261130102000 and its down, seed_admin.check_forged_rows/ForgedRowsError, and staging._seed_failed/_forged_row_warning/run_seed. The report's refs (run id, bucket/name, tenant id) match the baseline keys. No timestamp is involved: recorded_at is never read, so dating a run before or after the guards changes nothing. On dca8edc (scratch worktree, head's tests copied in), all 4 staging tests fail for the bug's reason. test_seed_warns_but_runs_after_routine_tenant_operations exits 1 after routine operations. The other three print lines carrying tenant and user UUIDs and 'slug paid-r5-...'. On head, 124/124 pass in test_staging_db.py plus test_security_gate1_round5_ops.py. Refutation probes on head, all scratch, all passed. (1) authenticated and anon are refused INSERT/UPDATE/DELETE/SELECT on the baseline table and EXECUTE on the gate and the report; a client INSERT into job_events is refused. (2) Re-keying a baseline report row is impossible. A run and a viz-timelines object were put in the baseline by a down/up of the gate, then the author was demoted. The author cannot UPDATE runs.id or storage.objects.name (0 rows), and neither can the tenant owner. The seed exits 1 with 'run_author_not_a_writer 1, storage_object_of_such_run 1'. Re-keying needs writer status, and a writer can produce the row legitimately under the guards. (3) More routine operations only warn: a member moves their run to a second tenant and is removed there, an admin is demoted, a tenant is deleted with cascade. All rows have blocking=false. (4) A client cannot move an API run's tenant (0 rows). Tier forgery after the guards is impossible: tenants_write_guard forces 'free' on INSERT and freezes the tier on UPDATE. Log: the forged-row lines and the ForgedRowsError message carry kinds and counts only, and the migrate runner prints no NOTICEs. The corrected test is documented old -> new with proof (Corrected tests 6) and follows the amended Decision-by-build 6. Its stdout assertion got stronger, from startswith to exact match. Related suites: 493 passed across 19 files (gate1, round2, round3b, round5_ops, deploy/r3b, worker, worker_queue, staging_db(+workflow), postgres_stores, plan_limits, sse ids, jwks, workspace_members, ci pins). gitleaks on dca8edc..a638f58 is clean. ruff passes on the 3 files the fixer named. No forbidden file changed, and no 202611301* migration is on origin/build/w1-foundations.",
+     "residual": "These hold on qcompass-staging, where the baseline is empty. (a) The baseline records every run, object and paid tier, not only rows that were report rows at that moment. So on any database that holds runs when 20261130102000 runs, a later routine removal of such a run's author blocks the deploy. This is by design and fails closed, and it is broader than the fixer's residual (a) states. (b) NIT: if the seed fails after check_forged_rows returned warnings (an Auth or role error), the warning counts are not printed; probe: rc 1, stdout empty. (c) NIT: 'job_tenant_differs_from_run is forgery-only' is inexact on main-era databases; see new finding. (d) NIT (R4 bookkeeping): the corrected test dropped `_counts(db) == (0, 0)` (auth.users count 0) in favour of an admin-role count, and Corrected tests 6 does not mention this. The no-user property still holds through the no-network transport and the exact stderr assertion."
+    },
+    {
+     "id": "F2",
+     "verdict": "closed",
+     "evidence": "I grepped every job_events writer in backend/src, packages, src, workers and supabase/migrations. JobQueue.enqueue_run (jobs.py:176) is the only writer of type 'status' with payload status 'queued'. The others are cancel_run ('canceled', job_id null), the handlers ('running'/'completed'/progress/log/metric/result), Worker._fail ('log'/'failed'), heartbeats, the child-process emit relay (first-party handlers only) and reap_expired_jobs ('failed'). The reaper's requeue branch writes no event; probe: an expired running job is requeued and job_events stays empty. Run ids come from the server: run_{token_hex(6)} and _new_run_id. enqueue_run INSERTs the run, so a planted id cannot get an enqueue event. Clients cannot insert job_events (probe refused). job_events.job_id cascades with the job, and jobs cascade with runs, so no stale enqueue event can outlive its job. On dca8edc all 3 new tests fail for the bug's reason: the planted run stays 'api', the 'log'/'running'/'progress'/'canceled' runs stay 'api', and the planted job stays ('queued', False, None). They pass on head. Idempotency and down probe: I executed the 20261130100000 file twice directly, and the job state and run origin were unchanged. I executed the down file twice, which restored ('queued', NULL, NULL) and origin 'api'. A re-apply cancels again. Nothing is deleted. The API's own job (with its enqueue event) stays queued (fixer's test). The migration was edited in place, which is allowed because it was never applied anywhere, and it is not on origin/build/w1-foundations.",
+     "residual": "Under remote code execution inside a worker child, a handler could emit a forged 'queued' event, but that attacker already holds the service role. On re-run with the bookkeeping table present, a recorded job that was requeued later is not cancelled again (on conflict do nothing). Both are theoretical."
+    },
+    {
+     "id": "F3",
+     "verdict": "closed",
+     "evidence": "_redact_key applies _TOKEN_SHAPED to string keys, and the while loop gives colliding keys #2, #3 and so on. _is_secret_key still uses the original key. On dca8edc, test_r5_redact_secrets_covers_token_shaped_dict_keys fails because the appr_ key survives in the JSON. It passes on head. Fuzz: 20,000 random dicts mixing token-shaped keys of all 5 prefixes, keys literally '[redacted]', '[redacted]#2' and '[redacted]#2#2', embedded tokens, int keys and secret-named keys. No value was lost (len and multiset of values preserved), secret-named values were still replaced, and no token matched in any key appeared in json.dumps(out). The existing redaction and tool-call-log tests pass (round2, round3b, round5_ops, postgres_stores).",
+     "residual": "These NITs stay as the fixer listed: a token right after a letter or digit, URL-encoded, uppercase, or split by a newline is not redacted, and objects stringified by json default=str are not redacted. Non-str keys such as tuples or bytes are left unchanged, but json.dumps rejects them anyway."
+    },
+    {
+     "id": "F4",
+     "verdict": "closed",
+     "evidence": "docs/build/lanes/W1-r5-ops.md lines 469-474 list the 308 next to the 400 under Remaining: 'GET //evil.example/' returns 308 with Location http://<host>/evil.example/, Content-Length 0 and no CSP/XFO/HSTS/nosniff; it is same-origin and carries no document; the remedy is a custom server entry (P3-07/W4). The change is docs only, and no file under src/ changed.",
+     "residual": "None."
+    }
+   ],
+   "regressions": [],
+   "newFindings": [
+    {
+     "severity": "NIT",
+     "file": "supabase/migrations/20261130102000_qcompass_forged_row_gate.sql",
+     "line": 89,
+     "summary": "job_tenant_differs_from_run always blocks and is called forgery-only, but on a database with main-era client-created jobs a member can produce such a row after the guards by moving their own client run to another tenant where they write. 'authors update own runs' allows this.",
+     "scenario": "Probe on head: member m1 writes client run R in tenant A. A jobs row (status 'failed', created_by m1) points at R in tenant A, as main's 'tenant members enqueue jobs' allowed; 20261130100000 cancels such jobs but keeps them. m1 runs UPDATE runs SET tenant_id = B, where m1 is also a member, and gets 1 row. The gate then shows [('job_tenant_differs_from_run', <job id>, True)], and every later deploy fails. This cannot happen on qcompass-staging: there, jobs have been API-only since 20261031200100, and API runs have no author, so no client can move them.",
+     "fix": "Optional. Treat job_tenant_differs_from_run as blocking only when the job is in the baseline or has no enqueue event; that is a client-created job, which then shows up anyway. Alternatively, reword Decision-by-build proposal 15 so it does not call the kind strictly forgery-only and note the main-era exception. It fails closed either way.",
+     "confidence": "confirmed"
+    },
+    {
+     "severity": "NIT",
+     "file": "backend/src/ucgle_f1/db/seed_admin.py",
+     "line": 370,
+     "summary": "Routine-row warning counts are printed only when the seed succeeds or a blocking row is found. If the seed fails after check_forged_rows returned warnings (Auth lookup or create, role grant), the warning line and the ::warning:: annotation are dropped.",
+     "scenario": "Probe on head: routine rows exist (a member removed, an admin demoted), and Auth is unreachable. seed-admin exits 1 with 'admin seed failed: AssertionError: net' and empty stdout; the forged-row warning never appears in that run's log.",
+     "fix": "Print the warnings in check_forged_rows' caller before the Auth step (e.g. return them and have run_seed print them before the Auth step), or carry them on the SeedError.",
+     "confidence": "confirmed"
+    }
+   ]
+  }
+ }
+]

@@ -22,10 +22,10 @@ wait for that fetch), a failed refresh is not retried for
 ``_JWKS_RETRY_MIN_S``, and while the endpoint fails the last good set keeps
 being served for at most ``_JWKS_STALE_IF_ERROR_S`` past its TTL
 (stale-if-error), so an outage or a flood of tokens never turns into one
-outbound request per API request (Gate 1, c7). Stale-if-error covers
-network errors, timeouts and 5xx answers only: a 4xx from the JWKS endpoint
-(401, 403, 404: the project or its keys are gone) drops the cached set at
-once. The leader's fetch as a whole is bounded by ``_JWKS_FETCH_DEADLINE_S``
+outbound request per API request (Gate 1, c7). Stale-if-error covers every
+failed fetch except an answer that the project or its keys are gone (401,
+403, 404), which drops the cached set at once; 408, 429 and 5xx are
+transient and keep serving it (round 5). The leader's fetch as a whole is bounded by ``_JWKS_FETCH_DEADLINE_S``
 (round 3B).
 """
 
@@ -207,9 +207,17 @@ def _await_fetch(url: str, fetch: _Fetch) -> dict[str, Any]:
     raise _JwksUnavailableError(url)
 
 
+# The JWKS answers that mean the project or its keys no longer exist. Any
+# other status, 408 and 429 included, is transient: one upstream rate limit
+# must not drop a fresh key set and turn every bearer request into a 503
+# for _JWKS_RETRY_MIN_S (round 5, DB3 verifier).
+_KEYS_GONE_STATUSES = frozenset({401, 403, 404})
+
+
 def _keys_gone(exc: BaseException) -> bool:
-    """A 4xx from the JWKS endpoint: the project or its keys no longer exist."""
-    return isinstance(exc, httpx.HTTPStatusError) and 400 <= exc.response.status_code < 500
+    """401, 403 or 404 from the JWKS endpoint: the project or its keys no longer exist."""
+    return (isinstance(exc, httpx.HTTPStatusError)
+            and exc.response.status_code in _KEYS_GONE_STATUSES)
 
 
 def _fetch_within_deadline(url: str) -> dict[str, Any]:
@@ -236,7 +244,7 @@ def _fetch_within_deadline(url: str) -> dict[str, Any]:
 
 
 def _lead_fetch(url: str, fetch: _Fetch, force: bool) -> dict[str, Any]:
-    """The one outbound fetch for ``url``; stale-if-error on failure, except a 4xx."""
+    """The one outbound fetch for ``url``; stale-if-error on failure, except keys gone."""
     try:
         data = _fetch_within_deadline(url)
     except Exception as exc:

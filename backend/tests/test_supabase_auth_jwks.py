@@ -341,3 +341,29 @@ def test_r3b_the_leaders_fetch_has_an_overall_deadline(monkeypatch: pytest.Monke
         supabase_auth.set_jwks_fetcher(None)
     assert elapsed < 2.0, f"the JWKS fetch ran {elapsed:.1f}s past a 0.5s deadline (answered {status})"
     assert status == 503
+
+
+# ── Round 5 (DB3 verifier NIT): 408 and 429 are transient ─────────────
+
+
+@pytest.mark.parametrize("status", [408, 429])
+def test_r5_a_transient_4xx_keeps_stale_if_error(
+    gone: GoneUpstream, clock: list[float], status: int,
+) -> None:
+    """One upstream rate limit (429) or request timeout (408) is not "keys gone"."""
+    good = _token(OLD, "k-old")
+    assert _status(good) == 200
+    clock[0] += TTL + 1
+    gone.status = status
+    assert _status(good) == 200, f"a {status} dropped the cached set"
+
+
+@pytest.mark.parametrize("status", [408, 429])
+def test_r5_a_transient_4xx_on_a_forced_refetch_keeps_the_fresh_set(
+    gone: GoneUpstream, clock: list[float], status: int,
+) -> None:
+    good = _token(OLD, "k-old")
+    assert _status(good) == 200
+    gone.status = status
+    assert _status(_token(NEW, "k-new")) == 503  # unknown kid: the forced refetch failed
+    assert _status(good) == 200, f"the fresh set was dropped with a {status}"

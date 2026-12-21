@@ -796,7 +796,9 @@ class HypothesisRef(_Frozen):
 class PlanRef(_Frozen):
     conversationId: str
     planId: str
-    path: str  # artifacts/agent-sandbox/{conversationId}/plans/{planId}.json
+    # Relative to the artifacts root:
+    # agent-sandbox/{tenant id}/{conversationId}/plans/{planId}.json
+    path: str
 
 
 class CitationRecord(_Frozen):
