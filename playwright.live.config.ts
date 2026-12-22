@@ -1,11 +1,12 @@
 import { defineConfig, devices } from "@playwright/test";
-import { LIVE_API_URL, LIVE_WEB_URL } from "./e2e/live/urls";
+import { LIVE_API_URL, LIVE_SUPABASE_URL, LIVE_WEB_URL } from "./e2e/live/urls";
 
 /**
  * Live-API Playwright project (P4-02): the workbench built with
  * VITE_API_URL against a local compute API + worker on a throwaway Postgres.
  * Every service uses the generated SDK; specs block `/fixtures/` and assert
- * nothing tried to read one.
+ * nothing tried to read one. A mock Supabase issues real signed tokens, so
+ * specs run signed out (the API's dev caller) and signed in.
  *
  * CI: the `e2e-live` job (`bunx playwright test -c playwright.live.config.ts`).
  * Locally: the same command; Postgres is started by the backend's test
@@ -42,6 +43,14 @@ export default defineConfig({
     },
   ],
   webServer: [
+    {
+      command: "bun e2e/live/mock-supabase.ts",
+      url: `${LIVE_SUPABASE_URL}/auth/v1/.well-known/jwks.json`,
+      reuseExistingServer: !process.env.CI,
+      timeout: 30_000,
+      stdout: "pipe",
+      stderr: "pipe",
+    },
     {
       command: "uv run --frozen python scripts/live_stack.py",
       url: `${LIVE_API_URL}/readyz`,

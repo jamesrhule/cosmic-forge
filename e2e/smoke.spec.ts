@@ -50,6 +50,13 @@ test.describe("smoke", () => {
     expect(errors).toEqual([]);
   });
 
+  // r16-claims-3: the QA harness is not part of a built app.
+  test("/qa — not found in a production build", async ({ page }) => {
+    const response = await page.goto("/qa");
+    expect(response?.status()).toBe(404);
+    await expect(page).toHaveTitle(/404 — Page not found/);
+  });
+
   test("/nope — 404 route renders the not-found shell with noindex", async ({ page }) => {
     await page.goto("/this-route-does-not-exist");
     await expect(page).toHaveTitle(/404 — Page not found/);

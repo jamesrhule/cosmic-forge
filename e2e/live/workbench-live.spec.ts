@@ -50,11 +50,13 @@ test.describe("workbench on the live API (P4-02)", () => {
     // The benchmark catalog comes from GET /api/benchmarks.
     await expect(page.getByText(/benchmarks available/)).toBeVisible();
 
+    // The server renders the narrow layout and hydration then mounts the three
+    // panels; input before that is lost (gate-live-11).
+    await expect(page.locator("[data-panel]")).toHaveCount(3);
+
     // Smallest real configuration the pipeline supports: V2 defaults at "fast".
-    // (The radio labels overlap in the narrow form column, so use the keyboard.)
     const fast = page.locator("#prec-fast");
-    await fast.focus();
-    await page.keyboard.press("Space");
+    await page.locator("label[for=prec-fast]").click();
     await expect(fast).toHaveAttribute("aria-checked", "true");
     const submitted = page.waitForResponse(
       (r) =>

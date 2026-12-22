@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { fixture } from "./fixture-data";
 import { DEFAULT_URL, DOMAINS_URL } from "./urls";
 
 // PLAN.md correction 8 (R7): every domain run page that renders a bundled
@@ -33,6 +34,17 @@ test.describe("synthetic fixture badge (R7)", () => {
     await expect(badges.first()).toBeVisible();
     await expect(badges.first()).toHaveText(LABEL);
   });
+
+  // r2-capabilities-12: "Measured" values nobody measured.
+  for (const domain of ["hep.lattice", "nuclear.structure"]) {
+    test(`${domain}'s research leaderboard carries the badge`, async ({ page }) => {
+      await page.goto(`/domains/${domain}/research`);
+      const suite = page.getByTestId("particle-suite");
+      await expect(suite.locator("header").getByTestId("synthetic-fixture-badge")).toHaveText(
+        LABEL,
+      );
+    });
+  }
 });
 
 // Decision 13a (R7): the cosmology V2 fixture (kawai-kim-natural) carries
@@ -82,16 +94,25 @@ test.describe("cosmology synthetic fixture badges (Decision 16)", () => {
     });
   }
 
-  test("every bundled run card is badged; the demo timelines (no run fixture) are not", async ({
+  // r2-capabilities-13: the four demo timelines have no run fixture; their own
+  // flag badges them.
+  test("every card is badged, the demo timelines included, and so is a demo's own page", async ({
     page,
   }) => {
+    const index = fixture<Array<{ runId: string; synthetic: boolean }>>(
+      "visualizations/index.json",
+    );
     await page.goto("/visualizer");
-    for (const run of ["kawai-kim-natural", "starobinsky-standard", "gb-off-control"]) {
+    for (const { runId } of index.filter((s) => s.synthetic)) {
       await expect(
-        page.getByRole("link", { name: new RegExp(run) }).getByTestId("synthetic-fixture-badge"),
-      ).toHaveCount(1);
+        page.getByRole("link", { name: new RegExp(runId) }).getByTestId("synthetic-fixture-badge"),
+      ).toHaveText(LABEL);
     }
-    await expect(page.getByTestId("synthetic-fixture-badge")).toHaveCount(3);
+    await expect(page.getByTestId("synthetic-fixture-badge")).toHaveCount(7);
+
+    await page.goto("/visualizer/f3-large-N-demo?runB=f5-resonance-demo");
+    const header = page.getByTestId("cosmology-run-header");
+    await expect(header.getByTestId("synthetic-fixture-badge")).toHaveCount(2);
   });
 
   test("home F1 summary badges a flagged run's couplings and drops it once edited", async ({

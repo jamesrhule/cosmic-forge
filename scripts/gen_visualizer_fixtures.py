@@ -9,6 +9,10 @@ visualise:
   * the "today" sgwb_snapshot is resampled from the run's spectra.sgwb
   * the gb-off-control timeline shows ~zero chiral asymmetry
 
+No engine computes these frames, so every timeline and every streamed frame
+carries ``"synthetic": true`` (R7), and ``index.json``, which the /visualizer
+cards read, repeats each timeline's flag.
+
 Re-run any time with `python scripts/gen_visualizer_fixtures.py`. Output
 is deterministic (RNG seeded per timeline).
 """
@@ -310,6 +314,7 @@ def build_timeline(
 
     timeline = {
         "runId": timeline_id,
+        "synthetic": True,
         "formulaVariant": formula,
         "frames": frames,
         "meta": {
@@ -414,13 +419,24 @@ def main() -> None:
         print(f"  {tid}.json  ({kb:7.1f} KB)  formula={timeline['formulaVariant']}  "
               f"final η_B={timeline['frames'][-1]['lepton_flow']['eta_B_running']:.3e}")
 
+    index = [
+        {
+            "runId": tid,
+            "synthetic": t["synthetic"],
+            "frameCount": len(t["frames"]),
+            "kModes": len(t["frames"][0]["modes"]),
+        }
+        for tid, t in timelines.items()
+    ]
+    (OUT_DIR / "index.json").write_text(json.dumps(index, indent=2) + "\n")
+
     # Stream: 60 frames sliced from kawai-kim-natural at every 4th frame.
     base = timelines["kawai-kim-natural"]["frames"]
     stream_frames = [base[i] for i in range(0, N_FRAMES, 4)][:60]
     stream_path = STREAM_DIR / "kawai-kim-live.jsonl"
     with stream_path.open("w") as fh:
         for fr in stream_frames:
-            fh.write(json.dumps(fr, separators=(",", ":")) + "\n")
+            fh.write(json.dumps({"synthetic": True, **fr}, separators=(",", ":")) + "\n")
     kb = stream_path.stat().st_size / 1024
     print(f"  streams/kawai-kim-live.jsonl  ({kb:7.1f} KB)  {len(stream_frames)} frames")
 
