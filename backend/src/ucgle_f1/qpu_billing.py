@@ -7,9 +7,13 @@ lists that providers publish. pg_cron queues both through
 tenant, so a bill that takes days holds none of a tenant's job slots.
 
 A provider that does not answer, or has no bill yet, is asked again later
-(``reconcile.next_check``), for 35 days. Then the reservation stays as it is, and a
-person is told if it was for more than nothing. Reading costs nothing and creates
-nothing at a provider.
+(``reconcile.next_check``), for 35 days. Then the reservation stays as it is. Reading
+costs nothing and creates nothing at a provider.
+
+What a person has to look at, a bill above its estimate or a paid job without a bill,
+is in the log and under "For a person" in ``python -m qcompass_router.reconcile report``.
+It is not a row in ``public.system_incidents``: an open one makes the public status
+endpoint answer 503, and a wrong estimate is no outage.
 
 The arithmetic, and what a bill may change, is :mod:`qcompass_router.reconcile`.
 """
@@ -113,15 +117,9 @@ def _reconcile(store: QpuStore, ledger: FreeTierLedger, adapter: Any, row: dict[
             conn.execute(text("update public.qpu_jobs set billed_usd = :usd, billed_source = :source, "
                               "updated_at = now() where client_token = :token"),
                          {"usd": bill.usd, "source": bill.source, "token": token})
-        if row["origin"] == "live":
-            if done.comparison.underestimated:
-                _tell(conn, f"Quantum prices need an operator ({row['provider']}/{row['backend']})",
-                      "A quantum job cost more than was reserved for it, so the spending cap was checked against "
-                      "too little. Compare the two with `python -m qcompass_router.reconcile report`.")
-            elif gave_up and done.comparison.estimate > 0:
-                _tell(conn, f"A quantum job's bill needs an operator ({row['provider']})",
-                      "A provider stated no cost for a paid quantum job. Read it on the invoice and enter it with "
-                      "`python -m qcompass_router.reconcile settle`.")
+    if row["origin"] == "live" and (done.comparison.underestimated or gave_up):
+        log.error("qpu job %s at %s: %s; see python -m qcompass_router.reconcile report", row["id"], row["provider"],
+                  "it cost more than was reserved" if done.comparison.underestimated else "no bill came")
     return bill.kind
 
 
@@ -135,16 +133,6 @@ def _charge_difference(conn: Connection, row: dict[str, Any], change: Decimal) -
         text("update public.tenant_budgets set spent_usd = greatest(0, spent_usd + :change) "
              "where tenant_id = cast(:tenant as uuid) and (:change > 0 or period_start <= :sent)"),
         {"change": change, "tenant": row["tenant_id"], "sent": row["created_at"]},
-    )
-
-
-def _tell(conn: Connection, title: str, body: str) -> None:
-    """One open incident per matter. Incidents are public: no tenant and no amount."""
-    conn.execute(
-        text("insert into public.system_incidents (title, severity, status, body) "
-             "select :title, 'minor', 'investigating', :body where not exists ("
-             " select 1 from public.system_incidents where title = :title and status <> 'resolved')"),
-        {"title": title, "body": body},
     )
 
 

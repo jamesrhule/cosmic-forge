@@ -28,7 +28,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from decimal import Decimal, InvalidOperation
@@ -170,7 +170,23 @@ def report(engine: Engine) -> str:
     if billed:
         estimate, bill = (sum((Decimal(r[k]) for r in billed), Decimal(0)) for k in ("estimate_usd", "bill_amount"))
         lines += ["", f"Billed jobs together: estimated {estimate} USD, billed {bill} USD ({bill - estimate:+})."]
+    if todo := [line for r in rows if (line := _for_a_person(r))]:
+        lines += ["", "## For a person", "", *todo]
     return "\n".join([*lines, ""])
+
+
+def _for_a_person(row: Mapping[str, Any]) -> str | None:
+    """What nobody but a person can put right about a job, or None."""
+    name = f"{row['client_token']} ({row['provider']}/{row['backend']})"
+    if row["bill_kind"] == "unpublished" and row["state"] == "reserved":
+        return f"- {name}: {row['bill_source']}. Read the invoice and enter the amount with `settle`."
+    if row["bill_currency"] not in (None, "USD") and row["state"] == "reserved":
+        return f"- {name}: billed in {row['bill_currency']}. Enter what was paid in USD with `settle`."
+    if row["bill_amount"] is not None and row["bill_currency"] == "USD":
+        said = compare(Decimal(row["estimate_usd"]), Bill(row["bill_kind"], "", row["bill_amount"], "USD"))
+        if said.underestimated:
+            return f"- {name}: cost {said.difference} USD more than was reserved. Correct the price it was sent at."
+    return None
 
 
 def settle(engine: Engine, token: str, usd: Decimal, source: str) -> bool:

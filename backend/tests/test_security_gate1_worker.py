@@ -766,7 +766,9 @@ def test_c3_attempt_lease_migration_is_reversible() -> None:
     after = state()
     assert after["trigger"] == 1
     assert "raise exception" in after["procs"][hb3] and "raise exception" in after["procs"][c4]
-    # 20261221100000 replaces two of these bodies, so it is rolled back first.
+    # 20261221100000 replaces two of these bodies, so it is rolled back first; and before it
+    # 20261222150000, which replaces one of its own.
+    rollback("20261222150000", url)
     rollback("20261221100000", url)
     rollback("20261102105000", url)
     try:
@@ -776,5 +778,5 @@ def test_c3_attempt_lease_migration_is_reversible() -> None:
         assert "locked_by = _worker_id" in before["procs"][hb3] and "attempts" not in before["procs"][hb3]
         assert "locked_by = _worker_id" in before["procs"][c4] and "attempts" not in before["procs"][c4]
     finally:
-        assert apply_migrations(url) == ["20261102105000", "20261221100000"]
+        assert apply_migrations(url) == ["20261102105000", "20261221100000", "20261222150000"]
     assert state() == after

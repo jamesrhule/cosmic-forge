@@ -63,8 +63,9 @@ provider what the job cost. It asks again for 35 days if there is no answer yet.
 - A bill in USD replaces the reservation, up or down, and the tenant's budget follows.
 - An amount we worked out from usage is recorded, and never lowers what is held.
 - An amount in another currency or in credits is recorded and not converted.
-- If a bill is higher than the estimate by more than 5 % and a cent, or never comes
-  for a paid job, a row in `public.system_incidents` says so, without amounts.
+- A bill that is higher than the estimate by more than 5 % and a cent, one in another
+  currency, and a paid job without a bill are listed under "For a person" in the
+  report, and in the worker's log.
 
 ```sh
 python -m qcompass_router.reconcile report

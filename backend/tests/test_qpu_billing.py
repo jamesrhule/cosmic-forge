@@ -116,6 +116,12 @@ def _money(run_id: str) -> dict[str, Any]:
             "billed": billed, "source": source, "state": state}
 
 
+def _report(queue: JobQueue) -> str:
+    from qcompass_router.reconcile import report
+
+    return report(queue.engine)
+
+
 def _budget() -> Decimal:
     ((spent,),) = _sql("select spent_usd from public.tenant_budgets")
     return Decimal(spent)
@@ -136,11 +142,8 @@ def test_a_bill_replaces_the_estimate_everywhere(queue: JobQueue, tenant: str, a
     assert _budget() == Decimal(amount), "the tenant pays the bill, not the estimate"
     run = queue.get_run(run_id)
     assert run is not None and run.status == "completed", "a finished run stays as it is"
-    warned = _sql("select title, body from public.system_incidents")
-    assert bool(warned) is (amount == "0.90")
-    if warned:
-        assert warned[0][0] == "Quantum prices need an operator (braket/iqm_garnet)"
-        assert "0.9" not in str(warned) and "acme" not in str(warned), "the status page is public"
+    assert ("cost 0.585500 USD more than was reserved" in _report(queue)) is (amount == "0.90")
+    assert _sql("select count(*) from public.system_incidents") == [(0,)], "a wrong estimate is no outage"
     _cron("qcompass_qpu_reconcile_hourly")
     assert _turn(queue) is False, "nothing is due, so nothing is queued"
 
@@ -193,12 +196,16 @@ def test_a_bill_that_is_not_there_is_asked_for_again(queue: JobQueue, tenant: st
     assert _hourly(queue) == {"asked": 1, "billed": 1} and _budget() == Decimal("0.20")
 
 
-def test_after_35_days_a_person_is_told_once(queue: JobQueue, tenant: str) -> None:
+def test_after_35_days_a_person_has_to_look(queue: JobQueue, tenant: str) -> None:
     runs = [_ended(queue, tenant) for _ in range(2)]
     _sql("update public.qpu_jobs set finished_at = now() - interval '36 days'")
     assert _hourly(queue) == {"asked": 2, "unpublished": 2}
     assert all(_money(r)["state"] == "reserved" for r in runs), "it may still be billed: the money stays held"
-    assert _sql("select title from public.system_incidents") == [("A quantum job's bill needs an operator (braket)",)]
+    said = _report(queue).split("## For a person")[1]
+    assert said.count("no bill after 35 days") == 2 and "Read the invoice" in said
+    assert _sql("select count(*) from public.system_incidents") == [(0,)]
+    _cron("qcompass_qpu_reconcile_hourly")
+    assert _turn(queue) is False, "and the provider is not asked for ever"
     ((said,),) = _sql("select distinct bill_source from public.qpu_spend_ledger")
     assert said.startswith("no bill after 35 days")
 

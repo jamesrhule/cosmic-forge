@@ -143,6 +143,24 @@ def test_the_report_counts_only_bills_as_evidence(pg_engine: Engine, guard: Spen
     assert "Billed jobs together: estimated 1 USD, billed 1.2 USD (+0.2)." in said
 
 
+def test_the_report_names_what_only_a_person_can_do(pg_engine: Engine, guard: SpendGuard) -> None:
+    for token, bill in {
+        "right": _bill("0.31"), "low": _bill("0.9"), "euros": _bill("0.3", "EUR"),
+        "silent": Bill("unpublished", "no bill after 35 days: the provider did not answer"),
+    }.items():
+        _hold(guard, token, "0.3")
+        _record(pg_engine, token, bill)
+    said = reconcile.report(pg_engine).split("## For a person")[1]
+    assert "right" not in said
+    assert "- low (ionq/qpu.forte-1): cost 0.6 USD more than was reserved." in said
+    assert "- euros (ionq/qpu.forte-1): billed in EUR." in said
+    assert "- silent (ionq/qpu.forte-1): no bill after 35 days" in said
+    for token in ("euros", "silent"):
+        assert reconcile.settle(pg_engine, token, Decimal("0.33"), "invoice")
+    said = reconcile.report(pg_engine).split("## For a person")[1]
+    assert "low" in said and "euros" not in said and "silent" not in said, "entered: nothing left to do"
+
+
 def test_the_command_line(
     pg_engine: Engine, guard: SpendGuard, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
 ) -> None:
