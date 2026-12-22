@@ -88,6 +88,50 @@ linear-time test, which would take minutes there); `test_citations.py`,
 `test_verdict_api.py`, `test_g1_api_no_database.py` and A8 together 21 failed,
 99 passed; the four package files 26 failed, 44 passed.
 
+## The repair
+
+After the verification of `2430eb3` (lane notes, "The repair after the
+verification"). "Before" is this branch's tests, or the same script, on the sources
+of `2430eb3` with `PYTHONPATH`.
+
+| Finding | Before (`2430eb3`) | After |
+|---|---|---|
+| Several secrets in one text: `test_every_one_of_several_jwts_is_redacted` (2 and 3 JWTs, 21 separators), `test_no_run_of_secrets_leaves_a_piece_of_one` (3,000 seeded texts, every kind, whole and wrapped) | 25 of 43 fail | pass |
+| The same generator outside the suite, 60,000 texts, three seeds | in 5,000 texts, 5,435 pieces of a secret were left | none left; none that `3accb5a` took out is left |
+| Cost of the check: `test_the_most_expensive_molecule_is_cheap_to_build` | 4 of 4 fail: 3 to 5 s of CPU | pass: 0.03 to 0.1 s |
+| The same through the API: `test_no_problem_is_expensive_to_check` | 4 of 5 fail: 5.8 s and 6.6 s for the two geometries; for the other two, no limit on what is named | pass: 0.4 s and 0.04 s |
+| Two atoms 1e-6 Å apart; eleven elements (`IMPOSSIBLE`) | 2 of 2 fail: 202 | 422 |
+| Number of problems named: `test_an_answer_names_a_hundred_problems_and_counts_the_rest` | fails | passes |
+| A basis name that is a file's name: `test_a_basis_that_is_a_file_s_name_is_not_read` | 4 of 4 fail; run by hand, the expression in the file ran | pass |
+
+**The load test**, against a real `uvicorn` with one key, 7.5 kB of labelled atoms
+and an impossible charge (CPUs shared with other lanes, load 12 to 20):
+
+| | Before | After |
+|---|---|---|
+| one submit | 422 after 9.8 s | 422 after 0.24 s |
+| 12 in flight, all answered after | 135 s | 0.76 s |
+| `GET /api/qcompass/scans` meanwhile | 5.7 s | 0.7 s |
+
+**The bound on the check.** For each of the 390 basis sets PySCF 2.14.0 has, plain
+and uncontracted, 500 labelled atoms of the ten elements that take longest to read:
+0.14 s of CPU for the worst. With twenty elements it would be 0.32 s. Z-matrix text
+of 500 atoms takes 0.08 s, 1 MB of separators, comments or digits 0.12 s at most.
+
+**What dropping the labels changes.** 2,500 random geometries (labels, ghosts,
+nuclear charges, mixed case, eleven basis sets) against `2430eb3`: 1,497 have the
+same electrons, charges, coordinates, overlap and kinetic integrals and nuclear
+repulsion, bit for bit; 1,003 are refused with the same words; none differs. A first
+run found one difference, `X.e`, which PySCF reads as xenon's basis set without its
+charge; that symbol is refused now.
+
+**Atoms that are close but accepted.** H, He, Li and O pairs from 1.0e-5 to 0.1 Å,
+three basis sets, FCI and CCSD(T): 83 give an energy and 12 end as
+`COMPUTATION_FAILED`; none ends in an internal error.
+
+**What the redaction does not find:** a key joined to another by `-` or `_` whose own
+text is wrapped over lines keeps its later lines, as on `3accb5a`.
+
 ## No physics result changed
 
 - 154 problems, edge values included, over the seven domains, before and after:

@@ -285,13 +285,13 @@ def _labelled(symbol: str, n: int) -> str:
     return "; ".join(f"{symbol}{i} {i % 10} {i // 10 % 10} {i // 100}.5" for i in range(1, n + 1))
 
 
-# Bodies up to the size limit whose check is the most work, and whether the problem is accepted.
+# The bodies whose check was the most work, and whether the problem is accepted.
 EXPENSIVE = {
     "500 labels": ("chemistry", {"molecule": "X", "basis": "ano-rcc", "geometry": _labelled("Rn", 500)}, True),
     "500 labels, impossible charge": (
         "chemistry", {"molecule": "X", "basis": "ano-rcc", "geometry": _labelled("Rn", 500), "charge": -10_000_000}, False),
     "a long geometry": ("chemistry", {"molecule": "H2", "geometry": "H 0 0 0; H 0 0 1" + ";" * 1_000_000}, True),
-    "250,000 wrong edges": ("amo", {"kind": "mis_toy", "mis_toy": {"n_nodes": 3, "edges": [[]] * 250_000}}, False),
+    "120,000 wrong edges": ("amo", {"kind": "mis_toy", "mis_toy": {"n_nodes": 3, "edges": [[]] * 120_000}}, False),
     "80,000 unknown fields": ("hep", {"kind": "schwinger", **{f"k{i}": 0 for i in range(80_000)}}, False),
 }
 

@@ -1,6 +1,7 @@
 # W2, lane res-backend (`build/w2-res-backend`)
 
-Base `3accb5a` (`build/w2-integration`).
+Base `3accb5a` (`build/w2-integration`). The wave branch is merged in as far as
+`26c41e7`; the two conflicts (`classical.py`, `citations.json`) are resolved here.
 
 ## W2-RES-API: the API and service residuals
 
@@ -19,10 +20,11 @@ environment, or open a file. Present on `main` since the chemistry plugin.
 PySCF symbols, numbers and a basis set's name only. The coordinator took the fix
 to `main` on a branch of its own (`build/w1-geometry-eval`) and had it reviewed;
 `molecule.py`, `test_molecule.py`, `test_geometry_text.py` and
-`test_request_text_is_not_code.py` here are that branch's files, byte for byte
-(`7d8931c`), with the review's two changes: a number pattern without quadratic
-time, and comments after an atom. This branch adds the check at submit
-(`check_molecule`) and the other models' limits.
+`test_request_text_is_not_code.py` were taken from that branch (`7d8931c`), with
+the review's two changes: a number pattern without quadratic time, and comments
+after an atom. This branch adds the check at submit (`check_molecule`), the other
+models' limits and, after its own verification, what "The repair" below lists;
+its `molecule.py` and `test_molecule.py` are the newer ones.
 
 ### State of each residual
 
@@ -43,8 +45,8 @@ time, and comments after an atom. This branch adds the check at submit
 | g1pass-verdict-cosmology | FIXED | Evidence is looked up under the short domain name; the report keeps the plugin's name. The bibliography match is now an entry's key, not the text anywhere in the file. |
 | g1pass-explain-audit | FIXED | The check's notes end the text. |
 | cite-guard-audit | FIXED | `test_citations.py` covers the ids `audit.py` attaches (17 new records), requires the bibliography's audit block to say the same, and fails on a literature file it does not know. |
-| ops5-redaction | FIXED | Upper case, percent-encoding (any number of characters, up to three times), line breaks and what `json.dumps(default=str)` writes. Also linear: 128 kB of `-eyJaaaa` took 3.7 s. |
-| phys5-budget | labelled (P1-07 closes it) | The number is shown in three places: S9's value, S5's tolerance and `eta_B.budget` in the API. Each now says it is nominal. `UncertaintyBar` would show it, but no page uses that component. |
+| ops5-redaction | FIXED | Upper case, percent-encoding (any number of characters, up to three times), line breaks and what `json.dumps(default=str)` writes, for every token in a text (the first version stopped after the first of several JWTs; see "The repair"). Also linear: 128 kB of `-eyJaaaa` took 3.7 s. |
+| phys5-budget | labelled (P1-07 closes it) | S9's value, S5's tolerance and `eta_B.budget` in the API say that the number is nominal. A fourth place does not yet: the sentence in `eta_B.refusal` ("uncertainty budget 0.00559 exceeds 0.005", `pipeline.py`). `UncertaintyBar` would show it, but no page uses that component. |
 
 **g1res-model-limits, what is refused at submit now** (each used a run and
 ended in "internal error", or gave a number for a problem that does not exist):
@@ -52,7 +54,8 @@ an OTOC site off the chain; a Hubbard lattice with a side below 1; an electron
 number beyond 2 per site; a MIS edge to a node that does not exist; an odd
 Majorana count; a negative seed where NumPy draws with it; NaN or infinity in any
 number; a basis PySCF does not have, or has not for an element; an atom that is
-no element; two atoms in one place; a charge or spin the electrons cannot have;
+no element; two atoms in one place, or closer than PySCF accepts (1e-5 bohr);
+more than ten different elements; a charge or spin the electrons cannot have;
 an active space that cannot hold its electrons. A finite number too large for its
 kernel is `COMPUTATION_FAILED`, not an internal error.
 
@@ -116,7 +119,7 @@ At the merge, run both generators again.
 
 ### Remaining
 
-None of the sixteen. The first submit of a chemistry problem imports PySCF in the API process (about a second, in a thread) where it is installed; where it is not, the worker makes the same check.
+None of the sixteen. The first submit of a chemistry problem imports PySCF in the API process (about a second, in a thread) where it is installed; where it is not, the worker makes the same check. After that the most expensive geometry found takes 0.14 s of CPU to check.
 
 ## W2-RES-SCIENCE: the physics-text, constant and custom-potential residuals
 
@@ -131,7 +134,7 @@ same, and 196 honest custom potentials keep their symbolic form and values.
 | cite-comments | FIXED | 1/4 - ln 2 is -0.4431, cited to cond-mat/9809163 Eq. 13 with three records in `citations.json`; the open chain of ten sites has -0.4258. The CCCBDB and Reiher credits are gone: the bond lengths are the package's choice. S-chem-3 compared N2 with a band of 2 Ha credited to CCCBDB; it now compares with the energy PySCF 2.14.0 gave here, and says that this shows it has not moved, not that it is right. |
 | d23-h2-constant | FIXED | The constant was PySCF's energy at R = 0.741 Å; the tests use 0.74 Å. `test_h2_reference.py` computes the full-CI energy from the STO-3G functions without PySCF: -1.137283834 Ha. The three tests hold that and compare to 1e-8 Ha instead of 1e-3. A fourth place, `test_domain_result_labels.py`, had -1.1373 credited to Szabo and Ostlund. |
 | phys5-docstrings | FIXED | See "Recorded text that was wrong" for one of the statements. `test_m4_v4_route.py` now checks every number the docstrings quote. |
-| phys5-budget | labelled in W2-RES-API; closed by P1-07 | The number is shown in three places (S9's value, S5's tolerance, `eta_B.budget` in the API), each with the word "nominal". `UncertaintyBar` would show it, but no page uses that component, and η_B's own ± is not published while η_B is refused. Not touched here. |
+| phys5-budget | labelled in W2-RES-API; closed by P1-07 | S9's value, S5's tolerance and `eta_B.budget` in the API say "nominal"; the sentence in `eta_B.refusal` does not yet (see "The repair", "Not fixed"). `UncertaintyBar` would show it, but no page uses that component, and η_B's own ± is not published while η_B is refused. Not touched here. |
 | caps-random-verdict | FIXED | While a custom potential is built or compiled, sympy's assumption queries have a fixed order. A run's own compile has five times the CPU time of the submit check. |
 | caps-fermi-literal | FIXED | `_keep_terms`: a Float term of exp's argument stays inside the exp from size 1 on (300 before). |
 | caps-nan-later | FIXED | `solve_trajectory` says which of V and V' is undefined, at which phi and after how many e-folds. The run fails with that text as `INVALID_INPUT`. |
@@ -197,3 +200,40 @@ same, and 196 honest custom potentials keep their symbolic form and values.
 
 - phys5-budget, for P1-07.
 - **What float64 hides, unchanged:** a number that underflows inside a formula is 0 there. `(53*P**-33)**A` is 0 in the run, though its value is 0.11 at A = 1e-3; `sin` of a number beyond about 1e16 has no correct digit. Both were accepted before. `W1-r5-caps.md` ("An overflow float64 hides") describes the class.
+
+## The repair after the verification
+
+The verifier's two MEDIUM findings and one LOW are fixed; each has tests that fail
+on `2430eb3`. Numbers: `docs/build/evidence/W2-RES-API.md`, "The repair".
+
+| Finding | State | What changed |
+|---|---|---|
+| 1, MEDIUM: of two JWTs on two lines only the first was redacted, a regression from ops5-redaction | FIXED | `_redact_jwts`. The parts between the dots do not line up with the tokens when several follow each other, so whatever begins like a JWT and has a payload is taken out with the two parts after it. A key that is wrapped over lines ends where the next one begins. A token right after an escaped line break (`\n` in JSON inside a string) is found too; the base missed that. |
+| 2, MEDIUM: the check at submit took 5 s of the API's CPU for 7.5 kB, and a refused problem costs no run | FIXED | PySCF reads the basis set once for each different symbol, and to PySCF every label (`Rn1`, `Rn2`) is one. `build_molecule` removes the labels first and accepts at most ten different elements or ghost atoms, so the worker's builds are cheap as well. The build stays in the API's process: 0.14 s at most, against about a second to start a confined child. |
+| 2, the class | FIXED | The other six domains were measured with bodies at the size limit. The check itself was cheap, but the answer named every problem: 7 s and 60 MB for 1 MB of wrong edges, on the base too. An answer names 100 and counts the rest. |
+| 3, LOW: two atoms almost in one place passed the check | FIXED (same lines) | `build_molecule` asks PySCF for the nuclear repulsion, which has the limit every method meets. |
+| found here, LOW: a basis name that is the name of a file in the working directory was opened, and its numbers evaluated | FIXED (same function) | `_names_a_file`. Nothing a tenant writes lies there, but `molecule.py` said it could not happen. |
+
+**Not fixed (LOW and NIT, no line of theirs was touched):**
+
+- LOW, phys5-budget: `eta_B.refusal` says "uncertainty budget 0.00559 exceeds 0.005" without the word "nominal" (`m7_infer/pipeline.py`, `eta_B_refusal`). P1-07 changes that sentence with the number.
+- NIT: saving a scan that holds half a surrogate pair is refused with a message about nesting (`qcompass_routes.py`; use `unusable_json`'s reason).
+- NIT: the record for S6 in `citations.json` says that the check measures the remainder of the adiabatic subtraction; the corrected docstring says it mostly measures the band's cut-off on `fast` and `standard`.
+
+### Decisions by build
+
+11. **A geometry may have at most ten different elements or ghost atoms, and labels are dropped.**
+    - Why: the API builds the molecule at submit, and the time that takes is the number of different symbols times the time to read a basis set (up to 0.02 s). One basis set is used for all atoms, so a label changes nothing: of 2,500 random geometries, 1,497 give the same charges, coordinates, overlap and kinetic integrals and nuclear repulsion as before, bit for bit, and 1,003 are refused with the same words as before.
+    - Cost: a molecule with eleven or more elements is refused at submit, with a message that says so. `X.e` is refused as well: PySCF gives it xenon's basis set and no charge.
+    - Pinned by: `packages/qcompass-core/tests/test_molecule.py::test_the_most_expensive_molecule_is_cheap_to_build`, `::test_a_label_changes_nothing`; `backend/tests/test_w2_res_api.py::test_no_problem_is_expensive_to_check`.
+12. **An answer names at most 100 problems of one payload and says how many more there are.**
+    - Why: a body of 1 MB can have half a million, and a refused request costs the caller nothing.
+    - Pinned by: `::test_an_answer_names_a_hundred_problems_and_counts_the_rest`.
+
+### Corrected tests
+
+None. Cases were added to `IMPOSSIBLE` and to `test_redaction_takes_linear_time`.
+
+### Removals with replacement
+
+- `store._redact_jwt` → `_redact_jwts`.
