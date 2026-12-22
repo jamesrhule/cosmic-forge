@@ -6,6 +6,10 @@ taken over in the 2024 polyfill.io supply-chain attack) and
 https://cdn.jsdelivr.net/npm/mathjax@3/... (whatever 3.x is newest) on every
 page of the site that release-please's publish-docs job deploys, so whoever
 controlled either could run script in the docs origin for every visitor.
+
+JAMES DECISION 23: that job deploys on every release, and nothing about the
+V2-V5 papers leaves the repository without James's sign-off, so the preprint
+draft and its bibliography must stay out of the site.
 """
 
 from __future__ import annotations
@@ -82,3 +86,35 @@ def test_docs_pages_embed_no_remote_script() -> None:
         if page.suffix in {".md", ".html"}:
             text = page.read_text(encoding="utf-8")
             assert not re.search(r"<script[^>]+src=[\"']?https?:", text, re.I), page
+
+
+def _nav_paths(node: Any) -> list[str]:
+    if isinstance(node, str):
+        return [node]
+    items = node.values() if isinstance(node, dict) else (node or [])
+    return [p for item in items for p in _nav_paths(item)]
+
+
+# What must not be published before James signs it off (LEDGER, Decision 23).
+UNSIGNED = ("paper/preprint.md", "references.bib")
+
+
+def test_the_preprint_and_its_bibliography_stay_out_of_the_site() -> None:
+    config = _config()
+    docs_dir = REPO / config["docs_dir"]
+    # mkdocs reads exclude_docs as .gitignore patterns, one per line; a leading
+    # "/" anchors a pattern at docs_dir. Negations could re-include a file.
+    patterns = [p for p in config["exclude_docs"].split() if not p.startswith("#")]
+    assert "/paper/" in patterns and "/references.bib" in patterns
+    assert not any(p.startswith("!") for p in patterns), patterns
+    nav = _nav_paths(config["nav"])
+    assert "index.md" in nav  # the walk above reads the nav
+    for name in UNSIGNED:
+        assert (docs_dir / name).is_file(), f"moved: update this test and mkdocs.yml: {name}"
+        assert name not in nav
+    # Every paper-directory page, and no link to one from a published page.
+    assert not [p for p in nav if p.startswith("paper/")]
+    for page in docs_dir.rglob("*.md"):
+        if (docs_dir / "paper") not in page.parents:
+            text = page.read_text(encoding="utf-8")
+            assert not re.search(r"\]\([^)]*(?:paper/|references\.bib)", text), page

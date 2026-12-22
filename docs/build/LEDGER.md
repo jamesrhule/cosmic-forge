@@ -129,24 +129,38 @@
   - **The validation row.** The worker's row was `{id: "V2", label: "Kawai-Kim 1702.07689", arxivId: "1702.07689"}`. It is now `{id: "OBS", label: "Observed η_B (Planck 2018)", arxivId: "1807.06209"}`.
     - `ValidationBenchmarkId` gains `OBS` in the API, the SDK types and `src/types/domain.ts`. V1–V8 stay valid, so results stored before this still load (R2).
     - A refused η_B still yields no row.
-  - **S8 and S14.** Both cite Planck instead of Kawai & Kim. S14 was named "V2 Kawai-Kim recovery band"; it is the band 1e-14 to 1e-7, so its name is now "η_B order-of-magnitude band". Verdicts, thresholds and the frozen audit are unchanged.
+  - **S8 and S14.** Both cite Planck instead of Kawai & Kim. S14 was named "V2 Kawai-Kim recovery band"; it is now "η_B plausibility band 1e-14 to 1e-7". The band is our own and seven decades wide, Planck gives no such band, and the observed value lies inside it. Verdicts, thresholds and the frozen audit are unchanged.
+  - **S10.** It was named "Ghost bound (V5)"; it is now "Ghost check (|β|² proxy)", which is what it computes. Its verdict, threshold and reference (2403.09373) are unchanged; P1-08 sets the reference.
   - **Fixtures.** Labels and arXiv ids change in the four cosmology runs, `benchmarks.json`, `F1-F7.json` and two chat transcripts. No result value, shape or `synthetic` flag does.
-    - Four arXiv ids belonged to unrelated papers. Three have a real paper that the label names: 1308.4399 → 1301.2598 (Adshead, Martinec, Wyman); 1208.4173 → 1208.2807 (Maleknejad, Noorbala, Sheikh-Jabbari); 2007.10977 → 2007.09150 (ULYSSES).
-    - The fourth, 1607.04489 ("Bastero-Gil GB inflation"), is a heavy-ion paper, and arXiv lists no Gauss–Bonnet paper by Bastero-Gil, so the id is removed. F2 and F6 lose the ids that did not match their mechanism.
+    - Four arXiv ids belonged to unrelated papers. Two have a real paper that the label names: 1308.4399 → 1301.2598 (Adshead, Martinec, Wyman) and 2007.10977 → 2007.09150 (ULYSSES).
+    - For the third, 1208.4173 ("Maleknejad-Sheikh CS axion"), 1208.2807 (Maleknejad, Noorbala, Sheikh-Jabbari, "Leptogenesis in Inflationary models with Non-Abelian Gauge Fields") is our closest match. The intended paper is unknown.
+    - The fourth, 1607.04489 ("Bastero-Gil GB inflation"), is a heavy-ion paper, and arXiv lists no Gauss–Bonnet paper by Bastero-Gil, so the id is removed.
+    - `F1-F7.json`: F2 to F7 cite nothing now. The ids they had are not papers about their mechanisms (F4 "Curvaton-driven" cited 2403.09373, F5 "Modulated reheating" 2412.09490, F7 "Resonant Higgs portal" 1807.06209), and F3's was the guess above. No page draws this field: `FormulaListShape` drops it, and its parsed output is identical before and after.
     - Rows whose targets were invented now say "(synthetic target)".
     - `backend/tests/data/gate1_run_result.json` keeps the old labels: it is a frozen copy of main's payload, and shows that stored legacy results still validate.
   - **Bibliography.** Every entry of `docs/qcompass/references.bib` and `m8_agent/bibliography.json` was checked against arXiv.
     - `qcompass-cosmology-kawaikim-2024` ("Phys. Rev. D 110, 123456") was invented. It is replaced by Phys. Lett. B 789, 145 (2019).
     - Corrected: the OTOC entry (Maldacena, Shenker, Stanford 2016), the 0νββ title and page, the QAE title, volume and year, Farrell et al.'s arXiv id (2308.04481), and the titles of V2–V5.
     - The sparse-SYK paper (arXiv:2008.02303) has no journal version we could find. Its key leaves the `qcompass-<domain>` namespace, so `phase3_verdict` now reports gravity's "peer-reviewed citation" criterion as not met (it was met). Every domain's status stays PENDING.
-  - **Preprint.** The abstract no longer claims a V1–V8 recovery. It gives the two-route agreement from `evidence/P1-04.md` and says η_B is refused.
+  - **Preprint.** The abstract no longer claims a V1–V8 recovery. It gives the two-route agreement from `evidence/P1-04.md` and says η_B is refused. The cosmology table is described as future work of P1-08, not as existing.
+  - **The preprint and its bibliography are off the docs site.** `release-please.yml`'s `publish-docs` job deploys `docs/qcompass/` to GitHub Pages on every release, with no approval step. `mkdocs.yml` now has no "Paper" entry and `exclude_docs` drops `/paper/` and `/references.bib`; `index.md` no longer links to the draft. Built with the locked tools, the site no longer contains either file or any mention of Kawai & Kim.
+    - Pinned by `backend/tests/test_docs_site_scripts.py::test_the_preprint_and_its_bibliography_stay_out_of_the_site`, which fails on the old `mkdocs.yml`.
+    - The entries return only with James's sign-off. Nothing has been published so far: the repository has no release and no `gh-pages` branch.
+    - **Question for James, before the first release: do docstrings and manifests count as "released outside the repository"?** The same release uploads the `qcompass-bench` wheel to PyPI (`manifests/cosmology/kawai-kim-natural.yaml` says the paper gives no η_B value) and pushes the backend source in the public GHCR image (`docker/Dockerfile.cpu`), including `m4_anomaly/v4_route.py`'s "we were unable to reproduce Q_A". A PyPI upload cannot be taken back. Until he answers, no Release PR should be merged; the build itself does not wait for this.
+  - **Other text corrected.**
+    - `m2_scalar/natural.py` said no convention gives m = 5e-6 at these inputs. It now says what the closed form without the Gauss–Bonnet term gives (5.82e-6), that we were unable to reproduce the paper's ~5e-6 with it, and that an unreviewed probe with the back-reaction gives 5.256e-6 (P1-08). The number the code reports is unchanged.
+    - `m5_boltzmann/ulysses_bridge.py` said its η_B estimate suits "the degenerate-hierarchy regime used by V2". The paper uses no right-handed-neutrino hierarchy and gives no η_B, so that clause is gone. P1-05 owns the formula.
+    - The agent's `get_validation` description, its system prompt and the demo notebook say the validation row compares with the observed η_B (OBS), not with V1–V8.
+    - `backend/configs/kawai_kim_baseline.yaml`: `hypothesisId` was `hyp_v2_recovery`, now `hyp_kawai_kim_baseline` (the id the audit conftest uses).
+    - The `physics-reviewed` PR template asked for "V1-V8 recovery ≥ previous". It now asks for benchmark evidence (V2: mechanism quantities only) and has a separate row for the observed η_B or its refusal.
+  - **Bench manifests.** `starobinsky-standard.yaml` cites nothing now: its η_B target is synthetic. `h2-sto3g.yaml` cited DOI 10.1007/978-3-319-16729-9 for a "textbook" energy; we could not verify that the book exists (doi.org and Crossref are not reachable from here), so the DOI is gone. Its target was -1.1372744 Ha, which has no source we could find. It is now the value PySCF 2.14.0 FCI gives at the manifest's geometry, -1.1372838 Ha (R = 0.74 Å; 9.4e-6 Ha lower, a tenth of the tolerance), and is labelled as computed. The tolerance is unchanged.
   - **R19.** Before and after renders in Chromium: `/` and `/visualizer` are byte-identical. `/visualizer/kawai-kim-natural` has several render-to-render variants on the base build too; the common ones are the same on both builds (19 renders each), and the changed fields are not drawn there. Nothing is deferred to the W2 rebaseline beyond the result fields Decision 23 already names.
   - **Open findings, not fixed here:**
-    - `release-please.yml`'s `publish-docs` job deploys `docs/qcompass/`, including `paper/preprint.md`, to GitHub Pages when a release is cut. Decision 23 requires James's sign-off before the preprint leaves the repository, so the page must leave the site, or be signed off, before the next release.
     - The literature tables (`public/fixtures/literature/*.json` and their API copies) cite arXiv ids of unrelated papers: 1909.12380, 2102.04893, 2105.10663, 2208.09384, 1906.10866, 2207.10532 and 2304.11926. 2010.00026 is a lattice paper on another theory. The HEP and nuclear pages show these numbers as literature values. They need real sources or a synthetic label (P4-03).
-    - V5: we did not find a ghost bound in arXiv:2403.09373 (v1 to v3; the word occurs once, in "ghost-free scalar-tensor gravity"). PLAN, S10's name and the demo notebook attribute one to it. P1-08 needs another source for that test.
+    - V5: we did not find a ghost bound in arXiv:2403.09373 (v1 to v3; the word occurs once, in "ghost-free scalar-tensor gravity"). PLAN attributes one to it, and S10 and `bibliography.json` still cite it. P1-08 needs another source for that check.
     - `phase3_verdict` looks for `qcompass-cosmology.ucglef1`, which no key matches, so cosmology's citation criterion was and is not met.
-    - The H₂ bench manifest's DOI 10.1007/978-3-319-16729-9 could not be verified (doi.org and Crossref are not reachable from here).
+    - The old H₂ constant, -1.1372744 Ha, is still in three package tests (`qcompass-core/tests/test_m13_pyscf.py`, `qfull-chemistry/tests/test_sim_protocol.py`, `qfull_chem/audit/test_s_chem_1.py`), two of which attribute it to "PySCF docs / Szabo-Ostlund". We have not checked that attribution. PySCF 2.14.0 gives this value at R = 0.741 Å, not at the 0.74 Å they use. The two that compare energies allow 1e-3 Ha, so they pass either way.
+    - `F1-F7.json`: F1's fifteen audit rows each cite a paper with the note "Standard." We have not checked them against those papers (P4-03).
 - **[Decision-by-build 1] The Configurator's custom-potential default carries `phi0 = 5.5`.**
   - **Why.** After the round-3B merge (`0b8bf5b`), API3's submit-time check needs `params['phi0']` for custom potentials, because `couplings.initial_field` has no physics default for an arbitrary expression. FE3's default had `params: {}`, so the default custom config could not run (FE3 verifier, MEDIUM).
   - **Value.** The default snippet is main's Starobinsky potential, so it takes the code's documented Starobinsky starting value, φ₀ = 5.5 M_Pl (≈ 60 e-folds, `initial_field`). Nothing new is invented, and the UI renders the key as an editable field.
@@ -1213,6 +1227,7 @@ CLI: `bake` (JSON + Zarr, `--formula-variant`), `demo`, `serve`, `check` (now 8 
 - **[PH-NIT] m = 5.82e-6 versus Decision 11's "≈ 5e-6" is rounding.**
   - Independent mpmath: m = 5.81947e-6 at N_e = 60. m = 5e-6 needs N_e = 69.30 or f_a = 5.361. The non-reduced M_Pl gives 1.16e-6.
   - `natural.py`'s docstring now states the computed value and these numbers, plus the exact-trajectory pivot (61.12 e-folds before ε_H = 1).
+  - Added 2026-12-21: these numbers leave out the Gauss–Bonnet term. With the back-reaction on, an unreviewed P1-08 probe gives m = 5.256e-6, close to the paper's ~5e-6.
   - The e-fold estimates are corrected in `couplings.py` and `natural.py`. For the benchmark, τ = −5 / −1 / −0.1 are 10.06 / 8.35 / 5.84 e-folds before the end, not "≈ 8.5 / 6.9" (the de Sitter estimate). Starobinsky gives 9.17 / 7.54 / 5.19.
   - `test_natural_benchmark`'s comment is corrected.
 - **[PH-M tests] Two frozen tests do not discriminate; neither can be edited (R5).**
@@ -1822,6 +1837,7 @@ and the M8 `/ws/qcompass/...` route already use.
     - New: the same with `"OBS"`, plus `(row.label, row.arxivId, row.target) == ("Observed η_B (Planck 2018)", "1807.06209", OBSERVED_ETA_B)` and the bibliography title of that id. Coverage rises.
   - `backend/tests/unit/test_m4_units_and_refusal.py::test_s8_s14_do_not_publish_a_refused_eta_b`.
     - Old: `c.references == ["1702.07689"]`. New: `c.references == ["1807.06209"]`. Verdict FAIL, value None and the "UV" note are unchanged.
+  - Renamed, body unchanged: `backend/tests/unit/test_m4_v4_route.py::test_the_cross_check_fails_when_an_m4_ingredient_is_wrong` → `..._is_changed`. One of the eight changes is V4 Eq. 8's prefactor as printed, and the old name called it wrong.
   - Not assertions: the id of the V4 Eq. 8 prefactor mutation in `test_m4_v4_route.py` is now `prefactor_v4_eq8_as_printed`, and the reason text of the V2 `xfail` in `test_qcompass_adapter.py`. The `xfail` itself, `strict=False` and the test body are untouched.
 
 ## Removals with replacement

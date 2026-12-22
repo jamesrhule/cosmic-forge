@@ -1,0 +1,687 @@
+[
+ {
+  "branch": "build/w2-scout",
+  "headSha": "76a58429ca451956f1178af9cd9aed8b3f0b3192",
+  "changes": [
+   {
+    "file": "docs/build/evidence/w2-scout/scout.json (P1-08 currentState, verdict)",
+    "old": "VERDICT: no honest route to 'eta_B within 10 % of the paper' exists. ... What can be recovered honestly is the paper's mechanism (background, onset, growth exponent), and that recovers well.",
+    "new": "VERDICT: we have no route to 'eta_B within 10 % of the paper': the paper gives no eta_B value and takes the observed asymmetry as its input. ... What our probe does recover is the paper's mechanism (background, onset, growth exponent), and it recovers that closely.",
+    "why": "Says what our computation does; the asymmetry is the paper's input (Decision 23)."
+   },
+   {
+    "file": "docs/build/evidence/w2-scout/scout.json (P1-08 currentState, summary of 1702.07689)",
+    "old": "Its only quantitative claims are ... The cutoff is chosen to match the data. / Comparison number n_L/s ~ 2.4e-10, which is the Planck OBSERVATION, not a prediction. / 'NO TABLE, and NO eta_B VALUE', 'AFTER', 'SHARP'",
+    "new": "Its quantitative statements about the asymmetry are ... The cutoff is a free input chosen in the plausible range, and the observed asymmetry is an input too. / The paper compares with n_L/s ~ 2.4e-10, which is the observed value (Planck), not a V2 prediction. / same facts in lower case",
+    "why": "Tone rule on the authors' choices; observed-value label."
+   },
+   {
+    "file": "docs/build/evidence/w2-scout/scout.json (P1-08 currentState, heading and item 1)",
+    "old": "WHY 10 % IS NOT DEFINED OR REACHABLE ... 1. No target. The repo's 6.1e-10 ... is the observed baryon asymmetry (...), reached in the paper by choosing mu.",
+    "new": "WHY WE HAVE NO 10 % COMPARISON, AND WHAT OUR PROBES COULD NOT REPRODUCE (my own unreviewed probe code ...) 1. No V2 value to compare with. The repo's 6.1e-10 ... is the observed baryon asymmetry (Planck; ...). In the paper it is an input, and mu is a free input.",
+    "why": "6.1e-10 is the observed value, never a V2 target."
+   },
+   {
+    "file": "docs/build/evidence/w2-scout/scout.json (P1-08 currentState, item 2)",
+    "old": "Eq. 23 at the paper's own rounded inputs gives 5e-9 with Xi = 2e5 and 2.4e2 with its measured Xi = 3.0e5.",
+    "new": "Our evaluation of Eq. 23 depends strongly on the inputs. At mu = 25m and the rounded values quoted in the text it gives 5e-9 with the estimate Xi = 2e5 and 2.4e2 with the fitted Xi = 3.0e5.",
+    "why": "Reports our evaluation, not a verdict. The inputs were checked against the probe script and the paper."
+   },
+   {
+    "file": "docs/build/evidence/w2-scout/scout.json (P1-08 currentState, item 3)",
+    "old": "The printed prefactor 1e-4 is a rounding: the paper's algebra gives 6.6e-5 (Eq. 23) and 3.3e-5 (Eq. 20).",
+    "new": "Eqs. 20 and 23 print the order-of-magnitude prefactor 1e-4. Dividing Eqs. 19 and 22 by the paper's entropy density, we get 6.6e-5 for Eq. 23 and 3.3e-5 for Eq. 20.",
+    "why": "What is printed, and what we get."
+   },
+   {
+    "file": "docs/build/evidence/w2-scout/scout.json (P1-08 currentState, item 4)",
+    "old": "Eq. 1's coefficient is 24x that of V3 Eq. 2.24 and V4 Eq. 1 (3/(24(4 pi)^2)), which M4 uses. Eq. 18 is also a factor 2 below the de Sitter first-order result (-2 H^2 thetadot/a, checked with mpmath; V3 Eq. 2.30 agrees).",
+    "new": "Anomaly coefficient: Eq. 1 prints 3/(16 pi^2). V3 Eq. 2.24 and V4 Eq. 1 print 3/(24(4 pi)^2), which M4 uses. The ratio of the two is 24. First-order de Sitter response: our mpmath evaluation gives -2 H^2 thetadot/a, which V3 Eq. 2.30 also gives. Eq. 18 prints -H^2 thetadot/(a M_P^4), i.e. -H^2 thetadot/a in units M_P = 1, and we have not reproduced that coefficient.",
+    "why": "'Off by a factor' becomes printed form, form used, and what we did not reproduce. Eq. 18 was read from the PDF page."
+   },
+   {
+    "file": "docs/build/evidence/w2-scout/scout.json (P1-08 currentState, item 5)",
+    "old": "Eq. 22 does not follow from Eq. 17. With the solved modes, a^3 n_L oscillates and changes sign at late times: n_L/s spans [ranges at 15m, 20m, 25m], against Eq. 22's 3.9e-10, 6.5e-3, 8.9e4. There is no late-time value to compare.",
+    "new": "Eq. 17 evaluated directly. With our solved modes, a^3 n_L oscillates and changes sign at late times: n_L/s spans [same ranges]. Eq. 22 evaluates to 3.9e-10, 6.5e-3 and 8.9e4 at the same cutoffs. We have not reproduced Eq. 22's values from our evaluation of Eq. 17, and our evaluation gives no late-time value to compare.",
+    "why": "Decision 23 forbids 'does not follow from another'."
+   },
+   {
+    "file": "docs/build/evidence/w2-scout/scout.json (P1-08 currentState, item 6)",
+    "old": "The needed cutoff is outside the calculation's own validity: gravitational-wave energy passes the total background energy at kUV ~ 8.5 m a* ~ 1.1e14 GeV, while the match needs 15-25 m.",
+    "new": "Validity bound in our probe: the gravitational-wave energy we compute passes the total background energy at kUV ~ 8.5 m a* ~ 1.1e14 GeV. The cutoff that would be needed to give the observed asymmetry is 15-25 m, above that bound.",
+    "why": "mu appears only as 'the cutoff that would be needed', next to the validity bound."
+   },
+   {
+    "file": "docs/build/evidence/w2-scout/scout.json (P1-08 currentState, item 7)",
+    "old": "TRAP: at 15m the time-averaged direct value is 2.4e-10, equal to the observed number. Choosing that mu and averaging would be a tuned coincidence (R6) and must not be reported as recovery.",
+    "new": "A trap for our own reporting: at 15m our time-averaged direct value is 2.4e-10, equal to the observed number. If we picked that mu and averaged, the agreement would be a coincidence we had tuned (R6). We must not report it as recovery.",
+    "why": "The warning is about our conduct and now reads that way."
+   },
+   {
+    "file": "docs/build/evidence/w2-scout/scout.json (P1-08 currentState, recovery list and M1-M7)",
+    "old": "The upper limit 0.2 did not reproduce: ... / One mode does not match well: Re v amplitude at 20m is 1.7e16 against about 5e16 read off Fig. 2. / about 29 orders below the target",
+    "new": "We have not reproduced the upper limit 0.2: ... / We have not reproduced one mode amplitude: our Re v amplitude at 20m is 1.7e16, and we read about 5e16 off Fig. 2. / at high that is about 29 orders below the observed n_L/s ~ 2.4e-10. The list heading now says 'WHAT OUR PROBE RECOVERS (no fitted input), AND TWO MISMATCHES'.",
+    "why": "The two mismatches are stated as mismatches of our computation; an observed value is not a target."
+   },
+   {
+    "file": "docs/build/evidence/w2-scout/scout.json (P1-08 currentState, cutoff-free n_L and V3)",
+    "old": "On the paper's delta = -1 benchmark no cutoff-free value exists: ... so no adiabatic order converges. / V3's own conclusion is that the scenario fails (n_B/s <= ~1e-16).",
+    "new": "On the delta = -1 benchmark our method gives no cutoff-free value: ... so we find no adiabatic order that converges. / For the scenario V3 studies, it reports n_B/s <= ~1e-16.",
+    "why": "Limits the statement to our method and removes a verdict on one paper through another."
+   },
+   {
+    "file": "docs/build/evidence/w2-scout/scout.json (P1-08 currentState and externalFacts, V5)",
+    "old": "the paper has NO ghost bound. 'Ghost' appears once in each of v1-v3, naming another theory. / Contains no ghost bound in v1, v2 or v3",
+    "new": "we found no ghost bound in it, so 'ghost bounds' in PLAN and in our bibliography does not describe it. 'Ghost' appears once in each of v1-v3, in the name of another theory. / We found no ghost bound in v1, v2 or v3",
+    "why": "The label is ours; the paper lacks nothing it promised."
+   },
+   {
+    "file": "docs/build/evidence/w2-scout/scout.json (P1-08 plan steps 2, 3 and 10)",
+    "old": "n_L/s ~ 2.4e-10 is the Planck observation; mu is free ... V3 and V4 have 1/24 of it / tests that can pass honestly / mismatches until they are understood / Correct claims that are untrue now ... (6.1e-10 is the observation, so relabel it)",
+    "new": "n_L/s ~ 2.4e-10 is the observed value (Planck); mu is a free input ... as printed in Eq. 1, with the note that V3 Eq. 2.24 and V4 Eq. 1 print 3/(24(4 pi)^2), 1/24 of it, which the engine uses / tests that our probe says can pass / mismatches with our computation until we understand them / Correct claims of ours that are untrue now ... (6.1e-10 is the observed value, Planck, not a V2 prediction, so relabel it)",
+    "why": "Same plan; the observed value is labelled and the untrue claims are identified as ours."
+   },
+   {
+    "file": "docs/build/evidence/w2-scout/scout.json (P1-08 doneWhenTest and blockedOnJames)",
+    "old": "target 6.1e-10 (observed value; the paper gives none) / the paper's sharp-cutoff prescription has no late-time limit / to confirm it does not add a value the arXiv version lacks",
+    "new": "observed value 6.1e-10 (Planck; the paper gives no eta_B value, so this is a comparison, not a V2 target) / our evaluation of the paper's sharp-cutoff expression (Eq. 17) with the solved modes finds no late-time limit / to check whether it gives an eta_B value that v1 does not",
+    "why": "6.1e-10 is never a target; the late-time statement is about our evaluation."
+   },
+   {
+    "file": "docs/build/evidence/w2-scout/scout.json (P1-08 risks)",
+    "old": "Choosing mu near 15m, or averaging over a chosen time window, can land on 2.4e-10 ... / ... re-derive both before they go in the ledger as statements about a published paper / Two reproduced quantities disagree with the paper / the paper's 24x anomaly coefficient ... is only legitimate inside the V2 benchmark module",
+    "new": "If we picked mu near 15m, or averaged over a time window of our choice, our number could land on the observed 2.4e-10 ... report mu only as 'the cutoff that would be needed', next to the validity bound / ... re-derive both. Until then the ledger says only what our computation finds, and after that at most 'we were unable to reproduce' (Decision 23) / Two quantities we computed do not match the paper's ... Publish them as mismatches / We use it [V2 Eq. 1's coefficient, 24 times the V3/V4 form] only inside the V2 benchmark module, labelled, never in the pipeline",
+    "why": "Puts Decision 23's rules into the ticket's own risk list."
+   },
+   {
+    "file": "docs/build/evidence/w2-scout/scout.json (P1-07 and P1-12 risks)",
+    "old": "If the paper's A_s is given a realistic uncertainty (a few per cent) / V3 itself says the finite part is scheme-dependent, so a scheme term below 0.5 % is not reachable in this model / The published docs would still claim V2 recovery",
+    "new": "If the benchmark's A_s is given an uncertainty of a few per cent / V3 states that the finite part depends on the scheme, so we do not expect a scheme term below 0.5 % in this model / Our published docs would still claim V2 recovery",
+    "why": "'Realistic' implied a criticism; the reachability statement is our expectation; the docs are ours."
+   },
+   {
+    "file": "docs/build/evidence/w2-scout/scout.json (v2-physics crossTicketNotes)",
+    "old": "6.1e-10 is the observed asymmetry, reached there by choosing the cutoff / This is the honest content for the freeze PR / The paper's own numbers confirm it / the 24x difference in the anomaly coefficient / V2's eta_B target does not exist in the paper / before the ledger says a published equation does not follow from another",
+    "new": "6.1e-10 is the observed asymmetry (Planck), which the paper takes as an input, with the cutoff a free input chosen in the plausible range / This is the content for the freeze PR / The observed values are consistent with it / the two printed forms of the anomaly coefficient (V2 Eq. 1: 3/(16 pi^2); V3 Eq. 2.24 and V4 Eq. 1: 3/(24(4 pi)^2), the one the engine uses; ratio 24) / The paper gives no eta_B value, so there is no V2 target for it / The ledger says only what our computation finds; after an independent re-derivation it may say 'we were unable to reproduce' (Decision 23)",
+    "why": "Same rules applied to the hand-off notes the W2 lanes will read."
+   },
+   {
+    "file": "docs/build/evidence/w2-scout/scout.json (P1-09, P1-10, P1-11 and inference-book crossTicketNotes)",
+    "old": "misprints and signs in V3 and V4 / Two known sign problems are open / The V2 benchmark gives r = 0.086 ... should say so / a null result excludes it / the V2 chapter prints the measured value, the paper's value and the gap / a value within 10 % of the paper / So the paper's eta_B depends on a chosen cutoff",
+    "new": "which forms and signs of the V3 and V4 equations M4 uses / Two open points in our own docstrings / Our slow-roll evaluation of the V2 benchmark gives r = 0.086 ... should state both numbers / a null result would exclude that benchmark / the measured value, the observed value (Planck; the paper gives no eta_B value) and the gap / a value that passes PLAN's 10 % check (against the observed value; the paper gives no eta_B value) / The cutoff there is a free input chosen in the plausible range, and the observed asymmetry is an input too",
+    "why": "Removes 'misprints'; stops the book plan calling an observed number the paper's value."
+   },
+   {
+    "file": "docs/build/evidence/w2-scout/scout.json (P1-05 plan; P2-05 doneWhenTest)",
+    "old": "Kawai-Kim's own cutoff of ~3e14 GeV lives in this regime / marked as a cited input if those formulas cannot be reproduced",
+    "new": "The cutoff Kawai & Kim quote (~3e14 GeV) lies in this regime / marked as a cited input if we cannot reproduce it from those formulas",
+    "why": "Tone, and says who could not reproduce."
+   }
+  ],
+  "bibliography": [],
+  "correctedTests": [],
+  "deferredToRebaseline": [],
+  "checks": [
+   "Read all six areas of scout.json in full, plus Decisions 13, 16, 20, 22, 23 and 24 (LEDGER.md on build/w1-npm2, since this branch's copy predates 23 and 24) and PLAN.md Part 1.",
+   "52 replacements in 19 string fields. A structural comparison of 5329bea with the new file shows the same keys, the same list lengths and an unchanged notice line. Every number in the old file is still present, counted by occurrence.",
+   "Phrase scan of the new file: no 'misprint', 'typo', 'does not follow', 'no honest', 'own algebra' or 'scenario fails'. Every 6.1e-10 is labelled as the observed value. The remaining hits for 'wrong', 'broken' and similar concern our own code, software packages or our pins.",
+   "Checked against arXiv:1702.07689 v1 (PDF): Eqs. 17-23, the 2.4e-10 comparison, Xi ~ 2e5 (estimate) and 3.0e5 (fit), and the mu ~ 25m text. The prefactors, the 5e-9 and 2.4e2 values, and the -2 against -1 coefficient were checked by reading the probe scripts (run5.py, run6.py) and by hand. No probe was re-run.",
+   "gitleaks git . --redact --no-banner --exit-code 1: 509 commits scanned, no leaks, exit 0 (before the push).",
+   "bunx prettier --check on scout.json: exit 0, but docs/build/ is in .prettierignore, so this proves little. The file was rewritten with the same JSON formatting as before (2-space indent, no final newline).",
+   "Two commits, 1205b0a (v2-physics area) and 76a5842 (other areas), pushed as a normal fast-forward to build/w2-scout only. The remote head equals the local head. GitHub reported 0 check runs on the head right after the push.",
+   "No test suite was run: the only file changed is this JSON evidence file."
+  ],
+  "remaining": "1. This branch's inherited LEDGER.md still has the old characterisations: line 293 (Decision-by-build 29, 'misprints in V3 and V4') and lines 327-328 (Decision-by-build 33, 'Eq. 8 contradicts Eq. 1', 'Eq. 8's misprint'). Line 1249 also matched the search and needs a look. docs/build/lanes/W1-r5-phys.md:63 has the same wording. My task was scout.json only, so I left them. The copy of LEDGER.md on build/w1-npm2 also still had the Decision-by-build 29 and 33 wording when I read it.\n\n2. The old wording stays readable in public history (c7e0c40 and 5329bea), because rewriting the branch is not allowed (R12).\n\n3. Decision 23 asks for numbers with a committed script. The probe scripts behind these numbers exist only in the scratchpad (w2-scout/v2-physics/probe). The planned backend/scripts/p108_measure.py has to regenerate them before they are used anywhere else.\n\n4. I kept plan statements that Decisions 23 and 24 have since overtaken, because the task was to change only the characterisation:\n- P1-08's optional request for a journal copy.\n- The visualizer note that Decision 13(b) waits on a publishable eta_B.\n- P4-05's request to allow zenodo.org.\nThe W2 lanes should follow the ledger on these three."
+ },
+ {
+  "branch": "build/w1-decision23",
+  "headSha": "f00d896253c018c72f5a7c01588947808359673c",
+  "changes": [
+   {
+    "file": "backend/src/ucgle_f1/m8_agent/runs.py",
+    "old": "Row {id: \"V2\", label: \"Kawai-Kim 1702.07689\", arxivId: \"1702.07689\"}, target = 6.1e-10; docstring 'static V2 band'",
+    "new": "Row {id: \"OBS\", label: \"Observed η_B (Planck 2018)\", arxivId: \"1807.06209\"}, target = OBSERVED_ETA_B, whose comment gives the source: Planck 2018 Table 2, TT,TE,EE+lowE+lensing, Ω_b h² = 0.02237 ± 0.00015; with η10 = 273.754 Ω_b h² (arXiv:1912.01132 Eq. A24) that is (6.12 ± 0.04)e-10",
+    "why": "6.1e-10 is an observation. Planck 2018 prints no η_B itself, so the conversion is cited. A refused η_B still yields no row."
+   },
+   {
+    "file": "backend/src/ucgle_f1/domain.py, src/types/domain.ts, packages/ts/qcompass-frontend-sdk/{openapi.json,src/generated/openapi.ts}",
+    "old": "ValidationBenchmarkId = V1..V8",
+    "new": "V1..V8 plus OBS; expectedEta_B documented as a comparison value, never a prediction of the cited paper",
+    "why": "The observed value needs an id that is not a benchmark paper. Additive, so stored results with V1-V8 still validate (R2). SDK regenerated."
+   },
+   {
+    "file": "backend/src/ucgle_f1/m7_infer/audit.py",
+    "old": "S14 named 'V2 Kawai-Kim recovery band'; S8 and S14 cite 1702.07689",
+    "new": "S14 named 'η_B order-of-magnitude band'; S8 and S14 cite 1807.06209; S15's list gains it",
+    "why": "The check is a 1e-14 to 1e-7 band, not a recovery. Verdicts and thresholds are unchanged."
+   },
+   {
+    "file": "backend/src/ucgle_f1/m8_agent/tools/research.py, adapters/qcompass.py, m7_infer/pipeline.py, backend/README.md, README.md, backend/docs/agent_demo.ipynb, backend/configs/kawai_kim_baseline.yaml, backend/audit/conftest.py (docstring), scripts/gen_visualizer_fixtures.py (comment)",
+    "old": "'sets the η_B target', 'V2's 6.1×10⁻¹⁰', 'V2 recovery requires precision=high', 'match V2 eta_B', 'V2 baseline'",
+    "new": "Observed value (Planck 2018). V2 gives no η_B value, and η_B is refused today because of the UV band.",
+    "why": "Decision 23 relabel"
+   },
+   {
+    "file": "backend/tests/test_qcompass_adapter.py",
+    "old": "xfail reason: 'fixture's published value (6.1e-10) ... Recovery to 6.1e-10 within 10% lands when the V2 calibration prompt ships'",
+    "new": "Reason says the number is synthetic, equals the observed value, is not a Kawai-Kim prediction, and that the pipeline refuses η_B (UV band, P1-04)",
+    "why": "Reason text only. The xfail, strict=False and the test body are untouched."
+   },
+   {
+    "file": "src/components/configurator/ActionsRail.tsx, src/lib/domains/cosmology.ucglef1.ts, src/components/parameter-heatmap.tsx",
+    "old": "'η_B target:' in the benchmark sheet; comments calling 6.1e-10 a target",
+    "new": "'η_B reference:'; comments say observed value (Planck 2018)",
+    "why": "The sheet is closed on /, so no R19 pixel changes. The locales (en.json and es.json; there is no fr-CA file) contain no such string."
+   },
+   {
+    "file": "public/fixtures/runs/{kawai-kim-natural,starobinsky-standard,gb-off-control,failing-run}.json",
+    "old": "V2 row 'Kawai-Kim natural η_B' / 1702.07689; V1 1308.4399; V3 'Bastero-Gil GB inflation' 1607.04489; V4 1208.4173; V5 2007.10977; V6 'Planck ns recovery'",
+    "new": "OBS row 'Observed η_B (Planck 2018)' / 1807.06209; V1 1301.2598; V3 '(synthetic target, no source)' with an empty id; V4 1208.2807; V5 2007.09150; V6 'Observed n_s (Planck 2018)'. Rows with invented targets say '(synthetic target)'.",
+    "why": "Labels and ids only. Every value, shape and synthetic flag is unchanged."
+   },
+   {
+    "file": "public/fixtures/benchmarks.json, public/fixtures/formulas/F1-F7.json",
+    "old": "'V2 baseline used for η_B recovery checks.'; bench-adshead 1308.4399; F2 1607.04489, F3 1208.4173, F6 2007.10977",
+    "new": "The paper gives no η_B value and the reference is the observed one; the other three entries say their η_B reference is synthetic; 1301.2598; F2 and F6 have no reference; F3 1208.2807",
+    "why": "Relabel, and ids that belonged to unrelated papers"
+   },
+   {
+    "file": "public/fixtures/chat/transcripts/{load_run,cite_paper}.jsonl",
+    "old": "'η_B = 6.10×10⁻¹⁰.'; BibTeX title 'Gauss-Bonnet leptogenesis'",
+    "new": "'... (synthetic fixture value, set to the observed one, Planck 2018).' in tokens and message; real title, Phys. Lett. B 789, 145 (2019)",
+    "why": "Relabel and a wrong title"
+   },
+   {
+    "file": "packages/qcompass-bench/src/qcompass_bench/manifests/cosmology/{kawai-kim-natural,starobinsky-standard}.yaml",
+    "old": "'Targets the V2 ... observed baryon-asymmetry value'; 'Starobinsky alone undershoots observed η_B by construction'",
+    "new": "Reference is the observed value (Planck 2018, Table 2), not a prediction or recovery target of 1702.07689; the Starobinsky reference is marked synthetic",
+    "why": "Relabel. The budget numbers are unchanged."
+   },
+   {
+    "file": "docs/qcompass/paper/preprint.md",
+    "old": "UCGLE-F1 'reproduces the Kawai-Kim 2024 V1-V8 recovery suite'; section 3 lists η_B tables for cosmology",
+    "new": "States what is computed, the two-route agreement (5.4e-7, 1.8e-7, 1.75e-6, docs/build/evidence/P1-04.md), what the routes share, and that η_B is refused. Section 3 has no η_B row.",
+    "why": "The old claim was untrue"
+   },
+   {
+    "file": "docs/build/LEDGER.md (Decision-by-build 29 and 33), docs/build/lanes/W1-p104.md, docs/build/lanes/W1-r5-phys.md, backend/src/ucgle_f1/m4_anomaly/{adiabatic,physical,v4_route}.py",
+    "old": "'misprints in V3 and V4', 'must read a³', 'Eq. 8 contradicts Eq. 1', 'Paper inconsistencies found'",
+    "new": "What each equation prints, which form the code uses, and 'we were unable to reproduce' for the second-line c-log sign of V3 Eq. 3.21 and for Q_A with V4 Eq. 8's printed prefactor (M4 is then 4π times the route's value, relative disagreement 11.6). V3's author list corrected to Kamada, Kume, Yamada.",
+    "why": "Neutral wording. All equations and numbers are kept."
+   },
+   {
+    "file": "docs/build/evidence/gate1-round2/{p104-staging-fix-verify,round5-phys-verify}.txt",
+    "old": "Seven phrases: 'Paper inconsistencies', 'paper-typo notes', 'needs a^3, not a^-3', 'is wrong', 'misprint' (twice), 'contradicts V4's printed'",
+    "new": "Neutral phrases, each marked [reworded, Decision 23]",
+    "why": "Raw reports: only the phrase is changed. Both files still parse as JSON."
+   },
+   {
+    "file": "packages/qfull-condmat/README.md, manifests/condmat/otoc-loschmidt.yaml, packages/qfull-hep/README.md, scadapt_vqe/__init__.py, manifests/hep/schwinger-1+1d.yaml",
+    "old": "'Mi et al. Nature 2024 / Andersen et al. arXiv:2310.06813' on '65-qubit IBM Heron'; Farrell et al. arXiv:2401.04188",
+    "new": "Google Quantum AI, Nature 2025, doi:10.1038/s41586-025-09526-6, arXiv:2506.10191; arXiv:2308.04481",
+    "why": "2310.06813 is a number-theory paper and 2401.04188 is about a planetarium sonification show"
+   },
+   {
+    "file": "docs/build/LEDGER.md",
+    "old": "No record of how Decision 23 was applied",
+    "new": "One line under Decision 23 on the reworded entries; a '[Decision 23 applied]' entry with the open findings; a Corrected tests entry",
+    "why": "R4 bookkeeping"
+   }
+  ],
+  "bibliography": [
+   {
+    "key": "references.bib: qcompass-cosmology-kawaikim-2024",
+    "verdict": "fabricated-replaced",
+    "evidence": "'Kawai, H. and Kim, J. E.', Phys. Rev. D 110, 123456, 'V1-V8 recovery suite'. Now qcompass-cosmology-kawaikim-2019: Shinsuke Kawai and Jinsu Kim, 'Gauss-Bonnet Chern-Simons gravitational wave leptogenesis', arXiv:1702.07689, whose arXiv page gives doi 10.1016/j.physletb.2018.12.019. Volume 789, page 145 come from Decision 23."
+   },
+   {
+    "key": "references.bib: qcompass-chemistry-h2-fci-2021",
+    "verdict": "corrected",
+    "evidence": "The paper is real: arXiv:2011.03494, PRX Quantum 2, 030305 (2021). Full author list and eprint added. Key renamed qcompass-chemistry-femoco-thc-2021 because the paper is not about H2 FCI."
+   },
+   {
+    "key": "references.bib: qcompass-hep-schwinger-2024",
+    "verdict": "corrected",
+    "evidence": "arXiv id 2401.04188 is an unrelated paper. Farrell, Illa, Ciavarella, Savage is arXiv:2308.04481. PRX Quantum 5, 020315 confirmed by the APS DOI page found through web search."
+   },
+   {
+    "key": "references.bib: qcompass-nuclear-0nbb-2026",
+    "verdict": "corrected",
+    "evidence": "The DOI was right, but the title, first author's initial and page were not. arXiv:2506.05757 carries doi 10.1038/s41467-026-68536-8, 'Pathfinding Quantum Simulations of Neutrinoless Double-Beta Decay', Ivan A. Chernyshev et al. Nat. Commun. 17, 1826 comes from web search results only."
+   },
+   {
+    "key": "references.bib: qcompass-condmat-otoc-2023",
+    "verdict": "fabricated-replaced",
+    "evidence": "'Maldacena, Stanford, Yang 2023, Out-of-time-order correlators and the chaos bound' was not found. Now Maldacena, Shenker, Stanford, 'A bound on chaos', arXiv:1503.01409, JHEP08(2016)106. Key qcompass-condmat-otoc-2016."
+   },
+   {
+    "key": "references.bib: qcompass-amo-rydberg-2022",
+    "verdict": "correct",
+    "evidence": "arXiv:2202.09372, Science 376, 1209 (2022), doi 10.1126/science.abo6587. Eprint and DOI added."
+   },
+   {
+    "key": "references.bib: qcompass-gravity-syk-2020",
+    "verdict": "corrected",
+    "evidence": "arXiv:2008.02303 is 'A Sparse Model of Quantum Holography' by Xu, Susskind, Su, Swingle. Neither arXiv nor a web search shows a journal version, so the key is now preprint-sparse-syk-2020 and phase3_verdict no longer counts it as peer-reviewed."
+   },
+   {
+    "key": "references.bib: qcompass-statmech-qae-2021",
+    "verdict": "corrected",
+    "evidence": "Suzuki et al. is 'Amplitude estimation without phase estimation', arXiv:1904.10246, Quantum Inf. Process. 19, 75 (2020). Key qcompass-statmech-qae-2020."
+   },
+   {
+    "key": "references.bib: new entries planck-2018-vi, fields-2020, kamada-2020, preprint-maleknejad-2024",
+    "verdict": "correct",
+    "evidence": "Added for the preprint and the 6.1e-10 source. Titles, authors and DOIs from arXiv:1807.06209, 1912.01132, 2007.08029 and 2412.09490. Keys stay outside the qcompass-<domain> namespace."
+   },
+   {
+    "key": "bibliography.json: V2 (1702.07689)",
+    "verdict": "corrected",
+    "evidence": "Title was 'Gauss-Bonnet inflation and the origin of primordial gravitational leptogenesis'. arXiv gives 'Gauss-Bonnet Chern-Simons gravitational wave leptogenesis'."
+   },
+   {
+    "key": "bibliography.json: V3 (2007.08029)",
+    "verdict": "corrected",
+    "evidence": "Real title 'Renormalization in gravitational leptogenesis with pseudo-scalar-tensor coupling'; authors Kamada, Kume, Yamada; JCAP 10 (2020) 030 from the arXiv DOI."
+   },
+   {
+    "key": "bibliography.json: V4 (2412.09490)",
+    "verdict": "corrected",
+    "evidence": "Real title 'Gravitational ABJ Anomaly, Stochastic Matter Production, and Leptogenesis'; author Azadeh Maleknejad. Role now names Eqs. 1, 7, 8, 12, 14."
+   },
+   {
+    "key": "bibliography.json: V5 (2403.09373)",
+    "verdict": "corrected",
+    "evidence": "Real title 'Gravitational Waves in Chern-Simons-Gauss-Bonnet Gravity'; Daniel, Jenks, Alexander; Phys. Rev. D 109, 124012. The role no longer claims a ghost bound: in v1 to v3 the word 'ghost' occurs once, in 'ghost-free scalar-tensor gravity'."
+   },
+   {
+    "key": "bibliography.json: OBS (1807.06209)",
+    "verdict": "correct",
+    "evidence": "New entry. Planck 2018 VI, A&A 641, A6 (2020). Table 2 read in the arXiv PDF."
+   },
+   {
+    "key": "fixtures: 1308.4399",
+    "verdict": "fabricated-replaced",
+    "evidence": "It is the Herschel Stripe 82 survey. Replaced by arXiv:1301.2598, Adshead, Martinec, Wyman, Phys. Rev. D 88, 021302 (2013)."
+   },
+   {
+    "key": "fixtures: 1208.4173",
+    "verdict": "fabricated-replaced",
+    "evidence": "It is the Vertica database paper. Replaced by arXiv:1208.2807, Maleknejad, Noorbala, Sheikh-Jabbari, the closest match to the label."
+   },
+   {
+    "key": "fixtures: 1607.04489",
+    "verdict": "fabricated-removed",
+    "evidence": "It is a heavy-ion paper. An arXiv search for a Gauss-Bonnet paper by Bastero-Gil returned nothing."
+   },
+   {
+    "key": "fixtures: 2007.10977",
+    "verdict": "fabricated-replaced",
+    "evidence": "It is a plasma-wakefield paper. ULYSSES is arXiv:2007.09150. In F6 (spectator axion) the id is removed instead."
+   },
+   {
+    "key": "fixtures: 2110.00483",
+    "verdict": "correct",
+    "evidence": "BICEP/Keck XIII, Phys. Rev. Lett. 127, 151301 (2021). Unchanged."
+   },
+   {
+    "key": "ulysses citations in m5_boltzmann (2007.09150, 2301.05722) and Satoh-Soda 0806.4594",
+    "verdict": "correct",
+    "evidence": "Titles and authors match on arXiv."
+   },
+   {
+    "key": "src/lib/qcompass/hamiltonianRegistry.ts: 10.1016/0010-4655(89)90033-7",
+    "verdict": "correct",
+    "evidence": "Knowles and Handy, Comput. Phys. Commun. 54, 75 (1989), confirmed by web search."
+   },
+   {
+    "key": "manifests/chemistry/h2-sto3g.yaml: 10.1007/978-3-319-16729-9",
+    "verdict": "could-not-verify",
+    "evidence": "Crossref is blocked from here, and two web searches found no book with this DOI or ISBN. Left as it is and ledgered."
+   }
+  ],
+  "correctedTests": [
+   "backend/tests/unit/test_eta_b_gating.py: test_a_publishable_eta_b_still_yields_the_v2_row renamed test_a_publishable_eta_b_yields_the_observed_row. Old: (row.id, row.observed, row.relativeError, row.status) == (\"V2\", _IN_BAND, 0.0, \"match\"). New: the same with \"OBS\", plus (row.label, row.arxivId, row.target) == (\"Observed η_B (Planck 2018)\", \"1807.06209\", OBSERVED_ETA_B) and a check of that id's bibliography title. Coverage rises.",
+   "backend/tests/unit/test_m4_units_and_refusal.py::test_s8_s14_do_not_publish_a_refused_eta_b. Old: c.references == [\"1702.07689\"]. New: c.references == [\"1807.06209\"]. Verdict FAIL, value None and the UV note are unchanged.",
+   "Not an assertion: the parametrised mutation id prefactor_v4_eq8_misprint in backend/tests/unit/test_m4_v4_route.py is now prefactor_v4_eq8_as_printed.",
+   "Not an assertion: the reason text of the V2 xfail in backend/tests/test_qcompass_adapter.py. The xfail stays.",
+   "Generated verdict: phase3_verdict's 'peer-reviewed citation' criterion for gravity goes from met to not met. No test or committed report pins it, and all eight domains stay PENDING."
+  ],
+  "deferredToRebaseline": [
+   "No label change had to be deferred: none of the relabelled fields is drawn on the three R19 pages.",
+   "Already owned by the W2 rebaseline under Decision 23 and left as they are: the synthetic η_B values in public/fixtures/runs, events/run-kawai-kim.jsonl and visualizations/kawai-kim-natural.json (eta_B_running 6.1e-10)."
+  ],
+  "checks": [
+   "Backend, full: pytest -q -m 'not slow' in backend/: 1202 passed, 3 deselected, 1 xfailed (the V2 η_B xfail). The slow tests were not run.",
+   "Packages, full: 404 passed, 7 skipped",
+   "vitest: 34 files, 310 tests passed. tsc --noEmit: exit 0. eslint: 0 errors, 15 warnings. prettier --check .: clean. ruff check packages: clean.",
+   "ruff on the changed backend files: two new RUF003 notes for Unicode in comments, on top of about 596 existing findings. CI lints only packages.",
+   "scripts/gen_sdk_types.sh --check: SDK types match",
+   "scripts/check_r19.sh: 9 PNGs match R19.sha256",
+   "dirhash of backend/audit/physics: 42805c73...92dd, equal to golden.lock. No forbidden path is in the diff.",
+   "Chromium before/after (80ddc50 on 4640, this branch on 4641): / and /visualizer are byte-identical.",
+   "/visualizer/kawai-kim-natural is NOT byte-stable even on the base build. The single before/after pair differed by 13 px. In 19 renders per server, four variants appeared on both builds. One more variant appeared once on the base only, and one once on the branch only (4 px, at most 1/255). I read this as existing render noise. Firefox and WebKit were not rendered here; CI's three-browser job decides.",
+   "gitleaks git .: no leaks found, run before my push. Both reworded raw reports parse as JSON.",
+   "Not run: Playwright e2e specs, e2e-live, container builds. CI on the pushed head was not checked."
+  ],
+  "remaining": "Needs a decision or an owner (the first five are in LEDGER under '[Decision 23 applied]'):\n\n1. Preprint release risk. release-please.yml's publish-docs job deploys docs/qcompass/, including paper/preprint.md, to GitHub Pages whenever a release is cut. Decision 23 requires James's sign-off before that leaves the repository. I did not change the workflow or mkdocs.yml.\n\n2. Literature tables with unrelated citations. public/fixtures/literature/*.json and the API copies present numbers as literature values under arXiv ids of unrelated papers: 1909.12380, 2102.04893, 2105.10663, 2208.09384, 1906.10866, 2207.10532, 2304.11926. 2010.00026 is a lattice paper on another theory. They need real sources or a synthetic label (P4-03).\n\n3. V5 ghost bound. I found none in arXiv:2403.09373 v1 to v3. PLAN, S10's name and the demo notebook attribute one to it, so P1-08 needs another source.\n\n4. phase3_verdict looks for 'qcompass-cosmology.ucglef1', which no bibliography key matches, so cosmology's citation criterion was and is not met.\n\n5. The H2 bench manifest's DOI could not be verified.\n\nNot in the LEDGER, for the coordinator:\n- F4, F5 and F7 in F1-F7.json cite real papers whose topic does not obviously match the mechanism.\n- packages/qcompass/README.md lists all eight domains as DELIVERED, and the sample verdict data marks cosmology and HEP DELIVERED, while the verdict pipeline reports PENDING for all eight.\n- The γ⁵ sentence in v4_route.py's docstring is still the residual that Decision-by-build 33 records.\n\nChoices to confirm:\n- The new id OBS in ValidationBenchmarkId.\n- backend/tests/data/gate1_run_result.json keeps the old V2 / Kawai-Kim label, because it is a frozen copy of main's payload used to test legacy results.\n- My ledger entry has no Decision-by-build number, to avoid a clash with the R5-CAPS lane.\n\nPush history: my only push was f00d896 at 22:58 UTC, a fast-forward. The shared clone's reflog shows an earlier push of this branch at b99d950 (22:43 UTC) that I did not make. It held only my commits, and nothing was force-pushed."
+ },
+ {
+  "problems": [
+   {
+    "severity": "MEDIUM",
+    "branch": "build/w2-scout",
+    "file": "docs/build/LEDGER.md",
+    "line": 293,
+    "problem": "At its pushed public head (76a5842) this branch still has all the old text. It differs from 12dcddf only by scout.json.\n- LEDGER.md:293 says 'How M4 reads the misprints in V3 and V4'.\n- LEDGER.md:327-328 says 'Eq. 8 contradicts Eq. 1' and 'Eq. 8's misprint'.\n- m4_anomaly/physical.py:42 and v4_route.py:11 say 'contradicts'.\n- lanes/W1-r5-phys.md:63 and two gate1-round2 reports have the same wording.\n- m8_agent/runs.py:199-204 still sets target 6.1e-10 with id V2 and label 'Kawai-Kim 1702.07689'.\n- preprint.md:11-12 still says the kernel 'reproduces the Kawai-Kim 2024 V1-V8 recovery suite'.\n- Its LEDGER.md does not contain Decision 23 at all.\nChecks (1) and (2) therefore fail on this branch. Editor B mentioned only part of this.",
+    "fix": "Merge build/w1-decision23 (or build/w1-npm2 once it contains it) into build/w2-scout with an ordinary merge commit and push. I ran git merge-tree on the two heads: no conflicts. Do not force-push. No W2 lane should branch from 76a5842 before that merge."
+   },
+   {
+    "severity": "MEDIUM",
+    "branch": "build/w1-decision23",
+    "file": "mkdocs.yml",
+    "line": 54,
+    "problem": "Decision 23 says nothing about these papers leaves the repository (preprint, DOI, methods note) without James's sign-off. mkdocs.yml:53-54 lists paper/preprint.md in the site nav. release-please.yml:149-171 runs `mkdocs gh-deploy --force` on every release, with no approval step. The branch now puts new statements about Kawai & Kim into that page, so the next release publishes them. The ledger records this as an open finding, but nothing prevents it and no ticket owns it. No gh-pages branch exists yet, so nothing has been published so far. The same release also publishes the qcompass-bench manifests to PyPI, and the backend source to GHCR (Dockerfile.cpu:40), including v4_route.py's 'we were unable to reproduce Q_A'.",
+    "fix": "Before this work reaches main, remove the 'Paper' nav entry from mkdocs.yml and add `exclude_docs: paper/` plus an exclusion for references.bib. Drop the link at docs/qcompass/index.md:39. Ledger that the entries return only with James's sign-off. In the same ledger entry, ask James whether docstrings and manifests shipped in wheels and images count as 'released outside the repository'."
+   },
+   {
+    "severity": "LOW",
+    "branch": "build/w1-decision23",
+    "file": "backend/tests/unit/test_m4_v4_route.py",
+    "line": 115,
+    "problem": "The mutation was renamed prefactor_v4_eq8_as_printed, but the comment directly above the table still says 'One wrong ingredient of M4 each'. It therefore still calls V4 Eq. 8's printed prefactor wrong. The module docstring (line 12, 'when one ingredient of M4 is wrong') has the same effect. So does docs/build/evidence/P1-04.md:215, 'when any one of eight physics ingredients of M4 is wrong', whose table includes 'prefactor N/(24·4π) (V4 Eq. 8 as printed)'.",
+    "fix": "Use 'One changed ingredient of M4 each', 'when one ingredient of M4 is changed', and 'when any one of eight physics ingredients of M4 is changed'. No assertion changes."
+   },
+   {
+    "severity": "LOW",
+    "branch": "build/w1-decision23",
+    "file": "backend/src/ucgle_f1/m2_scalar/natural.py",
+    "line": 20,
+    "problem": "The docstring says 'no convention gives 5e-6 at these inputs'. arXiv:1702.07689 itself prints m = Λ²/f ~ 5e-6 for this benchmark, so this says a published number cannot be obtained. The claim also looks untrue: scout.json reports m = 5.256e-6 when Λ is normalised with Gauss-Bonnet back-reaction on, and says this note needs correcting. The editors did not touch or ledger it.",
+    "fix": "Replace it with: 'the Gauss-Bonnet-free slow-roll closed form used here gives 5.82e-6; with it we were unable to reproduce the paper's ~5e-6 (m = 5e-6 would need N_e ≈ 69.3, or f_a ≈ 5.36). An unreviewed probe with Gauss-Bonnet back-reaction gives 5.256e-6 (P1-08)'. Keep all the numbers."
+   },
+   {
+    "severity": "LOW",
+    "branch": "build/w1-decision23",
+    "file": "backend/src/ucgle_f1/m5_boltzmann/ulysses_bridge.py",
+    "line": 5,
+    "problem": "The docstring says the analytic η_B estimate is 'sufficient for the degenerate-hierarchy regime used by V2 (Kawai-Kim, 1702.07689)'. The paper uses no right-handed-neutrino hierarchy. Its only mention of right-handed neutrinos is their absence in the SM (TeX line 453), and it gives no η_B. This is a false statement about the paper that also ties V2 to an η_B calculation.",
+    "fix": "Change it to 'a closed-form analytic estimate of η_B from ΔN_L (sphaleron factor 28/79)' and drop the reference to V2. Docstring only; P1-05 keeps the formula."
+   },
+   {
+    "severity": "LOW",
+    "branch": "build/w1-decision23",
+    "file": "backend/src/ucgle_f1/m7_infer/audit.py",
+    "line": 214,
+    "problem": "S14 was renamed 'η_B order-of-magnitude band' and now cites Planck, with a comment calling [1e-14, 1e-7] an 'Order-of-magnitude band around the observed η_B'. The band spans seven decades, and Planck gives no such band. An η_B of 1e-14, nearly five decades below the observed value, would read as an order-of-magnitude pass citing 1807.06209. The new wording is itself untrue. The comment in test_m4_units_and_refusal.py:255 ('the band is around the observed η_B') repeats it.",
+    "fix": "Rename it 'η_B plausibility band 1e-14 to 1e-7'. Comment: 'our own wide band; the observed value 6.1e-10 (Planck 2018) lies inside it; not a comparison at 10 %'. Update the LEDGER lines on S14 to match. No frozen test pins the name."
+   },
+   {
+    "severity": "LOW",
+    "branch": "build/w1-decision23",
+    "file": "docs/build/LEDGER.md",
+    "line": 127,
+    "problem": "The ledger states as fact that 1208.4173 → 1208.2807 replaces the id with 'a real paper that the label names'. The old label was 'Maleknejad-Sheikh CS axion'. arXiv:1208.2807 is 'Leptogenesis in Inflationary models with Non-Abelian Gauge Fields' by Maleknejad, Noorbala and Sheikh-Jabbari. arXiv lists six Maleknejad and Sheikh-Jabbari papers, none titled about a CS axion. Editor A's own report says only 'closest match'. The guessed id is also now the reference for formula F3 'CS-only' (F1-F7.json:159), whose η_B ~ θ_grav expression is not from that paper.",
+    "fix": "In the ledger write: 'two have a real paper that the label names; for the third (1208.2807) this is our closest match, and the intended paper is unknown'. Set F3's references to [], as was done for F2 and F6."
+   },
+   {
+    "severity": "LOW",
+    "branch": "build/w1-decision23",
+    "file": "public/fixtures/formulas/F1-F7.json",
+    "line": 177,
+    "problem": "F2 and F6 lost ids that did not match their mechanism, but F4, F5 and F7 have the same defect and were left. Editor A told the coordinator but did not ledger it.\n- F4 'Curvaton-driven' cites 2403.09373 (gravitational waves in CS-GB gravity).\n- F5 'Modulated reheating' cites 2412.09490 (gravitational ABJ anomaly).\n- F7 'Resonant Higgs portal' cites 1807.06209 (Planck).",
+    "fix": "Set the references of F4, F5 and F7 to [] in the same way (nothing in src renders this field, so no R19 effect). Otherwise add them to the LEDGER open findings with P4-03 as owner."
+   },
+   {
+    "severity": "LOW",
+    "branch": "build/w1-decision23",
+    "file": "backend/docs/agent_demo.ipynb",
+    "line": 69,
+    "problem": "Editor A rewrote this sentence for η_B but left '(ghost bound, arXiv:2403.09373)' in it, and 'the V5 ghost bound (S10)' at line 54. The same branch's ledger says no ghost bound was found in v1 to v3 of that paper. audit.py:182-188 still names S10 'Ghost bound (V5)' and cites it. A known-false attribution to another author's paper therefore remains in user-facing text. It is ledgered, but not fixed.",
+    "fix": "In the notebook write 'without failing S10 (ghost check; source to be set in P1-08)' and drop the arXiv id. In audit.py rename S10 to 'Ghost check (|β|² proxy)'. Leave the change of reference to P1-08. That file's S14 name was already changed on this branch, so the file is open to this edit."
+   },
+   {
+    "severity": "LOW",
+    "branch": "build/w1-decision23",
+    "file": "backend/configs/kawai_kim_baseline.yaml",
+    "line": 35,
+    "problem": "hypothesisId is still hyp_v2_recovery, eight lines below a header that says this config is not a V2 recovery and that 6.1e-10 is not a target. A run of this config is stored under the name 'V2 recovery'.",
+    "fix": "Rename it hyp_kawai_kim_baseline, the id the audit conftest already uses. grep finds no test that pins the old value."
+   },
+   {
+    "severity": "LOW",
+    "branch": "build/w1-decision23",
+    "file": ".github/PULL_REQUEST_TEMPLATE/physics-reviewed.md",
+    "line": 19,
+    "problem": "The template still has the heading 'V1-V8 recovery — must be ≥ previous', a V2 'Recovery' row, and the sign-off box 'V1-V8 recovery is ≥ previous on every row' (line 64). Under Decision 23 there is no V2 η_B recovery to score, and the observed value is not one of V1-V8. P1-12 will use this template. Neither editor changed or ledgered it.",
+    "fix": "Rename the section 'Benchmark evidence (V1-V8) and the observed η_B'. In the V2 row write 'mechanism quantities only (n_s, m, onset, Ξ); no η_B value in the paper'. Add an OBS row: 'observed η_B (Planck 2018), or refused with the reason'. Reword line 64 to match."
+   },
+   {
+    "severity": "LOW",
+    "branch": "build/w1-decision23",
+    "file": "backend/src/ucgle_f1/m8_agent/tools/simulator.py",
+    "line": 415,
+    "problem": "The only validation row the worker can now produce has id OBS, but the agent is still told otherwise. This tool is described as 'Fetch the V1–V8 validation report for a run', and prompts/system.py:42 says 'interpret against V1–V8'. An agent following that would report the comparison with the observed value as a benchmark-paper validation.",
+    "fix": "Describe the tool as 'Fetch the validation report for a run (η_B against the observed value, id OBS; V1–V8 are benchmark papers)'. In the prompt write 'interpret OBS as the observed η_B (Planck 2018), not a prediction of V1–V8'."
+   },
+   {
+    "severity": "LOW",
+    "branch": "build/w1-decision23",
+    "file": "docs/qcompass/paper/preprint.md",
+    "line": 54,
+    "problem": "New text says 'The cosmology table holds mechanism quantities only'. The preprint has no such table, and the engine does not yet compute the V2 mechanism quantities (P1-08 is OPEN in PROGRESS.md). They exist only in an unreviewed scratch probe.",
+    "fix": "Write: 'The cosmology table will hold mechanism quantities only, once P1-08 lands with its committed script; it will have no η_B row while the kernel refuses η_B.'"
+   },
+   {
+    "severity": "LOW",
+    "branch": "build/w2-scout",
+    "file": "docs/build/evidence/w2-scout/scout.json",
+    "problem": "Decision 23 asks for such findings 'with numbers and the committed script'. The V2 statements in P1-08 (the Eq. 17 and Eq. 22 values, the 6.6e-5 and 3.3e-5 prefactors, the -2 H²θ̇/a response, the 8.5 m validity bound, the δ and 20m mismatches) rest on kk.py, run1-10.py, budget.py, v3fin.py and s.py. These exist only at a /tmp scratchpad path, which the file quotes. Readers of the public file cannot check them, and the scratchpad can disappear. Editor B raised this; nothing was done.",
+    "fix": "Commit the probe scripts under docs/build/evidence/w2-scout/probe/ with the same UNREVIEWED notice, and point the CONFIDENCE paragraph there instead of at /tmp. P1-08 step 11 then replaces them with backend/scripts/p108_measure.py."
+   },
+   {
+    "severity": "NIT",
+    "branch": "build/w1-decision23",
+    "file": "packages/qcompass-bench/src/qcompass_bench/manifests/cosmology/starobinsky-standard.yaml",
+    "line": 21,
+    "problem": "The new note says 'no paper or observation gives this number', but the manifest still lists 1702.07689 (Kawai & Kim, natural inflation) as the reference for a synthetic Starobinsky η_B target of 1.0e-10.",
+    "fix": "Set `references: []`, as gb-off-control.yaml already does."
+   },
+   {
+    "severity": "NIT",
+    "branch": "build/w1-decision23",
+    "file": "packages/qcompass-bench/src/qcompass_bench/manifests/chemistry/h2-sto3g.yaml",
+    "line": 33,
+    "problem": "DOI 10.1007/978-3-319-16729-9 remains the source for the H2/STO-3G FCI energy. I could not verify it either: the ISBN check digit is valid, two web searches find no such book, and Springer and Crossref are unreachable from here. The ledger records it, but a reader of the manifest sees an unverified source for a 'textbook' value.",
+    "fix": "Remove the DOI and note that the value is computed by PySCF FCI at R = 0.74 Å with the version recorded, or cite a source that can be read. Keep the ledger line until then."
+   }
+  ],
+  "confirmed": [
+   "Heads and scope: local and remote heads match (f00d896 and 76a5842) and both worktrees are clean. The w1 diff touches no forbidden path: audit/physics, golden.lock, drift-alarm, PLAN, screenshots, R19.sha256, supabase migrations, potentials.py, check.py, potentialValidator.ts or W1-r5-caps.md. Commits carry the two required lines, and gitleaks finds nothing in 80ddc50..HEAD.",
+   "6.1e-10 on build/w1-decision23: I searched every spelling I could think of, plus JSON escapes, UI strings, locales, transcripts, manifests, notebook and docs. No remaining 6.1e-10 is presented as a Kawai-Kim prediction or recovery. The exceptions are the frozen legacy payload gate1_run_result.json (deliberate and ledgered) and history entries quoting old labels. Leftover 'recovery' labels without the number are reported as problems.",
+   "V3 and V4 wording checked against the arXiv TeX. V3 Eq. 3.21 prints a^-3 on its first line, +10 log(2c/H) on the first line and -10 log(2c/H) on the second. The recursion prints Ω''/Ω'. V3's anomaly equation has N_{R-L}/(24(4π)²). V4 Eq. 1 prints 24(4π)² and Eq. 8 prints 24(4π). V4 prints n_L,reh = ΔQ_A. The factor 4π and the relative disagreement 11.6 (4π - 1 = 11.57) are consistent.",
+   "Reworded passages: I read the full diff of the LEDGER, lane notes, m4 docstrings and both raw reviewer reports. All equations, numbers and named pinning tests are kept, and no remaining text on this branch says 'misprint', 'contradicts' or 'must read' about V3 or V4.",
+   "scout.json: a structural diff shows the same keys and list lengths, an unchanged notice and only string changes. I read all of P1-07, P1-08, P1-12 and the cross-ticket notes. Numbers are preserved and no sentence calls a published equation wrong. Checked against the paper's TeX and by hand: Eq. 1 prefactor 3/(16π²), Eq. 18 as printed, prefactors 6.6e-5 and 3.3e-5, 2.4e-10, Ξ ~ 2e5, μ ~ 25m ~ 3e14 GeV, and 2.4e-10 × 28/79 × 7.04 = 6.0e-10. The probes were not re-run.",
+   "Observed value: Planck 2018 Table 2 gives Ω_b h² = 0.02237 ± 0.00015, and the paper's TeX has no η_B or baryon-to-photon number. Fields et al. Eq. A24 has 273.754 (PDF checked). The product is 6.124 ± 0.041, so (6.12 ± 0.04)e-10 is right.",
+   "references.bib against arXiv metadata: titles, authors and ids are right for 1702.07689, 2011.03494, 2308.04481, 2506.05757, 1503.01409, 2202.09372, 2008.02303, 1904.10246, 1807.06209, 1912.01132, 2007.08029 and 2412.09490. DOIs match wherever arXiv lists one. Web search confirms PRX Quantum 5, 020315 and Nature Communications 17, 1826 (2026). 2008.02303 shows no journal version on arXiv.",
+   "bibliography.json: the V2, V3, V4, V5 and OBS titles, authors and journals match arXiv, including Daniel, Jenks and Alexander, Phys. Rev. D 109, 124012.",
+   "Entries marked fabricated are genuinely misattributed: 1308.4399 (Herschel Stripe 82), 1208.4173 (Vertica), 1607.04489 (heavy-ion), 2007.10977 (plasma wakefield), 2310.06813 (Iwasawa theory) and 2401.04188 (planetarium sonification). The replacements 1301.2598, 2007.09150 and 2506.10191 / Nature s41586-025-09526-6 are right. An arXiv query finds no Gauss-Bonnet paper by Bastero-Gil. The eight literature-table ids listed in the ledger are indeed unrelated papers.",
+   "Knowles and Handy, Comput. Phys. Commun. 54, 75 (1989), DOI 10.1016/0010-4655(89)90033-7, is correct.",
+   "Tests not weakened: both corrected assertions are at least as strict as before, and the xfail and its body are unchanged. I ran on a clean export of f00d896: 95 passed, 1 deselected, 1 xfailed for the eta_B gating, M4 units, V4 route, adiabatic, adapter, A2 citation, frozen S-check and pipeline tests; 15 passed for bench registry and verdict; 20 passed for the vitest fixture-schema and synthetic-fixture tests. I did not run the full suites.",
+   "Schemas and data: the four run fixtures and the frozen legacy payload validate against the API model once the frontend-only synthetic flag is removed, and benchmarks.json validates. Changed JSON, JSONL and YAML files parse. In fixtures the only changes are strings and reference lists; no result value or synthetic flag changed. The load_run token stream equals its final message.",
+   "Freeze and R19: the dirhash of backend/audit/physics is 42805c73...92dd, equal to golden.lock, and the committed PNGs match R19.sha256. No code under src renders validation rows or formula references, and the benchmark sheet is closed on /, so by construction the relabels cannot change an R19 page. Caveat: GitHub shows no check runs on f00d896, so CI's three-browser comparison has not yet run on this head."
+  ]
+ },
+ {
+  "branch": "build/w1-decision23 (merged into build/w2-scout)",
+  "headSha": "build/w1-decision23 = 9a9f0af472bb8abcc3e5be7b27d7e6029532a71d; build/w2-scout = f791ee0d6fdbf88b99046d74e0668549d25194b6",
+  "changes": [
+   {
+    "file": "build/w2-scout (merge commit b743560)",
+    "old": "Head 76a5842 had the pre-Decision-23 LEDGER, docstrings, runs.py row and preprint abstract, and no Decision 23 text.",
+    "new": "build/w1-decision23 merged with an ordinary merge commit, no conflicts, pushed without force. Outside docs/build/evidence/w2-scout the tree is identical to build/w1-decision23.",
+    "why": "MEDIUM finding 1. The remaining hits for the old words are James's own text, 'old value' quotes in the ledger, and scout.json's plan step 10, which quotes our old claim and is now marked done."
+   },
+   {
+    "file": "mkdocs.yml, docs/qcompass/index.md, backend/tests/test_docs_site_scripts.py",
+    "old": "A 'Paper: arXiv preprint' nav entry and a link to paper/preprint.md; references.bib copied into the site.",
+    "new": "No nav entry and no link; exclude_docs drops /paper/ and /references.bib. A new test pins this and fails on the old mkdocs.yml.",
+    "why": "MEDIUM finding 2. I built the site with the locked tools: neither file is present, and there is no mention of Kawai or the preprint."
+   },
+   {
+    "file": "docs/build/LEDGER.md",
+    "old": "The preprint publication was an open finding with no owner. 1208.4173 -> 1208.2807 was stated as a paper 'that the label names'. S14 was called an 'order-of-magnitude band'.",
+    "new": "The site exclusion is recorded (the entries return only with James's sign-off), together with a question to James on whether docstrings and manifests in PyPI wheels and the GHCR image count as 'released outside the repository'. 1208.2807 is called our closest match, intended paper unknown. The S10, S14, F1-F7, H2 and template changes are recorded, and the open findings updated.",
+    "why": "MEDIUM finding 2 and the LOW ledger findings"
+   },
+   {
+    "file": "backend/tests/unit/test_m4_v4_route.py, docs/build/evidence/P1-04.md",
+    "old": "'when one ingredient of M4 is wrong', 'One wrong ingredient of M4 each', 'any one of eight physics ingredients of M4 is wrong'",
+    "new": "'is changed', 'One changed ingredient of M4 each', '... is changed'. The test name changed the same way.",
+    "why": "LOW: one of the eight mutations is V4 Eq. 8's prefactor as printed."
+   },
+   {
+    "file": "backend/src/ucgle_f1/m2_scalar/natural.py",
+    "old": "no convention gives 5e-6 at these inputs",
+    "new": "The closed form without Gauss-Bonnet gives 5.82e-6; with it we were unable to reproduce the paper's ~5e-6 (it would need N_e about 69.3 or f_a about 5.36; the non-reduced M_Pl gives 1.16e-6). An unreviewed probe with the back-reaction gives 5.256e-6 (P1-08).",
+    "why": "LOW. All numbers kept; docstring only. I re-ran the probe and it gives 5.2562e-6."
+   },
+   {
+    "file": "backend/src/ucgle_f1/m5_boltzmann/ulysses_bridge.py",
+    "old": "sufficient for the degenerate-hierarchy regime used by V2 (Kawai-Kim, 1702.07689)",
+    "new": "a closed-form analytic estimate of η_B from ΔN_L (sphaleron factor 28/79)",
+    "why": "LOW. Docstring only; P1-05 keeps the formula."
+   },
+   {
+    "file": "backend/src/ucgle_f1/m7_infer/audit.py, backend/tests/unit/test_m4_units_and_refusal.py (comment)",
+    "old": "S14 'η_B order-of-magnitude band'; S10 'Ghost bound (V5)'",
+    "new": "S14 'η_B plausibility band 1e-14 to 1e-7', with a comment that the band is our own and is not a 10 % comparison; S10 'Ghost check (|β|² proxy)'. Verdicts, thresholds and references unchanged.",
+    "why": "LOW, two findings. No test pinned either name."
+   },
+   {
+    "file": "backend/docs/agent_demo.ipynb, backend/src/ucgle_f1/m8_agent/tools/research.py",
+    "old": "'violating the V5 ghost bound (S10)', '(ghost bound, arXiv:2403.09373)', 'validation report (V1–V8)', 'check S10 ghost bound along the scan diagonal'",
+    "new": "'without failing S10 (ghost check; source to be set in P1-08)', 'validation report (η_B against the observed value, id OBS)', 'check S10 (ghost check, |β|² proxy) ...'",
+    "why": "LOW. The research.py step carried the same attribution."
+   },
+   {
+    "file": "backend/src/ucgle_f1/m8_agent/tools/simulator.py, backend/src/ucgle_f1/m8_agent/prompts/system.py",
+    "old": "'Fetch the V1–V8 validation report for a run.' and 'interpret against V1–V8'",
+    "new": "'Fetch the validation report for a run (η_B against the observed value, id OBS; V1–V8 are benchmark papers).' and 'interpret OBS as the observed η_B (Planck 2018), not a prediction of V1–V8. No row means η_B was refused'",
+    "why": "LOW"
+   },
+   {
+    "file": "backend/configs/kawai_kim_baseline.yaml",
+    "old": "hypothesisId: hyp_v2_recovery",
+    "new": "hypothesisId: hyp_kawai_kim_baseline",
+    "why": "LOW"
+   },
+   {
+    "file": "public/fixtures/formulas/F1-F7.json",
+    "old": "F3 [1208.2807], F4 [2403.09373], F5 [2412.09490], F7 [1807.06209]",
+    "new": "[] for all four, like F2 and F6",
+    "why": "LOW, two findings. FormulaListShape drops the field: its parsed output is identical before and after, so R19 is unaffected."
+   },
+   {
+    "file": "docs/qcompass/paper/preprint.md",
+    "old": "The cosmology table holds mechanism quantities only",
+    "new": "The cosmology table will hold mechanism quantities only, once P1-08 lands with its committed script; no η_B row while the kernel refuses η_B",
+    "why": "LOW"
+   },
+   {
+    "file": ".github/PULL_REQUEST_TEMPLATE/physics-reviewed.md",
+    "old": "'V1-V8 recovery — must be ≥ previous' table and sign-off box",
+    "new": "'Benchmark evidence (V1-V8) and the observed η_B', with a V2 row for mechanism quantities only, a separate OBS row, and two sign-off boxes to match",
+    "why": "LOW"
+   },
+   {
+    "file": "packages/qcompass-bench/src/qcompass_bench/manifests/cosmology/starobinsky-standard.yaml",
+    "old": "references: [1702.07689]",
+    "new": "references: []",
+    "why": "NIT"
+   },
+   {
+    "file": "packages/qcompass-bench/src/qcompass_bench/manifests/chemistry/h2-sto3g.yaml",
+    "old": "target -1.1372744 ('textbook'), DOI 10.1007/978-3-319-16729-9",
+    "new": "target -1.1372838, labelled as computed by PySCF 2.14.0 FCI at R = 0.74 Å; references: []",
+    "why": "NIT. The target had to change for the label to be true: PySCF gives -1.13728383 at the manifest's geometry, and the old number only at R = 0.741 Å. The shift is 9.4e-6 Ha; the tolerance of 1e-4 is unchanged."
+   },
+   {
+    "file": "docs/build/evidence/w2-scout/probe/ (17 scripts, README.md, output.txt)",
+    "old": "The scripts existed only at a /tmp scratchpad path.",
+    "new": "The 14 original scripts are committed as they ran, each with the UNREVIEWED notice. README.md says which script gives which number, and output.txt is a full re-run. closed_forms.py and uv_coefficient.py are new, for numbers no original script printed.",
+    "why": "LOW. The re-run reproduced the numbers the finding lists except one: v3fin.py's last line prints 1.17e-15 where scout.json says 1.28e-16. The slip is in our script (wrong sign of an exponent); Eq. 4.8 as printed gives 1.28e-16, so scout.json was right."
+   },
+   {
+    "file": "docs/build/evidence/w2-scout/scout.json",
+    "old": "The CONFIDENCE paragraph and item texts pointed at /tmp; natural.py's note 'needs correcting'; the template and docs risks were open",
+    "new": "They point to probe/; the items fixed on build/w1-decision23 are marked done. One sentence added: our coefficient of H²θ̇/a depends on the background, -2 in de Sitter and +1.05 just after ε_H = 1 (no Gauss-Bonnet).",
+    "why": "LOW. The coefficient was in run4.py's output but missing from the notes, and P1-08 needs it."
+   }
+  ],
+  "bibliography": [
+   {
+    "key": "10.1007/978-3-319-16729-9 (h2-sto3g bench manifest)",
+    "verdict": "could-not-verify",
+    "evidence": "doi.org and Crossref are not reachable from here, and the checker found no such book. Removed; the target is now a labelled PySCF 2.14.0 FCI value (-1.13728383 Ha at R = 0.74 Å, recomputed here)."
+   },
+   {
+    "key": "1208.2807 (F3 'CS-only', and the run fixtures' label)",
+    "verdict": "corrected",
+    "evidence": "The arXiv page is Maleknejad, Noorbala, Sheikh-Jabbari, 'Leptogenesis in Inflationary models with Non-Abelian Gauge Fields'. The ledger now calls it our closest match, intended paper unknown. Removed from F3; the run fixtures keep it with '(synthetic target)'."
+   },
+   {
+    "key": "2403.09373 (F4 'Curvaton-driven')",
+    "verdict": "corrected",
+    "evidence": "Per the checker, the paper is about gravitational waves in CS-GB gravity, not a curvaton. Removed from F4."
+   },
+   {
+    "key": "2412.09490 (F5 'Modulated reheating')",
+    "verdict": "corrected",
+    "evidence": "bibliography.json title: 'Gravitational ABJ Anomaly, Stochastic Matter Production, and Leptogenesis', not modulated reheating. Removed from F5."
+   },
+   {
+    "key": "1807.06209 (F7 'Resonant Higgs portal')",
+    "verdict": "corrected",
+    "evidence": "Planck 2018 cosmological parameters, not a Higgs portal. Removed from F7."
+   },
+   {
+    "key": "1702.07689 (starobinsky-standard bench manifest)",
+    "verdict": "corrected",
+    "evidence": "Kawai & Kim study natural inflation and give no η_B; the manifest's 1.0e-10 target is synthetic. Removed."
+   },
+   {
+    "key": "2403.09373 (S10 in audit.py and bibliography.json)",
+    "verdict": "corrected",
+    "evidence": "The ledger already records that we found no ghost bound in v1 to v3. The check is renamed and the notebook no longer cites it; the reference itself is left for P1-08, as the finding asked."
+   },
+   {
+    "key": "2007.08029 Eq. 4.8 and 4.9 (as used in the probes)",
+    "verdict": "correct",
+    "evidence": "Read from the TeX and the page image: the exponent of π²/90 is +1/(1+w). Evaluated as printed at Eq. 4.9's reference values it gives 1.28e-16; the paper prints 1.3e-16."
+   }
+  ],
+  "correctedTests": [
+   "Renamed, body and assertions unchanged: backend/tests/unit/test_m4_v4_route.py::test_the_cross_check_fails_when_an_m4_ingredient_is_wrong -> ::test_the_cross_check_fails_when_an_m4_ingredient_is_changed (recorded in LEDGER, Corrected tests).",
+   "Comment only: backend/tests/unit/test_m4_units_and_refusal.py, '# the band is around the observed η_B (Planck 2018)' -> '# our own wide bands; the observed η_B (Planck 2018) lies inside both'.",
+   "Added: backend/tests/test_docs_site_scripts.py::test_the_preprint_and_its_bibliography_stay_out_of_the_site. It fails on the previous mkdocs.yml."
+  ],
+  "deferredToRebaseline": [
+   "Nothing new. No change here reaches a pixel on /, /visualizer or /visualizer/kawai-kim-natural. The cosmology fixture's result fields stay deferred to the W2 rebaseline, as Decision 23 already says."
+  ],
+  "checks": [
+   "build/w1-decision23 @ 9a9f0af, full backend suite (-m 'not slow'): 1203 passed, 3 deselected, 1 xfailed (the existing V2 xfail), exit 0. The 3 slow tests were not run.",
+   "Packages suite in CI's form (pytest packages --import-mode=importlib): 404 passed, 7 skipped, exit 0.",
+   "Frozen audit (backend/audit, not slow): 92 passed, 1 deselected. The dirhash of backend/audit/physics equals golden.lock (42805c73...92dd).",
+   "Frontend vitest: 310 passed in 34 files.",
+   "scripts/check_r19.sh: 9 PNGs match on both branches. I did not re-render the R19 pages; the only fixture field changed is dropped by its schema, and the parsed output is identical.",
+   "mkdocs build with the locked tools, before and after: the old site contained paper/preprint/index.html and references.bib, the new one contains neither.",
+   "All V2 and V3 probe scripts re-run twice, exit 0; output committed.",
+   "The diff of build/w1-decision23 touches none of: backend/audit, workflows, PLAN.md, e2e, supabase, potentials.py, check.py, potentialValidator.ts, W1-r5-caps.md, uv.lock.",
+   "build/w2-scout @ f791ee0: tree identical to build/w1-decision23 outside the scouting evidence; test_docs_site_scripts.py and test_path_guards.py, 29 passed.",
+   "gitleaks: no leaks on either branch before its push. Prettier passes on the changed files it covers; ruff check packages passes; the ruff error count on the touched backend files is the same before and after (124).",
+   "No GitHub CI has run on either head (0 check runs)."
+  ],
+  "remaining": "All 16 findings are fixed; none was mistaken.\n\n**Question for James (in LEDGER, not in PROGRESS.md, which I did not edit):** do docstrings and manifests shipped in the PyPI wheels and the GHCR image count as \"released outside the repository\"? A PyPI upload cannot be taken back, so no Release PR should be merged until he answers. Nothing in the workflow enforces that. The repository has no release and no gh-pages branch so far.\n\n**For review:** the H2 bench target changed from -1.1372744 to -1.1372838 Ha, because the old number is not what PySCF gives at the manifest's geometry.\n\n**New open findings in LEDGER, not fixed:**\n- Three package tests still hold the old H2 constant, two of them attributing it to \"PySCF docs / Szabo-Ostlund\", which we have not checked.\n- F1's fifteen audit rows in F1-F7.json cite papers we have not checked against those rows (P4-03).\n\n**For P1-08:** our leading coefficient of H²θ̇/a depends on the background (-2 in de Sitter, +1.05 just after ε_H = 1 without Gauss-Bonnet), so the ticket must state the background before quoting one. This is an unreviewed probe result.\n\n**Not committed:** the probe scripts of the other scouting areas (providers, inference, leptogenesis and gravitational waves, router science). scout.json still quotes scratch paths for them. The finding covered only the V2 statements."
+ }
+]

@@ -156,7 +156,7 @@
         "blocking": false
       }
     },
-    "references": ["1208.2807"],
+    "references": [],
     "notes": "CP closure clean; B asymmetry weaker."
   },
   {
@@ -174,7 +174,7 @@
         "blocking": false
       }
     },
-    "references": ["2403.09373"],
+    "references": [],
     "notes": "Requires curvaton fine-tuning."
   },
   {
@@ -192,7 +192,7 @@
         "blocking": false
       }
     },
-    "references": ["2412.09490"],
+    "references": [],
     "notes": "Sensitive to reheating microphysics."
   },
   {
@@ -228,7 +228,7 @@
         "blocking": false
       }
     },
-    "references": ["1807.06209"],
+    "references": [],
     "notes": "Marginally clean, requires resonance tuning."
   }
 ]

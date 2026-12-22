@@ -75,7 +75,7 @@ def propose_experiments(
         "scan couplings.xi over [1e-4, 1e-2] at fixed θ_grav",
         "cross-check F_GB stability with precision='high'",
         "compare η_B with the observed value (Planck 2018) at matched T_reh",
-        "check S10 ghost bound along the scan diagonal",
+        "check S10 (ghost check, |β|² proxy) along the scan diagonal",
         "integrate ΔQ_A from Ω_gw^±(q,τ) for the V4 cross-check",
     ]
     citations = [b["arxivId"] for b in _bib()["benchmarks"]]
