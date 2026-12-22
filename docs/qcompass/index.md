@@ -29,9 +29,11 @@ python -c "from qcompass import list_domains; print(list_domains())"
 
 ## Where to go next
 
-- **Architecture** — start with the
-  [protocol layer](architecture/core.md), then the
-  [router + pricing](architecture/router.md) and
-  [Phase-3 verdict pipeline](architecture/bench.md).
-- **Domains** — each plugin's docs walk through its kinds, the
-  classical reference, and the per-domain S-\* audit.
+- **Packages**: each package's README in the
+  [repository](https://github.com/jamesrhule/cosmic-forge/tree/main/packages)
+  describes its kinds, its classical reference and its S-\* audit.
+  `qcompass-core` is the protocol layer, `qcompass-router` the router and
+  its pricing, `qcompass-bench` the benchmark and the verdict pipeline.
+- **[Optional backends](optional-backends.md)**: what no extra installs, and
+  why.
+- **[Deployment](deployment.md)**: images, configuration and health checks.

@@ -47,6 +47,7 @@ from __future__ import annotations
 
 import re
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 from urllib.parse import urlsplit
@@ -343,10 +344,12 @@ def check_forged_rows(database_url: str) -> dict[str, int]:
     ``qcompass_forged_row_report()`` lists rows the Gate 1 guards can't tell
     apart from forgeries. ``qcompass_forged_row_gate()`` (20261130102000)
     marks as blocking the rows the guards cannot have produced since they
-    exist: forgery-only kinds (``job_tenant_differs_from_run``) and rows that
-    existed when the guards were applied. Rows that routine operations
-    produce after the guards (a member removed or demoted, an account
-    deleted, a tier billing set) are returned as counts by kind, a warning.
+    exist: rows that existed when the guards were applied, and any
+    ``job_tenant_differs_from_run`` (the API never makes one; with a job a
+    member inserted before the guards, moving that member's own run can).
+    Rows that routine operations produce after the guards (a member removed
+    or demoted, an account deleted, a tier billing set) are returned as
+    counts by kind, a warning.
     It runs on every deploy, right after the migrations and before the seed,
     so a blocking row fails the staging-db job and nothing deploys until it
     is resolved (LEDGER Decision-by-build 6, as amended). Only kinds and
@@ -406,6 +409,7 @@ def seed_admin(
     service_role_key: str,
     email: str = ADMIN_EMAIL,
     transport: httpx.BaseTransport | None = None,
+    on_forged_row_warnings: Callable[[dict[str, int]], None] | None = None,
 ) -> SeedResult:
     """Ensure the admin user exists and holds the admin role. Idempotent.
 
@@ -413,6 +417,9 @@ def seed_admin(
     the database (answers, migrated, no blocking forged-row report row); Auth
     (look up, create; an account that was already there must be one an
     earlier run created, or already be an admin); the role row.
+
+    ``on_forged_row_warnings`` gets the report's warning counts as soon as
+    they are read, so they are not lost when a later step fails.
     """
     email = valid_email(email)
     base = https_base(supabase_url)
@@ -420,6 +427,8 @@ def seed_admin(
     check_same_project(base, database_url)
     check_database(database_url)
     warnings = check_forged_rows(database_url) or {}
+    if on_forged_row_warnings is not None:
+        on_forged_row_warnings(dict(warnings))
     with AuthAdmin(base, key, transport=transport) as auth:
         user, created = ensure_admin_user(auth, email)
         user_id = str(user.get("id") or "")

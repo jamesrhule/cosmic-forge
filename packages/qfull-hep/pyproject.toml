@@ -22,7 +22,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-classical = ["quimb[tensor]>=1.13"]
+classical = ["quimb>=1.13"]
 # Security floor carried into the published wheel (the workspace lock gets it
 # from root [tool.uv] constraint-dependencies, which wheels never see):
 # cryptography>=50.0.0 (GHSA-r6ph-v2qm-q3c2, GHSA-537c-gmf6-5ccf,

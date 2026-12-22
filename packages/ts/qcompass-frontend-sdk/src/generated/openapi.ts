@@ -637,6 +637,33 @@ export interface components {
             /** Benchmarks */
             benchmarks: components["schemas"]["BenchmarkEntry"][];
         };
+        /**
+         * BudgetComponent
+         * @description One computed term of the uncertainty budget.
+         */
+        BudgetComponent: {
+            /**
+             * Id
+             * @description What was varied, e.g. the k grid, a solver tolerance or one input.
+             */
+            id: string;
+            /**
+             * Note
+             * @description How the value was obtained; for an input without a stated uncertainty, that it is taken as exact.
+             */
+            note?: string | null;
+            /**
+             * Term
+             * @description The budget term this component enters.
+             * @enum {string}
+             */
+            term: "statistical" | "gridSystematic" | "schemeSystematic" | "inputPropagation";
+            /**
+             * Value
+             * @description Relative change of the lepton number, or null when it could not be computed (η_B is then refused).
+             */
+            value: number | null;
+        };
         /** ChatMessage */
         ChatMessage: {
             /** Content */
@@ -697,6 +724,30 @@ export interface components {
             /** Summary */
             summary: string;
         };
+        /**
+         * CmbSpectra
+         * @description Tensor contribution to the CMB spectra. A spectrum is null when not computed.
+         */
+        CmbSpectra: {
+            /** Bb */
+            BB?: number[] | null;
+            /** Eb */
+            EB?: number[] | null;
+            /** Ee */
+            EE?: number[] | null;
+            /** Tb */
+            TB?: number[] | null;
+            /** Te */
+            TE?: number[] | null;
+            /** Tt */
+            TT?: number[] | null;
+            /** Ell */
+            ell: number[];
+            /** Source */
+            source: string;
+            /** Unit */
+            unit: string;
+        };
         /** Couplings */
         Couplings: {
             /** M1 */
@@ -733,6 +784,40 @@ export interface components {
             provenance?: {
                 [key: string]: components["schemas"]["JsonValue"];
             } | null;
+        };
+        /**
+         * DetectorSensitivity
+         * @description A detector's published sensitivity next to the run's spectrum.
+         */
+        DetectorSensitivity: {
+            /** Omega Gw */
+            Omega_gw: number[];
+            /** Detector */
+            detector: string;
+            /** F Hz */
+            f_Hz: number[];
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "sensitivity" | "power-law-integrated";
+            /** Observation Years */
+            observation_years?: number | null;
+            /**
+             * Snr
+             * @description Signal-to-noise ratio of this run's spectrum, computed from the curve.
+             */
+            snr?: number | null;
+            /**
+             * Snr Threshold
+             * @description The signal-to-noise ratio a power-law-integrated curve is drawn for.
+             */
+            snr_threshold?: number | null;
+            /**
+             * Source
+             * @description Where the curve comes from: tool and version, or citation.
+             */
+            source: string;
         };
         /** DomainEntry */
         DomainEntry: {
@@ -877,12 +962,37 @@ export interface components {
          */
         EtaB: {
             budget: components["schemas"]["UncertaintyBudget"];
+            /**
+             * Budget Components
+             * @description The computed components behind the four budget terms, or null when the terms are nominal constants.
+             */
+            budget_components?: components["schemas"]["BudgetComponent"][] | null;
+            /**
+             * Path
+             * @description What turned the lepton number into η_B; null when the run did not record it.
+             */
+            path?: ("ulysses" | "analytic-fallback") | null;
+            /**
+             * Path Version
+             * @description Version of the package on that path.
+             */
+            path_version?: string | null;
             /** Refusal */
             refusal?: string | null;
             /** Uncertainty */
             uncertainty: number | null;
             /** Value */
             value: number | null;
+            /**
+             * Washout Factor
+             * @description η_B on this path over the analytic conversion without washout; null when not computed.
+             */
+            washout_factor?: number | null;
+            /**
+             * Z I
+             * @description M1/T_reh, where the Boltzmann equations start; null when they were not solved.
+             */
+            z_i?: number | null;
         };
         /** HealthResponse */
         HealthResponse: {
@@ -1128,6 +1238,20 @@ export interface components {
             /** Transforms Applied */
             transforms_applied?: string[] | null;
         };
+        /**
+         * PtaOverlap
+         * @description Pulsar-timing overlap reduction function, for the intensity only.
+         */
+        PtaOverlap: {
+            /** Angle Deg */
+            angle_deg: number[];
+            /** Cosmic Variance */
+            cosmic_variance?: number[] | null;
+            /** Overlap */
+            overlap: number[];
+            /** Source */
+            source: string;
+        };
         /** ReadinessCheck */
         ReadinessCheck: {
             /**
@@ -1276,7 +1400,11 @@ export interface components {
         };
         /** RunSpectra */
         RunSpectra: {
+            cmb?: components["schemas"]["CmbSpectra"] | null;
+            /** Detectors */
+            detectors?: components["schemas"]["DetectorSensitivity"][] | null;
             modes: components["schemas"]["ModeSpectrum"];
+            pta?: components["schemas"]["PtaOverlap"] | null;
             sgwb: components["schemas"]["SgwbSpectrum"];
         };
         /** RunSummary */
@@ -1341,12 +1469,27 @@ export interface components {
         SgwbSpectrum: {
             /** Omega Gw */
             Omega_gw: number[];
+            /**
+             * P T
+             * @description Primordial tensor power at each f_Hz, both helicities; null while f_Hz is the placeholder.
+             */
+            P_T?: number[] | null;
             /** Chirality */
             chirality: number[];
             /** F Hz */
             f_Hz: number[];
             /** F Hz Is Placeholder */
             f_Hz_is_placeholder?: boolean | null;
+            /**
+             * F End Hz
+             * @description Today's frequency of the horizon at the end of inflation, or null when not computed.
+             */
+            f_end_Hz?: number | null;
+            /**
+             * F Reh Hz
+             * @description Today's frequency of the mode that enters the horizon at reheating, or null when not computed.
+             */
+            f_reh_Hz?: number | null;
             /** Note */
             note?: string | null;
         };
@@ -1532,6 +1675,13 @@ export interface components {
             frames: {
                 [key: string]: components["schemas"]["JsonValue"];
             }[];
+            /**
+             * Manifest
+             * @description The baked timeline's manifest: units, phase boundaries and transform_provenance. Null for synthetic frames.
+             */
+            manifest?: {
+                [key: string]: components["schemas"]["JsonValue"];
+            } | null;
             /** N Frames */
             n_frames: number;
             /** Run Id */
@@ -1543,6 +1693,11 @@ export interface components {
              * @description Where the frames come from, e.g. "synthetic-bake".
              */
             source: string;
+            /**
+             * Status
+             * @description Whether the run has a baked timeline; with "not-baked" there are no frames. Null while the endpoint serves synthetic frames.
+             */
+            status?: ("baked" | "not-baked") | null;
             /**
              * Synthetic
              * @description True when the frames are synthetic, not computed from the run.

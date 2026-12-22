@@ -71,6 +71,17 @@ export type RunEvent =
  * Run result
  * ────────────────────────────────────────────────────────────────── */
 
+/** One computed term of the uncertainty budget (P1-07). */
+export interface BudgetComponent {
+  /** What was varied, e.g. the k grid, a solver tolerance or one input. */
+  id: string;
+  term: "statistical" | "gridSystematic" | "schemeSystematic" | "inputPropagation";
+  /** Relative change of the lepton number; `null` when it could not be computed. */
+  value: number | null;
+  /** How it was obtained; for an input without a stated uncertainty, that it is taken as exact. */
+  note?: string | null;
+}
+
 export interface UncertaintyBudget {
   statistical: number;
   gridSystematic: number;
@@ -133,6 +144,42 @@ export interface ValidationReport {
   benchmarks: ValidationBenchmark[];
 }
 
+/** A detector's published sensitivity next to the run's spectrum (P1-06). */
+export interface DetectorSensitivity {
+  detector: string;
+  kind: "sensitivity" | "power-law-integrated";
+  f_Hz: number[];
+  Omega_gw: number[];
+  /** Where the curve comes from: tool and version, or citation. */
+  source: string;
+  observation_years?: number | null;
+  /** The signal-to-noise ratio a power-law-integrated curve is drawn for. */
+  snr_threshold?: number | null;
+  /** Signal-to-noise ratio of this run's spectrum, computed from the curve. */
+  snr?: number | null;
+}
+
+/** Pulsar-timing overlap reduction function (P1-06). Intensity only. */
+export interface PtaOverlap {
+  angle_deg: number[];
+  overlap: number[];
+  cosmic_variance?: number[] | null;
+  source: string;
+}
+
+/** Tensor contribution to the CMB spectra (P1-06). A spectrum is `null` when not computed. */
+export interface CmbSpectra {
+  ell: number[];
+  TT?: number[] | null;
+  EE?: number[] | null;
+  BB?: number[] | null;
+  TE?: number[] | null;
+  TB?: number[] | null;
+  EB?: number[] | null;
+  unit: string;
+  source: string;
+}
+
 export interface SgwbSpectrum {
   f_Hz: number[];
   Omega_gw: number[];
@@ -145,6 +192,12 @@ export interface SgwbSpectrum {
   f_Hz_is_placeholder?: boolean | null;
   /** M6's explanation of the placeholder. */
   note?: string | null;
+  /** Primordial tensor power at each `f_Hz`, both helicities; `null` until computed (P1-06). */
+  P_T?: number[] | null;
+  /** Today's frequency of the mode that enters the horizon at reheating (P1-06). */
+  f_reh_Hz?: number | null;
+  /** Today's frequency of the horizon at the end of inflation (P1-06). */
+  f_end_Hz?: number | null;
 }
 
 export interface ModeSpectrum {
@@ -192,6 +245,15 @@ export interface RunResult {
     budget: UncertaintyBudget;
     /** Why η_B is not published (`pipeline.eta_B_refusal`); absent on fixtures. */
     refusal?: string | null;
+    /** What the four budget terms were computed from; `null` or absent when they are nominal constants (P1-07). */
+    budget_components?: BudgetComponent[] | null;
+    /** What turned the lepton number into η_B; `null` or absent when not recorded (P1-05). */
+    path?: "ulysses" | "analytic-fallback" | null;
+    path_version?: string | null;
+    /** η_B on this path over the analytic conversion without washout (P1-05). */
+    washout_factor?: number | null;
+    /** M1/T_reh, where the Boltzmann equations start (P1-05). */
+    z_i?: number | null;
   };
   /** |β|² in M3's plane-wave basis; `null` (or "NaN") when the engine refuses it. */
   F_GB: number | null;
@@ -201,6 +263,10 @@ export interface RunResult {
   spectra: {
     sgwb: SgwbSpectrum;
     modes: ModeSpectrum;
+    /** `null` or absent until P1-06 computes them. */
+    detectors?: DetectorSensitivity[] | null;
+    pta?: PtaOverlap | null;
+    cmb?: CmbSpectra | null;
   };
   timing: {
     wall_seconds: number;

@@ -53,16 +53,47 @@ ibm = [
 ]
 braket = ["amazon-braket-sdk>=1.117.0"]
 azure = ["azure-quantum>=2", "cryptography>=50.0.0"]
-ionq = []  # native IonQ via qiskit-ionq when needed
-iqm = ["iqm-client"]
+# IonQ's own client for its v0.4 API (Apache-2.0; marked Alpha, hence the cap).
+# The `ionq` package on PyPI is not used: it states no licence and needs
+# pydantic<2.
+ionq = ["ionq-core>=0.2,<0.3"]
+# The floor matters: iqm-client caps packaging<25, and without it a new package
+# that wants packaging>=25 makes the resolver fall back to iqm-client 20.
+iqm = ["iqm-client>=34"]
 quera = ["bloqade-analog>=0.15", "amazon-braket-sdk>=1.117.0"]
-pasqal = ["pulser>=1.0", "cryptography>=50.0.0"]
+pasqal = ["pulser>=1.0", "pasqal-cloud>=0.24", "cryptography>=50.0.0"]
 lightning = ["pennylane>=0.44", "pennylane-lightning>=0.44"]
+# Circuit transforms (P2-04), all Apache-2.0. Upstream archives mpf, obp,
+# cutting and utils at the beginning of 2027 and keeps the code available; the
+# caps hold the interfaces P2-04 is written against. pytket-qiskit converts
+# circuits between Qiskit and pytket.
+transforms = [
+  "qiskit>=2.3,<3",
+  "qiskit-aer>=0.17",
+  "qiskit-addon-aqc-tensor>=0.3.2,<0.4",
+  "qiskit-addon-mpf>=0.3,<0.4",
+  "qiskit-addon-obp>=0.3,<0.4",
+  "qiskit-addon-cutting>=0.10.1,<0.11",
+  "qiskit-addon-utils>=0.4,<0.5",
+  "pytket>=2.18,<3",
+  "pytket-qiskit>=0.79,<0.80",
+  "cryptography>=50.0.0",
+  # GHSA-h35f-9h28-mq5c, GHSA-xmj3-9gf7-h52w (moderate, low): cvxpy pulls it.
+  "setuptools>=84.1.0",
+]
+# Fault-tolerant resource estimates (P2-05) come from qcompass-core.
+ft = ["qcompass-core[ft]>=0.1,<0.2"]
 dev = [
   "pytest>=8",
   "pytest-asyncio>=0.24",
   "respx>=0.21",
   "vcrpy>=6",
+  # A local S3 and STS for the Braket adapter's tests (P2-01). moto's `server`
+  # extra would add a dozen packages for services nobody uses here.
+  "moto[s3,sts]>=5.2",
+  "flask>=3",
+  "flask-cors>=6",
+  "cryptography>=50.0.0",
   "mypy>=1.13",
   "ruff>=0.8",
 ]

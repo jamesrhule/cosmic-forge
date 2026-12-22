@@ -21,14 +21,14 @@ dependencies = [
   "numba>=0.60",
   "pydantic>=2.8",
   "pydantic-settings>=2.4",
-  "hydra-core>=1.3",
+  # Config files are read with OmegaConf (m7_infer/hydra_cfg.py). hydra-core
+  # itself is the `hydra` extra below.
   "omegaconf>=2.3",
   "fastapi>=0.115",
   "uvicorn[standard]>=0.30",
   "httpx>=0.27",
   "sqlmodel>=0.0.22",
   "typing-extensions>=4.12",
-  "orjson>=3.10",
   "anyio>=4.4",
   "sse-starlette>=2.1",
   "tenacity>=9.0",
@@ -45,6 +45,13 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+# Hydra. Nothing in this package imports it: m7_infer/hydra_cfg.py uses
+# OmegaConf alone. It was a core dependency, and its latest stable release
+# (1.3.8) needs omegaconf<2.4 and antlr4-python3-runtime 4.9.*, while the
+# Braket SDK pins antlr4 4.13.2, so no environment could hold the backend and
+# the provider SDKs. OmegaConf 2.4 needs no antlr4. Hydra and Braket still
+# exclude each other (root pyproject.toml, [tool.uv] conflicts).
+hydra = ["hydra-core>=1.3"]
 # JAX's CUDA 12 plugin at the locked jax version, for the CUDA image
 # (docker/Dockerfile.cuda12). Linux only; pinned in uv.lock (R17).
 cuda12 = ["jax-cuda12-plugin[with-cuda]==0.12.0.1 ; sys_platform == 'linux'"]
@@ -67,8 +74,10 @@ highprec = [
 # so `pip install ucgle_f1[multifield]` keeps working.
 multifield = []
 # ULYSSES Boltzmann backend.
+# MIT; github.com/earlyuniverse/ulysses. 3.x keeps the ULSBase models of the
+# 2.x line PLAN names, whose last release has no Python 3.12 wheel (P1-05).
 boltzmann = [
-  "ulysses",  # github.com/earlyuniverse/ulysses
+  "ulysses>=3.0.2,<4",
 ]
 # Cosmology / GW output stack.
 # CAMB's code is LGPL-3.0-or-later (weak copyleft) with extra conditions on
@@ -158,8 +167,7 @@ dev = [
   # project lock it dragged in virtualenv, whose patched releases
   # (>=21.14.9) need packaging>=26.3 while every current iqm-client caps
   # packaging<25, which would downgrade qcompass-router[iqm] to iqm-client 20.
-  "jupyter-book>=1.0",
-  "myst-nb>=1.1",
+  # The book's tools (P1-11) are the root dependency group `book`.
 ]
 
 # Default dev group for this package (PEP 735). `uv sync --package ucgle_f1`

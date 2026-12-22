@@ -14,15 +14,42 @@ The `app_role` enum has three tiers:
 - `admin` — required to read other users' audit rows and to approve
   destructive assistant tools.
 
-**Bootstrapping the first admin.** After the first user signs in:
+**Bootstrapping the first admin.** The first admin is someone the operator
+named. Asking first gives nobody the role.
 
-1. Open `/login` while signed in.
-2. Expand "First-user admin claim".
-3. Type the same email you signed in with and press **Claim**.
+On a project the staging job seeds (`.github/workflows/staging-db.yml`) there
+is nothing to do: `python -m ucgle_f1.db.staging seed-admin` creates the admin
+named in `ucgle_f1/db/seed_admin.py` and grants the role. If it refuses an
+account that already has that address, follow its message. Do not name the
+address here instead: whoever registered the account may still hold its
+password.
 
-Internally this calls the SECURITY DEFINER function `public.claim_admin(_email)`
-which checks `auth.jwt() ->> 'email'` and inserts an `admin` row in
-`user_roles`. It is idempotent — safe to call repeatedly.
+On any other project:
+
+1. As the database's owner (the SQL editor, or `DATABASE_URL`), name the
+   address, in lower case:
+
+   ```sql
+   insert into public.first_admin_nominees (email) values ('ada@example.org');
+   ```
+
+2. That person signs in with the address and confirms it, then opens
+   `/login?again=1`, which shows the form to someone who is signed in.
+3. They expand "First-user admin claim", type the same email and press
+   **Claim**.
+
+This calls the SECURITY DEFINER function `public.claim_admin(_email)`. It
+returns true and inserts an `admin` row in `user_roles` only if the caller's
+own address in `auth.users` is the one typed, is confirmed and has been named,
+and nobody is an admin yet. The claim uses the name up: calling it again
+returns false and changes nothing. No API role, `service_role` included, can
+read or write the names. To take a name back, delete its row.
+
+To see who claimed the role this way (`granted_by` is the user itself):
+
+```sql
+select user_id, granted_at from public.user_roles where role = 'admin' and granted_by = user_id;
+```
 
 To grant `admin` to other users later, run as an existing admin:
 
