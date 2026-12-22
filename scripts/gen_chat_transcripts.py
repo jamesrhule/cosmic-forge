@@ -144,7 +144,7 @@ def cite_paper() -> tuple[dict[str, Any], dict[str, Any], str]:
     bib = (ROOT / "docs" / "qcompass" / "references.bib").read_text(encoding="utf-8")
     entry = next(e for e in re.split(r"\n(?=@)", bib) if "1702.07689" in e and e.startswith("@article"))
     fields = {k: " ".join(v.split()) for k, v in re.findall(r"(\w+)\s*=\s*\{((?:[^{}]|\{[^{}]*\})*)\}", entry)}
-    kept = ("title", "author", "journal", "volume", "pages", "year", "doi", "eprint", "archivePrefix")
+    kept = ("title", "author", "journal", "volume", "pages", "year", "eprint", "archivePrefix")
     bibtex = "@article{KawaiKim2019,\n" + ",\n".join(f"  {k}={{{fields[k]}}}" for k in kept) + "\n}"
     return {"arxivId": fields["eprint"]}, {"bibtex": bibtex}, f"Here's the BibTeX entry for arXiv:{fields['eprint']}."
 
