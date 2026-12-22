@@ -40,13 +40,13 @@ Each is monotone or a lookup, so a reader can go back from the picture to the nu
 | `cosmology.A_minus` | M_Pl, comoving | `ucgle_f1.m7_infer.couplings.coupling_profile` | `signed-log10`, `linear-scale` | — |
 | `cosmology.xi_dot_H` | M_Pl² | `ucgle_f1.m7_infer.couplings.coupling_profile` | `signed-log10`, `linear-scale` | ξ̇H = −(G_T − 1)/4. |
 | `cosmology.sgwb.f_Hz` | Hz | `ucgle_f1.m6_gw.compute_sgwb` | `log10` | Not a physical frequency while f_Hz_is_placeholder is true. |
-| `cosmology.sgwb.Omega_gw` | 1 | `ucgle_f1.m6_gw.compute_sgwb` | `log10` | Not normalised while f_Hz_is_placeholder is true. |
+| `cosmology.sgwb.Omega_gw` | 1 (h²Ω) | `ucgle_f1.m6_gw.compute_sgwb` | `log10` | Today's. Not normalised while f_Hz_is_placeholder is true. |
 | `cosmology.sgwb.chirality` | 1 | `ucgle_f1.m6_gw.compute_sgwb` | — | — |
-| `cosmology.sgwb.mean_chirality` | 1 | `ucgle_f1.viz_export.cosmology_source` | — | Mean of the spectrum's chirality over the run's k grid; its sign picks the line's dash. |
+| `cosmology.sgwb.mean_chirality` | 1 | `ucgle_f1.viz_export.cosmology_source` | — | Mean of the spectrum's chirality over its frequencies; its sign picks the line's dash. |
 | `cosmology.anomaly.k` | M_Pl, comoving, a_end H_end = 1000 | `ucgle_f1.m7_infer.pipeline.RunPipeline` | `log10` | — |
 | `cosmology.anomaly.integrand` | M_Pl³, comoving | `ucgle_f1.m4_anomaly.anomaly.delta_N_L` | `linear-scale` | k³ Σ_λ [B − B^ad]/(2π²) at the end of inflation, per ln k. |
 | `cosmology.anomaly.running_integral` | share of the band's total | `ucgle_f1.viz_export.running_share` | `linear-scale` | Trapezoid over ln k up to k, over the same integral of the whole band. |
-| `cosmology.lepton_flow.chiral_gw` | 1 | `ucgle_f1.viz_export.mode_histories` | — | (\|β₊\|² − \|β₋\|²)/(\|β₊\|² + \|β₋\|²), the mean over the run's k grid. |
+| `cosmology.lepton_flow.chiral_gw` | 1 | `ucgle_f1.viz_export.mode_histories` | — | The chirality of M3's modes, as cosmology.modes.chirality, averaged over the run's k grid. The primordial one is cosmology.sgwb.chirality. |
 | `cosmology.lepton_flow.anomaly` | M_Pl³ | `ucgle_f1.m4_anomaly.anomaly.delta_N_L` | — | n_L at the end of inflation. Withheld with η_B. |
 | `cosmology.lepton_flow.delta_N_L` | 1 | `ucgle_f1.m4_anomaly.anomaly.delta_N_L` | — | n_L/s at reheating. Withheld with η_B, which is proportional to it. |
 | `cosmology.lepton_flow.eta_B_running` | 1 | `ucgle_f1.m7_infer.pipeline.eta_B_refusal` | — | Null with the engine's reason when η_B is refused. |

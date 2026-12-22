@@ -4,6 +4,7 @@ import { Toggle } from "@/components/ui/toggle";
 import { useServiceData } from "@/hooks/use-service-data";
 import { trackWarn } from "@/lib/telemetry";
 import type { DetectorCurve } from "@/services/detectorCurves";
+import type { DetectorSensitivity } from "@/types/domain";
 
 /** Loaded when a spectrum with physical frequencies is on the page, not with every plot. */
 const service = () => import("@/services/detectorCurves");
@@ -47,14 +48,29 @@ function curveOf(detector: string): Promise<DetectorCurve> {
   return curve;
 }
 
-/** The chosen curves that are loaded; none unless `physical`. */
-export function useDetectorCurves(physical: boolean): DrawnCurve[] {
+/**
+ * The curves the engine computed a run's signal-to-noise ratios with come with the run.
+ * They are other curves than the published ones, for another ratio and other observing
+ * times, so their names say both.
+ */
+const OWN = "run:";
+const drawnOfRun = (own: DetectorSensitivity[]) =>
+  own.filter((d) => d.kind === "power-law-integrated" && d.f_Hz.length > 1);
+const nameOfRun = (d: DetectorSensitivity) =>
+  `${d.detector}, ${d.observation_years ?? "?"} yr, ratio ${d.snr_threshold ?? "?"}`;
+const NONE: DetectorSensitivity[] = [];
+
+/** The chosen curves that are loaded, of the published ones and of `own`; none unless `physical`. */
+export function useDetectorCurves(
+  physical: boolean,
+  own: DetectorSensitivity[] = NONE,
+): DrawnCurve[] {
   const chosen = useChosen((s) => s.chosen);
   const [curves, setCurves] = useState<Record<string, DetectorCurve>>({});
   useEffect(() => {
     if (!physical) return;
     let left = false;
-    for (const detector of chosen)
+    for (const detector of chosen.filter((d) => !d.startsWith(OWN)))
       curveOf(detector).then(
         (curve) => !left && setCurves((all) => ({ ...all, [detector]: curve })),
         // The spectrum is the page's; a missing curve is left out and the list says so.
@@ -67,13 +83,15 @@ export function useDetectorCurves(physical: boolean): DrawnCurve[] {
   return useMemo(
     () =>
       physical
-        ? chosen.flatMap((detector, i) =>
-            curves[detector]
-              ? [{ ...curves[detector], key: `detector:${detector}`, ...STYLES[i % MOST] }]
-              : [],
-          )
+        ? chosen.flatMap((detector, i) => {
+            const mine = drawnOfRun(own).find((d) => OWN + d.detector === detector);
+            const curve = mine
+              ? { detector: nameOfRun(mine), f_Hz: mine.f_Hz, h2_Omega: mine.Omega_gw }
+              : curves[detector];
+            return curve ? [{ ...curve, key: `detector:${detector}`, ...STYLES[i % MOST] }] : [];
+          })
         : [],
-    [physical, chosen, curves],
+    [physical, chosen, curves, own],
   );
 }
 
@@ -88,8 +106,8 @@ export function addCurves<Row extends { f: number }>(
   return [...rows, ...extra].sort((a, b) => a.f - b.f) as Array<Row & Record<string, unknown>>;
 }
 
-/** Which curves to draw, and whose they are. */
-export function DetectorPicker() {
+/** Which curves to draw, and whose they are. `own` are the run's (`spectra.detectors`). */
+export function DetectorPicker({ own = NONE }: { own?: DetectorSensitivity[] }) {
   const { chosen, toggle } = useChosen();
   const index = useServiceData(
     () => service().then((s) => s.getDetectorIndex()),
@@ -132,6 +150,29 @@ export function DetectorPicker() {
         </a>
         . {index.data.changes}
       </p>
+      {drawnOfRun(own).length > 0 && (
+        <>
+          <div className="flex flex-wrap gap-1" role="group" aria-label="The engine’s own curves">
+            {drawnOfRun(own).map((d) => (
+              <Toggle
+                key={d.detector}
+                size="sm"
+                variant="outline"
+                className="h-6 px-1.5 font-mono text-[10px]"
+                pressed={chosen.includes(OWN + d.detector)}
+                onPressedChange={() => toggle(OWN + d.detector)}
+                title={d.source}
+              >
+                {nameOfRun(d)}
+              </Toggle>
+            ))}
+          </div>
+          <p className="text-[11px] leading-snug text-muted-foreground">
+            These are the curves the engine computed the run’s signal-to-noise ratios with. Their
+            observing times and ratio differ from the published ones above.
+          </p>
+        </>
+      )}
     </div>
   );
 }

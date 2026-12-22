@@ -86,12 +86,15 @@ def _cosmology(axes: Sequence[Axes], frames: Sequence[Frame], at: int, meta: dic
 
     snapshot = _last(frames, "sgwb_snapshot", at)
     if snapshot is None:
-        _say(spectrum, "No spectrum published")
+        why = refusals.get("sgwb")
+        _say(spectrum, f"No spectrum published:\n{why}" if why else "No spectrum published")
     else:
         rows = [(f, o) for f, o in zip(snapshot["f_Hz"], snapshot["Omega_gw"]) if o > 0.0]
         spectrum.loglog([r[0] for r in rows], [r[1] for r in rows], color=_BLUE, lw=1.2)
         physical = snapshot.get("f_Hz_is_placeholder") is False
         spectrum.set_xlabel("f [Hz]" if physical else "f (placeholder, not physical Hz)")
+        if physical:
+            spectrum.set_ylabel("h²Ω_GW today")
     spectrum.set_title("Gravitational-wave spectrum")
 
     sample = _last(frames, "anomaly_integrand", at)

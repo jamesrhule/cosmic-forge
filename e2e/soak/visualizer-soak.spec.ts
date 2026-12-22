@@ -18,7 +18,7 @@ import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { connect } from "node:net";
-import { expect, test } from "@playwright/test";
+import { expect, test, type CDPSession } from "@playwright/test";
 import { LIVE_API_URL, LIVE_SOAK_FILE, LIVE_STACK_PIDFILE } from "../live/urls";
 
 const SECONDS = Number(process.env.LIVE_SOAK_SECONDS);
@@ -108,6 +108,20 @@ function serverMemory(): number {
   return Number(api[0].trim().split(/\s+/)[1]) / 1024;
 }
 
+/**
+ * What the page holds after a collection, in MB. A single reading is either that or, now and
+ * then, 4.8 to 6.4 MB more: four collections within milliseconds gave 21.7, 26.5, 21.8 and
+ * 26.5 on CI. It is the least of several, and memory that is really kept is in each of them.
+ */
+async function pageHeap(cdp: CDPSession): Promise<number> {
+  const readings: number[] = [];
+  for (let i = 0; i < 6; i++) {
+    await cdp.send("HeapProfiler.collectGarbage");
+    readings.push((await cdp.send("Runtime.getHeapUsage")).usedSize / 1048576);
+  }
+  return Math.min(...readings);
+}
+
 const median = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)];
 
 test(`streaming for ${SECONDS} s grows nothing`, async ({ page }, info) => {
@@ -128,12 +142,10 @@ test(`streaming for ${SECONDS} s grows nothing`, async ({ page }, info) => {
   const samples: Array<{ s: number; server: number; heap: number; stalled: number }> = [];
   while (!fast.seen.end) {
     await page.waitForTimeout(SAMPLE_S * 1000);
-    await cdp.send("HeapProfiler.collectGarbage");
-    const { usedSize } = await cdp.send("Runtime.getHeapUsage");
     const sample = {
       s: Math.round((Date.now() - started) / 1000),
       server: Math.round(serverMemory() * 10) / 10,
-      heap: Math.round((usedSize / 1048576) * 10) / 10,
+      heap: Math.round((await pageHeap(cdp)) * 10) / 10,
       stalled: stalled.seen.frames,
     };
     samples.push(sample);

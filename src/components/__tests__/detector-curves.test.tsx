@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { SgwbSpectrum } from "@/types/domain";
+import type { DetectorSensitivity, SgwbSpectrum } from "@/types/domain";
 
 // P4-05: published detector curves stand beside a spectrum only when its frequencies are
 // physical (R6), with their credit and their conventions.
@@ -83,6 +83,58 @@ describe("detector curves beside a spectrum", () => {
     await waitFor(() => expect(curves().map((c) => c.detector)).toEqual(["LISA", "SKA", "BBO"]));
     fireEvent.click(screen.getByRole("button", { name: "BBO" }));
     fireEvent.click(screen.getByRole("button", { name: "ET" }));
+  });
+
+  it("the curves the engine used are offered too, named with their own time and ratio", async () => {
+    const lisa: DetectorSensitivity = {
+      detector: "LISA",
+      kind: "power-law-integrated",
+      f_Hz: [1e-4, 1e-3],
+      Omega_gw: [3e-12, 4e-13],
+      source: "CosmoGW",
+      observation_years: 4,
+      snr_threshold: 10,
+      snr: 0.003,
+    };
+    const own = [{ ...lisa, kind: "sensitivity" as const, Omega_gw: [1, 1] }, lisa];
+    render(
+      <SGWBPlot
+        spectra={[
+          { id: "r", label: "r", data: spectrum({ f_Hz_is_placeholder: false }), detectors: own },
+        ]}
+      />,
+    );
+    const group = await screen.findByRole("group", { name: "The engine’s own curves" });
+    const [button, ...others] = group.querySelectorAll("button");
+    expect([button.textContent, others.length]).toEqual(["LISA, 4 yr, ratio 10", 0]);
+    fireEvent.click(button);
+    // Beside the published LISA curve, not in its place, and in the unit it came in.
+    await waitFor(() =>
+      expect(curves().map((c) => c.detector)).toEqual([
+        "LISA",
+        "SKA",
+        "ET",
+        "LISA, 4 yr, ratio 10",
+      ]),
+    );
+    const { data } = h.charts.at(-1) as { data: Array<Record<string, number>> };
+    expect(
+      data.filter((r) => "detector:run:LISA" in r).map((r) => [r.f, r["detector:run:LISA"]]),
+    ).toEqual([
+      [1e-4, 3e-12],
+      [1e-3, 4e-13],
+    ]);
+    fireEvent.click(button);
+  });
+
+  it("the engine's note stands under the plot whenever there is one", () => {
+    plot(
+      spectrum({ f_Hz_is_placeholder: false, note: "None of the listed detectors would see it." }),
+    );
+    expect(screen.getByTestId("sgwb-note").textContent).toBe(
+      "None of the listed detectors would see it.",
+    );
+    expect(screen.queryByTestId("sgwb-placeholder-note")).toBeNull();
   });
 
   it.each([

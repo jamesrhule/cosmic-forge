@@ -54,7 +54,13 @@ test.describe("cosmology regression", () => {
     // Panel landmarks from the six-panel workbench.
     await expect(page.getByTestId("visualizer-gb-window")).toContainText("inflation");
     await expect(page.getByTestId("phase-space-note")).toContainText("16 modes");
-    await expect(page.getByTestId("visualizer-sgwb")).toContainText("end of M3's window");
+    // Today's spectrum at physical frequencies (P1-06), beside published detector curves (P4-05).
+    const spectrum = page.getByTestId("visualizer-sgwb");
+    await expect(spectrum).toContainText("today");
+    await expect(page.getByTestId("sgwb-placeholder-note")).toHaveCount(0);
+    await expect(page.getByTestId("sgwb-note")).toContainText("Omega_gw is h²Ω_gw today");
+    await expect(page.getByTestId("sgwb-detector-note")).toContainText("LISA, ET, SKA");
+    await expect(spectrum.locator("path.recharts-line-curve")).toHaveCount(4);
     await expect(page.getByText("integrand · ∫ up to k, share of the band")).toBeVisible();
     await expect(page.getByText(/chiral GW → η_B/)).toBeVisible();
     await expect(page.getByText(/F1 · Scalar–GB–CS \(primary\)/)).toBeVisible();

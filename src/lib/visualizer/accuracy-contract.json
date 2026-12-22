@@ -157,14 +157,14 @@
       "note": "Not a physical frequency while f_Hz_is_placeholder is true."
     },
     "cosmology.sgwb.Omega_gw": {
-      "unit": "1",
+      "unit": "1 (h²Ω)",
       "source": "ucgle_f1.m6_gw.compute_sgwb",
       "display": [
         "identity",
         "select",
         "log10"
       ],
-      "note": "Not normalised while f_Hz_is_placeholder is true."
+      "note": "Today's. Not normalised while f_Hz_is_placeholder is true."
     },
     "cosmology.sgwb.chirality": {
       "unit": "1",
@@ -181,7 +181,7 @@
         "identity",
         "select"
       ],
-      "note": "Mean of the spectrum's chirality over the run's k grid; its sign picks the line's dash."
+      "note": "Mean of the spectrum's chirality over its frequencies; its sign picks the line's dash."
     },
     "cosmology.anomaly.k": {
       "unit": "M_Pl, comoving, a_end H_end = 1000",
@@ -219,7 +219,7 @@
         "identity",
         "select"
       ],
-      "note": "(|β₊|² − |β₋|²)/(|β₊|² + |β₋|²), the mean over the run's k grid."
+      "note": "The chirality of M3's modes, as cosmology.modes.chirality, averaged over the run's k grid. The primordial one is cosmology.sgwb.chirality."
     },
     "cosmology.lepton_flow.anomaly": {
       "unit": "M_Pl³",

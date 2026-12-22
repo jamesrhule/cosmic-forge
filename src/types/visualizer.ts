@@ -175,8 +175,8 @@ export interface EngineTimelineMeta {
   /** Every unbroken stretch of a phase, where `phaseBoundaries` has the first one. */
   phaseSegments: Array<[Phase, number, number]>;
   phaseConditions: Partial<Record<Phase, string>>;
-  /** Why something is not published: `eta_B`, `modes`. */
-  refusals: Partial<Record<"eta_B" | "modes", string>>;
+  /** Why something is not published: `eta_B`, `modes`, or the spectrum alone (`sgwb`). */
+  refusals: Partial<Record<"eta_B" | "modes" | "sgwb", string>>;
   /**
    * What the two solutions the axis joins have where they meet: M2's inflation ends
    * at one Hubble rate and M1's expansion starts at another (P4-04).

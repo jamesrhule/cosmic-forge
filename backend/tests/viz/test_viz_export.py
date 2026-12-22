@@ -11,6 +11,7 @@ Two real pipeline runs, each once per module:
 
 from __future__ import annotations
 
+import dataclasses
 import io
 import json
 import math
@@ -27,6 +28,7 @@ from cosmic_forge_viz.baker import read_arrays, unpack_store
 from cosmic_forge_viz.downsample import k_grid_indices
 from ucgle_f1 import viz_export
 from ucgle_f1.domain import RunConfig
+from ucgle_f1.m6_gw.sgwb import SGWBResult
 from ucgle_f1.m7_infer.couplings import M3_TAU_END, M3_TAU_START
 from ucgle_f1.m7_infer.pipeline import F_GB_refusal, PipelineResult, RunPipeline, eta_B_refusal
 from ucgle_f1.viz_source import VizSourceError, read_source, write_source
@@ -72,8 +74,11 @@ def test_the_history_ends_at_the_runs_own_modes(benchmark: Any, tachyonic: Any) 
             # The run's α and β already carry the plane waves' phases: h√(2k) is their sum.
             h = end[f"h_{sign}_re"] + 1j * end[f"h_{sign}_im"]
             np.testing.assert_allclose(h, alpha + beta, rtol=0, atol=1e-9)
-        # M6's chirality at the same time, mean over the k grid.
-        assert tree["modes"]["chiral_gw"][-1] == pytest.approx(float(np.mean(pr.sgwb.chirality)), rel=1e-6)
+        # The chirality of the power, as M6's is, from the run's own coefficients; mean over the k grid.
+        plus, minus = (np.abs(a + b) ** 2 for a, b in ((pr.modes.alpha_plus, pr.modes.beta_plus),
+                                                       (pr.modes.alpha_minus, pr.modes.beta_minus)))
+        assert tree["modes"]["chiral_gw"][-1] == pytest.approx(float(np.mean((plus - minus) / (plus + minus))), rel=1e-6)
+        assert np.sign(tree["modes"]["chiral_gw"][-1]) == np.sign(np.mean(pr.sgwb.chirality))
 
 
 def test_a_history_that_misses_the_run_is_not_exported(
@@ -233,15 +238,29 @@ def test_every_chunk_is_gzip_so_the_browser_needs_no_webassembly(benchmark: Any)
     assert arrays and all([c["name"] for c in m["codecs"]] == ["bytes", "gzip"] for m in arrays)
 
 
-def test_the_manifest_says_what_was_done_and_labels_the_placeholder(benchmark: Any) -> None:
+def test_a_spectrum_that_could_not_be_computed_is_absent_with_its_reason(benchmark: Any) -> None:
+    pr, _ = benchmark
+    why = "The gravitational-wave spectrum is not computed: made up for this test."
+    tree = viz_export.cosmology_source(dataclasses.replace(pr, sgwb=SGWBResult(note=why)))
+    assert "sgwb" not in tree and "modes" in tree
+    assert tree["attrs"]["refusals"]["sgwb"] == why
+    manifest, frames = real.read_baked(real.bake_run(read_source(write_source(tree)), "r").store)
+    assert manifest.metadata["refusals"]["sgwb"] == why
+    assert all(f["sgwb_snapshot"] is None for f in frames)
+
+
+def test_the_manifest_says_what_was_done_and_what_the_spectrum_is(benchmark: Any) -> None:
     pr, tree = benchmark
     manifest, frames = real.read_baked(real.bake_run(read_source(write_source(tree)), "r").store)
     check_provenance(manifest.transform_provenance)
     assert manifest.metadata["synthetic"] is False and manifest.metadata["source"] == "engine"
     assert manifest.metadata["axis"]["label"] == "N − N_end"
-    (snapshot,) = [f["sgwb_snapshot"] for f in frames if f["sgwb_snapshot"]]
-    assert snapshot["f_Hz_is_placeholder"] is bool(pr.sgwb.f_Hz_is_placeholder)
-    assert snapshot["note"] == pr.sgwb.note and snapshot["stage"] == "end of M3's window"
+    # Today's spectrum, of the power the modes have when inflation ends.
+    ((at, snapshot),) = [(i, f["sgwb_snapshot"]) for i, f in enumerate(frames) if f["sgwb_snapshot"]]
+    assert at == manifest.metadata["phase_boundaries"]["reheating"][0] - 1
+    assert snapshot["f_Hz_is_placeholder"] is pr.sgwb.f_Hz_is_placeholder is False
+    assert snapshot["note"] == pr.sgwb.note and snapshot["stage"] == "today"
+    assert snapshot["f_Hz"] == pr.sgwb.f_Hz.tolist() and snapshot["Omega_gw"] == pr.sgwb.Omega_gw.tolist()
     assert snapshot["mean_chirality"] == pytest.approx(float(np.mean(pr.sgwb.chirality)))
     # η_B is the refusal, never a number, on every frame.
     assert {f["lepton_flow"]["eta_B_running"] for f in frames} == {None}

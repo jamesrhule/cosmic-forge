@@ -16,6 +16,7 @@ import pytest
 
 from cosmic_forge_viz.accuracy_contract import check_provenance
 from cosmic_forge_viz.real import read_baked
+from ucgle_f1.m6_gw.sgwb import GRID_HZ
 
 REPO = Path(__file__).resolve().parents[3]
 FIXTURES = REPO / "public" / "fixtures"
@@ -49,7 +50,11 @@ def test_a_bundled_run_is_engine_output_with_a_refused_eta_B(run_id: str) -> Non
     assert run["eta_B"]["value"] is None and run["eta_B"]["uncertainty"] is None
     assert run["eta_B"]["refusal"].startswith("ΔN_L is not converged in the UV")
     assert run["validation"]["benchmarks"] == []
-    assert run["spectra"]["sgwb"]["f_Hz_is_placeholder"] is True and "placeholder" in run["spectra"]["sgwb"]["note"]
+    # The spectrum is today's at physical frequencies (P1-06), and says that no listed detector would see it.
+    sgwb = run["spectra"]["sgwb"]
+    assert sgwb["f_Hz_is_placeholder"] is False and "None of the listed detectors would see it" in sgwb["note"]
+    assert set(sgwb["f_Hz"]) <= set(GRID_HZ.tolist()) and max(sgwb["Omega_gw"]) < 1e-15
+    assert len(run["spectra"]["detectors"]) == 12 and all(d["snr"] < 0.01 for d in run["spectra"]["detectors"])
     assert 0.0 < run["F_GB"] < 1e-12
     # The GB-off control differs from the benchmark by ξ alone.
     if run_id == "gb-off-control":

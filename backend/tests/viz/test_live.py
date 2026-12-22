@@ -97,9 +97,10 @@ def test_messages_are_numbered_without_a_gap_and_say_when_they_were_made(run: Ru
 def test_the_end_of_the_run_sends_only_what_it_added(run: Run) -> None:
     header, *added = [decode(m.data) for m in run.batches[run.during]]
     assert header["type"] == "header"
-    with_spectrum = [m for m in added if m["payload"]["sgwb_snapshot"]]
-    with_anomaly = [m for m in added if m["payload"]["anomaly_integrand"]]
-    assert len(added) == 2 and len(with_spectrum) == len(with_anomaly) == 1
+    # Both are of the power at the end of inflation, N − N_end = 0.
+    (end,) = added
+    assert end["payload"]["sgwb_snapshot"] and end["payload"]["anomaly_integrand"]
+    assert end["tau"] == 0.0 and end["payload"]["phase"] == "inflation"
     assert header["payload"]["manifest"]["metadata"]["refusals"]["eta_B"] != ETA_B_PENDING
 
 

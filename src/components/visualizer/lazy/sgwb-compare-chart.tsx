@@ -22,6 +22,8 @@ export interface SgwbCompareChartProps {
   colors: string[];
   /** M6 placeholder frequencies (`SgwbSpectrum.f_Hz_is_placeholder`): label the axis so. */
   placeholderFrequencies?: boolean;
+  /** The engine's spectrum is h²Ω_GW today; a bundled one doesn't say. */
+  physical?: boolean;
 }
 
 /** Frequency-axis label for M6's placeholder `f_Hz` (R6: not a physical frequency). */
@@ -36,6 +38,7 @@ export default function SgwbCompareChart({
   bands,
   colors,
   placeholderFrequencies = false,
+  physical = false,
 }: SgwbCompareChartProps) {
   return (
     <LineChart
@@ -67,7 +70,7 @@ export default function SgwbCompareChart({
         tickFormatter={formatLogTick}
         tick={{ fontSize: 11, fontFamily: "var(--font-mono)" }}
         label={{
-          value: "ΩGW",
+          value: physical ? "h²ΩGW" : "ΩGW",
           angle: -90,
           position: "insideLeft",
           fontSize: 11,

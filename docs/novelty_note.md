@@ -4,8 +4,9 @@ A note for whoever describes this software to others. It lists what the visualiz
 
 ## Known methods it uses
 
-- **Power-law-integrated sensitivity curves** come from E. Thrane and J. D. Romano (arXiv:1310.5300). The curves shown are K. Schmitz's
-  (arXiv:2002.04615, data at doi:10.5281/zenodo.3689582), not ours. We only select rows.
+- **Power-law-integrated sensitivity curves** come from E. Thrane and J. D. Romano (arXiv:1310.5300). The published curves shown are
+  K. Schmitz's (arXiv:2002.04615, data at doi:10.5281/zenodo.3689582), not ours. We only select rows. The engine's own curves, which a run's
+  signal-to-noise ratios come from, use sensitivities computed by CosmoGW and GWBird (`NOTICE`).
 - **The physics** is the literature's. The six panels show a run of the UCGLE-F1 engine, which follows the papers its bibliography names. The
   visualizer adds no result to them.
 - **The parts** are standard: Zarr v3 stores, WebSockets, msgpack, dropping old frames for a slow reader, counting what was dropped.

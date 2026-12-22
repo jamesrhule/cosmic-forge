@@ -120,15 +120,13 @@ def _fields(k: NDArray[np.float64], tau: NDArray[np.float64], tau_start: float,
     phase = np.exp(-1j * k * (tau[:, None] - tau_start))
     a_p, b_p, a_m, b_m = 1.0 + y[0], y[1], 1.0 + y[2], y[3]
     h_p, h_m = a_p * phase + b_p / phase, a_m * phase + b_m / phase
-    beta = np.abs(b_p) ** 2 + np.abs(b_m) ** 2
-    with np.errstate(invalid="ignore", divide="ignore"):
-        per_mode = np.where(beta > 0.0, (np.abs(b_p) ** 2 - np.abs(b_m) ** 2) / beta, np.nan)
+    chirality = np.real((h_p - h_m) * np.conj(h_p + h_m)) / (np.abs(h_p) ** 2 + np.abs(h_m) ** 2)
     return {
         "h_plus_re": h_p.real, "h_plus_im": h_p.imag, "h_minus_re": h_m.real, "h_minus_im": h_m.imag,
-        "chirality": np.real((h_p - h_m) * np.conj(h_p + h_m)) / (np.abs(h_p) ** 2 + np.abs(h_m) ** 2),
+        "chirality": chirality,
         "alpha_sq_minus_beta_sq": 0.5 * (
             (np.abs(a_p) ** 2 - np.abs(b_p) ** 2) + (np.abs(a_m) ** 2 - np.abs(b_m) ** 2)),
-        "chiral_gw": np.mean(per_mode, axis=1),   # NaN where no mode has mixed yet
+        "chiral_gw": np.mean(chirality, axis=1),
     }
 
 
@@ -316,7 +314,7 @@ def mode_stage(pr: PipelineResult, watch: Watcher | None = None) -> ModeStage:
     return stage()
 
 
-def _attrs(pr: PipelineResult, stage: ModeStage, *, eta_refused: str | None,
+def _attrs(pr: PipelineResult, stage: ModeStage, *, eta_refused: str | None, sgwb_refused: str | None = None,
            lepton: Sequence[float | None] = (None, None, None)) -> Tree:
     cfg = pr.config
     assert cfg is not None
@@ -326,7 +324,8 @@ def _attrs(pr: PipelineResult, stage: ModeStage, *, eta_refused: str | None,
         "formula_variant": "F1",
         "config": cfg.model_dump(mode="json"),
         "axis": {"label": "N − N_end", "unit": "e-folds", "zero": "the end of inflation (ε_H = 1)"},
-        "refusals": {name: why for name, why in (("modes", stage.modes_refused), ("eta_B", eta_refused)) if why},
+        "refusals": {name: why for name, why in (
+            ("modes", stage.modes_refused), ("sgwb", sgwb_refused), ("eta_B", eta_refused)) if why},
         "lepton": dict(zip(("n_L", "Y_L", "eta_B"), lepton)),
         "phase_starts": {"reheating": 0.0, **marks},
         "phase_conditions": {
@@ -352,8 +351,10 @@ def cosmology_source(pr: PipelineResult, stage: ModeStage | None = None) -> Tree
     """
     stage = stage or mode_stage(pr)
     tree: Tree = dict(stage.tree)
-    if stage.modes_refused is None:
-        sgwb = pr.sgwb  # type: ignore[assignment]
+    sgwb = pr.sgwb
+    # Without modes there is no M6 either. Empty arrays: M6 alone failed, its note says why.
+    sgwb_refused = None if stage.modes_refused or len(sgwb.f_Hz) else sgwb.note  # type: ignore[attr-defined]
+    if stage.modes_refused is None and sgwb_refused is None:
         chi = np.asarray(sgwb.chirality, dtype=float)  # type: ignore[attr-defined]
         tree["sgwb"] = {
             "f_Hz": sgwb.f_Hz, "Omega_gw": sgwb.Omega_gw, "chirality": chi,  # type: ignore[attr-defined]
@@ -379,9 +380,9 @@ def cosmology_source(pr: PipelineResult, stage: ModeStage | None = None) -> Tree
             "attrs": {"uv_band_sensitivity": _finite(anomaly.uv_band_sensitivity)},  # type: ignore[attr-defined]
         }
     eta_refused = eta_B_refusal(pr)
-    tree["attrs"] = _attrs(pr, stage, eta_refused=eta_refused, lepton=(None, None, None) if eta_refused else (
-        _finite(anomaly.n_L_end), _finite(anomaly.delta_N_L), _finite(pr.eta_B),  # type: ignore[attr-defined]
-    ))
+    lepton = (None, None, None) if eta_refused else (
+        _finite(anomaly.n_L_end), _finite(anomaly.delta_N_L), _finite(pr.eta_B))  # type: ignore[attr-defined]
+    tree["attrs"] = _attrs(pr, stage, eta_refused=eta_refused, sgwb_refused=sgwb_refused, lepton=lepton)
     return tree
 
 

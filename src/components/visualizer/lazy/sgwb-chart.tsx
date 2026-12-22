@@ -20,6 +20,8 @@ export interface SgwbChartProps {
   hasPartner: boolean;
   /** R6: the frequencies are M6's placeholder conversion. */
   placeholderFrequencies?: boolean;
+  /** The engine's spectrum is h²Ω_GW today; a bundled one doesn't say. */
+  physical?: boolean;
 }
 
 export default function SgwbChart({
@@ -31,6 +33,7 @@ export default function SgwbChart({
   snapBDash,
   hasPartner,
   placeholderFrequencies = false,
+  physical = false,
 }: SgwbChartProps) {
   return (
     <LineChart
@@ -76,7 +79,7 @@ export default function SgwbChart({
           fill: "var(--color-muted-foreground)",
         }}
         label={{
-          value: "ΩGW",
+          value: physical ? "h²ΩGW" : "ΩGW",
           angle: -90,
           position: "insideLeft",
           fontSize: 11,

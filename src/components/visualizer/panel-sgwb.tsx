@@ -1,4 +1,4 @@
-import { Suspense, lazy, useMemo, useRef } from "react";
+import { Fragment, Suspense, lazy, useMemo, useRef } from "react";
 import { ResponsiveChart } from "@/components/charts/responsive-chart";
 import { addCurves, useDetectorCurves } from "@/components/detector-curves";
 import { EmptyPanel } from "@/components/visualizer/empty-panel";
@@ -27,8 +27,8 @@ interface ResolvedSnapshot {
  * Panel 3 — chiral SGWB spectrum at the active snapshot.
  *
  * The Recharts surface lives in a lazy chunk; this file picks the snapshot. Each
- * run is drawn at its own frequencies. What the snapshot is for, its mean chirality
- * and whether its frequencies are M6's placeholder all come with it. Published detector
+ * run is drawn at its own frequencies. What the snapshot is for, its mean chirality,
+ * whether its frequencies are M6's placeholder and what it assumes all come with it. Published detector
  * curves are drawn beside physical frequencies only (`detector-curves.tsx`).
  */
 export function SGWBSnapshotPlot({ timelineA, timelineB }: SGWBSnapshotPlotProps) {
@@ -50,11 +50,11 @@ export function SGWBSnapshotPlot({ timelineA, timelineB }: SGWBSnapshotPlotProps
   }, [snapA, snapB]);
 
   const shown = [snapA, snapB].filter((s) => s !== null);
-  const curves = useDetectorCurves(
-    shown.length > 0 && shown.every((s) => s.snapshot.f_Hz_is_placeholder === false),
-  );
+  const physical = shown.length > 0 && shown.every((s) => s.snapshot.f_Hz_is_placeholder === false);
+  const curves = useDetectorCurves(physical);
 
   if (!timelineA || !snapA) {
+    const refusals = timelineA?.meta.engine?.refusals;
     return (
       <PanelContextMenu panelId="sgwb" label="Chiral SGWB" timelineA={timelineA}>
         <div className="h-full w-full">
@@ -63,9 +63,10 @@ export function SGWBSnapshotPlot({ timelineA, timelineB }: SGWBSnapshotPlotProps
             reason={
               !timelineA
                 ? "Pick a run to see the SGWB spectrum."
-                : timelineA.meta.engine?.refusals.modes
-                  ? `No spectrum published: ${timelineA.meta.engine.refusals.modes}.`
-                  : "No SGWB snapshot at or before this frame yet."
+                : (refusals?.sgwb ??
+                  (refusals?.modes
+                    ? `No spectrum published: ${refusals.modes}.`
+                    : "No SGWB snapshot at or before this frame yet."))
             }
           />
         </div>
@@ -116,6 +117,7 @@ export function SGWBSnapshotPlot({ timelineA, timelineB }: SGWBSnapshotPlotProps
                   snapBDash={snapB ? chiralityDash(snapB.snapshot) : undefined}
                   hasPartner={Boolean(snapB)}
                   placeholderFrequencies={placeholder !== undefined}
+                  physical={physical}
                 />
               </Suspense>
             )}
@@ -126,8 +128,25 @@ export function SGWBSnapshotPlot({ timelineA, timelineB }: SGWBSnapshotPlotProps
             data-testid="sgwb-detector-note"
             className="px-2 pb-1 text-[10px] leading-snug text-muted-foreground"
           >
-            Dashed: published sensitivity of {curves.map((c) => c.detector).join(", ")} (K. Schmitz,
-            arXiv:2002.04615, CC BY 4.0). Which ones are drawn is chosen on a run’s result page.
+            Dashed: published sensitivity of{" "}
+            {curves.map((c, i) => (
+              <Fragment key={c.key}>
+                {i > 0 ? ", " : ""}
+                <svg width="16" height="4" aria-hidden="true" className="mr-0.5 inline">
+                  <line
+                    x2="16"
+                    y1="2"
+                    y2="2"
+                    stroke={c.stroke}
+                    strokeWidth="1.5"
+                    strokeDasharray={c.dash}
+                  />
+                </svg>
+                {c.detector}
+              </Fragment>
+            ))}{" "}
+            (K. Schmitz, arXiv:2002.04615, CC BY 4.0). Which ones are drawn is chosen on a run’s
+            result page.
           </p>
         ) : null}
         {placeholder ? (
@@ -139,6 +158,19 @@ export function SGWBSnapshotPlot({ timelineA, timelineB }: SGWBSnapshotPlotProps
             Placeholder frequencies and amplitude, not physical Hz or Ω_GW.
           </p>
         ) : null}
+        {shown.map(({ snapshot }, i) =>
+          snapshot.f_Hz_is_placeholder !== true && snapshot.note ? (
+            <p
+              key={i}
+              data-testid="sgwb-note"
+              title={snapshot.note}
+              className="mx-2 mb-1 line-clamp-2 text-[10px] leading-snug text-muted-foreground"
+            >
+              {shown.length > 1 ? `${snapshot === snapA.snapshot ? "A" : "B"}: ` : ""}
+              {snapshot.note}
+            </p>
+          ) : null,
+        )}
       </div>
     </PanelContextMenu>
   );
