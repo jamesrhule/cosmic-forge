@@ -3,11 +3,11 @@
 Every change of lane viz to a locked page is collected here. No baseline is changed on this branch: the coordinator takes the PNGs from
 CI's own browsers when the lane is done (Decision-by-build 2). Later tickets of the lane add their section.
 
-| Baseline | P4-03 | P4-04 |
-|---|---|---|
-| `cosmology-default.png` (`/`) | same, 0 pixels | changes |
-| `cosmology-visualizer-index.png` (`/visualizer`) | same, 0 pixels | changes |
-| `cosmology-visualizer-kawai-kim-natural.png` | changes | changes |
+| Baseline | P4-03 | P4-04 | P4-05 |
+|---|---|---|---|
+| `cosmology-default.png` (`/`) | same, 0 pixels | changes | same, 0 pixels |
+| `cosmology-visualizer-index.png` (`/visualizer`) | same, 0 pixels | changes | same, 0 pixels |
+| `cosmology-visualizer-kawai-kim-natural.png` | changes | changes | same, 0 pixels |
 
 Until the PNGs are replaced, the three "… screenshot matches baseline" tests of `cosmology-byte-identity.spec.ts` are red on this branch in
 the three browsers (one of them until P4-04). `scripts/check_r19.sh` stays green: it checks that nobody touched the PNGs.
@@ -88,3 +88,12 @@ The text of each page, before against after:
 
 **Pinned by** `e2e/cosmology-regression.spec.ts`, `e2e/synthetic-fixture-badge.spec.ts`, and `backend/tests/viz/test_cosmology_fixtures.py`, whose slow
 tests compute the three runs again.
+
+## P4-05
+
+Nothing changes on the three pages: rendered as above by the same Chromium, each is pixel for pixel P4-04's "after" image (0 pixels differ).
+The ticket's additions appear only with a second run or a run that is being computed. The 3D panel draws on demand now; the picture is the same.
+
+When P1-06's spectrum meets this branch, `kawai-kim-natural`'s spectrum panel changes (physical frequencies, the detector curves of
+`docs/build/lanes/W2-viz.md` decision 24, no placeholder note), and so does its page. That belongs to the same rebaseline if it happens before the PNGs
+are taken.
