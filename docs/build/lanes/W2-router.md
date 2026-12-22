@@ -109,6 +109,8 @@ From the verification, open (LOW, NIT):
 | *Found in this repair:* a second attempt that was refused gave back the money of the first submission, whose job may exist | (R8) | fixed: it is unconfirmed, the money stays held, an incident is opened |
 | A tenant's budget never renews; sizes of OpenQASM registers; tolerance of derived counts; the live workflow drops a recording after a failed assertion; the class of the daily job; the seed's comment on Azure's credit | LOW, NIT | open, listed under "Remaining" |
 
+For the coordinator: the merge with `build/w2-integration` (c9c7659) has two conflicts. `NOTICE` was added on both sides: keep both parts. `docker/Dockerfile.cpu`: keep `ARG QPU=` and both extras, `--extra qcompass --extra viz --extra cosmo ${QPU}`.
+
 The statement that was false is "one minute is what it can cost". It stood in `spend.py`, `pricing_stub.py`, the seed, the runbook, decision 7 and in what an estimate says about itself, and is corrected in each.
 
 What changed in the interface: `JobHandle.metadata` has `sent_at`, and `max_runtime_s` is 45. `public.qpu_jobs` has `idle_at`, in the lane's own migration `20261223100000`, which no database but the tests' has seen. The replica answers `endedAt` and can run a task without end; the recorded cassettes are older and unchanged.
