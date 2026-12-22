@@ -95,7 +95,6 @@ class RunRegistry:
             payload={"config": config},
             label=f"cosmology.ucglef1 · {rid}",
             config={"domain": "cosmology", "kind": "ucgle_f1.run", **config},
-            compute_class="gpu_small" if cfg.precision == "high" else "cpu",
         )
         return rid
 

@@ -123,6 +123,19 @@ class VisualizationResponse(_Out):
 # ── /api/scans ─────────────────────────────────────────────────
 
 
+class CreateScanRequest(BaseModel):
+    """A scan to save. Each part, when given, is an object."""
+
+    # Typed because a stored non-object part broke the tenant's whole scan
+    # list until the row was deleted (g1api-scans-500).
+
+    domain: str = Field(min_length=1)
+    kind: str = Field(min_length=1)
+    axes: dict[str, JsonValue] | None = None
+    payload: dict[str, JsonValue] | None = None
+    provenance: dict[str, JsonValue] | None = None
+
+
 class ScanEnvelope(_Out):
     scanId: str
     domain: str
@@ -150,6 +163,7 @@ SSE_RESPONSES: dict[int | str, dict[str, object]] = {
 
 __all__ = [
     "ApprovalResponse",
+    "CreateScanRequest",
     "DomainEntry",
     "DomainsResponse",
     "HealthResponse",

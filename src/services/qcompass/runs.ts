@@ -165,7 +165,7 @@ async function* streamLive(
   if (run.status === "completed") {
     yield { type: "result", runId: id, payload: run };
   } else {
-    const detail = run.payload?.error ?? run.payload?.status_detail ?? run.status;
-    yield { type: "error", runId: id, message: `Run ${id} ${run.status}: ${String(detail)}` };
+    const reason = run.failure?.message ?? "the API gave no reason";
+    yield { type: "error", runId: id, message: `Run ${id} ${run.status}: ${reason}` };
   }
 }

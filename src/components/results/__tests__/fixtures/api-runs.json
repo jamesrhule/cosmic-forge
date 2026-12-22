@@ -1,0 +1,2369 @@
+{
+  "generatedBy": "scripts/gen_domain_results.py",
+  "runs": {
+    "amo-mis": {
+      "created_at": "2026-01-01T00:00:00Z",
+      "domain": "amo.rydberg",
+      "energies": {
+        "classical_energy": -3.0,
+        "classical_method": "mis_brute_force",
+        "label": "Cost (minus the size of the best independent set)",
+        "units": "dimensionless"
+      },
+      "id": "qc_amo_amo-mis",
+      "label": "amo.rydberg · qc_amo_amo-mis",
+      "payload": {
+        "classical_reference_hash": "99a28e81426aa2aaf4b464e89bfffdb75fae7cbcab470a86fcd83d7a54abeef4",
+        "manifest": {
+          "backend_request": {
+            "kind": "classical"
+          },
+          "domain": "amo",
+          "problem": {
+            "backend_preference": "classical",
+            "kind": "mis_toy",
+            "mis_toy": {
+              "edges": [
+                [
+                  0,
+                  1
+                ],
+                [
+                  1,
+                  2
+                ],
+                [
+                  2,
+                  3
+                ],
+                [
+                  3,
+                  4
+                ]
+              ],
+              "n_nodes": 5
+            }
+          },
+          "version": "1.0"
+        },
+        "result": {
+          "backend_name": "classical_cpu",
+          "classical_energy": -3.0,
+          "classical_hash": "99a28e81426aa2aaf4b464e89bfffdb75fae7cbcab470a86fcd83d7a54abeef4",
+          "classical_method": "mis_brute_force",
+          "classical_warning": null,
+          "instance": {
+            "problem": {
+              "backend_preference": "classical",
+              "kind": "mis_toy",
+              "mis_toy": {
+                "edges": [
+                  [
+                    0,
+                    1
+                  ],
+                  [
+                    1,
+                    2
+                  ],
+                  [
+                    2,
+                    3
+                  ],
+                  [
+                    3,
+                    4
+                  ]
+                ],
+                "n_nodes": 5
+              },
+              "rydberg_ground_state": null,
+              "seed": 0,
+              "shots": 1024
+            },
+            "raw_manifest": {
+              "backend_request": {
+                "kind": "classical",
+                "max_runtime_seconds": 3600.0,
+                "priority": [],
+                "seed": 0,
+                "shots": 1024,
+                "target": null
+              },
+              "domain": "amo",
+              "metadata": {},
+              "problem": {
+                "backend_preference": "classical",
+                "kind": "mis_toy",
+                "mis_toy": {
+                  "edges": [
+                    [
+                      0,
+                      1
+                    ],
+                    [
+                      1,
+                      2
+                    ],
+                    [
+                      2,
+                      3
+                    ],
+                    [
+                      3,
+                      4
+                    ]
+                  ],
+                  "n_nodes": 5
+                }
+              },
+              "version": "1.0"
+            },
+            "run_id": "qcamo_amo-mis"
+          },
+          "metadata": {
+            "classical": {
+              "method": "mis_brute_force",
+              "mis_set": [
+                0,
+                2,
+                4
+              ],
+              "mis_size": 3,
+              "n_edges": 4,
+              "n_nodes": 5
+            }
+          },
+          "path_taken": "classical",
+          "provenance": {
+            "classical_reference_hash": "99a28e81426aa2aaf4b464e89bfffdb75fae7cbcab470a86fcd83d7a54abeef4",
+            "device_calibration_hash": null,
+            "error_mitigation_config": null,
+            "recorded_at": "2026-01-01T00:00:00Z",
+            "resource_estimate": null
+          },
+          "quantum_energy": null
+        },
+        "status_detail": "completed"
+      },
+      "provenance": {
+        "classical_reference_hash": "99a28e81426aa2aaf4b464e89bfffdb75fae7cbcab470a86fcd83d7a54abeef4"
+      },
+      "quantities": [
+        {
+          "label": "Largest independent set",
+          "name": "mis_size",
+          "units": "nodes",
+          "value": 3.0
+        }
+      ],
+      "status": "completed"
+    },
+    "amo-rydberg": {
+      "created_at": "2026-01-01T00:00:00Z",
+      "domain": "amo.rydberg",
+      "energies": {
+        "classical_energy": -1.3481050537984434,
+        "classical_method": "rydberg_ed",
+        "classical_note": "Only nearest neighbours repel, with V = 50/R_b⁶, which falls as the blockade radius R_b grows; a blockade needs V = Ω(R_b/r)⁶, which rises.",
+        "label": "Energy estimate",
+        "units": "coupling units"
+      },
+      "id": "qc_amo_amo-rydberg",
+      "label": "amo.rydberg · qc_amo_amo-rydberg",
+      "payload": {
+        "classical_reference_hash": "3a56296d92aeffcc14b59591700672471a2a472d44802cc10962630de90e74ed",
+        "manifest": {
+          "backend_request": {
+            "kind": "classical"
+          },
+          "domain": "amo",
+          "problem": {
+            "backend_preference": "classical",
+            "kind": "rydberg_ground_state",
+            "rydberg_ground_state": {
+              "L": 4
+            }
+          },
+          "version": "1.0"
+        },
+        "result": {
+          "backend_name": "classical_cpu",
+          "classical_energy": -1.3481050537984434,
+          "classical_hash": "3a56296d92aeffcc14b59591700672471a2a472d44802cc10962630de90e74ed",
+          "classical_method": "rydberg_ed",
+          "classical_warning": null,
+          "instance": {
+            "problem": {
+              "backend_preference": "classical",
+              "kind": "rydberg_ground_state",
+              "mis_toy": null,
+              "rydberg_ground_state": {
+                "L": 4,
+                "blockade_radius": 1.0,
+                "detuning": 0.0,
+                "geometry": "chain",
+                "rabi": 1.0
+              },
+              "seed": 0,
+              "shots": 1024
+            },
+            "raw_manifest": {
+              "backend_request": {
+                "kind": "classical",
+                "max_runtime_seconds": 3600.0,
+                "priority": [],
+                "seed": 0,
+                "shots": 1024,
+                "target": null
+              },
+              "domain": "amo",
+              "metadata": {},
+              "problem": {
+                "backend_preference": "classical",
+                "kind": "rydberg_ground_state",
+                "rydberg_ground_state": {
+                  "L": 4
+                }
+              },
+              "version": "1.0"
+            },
+            "run_id": "qcamo_amo-rydberg"
+          },
+          "metadata": {
+            "classical": {
+              "L": 4,
+              "blockade_radius": 1.0,
+              "detuning": 0.0,
+              "energy_per_atom": -0.33702626344961084,
+              "geometry": "chain",
+              "method": "rydberg_ed",
+              "rabi": 1.0
+            }
+          },
+          "path_taken": "classical",
+          "provenance": {
+            "classical_reference_hash": "3a56296d92aeffcc14b59591700672471a2a472d44802cc10962630de90e74ed",
+            "device_calibration_hash": null,
+            "error_mitigation_config": null,
+            "recorded_at": "2026-01-01T00:00:00Z",
+            "resource_estimate": null
+          },
+          "quantum_energy": null
+        },
+        "status_detail": "completed"
+      },
+      "provenance": {
+        "classical_reference_hash": "3a56296d92aeffcc14b59591700672471a2a472d44802cc10962630de90e74ed"
+      },
+      "quantities": [
+        {
+          "label": "Energy per atom",
+          "name": "energy_per_atom",
+          "units": "coupling units",
+          "value": -0.33702626344961084
+        }
+      ],
+      "status": "completed"
+    },
+    "chemistry-femoco": {
+      "created_at": "2026-01-01T00:00:00Z",
+      "domain": "chemistry.molecular",
+      "energies": {
+        "classical_method": "unavailable",
+        "classical_note": "FeMoco-toy active space is beyond accessible classical FCI/DMRG today; no reference recorded.",
+        "label": "Total energy",
+        "units": "Ha"
+      },
+      "id": "qc_chemistry_chemistry-femoco",
+      "label": "chemistry.molecular · qc_chemistry_chemistry-femoco",
+      "payload": {
+        "classical_reference_hash": "unavailable",
+        "manifest": {
+          "backend_request": {
+            "kind": "classical"
+          },
+          "domain": "chemistry",
+          "problem": {
+            "backend_preference": "classical",
+            "molecule": "FeMoco_toy"
+          },
+          "version": "1.0"
+        },
+        "result": {
+          "backend_name": "classical_cpu",
+          "classical_energy": "NaN",
+          "classical_hash": "unavailable",
+          "classical_method": "unavailable",
+          "classical_warning": "no_classical_reference",
+          "instance": {
+            "problem": {
+              "active_space": [
+                54,
+                54
+              ],
+              "backend_preference": "classical",
+              "basis": "reiher2017_active_space",
+              "charge": 0,
+              "fcidump_path": null,
+              "geometry": "",
+              "molecule": "FeMoco_toy",
+              "reference": "DMRG",
+              "seed": 0,
+              "shots": 10000,
+              "spin": 0
+            },
+            "raw_manifest": {
+              "backend_request": {
+                "kind": "classical",
+                "max_runtime_seconds": 3600.0,
+                "priority": [],
+                "seed": 0,
+                "shots": 1024,
+                "target": null
+              },
+              "domain": "chemistry",
+              "metadata": {},
+              "problem": {
+                "backend_preference": "classical",
+                "molecule": "FeMoco_toy"
+              },
+              "version": "1.0"
+            },
+            "run_id": "qcchem_chemistry-femoco"
+          },
+          "metadata": {
+            "classical": {
+              "method": "unavailable",
+              "reason": "FeMoco-toy active space is beyond accessible classical FCI/DMRG today; no reference recorded."
+            }
+          },
+          "path_taken": "classical",
+          "provenance": {
+            "classical_reference_hash": "unavailable",
+            "device_calibration_hash": null,
+            "error_mitigation_config": null,
+            "recorded_at": "2026-01-01T00:00:00Z",
+            "resource_estimate": null
+          },
+          "quantum_energy": null
+        },
+        "status_detail": "completed"
+      },
+      "provenance": {
+        "classical_reference_hash": "unavailable",
+        "provenance_warning": "no_classical_reference"
+      },
+      "status": "completed"
+    },
+    "chemistry-h2": {
+      "created_at": "2026-01-01T00:00:00Z",
+      "domain": "chemistry.molecular",
+      "energies": {
+        "classical_energy": -1.1372838344885028,
+        "classical_method": "FCI",
+        "label": "Total energy",
+        "units": "Ha"
+      },
+      "id": "qc_chemistry_chemistry-h2",
+      "label": "chemistry.molecular · qc_chemistry_chemistry-h2",
+      "payload": {
+        "classical_reference_hash": "86838ca281ef71a03cc4e116db07c55a1b23f30fa3ef098f33c8461775282b6f",
+        "manifest": {
+          "backend_request": {
+            "kind": "classical"
+          },
+          "domain": "chemistry",
+          "problem": {
+            "backend_preference": "classical",
+            "molecule": "H2"
+          },
+          "version": "1.0"
+        },
+        "result": {
+          "backend_name": "classical_cpu",
+          "classical_energy": -1.1372838344885028,
+          "classical_hash": "86838ca281ef71a03cc4e116db07c55a1b23f30fa3ef098f33c8461775282b6f",
+          "classical_method": "FCI",
+          "classical_warning": null,
+          "instance": {
+            "problem": {
+              "active_space": [
+                2,
+                2
+              ],
+              "backend_preference": "classical",
+              "basis": "sto-3g",
+              "charge": 0,
+              "fcidump_path": null,
+              "geometry": "H 0 0 0; H 0 0 0.74",
+              "molecule": "H2",
+              "reference": "FCI",
+              "seed": 0,
+              "shots": 10000,
+              "spin": 0
+            },
+            "raw_manifest": {
+              "backend_request": {
+                "kind": "classical",
+                "max_runtime_seconds": 3600.0,
+                "priority": [],
+                "seed": 0,
+                "shots": 1024,
+                "target": null
+              },
+              "domain": "chemistry",
+              "metadata": {},
+              "problem": {
+                "backend_preference": "classical",
+                "molecule": "H2"
+              },
+              "version": "1.0"
+            },
+            "run_id": "qcchem_chemistry-h2"
+          },
+          "metadata": {
+            "classical": {
+              "adapter_hash": "63f91c9b0416ad9a0d419bf38be0046d543d6268ea866c3f193ffab97a5e69d7",
+              "basis": "sto-3g",
+              "e_hf": -1.1167593073964255,
+              "method": "FCI",
+              "n_electron": 2,
+              "n_orbital": 2
+            }
+          },
+          "path_taken": "classical",
+          "provenance": {
+            "classical_reference_hash": "86838ca281ef71a03cc4e116db07c55a1b23f30fa3ef098f33c8461775282b6f",
+            "device_calibration_hash": null,
+            "error_mitigation_config": null,
+            "recorded_at": "2026-01-01T00:00:00Z",
+            "resource_estimate": null
+          },
+          "quantum_energy": null
+        },
+        "status_detail": "completed"
+      },
+      "provenance": {
+        "classical_reference_hash": "86838ca281ef71a03cc4e116db07c55a1b23f30fa3ef098f33c8461775282b6f"
+      },
+      "quantities": [
+        {
+          "label": "Hartree–Fock energy",
+          "name": "e_hf",
+          "units": "Ha",
+          "value": -1.1167593073964255
+        }
+      ],
+      "status": "completed"
+    },
+    "condmat-frustrated": {
+      "created_at": "2026-01-01T00:00:00Z",
+      "domain": "condmat.lattice",
+      "energies": {
+        "classical_energy": -2.493577133887925,
+        "classical_method": "exact_diag_J1_only",
+        "classical_note": "J2 corrections not yet wired. The ground state of the open J1 chain: this kernel uses neither J2 nor the lattice choice.",
+        "label": "Energy estimate",
+        "units": "coupling units"
+      },
+      "id": "qc_condmat_condmat-frustrated",
+      "label": "condmat.lattice · qc_condmat_condmat-frustrated",
+      "payload": {
+        "classical_reference_hash": "930415eddfb96753fef166b92ae35e1e8ff7b8d389566caaeffc930cd7eb1c55",
+        "manifest": {
+          "backend_request": {
+            "kind": "classical"
+          },
+          "domain": "condmat",
+          "problem": {
+            "backend_preference": "classical",
+            "frustrated": {
+              "L": 6
+            },
+            "kind": "frustrated"
+          },
+          "version": "1.0"
+        },
+        "result": {
+          "backend_name": "classical_cpu",
+          "classical_energy": -2.493577133887925,
+          "classical_hash": "930415eddfb96753fef166b92ae35e1e8ff7b8d389566caaeffc930cd7eb1c55",
+          "classical_method": "exact_diag_J1_only",
+          "classical_warning": "J2 corrections not yet wired",
+          "instance": {
+            "problem": {
+              "backend_preference": "classical",
+              "frustrated": {
+                "J1": 1.0,
+                "J2": 0.5,
+                "L": 6,
+                "lattice": "chain"
+              },
+              "heisenberg": null,
+              "hubbard": null,
+              "kind": "frustrated",
+              "otoc": null,
+              "seed": 0,
+              "shots": 1024
+            },
+            "raw_manifest": {
+              "backend_request": {
+                "kind": "classical",
+                "max_runtime_seconds": 3600.0,
+                "priority": [],
+                "seed": 0,
+                "shots": 1024,
+                "target": null
+              },
+              "domain": "condmat",
+              "metadata": {},
+              "problem": {
+                "backend_preference": "classical",
+                "frustrated": {
+                  "L": 6
+                },
+                "kind": "frustrated"
+              },
+              "version": "1.0"
+            },
+            "run_id": "qccm_condmat-frustrated"
+          },
+          "metadata": {
+            "classical": {
+              "J": 1.0,
+              "Jz": 1.0,
+              "L": 6,
+              "boundary": "open",
+              "energy_per_site": -0.41559618898132084,
+              "frustrated_J1": 1.0,
+              "frustrated_J2": 0.5,
+              "method": "exact_diag"
+            }
+          },
+          "path_taken": "classical",
+          "provenance": {
+            "classical_reference_hash": "930415eddfb96753fef166b92ae35e1e8ff7b8d389566caaeffc930cd7eb1c55",
+            "device_calibration_hash": null,
+            "error_mitigation_config": null,
+            "recorded_at": "2026-01-01T00:00:00Z",
+            "resource_estimate": null
+          },
+          "quantum_energy": null
+        },
+        "status_detail": "completed"
+      },
+      "provenance": {
+        "classical_reference_hash": "930415eddfb96753fef166b92ae35e1e8ff7b8d389566caaeffc930cd7eb1c55",
+        "provenance_warning": "J2 corrections not yet wired"
+      },
+      "quantities": [
+        {
+          "label": "Energy per site",
+          "name": "energy_per_site",
+          "units": "coupling units",
+          "value": -0.41559618898132084
+        }
+      ],
+      "status": "completed"
+    },
+    "condmat-heisenberg": {
+      "created_at": "2026-01-01T00:00:00Z",
+      "domain": "condmat.lattice",
+      "energies": {
+        "classical_energy": -2.493577133887925,
+        "classical_method": "exact_diag",
+        "label": "Ground-state energy",
+        "units": "coupling units"
+      },
+      "id": "qc_condmat_condmat-heisenberg",
+      "label": "condmat.lattice · qc_condmat_condmat-heisenberg",
+      "payload": {
+        "classical_reference_hash": "7f95447d389ef111a0ba48bfec841908e3ace9208de31b7c9138437e9a384dd4",
+        "manifest": {
+          "backend_request": {
+            "kind": "classical"
+          },
+          "domain": "condmat",
+          "problem": {
+            "backend_preference": "classical",
+            "heisenberg": {
+              "L": 6
+            },
+            "kind": "heisenberg"
+          },
+          "version": "1.0"
+        },
+        "result": {
+          "backend_name": "classical_cpu",
+          "classical_energy": -2.493577133887925,
+          "classical_hash": "7f95447d389ef111a0ba48bfec841908e3ace9208de31b7c9138437e9a384dd4",
+          "classical_method": "exact_diag",
+          "classical_warning": null,
+          "instance": {
+            "problem": {
+              "backend_preference": "classical",
+              "frustrated": null,
+              "heisenberg": {
+                "J": 1.0,
+                "Jz": 1.0,
+                "L": 6,
+                "boundary": "open"
+              },
+              "hubbard": null,
+              "kind": "heisenberg",
+              "otoc": null,
+              "seed": 0,
+              "shots": 1024
+            },
+            "raw_manifest": {
+              "backend_request": {
+                "kind": "classical",
+                "max_runtime_seconds": 3600.0,
+                "priority": [],
+                "seed": 0,
+                "shots": 1024,
+                "target": null
+              },
+              "domain": "condmat",
+              "metadata": {},
+              "problem": {
+                "backend_preference": "classical",
+                "heisenberg": {
+                  "L": 6
+                },
+                "kind": "heisenberg"
+              },
+              "version": "1.0"
+            },
+            "run_id": "qccm_condmat-heisenberg"
+          },
+          "metadata": {
+            "classical": {
+              "J": 1.0,
+              "Jz": 1.0,
+              "L": 6,
+              "boundary": "open",
+              "energy_per_site": -0.41559618898132084,
+              "method": "exact_diag"
+            }
+          },
+          "path_taken": "classical",
+          "provenance": {
+            "classical_reference_hash": "7f95447d389ef111a0ba48bfec841908e3ace9208de31b7c9138437e9a384dd4",
+            "device_calibration_hash": null,
+            "error_mitigation_config": null,
+            "recorded_at": "2026-01-01T00:00:00Z",
+            "resource_estimate": null
+          },
+          "quantum_energy": null
+        },
+        "status_detail": "completed"
+      },
+      "provenance": {
+        "classical_reference_hash": "7f95447d389ef111a0ba48bfec841908e3ace9208de31b7c9138437e9a384dd4"
+      },
+      "quantities": [
+        {
+          "label": "Energy per site",
+          "name": "energy_per_site",
+          "units": "coupling units",
+          "value": -0.41559618898132084
+        }
+      ],
+      "status": "completed"
+    },
+    "condmat-hubbard": {
+      "created_at": "2026-01-01T00:00:00Z",
+      "domain": "condmat.lattice",
+      "energies": {
+        "classical_energy": -4.0,
+        "classical_method": "exact_diag",
+        "classical_note": "On-site minimum minus 2tL: this kernel does not diagonalise the hopping term and ignores n_electrons.",
+        "label": "Energy estimate",
+        "units": "coupling units"
+      },
+      "id": "qc_condmat_condmat-hubbard",
+      "label": "condmat.lattice · qc_condmat_condmat-hubbard",
+      "payload": {
+        "classical_reference_hash": "7910eed5d959847b071a48550b0f0c52c43abb2fbb52b7f3f357eecb52e20324",
+        "manifest": {
+          "backend_request": {
+            "kind": "classical"
+          },
+          "domain": "condmat",
+          "problem": {
+            "backend_preference": "classical",
+            "hubbard": {
+              "L": [
+                2,
+                1
+              ]
+            },
+            "kind": "hubbard"
+          },
+          "version": "1.0"
+        },
+        "result": {
+          "backend_name": "classical_cpu",
+          "classical_energy": -4.0,
+          "classical_hash": "7910eed5d959847b071a48550b0f0c52c43abb2fbb52b7f3f357eecb52e20324",
+          "classical_method": "exact_diag",
+          "classical_warning": null,
+          "instance": {
+            "problem": {
+              "backend_preference": "classical",
+              "frustrated": null,
+              "heisenberg": null,
+              "hubbard": {
+                "L": [
+                  2,
+                  1
+                ],
+                "U": 4.0,
+                "n_electrons": null,
+                "t": 1.0
+              },
+              "kind": "hubbard",
+              "otoc": null,
+              "seed": 0,
+              "shots": 1024
+            },
+            "raw_manifest": {
+              "backend_request": {
+                "kind": "classical",
+                "max_runtime_seconds": 3600.0,
+                "priority": [],
+                "seed": 0,
+                "shots": 1024,
+                "target": null
+              },
+              "domain": "condmat",
+              "metadata": {},
+              "problem": {
+                "backend_preference": "classical",
+                "hubbard": {
+                  "L": [
+                    2,
+                    1
+                  ]
+                },
+                "kind": "hubbard"
+              },
+              "version": "1.0"
+            },
+            "run_id": "qccm_condmat-hubbard"
+          },
+          "metadata": {
+            "classical": {
+              "L": 2,
+              "Lx": 2,
+              "Ly": 1,
+              "U": 4.0,
+              "filling": "half",
+              "method": "exact_diag",
+              "t": 1.0
+            }
+          },
+          "path_taken": "classical",
+          "provenance": {
+            "classical_reference_hash": "7910eed5d959847b071a48550b0f0c52c43abb2fbb52b7f3f357eecb52e20324",
+            "device_calibration_hash": null,
+            "error_mitigation_config": null,
+            "recorded_at": "2026-01-01T00:00:00Z",
+            "resource_estimate": null
+          },
+          "quantum_energy": null
+        },
+        "status_detail": "completed"
+      },
+      "provenance": {
+        "classical_reference_hash": "7910eed5d959847b071a48550b0f0c52c43abb2fbb52b7f3f357eecb52e20324"
+      },
+      "status": "completed"
+    },
+    "condmat-otoc": {
+      "created_at": "2026-01-01T00:00:00Z",
+      "domain": "condmat.lattice",
+      "energies": {
+        "classical_energy": -1.6160254037844384,
+        "classical_method": "otoc_dense",
+        "label": "Ground-state energy",
+        "units": "coupling units"
+      },
+      "id": "qc_condmat_condmat-otoc",
+      "label": "condmat.lattice · qc_condmat_condmat-otoc",
+      "payload": {
+        "classical_reference_hash": "97ab7b14aa9d51796406d55c936e419c7c3922244008df1f5adffc2ccb9451dd",
+        "manifest": {
+          "backend_request": {
+            "kind": "classical"
+          },
+          "domain": "condmat",
+          "problem": {
+            "backend_preference": "classical",
+            "kind": "otoc",
+            "otoc": {
+              "L": 4,
+              "n_steps": 5
+            }
+          },
+          "version": "1.0"
+        },
+        "result": {
+          "backend_name": "classical_cpu",
+          "classical_energy": -1.6160254037844384,
+          "classical_hash": "97ab7b14aa9d51796406d55c936e419c7c3922244008df1f5adffc2ccb9451dd",
+          "classical_method": "otoc_dense",
+          "classical_warning": null,
+          "instance": {
+            "problem": {
+              "backend_preference": "classical",
+              "frustrated": null,
+              "heisenberg": null,
+              "hubbard": null,
+              "kind": "otoc",
+              "otoc": {
+                "L": 4,
+                "dt": 0.1,
+                "n_steps": 5,
+                "operator_site": 0
+              },
+              "seed": 0,
+              "shots": 1024
+            },
+            "raw_manifest": {
+              "backend_request": {
+                "kind": "classical",
+                "max_runtime_seconds": 3600.0,
+                "priority": [],
+                "seed": 0,
+                "shots": 1024,
+                "target": null
+              },
+              "domain": "condmat",
+              "metadata": {},
+              "problem": {
+                "backend_preference": "classical",
+                "kind": "otoc",
+                "otoc": {
+                  "L": 4,
+                  "n_steps": 5
+                }
+              },
+              "version": "1.0"
+            },
+            "run_id": "qccm_condmat-otoc"
+          },
+          "metadata": {
+            "classical": {
+              "L": 4,
+              "dt": 0.1,
+              "method": "scipy_time_evolution",
+              "n_steps": 5,
+              "otoc_magnitude": 0.06250000000000008
+            }
+          },
+          "path_taken": "classical",
+          "provenance": {
+            "classical_reference_hash": "97ab7b14aa9d51796406d55c936e419c7c3922244008df1f5adffc2ccb9451dd",
+            "device_calibration_hash": null,
+            "error_mitigation_config": null,
+            "recorded_at": "2026-01-01T00:00:00Z",
+            "resource_estimate": null
+          },
+          "quantum_energy": null
+        },
+        "status_detail": "completed"
+      },
+      "provenance": {
+        "classical_reference_hash": "97ab7b14aa9d51796406d55c936e419c7c3922244008df1f5adffc2ccb9451dd"
+      },
+      "quantities": [
+        {
+          "label": "OTOC magnitude at the last step",
+          "name": "otoc_magnitude",
+          "note": "Taken in the fully polarised state, an eigenstate of this chain, so it is 1/16 at every time and says nothing about scrambling.",
+          "units": "dimensionless",
+          "value": 0.06250000000000008
+        }
+      ],
+      "status": "completed"
+    },
+    "gravity-jt-gse": {
+      "created_at": "2026-01-01T00:00:00Z",
+      "domain": "gravity.syk",
+      "energies": {
+        "classical_energy": -2.553880732625221,
+        "classical_method": "jt_matrix_ensemble",
+        "classical_note": "Not a GSE matrix: this kernel draws a complex Hermitian (GUE-type) one, √2 times too wide and without the GSE's paired levels. One finite random matrix drawn with this seed, not an average and not the JT density of states.",
+        "label": "Lowest eigenvalue",
+        "units": "dimensionless"
+      },
+      "id": "qc_gravity_gravity-jt-gse",
+      "is_learned_hamiltonian": false,
+      "label": "gravity.syk · qc_gravity_gravity-jt-gse",
+      "model_domain": "JT_matrix_model",
+      "payload": {
+        "classical_reference_hash": "8f9723e2ff8d6694927742fd9134419c38139da3828fce096a01560c042860a0",
+        "manifest": {
+          "backend_request": {
+            "kind": "classical"
+          },
+          "domain": "gravity",
+          "problem": {
+            "jt_matrix": {
+              "ensemble": "GSE",
+              "matrix_size": 16
+            },
+            "kind": "jt_matrix"
+          },
+          "version": "1.0"
+        },
+        "result": {
+          "backend_name": "classical_cpu",
+          "classical_energy": -2.553880732625221,
+          "classical_hash": "8f9723e2ff8d6694927742fd9134419c38139da3828fce096a01560c042860a0",
+          "classical_method": "jt_matrix_ensemble",
+          "classical_warning": null,
+          "instance": {
+            "problem": {
+              "backend_preference": "auto",
+              "is_learned_hamiltonian": false,
+              "jt_matrix": {
+                "ensemble": "GSE",
+                "matrix_size": 16,
+                "seed": 0
+              },
+              "kind": "jt_matrix",
+              "provenance_warning": null,
+              "seed": 0,
+              "shots": 1024,
+              "syk_dense": null,
+              "syk_sparse": null
+            },
+            "raw_manifest": {
+              "backend_request": {
+                "kind": "classical",
+                "max_runtime_seconds": 3600.0,
+                "priority": [],
+                "seed": 0,
+                "shots": 1024,
+                "target": null
+              },
+              "domain": "gravity",
+              "metadata": {},
+              "problem": {
+                "jt_matrix": {
+                  "ensemble": "GSE",
+                  "matrix_size": 16
+                },
+                "kind": "jt_matrix"
+              },
+              "version": "1.0"
+            },
+            "run_id": "qcgrav_gravity-jt-gse"
+          },
+          "is_learned_hamiltonian": false,
+          "metadata": {
+            "classical": {
+              "edge_density": 0.375,
+              "ensemble": "GSE",
+              "matrix_size": 16,
+              "method": "jt_matrix_ensemble",
+              "model_domain": "JT_matrix_model",
+              "spectrum_max": 2.4820374761368167,
+              "spectrum_min": -2.553880732625221
+            }
+          },
+          "model_domain": "JT_matrix_model",
+          "path_taken": "classical",
+          "provenance": {
+            "classical_reference_hash": "8f9723e2ff8d6694927742fd9134419c38139da3828fce096a01560c042860a0",
+            "device_calibration_hash": null,
+            "error_mitigation_config": {
+              "model_domain": "JT_matrix_model"
+            },
+            "recorded_at": "2026-01-01T00:00:00Z",
+            "resource_estimate": null
+          },
+          "provenance_warning": null,
+          "quantum_energy": null
+        },
+        "status_detail": "completed"
+      },
+      "provenance": {
+        "classical_reference_hash": "8f9723e2ff8d6694927742fd9134419c38139da3828fce096a01560c042860a0",
+        "error_mitigation_config": {
+          "model_domain": "JT_matrix_model"
+        },
+        "is_learned_hamiltonian": false,
+        "model_domain": "JT_matrix_model"
+      },
+      "quantities": [
+        {
+          "label": "Highest eigenvalue",
+          "name": "spectrum_max",
+          "units": "dimensionless",
+          "value": 2.4820374761368167
+        },
+        {
+          "label": "Fraction of eigenvalues beyond |λ| = 1.5",
+          "name": "edge_density",
+          "units": "dimensionless",
+          "value": 0.375
+        }
+      ],
+      "status": "completed"
+    },
+    "gravity-learned": {
+      "created_at": "2026-01-01T00:00:00Z",
+      "domain": "gravity.syk",
+      "energies": {
+        "classical_energy": -0.3672693647667829,
+        "classical_method": "syk_dense_ed",
+        "label": "Ground-state energy",
+        "units": "coupling units"
+      },
+      "id": "qc_gravity_gravity-learned",
+      "is_learned_hamiltonian": true,
+      "label": "gravity.syk · qc_gravity_gravity-learned",
+      "model_domain": "toy_SYK_1+1D",
+      "payload": {
+        "classical_reference_hash": "f809edee7e92f03f9f181ed66b674a9d51d2a2f1dd8511a74169465e9a94bd04",
+        "manifest": {
+          "backend_request": {
+            "kind": "classical"
+          },
+          "domain": "gravity",
+          "problem": {
+            "is_learned_hamiltonian": true,
+            "kind": "syk_dense",
+            "provenance_warning": "Hamiltonian fitted to measured correlators; the energies are not a first-principles prediction.",
+            "syk_dense": {
+              "N": 8
+            }
+          },
+          "version": "1.0"
+        },
+        "result": {
+          "backend_name": "classical_cpu",
+          "classical_energy": -0.3672693647667829,
+          "classical_hash": "f809edee7e92f03f9f181ed66b674a9d51d2a2f1dd8511a74169465e9a94bd04",
+          "classical_method": "syk_dense_ed",
+          "classical_warning": null,
+          "instance": {
+            "problem": {
+              "backend_preference": "auto",
+              "is_learned_hamiltonian": true,
+              "jt_matrix": null,
+              "kind": "syk_dense",
+              "provenance_warning": "Hamiltonian fitted to measured correlators; the energies are not a first-principles prediction.",
+              "seed": 0,
+              "shots": 1024,
+              "syk_dense": {
+                "J": 1.0,
+                "N": 8,
+                "q": 4,
+                "seed": 0
+              },
+              "syk_sparse": null
+            },
+            "raw_manifest": {
+              "backend_request": {
+                "kind": "classical",
+                "max_runtime_seconds": 3600.0,
+                "priority": [],
+                "seed": 0,
+                "shots": 1024,
+                "target": null
+              },
+              "domain": "gravity",
+              "metadata": {},
+              "problem": {
+                "is_learned_hamiltonian": true,
+                "kind": "syk_dense",
+                "provenance_warning": "Hamiltonian fitted to measured correlators; the energies are not a first-principles prediction.",
+                "syk_dense": {
+                  "N": 8
+                }
+              },
+              "version": "1.0"
+            },
+            "run_id": "qcgrav_gravity-learned"
+          },
+          "is_learned_hamiltonian": true,
+          "metadata": {
+            "classical": {
+              "J": 1.0,
+              "N": 8,
+              "method": "syk_dense_ed",
+              "model_domain": "toy_SYK_1+1D",
+              "q": 4,
+              "spectral_form_factor": 15.273859503806309,
+              "spectrum_max": 0.3946280842390749,
+              "spectrum_min": -0.3672693647667829
+            }
+          },
+          "model_domain": "toy_SYK_1+1D",
+          "path_taken": "classical",
+          "provenance": {
+            "classical_reference_hash": "f809edee7e92f03f9f181ed66b674a9d51d2a2f1dd8511a74169465e9a94bd04",
+            "device_calibration_hash": null,
+            "error_mitigation_config": {
+              "is_learned_hamiltonian": true,
+              "model_domain": "toy_SYK_1+1D",
+              "provenance_warning": "Hamiltonian fitted to measured correlators; the energies are not a first-principles prediction."
+            },
+            "recorded_at": "2026-01-01T00:00:00Z",
+            "resource_estimate": null
+          },
+          "provenance_warning": "Hamiltonian fitted to measured correlators; the energies are not a first-principles prediction.",
+          "quantum_energy": null
+        },
+        "status_detail": "completed"
+      },
+      "provenance": {
+        "classical_reference_hash": "f809edee7e92f03f9f181ed66b674a9d51d2a2f1dd8511a74169465e9a94bd04",
+        "error_mitigation_config": {
+          "is_learned_hamiltonian": true,
+          "model_domain": "toy_SYK_1+1D",
+          "provenance_warning": "Hamiltonian fitted to measured correlators; the energies are not a first-principles prediction."
+        },
+        "is_learned_hamiltonian": true,
+        "model_domain": "toy_SYK_1+1D",
+        "provenance_warning": "Hamiltonian fitted to measured correlators; the energies are not a first-principles prediction."
+      },
+      "quantities": [
+        {
+          "label": "Highest eigenvalue",
+          "name": "spectrum_max",
+          "units": "coupling units",
+          "value": 0.3946280842390749
+        },
+        {
+          "label": "Spectral form factor at t = 1",
+          "name": "spectral_form_factor",
+          "units": "dimensionless",
+          "value": 15.273859503806309
+        }
+      ],
+      "status": "completed"
+    },
+    "gravity-sparse": {
+      "created_at": "2026-01-01T00:00:00Z",
+      "domain": "gravity.syk",
+      "energies": {
+        "classical_energy": -0.2823222055696023,
+        "classical_method": "syk_sparse_ed",
+        "classical_note": "The couplings kept are not scaled up by 1/√sparsity, so energies are smaller than in the usual sparse SYK model.",
+        "label": "Ground-state energy",
+        "units": "coupling units"
+      },
+      "id": "qc_gravity_gravity-sparse",
+      "is_learned_hamiltonian": false,
+      "label": "gravity.syk · qc_gravity_gravity-sparse",
+      "model_domain": "SYK_sparse",
+      "payload": {
+        "classical_reference_hash": "88c103f4c24a58ef3efb3a8e6280f14ed37127bfe41d548c2698d89a09e6b56c",
+        "manifest": {
+          "backend_request": {
+            "kind": "classical"
+          },
+          "domain": "gravity",
+          "problem": {
+            "kind": "syk_sparse",
+            "syk_sparse": {
+              "N": 8,
+              "sparsity": 0.5
+            }
+          },
+          "version": "1.0"
+        },
+        "result": {
+          "backend_name": "classical_cpu",
+          "classical_energy": -0.2823222055696023,
+          "classical_hash": "88c103f4c24a58ef3efb3a8e6280f14ed37127bfe41d548c2698d89a09e6b56c",
+          "classical_method": "syk_sparse_ed",
+          "classical_warning": null,
+          "instance": {
+            "problem": {
+              "backend_preference": "auto",
+              "is_learned_hamiltonian": false,
+              "jt_matrix": null,
+              "kind": "syk_sparse",
+              "provenance_warning": null,
+              "seed": 0,
+              "shots": 1024,
+              "syk_dense": null,
+              "syk_sparse": {
+                "N": 8,
+                "q": 4,
+                "seed": 0,
+                "sparsity": 0.5
+              }
+            },
+            "raw_manifest": {
+              "backend_request": {
+                "kind": "classical",
+                "max_runtime_seconds": 3600.0,
+                "priority": [],
+                "seed": 0,
+                "shots": 1024,
+                "target": null
+              },
+              "domain": "gravity",
+              "metadata": {},
+              "problem": {
+                "kind": "syk_sparse",
+                "syk_sparse": {
+                  "N": 8,
+                  "sparsity": 0.5
+                }
+              },
+              "version": "1.0"
+            },
+            "run_id": "qcgrav_gravity-sparse"
+          },
+          "is_learned_hamiltonian": false,
+          "metadata": {
+            "classical": {
+              "N": 8,
+              "method": "syk_sparse_ed",
+              "model_domain": "SYK_sparse",
+              "q": 4,
+              "sparsity": 0.5,
+              "spectrum_max": 0.25469278626640374,
+              "spectrum_min": -0.2823222055696023
+            }
+          },
+          "model_domain": "SYK_sparse",
+          "path_taken": "classical",
+          "provenance": {
+            "classical_reference_hash": "88c103f4c24a58ef3efb3a8e6280f14ed37127bfe41d548c2698d89a09e6b56c",
+            "device_calibration_hash": null,
+            "error_mitigation_config": {
+              "model_domain": "SYK_sparse"
+            },
+            "recorded_at": "2026-01-01T00:00:00Z",
+            "resource_estimate": null
+          },
+          "provenance_warning": null,
+          "quantum_energy": null
+        },
+        "status_detail": "completed"
+      },
+      "provenance": {
+        "classical_reference_hash": "88c103f4c24a58ef3efb3a8e6280f14ed37127bfe41d548c2698d89a09e6b56c",
+        "error_mitigation_config": {
+          "model_domain": "SYK_sparse"
+        },
+        "is_learned_hamiltonian": false,
+        "model_domain": "SYK_sparse"
+      },
+      "quantities": [
+        {
+          "label": "Highest eigenvalue",
+          "name": "spectrum_max",
+          "units": "coupling units",
+          "value": 0.25469278626640374
+        }
+      ],
+      "status": "completed"
+    },
+    "hep-schwinger": {
+      "created_at": "2026-01-01T00:00:00Z",
+      "domain": "hep.lattice",
+      "energies": {
+        "classical_energy": -1.747193103307947,
+        "classical_method": "schwinger_ed",
+        "classical_note": "Hopping and mass terms plus the constant θ²L/2: this kernel leaves the electric-field energy out, so this is not the Schwinger model's ground-state energy.",
+        "label": "Energy estimate",
+        "units": "lattice units"
+      },
+      "id": "qc_hep_hep-schwinger",
+      "label": "hep.lattice · qc_hep_hep-schwinger",
+      "particle_obs": {
+        "anomaly_density": {
+          "backend": "classical_cpu",
+          "label": "\\Delta N / L",
+          "notes": "ΔN / L from staggered occupancy minus the half-filled vacuum baseline. From a Hamiltonian without the electric-field energy, so not the Schwinger model's value. The ± is 1/L, not an error estimate.",
+          "provider": "classical",
+          "status": "ok",
+          "uncertainty": 0.25,
+          "units": "dimensionless",
+          "value": 0.0
+        },
+        "chiral_condensate": {
+          "backend": "classical_cpu",
+          "label": "\\langle\\bar\\psi\\psi\\rangle",
+          "notes": "Finite-size 1/sqrt(L) heuristic on the ED ground state. From a Hamiltonian without the electric-field energy, so not the Schwinger model's value. The ± is 1/√L, not an error estimate.",
+          "provider": "classical",
+          "status": "ok",
+          "uncertainty": 0.5,
+          "units": "dimensionless",
+          "value": -0.05535294198865237
+        },
+        "string_tension": {
+          "backend": "classical_cpu",
+          "label": "\\sigma",
+          "notes": "Leading-order θ² g² approximation; full Wilson loop scaling lands with the SC-ADAPT-VQE path. Not computed from a state: it is θ²g²/2 of the inputs, 4π² times the energy density of a background field θ/2π.",
+          "provider": "classical",
+          "status": "ok",
+          "units": "g_squared_per_lattice_spacing",
+          "value": 0.125
+        }
+      },
+      "payload": {
+        "classical_reference_hash": "5b5a6783c6aacc479a9b565d51847a0743c899781ae231a87782f660324ba67b",
+        "manifest": {
+          "backend_request": {
+            "kind": "classical"
+          },
+          "domain": "hep",
+          "problem": {
+            "backend_preference": "classical",
+            "kind": "schwinger",
+            "schwinger": {
+              "L": 4,
+              "m": 0.1,
+              "theta": 0.5
+            }
+          },
+          "version": "1.0"
+        },
+        "result": {
+          "backend_name": "classical_cpu",
+          "classical_energy": -1.747193103307947,
+          "classical_hash": "5b5a6783c6aacc479a9b565d51847a0743c899781ae231a87782f660324ba67b",
+          "classical_method": "schwinger_ed",
+          "classical_warning": null,
+          "instance": {
+            "problem": {
+              "backend_preference": "classical",
+              "kind": "schwinger",
+              "schwinger": {
+                "L": 4,
+                "g": 1.0,
+                "m": 0.1,
+                "theta": 0.5
+              },
+              "seed": 0,
+              "shots": 1024,
+              "su2_toy": null,
+              "zN": null
+            },
+            "raw_manifest": {
+              "backend_request": {
+                "kind": "classical",
+                "max_runtime_seconds": 3600.0,
+                "priority": [],
+                "seed": 0,
+                "shots": 1024,
+                "target": null
+              },
+              "domain": "hep",
+              "metadata": {},
+              "problem": {
+                "backend_preference": "classical",
+                "kind": "schwinger",
+                "schwinger": {
+                  "L": 4,
+                  "m": 0.1,
+                  "theta": 0.5
+                }
+              },
+              "version": "1.0"
+            },
+            "run_id": "qchep_hep-schwinger"
+          },
+          "metadata": {
+            "classical": {
+              "L": 4,
+              "chiral_condensate": -0.05535294198865237,
+              "g": 1.0,
+              "m": 0.1,
+              "method": "schwinger_ed",
+              "theta": 0.5,
+              "total_n_expected": 2.0,
+              "vacuum_q_total": 2.0
+            }
+          },
+          "particle_obs": {
+            "anomaly_density": {
+              "notes": "ΔN / L from staggered occupancy minus the half-filled vacuum baseline.",
+              "status": "ok",
+              "uncertainty": 0.25,
+              "unit": "dimensionless",
+              "value": 0.0
+            },
+            "chiral_condensate": {
+              "notes": "Finite-size 1/sqrt(L) heuristic on the ED ground state.",
+              "status": "ok",
+              "uncertainty": 0.5,
+              "unit": "dimensionless",
+              "value": -0.05535294198865237
+            },
+            "string_tension": {
+              "notes": "Leading-order θ² g² approximation; full Wilson loop scaling lands with the SC-ADAPT-VQE path.",
+              "status": "ok",
+              "uncertainty": null,
+              "unit": "g_squared_per_lattice_spacing",
+              "value": 0.125
+            }
+          },
+          "path_taken": "classical",
+          "provenance": {
+            "classical_reference_hash": "5b5a6783c6aacc479a9b565d51847a0743c899781ae231a87782f660324ba67b",
+            "device_calibration_hash": null,
+            "error_mitigation_config": null,
+            "recorded_at": "2026-01-01T00:00:00Z",
+            "resource_estimate": null
+          },
+          "quantum_energy": null
+        },
+        "status_detail": "completed"
+      },
+      "provenance": {
+        "classical_reference_hash": "5b5a6783c6aacc479a9b565d51847a0743c899781ae231a87782f660324ba67b"
+      },
+      "status": "completed"
+    },
+    "hep-too-large": {
+      "created_at": "2026-01-01T00:00:00Z",
+      "domain": "hep.lattice",
+      "failure": {
+        "code": "INVALID_INPUT",
+        "message": "Schwinger ED only supported up to L=10. Install qfull-hep[classical] for the quimb MPS reference."
+      },
+      "id": "qc_hep_hep-too-large",
+      "label": "hep.lattice · qc_hep_hep-too-large",
+      "payload": {
+        "manifest": {
+          "backend_request": {
+            "kind": "classical"
+          },
+          "domain": "hep",
+          "problem": {
+            "backend_preference": "classical",
+            "kind": "schwinger",
+            "schwinger": {
+              "L": 12
+            }
+          },
+          "version": "1.0"
+        },
+        "status_detail": "failed"
+      },
+      "provenance": {
+        "classical_reference_hash": ""
+      },
+      "status": "failed"
+    },
+    "hep-zn": {
+      "created_at": "2026-01-01T00:00:00Z",
+      "domain": "hep.lattice",
+      "energies": {
+        "classical_method": "unavailable",
+        "classical_note": "zN kernel not yet wired.",
+        "label": "Ground-state energy",
+        "units": "lattice units"
+      },
+      "id": "qc_hep_hep-zn",
+      "label": "hep.lattice · qc_hep_hep-zn",
+      "particle_obs": {
+        "anomaly_density": {
+          "backend": "classical_cpu",
+          "label": "\\Delta N / L",
+          "notes": "kernel does not yet emit this observable.",
+          "provider": "classical",
+          "status": "unavailable",
+          "units": "dimensionless"
+        },
+        "chiral_condensate": {
+          "backend": "classical_cpu",
+          "label": "\\langle\\bar\\psi\\psi\\rangle",
+          "notes": "kernel does not yet emit this observable.",
+          "provider": "classical",
+          "status": "unavailable",
+          "units": "dimensionless"
+        },
+        "string_tension": {
+          "backend": "classical_cpu",
+          "label": "\\sigma",
+          "notes": "kernel does not yet emit this observable.",
+          "provider": "classical",
+          "status": "unavailable",
+          "units": "g_squared_per_lattice_spacing"
+        }
+      },
+      "payload": {
+        "classical_reference_hash": "8c6b4bd146cb1e6a1d19be05ad8b5cec41146c5e096f1be01c9f72233f942fa1",
+        "manifest": {
+          "backend_request": {
+            "kind": "classical"
+          },
+          "domain": "hep",
+          "problem": {
+            "backend_preference": "classical",
+            "kind": "zN",
+            "zN": {
+              "Lx": 2,
+              "Ly": 2,
+              "N": 3
+            }
+          },
+          "version": "1.0"
+        },
+        "result": {
+          "backend_name": "classical_cpu",
+          "classical_energy": "NaN",
+          "classical_hash": "8c6b4bd146cb1e6a1d19be05ad8b5cec41146c5e096f1be01c9f72233f942fa1",
+          "classical_method": "unavailable",
+          "classical_warning": "zN kernel not yet wired",
+          "instance": {
+            "problem": {
+              "backend_preference": "classical",
+              "kind": "zN",
+              "schwinger": null,
+              "seed": 0,
+              "shots": 1024,
+              "su2_toy": null,
+              "zN": {
+                "Lx": 2,
+                "Ly": 2,
+                "N": 3
+              }
+            },
+            "raw_manifest": {
+              "backend_request": {
+                "kind": "classical",
+                "max_runtime_seconds": 3600.0,
+                "priority": [],
+                "seed": 0,
+                "shots": 1024,
+                "target": null
+              },
+              "domain": "hep",
+              "metadata": {},
+              "problem": {
+                "backend_preference": "classical",
+                "kind": "zN",
+                "zN": {
+                  "Lx": 2,
+                  "Ly": 2,
+                  "N": 3
+                }
+              },
+              "version": "1.0"
+            },
+            "run_id": "qchep_hep-zn"
+          },
+          "metadata": {
+            "classical": {
+              "kind": "zN",
+              "method": "unavailable"
+            }
+          },
+          "particle_obs": {
+            "anomaly_density": {
+              "notes": "kernel does not yet emit this observable.",
+              "status": "unavailable",
+              "uncertainty": null,
+              "unit": "dimensionless",
+              "value": null
+            },
+            "chiral_condensate": {
+              "notes": "kernel does not yet emit this observable.",
+              "status": "unavailable",
+              "uncertainty": null,
+              "unit": "dimensionless",
+              "value": null
+            },
+            "string_tension": {
+              "notes": "kernel does not yet emit this observable.",
+              "status": "unavailable",
+              "uncertainty": null,
+              "unit": "g_squared_per_lattice_spacing",
+              "value": null
+            }
+          },
+          "path_taken": "classical",
+          "provenance": {
+            "classical_reference_hash": "8c6b4bd146cb1e6a1d19be05ad8b5cec41146c5e096f1be01c9f72233f942fa1",
+            "device_calibration_hash": null,
+            "error_mitigation_config": null,
+            "recorded_at": "2026-01-01T00:00:00Z",
+            "resource_estimate": null
+          },
+          "quantum_energy": null
+        },
+        "status_detail": "completed"
+      },
+      "provenance": {
+        "classical_reference_hash": "8c6b4bd146cb1e6a1d19be05ad8b5cec41146c5e096f1be01c9f72233f942fa1",
+        "provenance_warning": "zN kernel not yet wired"
+      },
+      "status": "completed"
+    },
+    "nuclear-0nubb": {
+      "created_at": "2026-01-01T00:00:00Z",
+      "domain": "nuclear.structure",
+      "energies": {
+        "classical_energy": -3.427034088908079,
+        "classical_method": "zero_nu_bb_ed",
+        "classical_note": "The toy is an Ising chain (XX coupling g_GT, Z field g_F); it has no leptons.",
+        "label": "Ground-state energy",
+        "units": "coupling units"
+      },
+      "id": "qc_nuclear_nuclear-0nubb",
+      "label": "nuclear.structure · qc_nuclear_nuclear-0nubb",
+      "model_domain": "1+1D_toy",
+      "particle_obs": {
+        "lnv_signature": {
+          "backend": "classical_cpu",
+          "label": "\\mathbb{1}[\\,|\\langle n\\rangle - 1/2| > 10^{-3}\\,]",
+          "notes": "Qualitative LNV indicator: 1 if ground-state occupancy deviates from half-filling. The toy has no lepton number, so this is not evidence of lepton-number violation.",
+          "provider": "classical",
+          "status": "ok",
+          "units": "dimensionless",
+          "value": 1.0
+        },
+        "occupancy_imbalance": {
+          "backend": "classical_cpu",
+          "label": "|\\langle n\\rangle - 1/2|",
+          "notes": "|⟨n⟩/L − 1/2| from ED ground state. The ± is 1/√L, not an error estimate.",
+          "provider": "classical",
+          "status": "ok",
+          "uncertainty": 0.5,
+          "units": "dimensionless",
+          "value": 0.23006320113553114
+        }
+      },
+      "payload": {
+        "classical_reference_hash": "766c129e1881fcecc6698bd8312db832f67de857539ae2493392ccddc85524c1",
+        "manifest": {
+          "backend_request": {
+            "kind": "classical"
+          },
+          "domain": "nuclear",
+          "problem": {
+            "backend_preference": "classical",
+            "kind": "zero_nu_bb_toy",
+            "zero_nu_bb_toy": {
+              "L": 4
+            }
+          },
+          "version": "1.0"
+        },
+        "result": {
+          "backend_name": "classical_cpu",
+          "classical_energy": -3.427034088908079,
+          "classical_hash": "766c129e1881fcecc6698bd8312db832f67de857539ae2493392ccddc85524c1",
+          "classical_method": "zero_nu_bb_ed",
+          "classical_warning": null,
+          "instance": {
+            "problem": {
+              "backend_preference": "classical",
+              "effective_hamiltonian": null,
+              "kind": "zero_nu_bb_toy",
+              "ncsm_matrix_element": null,
+              "seed": 0,
+              "shots": 1024,
+              "zero_nu_bb_toy": {
+                "L": 4,
+                "g_F": 0.5,
+                "g_GT": 1.0,
+                "notes": ""
+              }
+            },
+            "raw_manifest": {
+              "backend_request": {
+                "kind": "classical",
+                "max_runtime_seconds": 3600.0,
+                "priority": [],
+                "seed": 0,
+                "shots": 1024,
+                "target": null
+              },
+              "domain": "nuclear",
+              "metadata": {},
+              "problem": {
+                "backend_preference": "classical",
+                "kind": "zero_nu_bb_toy",
+                "zero_nu_bb_toy": {
+                  "L": 4
+                }
+              },
+              "version": "1.0"
+            },
+            "run_id": "qcnuc_nuclear-0nubb"
+          },
+          "metadata": {
+            "classical": {
+              "L": 4,
+              "g_F": 0.5,
+              "g_GT": 1.0,
+              "method": "zero_nu_bb_ed",
+              "model_domain": "1+1D_toy",
+              "occupancy": 0.26993679886446886
+            }
+          },
+          "model_domain": "1+1D_toy",
+          "particle_obs": {
+            "lnv_signature": {
+              "notes": "Qualitative LNV indicator: 1 if ground-state occupancy deviates from half-filling.",
+              "status": "ok",
+              "uncertainty": null,
+              "unit": "dimensionless",
+              "value": 1.0
+            },
+            "occupancy_imbalance": {
+              "notes": "|⟨n⟩/L − 1/2| from ED ground state.",
+              "status": "ok",
+              "uncertainty": 0.5,
+              "unit": "dimensionless",
+              "value": 0.23006320113553114
+            }
+          },
+          "path_taken": "classical",
+          "provenance": {
+            "classical_reference_hash": "766c129e1881fcecc6698bd8312db832f67de857539ae2493392ccddc85524c1",
+            "device_calibration_hash": null,
+            "error_mitigation_config": {
+              "model_domain": "1+1D_toy"
+            },
+            "recorded_at": "2026-01-01T00:00:00Z",
+            "resource_estimate": null
+          },
+          "quantum_energy": null
+        },
+        "status_detail": "completed"
+      },
+      "provenance": {
+        "classical_reference_hash": "766c129e1881fcecc6698bd8312db832f67de857539ae2493392ccddc85524c1",
+        "error_mitigation_config": {
+          "model_domain": "1+1D_toy"
+        },
+        "model_domain": "1+1D_toy"
+      },
+      "status": "completed"
+    },
+    "nuclear-mixing": {
+      "created_at": "2026-01-01T00:00:00Z",
+      "domain": "nuclear.structure",
+      "energies": {
+        "classical_energy": -0.0024937810560445137,
+        "classical_method": "effective_2state_ed",
+        "label": "Ground-state energy",
+        "units": "natural units"
+      },
+      "id": "qc_nuclear_nuclear-mixing",
+      "label": "nuclear.structure · qc_nuclear_nuclear-mixing",
+      "model_domain": "effective_hamiltonian",
+      "particle_obs": {
+        "energy_gap": {
+          "backend": "classical_cpu",
+          "label": "E_1 - E_0",
+          "notes": "E₁ − E₀ in natural units of the toy Hamiltonian.",
+          "provider": "classical",
+          "status": "ok",
+          "units": "natural_units",
+          "value": 1.0049875621120892
+        },
+        "mixing_amplitude": {
+          "backend": "classical_cpu",
+          "label": "|\\langle\\mathrm{active}|\\psi_0\\rangle|^2",
+          "notes": "|⟨active|ψ₀⟩|² for the two-state effective model.",
+          "provider": "classical",
+          "status": "ok",
+          "units": "probability",
+          "value": 0.9975185951049943
+        }
+      },
+      "payload": {
+        "classical_reference_hash": "5b41b9e3849c5ca8450dfe5d236faff05e6e330be80881d1a20b9f3c741beecf",
+        "manifest": {
+          "backend_request": {
+            "kind": "classical"
+          },
+          "domain": "nuclear",
+          "problem": {
+            "backend_preference": "classical",
+            "effective_hamiltonian": {
+              "mixing_angle": 0.05,
+              "search": "heavy_neutrino_mixing"
+            },
+            "kind": "effective_hamiltonian"
+          },
+          "version": "1.0"
+        },
+        "result": {
+          "backend_name": "classical_cpu",
+          "classical_energy": -0.0024937810560445137,
+          "classical_hash": "5b41b9e3849c5ca8450dfe5d236faff05e6e330be80881d1a20b9f3c741beecf",
+          "classical_method": "effective_2state_ed",
+          "classical_warning": null,
+          "instance": {
+            "problem": {
+              "backend_preference": "classical",
+              "effective_hamiltonian": {
+                "mass_splitting": 1.0,
+                "mixing_angle": 0.05,
+                "notes": "",
+                "oscillation_frequency": 0.0,
+                "search": "heavy_neutrino_mixing"
+              },
+              "kind": "effective_hamiltonian",
+              "ncsm_matrix_element": null,
+              "seed": 0,
+              "shots": 1024,
+              "zero_nu_bb_toy": null
+            },
+            "raw_manifest": {
+              "backend_request": {
+                "kind": "classical",
+                "max_runtime_seconds": 3600.0,
+                "priority": [],
+                "seed": 0,
+                "shots": 1024,
+                "target": null
+              },
+              "domain": "nuclear",
+              "metadata": {},
+              "problem": {
+                "backend_preference": "classical",
+                "effective_hamiltonian": {
+                  "mixing_angle": 0.05,
+                  "search": "heavy_neutrino_mixing"
+                },
+                "kind": "effective_hamiltonian"
+              },
+              "version": "1.0"
+            },
+            "run_id": "qcnuc_nuclear-mixing"
+          },
+          "metadata": {
+            "classical": {
+              "energy_gap": 1.0049875621120892,
+              "mass_splitting": 1.0,
+              "method": "effective_2state_ed",
+              "mixing_amplitude": 0.9975185951049943,
+              "mixing_angle": 0.05,
+              "model_domain": "effective_hamiltonian",
+              "oscillation_frequency": 0.0,
+              "search": "heavy_neutrino_mixing"
+            }
+          },
+          "model_domain": "effective_hamiltonian",
+          "particle_obs": {
+            "energy_gap": {
+              "notes": "E₁ − E₀ in natural units of the toy Hamiltonian.",
+              "status": "ok",
+              "uncertainty": null,
+              "unit": "natural_units",
+              "value": 1.0049875621120892
+            },
+            "mixing_amplitude": {
+              "notes": "|⟨active|ψ₀⟩|² for the two-state effective model.",
+              "status": "ok",
+              "uncertainty": null,
+              "unit": "probability",
+              "value": 0.9975185951049943
+            }
+          },
+          "path_taken": "classical",
+          "provenance": {
+            "classical_reference_hash": "5b41b9e3849c5ca8450dfe5d236faff05e6e330be80881d1a20b9f3c741beecf",
+            "device_calibration_hash": null,
+            "error_mitigation_config": {
+              "model_domain": "effective_hamiltonian"
+            },
+            "recorded_at": "2026-01-01T00:00:00Z",
+            "resource_estimate": null
+          },
+          "quantum_energy": null
+        },
+        "status_detail": "completed"
+      },
+      "provenance": {
+        "classical_reference_hash": "5b41b9e3849c5ca8450dfe5d236faff05e6e330be80881d1a20b9f3c741beecf",
+        "error_mitigation_config": {
+          "model_domain": "effective_hamiltonian"
+        },
+        "model_domain": "effective_hamiltonian"
+      },
+      "status": "completed"
+    },
+    "nuclear-ncsm": {
+      "created_at": "2026-01-01T00:00:00Z",
+      "domain": "nuclear.structure",
+      "energies": {
+        "classical_energy": -2.3424139266448885,
+        "classical_method": "ncsm_synth",
+        "classical_note": "The operator is a seeded random antisymmetric matrix, not a shell-model calculation.",
+        "label": "Lowest eigenvalue of the synthetic operator",
+        "units": "arbitrary units"
+      },
+      "id": "qc_nuclear_nuclear-ncsm",
+      "label": "nuclear.structure · qc_nuclear_nuclear-ncsm",
+      "model_domain": "few_body_3d",
+      "particle_obs": {
+        "antisymmetry_residual": {
+          "backend": "classical_cpu",
+          "label": "\\max|M + M^T|",
+          "notes": "max|M + Mᵀ| of the synthetic 2-body operator.",
+          "provider": "classical",
+          "status": "ok",
+          "units": "matrix_element",
+          "value": 0.0
+        }
+      },
+      "payload": {
+        "classical_reference_hash": "6a0492343b2e0f79992003e69f74c885b56f09a86aac25909791243ba105609d",
+        "manifest": {
+          "backend_request": {
+            "kind": "classical"
+          },
+          "domain": "nuclear",
+          "problem": {
+            "backend_preference": "classical",
+            "kind": "ncsm_matrix_element",
+            "ncsm_matrix_element": {
+              "N_max": 4
+            }
+          },
+          "version": "1.0"
+        },
+        "result": {
+          "backend_name": "classical_cpu",
+          "classical_energy": -2.3424139266448885,
+          "classical_hash": "6a0492343b2e0f79992003e69f74c885b56f09a86aac25909791243ba105609d",
+          "classical_method": "ncsm_synth",
+          "classical_warning": null,
+          "instance": {
+            "problem": {
+              "backend_preference": "classical",
+              "effective_hamiltonian": null,
+              "kind": "ncsm_matrix_element",
+              "ncsm_matrix_element": {
+                "N_max": 4,
+                "bodies": 2,
+                "operator": "E1"
+              },
+              "seed": 0,
+              "shots": 1024,
+              "zero_nu_bb_toy": null
+            },
+            "raw_manifest": {
+              "backend_request": {
+                "kind": "classical",
+                "max_runtime_seconds": 3600.0,
+                "priority": [],
+                "seed": 0,
+                "shots": 1024,
+                "target": null
+              },
+              "domain": "nuclear",
+              "metadata": {},
+              "problem": {
+                "backend_preference": "classical",
+                "kind": "ncsm_matrix_element",
+                "ncsm_matrix_element": {
+                  "N_max": 4
+                }
+              },
+              "version": "1.0"
+            },
+            "run_id": "qcnuc_nuclear-ncsm"
+          },
+          "metadata": {
+            "classical": {
+              "N_max": 4,
+              "antisymmetry_residual": 0.0,
+              "bodies": 2,
+              "matrix_shape": [
+                4,
+                4
+              ],
+              "method": "ncsm_synth",
+              "operator": "E1"
+            }
+          },
+          "model_domain": "few_body_3d",
+          "particle_obs": {
+            "antisymmetry_residual": {
+              "notes": "max|M + Mᵀ| of the synthetic 2-body operator.",
+              "status": "ok",
+              "uncertainty": null,
+              "unit": "matrix_element",
+              "value": 0.0
+            }
+          },
+          "path_taken": "classical",
+          "provenance": {
+            "classical_reference_hash": "6a0492343b2e0f79992003e69f74c885b56f09a86aac25909791243ba105609d",
+            "device_calibration_hash": null,
+            "error_mitigation_config": {
+              "model_domain": "few_body_3d"
+            },
+            "recorded_at": "2026-01-01T00:00:00Z",
+            "resource_estimate": null
+          },
+          "quantum_energy": null
+        },
+        "status_detail": "completed"
+      },
+      "provenance": {
+        "classical_reference_hash": "6a0492343b2e0f79992003e69f74c885b56f09a86aac25909791243ba105609d",
+        "error_mitigation_config": {
+          "model_domain": "few_body_3d"
+        },
+        "model_domain": "few_body_3d"
+      },
+      "status": "completed",
+      "synthetic": true
+    },
+    "statmech-ising": {
+      "created_at": "2026-01-01T00:00:00Z",
+      "domain": "statmech.sampling",
+      "energies": {
+        "classical_energy": -2.748756095705177,
+        "classical_method": "ising_partition_ed",
+        "label": "Mean energy at β",
+        "units": "coupling units"
+      },
+      "id": "qc_statmech_statmech-ising",
+      "label": "statmech.sampling · qc_statmech_statmech-ising",
+      "model_domain": "stat_mech_ising",
+      "payload": {
+        "classical_reference_hash": "ec456d081a06bf5288a1bc2f02a465e2d86726dec3ebc49848405c71d6a9328e",
+        "manifest": {
+          "backend_request": {
+            "kind": "classical"
+          },
+          "domain": "statmech",
+          "problem": {
+            "kind": "metropolis_ising",
+            "metropolis_ising": {
+              "L": 4
+            }
+          },
+          "version": "1.0"
+        },
+        "result": {
+          "backend_name": "classical_cpu",
+          "classical_energy": -2.748756095705177,
+          "classical_hash": "ec456d081a06bf5288a1bc2f02a465e2d86726dec3ebc49848405c71d6a9328e",
+          "classical_method": "ising_partition_ed",
+          "classical_warning": null,
+          "instance": {
+            "problem": {
+              "backend_preference": "auto",
+              "kind": "metropolis_ising",
+              "metropolis_ising": {
+                "J": 1.0,
+                "L": 4,
+                "beta": 1.0,
+                "h": 0.5
+              },
+              "qae": null,
+              "seed": 0,
+              "shots": 1024,
+              "tfd": null
+            },
+            "raw_manifest": {
+              "backend_request": {
+                "kind": "classical",
+                "max_runtime_seconds": 3600.0,
+                "priority": [],
+                "seed": 0,
+                "shots": 1024,
+                "target": null
+              },
+              "domain": "statmech",
+              "metadata": {},
+              "problem": {
+                "kind": "metropolis_ising",
+                "metropolis_ising": {
+                  "L": 4
+                }
+              },
+              "version": "1.0"
+            },
+            "run_id": "qcstat_statmech-ising"
+          },
+          "metadata": {
+            "classical": {
+              "L": 4,
+              "Z": 82.10027848532417,
+              "beta": 1.0,
+              "ground_state": -3.4270340889080795,
+              "mean_energy": -2.748756095705177,
+              "method": "ising_partition_ed",
+              "model_domain": "stat_mech_ising"
+            }
+          },
+          "path_taken": "classical",
+          "provenance": {
+            "classical_reference_hash": "ec456d081a06bf5288a1bc2f02a465e2d86726dec3ebc49848405c71d6a9328e",
+            "device_calibration_hash": null,
+            "error_mitigation_config": {
+              "model_domain": "stat_mech_ising"
+            },
+            "recorded_at": "2026-01-01T00:00:00Z",
+            "resource_estimate": null
+          },
+          "quantum_energy": null
+        },
+        "status_detail": "completed"
+      },
+      "provenance": {
+        "classical_reference_hash": "ec456d081a06bf5288a1bc2f02a465e2d86726dec3ebc49848405c71d6a9328e",
+        "error_mitigation_config": {
+          "model_domain": "stat_mech_ising"
+        },
+        "model_domain": "stat_mech_ising"
+      },
+      "quantities": [
+        {
+          "label": "Partition function Z(β)",
+          "name": "Z",
+          "units": "dimensionless",
+          "value": 82.10027848532417
+        },
+        {
+          "label": "Ground-state energy",
+          "name": "ground_state",
+          "units": "coupling units",
+          "value": -3.4270340889080795
+        }
+      ],
+      "status": "completed"
+    },
+    "statmech-qae": {
+      "created_at": "2026-01-01T00:00:00Z",
+      "domain": "statmech.sampling",
+      "id": "qc_statmech_statmech-qae",
+      "label": "statmech.sampling · qc_statmech_statmech-qae",
+      "model_domain": "stat_mech_mc",
+      "payload": {
+        "classical_reference_hash": "008ee8cafa07a1e208455d5173346784529d2537a7e4a3b40b415b496b37464d",
+        "manifest": {
+          "backend_request": {
+            "kind": "classical"
+          },
+          "domain": "statmech",
+          "problem": {
+            "kind": "qae",
+            "qae": {
+              "n_samples": 4096
+            }
+          },
+          "version": "1.0"
+        },
+        "result": {
+          "backend_name": "classical_cpu",
+          "classical_energy": 0.5087890625,
+          "classical_hash": "008ee8cafa07a1e208455d5173346784529d2537a7e4a3b40b415b496b37464d",
+          "classical_method": "scipy_mc_qae",
+          "classical_warning": null,
+          "instance": {
+            "problem": {
+              "backend_preference": "auto",
+              "kind": "qae",
+              "metropolis_ising": null,
+              "qae": {
+                "integrand": "bell",
+                "n_samples": 4096,
+                "truth": 0.5
+              },
+              "seed": 0,
+              "shots": 1024,
+              "tfd": null
+            },
+            "raw_manifest": {
+              "backend_request": {
+                "kind": "classical",
+                "max_runtime_seconds": 3600.0,
+                "priority": [],
+                "seed": 0,
+                "shots": 1024,
+                "target": null
+              },
+              "domain": "statmech",
+              "metadata": {},
+              "problem": {
+                "kind": "qae",
+                "qae": {
+                  "n_samples": 4096
+                }
+              },
+              "version": "1.0"
+            },
+            "run_id": "qcstat_statmech-qae"
+          },
+          "metadata": {
+            "classical": {
+              "abs_error": 0.0087890625,
+              "estimate": 0.5087890625,
+              "integrand": "bell",
+              "method": "scipy_mc_qae",
+              "model_domain": "stat_mech_mc",
+              "n_samples": 4096,
+              "sigma": 0.007812246614289886,
+              "truth": 0.5
+            }
+          },
+          "path_taken": "classical",
+          "provenance": {
+            "classical_reference_hash": "008ee8cafa07a1e208455d5173346784529d2537a7e4a3b40b415b496b37464d",
+            "device_calibration_hash": null,
+            "error_mitigation_config": {
+              "model_domain": "stat_mech_mc"
+            },
+            "recorded_at": "2026-01-01T00:00:00Z",
+            "resource_estimate": null
+          },
+          "quantum_energy": null
+        },
+        "status_detail": "completed"
+      },
+      "provenance": {
+        "classical_reference_hash": "008ee8cafa07a1e208455d5173346784529d2537a7e4a3b40b415b496b37464d",
+        "error_mitigation_config": {
+          "model_domain": "stat_mech_mc"
+        },
+        "model_domain": "stat_mech_mc"
+      },
+      "quantities": [
+        {
+          "label": "Estimated probability",
+          "name": "estimate",
+          "note": "Classical Monte Carlo draws with the requested probability; no amplitude estimation is run.",
+          "uncertainty": 0.007812246614289886,
+          "units": "dimensionless",
+          "value": 0.5087890625
+        },
+        {
+          "label": "Distance from the target value",
+          "name": "abs_error",
+          "units": "dimensionless",
+          "value": 0.0087890625
+        }
+      ],
+      "status": "completed"
+    },
+    "statmech-tfd": {
+      "created_at": "2026-01-01T00:00:00Z",
+      "domain": "statmech.sampling",
+      "energies": {
+        "classical_energy": -3.4270340889080795,
+        "classical_method": "tfd_partition_ed",
+        "classical_note": "Of the Ising chain at field h = 0.5, with its exact Z(β); no thermofield-double state is prepared.",
+        "label": "Ground-state energy",
+        "units": "coupling units"
+      },
+      "id": "qc_statmech_statmech-tfd",
+      "label": "statmech.sampling · qc_statmech_statmech-tfd",
+      "model_domain": "stat_mech_tfd",
+      "payload": {
+        "classical_reference_hash": "ea5c643e0e2ed9490c1cb90038a52d1ca0d15cd52a0609ab3e876e204d741021",
+        "manifest": {
+          "backend_request": {
+            "kind": "classical"
+          },
+          "domain": "statmech",
+          "problem": {
+            "kind": "tfd",
+            "tfd": {
+              "L": 4
+            }
+          },
+          "version": "1.0"
+        },
+        "result": {
+          "backend_name": "classical_cpu",
+          "classical_energy": -3.4270340889080795,
+          "classical_hash": "ea5c643e0e2ed9490c1cb90038a52d1ca0d15cd52a0609ab3e876e204d741021",
+          "classical_method": "tfd_partition_ed",
+          "classical_warning": null,
+          "instance": {
+            "problem": {
+              "backend_preference": "auto",
+              "kind": "tfd",
+              "metropolis_ising": null,
+              "qae": null,
+              "seed": 0,
+              "shots": 1024,
+              "tfd": {
+                "J": 1.0,
+                "L": 4,
+                "beta": 1.0
+              }
+            },
+            "raw_manifest": {
+              "backend_request": {
+                "kind": "classical",
+                "max_runtime_seconds": 3600.0,
+                "priority": [],
+                "seed": 0,
+                "shots": 1024,
+                "target": null
+              },
+              "domain": "statmech",
+              "metadata": {},
+              "problem": {
+                "kind": "tfd",
+                "tfd": {
+                  "L": 4
+                }
+              },
+              "version": "1.0"
+            },
+            "run_id": "qcstat_statmech-tfd"
+          },
+          "metadata": {
+            "classical": {
+              "L": 4,
+              "Z": 82.10027848532417,
+              "beta": 1.0,
+              "ground_state": -3.4270340889080795,
+              "method": "tfd_partition_ed",
+              "model_domain": "stat_mech_tfd"
+            }
+          },
+          "path_taken": "classical",
+          "provenance": {
+            "classical_reference_hash": "ea5c643e0e2ed9490c1cb90038a52d1ca0d15cd52a0609ab3e876e204d741021",
+            "device_calibration_hash": null,
+            "error_mitigation_config": {
+              "model_domain": "stat_mech_tfd"
+            },
+            "recorded_at": "2026-01-01T00:00:00Z",
+            "resource_estimate": null
+          },
+          "quantum_energy": null
+        },
+        "status_detail": "completed"
+      },
+      "provenance": {
+        "classical_reference_hash": "ea5c643e0e2ed9490c1cb90038a52d1ca0d15cd52a0609ab3e876e204d741021",
+        "error_mitigation_config": {
+          "model_domain": "stat_mech_tfd"
+        },
+        "model_domain": "stat_mech_tfd"
+      },
+      "quantities": [
+        {
+          "label": "Partition function Z(β)",
+          "name": "Z",
+          "units": "dimensionless",
+          "value": 82.10027848532417
+        }
+      ],
+      "status": "completed"
+    }
+  },
+  "what": "GET /api/qcompass/domains/{domain}/runs/{id} after a real worker run; ids and times normalised"
+}

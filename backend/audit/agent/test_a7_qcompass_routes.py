@@ -163,9 +163,11 @@ def test_sse_stream_replays_history_then_status(
     app_client: TestClient, inprocess_worker: object,
 ) -> None:
     # P3-02: the run is queued; the stream tails a real worker's events.
+    # gate-live-6: the problem is validated at submit. This used to send it one
+    # level too deep, which the plugin refuses, so the run it streamed failed.
     sub = app_client.post(
         "/api/qcompass/domains/chemistry/runs",
-        json={"manifest": {"problem": {"molecule": "H2", "basis": "sto-3g"}}},
+        json={"manifest": {"molecule": "H2", "basis": "sto-3g", "backend_preference": "classical"}},
     ).json()
     run_id = sub["runId"]
     with app_client.stream(
@@ -175,7 +177,7 @@ def test_sse_stream_replays_history_then_status(
         assert resp.status_code == 200
         text = "".join(resp.iter_text())
     assert "history" in text   # event name
-    assert "status" in text
+    assert '"status": "completed"' in text
 
 
 @pytest.mark.a_audit
@@ -185,7 +187,7 @@ def test_visualization_endpoint_returns_typed_timeline(
     # SEC-L4: the run must exist in the caller's tenant, so submit it first.
     run_id = app_client.post(
         "/api/qcompass/domains/hep/runs",
-        json={"runId": "schwinger-1plus1d", "manifest": {"problem": {}}},
+        json={"runId": "schwinger-1plus1d", "manifest": {"kind": "schwinger", "schwinger": {"L": 4}}},
     ).json()["runId"]
     resp = app_client.get(
         f"/api/qcompass/domains/hep/runs/{run_id}/visualization?max_frames=8",

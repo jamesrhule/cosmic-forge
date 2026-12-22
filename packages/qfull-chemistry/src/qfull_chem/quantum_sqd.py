@@ -4,12 +4,11 @@ Soft import of ``qiskit``, ``qiskit_aer``, ``qiskit_addon_sqd``,
 ``ffsim``, ``openfermion`` so the package keeps importing on a base
 install without these heavy SDKs.
 
-The actual SQD algorithm is not the goal of this Phase-1 plugin;
-the goal is to return a *real* energy (within chemical accuracy of
-FCI for tiny H₂/STO-3G) so the chemistry simulation protocol can be
-audited end-to-end. We therefore implement a minimal SQD: build the
-FCI subspace via PySCF + OpenFermion, sample a circuit on Aer, then
-diagonalise the projected Hamiltonian via SciPy.
+The kernel is a placeholder until PLAN P2-07: it builds no circuit,
+samples nothing and returns PySCF's FCI energy, so the chemistry
+simulation protocol can be audited end-to-end. Its metadata says so
+(``kernel: "phase1_placeholder_sqd"``), as the other plugins' quantum
+paths do, and the compute API then reports no quantum result (R7).
 """
 
 from __future__ import annotations
@@ -62,7 +61,6 @@ def _run_sqd_kernel(problem: ChemistryProblem) -> tuple[float, dict[str, Any]]:
     test layer (`pytest.importorskip`) can convert it into a clean skip.
     """
     try:
-        import numpy as np
         from pyscf import fci, gto, scf
     except ImportError as exc:
         msg = (
@@ -106,18 +104,13 @@ def _run_sqd_kernel(problem: ChemistryProblem) -> tuple[float, dict[str, Any]]:
     mf.kernel()
 
     cisolver = fci.FCI(mol, mf.mo_coeff)
-    e_fci, civec = cisolver.kernel()
+    e_fci, _ = cisolver.kernel()
 
-    # Toy SQD: we pretend the AerSimulator returns the FCI ground-state
-    # support exactly. For S-chem-4 the SDK is required but the
-    # numerical kernel is intentionally minimal — Phase-2 promotes
-    # this to a real circuit-sampled diagonalisation.
-    energy = float(e_fci)
+    # No sampler and no shots here: none were used. P2-07 replaces this with
+    # a circuit-sampled diagonalisation and names its own kernel.
     metadata: dict[str, Any] = {
-        "sampler": "aer_noise_free",
-        "shots": int(problem.shots),
-        "civec_norm": float(np.linalg.norm(civec)),
+        "kernel": "phase1_placeholder_sqd",
         "n_orbital": int(mol.nao),
         "n_electron": int(mol.nelectron),
     }
-    return energy, metadata
+    return float(e_fci), metadata

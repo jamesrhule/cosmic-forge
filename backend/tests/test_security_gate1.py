@@ -529,7 +529,10 @@ def test_l3_hung_handler_is_abandoned_and_the_job_fails_with_job_timeout(
 ) -> None:
     # Handlers run in a child process the worker stops at the limit, so the
     # handler is a module-level function (gate1_worker_handlers) the child
-    # imports; it sleeps 2 s, then tries to store a result and complete.
+    # imports; it sleeps 10 s, then tries to store a result and complete. The
+    # limit covers the child's start, which takes 0.3 s idle and seconds on a
+    # busy machine (g1api-worker-test-timing), so it is generous; what matters
+    # is that it ends well inside the sleep.
     from gate1_worker_handlers import ignore_cancel_and_sleep
 
     from ucgle_f1.worker import Worker
@@ -537,17 +540,18 @@ def test_l3_hung_handler_is_abandoned_and_the_job_fails_with_job_timeout(
     q = JobQueue()
     q.enqueue_run(
         run_id="run_hang", tenant_uuid=tenants["acme"]["uuid"], kind="qcompass.run",
-        payload={"domain": "chemistry", "manifest": {}, "gates": str(tmp_path), "sleep": 2}, label="run_hang",
+        payload={"domain": "chemistry", "manifest": {}, "gates": str(tmp_path), "sleep": 10}, label="run_hang",
         config={"domain": "chemistry", "kind": "qcompass.run", "manifest": {}}, enforce_limits=False,
     )
     worker = Worker(q, ("cpu",), handlers={"qcompass.run": ignore_cancel_and_sleep},
-                    job_timeout_seconds=0.5, poll_seconds=0.05)
+                    job_timeout_seconds=6, poll_seconds=0.05)
     t = threading.Thread(target=worker.run_once, daemon=True)
     started = time.monotonic()
     t.start()
     t.join(15)
     assert not t.is_alive(), "the loop returned although the handler hangs"
     assert time.monotonic() - started < 15
+    assert (tmp_path / "started").exists(), "the handler had begun when it was stopped"
     assert q.get_run("run_hang").status == "failed"  # type: ignore[union-attr]
     with psycopg.connect(_url()) as conn:
         status, error = conn.execute(
@@ -556,7 +560,8 @@ def test_l3_hung_handler_is_abandoned_and_the_job_fails_with_job_timeout(
     assert status == "failed" and error.startswith("JOB_TIMEOUT")
     # The handler's process was stopped: nothing wedged is left to fail /healthz.
     assert worker.abandoned == [] and worker.healthy() is True
-    time.sleep(3)  # past the handler's sleep: a surviving handler would write now
+    # Until past the handler's sleep: a surviving handler would write now.
+    time.sleep(max(0.0, (tmp_path / "started").stat().st_mtime + 11 - time.time()))
     assert (tmp_path / "started").exists() and not (tmp_path / "finished").exists(), "the handler was stopped"
     assert q.result("run_hang") is None, "the abandoned handler can't write"
     assert q.get_run("run_hang").status == "failed"  # type: ignore[union-attr]

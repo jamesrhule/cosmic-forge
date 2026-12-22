@@ -10,9 +10,10 @@
  *   this build: `loadFixture` refuses them when VITE_API_URL is set.
  * - The results are real: the test reads the same run back from the API and
  *   checks it was computed by the worker (UCGLE-F1 pipeline output with its
- *   S1–S15 audit; PySCF FCI for H2), never a fixture (R7).
+ *   S1–S15 audit; PySCF FCI for H2, whose energy the page must show), never
+ *   a fixture (R7).
  */
-import { expect, test, type Page, type Request } from "@playwright/test";
+import { expect, test, type APIRequestContext, type Page, type Request } from "@playwright/test";
 import { LIVE_API_URL } from "./urls";
 
 function guardFixtures(page: Page): { fixtureReads: string[]; apiCalls: string[] } {
@@ -212,14 +213,109 @@ test.describe("workbench on the live API (P4-02)", () => {
     const run = (await stored.json()) as {
       status: string;
       provenance: { classical_reference_hash: string };
-      payload: { result: unknown; classical_reference_hash: string };
+      energies: { classical_energy: number; classical_method: string; units: string };
+      payload: { result: { classical_energy: number }; classical_reference_hash: string };
     };
     expect(run.status).toBe("completed");
-    expect(run.payload.result).toBeTruthy();
+    // The page shows the FCI energy the worker computed for H2 in STO-3G
+    // (-1.1373 Ha at 0.74 Å), and doesn't call it unavailable (gate-live-4).
+    const energy = run.payload.result.classical_energy;
+    expect(energy).toBeCloseTo(-1.13728, 4);
+    expect(run.energies).toMatchObject({
+      classical_energy: energy,
+      classical_method: "FCI",
+      units: "Ha",
+    });
+    const card = page.getByTestId("chemistry-result");
+    await expect(card.getByText(`${energy.toFixed(6)} Ha`, { exact: true })).toBeVisible();
+    await expect(card.getByText("Classical (FCI)")).toBeVisible();
+    await expect(card.getByText(/unavailable|No classical reference/)).toHaveCount(0);
     // The classical reference the worker computed is what the page shows.
     expect(run.provenance.classical_reference_hash).not.toBe("");
     await expect(page.getByText(run.provenance.classical_reference_hash)).toBeVisible();
 
+    expect(fixtureReads, "no /fixtures/ request was attempted").toEqual([]);
+  });
+
+  /** Submit `problem` through the API and wait until its run ends. */
+  async function runToEnd(
+    request: APIRequestContext,
+    domain: string,
+    problem: Record<string, unknown>,
+  ): Promise<{ id: string; status: string }> {
+    const base = `${LIVE_API_URL}/api/qcompass/domains/${domain}/runs`;
+    const submitted = await request.post(base, { data: problem });
+    expect(submitted.status()).toBe(202);
+    const { runId } = (await submitted.json()) as { runId: string };
+    let status = "queued";
+    await expect
+      .poll(
+        async () => {
+          const run = (await (await request.get(`${base}/${runId}`)).json()) as { status: string };
+          status = run.status;
+          return status;
+        },
+        { timeout: 120_000 },
+      )
+      .toMatch(/completed|failed/);
+    return { id: runId, status };
+  }
+
+  // gate-live-2 (R18): the guard fires on a real run, on both pages.
+  test("gravity: a learned-Hamiltonian run shows its warning", async ({ page, request }) => {
+    const { fixtureReads } = guardFixtures(page);
+    const warning = "Fitted to measured correlators; not a first-principles prediction.";
+    const run = await runToEnd(request, "gravity.syk", {
+      kind: "syk_sparse",
+      syk_sparse: { N: 8, sparsity: 0.5 },
+      is_learned_hamiltonian: true,
+      provenance_warning: warning,
+    });
+    expect(run.status).toBe("completed");
+
+    await page.goto(`/domains/gravity.syk/runs/${run.id}`);
+    const result = page.getByTestId("gravity-result-with-warning");
+    await expect(result).toBeVisible();
+    await expect(result.getByText(warning).first()).toBeVisible();
+    await expect(page.getByText("model_domain · SYK_sparse").first()).toBeVisible();
+
+    await page.goto(`/domains/gravity.syk/visualizer/${run.id}`);
+    await expect(page.getByText(warning).first()).toBeVisible();
+    await expect(page.getByTestId("gravity-first-principles")).toHaveCount(0);
+    expect(fixtureReads, "no /fixtures/ request was attempted").toEqual([]);
+  });
+
+  // R7: this kernel has no electric field; +34.7 is not the model's energy.
+  test("hep: a number the kernel does not stand behind says so", async ({ page, request }) => {
+    const { fixtureReads } = guardFixtures(page);
+    const run = await runToEnd(request, "hep.lattice", {
+      kind: "schwinger",
+      schwinger: { L: 8, m: 0.1, g: 1.0, theta: 3.14159 },
+    });
+    expect(run.status).toBe("completed");
+    await page.goto(`/domains/hep.lattice/runs/${run.id}`);
+    await expect(page.getByText("Energy estimate", { exact: true })).toBeVisible();
+    await expect(page.getByText(/leaves the electric-field energy out/)).toBeVisible();
+    await expect(page.getByText("Ground-state energy", { exact: true })).toHaveCount(0);
+    await expect(page.getByTestId("observable-chiral_condensate")).toContainText(
+      "without the electric-field energy",
+    );
+    expect(fixtureReads, "no /fixtures/ request was attempted").toEqual([]);
+  });
+
+  // gate-live-6: a failed run says why, also when it is opened afterwards.
+  test("hep: a failed run's page says why it failed", async ({ page, request }) => {
+    const { fixtureReads } = guardFixtures(page);
+    const run = await runToEnd(request, "hep.lattice", {
+      kind: "schwinger",
+      schwinger: { L: 12 },
+      backend_preference: "classical",
+    });
+    expect(run.status).toBe("failed");
+    await page.goto(`/domains/hep.lattice/runs/${run.id}`);
+    await expect(page.getByTestId("run-failure")).toContainText(
+      "Schwinger ED only supported up to L=10",
+    );
     expect(fixtureReads, "no /fixtures/ request was attempted").toEqual([]);
   });
 });

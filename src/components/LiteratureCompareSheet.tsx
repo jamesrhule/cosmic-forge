@@ -32,8 +32,22 @@ export interface LiteratureCompareSheetProps {
   onOpenChange: (open: boolean) => void;
   observable: string;
   observableLabel: string;
-  measured: { value: number; uncertainty: number; units: string };
+  measured: { value?: number | null; uncertainty?: number | null; units: string };
   corpus: "lattice-qcd" | "nuclear";
+}
+
+/** Why `measured` and `ref` can't be scored against each other, or null when they can. */
+function notComparable(
+  measured: LiteratureCompareSheetProps["measured"],
+  ref: LiteratureReference,
+): string | null {
+  if (measured.units !== ref.units) {
+    return `Not compared: ${ref.units} and ${measured.units} are different units.`;
+  }
+  if (typeof measured.uncertainty !== "number") {
+    return "Not compared: the engine reports no uncertainty for this value.";
+  }
+  return null;
 }
 
 function sigma(measuredValue: number, ref: LiteratureReference, measuredUnc: number): number {
@@ -87,7 +101,13 @@ export function LiteratureCompareSheet({
               Measured
             </div>
             <div className="font-mono">
-              <Sci value={measured.value} /> ± <Sci value={measured.uncertainty} />{" "}
+              {typeof measured.value === "number" ? <Sci value={measured.value} /> : "not computed"}
+              {typeof measured.uncertainty === "number" && (
+                <>
+                  {" "}
+                  ± <Sci value={measured.uncertainty} />
+                </>
+              )}{" "}
               <span className="text-xs text-muted-foreground">{measured.units}</span>
             </div>
           </div>
@@ -105,26 +125,33 @@ export function LiteratureCompareSheet({
           )}
 
           {refs.map((r) => {
-            const s = sigma(measured.value, r, measured.uncertainty);
-            const delta = measured.value - r.value;
+            const value = measured.value ?? NaN;
+            const why = notComparable(measured, r);
+            const s = why === null ? sigma(value, r, measured.uncertainty ?? NaN) : null;
             return (
               <div
                 key={r.arxiv_id + r.source_label}
+                data-testid="literature-reference"
                 className="rounded border border-l-4 p-3 text-sm"
               >
                 <div className="flex items-center justify-between gap-2">
                   <div className="font-medium">{r.source_label}</div>
-                  <Badge variant="outline" className="shrink-0 font-mono text-[10px]">
-                    {s.toFixed(2)}σ apart
-                  </Badge>
+                  {s !== null && (
+                    <Badge variant="outline" className="shrink-0 font-mono text-[10px]">
+                      {s.toFixed(2)}σ apart
+                    </Badge>
+                  )}
                 </div>
                 <div className="mt-1 font-mono text-xs">
                   <Sci value={r.value} sig={publishedDigits(r.value)} /> ±{" "}
                   <Sci value={r.uncertainty} /> {r.units}
-                  <span className="ml-2 text-muted-foreground">
-                    (Δ = <Sci value={delta} />)
-                  </span>
+                  {s !== null && (
+                    <span className="ml-2 text-muted-foreground">
+                      (Δ = <Sci value={value - r.value} />)
+                    </span>
+                  )}
                 </div>
+                {why && <p className="mt-1 text-[11px]">{why}</p>}
                 <div className="mt-2">
                   <ArxivLink id={r.arxiv_id} />
                 </div>

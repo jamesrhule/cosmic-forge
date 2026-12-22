@@ -15,6 +15,7 @@ export type SubmitRunResponse = Schemas["SubmitRunResponse"];
 export type DomainRunResult = Schemas["DomainRunResult"];
 export type RunSummary = Schemas["RunSummary"];
 export type ProvenanceRecord = Schemas["ProvenanceRecordExt"];
+export type CreateScanRequest = Schemas["CreateScanRequest"];
 export type ScanEnvelope = Schemas["ScanEnvelope"];
 export type ScanListResponse = Schemas["ScanListResponse"];
 export type VisualizationTimeline = Schemas["VisualizationResponse"];
@@ -34,10 +35,10 @@ export type ModelStatus = JsonResponse<"/api/models/{mid}/status", "get">;
 export type DomainId = DomainRunResult["domain"] | DomainSummary["id"];
 
 // ── Hand-written: request bodies the API accepts as free-form JSON ─
-// `POST /api/qcompass/domains/{domain}/runs` and `POST /api/qcompass/scans`
-// take `dict` bodies (the manifest's `problem` is per-domain and validated
-// by the domain plugin: cosmology's at submit, 422 INVALID_INPUT; the others
-// in the worker), so OpenAPI has no schema for them. These mirror
+// `POST /api/qcompass/domains/{domain}/runs` takes a `dict` body (the
+// manifest's `problem` is per-domain and validated at submit by the domain
+// plugin, 422 INVALID_INPUT with field errors), so OpenAPI has no schema for
+// it. These mirror
 // `qcompass_core.Manifest`. A cosmology problem is a `RunConfig`, whose
 // `potential.params` schema gives each kind's parameters and units.
 
@@ -64,14 +65,6 @@ export interface SubmitRunRequest<TProblem = Record<string, unknown>> {
    * echoed as `clientRunId` and accepted wherever a run id is.
    */
   runId?: string;
-}
-
-export interface CreateScanRequest {
-  domain: string;
-  kind: string;
-  axes?: Record<string, unknown>;
-  payload?: Record<string, unknown>;
-  provenance?: Record<string, unknown>;
 }
 
 // ── Hand-written: SSE event payloads (OpenAPI describes the stream's

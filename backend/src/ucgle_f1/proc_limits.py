@@ -7,14 +7,15 @@ on Linux the child dies with its parent (``PR_SET_PDEATHSIG``), and on
 POSIX its CPU time is capped (``RLIMIT_CPU``), so it stops even if the
 parent's wall-clock kill never comes. A child may also lower its priority
 (``nice``) and cap how far its address space grows (:func:`cap_address_space`,
-``RLIMIT_AS``); the API's compile child does both (W1 R4-API), the worker's
-job children do neither.
+``RLIMIT_AS``): the API's compile child does both (W1 R4-API), the worker's
+job children do the second (:func:`memory_limit_bytes`).
 """
 
 from __future__ import annotations
 
 import logging
 import os
+import re
 import sys
 
 log = logging.getLogger(__name__)
@@ -64,16 +65,59 @@ def confine_child(parent_pid: int, cpu_seconds: int, *, niceness: int = 0) -> No
         log.warning("could not set RLIMIT_CPU for a child process", exc_info=True)
 
 
-def address_space_bytes() -> int | None:
-    """This process's current virtual memory size (Linux ``VmSize``), or None."""
+def _proc_status_bytes(field: str) -> int | None:
     try:
         with open("/proc/self/status", encoding="ascii") as status:
             for line in status:
-                if line.startswith("VmSize:"):
+                if line.startswith(f"{field}:"):
                     return int(line.split()[1]) * 1024
     except (OSError, ValueError, IndexError):
         pass
     return None
+
+
+def address_space_bytes() -> int | None:
+    """This process's current virtual memory size (Linux ``VmSize``), or None."""
+    return _proc_status_bytes("VmSize")
+
+
+def resident_bytes() -> int | None:
+    """The memory this process holds now (Linux ``VmRSS``), or None."""
+    return _proc_status_bytes("VmRSS")
+
+
+_MEMORY_ENV = "QCOMPASS_WORKER_MEMORY"
+_UNITS = {"": 1, "Ki": 1 << 10, "Mi": 1 << 20, "Gi": 1 << 30, "K": 10**3, "M": 10**6, "G": 10**9}
+_CGROUP_LIMITS = ("/sys/fs/cgroup/memory.max", "/sys/fs/cgroup/memory/memory.limit_in_bytes")
+
+
+def memory_limit_bytes() -> int | None:
+    """How much memory this container (or machine) has, or None if unknown.
+
+    ``QCOMPASS_WORKER_MEMORY`` when set, in the notation of the deployment's
+    ``resources.limits.memory`` (``4Gi``); anything else there is a
+    ValueError. Otherwise the smaller of the cgroup limit and the machine's
+    physical memory.
+    """
+    raw = os.environ.get(_MEMORY_ENV, "").strip()
+    if raw:
+        match = re.fullmatch(r"([1-9]\d*)(Ki|Mi|Gi|K|M|G)?", raw)
+        if match is None:
+            msg = f"{_MEMORY_ENV} must be a memory size such as 4Gi, got {raw!r}"
+            raise ValueError(msg)
+        return int(match[1]) * _UNITS[match[2] or ""]
+    found = []
+    for path in _CGROUP_LIMITS:
+        try:
+            with open(path, encoding="ascii") as limit:
+                found.append(int(limit.read()))  # "max" (no limit) is a ValueError
+        except (OSError, ValueError):
+            continue
+    try:
+        found.append(os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE"))
+    except (AttributeError, ValueError, OSError):  # pragma: no cover - not POSIX
+        pass
+    return min((n for n in found if n > 0), default=None)
 
 
 def cap_address_space(headroom_bytes: int) -> int | None:
@@ -101,4 +145,7 @@ def cap_address_space(headroom_bytes: int) -> int | None:
     return limit
 
 
-__all__ = ["address_space_bytes", "cap_address_space", "confine_child", "cpu_count"]
+__all__ = [
+    "address_space_bytes", "cap_address_space", "confine_child", "cpu_count",
+    "memory_limit_bytes", "resident_bytes",
+]

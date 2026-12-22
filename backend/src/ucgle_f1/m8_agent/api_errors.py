@@ -178,7 +178,9 @@ def install_error_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(RequestValidationError)
     async def _validation(_req: Request, exc: RequestValidationError) -> JSONResponse:
-        errors = jsonable_encoder(exc.errors())
+        # Never the refused input: it may hold a secret, or half a surrogate
+        # pair, which no response can encode (g1api-validation-500).
+        errors = [{k: e[k] for k in ("type", "loc", "msg")} for e in exc.errors()]
         return error_response(422, "INVALID_INPUT", "request validation failed", errors)
 
     @app.exception_handler(ServiceError)

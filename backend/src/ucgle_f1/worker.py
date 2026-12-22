@@ -13,6 +13,13 @@ no write path of its own: every run write, event and provenance upload it
 makes is a request to this process, which applies it under the attempt's
 lease (job, worker id, attempt) and stops answering once the attempt is
 abandoned. The heartbeat thread and ``/healthz`` stay in this process.
+The child's address space is capped to what the container has left, so a job
+too large for this worker fails once with JOB_OUT_OF_MEMORY and the instance
+lives on (critic-worker-memory).
+
+A failed run records why in words a client may read (:func:`_failure_of`):
+validation text, or a stable code. The exception itself goes to this
+worker's log only.
 
 Handlers publish progress to ``public.job_events`` as work actually
 finishes (M1…M6 for UCGLE-F1 runs, prepare/run for domain runs); nothing is
@@ -29,7 +36,9 @@ import logging
 import math
 import multiprocessing
 import os
+import re
 import socket
+import sys
 import threading
 import time
 import uuid
@@ -39,7 +48,8 @@ from multiprocessing.connection import Connection
 from multiprocessing.connection import wait as wait_for
 from typing import Any
 
-from .jobs import COMPUTE_CLASSES, JOB_KINDS, TERMINAL_RUN_STATUSES, Job, JobQueue
+from .jobs import COMPUTE_CLASSES, JOB_KINDS, TERMINAL_RUN_STATUSES, Job, JobQueue, RunFailure
+from .proc_limits import cap_address_space, memory_limit_bytes, resident_bytes
 from .proc_limits import confine_child as _confine_child
 from .proc_limits import cpu_count as _cpu_count
 
@@ -231,14 +241,16 @@ def handle_ucgle_f1_run(ctx: JobContext) -> dict[str, Any]:
 
 
 def _jsonable(obj: Any) -> Any:
+    """``obj`` as JSON values. A ``Path`` in it is left out: it names a file in
+    this worker's container, which no client can use (r2-capabilities-16)."""
     if hasattr(obj, "model_dump"):
         return obj.model_dump(mode="json")
     if dataclasses.is_dataclass(obj) and not isinstance(obj, type):
-        return {f.name: _jsonable(getattr(obj, f.name)) for f in dataclasses.fields(obj)}
+        return _jsonable({f.name: getattr(obj, f.name) for f in dataclasses.fields(obj)})
     if isinstance(obj, dict):
-        return {str(k): _jsonable(v) for k, v in obj.items()}
+        return {str(k): _jsonable(v) for k, v in obj.items() if not isinstance(v, os.PathLike)}
     if isinstance(obj, (list, tuple)):
-        return [_jsonable(v) for v in obj]
+        return [_jsonable(v) for v in obj if not isinstance(v, os.PathLike)]
     if hasattr(obj, "tolist"):
         return obj.tolist()
     if isinstance(obj, (str, int, float, bool)) or obj is None:
@@ -283,7 +295,7 @@ def handle_qcompass_run(ctx: JobContext) -> dict[str, Any]:
     try:
         sim_cls = resolve_simulation(domain)
     except Exception as exc:  # noqa: BLE001 - plugin missing in this image
-        raise RuntimeError(f"domain plugin {domain!r} is not installed in this worker: {exc}") from exc
+        raise ImportError(f"domain plugin {domain!r} is not installed in this worker: {exc}") from exc
     t0 = time.perf_counter()
     qmanifest = Manifest.model_validate(manifest)
     sim = sim_cls()
@@ -352,14 +364,104 @@ _REFUSED_GRACE = 2.0
 _CPU_SLACK_SECONDS = 30
 
 
+# Memory of the container kept back from a job, for the worker process itself
+# and for what the address-space cap doesn't see (page tables, kernel memory).
+_MEMORY_RESERVE_BYTES = 256 << 20
+# Address space that NumPy's and SciPy's thread pools reserve per CPU and never
+# touch (measured: about 130 MiB on one CPU, 210 on two, 370 on four). A cap
+# on address space counts it, so the job is given that much more.
+_RESERVED_BYTES_PER_CPU = 128 << 20
+
+
 @dataclasses.dataclass(frozen=True)
 class _ChildSpec:
     job: Job
     handler: Handler  # pickled by reference: a module-level function
     parent_pid: int
     cpu_seconds: int
+    memory_bytes: int | None  # what the job may use; None: unknown, no cap
     budget_hook: bool
     log_level: int
+
+
+# Packages whose exception texts are written for users.
+_OWN_PACKAGES = ("ucgle_f1", "qcompass_", "qfull_")
+_FILESYSTEM_PATH = re.compile(r"(?<![\w.:/])/(?:[\w.~-]+/)+[\w.~-]+|\b[A-Za-z]:\\")
+_INTERNAL_ERROR = "The run stopped on an internal error."
+
+
+def _raised_by_us(exc: BaseException) -> bool:
+    tb = exc.__traceback__
+    while tb is not None and tb.tb_next is not None:
+        tb = tb.tb_next
+    module = str(tb.tb_frame.f_globals.get("__name__", "")) if tb is not None else ""
+    return module.startswith(_OWN_PACKAGES)
+
+
+def _authored(exc: BaseException) -> str | None:
+    """``exc``'s text if our own code wrote all of it, else None.
+
+    That is: raised by one of our packages, wrapping no other exception (a
+    missing optional package aside), and naming no file.
+    """
+    text = str(exc).strip()
+    cause = exc.__cause__ or (None if exc.__suppress_context__ else exc.__context__)
+    wraps = cause is not None and not isinstance(cause, ImportError)
+    if not text or wraps or _FILESYSTEM_PATH.search(text) or not _raised_by_us(exc):
+        return None
+    return text
+
+
+def _failure_of(exc: BaseException, memory_bytes: int | None = None) -> RunFailure:
+    """What a client is told about a job that raised ``exc`` (gate-live-6):
+    validation text or a stable code, never the raw exception or a path."""
+    from pydantic import ValidationError
+
+    from .domain import ServiceError
+
+    # Loaded whenever a plugin raised it; UCGLE-F1 runs don't need qcompass-core.
+    reference_error = getattr(sys.modules.get("qcompass_core.errors"), "ClassicalReferenceError", ())
+    if isinstance(exc, MemoryError):
+        size = "" if memory_bytes is None else f" ({memory_bytes / (1 << 30):.1f} GiB)"
+        return RunFailure(
+            "JOB_OUT_OF_MEMORY", f"The run needs more memory than a job may use here{size}. Choose a smaller problem.",
+        )
+    if isinstance(exc, ValidationError):
+        from .m8_agent.api_errors import validation_problems
+
+        return RunFailure("INVALID_INPUT", _without_paths(validation_problems(exc)))
+    if isinstance(exc, ServiceError):
+        return RunFailure(exc.code, _authored(exc) or _INTERNAL_ERROR)
+    if isinstance(exc, ImportError):
+        return RunFailure(
+            "BACKEND_NOT_INSTALLED",
+            "The software this run needs is not installed on the worker. "
+            "If you chose a backend_preference, use 'classical'.",
+        )
+    authored = _authored(exc)
+    if isinstance(exc, reference_error):
+        if authored is None:
+            return RunFailure("CLASSICAL_REFERENCE_FAILED", "The classical reference calculation failed.")
+        return RunFailure("INVALID_INPUT", authored)
+    if isinstance(exc, ValueError) and authored is not None:
+        return RunFailure("INVALID_INPUT", authored)
+    if isinstance(exc, NotImplementedError) and authored is not None:
+        return RunFailure("NOT_IMPLEMENTED", authored)
+    if type(exc) is RuntimeError and _raised_by_us(exc):  # e.g. a solver that gave up
+        return RunFailure("COMPUTATION_FAILED", "A numerical step failed for these parameters.")
+    return RunFailure("RUN_FAILED", _INTERNAL_ERROR)
+
+
+def _without_paths(text: str) -> str:
+    return _FILESYSTEM_PATH.sub("(path)", text)
+
+
+def _cap_memory(memory_bytes: int | None) -> None:
+    """Cap what this job process may allocate from here on (RLIMIT_AS), so that
+    it holds at most ``memory_bytes``."""
+    if memory_bytes is not None:
+        left = max(memory_bytes - (resident_bytes() or 0), 0)
+        cap_address_space(left + _RESERVED_BYTES_PER_CPU * _cpu_count())
 
 
 def _budget_hook_installed() -> bool:
@@ -382,11 +484,13 @@ def _child_main(conn: Connection, spec: _ChildSpec) -> None:
     ctx = JobContext(spec.job, _GuardedQueue(conn))
     outcome: tuple[str, Any]
     try:
+        _cap_memory(spec.memory_bytes)
         outcome = ("done", _jsonable(spec.handler(ctx) or {}))
     except JobCancelled as exc:
         outcome = ("cancelled", str(exc))
     except BaseException as exc:  # noqa: BLE001 - reported to the worker as the job's failure
-        outcome = ("error", f"{exc.__class__.__name__}: {exc}")
+        log.exception("job %s raised", spec.job.id)
+        outcome = ("error", _failure_of(exc, spec.memory_bytes))
     try:
         conn.send(outcome)
     except (OSError, ValueError):  # the worker stopped listening (abandoned)
@@ -420,6 +524,7 @@ class Worker:
         poll_seconds: float = 0.5,
         handlers: dict[str, Handler] | None = None,
         job_timeout_seconds: float | None = None,
+        memory_bytes: int | None = None,
     ) -> None:
         unknown = set(classes) - set(COMPUTE_CLASSES)
         if unknown:
@@ -436,6 +541,8 @@ class Worker:
             job_timeout_seconds_default() if job_timeout_seconds is None
             else _valid_timeout(job_timeout_seconds, "job_timeout_seconds")
         )
+        # What the container has, for the cap on each job's process; None if unknown.
+        self.memory_bytes = memory_limit_bytes() if memory_bytes is None else memory_bytes
         # Job processes that survived terminate and kill. While one lives the
         # worker claims nothing and /healthz fails, so the container is
         # replaced. Guarded by _lock: /healthz reads it from its own thread.
@@ -506,19 +613,24 @@ class Worker:
     def _complete(self, job: Job, *, result: dict[str, Any] | None = None, error: str | None = None) -> bool:
         return self.queue.complete(job.id, worker_id=self.worker_id, attempt=job.attempts, result=result, error=error)
 
-    def _fail(self, job: Job, message: str) -> None:
-        """Record a failed job on its run and complete it, while this attempt holds the lease (SF2)."""
+    def _fail(self, job: Job, failure: RunFailure) -> None:
+        """Record a failed job on its run and complete it, while this attempt holds the lease (SF2).
+
+        ``failure`` is what clients read, as ``CODE: message``: from the log
+        event (JobQueue.failure), which is written before the run ends, and
+        from ``jobs.error``.
+        """
         lease = {"worker_id": self.worker_id, "attempt": job.attempts}
         if job.run_id is not None:
             try:
                 if self.queue.emit(job, job.run_id, job.tenant_id, "log", {
-                    "type": "log", "module": "M7", "level": "error", "text": message, "at": _now(),
+                    "type": "log", "module": "M7", "level": "error", "text": str(failure), "at": _now(),
                 }, **lease) and self.queue.set_run_status(job.run_id, "failed", job_id=job.id, **lease):
                     self.queue.emit(job, job.run_id, job.tenant_id, "status",
                                     {"type": "status", "status": "failed", "at": _now()}, **lease)
             except Exception:  # noqa: BLE001
                 log.exception("could not record failure for run %s", job.run_id)
-        if not self._complete(job, error=message[:2000]):
+        if not self._complete(job, error=str(failure)[:2000]):
             log.warning("job %s: lease no longer held; failure not recorded on the job", job.id)
 
     def _foreign_run(self, job: Job) -> str | None:
@@ -545,7 +657,7 @@ class Worker:
             return
         handler = self.handlers.get(job.kind)
         if handler is None:
-            self._fail(job, f"NotImplementedError: no handler for job kind {job.kind!r}")
+            self._fail(job, RunFailure("NOT_IMPLEMENTED", f"This worker has no handler for job kind {job.kind!r}."))
             return
 
         attempt = _Attempt(job, threading.Event())
@@ -592,17 +704,30 @@ class Worker:
             except Exception:  # noqa: BLE001 - transient DB error; retry next beat
                 log.warning("heartbeat failed for job %s", job.id, exc_info=True)
 
+    def _job_memory_bytes(self, job: Job) -> int | None:
+        """What ``job`` may use: the container's memory less this process and the reserve.
+
+        None, no cap, for the GPU classes: CUDA reserves far more address
+        space than it uses, and RLIMIT_AS counts what is reserved.
+        """
+        from .plans import GPU_CLASSES
+
+        if self.memory_bytes is None or job.compute_class in GPU_CLASSES:
+            return None
+        return max(self.memory_bytes - (resident_bytes() or 0) - _MEMORY_RESERVE_BYTES, 0)
+
     def _run_child(self, attempt: _Attempt, handler: Handler) -> tuple[str, Any]:
         """Run ``handler`` in a child process until it reports, or until the
         attempt is abandoned: wall-clock limit, lost lease, the child dying,
         or any error while waiting. The child is stopped either way.
 
-        Returns ("done", result) or ("error" | "abandoned", message).
+        Returns ("done", result) or ("error" | "abandoned", RunFailure).
         """
         job = attempt.job
         spec = _ChildSpec(
             job=job, handler=handler, parent_pid=os.getpid(),
             cpu_seconds=math.ceil(self.job_timeout_seconds * _cpu_count()) + _CPU_SLACK_SECONDS,
+            memory_bytes=self._job_memory_bytes(job),
             budget_hook=_budget_hook_installed(), log_level=logging.getLogger().getEffectiveLevel(),
         )
         ours, theirs = _SPAWN.Pipe()
@@ -611,16 +736,18 @@ class Worker:
         try:
             try:
                 proc.start()
-            except Exception as exc:  # noqa: BLE001 - e.g. a handler that can't be pickled
-                return "error", f"JOB_START_FAILED: could not start the job's process: {exc.__class__.__name__}: {exc}"
+            except Exception:  # noqa: BLE001 - e.g. a handler that can't be pickled
+                log.exception("job %s: could not start its process", job.id)
+                return "error", RunFailure("JOB_START_FAILED", "The run's process could not be started.")
             finally:
                 theirs.close()
             outcome = self._wait_child(attempt, proc, ours)
             finished = outcome[0] in ("done", "error")
             return outcome
-        except Exception as exc:  # noqa: BLE001 - any error while waiting abandons the attempt
+        except Exception:  # noqa: BLE001 - any error while waiting abandons the attempt
             attempt.lost.set()
-            return "abandoned", f"JOB_ABANDONED: job {job.id} lost its worker's wait: {exc.__class__.__name__}: {exc}"
+            log.exception("job %s: error while waiting for its process", job.id)
+            return "abandoned", RunFailure("JOB_ABANDONED", "The worker lost track of the run's process and stopped it.")
         finally:
             ours.close()
             self._stop_child(proc, graceful=finished)
@@ -628,10 +755,16 @@ class Worker:
     def _wait_child(self, attempt: _Attempt, proc: Any, conn: Connection) -> tuple[str, Any]:
         job = attempt.job
         deadline = time.monotonic() + self.job_timeout_seconds
-        lost_lease = (
-            f"JOB_LEASE_LOST: job {job.id} ({job.kind}) attempt {job.attempts} lost its lease "
-            "(cancelled, reclaimed after it expired, or its run already ended); its process was stopped"
+        lost_lease = RunFailure(
+            "JOB_LEASE_LOST",
+            f"Attempt {job.attempts} at this run was cancelled, or taken over after its worker went quiet; "
+            "its process was stopped.",
         )
+
+        def crashed() -> RunFailure:
+            proc.join(_CHILD_EXIT_GRACE)
+            return RunFailure("JOB_CRASHED", f"The run's process ended unexpectedly (exit code {proc.exitcode}).")
+
         while True:
             if attempt.lost.is_set() and (
                 attempt.refused_at is None or time.monotonic() - attempt.refused_at > _REFUSED_GRACE
@@ -640,9 +773,9 @@ class Worker:
             remaining = deadline - time.monotonic()
             if remaining <= 0:
                 attempt.lost.set()  # nothing the child asks for is applied from here on
-                return "abandoned", (
-                    f"JOB_TIMEOUT: job {job.id} ({job.kind}) exceeded the "
-                    f"{self.job_timeout_seconds:g}s wall-clock limit; its process was stopped"
+                return "abandoned", RunFailure(
+                    "JOB_TIMEOUT",
+                    f"The run exceeded the {self.job_timeout_seconds:g}s time limit and was stopped.",
                 )
             ready = wait_for([conn, proc.sentinel], timeout=min(remaining, _WAIT_POLL_SECONDS))
             if conn in ready or conn.poll():
@@ -651,19 +784,18 @@ class Worker:
                 except EOFError:
                     message = None
                 if message is None:
-                    proc.join(_CHILD_EXIT_GRACE)
-                    return "abandoned", f"JOB_CRASHED: job {job.id}'s process ended (exit code {proc.exitcode})"
+                    return "abandoned", crashed()
                 if message[0] == "call":
                     conn.send(self._serve(attempt, message[1], message[2]))
                     continue
                 kind, detail = message
                 if kind == "cancelled" or attempt.refused_at is not None:
                     attempt.lost.set()
-                    return "abandoned", f"{lost_lease}: {detail}"
+                    log.info("job %s stopped: %s", job.id, detail)
+                    return "abandoned", lost_lease
                 return kind, detail
             if proc.sentinel in ready:
-                proc.join(_CHILD_EXIT_GRACE)
-                return "abandoned", f"JOB_CRASHED: job {job.id}'s process ended (exit code {proc.exitcode})"
+                return "abandoned", crashed()
 
     def _serve(self, attempt: _Attempt, name: str, args: tuple[Any, ...]) -> tuple[str, Any]:
         """Apply one request of the attempt's child under its lease, or refuse it."""

@@ -17,6 +17,8 @@ from __future__ import annotations
 
 import json
 import math
+import os
+import re
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -37,6 +39,24 @@ JOB_KINDS = (
 )
 COMPUTE_CLASSES = ("cpu", "gpu_small", "gpu_large", "qpu", "edge")
 TERMINAL_RUN_STATUSES = frozenset({"completed", "failed", "canceled"})
+
+# The compute class of a run, by its precision. The one rule for every submit
+# route (r2-capabilities-7). High precision runs on cpu too: the pipeline has
+# no GPU path until P1-13, which moves "high" to gpu_small here.
+_CLASS_FOR_PRECISION = {"fast": "cpu", "standard": "cpu", "high": "cpu"}
+
+
+def compute_class_for(config: dict[str, Any]) -> str:
+    """The compute class a run with this ``config`` is queued in."""
+    precision = config.get("precision")
+    return _CLASS_FOR_PRECISION.get(precision, "cpu") if isinstance(precision, str) else "cpu"
+
+
+def served_compute_classes() -> frozenset[str]:
+    """The classes this deployment runs a worker for: ``QCOMPASS_SERVED_CLASSES``
+    (comma-separated), default ``cpu``, the one worker every deployment has."""
+    raw = os.environ.get("QCOMPASS_SERVED_CLASSES", "")
+    return frozenset(c.strip() for c in raw.split(",") if c.strip()) or frozenset({"cpu"})
 
 _SERVICE_CLAIMS = json.dumps({"role": "service_role"})
 
@@ -91,6 +111,25 @@ class RunRecord:
 
 
 @dataclass(frozen=True)
+class RunFailure:
+    """Why a run failed: a stable ``code`` and a ``message`` a client may see.
+
+    The run's error log event and ``public.jobs.error`` hold it as ``CODE:
+    message`` (:meth:`__str__`). Tenant members can read both, so the worker
+    writes only this there and keeps the exception itself in its own log.
+    """
+
+    code: str
+    message: str
+
+    def __str__(self) -> str:
+        return f"{self.code}: {self.message}"
+
+
+_FAILURE = re.compile(r"([A-Z][A-Z0-9_]+): (.+)", re.DOTALL)
+
+
+@dataclass(frozen=True)
 class JobEvent:
     id: int
     run_id: str
@@ -124,7 +163,7 @@ class JobQueue:
         payload: dict[str, Any],
         label: str,
         config: dict[str, Any],
-        compute_class: str = "cpu",
+        compute_class: str | None = None,
         max_attempts: int = 3,
         created_by: str | None = None,
         enforce_limits: bool = True,
@@ -135,11 +174,23 @@ class JobQueue:
 
         ``run_id`` is the server-generated primary key; ``client_run_id`` is
         the caller's own name for the run, unique within its tenant.
+
+        The class is :func:`compute_class_for` the config unless the caller
+        names one. A class no worker serves is refused here (NOT_IMPLEMENTED):
+        its job would wait for ever and hold one of the tenant's concurrent
+        slots.
         """
         if kind not in JOB_KINDS:
             raise ValueError(f"unknown job kind {kind!r}")
+        compute_class = compute_class or compute_class_for(config)
         if compute_class not in COMPUTE_CLASSES:
             raise ValueError(f"unknown compute class {compute_class!r}")
+        if compute_class not in served_compute_classes():
+            from .domain import ServiceError
+
+            raise ServiceError(
+                "NOT_IMPLEMENTED", f"no worker serves compute class {compute_class} in this deployment",
+            )
         from .plans import enforce_at_enqueue
 
         with self._engine.begin() as conn:
@@ -341,6 +392,36 @@ class JobQueue:
                 {"id": run_id, "tenant": tenant_uuid, "grace": float(grace_seconds)},
             ).first()
         return (str(row[0]), row[1]) if row else None
+
+    def failure(self, run: RunRecord) -> RunFailure | None:
+        """Why ``run`` failed or was cancelled; None when it did neither.
+
+        The worker writes the reason (:class:`RunFailure`) to the run's error
+        log event before it ends the run, so a client told "failed" finds it.
+        Any other text gives a stable code only.
+        """
+        if run.status == "canceled":
+            return RunFailure("CANCELLED", "The run was cancelled.")
+        if run.status != "failed":
+            return None
+        with self._engine.connect() as conn:
+            logged, error = conn.execute(
+                text(
+                    "select (select payload ->> 'text' from public.job_events where run_id = :id "
+                    "and tenant_id = cast(:tenant as uuid) and type = 'log' and payload ->> 'level' = 'error' "
+                    "order by id desc limit 1), (select error from public.jobs where run_id = :id "
+                    "and tenant_id = cast(:tenant as uuid) order by created_at desc limit 1)"
+                ),
+                {"id": run.id, "tenant": run.tenant_id},
+            ).one()
+        known = _FAILURE.fullmatch(logged or "")
+        if known is not None:
+            return RunFailure(known[1], known[2])
+        if str(error or "").startswith("dead-letter:"):  # reap_expired_jobs
+            return RunFailure(
+                "JOB_DEAD_LETTERED", "The worker running this job stopped responding each time it was tried.",
+            )
+        return RunFailure("RUN_FAILED", "The run failed and recorded no reason.")
 
     def run_tenant(self, run_id: str) -> str | None:
         """The tenant UUID that owns ``run_id``, or None when no such run exists."""
@@ -579,7 +660,10 @@ __all__ = [
     "Job",
     "JobEvent",
     "JobQueue",
+    "RunFailure",
     "RunRecord",
+    "compute_class_for",
     "get_queue",
     "reset_queue",
+    "served_compute_classes",
 ]

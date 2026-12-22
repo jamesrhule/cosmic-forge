@@ -43,6 +43,7 @@ from .._paths import UnsafePathError, safe_component, safe_join
 from .api_errors import invalid_input, status_for
 from .api_models import (
     SSE_RESPONSES,
+    CreateScanRequest,
     DomainsResponse,
     ManifestJsonSchema,
     OkResponse,
@@ -57,6 +58,7 @@ from ..domain import ServiceError
 from ..jobs import TERMINAL_RUN_STATUSES, get_queue
 from ..m2_scalar.check import CompileCapacityError, compile_tenant
 from .auth import get_auth_store
+from .domain_results import public_payload, result_fields
 from .principal import Principal, authenticate_websocket, require_scope
 from .scans import get_scan_registry
 from .settings import STREAM_TERMINAL_GRACE_SECONDS, StreamBound
@@ -232,17 +234,20 @@ def _run_label(short: str, run_id: str) -> str:
 
 def _domain_run_result(
     short: str, rec: Any, stored: dict | None, prov_row: dict | None = None,
+    failure: Any = None,
 ) -> "wire.DomainRunResult":
     """Build the frontend's DomainRunResult from the Postgres run (P3-03).
 
     ``payload`` is the worker's stored result (``public.run_results``),
     returned as stored; before the run finishes it carries the submitted
-    manifest and the run's status.
+    manifest and the run's status. The fields the workbench renders and
+    guards on are read from it by :mod:`.domain_results`.
     """
-    payload: dict = stored if stored is not None else {
+    payload: dict = public_payload(stored) if stored is not None else {
         "manifest": rec.config.get("manifest"), "status_detail": rec.status,
     }
     prov_row = prov_row or {}
+    fields = result_fields(short, payload)
     return wire.DomainRunResult(
         id=rec.id,
         domain=_FULL_DOMAIN_ID[short],
@@ -260,9 +265,56 @@ def _domain_run_result(
                 prov_row.get("error_mitigation")
                 if isinstance(prov_row.get("error_mitigation"), dict) else None
             ),
+            **fields.pop("provenance"),
         ),
         created_at=rec.created_at.isoformat(),
+        failure=(
+            wire.RunFailureWire(code=failure.code, message=failure.message) if failure is not None else None
+        ),
+        **fields,
     )
+
+
+def _problem_check(domain: str, manifest: dict) -> Any:
+    """What refuses ``manifest`` at submit when the domain's plugin would refuse
+    it in the worker (gate-live-6); None when the plugin isn't installed here.
+
+    A plugin's ``validate_problem`` when it has one (cosmology also compiles
+    the potential); otherwise its ``prepare``, which validates the problem
+    model and builds the instance without computing anything.
+    """
+    sim_cls = _resolve_simulation(domain)
+    if sim_cls is None:
+        return None
+    validate = getattr(sim_cls, "validate_problem", None)
+    if validate is not None:
+        return lambda: validate(manifest.get("problem"))
+    return lambda: sim_cls().prepare(manifest)
+
+
+def _visualizer_tags(short: str, run: "wire.DomainRunResult") -> dict[str, Any]:
+    """The run's own model tags for its synthetic frames (gate-live-2).
+
+    The frames are synthetic, but what they say about the run's Hamiltonian
+    is shown as fact, so it comes from the run: from its result, or before it
+    has one from the problem it will run. A gravity run whose flag is unknown
+    counts as learned without a warning, which the visualizer withholds.
+    """
+    if short not in {"gravity", "nuclear"}:
+        return {}
+    source: Any = run.provenance
+    if "result" not in run.payload:
+        try:
+            source = _resolve_simulation(short)().prepare(run.payload.get("manifest")).problem
+        except Exception:  # noqa: BLE001 - no plugin here, or a problem it refuses
+            source = None
+    model_domain = getattr(source, "model_domain", None)
+    tags: dict[str, Any] = {"model_domain": model_domain} if model_domain else {}
+    if short == "gravity":
+        learned = getattr(source, "is_learned_hamiltonian", None)
+        tags["is_learned_hamiltonian"] = learned is not False
+        tags["provenance_warning"] = getattr(source, "provenance_warning", None)
+    return tags
 
 
 # ── Domain + schema endpoints ────────────────────────────────────
@@ -325,6 +377,8 @@ def mount_qcompass_routes(app: FastAPI) -> None:
         """
         domain = _short_domain(domain)
         manifest = body.get("manifest") or body
+        if not isinstance(manifest, dict):
+            raise HTTPException(422, detail={"code": "INVALID_INPUT", "message": "manifest must be an object"})
         # SEC-L2 (round 2): the run's id is always generated here. A runId in
         # the body is the caller's alias for it, unique within the caller's
         # tenant only, so no tenant can take or probe another tenant's names.
@@ -344,17 +398,20 @@ def mount_qcompass_routes(app: FastAPI) -> None:
         try:
             core.Manifest.model_validate(manifest)
         except ValueError as exc:
-            raise HTTPException(
-                422, detail={"code": "INVALID_INPUT", "message": f"invalid manifest: {exc}"},
-            ) from exc
-        # W1-PARAMS: a plugin that can check its problem does so here, so a
-        # config the worker would refuse is a 422 now, not a failed run later.
-        validate_problem = getattr(_resolve_simulation(domain), "validate_problem", None)
-        if validate_problem is not None:
+            raise invalid_input(exc, "manifest") from exc
+        if manifest["domain"] != domain:
+            raise HTTPException(422, detail={
+                "code": "INVALID_INPUT",
+                "message": f"invalid manifest: it is for {manifest['domain']!r}, submitted to {domain!r}",
+            })
+        # W1-PARAMS, gate-live-6: the plugin checks its problem here, so what
+        # the worker would refuse is a 422 now, before it counts as a run.
+        check_problem = _problem_check(domain, manifest)
+        if check_problem is not None:
             try:
                 # The check runs as this tenant's (its share of compile slots).
                 with compile_tenant(principal.tenant_id):
-                    await asyncio.to_thread(validate_problem, manifest.get("problem"))
+                    await asyncio.to_thread(check_problem)
             except CompileCapacityError:
                 raise  # 503/429 with Retry-After (api_errors), not the input's fault
             except ValueError as exc:
@@ -435,6 +492,22 @@ def mount_qcompass_routes(app: FastAPI) -> None:
             raise HTTPException(404, f"no run {run_id!r} under {short!r}")
         return rec
 
+    def _read_run(short: str, rec: Any) -> wire.DomainRunResult:
+        queue = get_queue()
+        return _domain_run_result(
+            short, rec,
+            queue.result(rec.id, tenant_uuid=rec.tenant_id),
+            queue.provenance(rec.id, tenant_uuid=rec.tenant_id),
+            queue.failure(rec),
+        )
+
+    def _bake(viz: Any, principal: Principal, short: str, rec: Any) -> dict:
+        return viz.bake_synthetic(
+            short, rec.id,
+            out_dir=_viz_dir(principal.tenant_id, short, rec.id),
+            **_visualizer_tags(short, _read_run(short, rec)),
+        )
+
     @app.get(
         "/api/qcompass/domains/{domain}/runs/{run_id}",
         response_model=wire.DomainRunResult,
@@ -444,13 +517,7 @@ def mount_qcompass_routes(app: FastAPI) -> None:
         domain: str, run_id: str, principal: Principal = Depends(read),
     ) -> wire.DomainRunResult:
         short = _short_domain(domain)
-        rec = _stored_run(principal, short, run_id)
-        queue = get_queue()
-        return _domain_run_result(
-            short, rec,
-            queue.result(rec.id, tenant_uuid=rec.tenant_id),
-            queue.provenance(rec.id, tenant_uuid=rec.tenant_id),
-        )
+        return _read_run(short, _stored_run(principal, short, run_id))
 
     @app.get(
         "/api/qcompass/domains/{domain}/runs/{run_id}/stream",
@@ -527,10 +594,7 @@ def mount_qcompass_routes(app: FastAPI) -> None:
         # SEC-L4: only a run of the caller's tenant (404 otherwise, as for
         # GET …/runs/{run_id}); nothing is written for an unknown id.
         rec = _stored_run(principal, domain, run_id)
-        info = viz.bake_synthetic(
-            domain, rec.id,
-            out_dir=_viz_dir(principal.tenant_id, domain, rec.id),
-        )
+        info = _bake(viz, principal, domain, rec)
         raw = json.loads(Path(info["json_path"]).read_text())
         timeline = viz_schema.VisualizationTimeline.model_validate(raw)
         downsampled = downsample.target_count_decimate(
@@ -621,10 +685,7 @@ def mount_qcompass_routes(app: FastAPI) -> None:
             await websocket.close(code=1008)
             return
         await websocket.accept()
-        info = viz.bake_synthetic(
-            domain, rec.id,
-            out_dir=_viz_dir(principal.tenant_id, domain, rec.id),
-        )
+        info = await asyncio.to_thread(_bake, viz, principal, domain, rec)
         raw = json.loads(Path(info["json_path"]).read_text())
         timeline = viz_schema.VisualizationTimeline.model_validate(raw)
         await websocket.send_bytes(protocol.encode(protocol.envelope(
@@ -684,17 +745,13 @@ def _mount_scan_routes_at(app: FastAPI, prefix: str) -> None:
         return record.to_envelope()
 
     @app.post(prefix, response_model=ScanEnvelope, status_code=201)
-    def create_scan(body: dict, principal: Principal = Depends(run)) -> dict:
-        domain = str(body.get("domain") or "")
-        kind = str(body.get("kind") or "")
-        if not domain or not kind:
-            raise HTTPException(422, "domain + kind are required")
+    def create_scan(body: CreateScanRequest, principal: Principal = Depends(run)) -> dict:
         record = get_scan_registry().submit(
             tenant_id=principal.tenant_id,
-            domain=domain, kind=kind,
-            axes=body.get("axes") or {},
-            payload=body.get("payload") or {},
-            provenance=body.get("provenance") or {},
+            domain=body.domain, kind=body.kind,
+            axes=body.axes or {},
+            payload=body.payload or {},
+            provenance=body.provenance or {},
         )
         return record.to_envelope()
 

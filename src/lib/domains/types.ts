@@ -207,25 +207,68 @@ export interface DomainRunResult {
   payload: Record<string, unknown>;
   provenance: ProvenanceRecordExt;
   created_at: string;
-  /** HEP only: dict of named observables. */
+  /** HEP and nuclear: dict of named observables. */
   particle_obs?: Record<string, ParticleObservable>;
-  /** Nuclear only: model domain category. */
-  model_domain?: "1+1D_toy" | "few_body_3d" | "effective_hamiltonian";
-  /** Used by gravity guard. */
+  /** The run's energy and its classical reference (API runs). */
+  energies?: RunEnergies;
+  /** Further numbers the engine computed, with their units (API runs). */
+  quantities?: ResultQuantity[];
+  /** The engine's tag for the model, e.g. "1+1D_toy" or "SYK_sparse". */
+  model_domain?: string;
+  /**
+   * Gravity only. A gravity result without it is not rendered: the guard
+   * fails closed (R18).
+   */
   is_learned_hamiltonian?: boolean;
-  /** R7: bundled synthetic fixture, not a computed result. */
+  /** R7: not a computed result (a bundled fixture, or a kernel that generates its numbers). */
   synthetic?: boolean;
+  /** Why the run failed or was cancelled. */
+  failure?: RunFailure;
 }
 
 export interface ParticleObservable {
   /** KaTeX-renderable label e.g. "\\langle\\bar\\psi\\psi\\rangle". */
   label: string;
-  value: number;
-  uncertainty: number;
+  /** Absent: the engine did not compute it. */
+  value?: number | null;
+  /** Absent: the engine reports none (not zero). */
+  uncertainty?: number | null;
   units: string;
   provider: string;
   backend: string;
-  calibration_at: string;
+  /** Absent for a result with no device calibration. */
+  calibration_at?: string | null;
+  /** The engine's own word: "ok" or "unavailable". */
+  status?: string | null;
+  notes?: string | null;
+}
+
+/** An energy as the engine reports it (`qcompass_core.wire.EnergiesWire`). */
+export interface RunEnergies {
+  label: string;
+  units: string;
+  classical_energy?: number | null;
+  /** "unavailable" only when the engine has no classical reference. */
+  classical_method?: string | null;
+  classical_note?: string | null;
+  quantum_energy?: number | null;
+  quantum_note?: string | null;
+}
+
+export interface ResultQuantity {
+  name: string;
+  label: string;
+  value: number;
+  uncertainty?: number | null;
+  units: string;
+  /** What the number stands for, where its label could mislead. */
+  note?: string | null;
+}
+
+/** A stable code and text that is safe to show. */
+export interface RunFailure {
+  code: string;
+  message: string;
 }
 
 // ─── Streamed run event (SSE) ─────────────────────────────────────

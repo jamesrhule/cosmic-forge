@@ -1,8 +1,9 @@
 """Classical reference dispatcher for the condmat domain.
 
-- Heisenberg (XXZ) chain  — exact-diag for L ≤ 14 (numpy.linalg.eigh
-  on the dense matrix); routed through ``tenpy`` DMRG when L > 14
-  and the SDK is installed.
+- Heisenberg (XXZ) chain  — exact-diag for L ≤ 14 (LAPACK on the dense
+  matrix, in place: at L = 14 that matrix is 2 GiB, and it is the only
+  copy, so the run fits the 4 GiB worker); routed through ``tenpy`` DMRG
+  when L > 14 and the SDK is installed.
 - Hubbard model — exact-diag for ≤ 8 sites at half-filling; routed
   through tenpy DMRG for larger.
 - OTOC — scipy time-evolution of the unitary on the dense
@@ -15,6 +16,8 @@ from __future__ import annotations
 from typing import Any, TypedDict
 
 import numpy as np
+import scipy.linalg
+import scipy.sparse as sp
 from qcompass_core import hash_payload
 from qcompass_core.errors import ClassicalReferenceError
 
@@ -79,12 +82,6 @@ def _heisenberg_ed(p: HeisenbergParams) -> tuple[float, dict[str, Any]]:
     sy_imag = np.array([[0.0, -0.5], [0.5, 0.0]])  # imag part of S^y
     sz = np.array([[0.5, 0.0], [0.0, -0.5]])
 
-    def kron_chain(matrices: list[np.ndarray]) -> np.ndarray:
-        out = matrices[0]
-        for m in matrices[1:]:
-            out = np.kron(out, m)
-        return out
-
     pairs = [(i, i + 1) for i in range(L - 1)]
     if p.boundary == "periodic":
         pairs.append((L - 1, 0))
@@ -98,9 +95,9 @@ def _heisenberg_ed(p: HeisenbergParams) -> tuple[float, dict[str, Any]]:
             ops: list[np.ndarray] = [np.eye(2)] * L
             ops[i] = op_a
             ops[j] = op_b
-            H += coef * kron_chain(ops)
+            _add_term(H, coef, ops)
 
-    eigvals = np.linalg.eigvalsh(H)
+    eigvals = _eigvalsh_in_place(H)
     return float(eigvals[0]), {
         "method": "exact_diag",
         "L": L,
@@ -109,6 +106,27 @@ def _heisenberg_ed(p: HeisenbergParams) -> tuple[float, dict[str, Any]]:
         "boundary": p.boundary,
         "energy_per_site": float(eigvals[0]) / L,
     }
+
+
+def _add_term(H: np.ndarray, coef: float, ops: list[np.ndarray]) -> None:
+    """``H += coef * ops[0] ⊗ ops[1] ⊗ …`` without a second dense matrix.
+
+    A product of single-site operators has at most one entry per row and
+    operator, so only those entries are added.
+    """
+    term = sp.coo_array(ops[0])
+    for m in ops[1:]:
+        term = sp.kron(term, m, format="coo")
+    H[term.row, term.col] += coef * term.data
+
+
+def _eigvalsh_in_place(H: np.ndarray) -> np.ndarray:
+    """Eigenvalues of the real symmetric ``H``, which is overwritten.
+
+    ``np.linalg.eigvalsh`` copies its input; ``H.T`` equals ``H`` and has the
+    memory order LAPACK works on, so nothing is copied here.
+    """
+    return scipy.linalg.eigvalsh(H.T, overwrite_a=True, check_finite=False, driver="evd")
 
 
 def _heisenberg_dmrg(
@@ -196,6 +214,9 @@ def _frustrated(p: Any, canonical_hash: str) -> ClassicalOutcome:
     except AttributeError as exc:  # pragma: no cover
         msg = "FrustratedParams missing required fields."
         raise ClassicalReferenceError(msg) from exc
+    if L > _ED_MAX_L_HEISENBERG:
+        msg = f"J1-J2 chain ED is only supported up to L={_ED_MAX_L_HEISENBERG}; got L={L}."
+        raise ClassicalReferenceError(msg)
     # Map to Heisenberg-chain ED with J=J1, then add J2 NNN by hand.
     fake = HeisenbergParams(L=L, J=J1, Jz=J1, boundary="open")
     base_e, base_meta = _heisenberg_ed(fake)
