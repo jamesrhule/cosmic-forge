@@ -1,10 +1,11 @@
 id: lih-631g
-name: LiH / 6-31G DMRG band
+name: LiH / 6-31G DMRG
 domain: chemistry
 kind: bundled_manifest
 description: |
-  LiH / 6-31G — DMRG band check. The block2 driver is required for
-  the live numbers; without it the bench logs a degraded result.
+  LiH / 6-31G DMRG, 4 electrons in all 11 orbitals. Computed by block2
+  where its runner is installed (gpl-runners/README.md), by quimb
+  elsewhere.
 qcompass_simulation: chemistry
 payload_inline:
   molecule: LiH
@@ -21,8 +22,11 @@ payload_inline:
   spin: 0
 budget:
   metric: classical_energy
-  target: -7.97
-  tolerance: 1.0e-2
+  target: -7.998276
+  tolerance: 1.0e-3
   relative: false
-  notes: HF-anchored band; tighter targets land with the live DMRG path.
+  notes: >-
+    Computed, not a literature value: full CI in PySCF 2.14.0 at this
+    geometry gives -7.99827613 Ha, which DMRG has to reach. Hartree-Fock
+    is 19 mHa higher.
 references: []

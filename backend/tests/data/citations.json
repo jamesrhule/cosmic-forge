@@ -224,6 +224,17 @@
       "title": "Efficient Clifford+T approximation of single-qubit operators",
       "source": "https://arxiv.org/abs/1212.6253",
       "checked": "2026-12-22"
+    },
+    "2502.18843": {
+      "title": "Efficient optimization of neural network backflow for ab-initio quantum chemistry",
+      "source": "https://arxiv.org/abs/2502.18843",
+      "checked": "2026-12-22"
+    },
+    "1902.04592": {
+      "title": "Coordinate descent full configuration interaction",
+      "doi": "10.1021/acs.jctc.9b00138",
+      "source": "https://arxiv.org/abs/1902.04592",
+      "checked": "2026-12-22"
     }
   },
   "uses": [
@@ -1276,6 +1287,30 @@
       "id": "1212.6253",
       "where": "abstract",
       "says": "K + 12 log2(1/eps) T gates with K about 10 for any single-qubit operator, K + 4 log2(1/eps) for a z-rotation. QREChem takes the first for every rotation.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "packages/qcompass-bench/src/qcompass_bench/manifests/chemistry/n2-ccpvdz.yaml",
+      "entry": "",
+      "id": "2502.18843",
+      "where": "Table III",
+      "says": "CCSD(T) for N2 in cc-pVDZ at 2.118 bohr with all electrons correlated: -109.28030 hartree. RHF -108.949378 and CCSD -109.267626 in the same column.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "packages/qcompass-bench/src/qcompass_bench/manifests/chemistry/n2-ccpvdz.yaml",
+      "entry": "",
+      "id": "1902.04592",
+      "where": "Table 5",
+      "says": "Full CI (CDFCI) for N2 in cc-pVDZ at 2.118 a0: -109.282173 hartree. Table 1 gives 14 electrons in 28 orbitals and a Hartree-Fock energy of -108.9493779.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "packages/qfull-chemistry/src/qfull_chem/audit/test_s_chem_3.py",
+      "entry": "",
+      "id": "2502.18843",
+      "where": "Table III",
+      "says": "RHF, CCSD and CCSD(T) energies of N2 in cc-pVDZ at 2.118 bohr, all electrons correlated.",
       "checked": "2026-12-22"
     }
   ]

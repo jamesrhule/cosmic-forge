@@ -36,6 +36,7 @@ MAX_ORBITALS = 14
 MAX_BOND = 512
 _ROUNDS = 8
 _STARTS = 5
+_FIRST_BOND = 64
 _TERMS_AT_ONCE = 600
 
 Term = tuple[float, *tuple[tuple[str, int], ...]]
@@ -249,7 +250,7 @@ def _dmrg(
     """Two-site DMRG from ``state``, repeated from a shaken solution until the energy stays, or None."""
     import quimb.tensor as qtn
 
-    bond, tolerance, before = 64, settings["tolerance"], float("inf")
+    bond, tolerance, before = min(_FIRST_BOND, settings["max_bond"]), settings["tolerance"], float("inf")
     for _ in range(_ROUNDS):
         state = state.add_MPS(anywhere() * 3e-3)
         state.normalize()
