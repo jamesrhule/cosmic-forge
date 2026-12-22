@@ -33,12 +33,12 @@ stages:
       size: 39126
     - path: ../src/ucgle_f1/m2_scalar/trajectory.py
       hash: md5
-      md5: a2272fa33c951c96265fc0064e70051d
-      size: 14743
+      md5: 6b7e53619b318224f39e5b385b4caf9f
+      size: 15872
     - path: ../src/ucgle_f1/m7_infer/inference.py
       hash: md5
-      md5: 4f3e5085b29d4c9308dc6fda80f2b251
-      size: 7285
+      md5: 5f0993ff574d66ae8a4eca944911aefa
+      size: 7418
     - path: ../src/ucgle_f1/m7_infer/posterior.py
       hash: md5
       md5: c3c8c00258a8cabc7318485cbfbf0cba

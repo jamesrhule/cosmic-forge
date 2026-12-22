@@ -32,6 +32,13 @@ Physics references are keyed by arXiv ID in
 - **V4** [2412.09490](https://arxiv.org/abs/2412.09490)
 - **V5** [2403.09373](https://arxiv.org/abs/2403.09373)
 
+## Inference
+
+`ucgle-f1 posterior backend/configs/posterior_v2.yaml --out <directory>` samples the posterior
+of V2's f_a, Λ and N_e with bilby and Cobaya. A fixed seed reproduces it. The likelihood is that of
+the measured A_s, n_s and r; η_B is refused, so it is not in it. The result, how to run it and where
+the samples are stored: `backend/posterior/README.md` and `docs/book/posterior.md`.
+
 ## Install
 
 ```bash
@@ -88,13 +95,6 @@ baryon asymmetry (Planck 2018, [1807.06209](https://arxiv.org/abs/1807.06209)),
 not a Kawai–Kim prediction: V2 gives no η_B value. The smoke-test
 configurations in `backend/configs/` use `precision='fast'` so tests
 complete in CI budget; use `high` for the widest k band.
-
-## Inference
-
-`ucgle-f1 posterior backend/configs/posterior_v2.yaml --out <directory>` samples the posterior
-of V2's f_a, Λ and N_e with bilby and Cobaya. A fixed seed reproduces it. The likelihood is that of
-the measured A_s, n_s and r; η_B is refused, so it is not in it. The result, how to run it and where
-the samples are stored: `backend/posterior/README.md` and `docs/book/posterior.md`.
 
 ## Agent orchestrator (M8)
 
