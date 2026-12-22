@@ -145,6 +145,8 @@ class ExpansionHistory:
     T_reh_GeV: float
 
     def __post_init__(self) -> None:
+        if self.T_reh_GeV <= T0_GEV:
+            raise ValueError(f"T_reh = {self.T_reh_GeV:.3g} GeV is not above today's CMB temperature")
         if not (self.T_reh_GeV > 0.0 and self.efolds_of_matter() >= 0.0):
             raise ValueError(f"T_reh = {self.T_reh_GeV:.3g} GeV needs more energy than inflation leaves")
 

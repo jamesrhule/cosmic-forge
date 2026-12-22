@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import math
+import time
 from collections.abc import Callable
 from pathlib import Path
 
@@ -14,7 +15,7 @@ from scipy.integrate import solve_ivp
 
 from ucgle_f1.domain import RunConfig, RunResult
 from ucgle_f1.m1_background.reheating import ExpansionHistory
-from ucgle_f1.m6_gw.primordial import chiral_tensor_spectrum
+from ucgle_f1.m6_gw.primordial import chiral_tensor_spectrum, feature_rate
 from ucgle_f1.m6_gw.sgwb import (
     FROZEN,
     GRID_HZ,
@@ -188,6 +189,99 @@ def test_a_small_feature_of_the_potential_is_followed(b: float, d: float) -> Non
         exact = chiral_tensor_spectrum(sharp, k, x_start=300.0)
         np.testing.assert_allclose(P_T[some], exact.P_T, rtol=1e-3)
         np.testing.assert_allclose(chi[some], exact.chi, atol=1e-3 * np.max(np.abs(chi)))
+
+
+def _bump(b: float, w: float, c: float) -> dict:
+    return {"kind": "custom", "customPython": "m**2*phi**2/2*(1+b*exp(-(phi-c)**2/(2*w**2)))",
+            "params": {"m": 6e-6, "phi0": 15.5, "b": b, "w": w, "c": c}}
+
+
+def test_the_rate_of_a_feature_is_read_off_the_trajectory() -> None:
+    """V ∝ 1 + b cos(φ/d) varies φ_N/d times per e-fold in phase, and φ_N = 2/φ for φ²."""
+    d = 0.004
+    a = _arrays(_cfg(potential=_modulated(1e-5, d)))
+    N, rate = feature_rate(a)
+    # φ² = 4 (N_end − N) + 2 for V ∝ φ² in slow roll.
+    left = float(a.N[-1]) - N
+    for at in range(10, 50, 4):
+        here = np.abs(left - at) < 0.5
+        # The fastest there: a coefficient that is only now and then above the tolerance reads less.
+        assert np.max(rate[here]) == pytest.approx(2.0 / math.sqrt(4.0 * at + 2.0) / d, rel=0.1), at
+    N, rate = feature_rate(_arrays(_cfg()))
+    assert rate.size == 0 or rate.max() < 3.0, "the smooth benchmark has none"
+
+
+@pytest.mark.parametrize(("b", "d"), [(1e-4, 0.002), (3e-4, 0.0025)])
+def test_the_chirality_of_a_sharp_feature_is_started_early_enough(b: float, d: float) -> None:
+    """A feature that varies ω radians per e-fold acts on a mode at k/(aH) = ω/2. With every mode
+    started at 100, χ was off by up to 2.2 % and 0.7 % of its largest value in these two, and by
+    46 % for d = 0.001, which the trajectory does not resolve and which is refused now."""
+    sharp = _arrays(_cfg(potential=_modulated(b, d)))
+    history = ExpansionHistory(float(sharp.H[-1]), 1.5e9)
+    f = GRID_HZ[[5, 50, 86, 113, 122]]
+    P_T, chi = primordial_power(sharp, history)(f)
+    exact = chiral_tensor_spectrum(sharp, f * float(sharp.a[-1] * sharp.H[-1]) / history.f_end_Hz, x_start=1000.0)
+    np.testing.assert_allclose(P_T, exact.P_T, rtol=1e-3)
+    np.testing.assert_allclose(chi, exact.chi, rtol=0.0, atol=1e-3 * np.max(np.abs(exact.chi)))
+
+
+def test_a_narrow_bump_between_the_interpolation_points_is_seen() -> None:
+    """The polynomial through 33 modes passed its own test and was 4 % wrong in χ at the bump."""
+    a = _arrays(_cfg(potential=_bump(2e-4, 0.03, 9.6)))
+    history = ExpansionHistory(float(a.H[-1]), 1.5e9)
+    f = GRID_HZ[[58, 59, 60, 61, 62]]
+    exact = chiral_tensor_spectrum(a, f * float(a.a[-1] * a.H[-1]) / history.f_end_Hz, x_start=300.0)
+    chi = primordial_power(a, history)(f)[1]
+    np.testing.assert_allclose(chi, exact.chi, atol=2e-3 * np.max(np.abs(exact.chi)))
+
+
+@pytest.mark.parametrize("d", [0.001, 0.0003])
+def test_a_feature_the_trajectory_does_not_resolve_gives_no_spectrum(d: float) -> None:
+    """Its samples are 0.003 e-folds apart, so the coefficients themselves are wrong there."""
+    started = time.process_time()
+    sharp = _arrays(_cfg(potential=_modulated(3e-5, d)))
+    solved = time.process_time()
+    result = compute_sgwb(None, sharp, T_reh_GeV=1.5e9)  # type: ignore[arg-type]
+    assert time.process_time() - solved < 20.0, "refused before the modes are solved"
+    assert result.f_Hz.size == result.chirality.size == 0 and result.detectors is None and result.cmb is None
+    assert "not computed" in result.note and "per e-fold" in result.note
+    assert started < solved
+
+
+def test_a_sharp_feature_costs_no_cmb_integral_that_must_fail() -> None:
+    """The spectrum is published; the CMB spectra, which would need thousands of modes, are not."""
+    from ucgle_f1.m6_gw.sgwb import MAX_CMB_MODES, NotSmoothEnough
+
+    sharp = _arrays(_cfg(potential=_modulated(1e-5, 0.004)))
+    power = primordial_power(sharp, ExpansionHistory(float(sharp.H[-1]), 1.5e9))
+    started = time.process_time()
+    with pytest.raises(NotSmoothEnough, match="too sharp"):
+        power(np.geomspace(1e-20, 3e-16, 1600))
+    assert time.process_time() - started < 1.0 and MAX_CMB_MODES < 1600
+
+
+def test_a_reheating_after_nucleosynthesis_is_no_history_of_our_universe() -> None:
+    a = _arrays(_cfg())
+    late = compute_sgwb(None, a, T_reh_GeV=1.0e-6)  # type: ignore[arg-type]
+    assert late.cmb is None and "nucleosynthesis excludes" in late.note and "1511.00672" in late.note
+    assert "CMB data exclude" not in late.note
+    never = compute_sgwb(None, a, T_reh_GeV=1.0e-13)  # type: ignore[arg-type]
+    assert never.f_Hz.size == 0 and "is not above today's CMB temperature" in never.note
+
+
+def test_a_mode_that_fails_refuses_m6_and_not_the_run(monkeypatch: pytest.MonkeyPatch) -> None:
+    from ucgle_f1.m6_gw import sgwb
+
+    real = sgwb.chiral_tensor_spectrum
+
+    def fails(a: CouplingArrays, k: NDArray[np.float64], **kwargs: object) -> object:
+        if np.max(kwargs["x_start"]) > X_START:  # type: ignore[call-overload]
+            raise RuntimeError("V4 spectrum mode k = 1 failed: test")
+        return real(a, k, **kwargs)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(sgwb, "chiral_tensor_spectrum", fails)
+    result = compute_sgwb(None, _arrays(_cfg(potential=_modulated(1e-3, 0.1))), T_reh_GeV=1.5e9)  # type: ignore[arg-type]
+    assert result.f_Hz.size == 0 and "mode k = 1 failed" in result.note
 
 
 # ── what a run publishes ──────────────────────────────────────────────
