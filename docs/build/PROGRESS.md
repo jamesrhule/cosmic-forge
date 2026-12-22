@@ -274,6 +274,7 @@ LOW and NIT items no review round is started for (LOOP §5.4). The first lane of
 | rb-wrapped-key | NIT | The last short line of a key wrapped over lines stays in the log (memory/store.py). | W3, first lane | OPEN |
 | rb-surrogate-scan | NIT | Saving a scan with half a surrogate pair is refused with a message about nesting (qcompass_routes.py). | W3, first lane | OPEN |
 | rb-s6-record | NIT | The citation record of check S6 contradicts its corrected docstring (backend/tests/data/citations.json). | W2, P1-07 | OPEN |
+| p108-hilltop-default | LOW | The Configurator's hilltop default cannot run in the engine (its trajectory starts too late); new values need a source. | W3, first lane | OPEN |
 
 ## Gate 0 status (W0 PR #3, head 5afedb5)
 - [x] MERGE-MAP accounts for every conflicted file (50/50).
