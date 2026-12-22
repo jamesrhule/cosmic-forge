@@ -529,9 +529,11 @@ jobs:
       - run: ${{ env.UV_SYNC }}
       - name: install every runner from its lock
         run: |
-          for runner in gpl-runners/*/; do
-            uv lock --check --project "$runner"
-            uv sync --frozen --project "$runner"
+          # By lock, not by directory: `uv --project` on a directory without a
+          # pyproject.toml works on the root project's environment instead.
+          for lock in gpl-runners/*/uv.lock; do
+            uv lock --check --project "$(dirname "$lock")"
+            uv sync --frozen --project "$(dirname "$lock")"
           done
       - name: each runner through the shared client
         env:

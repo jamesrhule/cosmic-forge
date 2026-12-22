@@ -27,7 +27,7 @@ managed = true
 # extras that pull Braket (directly, or through bloqade-analog). The backend,
 # the worker and every provider SDK share one environment (plan-author
 # correction 3: Braket runs in production).
-# packages/qcompass/tests/test_shared_environment.py holds the lock to that.
+# backend/tests/test_shared_environment.py holds the lock to that.
 conflicts = [
   [{ package = "ucgle-f1", extra = "hydra" }, { package = "qcompass-router", extra = "braket" }],
   [{ package = "ucgle-f1", extra = "hydra" }, { package = "qcompass-router", extra = "quera" }],
@@ -136,8 +136,10 @@ dev = [
 ]
 # The Jupyter Book (P1-11): Sphinx, MyST-NB and the book theme, which is what
 # Jupyter Book 1 is made of, without its wrapper. The wrapper's last release
-# (1.0.4.post1) needs Sphinx 7 and with it a docutils that carries
-# GHSA-c3cf-rq9c-2hg9 (high), so the required dependency review refuses it.
+# (1.0.4.post1) needs Sphinx 7 and docutils 0.21. That would add a release with
+# GHSA-c3cf-rq9c-2hg9 (high) to the lock, and the required dependency review
+# refuses an added one. Sphinx 9.1 keeps docutils 0.22.4, which has the same
+# advisory but was locked before (scripts/python_audit_exceptions.toml).
 # Jupyter Book 2 is a rewrite on Node without MyST-NB, and it downloads its
 # theme while it builds.
 book = [
