@@ -6,6 +6,7 @@ from typing import Any
 
 from ..errors import ClassicalReferenceError
 from .base import ClassicalReferenceResult, hash_payload, require_converged
+from .molecule import build_molecule
 
 
 class PySCFAdapter:
@@ -21,7 +22,7 @@ class PySCFAdapter:
 
     def compute(self, problem: dict[str, Any]) -> ClassicalReferenceResult:
         try:
-            from pyscf import fci, gto, scf  # type: ignore[import-not-found]
+            from pyscf import fci, scf  # type: ignore[import-not-found]
         except ImportError as exc:  # pragma: no cover - optional
             msg = (
                 "PySCF is not installed. Run `pip install qcompass-core[chem]` "
@@ -36,13 +37,9 @@ class PySCFAdapter:
             msg = "PySCFAdapter requires problem['atom']."
             raise ClassicalReferenceError(msg)
 
-        mol = gto.Mole()
-        mol.atom = atom
-        mol.basis = basis
-        mol.charge = int(problem.get("charge", 0))
-        mol.spin = int(problem.get("spin", 0))
-        mol.verbose = 0
-        mol.build()
+        mol = build_molecule(
+            atom, basis, charge=int(problem.get("charge", 0)), spin=int(problem.get("spin", 0)),
+        )
 
         mf = scf.RHF(mol)
         mf.verbose = 0

@@ -23,7 +23,7 @@ from typing import Any, TypedDict
 
 from qcompass_core import PySCFAdapter, hash_payload
 from qcompass_core.errors import ClassicalReferenceError
-from qcompass_core.m13_classical_reference import require_converged
+from qcompass_core.m13_classical_reference import build_molecule, require_converged
 
 from .manifest import ChemistryProblem
 
@@ -110,7 +110,7 @@ def _ccsd_t(problem: ChemistryProblem, canonical_hash: str) -> ClassicalOutcome:
     here rather than enriching the core protocol.
     """
     try:
-        from pyscf import cc, gto, scf
+        from pyscf import cc, scf
     except ImportError as exc:  # pragma: no cover - optional path
         msg = "pyscf is required for CCSD(T); install backend[chem]"
         raise ClassicalReferenceError(msg) from exc
@@ -119,13 +119,7 @@ def _ccsd_t(problem: ChemistryProblem, canonical_hash: str) -> ClassicalOutcome:
         msg = "CCSD(T) path requires problem.geometry"
         raise ClassicalReferenceError(msg)
 
-    mol = gto.Mole()
-    mol.atom = problem.geometry
-    mol.basis = problem.basis
-    mol.charge = problem.charge
-    mol.spin = problem.spin
-    mol.verbose = 0
-    mol.build()
+    mol = build_molecule(problem.geometry, problem.basis, charge=problem.charge, spin=problem.spin)
 
     mf = scf.RHF(mol)
     mf.verbose = 0
@@ -173,7 +167,7 @@ def _dmrg(problem: ChemistryProblem, canonical_hash: str) -> ClassicalOutcome:
         )
         raise ClassicalReferenceError(msg) from exc
     try:
-        from pyscf import gto, scf
+        from pyscf import scf
     except ImportError as exc:  # pragma: no cover - optional path
         msg = "pyscf is required for the DMRG integral build."
         raise ClassicalReferenceError(msg) from exc
@@ -182,13 +176,7 @@ def _dmrg(problem: ChemistryProblem, canonical_hash: str) -> ClassicalOutcome:
         msg = "DMRG path requires problem.geometry"
         raise ClassicalReferenceError(msg)
 
-    mol = gto.Mole()
-    mol.atom = problem.geometry
-    mol.basis = problem.basis
-    mol.charge = problem.charge
-    mol.spin = problem.spin
-    mol.verbose = 0
-    mol.build()
+    mol = build_molecule(problem.geometry, problem.basis, charge=problem.charge, spin=problem.spin)
 
     mf = scf.RHF(mol)
     mf.verbose = 0

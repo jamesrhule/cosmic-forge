@@ -16,7 +16,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-from qcompass_core.m13_classical_reference import require_converged
+from qcompass_core.m13_classical_reference import build_molecule, require_converged
 
 from .classical import compute_reference
 from .manifest import ChemistryProblem
@@ -63,7 +63,7 @@ def _run_sqd_kernel(problem: ChemistryProblem) -> tuple[float, dict[str, Any]]:
     test layer (`pytest.importorskip`) can convert it into a clean skip.
     """
     try:
-        from pyscf import fci, gto, scf
+        from pyscf import fci, scf
     except ImportError as exc:
         msg = (
             "SQD path requires PySCF (qfull-chemistry[chem]); the "
@@ -93,13 +93,7 @@ def _run_sqd_kernel(problem: ChemistryProblem) -> tuple[float, dict[str, Any]]:
 
     # Build the molecule + HF reference exactly like the classical
     # path so the SQD subspace is anchored at the same MO basis.
-    mol = gto.Mole()
-    mol.atom = problem.geometry
-    mol.basis = problem.basis
-    mol.charge = problem.charge
-    mol.spin = problem.spin
-    mol.verbose = 0
-    mol.build()
+    mol = build_molecule(problem.geometry, problem.basis, charge=problem.charge, spin=problem.spin)
 
     mf = scf.RHF(mol)
     mf.verbose = 0
