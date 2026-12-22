@@ -115,6 +115,41 @@ def test_the_interpolation_is_the_engine_everywhere_in_the_prior(model: ForwardM
     assert np.all(np.abs(error) < 0.05 * np.array([0.014, 0.0042, 0.009]))
 
 
+def test_the_committed_result_is_the_posterior_integrated_without_a_sampler(model: ForwardModel) -> None:
+    """The same posterior on a grid of f_a and N_e; Λ, which moves ln A_s alone, integrates in closed form."""
+    grids = [np.linspace(*CFG.priors[name], n) for name, n in (("log10_f_a", 2001), ("N_e", 401))]
+    f_a, N_e = np.meshgrid(*grids, indexing="ij")
+    lnA_at_1, n_s, r = (np.reshape(z, f_a.shape) for z in model(f_a.ravel(), 0.0, N_e.ravel()))
+    planck, slope = CFG.data.ln10As, 4.0 * math.log(10.0)
+    weight = np.exp(LogLikelihood(CFG.data)(planck.mean, n_s, r))
+    for edge in (0, -1):
+        weight[edge] /= 2.0
+        weight[:, edge] /= 2.0
+    total = weight.sum()
+    width = planck.sigma / slope
+    exact = {"log10_f_a": (f_a, 0.0), "log10_Lambda": ((planck.mean - lnA_at_1) / slope, width), "N_e": (N_e, 0.0),
+             "ln10As": (np.full_like(r, planck.mean), planck.sigma), "n_s": (n_s, 0.0), "r": (r, 0.0)}
+    cell = math.prod(g[1] - g[0] for g in grids)
+    prior = math.prod(high - low for low, high in CFG.priors.values())
+    evidence = math.log(total * cell * math.sqrt(2.0 * math.pi) * width / prior)
+
+    result = json.loads((BACKEND / "posterior/summary.json").read_text(encoding="utf-8"))
+    assert result["priors"] == {name: list(bounds) for name, bounds in CFG.priors.items()}
+    assert set(result["samplers"]) == {"bilby", "cobaya"}
+    for name, sampler in result["samplers"].items():
+        for parameter, (value, spread) in exact.items():
+            mean = float((weight * value).sum() / total)
+            std = math.sqrt(float((weight * (value - mean) ** 2).sum() / total) + spread**2)
+            found = sampler["posterior"][parameter]
+            # Measured: at most 0.05 of the width, and 3 %.
+            assert abs(found["mean"] - mean) < 0.1 * std, (name, parameter)
+            assert found["std"] == pytest.approx(std, rel=0.06), (name, parameter)
+        beyond = float(weight[r > CFG.data.bicep_keck.r[-1]].sum() / total)
+        assert sampler["beyond_the_curve_of_r"]["share_of_posterior"] == pytest.approx(beyond, abs=0.02)
+    bilby = result["samplers"]["bilby"]
+    assert abs(bilby["log_evidence"] - evidence) < 3.0 * bilby["log_evidence_error"] < 0.5
+
+
 def test_v2_s_own_numbers_are_the_starting_point(model: ForwardModel) -> None:
     v2 = benchmark_point(RUN)
     params = kawai_kim_natural_params()

@@ -7,8 +7,10 @@ The arguments are DVC's own. What this adds:
 * no telemetry, no update check, and no configuration but the repository's, so that the machine's
   other DVC settings do not decide where data goes;
 * the remote ``store``, the private bucket ``dvc-store`` of the Supabase project in
-  ``SUPABASE_URL``, with ``SUPABASE_SERVICE_ROLE_KEY``. The key is in a file only this user can
-  read, for as long as the command runs, and out of the environment of the stages DVC starts.
+  ``SUPABASE_URL``, with ``SUPABASE_SERVICE_ROLE_KEY``. Supabase takes an ``sb_secret_`` key on
+  ``apikey`` and a legacy one, which is a JWT, on ``Authorization``; DVC sends one header. The key
+  is in a file only this user can read, for as long as the command runs, and out of the
+  environment of the stages DVC starts.
 """
 
 from __future__ import annotations
@@ -23,8 +25,8 @@ STORE = """\
 ['remote "store"']
     url = {url}/storage/v1/object/dvc-store
     auth = custom
-    custom_auth_header = Authorization
-    password = Bearer {key}
+    custom_auth_header = {header}
+    password = {value}
     verify = true
 """
 
@@ -40,7 +42,8 @@ def main(arguments: list[str]) -> int:
         if url and key:
             config = Path(home) / "config"
             config.touch(mode=0o600)
-            config.write_text(STORE.format(url=url, key=key), encoding="utf-8")
+            header, value = ("Authorization", f"Bearer {key}") if key.startswith("eyJ") else ("apikey", key)
+            config.write_text(STORE.format(url=url, header=header, value=value), encoding="utf-8")
         os.environ |= {
             "DVC_NO_ANALYTICS": "1",
             "DVC_GLOBAL_CONFIG_DIR": home,

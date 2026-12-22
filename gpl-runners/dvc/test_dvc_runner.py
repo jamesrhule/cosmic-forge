@@ -97,6 +97,7 @@ def test_the_posterior_reproduces_and_comes_back_from_the_remote(project: Path) 
 
     term = summary["eta_B_term"]
     assert term["included"] is False and term["engine_refuses_eta_B"] is True and term["reason"]
+    assert committed["eta_B_term"]["engine_refuses_eta_B"] is True
 
     # The large files go to the remote and come back from there alone.
     assert "up to date" in dvc("status").stdout
@@ -111,20 +112,23 @@ def test_the_posterior_reproduces_and_comes_back_from_the_remote(project: Path) 
 
 # ── The remote of a deployment ────────────────────────────────────────
 
-KEY = "not-a-real-service-role-key"
+SECRET_KEY = "sb_secret_" + "not-a-real-one"
+LEGACY_KEY = "eyJ" + "not.a-real.one"
 
 
 class _Storage(BaseHTTPRequestHandler):
     """The two calls of Supabase Storage's object API that DVC makes.
 
-    A missing object is HTTP 400 with "404" in the body, as Storage answers.
+    A missing object is HTTP 400 with "404" in the body, as Storage answers. A key is taken on
+    one header only: supabase.com/docs/guides/getting-started/api-keys, "Known limitations".
     """
 
     objects: dict[str, bytes]
     refused: list[str]
 
     def _allowed(self) -> bool:
-        if self.headers.get("Authorization") == f"Bearer {KEY}":
+        sent = {name: self.headers[name] for name in ("apikey", "Authorization") if name in self.headers}
+        if sent in ({"apikey": SECRET_KEY}, {"Authorization": f"Bearer {LEGACY_KEY}"}):
             return True
         self.refused.append(self.path)
         self._answer(400, b'{"statusCode":"403","error":"Unauthorized"}')
@@ -176,14 +180,15 @@ stages:
 """
 
 
+@pytest.mark.parametrize("key", [SECRET_KEY, LEGACY_KEY], ids=["sb_secret", "legacy"])
 def test_the_store_is_the_private_bucket_and_the_key_stays_out_of_reach(
-    project: Path, storage: tuple[str, type[_Storage]]
+    project: Path, storage: tuple[str, type[_Storage]], key: str
 ) -> None:
     url, server = storage
     dvc = _runner(project)
     (project / "backend/large").mkdir()
     (project / "backend/large/dvc.yaml").write_text(STAGE, encoding="utf-8")
-    secrets = {"SUPABASE_URL": url + "/", "SUPABASE_SERVICE_ROLE_KEY": KEY}
+    secrets = {"SUPABASE_URL": url + "/", "SUPABASE_SERVICE_ROLE_KEY": key}
     said = dvc("repro", "backend/large/dvc.yaml", env=secrets)
     environment = (project / "backend/large/environment.txt").read_text(encoding="utf-8")
     assert "DVC_NO_ANALYTICS=1" in environment and "SUPABASE" not in environment
@@ -212,8 +217,8 @@ def test_the_store_is_the_private_bucket_and_the_key_stays_out_of_reach(
     assert not (project / "backend/large/large.txt").exists()
 
     # Neither on the terminal nor in a file of the project.
-    assert not [text for run in (said, pushed, pulled, pulled_wrong) for text in (run.stdout, run.stderr) if KEY in text]
-    assert not [p for p in project.rglob("*") if p.is_file() and KEY.encode() in p.read_bytes()]
+    assert not [text for run in (said, pushed, pulled, pulled_wrong) for text in (run.stdout, run.stderr) if key in text]
+    assert not [p for p in project.rglob("*") if p.is_file() and key.encode() in p.read_bytes()]
 
 
 @pytest.mark.parametrize(("env", "missing"), [

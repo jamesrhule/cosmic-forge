@@ -32,7 +32,7 @@ root = next(p for p in [Path.cwd(), *Path.cwd().parents] if (p / "backend/poster
 result = json.loads((root / "backend/posterior/summary.json").read_text(encoding="utf-8"))
 term = result["eta_B_term"]
 print("eta_B in the likelihood:", term["included"])
-print("The engine's reason:", term["reason"])
+print("The engine's reason when this was sampled:", term["reason"])
 ```
 
 ## How the three quantities are computed
@@ -92,6 +92,9 @@ for key, label in names.items():
     a = result["agreement"][key]
     print(f"{label:14s} {a['difference_of_means_in_std']:+.3f}   (ratio of the widths {a['ratio_of_std']:.3f})")
 ```
+
+A test integrates the same posterior on a grid, without a sampler. It wants both samplers' means within
+a tenth of a standard deviation of that integral, and bilby's evidence within three of its errors.
 
 At V2's own numbers, and at the best point found:
 
