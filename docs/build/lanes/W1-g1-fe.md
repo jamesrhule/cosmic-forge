@@ -1,6 +1,6 @@
 # W1 Gate 1 fixes, lane G1-FE (`build/w1-g1-fe`)
 
-Base `9f0c97e`, with `origin/build/w1-g1-api` merged at `f647482` for its contracts. Findings from the Gate 1 final review (`docs/build/evidence/gate1-round2/gate1-final-review.json`). Evidence: `docs/build/evidence/W1-g1-fe.md`; R19: `docs/build/evidence/r19-rebaseline-c.md`. Every finding was reproduced first. None was wrong.
+Base `9f0c97e`, with `origin/build/w1-g1-api` merged at `f647482` for its contracts. That lane's further round (`d9f9e3c`) and `build/w1-foundations` with the citation lane (`e050a34`) are merged in at the end; the only conflict was the comment on `BenchmarkEntry.expectedEta_B`, taken from the API lane. Findings from the Gate 1 final review (`docs/build/evidence/gate1-round2/gate1-final-review.json`). Evidence: `docs/build/evidence/W1-g1-fe.md`; R19: `docs/build/evidence/r19-rebaseline-c.md`. Every finding was reproduced first. None was wrong.
 
 ## What changed, per finding
 
@@ -13,7 +13,7 @@ Base `9f0c97e`, with `origin/build/w1-g1-api` merged at `f647482` for its contra
   - The precision choice could not be seen once the form was visible: its highlight used `:checked`, which a Radix radio never has. It now follows `data-state` (same in the potential card).
 - **gate-live-5.** `runEventStream` treats a dropped, refused or prematurely closed connection, and a 5xx or 429, as "try again": 0.5 s to 15 s apart, replays skipped by event id, until the run has ended. The page says "Reconnecting to the run…" and keeps the run's last status.
   - After 20 connections in a row without a new event it says "connection lost" with a Reconnect button. It never says "failed": only the API can.
-- **gate-live-7 (with r2-capabilities-11).** One hook (`useServiceData`) and one panel (`ServiceErrorPanel`) give every list, form and page three states. Used by both domain run lists, `/visualizer`, the run page, both timeline views, the domain form, the leaderboard, the verdict page, the benchmark list and the tenant picker.
+- **gate-live-7 (with r2-capabilities-11).** One hook (`useServiceData`) and one panel (`ServiceErrorPanel`) give every list, form and page three states. Used by both domain run lists, `/visualizer`, the run page, both timeline views, the domain form, the leaderboard, the literature sheet, the verdict page, the benchmark list and the tenant picker.
   - 401 offers "Sign in" and returns to the same page. Data loads again when the user or the tenant changes.
   - The home page's loader asks the API nothing (the server has no session), so it can't be a 500. The benchmark list loads in the browser with its own error state.
   - In an API build no message mentions sample data or a fixture.
@@ -70,14 +70,16 @@ Base `9f0c97e`, with `origin/build/w1-g1-api` merged at `f647482` for its contra
 
 ## Files outside this lane's list
 
-`playwright.live.config.ts`, `scripts/e2e_live_serve.sh` and `scripts/live_stack.py`, because CI runs the live specs through them and the browser test needs a signed-in stack: the build gets staging's auth flag and a mock Supabase, the API verifies that project's tokens, and SIGHUP kills and restarts the API. `scripts/gen_visualizer_fixtures.py` writes the flags and the index it would otherwise lose. `README.md`'s fixture list. `backend/src/ucgle_f1/domain.py`: one conflict in the merge (`expectedEta_B`: the API lane's optional field, Decision 23's comment).
+`playwright.live.config.ts`, `scripts/e2e_live_serve.sh` and `scripts/live_stack.py`, because CI runs the live specs through them and the browser test needs a signed-in stack: the build gets staging's auth flag and a mock Supabase, the API verifies that project's tokens, and SIGHUP kills and restarts the API. `scripts/gen_visualizer_fixtures.py` writes the flags and the index it would otherwise lose. `README.md`'s fixture list.
 
 ## Contracts for other lanes
 
-- **Loading data in a view:** `useServiceData(load, scope, deps)` from `@/hooks/use-service-data`, then `ServiceErrorPanel` for `state: "error"`. `LiteratureCompareSheet` (G1-RESULTS and G1-CITE are editing it) still shows "No literature references for this observable." when the request fails; the diff is in the structured result.
+- **Loading data in a view:** `useServiceData(load, scope, deps)` from `@/hooks/use-service-data`, then `ServiceErrorPanel` for `state: "error"`.
 - **`ServiceError.apiCode`** holds the API's own `detail.code`. 401 is `UNAUTHORIZED`, 403 is `FORBIDDEN` (both were `UNAUTHORIZED`), 429 without a plan code `RATE_LIMITED`, 5xx `SERVER_ERROR`.
 - **A new fixture** needs `"synthetic": true` when it holds a result, or an entry with a reason in `syntheticFixtures.test.ts`.
 - **P4-04** replaces the NOT_FOUND at the top of `services/visualizer.ts::getVisualization` with the engine's timelines, and must not read the bucket for a run the worker didn't write.
+
+- **Merging `build/w1-g1-results`:** `LiteratureCompareSheet.tsx` conflicts with the citation lane's version already in `build/w1-foundations`, not with this lane's change, which replaces only the loading of the references. Keep `loaded` and `refs` from here and the row body the coordinator settles on.
 
 ## Remaining
 

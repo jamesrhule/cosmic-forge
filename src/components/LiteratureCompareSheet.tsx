@@ -9,7 +9,6 @@
  * @example
  *   <LiteratureCompareSheet observable="chiral_condensate" measured={...} corpus="lattice-qcd" />
  */
-import { useEffect, useState } from "react";
 import {
   Sheet,
   SheetContent,
@@ -19,6 +18,8 @@ import {
 } from "@/components/ui/sheet";
 import { Badge } from "@/components/ui/badge";
 import { ArxivLink } from "@/components/arxiv-link";
+import { ServiceErrorPanel } from "@/components/service-error";
+import { useServiceData } from "@/hooks/use-service-data";
 import { Sci } from "@/components/sci";
 import {
   getLatticeQCDReferences,
@@ -46,6 +47,9 @@ function publishedDigits(value: number): number {
   return Math.max(3, value.toExponential().split("e")[0].replace(/\D/g, "").length);
 }
 
+/** Nothing is fetched until the sheet opens. */
+const NOT_OPEN: LiteratureReference[] = [];
+
 export function LiteratureCompareSheet({
   open,
   onOpenChange,
@@ -54,17 +58,14 @@ export function LiteratureCompareSheet({
   measured,
   corpus,
 }: LiteratureCompareSheetProps) {
-  const [refs, setRefs] = useState<LiteratureReference[]>([]);
-  const [loading, setLoading] = useState(false);
-
-  useEffect(() => {
-    if (!open) return;
-    setLoading(true);
-    const promise = corpus === "lattice-qcd" ? getLatticeQCDReferences() : getNuclearReferences();
-    promise
-      .then((r) => setRefs(r.filter((x) => x.observable === observable)))
-      .finally(() => setLoading(false));
-  }, [open, observable, corpus]);
+  const loaded = useServiceData(
+    corpus === "lattice-qcd" ? getLatticeQCDReferences : getNuclearReferences,
+    "literature",
+    [corpus],
+    open ? null : NOT_OPEN,
+  );
+  const refs =
+    loaded.state === "ready" ? loaded.data.filter((x) => x.observable === observable) : [];
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -91,8 +92,13 @@ export function LiteratureCompareSheet({
             </div>
           </div>
 
-          {loading && <p className="text-xs text-muted-foreground">Loading references…</p>}
-          {!loading && refs.length === 0 && (
+          {loaded.state === "loading" && (
+            <p className="text-xs text-muted-foreground">Loading references…</p>
+          )}
+          {loaded.state === "error" && (
+            <ServiceErrorPanel error={loaded.error} onRetry={loaded.retry} />
+          )}
+          {loaded.state === "ready" && refs.length === 0 && (
             <p className="text-xs text-muted-foreground">
               No literature references for this observable.
             </p>

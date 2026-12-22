@@ -57,6 +57,7 @@ vi.mock("sonner", () => {
 };
 
 import "@/lib/domains/cosmology.ucglef1";
+import { LiteratureCompareSheet } from "@/components/LiteratureCompareSheet";
 import { QcompassManifestForm } from "@/components/configurator/QcompassManifestForm";
 import { Route as DomainRuns } from "@/routes/domains/$domain/runs.index";
 import { Route as DomainRun } from "@/routes/domains/$domain/runs.$id";
@@ -117,8 +118,25 @@ const SURFACES: Array<{
     loading: "Loading manifest schema…",
     title: "Couldn't load this domain's form",
   },
+  {
+    name: "the literature sheet",
+    View: () => (
+      <LiteratureCompareSheet
+        open
+        onOpenChange={() => {}}
+        observable="chiral_condensate"
+        observableLabel="chiral condensate"
+        measured={{ value: 1, uncertainty: 1, units: "g" }}
+        corpus="lattice-qcd"
+      />
+    ),
+    loading: "Loading references…",
+    empty: "No literature references for this observable.",
+    title: "Couldn't load the literature references",
+  },
 ];
-const EMPTY = /No runs yet|No cosmology runs yet|No visualizer timeline is available/;
+const EMPTY =
+  /No runs yet|No cosmology runs yet|No visualizer timeline is available|No literature references/;
 
 const fetchMock = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>();
 beforeEach(() => {

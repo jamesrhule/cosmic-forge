@@ -14,7 +14,7 @@ Lane notes: `docs/build/lanes/W1-g1-fe.md`. R19: `docs/build/evidence/r19-rebase
 |---|---|---|---|---|
 | r2-capabilities-1 | `tenantSession.test.tsx` | 9 of 9 fail | 9 pass | `ServiceError: X-QCompass-Tenant header missing`, the finding's own 400 |
 | gate-live-5 | `streamDropped.test.tsx` (a real HTTP server, killed) | 7 of 8 fail | 8 pass | `Compute API unreachable: terminated`; in the Configurator `expected 'failed' to be 'running'` |
-| gate-live-7 | `apiOutage.test.tsx` | 18 of 24 fail | 24 pass | no `alert` on the lists, the form and the timeline; the home loader throws `Compute API unreachable` |
+| gate-live-7 | `apiOutage.test.tsx` | 18 of 24 fail; the literature sheet's 4, added last: 2 fail | 28 pass | no `alert` on the lists, the form and the timeline; the home loader throws `Compute API unreachable` |
 | r16-claims-3 | `qaRoute.test.ts` | 1 of 2 fails | 2 pass | nothing says not-found before the loader |
 | r2-capabilities-6 | `verdictPage.test.tsx` | 4 of 5 fail | 5 pass | an admin in their own tenant never gets the table |
 | r2-capabilities-8, drawer | `chatDrawer.test.tsx` | 6 of 6 fail | 6 pass | no error in the conversation; the footer says "Fixture mode" |
