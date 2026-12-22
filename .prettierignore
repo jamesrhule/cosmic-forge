@@ -14,6 +14,8 @@ public/fixtures/
 # Python packages and backend are formatted by ruff, not prettier.
 backend/
 packages/*
+# Conventions, hashed reference values and generated memos (P1-10); python -m physics.sympy_harness checks them.
+physics/
 !packages/ts/
 # Generated.
 src/integrations/supabase/types.ts

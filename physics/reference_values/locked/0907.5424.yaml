@@ -1,0 +1,54 @@
+# Locked: SHA256SUMS pins this file, and each value has its record in
+# backend/tests/data/citations.json. physics/reference_values/README.md says how to change one.
+paper: "0907.5424"
+title: "TASI Lectures on Inflation"
+read: "PDF from export.arxiv.org, 2026-12-22"
+values:
+  radiation_exponent:
+    value: "1/2"
+    unit: "1"
+    mass_dimension: 0
+    tolerance: 0
+    printed: "a ∝ t^{1/2}"
+    where: "Eq. (27) and Table 2, p. 20"
+    says: "Scale factor of a flat universe dominated by radiation, w = 1/3."
+  matter_exponent:
+    value: "2/3"
+    unit: "1"
+    mass_dimension: 0
+    tolerance: 0
+    printed: "a ∝ t^{2/3}"
+    where: "Eq. (27) and Table 2, p. 20"
+    says: "Scale factor of a flat universe dominated by matter, w = 0."
+  de_sitter_mass:
+    value: "2"
+    unit: "1"
+    mass_dimension: 0
+    tolerance: 0
+    printed: "z''/z = a''/a = 2/τ²"
+    where: "Eq. (193), p. 58"
+    says: "Effective mass term of a massless mode in de Sitter space."
+  tensor_amplitude:
+    value: "2"
+    unit: "1"
+    mass_dimension: 0
+    tolerance: 0
+    printed: "Δ_t² = (2/π²) H²/M_pl²"
+    where: "Eq. (216), p. 61"
+    says: "Dimensionless tensor power spectrum in units of H²/(π² M_pl²)."
+  slow_roll_epsilon:
+    value: "1"
+    unit: "1"
+    mass_dimension: 0
+    tolerance: 0
+    printed: "ε ≈ ε_v"
+    where: "Eq. (234), p. 63"
+    says: "The Hubble and potential slow-roll parameters agree in slow roll."
+  quadratic_r_times_N:
+    value: "8"
+    unit: "1"
+    mass_dimension: 0
+    tolerance: 0
+    printed: "r = 16 ε_v = 8/N_cmb"
+    where: "Eq. (243), p. 64"
+    says: "Tensor-to-scalar ratio of m²φ² inflation, to leading order in 1/N."
