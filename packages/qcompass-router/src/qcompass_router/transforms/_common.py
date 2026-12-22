@@ -19,6 +19,7 @@ from __future__ import annotations
 import contextlib
 import importlib
 import importlib.metadata
+import importlib.util
 import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
@@ -200,8 +201,12 @@ def run_addon_transform(
         )
 
     ms = [0.0]
-    if any(try_import(module) is None for module in ("qiskit", *needs)):
-        return circuit, record("SDK absent — pass-through.")
+    for module in ("qiskit", *needs):
+        if try_import(module) is None:
+            return circuit, record(
+                f"Not applied: {module} is installed, but importing it fails." if _installed(module)
+                else "SDK absent — pass-through.",
+            )
     versions = {d: importlib.metadata.version(d) for d in map(_distribution, ("qiskit", *needs))}
     try:
         program = as_program(circuit, observables)
@@ -230,6 +235,13 @@ def run_addon_transform(
         error_bound=outcome.error_bound, sampling_overhead=outcome.sampling_overhead,
         circuits=len(outcome.program.circuits()),
     )
+
+
+def _installed(module: str) -> bool:
+    try:
+        return importlib.util.find_spec(module) is not None
+    except (ImportError, ValueError):  # its parent package is missing, or does not import either
+        return False
 
 
 def _distribution(module: str) -> str:

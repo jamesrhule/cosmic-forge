@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
+import subprocess
 import sys
 from pathlib import Path
 from typing import Any
@@ -329,11 +331,23 @@ def test_a_failing_add_on_is_a_record_and_no_error() -> None:
 
 
 def test_without_the_add_ons_every_transform_passes_the_circuit_through(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("qcompass_router.transforms._common.try_import", lambda _name: None)
+    for module in ("qiskit_addon_mpf", "qiskit_addon_aqc_tensor", "qiskit_addon_obp", "pytket", "qiskit_addon_cutting"):
+        monkeypatch.setitem(sys.modules, module, None)
     circuit = evolution(4, 2)
     out, records = apply_transforms(circuit, ALL)
     assert out is circuit
     assert {(r.applied, r.notes) for r in records} == {(False, "SDK absent — pass-through.")}
+
+
+def test_an_add_on_that_does_not_import_is_not_called_absent() -> None:
+    """pytket writes a file into the home directory when it is imported."""
+    code = (
+        "from qcompass_router import apply_transforms; from qiskit import QuantumCircuit; "
+        "print(apply_transforms(QuantumCircuit(1), ['pytket'])[1][0].notes)"
+    )
+    env = {**os.environ, "HOME": "/dev/null", "XDG_CONFIG_HOME": "/dev/null"}
+    run = subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True, check=True)
+    assert run.stdout.strip() == "Not applied: pytket is installed, but importing it fails."
 
 
 def test_the_transforms_never_reach_orjson(monkeypatch: pytest.MonkeyPatch) -> None:
