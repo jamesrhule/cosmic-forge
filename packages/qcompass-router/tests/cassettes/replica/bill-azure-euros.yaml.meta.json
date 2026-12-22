@@ -1,0 +1,14 @@
+{
+  "job_id": "ec01b969-dc2f-5719-b01c-c4c8af0f29b5",
+  "kind": "replica",
+  "note": "SYNTHETIC. Our adapter and the provider's SDK against replica.py, a loopback stand-in with a seeded simulator. Not a provider's answer. The amounts in it are invented: no job was ever billed.",
+  "packages": {
+    "azure-quantum": "3.12.0"
+  },
+  "provider": "azure",
+  "recorded_on": "2026-12-22",
+  "sha256": "28ea4e0fc0cc139af41f3e34e4ccd69b099348fdc1bafa7233c32e119ac35d0e",
+  "shots": 200,
+  "synthetic": true,
+  "target": "ionq.qpu.forte-1"
+}

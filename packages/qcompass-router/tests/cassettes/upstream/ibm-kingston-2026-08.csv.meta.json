@@ -1,0 +1,17 @@
+{
+  "changed": "yes, see note",
+  "checked": "all 818 values of ibm_kingston at 2026-04-15T07:15:15+00:00 equal IBM's own props_kingston.json (qiskit-ibm-runtime 0.53.0)",
+  "commit": "91e201f4fa4f80a7e15ac0aef693b23ab0d73343",
+  "kind": "upstream",
+  "licence": "CC-BY-4.0",
+  "note": "Put together by tests/import_calibration_history.py: what IBM's API reported at 05:11 UTC on each day. T1 and T2 of before 2026-05-08 were in seconds under the unit us and are converted. Every value of nine days.",
+  "path": "data/train-00000-of-00001.parquet",
+  "provider": "ibm",
+  "recorded_by": "phanerozoic (Hugging Face)",
+  "recorded_on": "2026-12-22",
+  "sha256": "3fa3e57cbdf05b4c2774bb7dc8b67c722529a4942e6c5ea7e3700f2b208c7b2f",
+  "source": "https://huggingface.co/datasets/phanerozoic/qiskit-calibration-drift",
+  "synthetic": false,
+  "target": "ibm_kingston",
+  "whole_file_sha256": "9fe5a9fbdcce691f22e3317a8dfaa67c5dbc7360d5b90b5e9288149053e30597"
+}

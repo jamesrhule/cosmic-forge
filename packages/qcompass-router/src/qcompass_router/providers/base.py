@@ -4,7 +4,8 @@ Every adapter under :mod:`qcompass_router.providers` subclasses
 ``ProviderAdapter`` and guards SDK imports inside
 ``is_available()``. Importing the adapter MUST always succeed; the
 heavy SDK only loads when ``submit()`` or ``list_backends()`` is
-called and the SDK happens to be present.
+called and the SDK happens to be present. The adapters whose jobs run at
+a provider share :class:`qcompass_router.providers._cloud.CloudAdapter`.
 
 PROMPT 0 v2 §STEP B refactor: ``ProviderAdapter`` inherits from
 :class:`qcompass_core.protocols.QProvider` (a runtime-checkable
@@ -26,11 +27,16 @@ kind priors (:data:`KIND_FIDELITY_PRIOR`, :data:`KIND_QUEUE_PRIOR_S`).
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from dataclasses import dataclass, field, replace
+from collections.abc import Mapping
+from dataclasses import asdict, dataclass, field, fields, replace
 from datetime import UTC, datetime
 from typing import Any, ClassVar, Literal
 
+from qcompass_core.errors import BackendUnavailableError
+from qcompass_core.manifest import ResourceEstimate
 from qcompass_core.protocols import QBackend, QProvider
+
+from ..job_protocol import JobResult, JobStatus, OperationNotSupported, Origin
 
 ProviderKind = Literal[
     "local",
@@ -108,13 +114,59 @@ def _utc_now_iso() -> str:
 
 @dataclass
 class JobHandle:
-    """Returned by ``submit``. PROMPT 6B fills out polling helpers."""
+    """Everything needed to find a submitted job again, in any process.
+
+    ``metadata`` holds JSON values only (:meth:`to_dict` is what
+    ``public.qpu_jobs.handle`` stores): how to read the counts, where the
+    provider keeps the result, what the job was estimated to cost.
+    """
 
     provider: str
     backend: str
     job_id: str
     submitted_at: str = field(default_factory=_utc_now_iso)
     metadata: dict[str, Any] = field(default_factory=dict)
+    # Sent to the provider with the job, so a lost answer can be looked up.
+    client_token: str = ""
+    origin: Origin = "live"
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+    @classmethod
+    def from_dict(cls, value: dict[str, Any]) -> JobHandle:
+        known = {f.name for f in fields(cls)}
+        return cls(**{k: v for k, v in value.items() if k in known})
+
+
+@dataclass(frozen=True)
+class AdapterBackend:
+    """One backend of an adapter as a :class:`qcompass_core.protocols.QBackend`."""
+
+    adapter: ProviderAdapter
+    name: str
+    calibration_hash: str | None = None
+
+    @property
+    def provider(self) -> str:
+        return self.adapter.name
+
+    def submit(self, payload: Any, *, shots: int, seed: int | None = None) -> JobHandle:
+        """Send ``payload``; the provider draws its own shots, so a seed is refused."""
+        if seed is not None:
+            msg = f"{self.provider}/{self.name} does not take a seed; its shots are its own."
+            raise OperationNotSupported(msg)
+        return self.adapter.submit(payload, shots, self.name)
+
+    def cost_estimate(self, payload: Any) -> ResourceEstimate:
+        """The size of ``payload``. The price is the router's (``PricingEngine``)."""
+        qubits = int(getattr(payload, "num_qubits", 0) or 0)
+        depth = payload.depth() if callable(getattr(payload, "depth", None)) else 0
+        return ResourceEstimate(
+            physical_qubits=qubits, logical_qubits=qubits, t_count=0, rotation_count=0,
+            depth=int(depth), runtime_seconds=0.0, estimator="stub",
+            notes=f"Size only; {self.provider} prices are in qcompass_router.pricing.",
+        )
 
 
 class ProviderAdapter(ABC, QProvider):
@@ -132,11 +184,24 @@ class ProviderAdapter(ABC, QProvider):
 
     name: ClassVar[str]
     kind: ClassVar[ProviderKind]
+    # Backend of the seed -> why its provider no longer runs it. The router skips it.
+    retired: ClassVar[Mapping[str, str]] = {}
 
     @abstractmethod
     def is_available(self) -> bool:
-        """Return True iff the SDK is importable AND credentials
-        / endpoint configuration look usable."""
+        """Whether the adapter can be *quoted*: its SDK is importable.
+
+        Keys are not needed to compare prices. :meth:`can_submit` says
+        whether a job could be sent now.
+        """
+
+    def missing_credentials(self) -> tuple[str, ...]:
+        """Names of the environment variables a submission still needs."""
+        return ()
+
+    def can_submit(self) -> bool:
+        """Whether a job could be sent now: the SDK and the account's keys are there."""
+        return self.is_available() and not self.missing_credentials()
 
     def list_backend_infos(self) -> list[BackendInfo]:
         """Return every backend this adapter can dispatch to.
@@ -151,7 +216,7 @@ class ProviderAdapter(ABC, QProvider):
                 f"{type(self).__name__} must override list_backend_infos() "
                 "(or, PROMPT 6A style, list_backends() returning BackendInfo)."
             )
-            raise NotImplementedError(msg)
+            raise TypeError(msg)
         out: list[BackendInfo] = []
         for item in self.list_backends():
             if isinstance(item, BackendInfo):
@@ -173,21 +238,12 @@ class ProviderAdapter(ABC, QProvider):
         """
         return None
 
-    def get_backend(self, name: str) -> QBackend:  # type: ignore[override]
-        """qcompass_core.QProvider compatibility.
-
-        Phase-1 contract: provider adapters do not yet construct
-        :class:`qcompass_core.QBackend` instances on demand (each
-        adapter dispatches via ``submit()`` directly). The method
-        is exposed so ``isinstance(adapter, QProvider)`` passes at
-        runtime; calling it raises ``NotImplementedError``. PROMPT
-        6C lands per-provider QBackend factories.
-        """
-        msg = (
-            f"{type(self).__name__}.get_backend({name!r}) is not yet "
-            "wired; call submit() directly during PROMPT 6A/6B."
-        )
-        raise NotImplementedError(msg)
+    def get_backend(self, name: str) -> QBackend:
+        """The named backend, bound to this adapter (qcompass_core.QProvider)."""
+        if name not in self.list_backends():
+            msg = f"{self.name} has no backend {name!r}."
+            raise BackendUnavailableError(msg)
+        return AdapterBackend(self, name)
 
     @abstractmethod
     def estimate_cost_stub(self, circuit: object, shots: int) -> float:
@@ -204,9 +260,32 @@ class ProviderAdapter(ABC, QProvider):
         circuit: object,
         shots: int,
         backend: str,
+        *,
+        client_token: str | None = None,
     ) -> JobHandle:
         """Submit ``circuit`` to ``backend``; return a job handle.
 
         Raises ``ImportError`` when the SDK is absent and
         ``RuntimeError`` when credentials cannot be resolved.
         """
+
+    # ── after submit ─────────────────────────────────────────────
+
+    def status(self, handle: JobHandle) -> JobStatus:
+        """Where the job is now. One request; never waits."""
+        raise self._unsupported("status")
+
+    def result(self, handle: JobHandle) -> JobResult:
+        """The result of a finished job.
+
+        :class:`JobNotFinished` before it ended, :class:`JobFailed` when it
+        ended without one.
+        """
+        raise self._unsupported("result")
+
+    def cancel(self, handle: JobHandle) -> JobStatus:
+        """Ask the provider to stop the job; the state it reports afterwards."""
+        raise self._unsupported("cancel")
+
+    def _unsupported(self, what: str) -> OperationNotSupported:
+        return OperationNotSupported(f"{type(self).__name__} has no {what}() for its jobs.")

@@ -78,9 +78,16 @@ TABLES: dict[str, tuple[str, str, str]] = {
     # Router and bench stores.
     "router_calibration_daily": ("", "r", "raw"),
     "router_calibration_devices": ("", "r", "raw"),
+    # The documents the snapshots were read from (P2-03): the service's, never changed.
+    "router_calibration_raw": ("", "", "ra"),
     "router_pricing_cache": ("", "r", "raw"),
     "router_free_tier_ledger": ("", "r", "raw"),
     "bench_runs": ("r", "r", "ra"),
+    # Jobs at quantum providers (P2-01).
+    "qpu_jobs": ("", "", "raw"),
+    "qpu_spend_ledger": ("", "", "raw"),
+    # What each job used of a free tier (P2-02): written once, never changed.
+    "router_free_tier_usage": ("", "", "ra"),
     # Migration bookkeeping.
     "_qcompass_origin_reset_20261130100000": ("", "", "r"),
     "_qcompass_job_cancel_20261130100000": ("", "", "r"),
@@ -96,6 +103,12 @@ COLUMNS: dict[tuple[str, str], dict[str, set[str]]] = {
     ("tenant_invitations", "authenticated"): {"a": {"tenant_id", "user_id", "role"}},
     ("api_keys", "authenticated"): {
         "r": {"key_prefix", "tenant_id", "scopes", "label", "issued_at", "expires_at", "revoked_at", "created_by"},
+    },
+    # Not ``handle`` or ``raw_result`` (they can name the provider account), nor ``client_token``.
+    ("qpu_jobs", "authenticated"): {
+        "r": {"id", "tenant_id", "run_id", "provider", "backend", "provider_job_id", "state", "provider_status",
+              "shots", "program_sha256", "origin", "estimate_usd", "billed_usd", "billed_source", "calibration",
+              "error", "created_at", "submitted_at", "running_at", "finished_at", "updated_at"},
     },
 }
 # Serial ids: the table's writer needs USAGE, nobody else anything.
@@ -126,6 +139,7 @@ FUNCTIONS: dict[str, set[str]] = {
     "reap_expired_jobs()": _SERVER,
     "qcompass_forged_row_report()": _SERVER,
     "qcompass_forged_row_gate()": _SERVER,
+    "qcompass_qpu_bills_due(integer)": _SERVER,
     # The owner's only: the nightly job, the signup trigger, the queue forms that refuse.
     "prune_old_audit_rows()": set(),
     "ensure_personal_tenant(uuid)": set(),
@@ -143,6 +157,9 @@ FUNCTIONS: dict[str, set[str]] = {
     "qcompass_agent_memory_dev_guard()": set(),
     "qcompass_membership_identity_guard()": set(),
     "qcompass_membership_ends_invitation()": set(),
+    "qcompass_cancel_qpu_jobs()": set(),
+    # pg_cron runs as the owner.
+    "qcompass_enqueue_platform_job(text,compute_class)": set(),
 }
 
 _TO_ALL = "to anon, authenticated, service_role"
@@ -626,7 +643,8 @@ def test_the_servers_sql_runs_as_service_role(as_service_role: None) -> None:
         PricingEngine(engine=engine).refresh_live(["ibm"])
     ledger = FreeTierLedger.persisted(engine)
     tier = next(iter(ledger.buckets))
-    ledger.consume(tier, 1.0)
+    for _ in range(2):
+        ledger.consume(tier, 1.0, token="job")
     ledger.set_remaining(tier, 5.0)
     board = LeaderboardStore(engine)
     board.record(BenchEntry(domain="chemistry", fixture="h2", package_version="0", started_at=now, wall_seconds=1.0,

@@ -116,7 +116,8 @@ class RoutingDecision(BaseModel):
         default=None,
         description=(
             "Calibration / free-tier / pricing metadata for the chosen "
-            "backend (drift_score, stale, threshold, free_tier, "
+            "backend (state, drift_score, recorded_at, age_h, origin, "
+            "source, stale, threshold, excluded_for_drift, free_tier, "
             "pricing_basis, live_pricing, cache_age_s). None when the "
             "router had neither a calibration cache nor a free tier."
         ),
