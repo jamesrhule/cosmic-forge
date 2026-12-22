@@ -39,7 +39,7 @@ Lane notes: `docs/build/lanes/W1-g1-fe.md`. R19: `docs/build/evidence/r19-rebase
 | `/qa`, `/qa?tab=control`, `/qa?tab=research` | 500 | 404 |
 | the four existing tests | not run | pass |
 
-Before: 6 failed, 1 passed, exit 1. After: **11 passed (3.8 min), exit 0**.
+Before: 6 failed, 1 passed, exit 1. After: **11 passed, exit 0**, twice: before and after the last merge.
 
 ## In a browser, fixture builds
 
@@ -62,9 +62,11 @@ The same race failed "home F1 summary badges a flagged run's couplings" once her
 
 ## Full suites
 
+On the final head, with `d9f9e3c` (API lane) and `e050a34` (`build/w1-foundations` with the citation lane) merged in. The three R19 pages render there exactly as in `r19-rebaseline-c.md`'s "after" (0 pixels differ). One earlier full vitest run had one failure: "a refused submit says why" passed its 5 s limit on this machine at a load of 24 (its file took 16 s instead of 2). It renders the whole Configurator; the file's limit is now 30 s, as in the drawer's, and its assertions are unchanged.
+
 | Command | Result |
 |---|---|
-| `npx vitest run` | 41 files, 460 passed, exit 0 |
+| `npx vitest run` | 42 files, 469 passed, exit 0 |
 | `bunx playwright test -c playwright.live.config.ts` | 11 passed, exit 0 |
 | `bunx playwright test --project=chromium` | 66 passed, 3 failed, exit 1. The three are the byte-identity screenshots. All three fail here before the fixes as well (12385, 23252 and 8804 px), because this Chromium is not CI's. `/visualizer/kawai-kim-natural` differs from its baseline by the same 8804 px before and after; `/` and `/visualizer` need Decision-by-build 60's new PNGs |
 | `npx tsc --noEmit` | exit 0 |
@@ -72,7 +74,7 @@ The same race failed "home F1 summary badges a flagged run's couplings" once her
 | `npx prettier --check .` | "All matched files use Prettier code style!", exit 0 |
 | `scripts/check_r19.sh` | 9 PNGs match `R19.sha256`, exit 0 |
 | `scripts/gen_sdk_types.sh --check` | "SDK types match the API's OpenAPI document.", exit 0 |
-| `pytest backend/tests/{test_frontend_contract,test_lovable_contract,test_frontend_potential_configs}.py` | 139 passed, exit 0 |
-| `scripts/test_ratchet.py` | OK: python 1830, typescript 678, no new skip marker, exit 0 |
+| `pytest backend/tests/{test_frontend_contract,test_lovable_contract,test_frontend_potential_configs,test_citations,test_g1_api_benchmarks}.py` | 187 passed, exit 0 |
+| `scripts/test_ratchet.py` | OK: python 1871, typescript 687, no new skip marker, exit 0 |
 
 Firefox and WebKit are not installed here; CI runs them.

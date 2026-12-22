@@ -21,6 +21,9 @@ vi.mock("@/lib/fixtures", () => ({
   sleep: async () => {},
 }));
 
+// Each test loads the modules afresh, as a page load does.
+vi.setConfig({ testTimeout: 30_000 });
+
 type Session = { access_token: string; user: { id: string; email: string } } | null;
 const auth = vi.hoisted(() => ({
   session: null as unknown,

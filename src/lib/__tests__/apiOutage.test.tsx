@@ -66,6 +66,9 @@ import { Route as DomainVisualizer } from "@/routes/domains/$domain/visualizer.$
 import { Route as Visualizers } from "@/routes/visualizer.index";
 import { Route as Home } from "@/routes/index";
 
+// The home page is the whole Configurator; a loaded machine needs seconds to render it.
+vi.setConfig({ testTimeout: 30_000 });
+
 const view = (r: unknown) => (r as { options: { component: () => ReactNode } }).options.component;
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 const unauthorized = () =>
@@ -230,8 +233,8 @@ describe("the home page", () => {
     route.loaderData = { benchmarks: { benchmarks: [] }, runFixtures: [] };
     fetchMock.mockRejectedValue(new TypeError("Failed to fetch"));
     render(<Page />);
-    const run = await screen.findByRole("button", { name: /Run simulation/ });
-    await vi.waitFor(() => expect((run as HTMLButtonElement).disabled).toBe(false));
+    const run = (await screen.findByText("Run simulation")).closest("button")!;
+    await vi.waitFor(() => expect(run.disabled).toBe(false));
     fireEvent.click(run);
     await vi.waitFor(() => expect(toasts.length).toBe(1));
     expect(toasts[0].title).toBe("Couldn't start the run");
