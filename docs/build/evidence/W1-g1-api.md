@@ -62,14 +62,48 @@ A probe sent 14 odd values through every field of the POST routes. What is
 left after this lane is in `qcompass_routes.py` (G1-RESULTS) or `api_errors.py`:
 
 - `POST /api/qcompass/scans` with a non-object `axes`, `payload` or `provenance`: 500, and the row is stored. `GET /api/qcompass/scans` then answers 500 for the whole tenant.
-- `POST …/runs` with a non-object `manifest`: 500.
+- `POST …/runs` with a number or a boolean as `manifest`: 500 (a string or a list is 422).
 - A lone surrogate in a body FastAPI validates: 500.
 
-The diffs are in the lane's structured result.
+The diffs are in the lane notes.
+
+## First further round, 2026-12-22
+
+The verifier's one MEDIUM: the `list_benchmarks` description said "the cited
+papers give none".
+
+- **Source checked.** arXiv:2007.08029's TeX (`RRR_draft_0728.tex`, lines 380 and 626) and its PDF: n_B/s = 9.7e-11 (Eq. 2.31) and 1.3e-16 (Eq. 4.9), each at the paper's reference values.
+- **Before.** `python -m pytest -q tests/test_g1_api_benchmarks.py` on `879691d`'s sources with the new test: exit 1, 1 failed, 7 passed. `AssertionError: ['the cited papers give none.']`.
+- **After** (`df00322`): exit 0, 8 passed.
+- `git grep -nE "cited papers? (give|gives|predicts?)"` in `backend/src`, `packages` and `src` finds nothing.
+
+Suites on `dc1c9c8` (this branch with `build/w1-foundations` at `9f0c97e` merged in). The commits after it change only the lane notes and this file. Load average was 8 to 26 on 4 CPUs.
+
+| Check | Command | Result |
+|---|---|---|
+| backend fast, part 1 | `pytest -q -m "not slow" tests --ignore=tests/unit` | 1100 passed, 1 deselected, 1 xfailed (V2 η_B), **2 failed**, exit 1 (below) |
+| backend fast, part 2 | `pytest -q -m "not slow" audit tests/unit` | 316 passed, 2 deselected, exit 0 |
+| backend slow | `pytest -q -m slow` | 3 passed, 1419 deselected, exit 0 |
+| packages | `pytest packages -q --import-mode=importlib` | 404 passed, 7 skipped, exit 0 |
+| live workbench | `LIVE_WEB_ORIGIN=http://127.0.0.1:14312 LIVE_API_PORT=18791 LIVE_WEB_PORT=14312 bunx playwright test -c playwright.live.config.ts` | 4 passed, exit 0 |
+| vitest | `bun run test` | 34 files, 310 passed, exit 0 |
+| types, lint, format | `bunx tsc --noEmit`, `bun run lint`, `bunx prettier --check packages/ts`, `ruff check packages` | exit 0 each (15 lint warnings, all there before) |
+| SDK types | `scripts/gen_sdk_types.sh --check` | match, exit 0 |
+| R19 | `scripts/check_r19.sh` | 9 PNGs match |
+| test ratchet | `scripts/test_ratchet.py` | OK: python 1831, typescript 500, `py-skip` 127 (stored: 128), exit 0 |
+
+The first live run failed 3 of 4, by its command: the web port was moved without
+`LIVE_WEB_ORIGIN`, so the API's CORS allowlist refused the browser's origin (in
+the trace). The row above is the rerun with the origin set.
+
+**The two failures in part 1 are wall-clock limits under load.** Both tests pass alone, 5 of 5, at load 14 to 18.
+
+- `test_security_gate1.py::test_l3_hung_handler_is_abandoned_and_the_job_fails_with_job_timeout`: the flake described under "Suites" below. The whole file, three times side by side on this branch and on `build/w1-foundations` without it (`9f0c97e`): 1 failure in 3 on each, the same test. The diff for it is in the lane notes.
+- `test_r4_api_capacity_and_scan.py::test_r4_3_one_tenant_cannot_hold_every_slot`: its last line, the other tenant's compile, passed the 10 s limit ("compiling it did not finish within 10 s"); the test itself holds each compile for 4 s. The assertions this lane's change bears on (429 at once, `RATE_LIMITED`, `Retry-After`) held in the same run, and the whole file passes when run with `test_security_gate1.py`.
 
 ## Suites
 
-Run on `db77b05`, the last commit that changes code or tests. The machine is
+This is the first round's table. Run on `db77b05`, the last commit that changes code or tests. The machine is
 shared with four other lanes (load average 9 to 18 on 4 CPUs).
 
 | Check | Command | Result |

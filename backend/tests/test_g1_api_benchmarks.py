@@ -3,13 +3,15 @@
 ``GET /api/benchmarks`` was a stub that always answered an empty list. It now
 serves configurations that are true as described: the natural potential has
 the paper's values (JAMES DECISION 15; the frontend fixture's f = 7e16 GeV
-does not inflate long enough, so the worker refuses it), and no entry claims
-an η_B, because no cited paper predicts one (JAMES DECISION 23).
+does not inflate long enough, so the worker refuses it), and no entry has an
+expected η_B: arXiv:1702.07689 gives no value (JAMES DECISION 23), and the
+Starobinsky configuration is not one from arXiv:2007.08029.
 """
 
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -19,7 +21,9 @@ from fastapi.testclient import TestClient
 from ucgle_f1.domain import BenchmarkEntry
 from ucgle_f1.m7_infer.couplings import coupling_profile
 from ucgle_f1.m8_agent.auth import get_auth_store
+from ucgle_f1.m8_agent.prompts import build_system_prompt
 from ucgle_f1.m8_agent.server import build_app
+from ucgle_f1.m8_agent.tools import ALL_TOOL_SPECS
 from ucgle_f1.m8_agent.tools.simulator import list_benchmarks, validate_config
 
 REPO = Path(__file__).resolve().parents[2]
@@ -48,6 +52,28 @@ def test_no_entry_claims_an_expected_eta_b(client: TestClient) -> None:
     assert body and [b["expectedEta_B"] for b in body] == [None] * len(body)
     for b in body:
         assert "no η_B value to compare with" in b["description"], b["id"]
+
+
+def test_only_the_paper_without_a_value_is_said_to_give_none(client: TestClient) -> None:
+    """The tool said "the cited papers give none", in every tool list and system prompt.
+
+    True of arXiv:1702.07689 (JAMES DECISION 23). False of arXiv:2007.08029,
+    which gives a baryon asymmetry for its own model: n_B/s, in Eqs. 2.31 and
+    4.9. So a sentence that says "gives no value" has to name 1702.07689.
+    """
+    key = get_auth_store().issue("acme", scopes=["read"])
+    listed = client.get("/mcp/tools", headers={"Authorization": f"Bearer {key.token_id}"}).json()
+    text = next(t["description"] for t in listed if t["name"] == "list_benchmarks")
+    assert text in build_system_prompt(ALL_TOOL_SPECS)
+    says_none = re.compile(r"\bgives? no(ne)?\b")
+    claims = [part for part in re.split(r"[.:;,] ", text) if says_none.search(part)]
+    assert claims and all("1702.07689" in part for part in claims), claims
+    assert "not one from its cited paper" in text
+    for e in ENTRIES:
+        if e.arxivId == "1702.07689":
+            continue
+        assert not says_none.search(e.description), e.id
+        assert "not one from the cited paper" in e.description, e.id
 
 
 def _by_id(entry_id: str) -> BenchmarkEntry:

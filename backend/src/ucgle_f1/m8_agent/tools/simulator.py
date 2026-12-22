@@ -92,9 +92,11 @@ _BENCH_PATH = Path(__file__).resolve().parents[1] / "data" / "benchmarks.json"
 def list_benchmarks() -> BenchmarkIndex:
     """The configurations "Load from benchmark" offers (r2-capabilities-10).
 
-    Each one runs as it is, and none carries an η_B: no cited paper predicts
-    one (JAMES DECISION 23), and a number no run computed is never served as
-    a target (R7). The catalogue is the backend's own file, not a copy of the
+    Each one runs as it is, and none carries an η_B, because no source gives
+    one for it (R7). Kawai-Kim (arXiv:1702.07689) gives no value (JAMES
+    DECISION 23). arXiv:2007.08029 does give an asymmetry (n_B/s, Eqs. 2.31
+    and 4.9), but for its own model, not for the Starobinsky configuration
+    here. The catalogue is the backend's own file, not a copy of the
     frontend's offline fixture, whose natural entries still hold values the
     engine refuses (P4-03 replaces that fixture).
     """
@@ -430,7 +432,10 @@ TOOL_INPUTS: dict[str, type[BaseModel]] = {
 TOOL_SPECS: list[ToolSpec] = [
     ToolSpec(
         name="list_benchmarks", family="simulator",
-        description="Return the benchmark configurations. None has an expected η_B: the cited papers give none.",
+        description=(
+            "Return the benchmark configurations. None has an expected η_B: Kawai-Kim (1702.07689) gives "
+            "no value, and the Starobinsky configuration is UCGLE-F1's own, not one from its cited paper."
+        ),
         approvalRequired=False,
         inputSchema=_schema(NoInput), outputSchema=_schema(BenchmarkIndex),
     ),
