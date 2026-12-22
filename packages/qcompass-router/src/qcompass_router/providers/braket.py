@@ -169,7 +169,9 @@ class BraketAdapter(CloudAdapter):
         Braket's API has no amount for a task; the invoice has one per service. As in
         ``braket.tracking.Tracker`` (amazon-braket-sdk 1.127.7): a task on a device costs
         its fee and all its shots, nothing if it failed or was cancelled, and a
-        simulator the time it ran, at least three seconds.
+        simulator the time it ran, at least three seconds. Only a result says how long
+        that was. For a simulator that was stopped or failed it is the most it can have
+        been: from ``idle_at`` in the handle, when it was last known not to run, to its end.
         """
         task = self._task(handle)
         status = self._status_of(task)
@@ -181,9 +183,15 @@ class BraketAdapter(CloudAdapter):
         if "quantum-simulator" in handle.metadata["target"]:
             about = (_raw(task).get("additionalMetadata") or {}) if done else {}
             ran_ms = (about.get("simulatorMetadata") or {}).get("executionDuration")
+            used = {} if ran_ms is None else {"seconds": ran_ms / 1000}
             if ran_ms is None:
-                return Bill("metered", f"{source}: the task's result has no duration")
-            used, minutes = {"seconds": ran_ms / 1000}, max(Decimal(ran_ms), _LEAST_MS) / 60_000
+                idle, ended = handle.metadata.get("idle_at"), task.metadata(use_cached_value=True).get("endedAt")
+                if idle is None or ended is None:
+                    return Bill("metered", f"{source}: nothing says how long the task ran")
+                ran_ms = max(0, round((ended - datetime.fromisoformat(idle)).total_seconds() * 1000))
+                used = {"seconds_at_most": ran_ms / 1000}
+                source += ": it has no result, so this is the longest it can have run"
+            minutes = max(Decimal(ran_ms), _LEAST_MS) / 60_000
             cost = rates["per_minute_usd"] * minutes if "per_minute_usd" in rates else None
         else:
             shots = int(task.metadata(use_cached_value=True)["shots"]) if done else 0

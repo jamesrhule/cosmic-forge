@@ -152,6 +152,7 @@ class CloudAdapter(ProviderAdapter):
         held = self._guard.reserve(
             token, price, provider=self.name, backend=backend, origin=self.origin,
         )
+        sent_at = self._now().isoformat()  # the job cannot have started before
         try:
             job_id, extra = self._send(connection, program, shots, target, token)
         except SubmitRejected:
@@ -167,7 +168,7 @@ class CloudAdapter(ProviderAdapter):
                 raise SubmitRejected(msg) from exc
             msg = f"{self.name} did not confirm the job ({type(exc).__name__}); it may exist."
             raise SubmitUnknown(msg) from exc
-        described = {"estimate_usd": str(held), "estimate_basis": price.basis,
+        described = {"sent_at": sent_at, "estimate_usd": str(held), "estimate_basis": price.basis,
                      "rates": dict(price.rates), **extra}
         return self._handle(program, shots, backend, target, token, job_id, described)
 

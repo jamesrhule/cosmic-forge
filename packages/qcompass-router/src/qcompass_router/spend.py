@@ -73,14 +73,23 @@ _LARGEST_CAP = Decimal(1_000_000)
 
 MILLIONTH = Decimal("0.000001")
 
-# A simulator billed by the minute is stopped after this long (the poll handler
-# cancels it), so one minute is what it can cost.
-DURATION_LIMIT_S = 60
+# How long a simulator billed by the minute may run. One minute is reserved for it
+# (pricing_stub.estimate_entry); the 15 s between are for the stop to arrive. Nothing at
+# the provider stops it: Braket's CreateQuantumTask takes no time limit, and its spending
+# limits "do not support" simulators (botocore 1.43.123, CreateSpendingLimit). The worker
+# does (ucgle_f1/qpu_jobs.py), or whoever else calls submit(): the handle has the limit as
+# max_runtime_s. A job stopped later costs more than was reserved, and is then counted at
+# what it can have run (BraketAdapter.bill).
+DURATION_LIMIT_S = 45
 
 
 @dataclass(frozen=True)
 class SpendQuote:
-    """The most a job may cost, or ``usd=None`` when nobody published a price."""
+    """What is held for a job, or ``usd=None`` when nobody published a price.
+
+    A fee and its shots are what it will cost. A provider's own quote, and the minute of
+    a simulator, are not certain; the bill or the usage replaces them (:mod:`~.reconcile`).
+    """
 
     usd: Decimal | None
     basis: str

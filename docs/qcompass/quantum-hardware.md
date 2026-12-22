@@ -27,11 +27,22 @@ quantum job: `ucgle_f1.qpu_jobs.enqueue_qpu_job` queues one.
 
 ## Money
 
-`QCOMPASS_MAX_LIVE_SPEND_USD` is the most that all live jobs together may ever cost;
-the default 0 allows free targets only. The price is reserved in
-`public.qpu_spend_ledger` before the provider is called. A job whose price nobody
-published is refused. A tenant's own monthly budget (`public.tenant_budgets`) applies
-as well.
+`QCOMPASS_MAX_LIVE_SPEND_USD` is what all live jobs together may be sent for, over the
+deployment's life; the default 0 allows free targets only. The price is reserved in
+`public.qpu_spend_ledger` before the provider is called, and a job that does not fit is
+not sent. A job whose price nobody published is refused. A tenant's own monthly budget
+(`public.tenant_budgets`) applies as well.
+
+**A simulator on Braket can cost more than was reserved for it.** Amazon bills SV1 and DM1
+for the time they run, offers no time limit for a task, and leaves simulators out of its
+own spending limits. One minute is reserved ($0.075). The worker looks at such a job every
+ten seconds, before other work, stays with it once it runs, and stops it when it may have
+run for 45 seconds. That works while a worker of the class `qpu` is free. If all of them
+are down or busy, for instance with the daily calibration, the job runs on. The next poll
+stops it and at once counts the longest it can have run against the cap; if that is more
+than was reserved, the report lists it. Run a second `qpu` worker if you use these
+simulators much. Code that calls `submit()` itself has to stop the job itself: the handle
+has the limit as `max_runtime_s`.
 
 A reservation is given back only when the provider created no job. A cancelled or
 failed job keeps it, because it can be billed; the bill settles it.
@@ -61,11 +72,13 @@ An hourly job (`qpu.reconcile`, queued by pg_cron when a job has ended) asks the
 provider what the job cost. It asks again for 35 days if there is no answer yet.
 
 - A bill in USD replaces the reservation, up or down, and the tenant's budget follows.
-- An amount we worked out from usage is recorded, and never lowers what is held.
+- An amount we worked out from usage is recorded, and never lowers what is held. For a
+  simulator that was stopped, the usage is the longest it can have run.
 - An amount in another currency or in credits is recorded and not converted.
-- A bill that is higher than the estimate by more than 5 % and a cent, one in another
-  currency, and a paid job without a bill are listed under "For a person" in the
-  report, and in the worker's log.
+- "For a person" in the report lists a job that cost more than its estimate by over 5 %
+  and a cent, a bill in another currency, and a paid job whose provider stated neither an
+  amount nor the usage to work one out from. The worker's log has the first kind too, and
+  a bill that has not come after 35 days.
 
 ```sh
 python -m qcompass_router.reconcile report
@@ -154,15 +167,17 @@ models inside mqt-core with fixed figures.
 The worker never sends a job twice to be safe. It writes the job and its token to
 `public.qpu_jobs` first, and looks the job up by that token if the answer was lost.
 
-- **Braket and Azure Quantum** recognise the token, so sending again is safe and
-  happens.
+- **Braket and Azure Quantum** recognise the token. If the worker died, the next attempt
+  sends the job again, which is safe. If only the answer was lost, Azure is asked for the
+  job; Braket cannot be asked, and the run fails.
 - **IBM, IonQ and Pasqal** can be searched for it. If the job is not found, the run
   fails.
 - **IQM** neither takes a token nor lists jobs. The run fails.
 
-In the last two cases a row in `public.system_incidents` names the `qpu_jobs` row, whose
+Where the run fails, a row in `public.system_incidents` names the `qpu_jobs` row, whose
 state is `unknown`. Look for the job in the provider's console. If it exists, cancel it
-or note its id; if not, release the money:
+or note its id. The worker has no id for it and cannot stop it, so do not wait if it is a
+simulator on Braket. If there is no job, release the money:
 
 ```sql
 update public.qpu_spend_ledger set state = 'released', updated_at = now()

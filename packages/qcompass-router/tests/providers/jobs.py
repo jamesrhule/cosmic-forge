@@ -130,17 +130,25 @@ def follow_to_the_bill(name: str, *, guard: Any) -> tuple[JobHandle, list[Any]]:
 
 
 def finish(adapter: Any, handle: JobHandle, *, every_s: float = 0.0, limit_s: float = 60.0) -> list[str]:
-    """Poll until the job ends; the provider's own words for each state seen."""
+    """Poll until the job ends; the provider's own words for each state seen.
+
+    There is no worker here, so a job that may run for a limited time is stopped by this.
+    """
     seen: list[str] = []
-    deadline = time.monotonic() + limit_s
-    while time.monotonic() < deadline:
-        status = adapter.status(handle)
+    waited = time.monotonic()
+    deadline, may_run = waited + limit_s, handle.metadata.get("max_runtime_s")
+    while time.monotonic() < deadline and (may_run is None or time.monotonic() - waited < may_run):
+        asked, status = time.monotonic(), adapter.status(handle)
+        if status.state is not JobState.RUNNING:
+            waited = asked
         seen.append(status.provider_status)
         if status.state.terminal:
             assert status.state is JobState.COMPLETED, status
             return seen
         time.sleep(every_s)
-    raise AssertionError(f"not finished after {limit_s} s: {seen}")
+    if may_run is not None:
+        adapter.cancel(handle)
+    raise AssertionError(f"not finished after {limit_s if may_run is None else may_run} s: {seen}")
 
 
 def compared(adapter: Any, handle: JobHandle, *, every_s: float = 0.0, limit_s: float = 60.0) -> tuple[Any, dict[str, Any]]:

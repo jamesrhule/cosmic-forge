@@ -69,3 +69,37 @@ def test_every_provider_through_the_worker(name: str, tenant: str, pg_engine: En
     assert (row["state"], row["origin"], row["provider"]) == ("completed", "replica", provider)
     assert row["raw_result"] and row["provider_job_id"] == result["qpu"]["job_id"]
     assert "000000000000" not in str(row["provider_job_id"]), "a Braket ARN without its account"
+
+
+def test_a_simulator_nobody_stopped_in_time_is_counted_at_what_it_can_have_run(
+    tenant: str, pg_engine: Engine, replica: str,
+) -> None:
+    """Amazon's SDK, a task that runs on, and a worker that was away for ten minutes."""
+    queue, worker = JobQueue(pg_engine), Worker(JobQueue(pg_engine), ("qpu",), memory_bytes=6 << 30)
+    get_auth_store().upsert_budget("acme", 5.0)
+    tell(replica, "braket", quick=False, endless=True)
+    try:
+        run_id = enqueue_qpu_job(queue, tenant_uuid=tenant, provider="braket", backend="sv1", shots=10,
+                                 program=_program(JOBS["braket"].program))
+        assert worker.run_once()
+        with pg_engine.begin() as conn:
+            conn.execute(text("update public.qpu_jobs set idle_at = idle_at - interval '10 minutes'"))
+            conn.execute(text("update public.jobs set scheduled_at = now() where status = 'queued'"))
+        # Its first answer is that it waits, so it has cost nothing yet; the second, that it runs.
+        assert worker.run_once()
+        with pg_engine.begin() as conn:
+            assert conn.execute(text("select now() - idle_at < interval '1 minute' from public.qpu_jobs")).scalar_one()
+            conn.execute(text("update public.qpu_jobs set idle_at = idle_at - interval '10 minutes'"))
+            conn.execute(text("update public.jobs set scheduled_at = now() where status = 'queued'"))
+        assert worker.run_once()
+    finally:
+        tell(replica, "braket", endless=False)
+    run = queue.get_run(run_id)
+    assert run is not None and run.status == "failed" and "gets 45 seconds" in str(queue.failure(run))
+    with pg_engine.connect() as conn:
+        money = conn.execute(text("select * from public.qpu_spend_ledger")).mappings().one()
+        assert conn.execute(text("select state from public.qpu_jobs")).scalar_one() == "cancelled"
+    assert (float(money["estimate_usd"]), money["bill_kind"], money["state"]) == (0.075, "metered", "settled")
+    assert 0.75 <= float(money["settled_usd"]) < 0.85, "ten minutes and a few seconds at $0.075"
+    budget = get_auth_store().get_budget("acme")
+    assert budget is not None and budget.spent_usd == pytest.approx(float(money["settled_usd"]))

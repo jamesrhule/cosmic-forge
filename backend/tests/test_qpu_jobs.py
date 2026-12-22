@@ -19,12 +19,14 @@ from typing import Any
 import psycopg
 import pytest
 import qpu_provider_handlers as files
+from qcompass_router.spend import DURATION_LIMIT_S
 
+from ucgle_f1 import qpu_jobs
 from ucgle_f1.domain import ServiceError
 from ucgle_f1.jobs import JobQueue
 from ucgle_f1.m8_agent.auth import get_auth_store
-from ucgle_f1.qpu_jobs import client_token, enqueue_qpu_job, poll_delay
-from ucgle_f1.worker import HANDLERS, Worker
+from ucgle_f1.qpu_jobs import client_token, enqueue_qpu_job, poll_delay, timed_poll_delay
+from ucgle_f1.worker import HANDLERS, JobContext, Worker
 
 GARNET_10 = 0.30 + 10 * 0.00145
 
@@ -116,6 +118,7 @@ def test_a_job_goes_to_its_provider_and_comes_back(queue: JobQueue, tenant: str)
     assert row["client_token"] == sent["token"] and row["handle"]["job_id"] == sent["id"]
     assert row["provider_job_id"] == "1", "without the AWS account in the ARN"
     assert _status(queue, run_id) == "running" and _spent() == pytest.approx(GARNET_10)
+    assert row["created_at"] < row["idle_at"] < row["submitted_at"], "no job was there before it was sent"
     # The next poll waits in the queue; no worker does.
     (delay,) = _sql("select extract(epoch from scheduled_at - created_at) from public.jobs where kind = 'qpu.poll'")[0]
     assert float(delay) == pytest.approx(poll_delay(0), abs=0.5)
@@ -225,7 +228,9 @@ def test_a_token_the_provider_honours_makes_sending_again_safe(queue: JobQueue, 
     assert _now(queue, _worker(queue))
     # This provider keeps both files; that they carry one token is what matters.
     assert {j["token"] for j in files.created()} == {_row(run_id)["client_token"]}
-    assert _row(run_id)["state"] == "submitted" and _spent() == pytest.approx(GARNET_10)
+    row = _row(run_id)
+    assert row["state"] == "submitted" and _spent() == pytest.approx(GARNET_10)
+    assert row["idle_at"] == row["created_at"], "it may be the first attempt's job, and run since then"
 
 
 @pytest.mark.parametrize("found", [True, False])
@@ -333,14 +338,149 @@ def test_the_tenants_own_budget_counts_too(queue: JobQueue, tenant: str) -> None
     assert _spent() == pytest.approx(GARNET_10)
 
 
-def test_a_simulator_is_stopped_after_the_minute_it_was_priced_for(queue: JobQueue, tenant: str) -> None:
+# ── a simulator, which is billed for as long as it runs ─────────────────────
+
+
+def _here(queue: JobQueue) -> str | None:
+    """One turn of the worker's handlers in this process, whatever is queued being due; why it failed."""
+    _sql("update public.jobs set scheduled_at = now() where status = 'queued'")
+    job = queue.claim("here", ("qpu",))
+    assert job is not None
+    handler = {"qpu.submit": qpu_jobs.handle_qpu_submit, "qpu.poll": qpu_jobs.handle_qpu_poll}[job.kind]
+    error = None
+    try:
+        handler(JobContext(job, queue))  # type: ignore[arg-type]
+    except ServiceError as exc:
+        error = str(exc)
+    assert queue.complete(job.id, worker_id="here", attempt=job.attempts, error=error)
+    return error
+
+
+def _pass_time(seconds: float) -> None:
+    """Every open job at the provider is that much older."""
+    _sql("update public.qpu_jobs set created_at = created_at - x, submitted_at = submitted_at - x, idle_at = "
+         "idle_at - x, running_at = running_at - x, updated_at = updated_at - x from make_interval(secs => %s) x", seconds)
+
+
+def _next_poll_in() -> float:
+    ((wait,),) = _sql("select extract(epoch from scheduled_at - created_at) from public.jobs "
+                      "where kind = 'qpu.poll' and status = 'queued'")
+    return float(wait)
+
+
+class _Clock:
+    """The time of the handlers in this process: it passes when somebody waits."""
+
+    def __init__(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        self.now = 0.0
+        monkeypatch.setattr(qpu_jobs, "time", self)
+        monkeypatch.setattr(qpu_jobs, "_adapter", files._with_files)
+
+    def monotonic(self) -> float:
+        return self.now
+
+    def sleep(self, seconds: float) -> None:
+        self.now += seconds
+
+    def turn(self, queue: JobQueue, *, late: float, running_from: float) -> str | None:
+        """The queued poll, when it is due and ``late`` seconds later."""
+        wait = _next_poll_in() + late
+        _pass_time(wait)
+        self.now += wait
+        files.say("word", "running" if self.now >= running_from else "queued")
+        began = self.now
+        error = _here(queue)
+        _pass_time(self.now - began)
+        return error
+
+
+@pytest.mark.parametrize("late", [0.0, 10.0, 30.0])
+@pytest.mark.parametrize("starts_at", [0, 4, 30, 130, 600])
+def test_a_simulator_that_never_ends_costs_no_more_than_was_reserved(
+    queue: JobQueue, tenant: str, monkeypatch: pytest.MonkeyPatch, starts_at: int, late: float,
+) -> None:
+    """Each poll comes when the queue has it, or ``late``: a new process and an SDK take their time."""
+    clock, run_id, error = _Clock(monkeypatch), _send(queue, tenant, backend="sv1"), None
+    assert _here(queue) is None
+    while not files.created()[0]["stopped"]:
+        assert clock.now < starts_at + 2000, "nobody stops it"
+        error = clock.turn(queue, late=late, running_from=starts_at)
+    ran = clock.now - starts_at
+    assert ran * 0.075 / 60 <= float(_row(run_id)["estimate_usd"]) == 0.075, f"it ran {ran:.0f} s"
+    assert ran >= DURATION_LIMIT_S - 10 - late - 1, "and it gets its time, but for one interval between polls"
+    assert error == "The job was stopped: a simulator billed by the minute gets 45 seconds."
+
+
+def test_a_simulator_stopped_late_is_counted_at_once(queue: JobQueue, tenant: str) -> None:
+    """No worker was there for twenty minutes. What the job ran counts before the next one is let through."""
+    get_auth_store().upsert_budget("acme", 5.0)
+    run_id, worker = _send(queue, tenant, backend="sv1"), _worker(queue)
+    assert _now(queue, worker) and _spent() == pytest.approx(0.075)
+    _pass_time(1200)
+    files.say("word", "running")
+    files.say("bill", json.dumps({"kind": "metered", "amount": "0.98", "currency": "USD"}))
+    waiting = _send(queue, tenant, backend="sv1")
+    assert _now(queue, worker) and files.created()[0]["stopped"] is True, "the stop goes first"
+    assert (_status(queue, run_id), _status(queue, waiting)) == ("failed", "queued")
+    assert _spent() == pytest.approx(0.98)
+    budget = get_auth_store().get_budget("acme")
+    assert budget is not None and budget.spent_usd == pytest.approx(0.98)
+    assert _now(queue, worker) and _why(queue, waiting).startswith("BUDGET_EXCEEDED: This deployment's")
+    assert len(files.created()) == 1
+
+
+def test_a_result_found_late_is_kept_and_counted_at_once(queue: JobQueue, tenant: str) -> None:
+    run_id, worker = _send(queue, tenant, backend="sv1"), _worker(queue)
+    assert _now(queue, worker)
+    _pass_time(1200)
+    files.say("word", "done")
+    files.say("bill", json.dumps({"kind": "metered", "amount": "0.98", "currency": "USD"}))
+    assert _now(queue, worker) and _status(queue, run_id) == "completed" and _spent() == pytest.approx(0.98)
+
+
+def test_a_simulator_waiting_long_at_its_provider_is_not_stopped(
+    queue: JobQueue, tenant: str, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A late answer that it still waits says that it cost nothing until then."""
+    clock, run_id = _Clock(monkeypatch), _send(queue, tenant, backend="sv1")
+    _here(queue)
+    for _ in range(2):
+        assert clock.turn(queue, late=1200, running_from=1e9) is None
+        assert files.created()[0]["stopped"] is False and 0 < _next_poll_in() <= 10
+    assert _status(queue, run_id) == "running" and _spent() == pytest.approx(0.075)
+
+
+def test_the_poll_that_finds_a_simulator_running_stays_for_its_result(queue: JobQueue, tenant: str) -> None:
     run_id, worker = _send(queue, tenant, backend="sv1"), _worker(queue)
     files.say("word", "running")
-    assert _now(queue, worker) and _now(queue, worker)
-    assert float(_row(run_id)["estimate_usd"]) == 0.075 and files.created()[0]["stopped"] is False
-    _sql("update public.qpu_jobs set running_at = now() - interval '61 seconds'")
-    assert _now(queue, worker) and files.created()[0]["stopped"] is True
-    assert _status(queue, run_id) == "failed" and "longer than the 60 seconds" in _why(queue, run_id)
+    assert _now(queue, worker)
+    poll = threading.Thread(target=_now, args=(queue, worker))
+    poll.start()
+    deadline = time.monotonic() + 60
+    while _row(run_id)["state"] != "running" and time.monotonic() < deadline:
+        time.sleep(0.05)
+    assert _status(queue, run_id) == "running", "a client sees that it runs"
+    files.say("word", "done")
+    poll.join(timeout=60)
+    assert _status(queue, run_id) == "completed" and files.created()[0]["stopped"] is False
+    stages = [e.payload["stage"] for e in queue.events(run_id) if e.type == "progress"]
+    assert stages == ["qpu.submitting", "qpu.submitted", "qpu.running"]
+    assert _sql("select count(*) from public.jobs where kind = 'qpu.poll'") == [(1,)]
+
+
+def test_a_cancelled_simulator_is_stopped_before_other_work(queue: JobQueue, tenant: str) -> None:
+    run_id, worker = _send(queue, tenant, backend="sv1"), _worker(queue)
+    assert _now(queue, worker)
+    others = [_send(queue, tenant) for _ in range(2)]
+    assert queue.cancel_run(run_id)
+    assert _now(queue, worker) and files.created()[0]["stopped"] is True and len(files.created()) == 1
+    assert [_status(queue, r) for r in (run_id, *others)] == ["canceled", "queued", "queued"]
+
+
+def test_a_simulator_is_looked_at_often_while_it_waits() -> None:
+    assert [timed_poll_delay(n) for n in (0, 1, 2, 60)] == [5, 8, 10, 10]
+    # Asked to stop and still there: later and later, as for any job.
+    assert [timed_poll_delay(40, s) for s in (1.0, 60.0, 5000.0)] == [10, 60, 600]
 
 
 # ── cancelling, and a provider that is quiet ───────────────────────────────
@@ -432,8 +572,6 @@ def test_no_worker_for_the_class_no_job(queue: JobQueue, tenant: str, monkeypatc
 
 
 def test_the_worker_has_the_handlers() -> None:
-    from ucgle_f1 import qpu_jobs
-
     assert (HANDLERS["qpu.submit"], HANDLERS["qpu.poll"]) == (qpu_jobs.handle_qpu_submit, qpu_jobs.handle_qpu_poll)
 
 

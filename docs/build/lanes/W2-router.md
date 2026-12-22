@@ -39,7 +39,7 @@ Evidence, with the provider table: `docs/build/evidence/P2-01.md`.
 4. **A free price needs a source; so does any price that may be spent.** Free targets are listed with the provider's statement and its date (`spend.FREE_TARGETS`). IBM is free only if IBM's API reports the instance's plan as free, asked at each submission. IQM's API does not say, so the operator states it (`QCOMPASS_FREE_PLAN_PROVIDERS=iqm`). A seed price without `price_source` authorises nothing: today that leaves AWS's prices. *Pinned by* `test_spend.py`.
 5. **The cap is cumulative over the deployment's life, and is enforced inside `submit()`.** R8 says "cumulative spend" and names no period. The price is reserved in `public.qpu_spend_ledger` under one lock before the provider is called. A paid live job without that database is refused, because a per-process count is not cumulative. A cancelled or unconfirmed job keeps its reservation until P2-02 settles it. *Pinned by* `test_two_workers_cannot_cross_the_cap_together` and `test_the_cap_is_for_all_jobs_together`.
 6. **At most once.** The row and its token are written before the call. A lost answer is looked up; it is sent again only where the provider recognises the token (Braket's `clientToken`, Azure's job id). Otherwise the run fails, an incident is opened and the money stays reserved. That gives up some runs that never reached a provider, instead of paying twice. *Pinned by* the "at most once" tests of `test_qpu_jobs.py` and `test_a_lost_answer_never_makes_a_second_job`.
-7. **SV1 is priced at one minute and stopped after it.** Braket bills simulators by duration. The poll cancels a job that has run longer than what was reserved. *Pinned by* `test_a_simulator_is_stopped_after_the_minute_it_was_priced_for`.
+7. **SV1 and DM1 are priced at one minute and stopped before it, if a worker is free** (changed in the repair, below). Braket bills simulators by duration and stops none for us. The poll that finds one running stays with it and stops it 45 s after the last moment it was known not to run. Stopped later than that, it is counted at the longest it can have run. *Why a worker waits here and nowhere else:* left to the queue, the stop came after whatever the worker did next. *Pinned by* `test_a_simulator_that_never_ends_costs_no_more_than_was_reserved` and `test_a_simulator_stopped_late_is_counted_at_once`.
 8. **The two QPU handlers write their own tables from the job's process.** Other handlers have no write path of their own. Here the row must be committed before the provider is called, and the provider's id after it even when the lease is gone. The run's status, result and events still go through the worker. *Pinned by* `test_qpu_jobs.py`.
 9. **Retired devices keep their seed price and refuse jobs** (R2): `ionq/aria`, `azure/ionq_aria`, `braket/ionq_aria_1`, `braket/rigetti_ankaa_3`, `braket/tn1`. Sources: IonQ's v0.4 specification of 2026-10-01 and the device list of amazon-braket-sdk 1.127.7.
 10. **One analog program for QuEra and Pasqal** (`AnalogProgram`), and one gate program for the rest. A user's text reaches Qiskit's parser only, after `include`, calibrations and pragmas are refused: that parser opens the files an `include` names, from the working directory by default. *Pinned by* `test_only_one_module_hands_text_to_a_circuit_parser` and `test_an_include_never_opens_a_file`.
@@ -86,6 +86,43 @@ Evidence, with the provider table: `docs/build/evidence/P2-01.md`.
 - IQM's `:mock` and Quantinuum's syntax checker do not simulate, so the live test checks their job's life and not its counts. H2-1E is refused live: nobody publishes the price of its eHQC in a form this repository has.
 - IBM's own SDK repeats a submission after a 5xx. It says that IBM's API makes this safe. That is IBM's word; nothing here tests it.
 - `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` are set in this sandbox. They were not used and not looked at. The tests delete every provider variable before they run.
+- **A Braket simulator runs on while no worker is free**, and costs more than was reserved. That is counted and reported afterwards, not prevented. One worker also stays with such a job for up to 45 s. Nothing stops a task whose submission was never confirmed; an incident names it.
+
+From the verification, open (LOW, NIT):
+
+- `qpu_jobs._charge`: a tenant's `spent_usd` is never set back at the start of a month, so its monthly budget is one for its life. Fix: start a new period in the same `update` when `period_start` is before this month.
+- `qpu_jobs.handle_qpu_submit`: when only the answer of a first submission is lost at Braket, the job is not sent again with its token, and the run's message gives a wrong reason. A second submission that is refused must not release the money of the first.
+- `providers/circuits.py`: no limit on declared qubits and classical bits. 2,000,000,000 qubits end in a panic of Qiskit's parser (`RUN_FAILED`, not `INVALID_INPUT`), 1,000,000 classical bits take 22 s and 1.6 GB. P2-08 needs this before a public route.
+- `providers/azure.py::_whole`: the tolerance grows with the shots, so from about 500,000 shots any probabilities pass as counts (R7). The target is refused today, for want of a price.
+- `live-providers.yml`: if an assertion fails after a live job ran, its recording is not uploaded.
+- `pricing_seed.yaml`, lines 39 to 51: the comment says that the router prefers Azure while the credit is above 0. It no longer does.
+- For the coordinator: PLAN says a daily `cpu` job for P2-03, and it is queued for `qpu` (P2-03, decision 4), which no manifest in `deploy/` serves.
+- `spend.FREE_TARGETS` takes Pasqal's `EMU_FREE` as free from docs.pasqal.com, which the verifier could not open. Somebody should read that page before the first live run.
+
+### Repair after the verification (2026-12-22)
+
+| Finding | Severity | State |
+|---|---|---|
+| A Braket simulator could run 16 times as long as was reserved for it | MEDIUM | fixed. Numbers before and after are in the evidence, "Repair after the verification" |
+| A paid job without an amount was closed at its estimate and not listed | LOW (P2-02) | fixed: the stopped simulators were such jobs |
+| The evidence counted "submit" as shown by Microsoft's recordings | LOW | text corrected; the test still does not compare bodies |
+| The runbook said that a job is sent again at Braket when only its answer was lost | LOW | page corrected; the code and the run's message are as they were |
+| A tenant's budget never renews; sizes of OpenQASM registers; tolerance of derived counts; the live workflow drops a recording after a failed assertion; the class of the daily job; the seed's comment on Azure's credit | LOW, NIT | open, listed under "Remaining" |
+
+The statement that was false is "one minute is what it can cost". It stood in `spend.py`, `pricing_stub.py`, the seed, the runbook, decision 7 and in what an estimate says about itself, and is corrected in each.
+
+What changed in the interface: `JobHandle.metadata` has `sent_at`, and `max_runtime_s` is 45. `public.qpu_jobs` has `idle_at`, in the lane's own migration `20261223100000`, which no database but the tests' has seen. The replica answers `endedAt` and can run a task without end; the recorded cassettes are older and unchanged.
+
+A live run (`test_live.py`) has no worker beside it. `jobs.finish` now stops a simulator itself (`test_a_live_run_stops_a_simulator_itself`).
+
+Corrected tests of this repair:
+
+| Test | Old | New | Why the old one was wrong |
+|---|---|---|---|
+| `backend/tests/test_qpu_jobs.py::test_a_simulator_is_stopped_after_the_minute_it_was_priced_for`, replaced by `::test_a_simulator_that_never_ends_costs_no_more_than_was_reserved` | sets `running_at` back by 61 s and polls: the job is stopped, and the reason has "longer than the 60 seconds" | 15 cases follow the queue's own delays to the stop: the time run at $0.075 a minute is at most the estimate, still 0.075, and the reason has "gets 45 seconds" | it moved the job past its limit by hand, so it could not see that the next poll comes minutes later |
+| `backend/tests/qpu_provider_handlers.py` (the provider made of files) | `max_runtime_s: 60` | `spend.DURATION_LIMIT_S` | a copy of the constant |
+
+Tightened: `test_the_report_names_what_only_a_person_can_do` (three more kinds of job), `test_an_assumption_is_named` (the whole sentence for SV1), and two tests of the "at most once" part, which now check `idle_at`.
 
 ## P2-02: prices and bills
 

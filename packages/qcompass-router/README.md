@@ -75,6 +75,9 @@ adapter.cancel(handle)
 - **Errors.** `SubmitRejected`: the provider created nothing. `SubmitUnknown`:
   it may have; use `find()` with the same `client_token`, and submit again only
   if `adapter.idempotent`.
+- **A Braket simulator is billed for the time it runs**, and Braket has no time limit for
+  one. `handle.metadata["max_runtime_s"]` says when to `cancel()` it: one minute is
+  reserved. The QCompass worker does that; code that calls `submit()` itself has to.
 - **Which backends.** A retired device (`BraketAdapter.retired`,
   `IonQAdapter.retired`, `AzureAdapter.retired`) keeps its seed price for
   comparison and refuses jobs. `ibm_heron` and `ibm_eagle` are processor families;

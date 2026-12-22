@@ -88,7 +88,8 @@ def _reconcile(store: QpuStore, ledger: FreeTierLedger, adapter: Any, row: dict[
     with store.engine.connect() as conn:  # a job found again after a lost answer has no price in its handle
         held = conn.execute(text("select estimate_usd::text, estimate_basis from public.qpu_spend_ledger "
                                  "where client_token = :token"), {"token": token}).mappings().one()
-    handle.metadata = {**held, **handle.metadata}
+    # Since when it can have run, for a job whose bill is its time and which left no result.
+    handle.metadata = {**held, **handle.metadata, "idle_at": row["idle_at"].isoformat()}
     if adapter.origin != row["origin"]:  # a replica never answers for a provider (R7)
         bill = Bill("pending", "the job was sent through another connection than this worker's")
     else:

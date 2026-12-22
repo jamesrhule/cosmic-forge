@@ -143,22 +143,31 @@ def test_the_report_counts_only_bills_as_evidence(pg_engine: Engine, guard: Spen
     assert "Billed jobs together: estimated 1 USD, billed 1.2 USD (+0.2)." in said
 
 
-def test_the_report_names_what_only_a_person_can_do(pg_engine: Engine, guard: SpendGuard) -> None:
+def test_the_report_names_what_only_a_person_can_do(
+    pg_engine: Engine, guard: SpendGuard, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("QCOMPASS_MAX_LIVE_SPEND_USD", "5")
     for token, bill in {
         "right": _bill("0.31"), "low": _bill("0.9"), "euros": _bill("0.3", "EUR"),
         "silent": Bill("unpublished", "no bill after 35 days: the provider did not answer"),
+        # A simulator that was stopped: nobody says how long it ran, or only the most it can have been.
+        "stopped": Bill("metered", "nothing says how long the task ran"),
+        "in-time": Bill("metered", "test", Decimal("0.2"), "USD", {"seconds_at_most": 50.0}),
+        "late": Bill("metered", "test", Decimal("1.1"), "USD", {"seconds_at_most": 880.0}),
     }.items():
         _hold(guard, token, "0.3")
         _record(pg_engine, token, bill)
     said = reconcile.report(pg_engine).split("## For a person")[1]
-    assert "right" not in said
+    assert "right" not in said and "in-time" not in said
     assert "- low (ionq/qpu.forte-1): cost 0.6 USD more than was reserved." in said
     assert "- euros (ionq/qpu.forte-1): billed in EUR." in said
     assert "- silent (ionq/qpu.forte-1): no bill after 35 days" in said
-    for token in ("euros", "silent"):
+    assert "- stopped (ionq/qpu.forte-1): nothing says how long the task ran. Read the invoice" in said
+    assert "- late (ionq/qpu.forte-1): stopped late. It ran at most 880 s and cost at most 0.8 USD more than" in said
+    for token in ("euros", "silent", "stopped", "late"):
         assert reconcile.settle(pg_engine, token, Decimal("0.33"), "invoice")
     said = reconcile.report(pg_engine).split("## For a person")[1]
-    assert "low" in said and "euros" not in said and "silent" not in said, "entered: nothing left to do"
+    assert "- low" in said and said.count("\n- ") == 1, "entered: nothing left to do"
 
 
 def test_the_command_line(

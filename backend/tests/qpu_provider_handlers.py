@@ -42,6 +42,7 @@ def _adapter_class() -> Any:
 
     from qcompass_router.job_protocol import Bill, JobState, JobStatus
     from qcompass_router.providers._cloud import CloudAdapter
+    from qcompass_router.spend import DURATION_LIMIT_S
 
     states = {"queued": JobState.QUEUED, "running": JobState.RUNNING, "done": JobState.COMPLETED,
               "error": JobState.FAILED, "stopped": JobState.CANCELLED}
@@ -82,7 +83,7 @@ def _adapter_class() -> Any:
                 time.sleep(60)
             if answer == "lose":
                 raise TimeoutError("no answer")
-            return arn, {"max_runtime_s": 60} if target == "sv1" else {}
+            return arn, {"max_runtime_s": DURATION_LIMIT_S} if target == "sv1" else {}
 
         def _find(self, token: str, target: str) -> Any:
             if _heard("find", "yes") == "cannot":

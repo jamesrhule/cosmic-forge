@@ -43,6 +43,7 @@ if TYPE_CHECKING:  # pragma: no cover
 # the job is this old.
 _FIRST_WAIT, _LONGEST_WAIT = timedelta(hours=1), timedelta(days=1)
 GIVE_UP_AFTER = timedelta(days=35)
+_BY_HAND = "by hand: "
 
 
 @dataclass(frozen=True)
@@ -178,12 +179,20 @@ def report(engine: Engine) -> str:
 def _for_a_person(row: Mapping[str, Any]) -> str | None:
     """What nobody but a person can put right about a job, or None."""
     name = f"{row['client_token']} ({row['provider']}/{row['backend']})"
-    if row["bill_kind"] == "unpublished" and row["state"] == "reserved":
+    # Neither an amount nor a usage to work one out from.
+    nothing = row["bill_kind"] == "unpublished" or (row["bill_kind"] == "metered" and row["bill_amount"] is None)
+    if nothing and row["state"] == "reserved":
         return f"- {name}: {row['bill_source']}. Read the invoice and enter the amount with `settle`."
     if row["bill_currency"] not in (None, "USD") and row["state"] == "reserved":
         return f"- {name}: billed in {row['bill_currency']}. Enter what was paid in USD with `settle`."
     if row["bill_amount"] is not None and row["bill_currency"] == "USD":
         said = compare(Decimal(row["estimate_usd"]), Bill(row["bill_kind"], "", row["bill_amount"], "USD"))
+        most = (row["bill_usage"] or {}).get("seconds_at_most")
+        if said.underestimated and most is not None:
+            if str(row["settled_source"]).startswith(_BY_HAND):
+                return None
+            return (f"- {name}: stopped late. It ran at most {most:g} s and cost at most {said.difference} USD more than "
+                    "was reserved. Read the invoice and enter the amount with `settle`.")
         if said.underestimated:
             return f"- {name}: cost {said.difference} USD more than was reserved. Correct the price it was sent at."
     return None
@@ -197,7 +206,7 @@ def settle(engine: Engine, token: str, usd: Decimal, source: str) -> bool:
         return bool(conn.execute(text(
             "update public.qpu_spend_ledger set state = 'settled', settled_usd = :usd, settled_source = :source, "
             "updated_at = now() where client_token = :token and state <> 'released'"
-        ), {"usd": usd, "source": f"by hand: {source}", "token": token}).rowcount)
+        ), {"usd": usd, "source": f"{_BY_HAND}{source}", "token": token}).rowcount)
 
 
 def _amount(value: str) -> Decimal:

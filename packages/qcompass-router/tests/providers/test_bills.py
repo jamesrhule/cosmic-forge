@@ -10,8 +10,9 @@ whether an estimate is right.
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from dataclasses import replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 
@@ -19,8 +20,9 @@ import pytest
 from sqlalchemy import Engine, text
 
 from qcompass_router import reconcile
-from qcompass_router.job_protocol import Bill, SpendRefused
+from qcompass_router.job_protocol import Bill, JobState, SpendRefused
 from qcompass_router.providers import (
+    BraketAdapter,
     IBMAdapter,
     IonQAdapter,
     IQMAdapter,
@@ -28,7 +30,7 @@ from qcompass_router.providers import (
     PasqalAdapter,
     QueraAdapter,
 )
-from qcompass_router.spend import SpendGuard, SpendQuote
+from qcompass_router.spend import DURATION_LIMIT_S, SpendGuard, SpendQuote
 
 from . import tapes
 from .jobs import BELL, BILLS, JOBS, compared, finish, follow_to_the_bill, tell, token
@@ -200,6 +202,39 @@ def test_a_simulator_is_billed_for_three_seconds_at_least(replica: str, ran_ms: 
     finish(adapter, handle)
     assert adapter.bill(handle).usd == Decimal(usd)
     tell(replica, "braket", bill={})
+
+
+@pytest.fixture
+def _endless(replica: str) -> Iterator[None]:
+    """A Braket whose tasks run until they are cancelled."""
+    tell(replica, "braket", endless=True)
+    yield
+    tell(replica, "braket", endless=False)
+
+
+@pytest.mark.parametrize(("idle", "most"), [(20, 0.025), (300, 0.375), (-60, 0.00375)])
+def test_a_stopped_simulator_costs_at_most_the_time_since_it_waited(_endless: None, idle: int, most: float) -> None:
+    """Such a task has no result, so nobody says how long it ran. Three seconds are the least."""
+    adapter = BraketAdapter()
+    handle = adapter.submit(BELL, 10, "sv1")
+    assert adapter.bill(handle).kind == "pending"
+    assert adapter.cancel(handle).state is JobState.CANCELLED
+    unknown = adapter.bill(handle)
+    assert (unknown.kind, unknown.amount, dict(unknown.usage)) == ("metered", None, {})
+    since = (datetime.now(UTC) - timedelta(seconds=idle)).isoformat()
+    bill = adapter.bill(replace(handle, metadata={**handle.metadata, "idle_at": since}))
+    assert bill.kind == "metered" and float(bill.usd or -1) == pytest.approx(most, abs=0.004)
+    assert dict(bill.usage) == {"seconds_at_most": pytest.approx(max(idle, 0), abs=3)}, "it is not a measured time"
+
+
+def test_a_live_run_stops_a_simulator_itself(_endless: None) -> None:
+    """``test_live.py`` has no worker beside it, and the minute is billed there too."""
+    adapter = BraketAdapter()
+    handle = adapter.submit(BELL, 10, "sv1")
+    assert handle.metadata["max_runtime_s"] == DURATION_LIMIT_S < 60
+    with pytest.raises(AssertionError, match="not finished after 0.2 s"):
+        finish(adapter, replace(handle, metadata={**handle.metadata, "max_runtime_s": 0.2}), every_s=0.05)
+    assert adapter.status(handle).state is JobState.CANCELLED
 
 
 def test_the_live_run_waits_for_the_bill_and_labels_the_comparison(replica: str) -> None:

@@ -18,10 +18,11 @@ line with the environment an adapter needs, then serves until it is stopped.
 ``POST /_replica/next`` ``{"provider": "ionq", "answer": "lost"}`` makes the
 next submission go wrong: ``lost`` creates the job and drops the connection,
 ``error`` answers 500 after creating it, ``refuse`` answers 400 and creates
-nothing. ``{"provider": …, "hold": true}`` keeps jobs queued until released, and
-``"quick": true`` finishes them before they are first looked at. ``"bill"`` says what the
-provider will answer about the cost of its next jobs (see :func:`_bill`), and ``"worse"``
-by what factor its two-qubit errors of today are larger than all week (see :func:`_wobble`).
+nothing. ``{"provider": …, "hold": true}`` keeps jobs queued until released, ``"quick":
+true`` finishes them before they are first looked at, and with ``"endless": true`` they run
+until they are cancelled (Braket only). ``"bill"`` says what the provider will answer about
+the cost of its next jobs (see :func:`_bill`), and ``"worse"`` by what factor its two-qubit
+errors of today are larger than all week (see :func:`_wobble`).
 """
 
 from __future__ import annotations
@@ -51,6 +52,7 @@ _jobs: dict[str, dict[str, dict[str, Any]]] = {}
 _next: dict[str, str] = {}
 _held: set[str] = set()
 _quick: set[str] = set()
+_endless: set[str] = set()
 _blobs: dict[str, bytes] = {}
 _bills: dict[str, dict[str, Any]] = {}
 _worse: dict[str, float] = {}
@@ -103,7 +105,7 @@ def _phase(provider: str, job: dict[str, Any], *, poll: bool = True) -> str:
         return "cancelled"
     if provider in _held:
         return "queued"
-    phase = ("queued", "running", "done")[min(job["polls"], 2)]
+    phase = ("queued", "running", "done")[min(job["polls"], 1 if provider in _endless else 2)]
     if poll:
         job["polls"] += 1
     return phase
@@ -123,7 +125,7 @@ def _set_next() -> Response:
         _bills[body["provider"]] = body["bill"]
     if "worse" in body:
         _worse[body["provider"]] = float(body["worse"])
-    for word, chosen in (("hold", _held), ("quick", _quick)):
+    for word, chosen in (("hold", _held), ("quick", _quick), ("endless", _endless)):
         if word in body:
             (chosen.add if body[word] else chosen.discard)(body["provider"])
     return _json({})
@@ -698,11 +700,14 @@ def _braket_get(arn: str) -> Response:
         _braket_store(body, where)
         job["stored"] = True
     status = {"queued": "QUEUED", "running": "RUNNING", "done": "COMPLETED", "cancelled": "CANCELLED"}[phase]
+    if phase in ("done", "cancelled"):
+        job.setdefault("ended", datetime.now(UTC).isoformat())
     return _braket_answer("GetQuantumTaskResponse", {
         "quantumTaskArn": job["id"], "status": status, "deviceArn": body["deviceArn"],
         "deviceParameters": "{}", "shots": body["shots"], "outputS3Bucket": body["outputS3Bucket"],
         "outputS3Directory": where, "createdAt": _now(), "tags": body.get("tags") or {},
         "queueInfo": {"queue": "QUANTUM_TASKS_QUEUE", "position": "0" if phase == "queued" else "None"},
+        **({"endedAt": job["ended"]} if "ended" in job else {}),
     })
 
 

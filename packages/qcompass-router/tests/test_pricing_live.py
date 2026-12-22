@@ -222,7 +222,7 @@ def test_live_prices_reach_every_worker_through_postgres(offer: dict[str, Any], 
     ("iqm", "iqm_garnet", "1 credit per 1024 shots is assumed"),
     ("azure", "quantinuum_h2", "5 HQC a circuit is assumed"),
     ("azure", "ionq_aria", "one gate a shot is assumed"),
-    ("braket", "sv1", "billed by duration"),
+    ("braket", "sv1", "one minute is assumed, before which the worker stops the job; billed by duration"),
 ])
 def test_an_assumption_is_named(tmp_path: Path, provider: str, backend: str, says: str) -> None:
     cost = PricingEngine(cache_dir=tmp_path).estimate(provider, backend, shots=100)

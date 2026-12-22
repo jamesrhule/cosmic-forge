@@ -15,8 +15,8 @@
 --     database only and never talks to a provider.
 -- Clients read their own tenant's jobs, without the columns that can name the
 -- provider account (handle, raw_result: a Braket ARN holds the AWS account) or
--- are internal (client_token); they never write either table and never read the
--- ledger.
+-- are internal (client_token, idle_at); they never write either table and never read
+-- the ledger.
 
 do $$
 declare
@@ -60,6 +60,10 @@ create table if not exists public.qpu_jobs (
   error             text,
   created_at        timestamptz not null default now(),
   submitted_at      timestamptz,
+  -- Certainly not running then: before it was first sent, or when the provider was last
+  -- asked and answered that it waits. A job billed by time can have run since.
+  idle_at           timestamptz not null default now(),
+  -- When it was first seen running, which can be long after it started.
   running_at        timestamptz,
   finished_at       timestamptz,
   updated_at        timestamptz not null default now(),
@@ -113,10 +117,12 @@ set search_path = public
 as $$
 begin
   -- A minute's delay while the submission may still be under way: the worker
-  -- stops it at its next heartbeat, and the provider's answer is then in the row.
-  insert into public.jobs (tenant_id, run_id, kind, payload, compute_class, max_attempts, scheduled_at)
+  -- stops it at its next heartbeat, and the provider's answer is then in the row. A
+  -- job that is billed by the time it runs goes before other work (qpu_jobs.py).
+  insert into public.jobs (tenant_id, run_id, kind, payload, compute_class, max_attempts, priority, scheduled_at)
   select q.tenant_id, q.run_id, 'qpu.poll', jsonb_build_object('qpu_job_id', q.id, 'cancel', true),
          'qpu'::public.compute_class, 5,
+         case when q.handle #> '{metadata,max_runtime_s}' is null then 100 else 200 end,
          now() + case when q.state = 'submitting' then interval '1 minute' else interval '0' end
     from public.qpu_jobs q
    where q.run_id = new.id and q.state in ('submitting', 'submitted', 'queued', 'running');

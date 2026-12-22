@@ -196,7 +196,8 @@ providers:
   braket_sv1:
     provider: braket
     backend: sv1
-    # Billed by duration. A job is priced at, and stopped after, one minute.
+    # Billed by duration. A job is priced at one minute and stopped before that
+    # (spend.DURATION_LIMIT_S), if a worker is free to do it.
     per_minute_usd: 0.075
     free_minutes_per_month: 60
     price_source: >-

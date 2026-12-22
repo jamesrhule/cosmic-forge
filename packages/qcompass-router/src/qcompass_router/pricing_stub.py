@@ -216,7 +216,8 @@ def estimate_entry(
 
     - ``per_shot_usd`` x shots, ``per_task_usd``, ``per_run_usd``;
     - ``per_second_usd`` x shots/1024 (1 s per 1024 shots placeholder);
-    - ``per_minute_usd`` x 1 minute: the adapter stops a job then;
+    - ``per_minute_usd`` x 1 minute, before which the worker stops the job
+      (``spend.DURATION_LIMIT_S``);
     - ``per_credit_usd`` x shots/1024 (1 credit per 1024 shots placeholder);
     - ``per_1q_shot_usd`` (else ``per_2q_shot_usd``) x shots — Azure
       gate-shot pricing without gate counting;
@@ -263,7 +264,7 @@ def assumptions(raw: dict[str, Any]) -> str:
     if raw.get("per_credit_usd"):
         said.append("1 credit per 1024 shots is assumed")
     if raw.get("per_minute_usd"):
-        said.append("priced at one minute, after which the job is stopped; billed by duration")
+        said.append("one minute is assumed, before which the worker stops the job; billed by duration")
     if raw.get("per_1q_shot_usd") or raw.get("per_2q_shot_usd"):
         said.append("one gate a shot is assumed; the circuit's gates are billed")
     if raw.get("hqc_per_circuit"):
