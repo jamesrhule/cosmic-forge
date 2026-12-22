@@ -113,8 +113,8 @@ Fixed by `9a7a645`, before this lane. Checked on this branch:
 
 ## Suites
 
-On `0fab716`, the last commit that changes anything but this file: it contains
-`build/w1-foundations` at `a058446` (G1-API and Decision 23 merged).
+On `0fab716`, which contains `build/w1-foundations` at `a058446` (G1-API and
+Decision 23 merged). The commits after it change only this file.
 
 | Command | Result |
 |---|---|
