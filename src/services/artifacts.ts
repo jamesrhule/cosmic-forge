@@ -35,7 +35,7 @@ const ARTIFACTS_BY_RUN: Record<string, ArtifactRef[]> = {
       name: "sgwb_spectrum.csv",
       path: "starobinsky/sgwb_spectrum.csv",
       mimeType: "text/csv",
-      sizeBytes: 9_159,
+      sizeBytes: 9_155,
       description:
         "Tensor spectrum of the run, 16 log-spaced modes; the frequencies are placeholders.",
     },

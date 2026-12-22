@@ -137,7 +137,7 @@
       "id": "S13",
       "name": "SGWB chirality |χ| ≤ 1",
       "verdict": "PASS_R",
-      "value": 2.8328808320762712e-08,
+      "value": 2.8328808320762715e-08,
       "tolerance": null,
       "references": [
         "2403.09373"

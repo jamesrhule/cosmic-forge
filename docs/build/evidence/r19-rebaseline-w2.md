@@ -7,7 +7,7 @@ CI's own browsers when the lane is done (Decision-by-build 2). Later tickets of 
 |---|---|---|---|
 | `cosmology-default.png` (`/`) | same, 0 pixels | changes | same, 0 pixels |
 | `cosmology-visualizer-index.png` (`/visualizer`) | same, 0 pixels | changes | same, 0 pixels |
-| `cosmology-visualizer-kawai-kim-natural.png` | changes | changes | same, 0 pixels |
+| `cosmology-visualizer-kawai-kim-natural.png` | changes | changes | changes |
 
 Until the PNGs are replaced, the three "… screenshot matches baseline" tests of `cosmology-byte-identity.spec.ts` are red on this branch in
 the three browsers (one of them until P4-04). `scripts/check_r19.sh` stays green: it checks that nobody touched the PNGs.
@@ -91,9 +91,18 @@ tests compute the three runs again.
 
 ## P4-05
 
-Nothing changes on the three pages: rendered as above by the same Chromium, each is pixel for pixel P4-04's "after" image (0 pixels differ).
-The ticket's additions appear only with a second run or a run that is being computed. The 3D panel draws on demand now; the picture is the same.
+`/` and `/visualizer`: pixel for pixel P4-04's "after" image, rendered as above by the same Chromium (0 pixels differ).
 
-When P1-06's spectrum meets this branch, `kawai-kim-natural`'s spectrum panel changes (physical frequencies, the detector curves of
-`docs/build/lanes/W2-viz.md` decision 24, no placeholder note), and so does its page. That belongs to the same rebaseline if it happens before the PNGs
-are taken.
+**`/visualizer/kawai-kim-natural`** — 25,142 pixels in two of the six panels, because the bundled run was computed again with P1-06:
+
+1. *Spectrum.* 131 points at physical frequencies from 10⁻⁹ to 10⁴ Hz in place of sixteen at placeholder ones. The panel says "today" where it said "end of M3's
+   window", the axes "f [Hz]" and "h²Ω_GW", the mean chirality is −2.39·10⁻⁸, and its frame is that of the end of inflation, 155. Three published detector curves (LISA, ET and SKA,
+   arXiv:2002.04615) are drawn beside it with their credit. Under them stand the first two lines of the engine's note, in place of the line about placeholder frequencies.
+2. *Lepton flow.* "Chiral GW" is 0 at frame 0 where it was a dash: the number is the chirality of the modes' power now, which is exactly zero in the vacuum
+   (`docs/build/lanes/W2-viz.md`, decision 37).
+
+The rest of the ticket shows only with a second run or a run that is being computed.
+
+**Images**: `p4-05-chromium-visualizer-kawai-kim-natural-{before,after,diff}.png`.
+
+**Pinned by** `e2e/cosmology-regression.spec.ts` "renders all six panels" and `backend/tests/viz/test_cosmology_fixtures.py`.

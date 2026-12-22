@@ -39,6 +39,7 @@ from __future__ import annotations
 import math
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from functools import partial
 from typing import TYPE_CHECKING
 
 import numpy as np
@@ -171,7 +172,8 @@ def primordial_power(arrays: CouplingArrays, history: ExpansionHistory) -> Primo
 
     smooth = _interpolant(
         solve, lambda n: 0.5 * (low + high) - 0.5 * (high - low) * np.cos(np.pi * np.arange(n + 1) / n),
-        BarycentricInterpolator, 8, 64)
+        # It permutes its nodes at random: with a seed a configuration gives the same digits every time.
+        partial(BarycentricInterpolator, rng=0), 8, 64)
     return PrimordialPower(math.exp(low), math.exp(high), smooth or feature)
 
 

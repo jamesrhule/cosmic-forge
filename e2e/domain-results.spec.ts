@@ -350,7 +350,13 @@ test.describe("cosmology's domain pages", () => {
     await expect(result.getByTestId("cosmology-comparisons")).toContainText(
       "The engine compared nothing",
     );
-    await expect(result.locator(".recharts-line-curve")).toHaveCount(1);
+    // The run's spectrum and three published detector curves (P4-05); the engine's own on demand.
+    const curves = result.locator(".recharts-line-curve");
+    await expect(curves).toHaveCount(4);
+    await expect(result.getByTestId("sgwb-note")).toContainText("Omega_gw is h²Ω_gw today");
+    await expect(result.getByTestId("cosmology-detectors").locator("tbody tr")).toHaveCount(6);
+    await result.getByRole("button", { name: "Taiji, 4 yr, ratio 10" }).click();
+    await expect(curves).toHaveCount(5);
     await expect(
       page.getByTestId("run-detail-header").getByTestId("synthetic-fixture-badge"),
     ).toHaveCount(0);

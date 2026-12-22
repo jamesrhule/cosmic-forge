@@ -305,8 +305,8 @@ Status: see `docs/build/evidence/P4-05.md`.
       three decades above their best value, the O2 network (measured noise with narrow lines) to 0.07. At the ends of the bands the difference is
       up to 0.22 decades, in LISA's last row. Which power laws the envelope runs over is not in the paper; the job takes them from each curve's own end slopes.
     - *Pinned by* `test_detector_sensitivity.py` (LISA from the paper's printed formulas), the CI job.
-24. **A detector curve is drawn only beside frequencies the engine calls physical** (`f_Hz_is_placeholder` is `false`, not absent). Today no run on this branch has them:
-    the curves appear with P1-06. *Pinned by* `detector-curves.test.tsx`.
+24. **A detector curve is drawn only beside frequencies the engine calls physical** (`f_Hz_is_placeholder` is `false`, not absent). Since P1-06 every new run has them;
+    a result stored before it, and the diagnostic model, get none. *Pinned by* `detector-curves.test.tsx`, `cosmology-regression.spec.ts`.
 25. **The routes for curves and comparison need the `read` scope,** like the literature tables. *Pinned by* the two route walks (`test_w2_res_api.py`,
     `test_a8_auth_tenancy.py`), unchanged.
 26. **Which frame stands beside which is worked out in Python,** for the bundled runs too (`visualizations/alignments.json`). By phase: the start and end of every
@@ -333,6 +333,19 @@ Status: see `docs/build/evidence/P4-05.md`.
 34. **The golden images show synthetic timelines only,** so a change of the physics changes none, and they live under `e2e/golden/`, apart from the R19 baselines.
     `golden-images.yml` writes them on CI's browsers when dispatched.
 35. **`--mpl` is in the backend's pytest options.** Without it pytest-mpl's tests pass on any picture. *Pinned by* `test_golden.py::test_the_images_are_compared`.
+36. **The spectrum stands at the end of inflation and is labelled "today"** (P1-06 met this branch). Its power is fixed there; before, it stood at the end of M3's
+    window with that label. The engine's note is shown wherever a spectrum is. If M6 alone fails, the timeline has no spectrum and `refusals.sgwb` has M6's reason.
+    *Pinned by* `test_viz_export.py`, `etaBDisplay.test.tsx`.
+37. **"Chiral GW" in the lepton panel is the chirality of the modes' power,** the mean of (|h₊|² − |h₋|²)/(|h₊|² + |h₋|²) over M3's grid. It was the asymmetry of |β|²,
+    which was M6's chirality until P1-06. At `fast` the benchmark would now have shown −1.2·10⁻³ there beside −2.4·10⁻⁸ in the spectrum's panel for what a reader takes to be the same thing;
+    the new number is −4.9·10⁻⁹ at the end of M3's window. It is not the primordial χ, and the accuracy contract says so. *Pinned by* `test_viz_export.py::test_the_history_ends_at_the_runs_own_modes`.
+38. **A run's Result lists its signal-to-noise ratio per detector, and its curves can be drawn beside Schmitz's.** The two sets differ (ratio 10 and 1 to 15 years
+    against ratio 1 and 1 to 20 years), so the engine's are named with both and are off at first. `null` reads "band not covered", never 0. *Pinned by*
+    `cosmologyResult.test.tsx`, `detector-curves.test.tsx`.
+39. **The soak reads the page's heap as the least of six readings.** One forced collection gives now and then 4.8 to 6.4 MB more: four in a row, milliseconds
+    apart, gave 21.7, 26.5, 21.8 and 26.5 MB in CI. The tolerance is the same. *Shown to fail* on a page and on a server that keep their frames (evidence).
+40. **M6's interpolation has a seed.** SciPy's `BarycentricInterpolator` permutes its nodes with a fresh random generator, so two runs of one configuration gave spectra that
+    differed in the 14th digit (R17). `rng=0` in `m6_gw/sgwb.py`, a file of lane physics-gw. *Pinned by* `test_viz_timelines.py` "one engine, one timeline", which found it.
 
 ### Corrected tests
 
@@ -344,6 +357,13 @@ Coverage is kept or raised in each.
 | the same file, "the six-panel surface shows no stream toggle" | no button named "stream", no text "Live" | the same assertions, as "a baked run's surface shows no stream toggle" | renamed: a run that is being computed has the toggle now |
 | `test_security_gate1.py::test_b2_a_run_without_a_timeline_gets_no_stand_in_frames` | a queued run's socket says `header`, then `end` | `header`, then after the idle limit `error` with `STREAM_ABORTED`; and for the failed run `header`, then `end` with the reason. No frame in either | the stream follows a run that is not over now, so `end` at once would be the fault. CI's first run of this branch hung here |
 | `gen_cosmology_fixtures.differences`, used by `test_cosmology_fixtures.py::test_the_engine_computes_the_committed_files` | every number within 10⁻⁴ of itself | the residuals of S1, S5 and the histories' end points are compared on the scale of the tolerance they are judged by (a change of 10⁻³ of it, and only below 10⁻² of it); every other number as before | they are what rounding leaves: two of CI's runners gave S1 = 3.3·10⁻¹⁶ and 4.4·10⁻¹⁶, S5 = 1.81·10⁻⁷ and 1.70·10⁻⁷, against tolerances of 10⁻¹² and 2.5·10⁻³. The first run of the branch agreed, the second did not, with the same code. `test_a_residual_is_compared_on_the_scale_it_is_judged_by` pins both sides |
+| `e2e/soak/visualizer-soak.spec.ts`, the page's heap | one reading per sample | the least of six; the limit, the medians and the quarters are the same | run 51140249569 failed with "6.5 MB more" while the heap had grown by 0.8: the samples have two levels 6.3 MB apart, and the medians of the two quarters fell on different ones. The second level is in the reading (decision 39). It came with recording a trace and without, and heap snapshots of both levels hold the same 27.7 MB |
+| `test_viz_export.py::test_the_history_ends_at_the_runs_own_modes` | `chiral_gw[-1] == mean(M6's chirality)` | the same mean from the run's own α and β, and the sign of M6's | M6's chirality is that of the primordial power since P1-06, no longer of M3's \|β\|² |
+| `test_viz_export.py` "… labels the placeholder" → "… what the spectrum is" | `stage == "end of M3's window"`, the flag equals the run's | `"today"`, the flag is `False`, the frame is the end of inflation, every number is the run's | P1-06 replaces the placeholder |
+| `test_live.py::test_the_end_of_the_run_sends_only_what_it_added` | two frames, one with the spectrum and one with the integrand | one frame with both, at N − N_end = 0 | both are of the end of inflation now |
+| `test_cosmology_fixtures.py`, `etaBDisplay.test.tsx`, `cosmologyResult.test.tsx`: the bundled runs | the flag is `True`, the page says "placeholder" | the flag is `False`, the frequencies are the engine's grid, twelve curves with ratios below 0.01, the page has the engine's note and no "placeholder" | the runs were computed again with P1-06 |
+| `cosmology-regression.spec.ts`; `domain-results.spec.ts` "a run's Result shows its values …" | the panel says "end of M3's window"; the Result has one curve | "today", the engine's note, the spectrum and three detector curves; four curves, the note, six ratios, and a fifth curve on demand | the same |
+| `visualizer-accuracy.spec.ts`, numbers without a source | nothing with digits outside the listed elements | the engine's note and the curves' citation are listed too; the note is compared word for word with the store and the run's HDF5 file | the note has numbers, and they are the engine's |
 | `e2e/live/api-outage.spec.ts` "unreachable, …: the home page renders …" | counts requests as soon as the form is there | waits for the potential preview's own message first, then counts; the limit and the silence afterwards are the same | since P4-04 the home page asks for V(ψ) once, 250 ms after the form. On a quick machine that fell inside the 1.5 s of silence |
 | `test_api_hardening.py::test_openapi_document_is_valid_and_every_route_is_typed` | JSON, an event stream, text, or a zip | or exactly `text/csv` as a string | a new kind of answer, declared in the document |
 | `test_ci_actions_pinned.py::test_jobs_and_dependency_review_settings_are_unchanged` | 17 jobs | the same 17 and `detector-curves`, `viz-soak` | two new jobs; still an exact comparison |
@@ -356,6 +376,7 @@ Coverage is kept or raised in each.
 |---|---|
 | `mapFrameByPhase` and `pickFrame` in `useFrameAt.ts` (the browser's own pairing, by the frame's number within a phase) | the served alignment: `cosmic_forge_viz.alignment`, `useFrameOf` |
 | `VisualizerMasterContext` | `VisualizerPairContext`: master, partner and their alignment |
+| The asymmetry of M3's \|β\|² as `lepton_flow.chiral_gw` | the chirality of the same modes' power (decision 37); the run's \|β\|² is still its `F_GB` |
 | `openSseStream` and the options `transport`, `totalFrames`, `fps` of `openDomainStream` | the WebSocket. The API has no SSE route for frames (`domainVisualizationPath("sse")` is null for every domain), so the branch could not run |
 | the SDK's synchronous `openVisualizationStream` | the same name, now a promise of a signed-in socket |
 | `VisualizerLayout`'s "there is no frame stream until P4-05" | `LiveRunControl` |
@@ -363,6 +384,7 @@ Coverage is kept or raised in each.
 ### Shared and other lanes' files touched
 
 - `backend/src/ucgle_f1/m7_infer/pipeline.py`: `RunPipeline.run(on_modes=…)`, ten lines after M3's `on_module`. Lane physics edits the file elsewhere.
+- `backend/src/ucgle_f1/m6_gw/sgwb.py`: `BarycentricInterpolator` with `rng=0` (decision 40).
 - `worker.py`, `jobs.py`, `adapters/qcompass.py`, `m8_agent/{server,principal,qcompass_routes,observability}.py`; `packages/ts/qcompass-frontend-sdk/src/{client,services}.ts`.
 - `.github/workflows/ci.yml` (two jobs), `golden-images.yml` (new), `backend/pyproject.toml` (`addopts`), `playwright.config.ts`.
 - `NOTICE`: lanes physics-gw and router add one too. Keep one header and every lane's sections.
@@ -372,9 +394,8 @@ Coverage is kept or raised in each.
 
 ### What others need
 
-- **P1-06, when it meets this branch.** Three things then change by themselves: the bundled runs' spectra (write them with `scripts/gen_cosmology_fixtures.py`), the detector curves beside them, and the
-  axis labels. `viz_export` still labels the spectrum "end of M3's window" (`real.py`, `stage`); it is today's then. Show `spectra.sgwb.note` whenever it is set. `m6_gw/data/detectors.json` has its own curves for a
-  signal-to-noise ratio of 10 and other observing times: they are not these, so don't mix them in one plot without saying which is which.
+- **g2-gw-features and whoever changes a run's numbers.** Compute the bundled runs again: `scripts/gen_cosmology_fixtures.py`, then the sizes in `src/services/artifacts.ts`. The slow tests
+  of `test_cosmology_fixtures.py` say when it is needed.
 - **P1-05, P1-07.** `cosmology_source(pr, stage)` takes the first half from `mode_stage`. A longer M5 or budget makes the live view more useful, and needs nothing.
 - **P2-06 to P2-11.** A kernel that reports while it works can stream: send messages through the job context's `store_live`, as `LiveTimeline` does.
 - **P4-07 and whoever changes a panel.** Dispatch `golden-images.yml` on your branch and look at the images.
@@ -382,6 +403,7 @@ Coverage is kept or raised in each.
 
 ### Remaining
 
+- A run's CMB spectra (`spectra.cmb`) and pulsar overlap (`spectra.pta`), both from P1-06, have no view; they are in the result's JSON.
 - The live view was never used against a real Supabase project: with its pooler each look is a round trip, so the latency there is the network's.
 - WebSocket viewers per tenant are not limited. Each costs a place in a list and a socket, and each run watched costs one reader (about 40 small queries a second).
 - The seam between M2 and M1 (decision 13) and the synthetic demos are as P4-04 left them.
