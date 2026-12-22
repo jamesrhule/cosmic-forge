@@ -8,10 +8,18 @@ Potential (M2 kind ``natural``, keys ``f_a`` and ``Lambda``)::
 
     V(φ) = Λ⁴ (1 − cos(φ/f_a)).
 
-Kawai & Kim (arXiv:1702.07689) write V = Λ⁴(1 ± cos φ/f_a). The two signs
-are the same potential under φ → φ + π f_a, so M2's minus sign loses
-nothing: inflation runs on 0 < φ < π f_a and the field rolls towards the
-minimum at φ = 0.
+Kawai & Kim (arXiv:1702.07689, Eq. 5) write V = Λ⁴(1 + cos φ_KK/f): their
+field rolls up through 0 < φ_KK < π f to the minimum at φ_KK = π f. M2's
+rolls down from φ < π f_a to the minimum at φ = 0. The map between them is
+:func:`kawai_kim_field`,
+
+    φ_KK = π f_a − φ,
+
+not a sign that can be dropped: V agrees at mapped points, but φ̇_KK = −φ̇,
+and their couplings ξ_KK(φ_KK) and ϑ(φ_KK) must be evaluated at φ_KK
+(``m7_infer/couplings.py``). The other map that takes one V to the other,
+φ_KK = π f_a + φ, is the mirror image: it rolls down from 2π f, not through
+the paper's region.
 
 Published benchmark (LEDGER, JAMES DECISION 11, following the paper):
 f_a = 8.7 M_Pl, Λ fixed by A_s = 2.207 × 10⁻⁹ at N_e = 60 e-folds before
@@ -46,12 +54,23 @@ an independent numerical evaluation through M2's compiled potential
 from __future__ import annotations
 
 import math
+from typing import TypeVar
+
+import numpy as np
+from numpy.typing import NDArray
 
 # Kawai & Kim (arXiv:1702.07689) natural-inflation benchmark, as recorded
 # in docs/build/LEDGER.md (JAMES DECISION 11).
 KK_F_A: float = 8.7          # axion decay constant, M_Pl
 KK_A_S: float = 2.207e-9     # scalar amplitude at the pivot
 KK_N_E: float = 60.0         # e-folds between pivot exit and end of inflation
+
+_Phi = TypeVar("_Phi", float, NDArray[np.float64])
+
+
+def kawai_kim_field(phi: _Phi, f_a: float) -> _Phi:
+    """Kawai & Kim's field at M2's φ: φ_KK = π f_a − φ (module docstring)."""
+    return math.pi * f_a - phi
 
 
 def natural_epsilon(phi: float, f_a: float) -> float:
@@ -91,6 +110,7 @@ __all__ = [
     "KK_A_S",
     "KK_F_A",
     "KK_N_E",
+    "kawai_kim_field",
     "kawai_kim_natural_params",
     "natural_epsilon",
     "natural_lambda_from_As",

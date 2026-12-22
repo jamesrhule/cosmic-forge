@@ -44,6 +44,17 @@ which is used here; its Eq. 8 prints N_χ/(24·4π), with which this module's
 Y_L is 4π times the route's (relative disagreement 11.6,
 ``tests/unit/test_m4_v4_route.py``).
 
+The anomaly coefficient N_{R−L}/(24 (4π)²) = −3/(384π²) and Kawai & Kim's
+(arXiv:1702.07689, Eq. 1: 3/(16π²)) differ by a factor −24. Both papers
+define RR̃ = ½ε RR and write ⟨RR̃⟩ as the same integral of their mode
+functions, so for the same mode functions their n_L (Eq. 17) is −24 times
+this module's. It is a difference in normalisation between the papers: the
+pipeline keeps V3's coefficient, and a comparison with 1702.07689 converts
+that paper's n_L. The mode functions differ in normalisation too, |h_k|² →
+1/(a²k) there (Eqs. 10, 13) and 2/(a²k) here, which makes the printed cut-off
+results (their Eq. 19, V3 Eq. 2.30) differ by −12 for the same CS coupling.
+``tests/unit/test_kk_mapping.py`` checks both factors.
+
 Mode equation (V3 Eq. 2.14 with the Gauss–Bonnet sound speed of
 ``m7_infer/couplings.py``): u″ + [k² P/Q − z″/z] u = 0, u = z h,
 Q_λ = 1 + δ_T − λ k g, P_λ = Q_λ + Δ. Unlike M3 (which integrates only the
@@ -63,13 +74,30 @@ module on the rescaled background and k-grid and reports
 |Y_L(c)/Y_L − 1|.
 
 Reheating. After inflation the inflaton oscillates (w = 0) until it decays
-at T_reh: n_L a³ and ρ a³ are both conserved, so n_L/ρ is; at reheating
+at T_reh. Following V3 (Eq. 4.8 at w = 0) n_L a³ is taken as conserved from
+τ_end on, like ρ a³, so n_L/ρ is; at reheating
 ρ = (π²/30) g_* T⁴ and s = (2π²/45) g_* T³ = (4/3) ρ/T, hence
 
     Y_L ≡ n_L/s = n_L(τ_end) · (3 T_reh / 4) / ρ_end = n_L(τ_end) T_reh / (4 H_end²),
 
 with ρ_end = 3 H_end² (M_Pl = 1) from M2's trajectory and T_reh the run's
 input. g_* cancels. Y_L is conserved afterwards; M5 converts it.
+
+That n_L a³ is conserved after τ_end is an assumption, and by the formula
+above it does not hold for modes that re-enter the horizon before T_reh:
+Σ_λ B_λ is constant only while a mode is outside it, and falls as (aH/k)⁴
+inside. On the Kawai–Kim fixture (T_reh = 1.5e9 GeV) the horizon scale aH
+shrinks by 7.6e-5, every mode of the ``fast`` band is inside it at T_reh
+(k/(aH) = 1.3 to 131), and about 4e-7 of the band's charge at τ_end is left
+there, under 1e-6 at any phase of the oscillation
+(``tests/unit/test_reheating_assumptions.py``). So Y_L is the
+charge at the end of inflation, diluted to T_reh. The V4 route makes the same
+step, so ``v4_rel_disagreement`` cannot see it. η_B is refused today on the
+UV band; before that refusal can lift (P1-07/P1-08), either the bracket is
+evaluated at T_reh or the lepton number is shown to be fixed earlier.
+
+The energy left at τ_end bounds T_reh: (π²/30) g_* T_reh⁴ ≤ 3 H_end²
+(:func:`check_reheating_temperature`). M4 refuses a run above it.
 
 Band. The k-integral runs over the run's k-grid (the M3 grid). On the
 pipeline's grids that band lies entirely outside the horizon at the end of
@@ -95,6 +123,7 @@ from numpy.typing import NDArray
 from scipy.integrate import solve_ivp
 from scipy.interpolate import CubicSpline
 
+from ..m1_background.background import G_STAR_SM, M_PL_GEV
 from .adiabatic import ADIABATIC_ORDER, AdiabaticJ, Background, adiabatic_omega_parts
 
 if TYPE_CHECKING:
@@ -373,6 +402,22 @@ class LeptonNumber:
 def _k_integral(k: NDArray[np.float64], per_mode: NDArray[np.float64]) -> float:
     """∫ d³k/(2π)³ = ∫ d ln k k³/(2π²), trapezoid on the run's log grid."""
     return float(np.trapezoid(k**3 * per_mode, np.log(k)) / (2.0 * math.pi**2))
+
+
+def check_reheating_temperature(bg: TensorBackground, T_reh: float) -> None:
+    """Refuse a T_reh (M_Pl) that needs more energy than inflation leaves.
+
+    Instant reheating at τ_end is the hottest case: (π²/30) g_* T⁴ = 3 H_end².
+    Above it Y_L = n_L T_reh/(4 H_end²) would keep growing with no energy to pay
+    for it.
+    """
+    H_end = float(bg.arrays.H[-1])
+    T_max = (90.0 * H_end**2 / (math.pi**2 * G_STAR_SM)) ** 0.25
+    if not T_reh <= T_max:
+        msg = (f"T_reh = {T_reh * M_PL_GEV:.3g} GeV is above {T_max * M_PL_GEV:.3g} GeV, the highest "
+               "reheating temperature the energy left at the end of inflation allows "
+               f"((π²/30) g* T⁴ = 3 H_end² M_Pl², g* = {G_STAR_SM:g})")
+        raise ValueError(msg)
 
 
 def uv_probe_modes(k: NDArray[np.float64]) -> tuple[float, float]:

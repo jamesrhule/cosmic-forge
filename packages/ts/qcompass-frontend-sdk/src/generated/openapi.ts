@@ -797,7 +797,19 @@ export interface components {
             /** Method */
             method: string;
         };
-        /** EtaB */
+        /**
+         * EtaB
+         * @description η_B of a run, with its budget and, when it is not published, the reason.
+         *
+         *     What its lepton number n_L/s assumes: (1) n_L a³ is conserved from the end of
+         *     inflation to T_reh (arXiv:2007.08029 Eq. 4.8 at w = 0). For modes that re-enter
+         *     the horizon in between it is not: by the same anomaly formula about 4e-7 of
+         *     the default configuration's charge is left at T_reh
+         *     (tests/unit/test_reheating_assumptions.py). (2) The anomaly coefficient is
+         *     −3/(384π²), arXiv:2007.08029 Eq. 2.24. arXiv:1702.07689 Eq. 1 uses 3/(16π²), −24
+         *     times that: a difference in normalisation between the papers, so the two n_L
+         *     are compared only after conversion (tests/unit/test_kk_mapping.py).
+         */
         EtaB: {
             budget: components["schemas"]["UncertaintyBudget"];
             /** Refusal */
@@ -1120,8 +1132,16 @@ export interface components {
         };
         /** RunResult */
         RunResult: {
-            /** F Gb */
-            F_GB: number;
+            /**
+             * F Gb
+             * @description Mean over the run's k band of the helicity-averaged |β_k|² at the end of M3's conformal-time window. It measures the mixing the couplings induce in M3's plane-wave basis of frequency k; it depends on that basis and is not Kawai & Kim's amplification (arXiv:1702.07689), which happens after the end of inflation. A sound-speed shift C alone gives a sub-horizon mode |β|² ≈ (C/4)²: at xi = 1e7 and k = 10, 9.1e-7 here against 9.3e-15 in the basis of the mode's own frequency. With the default couplings the value is Chern–Simons mixing only (2.80588e-17 with xi = 0.0085 and with xi = 0). Measured by tests/unit/test_m3_basis.py. Null when it is not published; F_GB_refusal says why.
+             */
+            F_GB: number | null;
+            /**
+             * F Gb Refusal
+             * @description Why F_GB is not published, or null when it is. The arrays of spectra.sgwb and spectra.modes are the same |β|² and are empty when this is set; spectra.sgwb.note then says so.
+             */
+            F_GB_refusal?: string | null;
             audit: components["schemas"]["AuditReport"];
             config: components["schemas"]["RunConfig"];
             /**

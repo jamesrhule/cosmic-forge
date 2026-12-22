@@ -11,7 +11,7 @@ from __future__ import annotations
 import numpy as np
 
 from ..domain import AuditCheck, AuditCheckId, AuditVerdict
-from .pipeline import PipelineResult, eta_B_refusal
+from .pipeline import F_GB_refusal, PipelineResult, eta_B_refusal
 
 
 def _mk(
@@ -34,7 +34,21 @@ def _mk(
     )
 
 
+def _refused(cid: AuditCheckId, name: str, references: list[str], what: str,
+             reason: str) -> AuditCheck:
+    # A refused number (pipeline.eta_B_refusal, F_GB_refusal) is not published
+    # here either: FAIL, no value, the reason in the notes.
+    return _mk(cid, name, "FAIL", value=None, references=references,
+               notes=f"{what} refused: {reason}")
+
+
 def run_s1_unitarity(pr: PipelineResult) -> AuditCheck:
+    """||α|² − |β|² − 1| of M3's modes.
+
+    Necessary, not sufficient: it is small for any solution of the mode equation
+    with the wrong couplings too (``m3_modes/chiral.py``, "How it is solved").
+    ``tests/unit/test_m3_convergence.py`` tests |β|² itself.
+    """
     drift = float(np.max(pr.modes.unitarity_drift))  # type: ignore[attr-defined]
     tol = 1e-12
     return _mk(
@@ -49,27 +63,29 @@ def run_s1_unitarity(pr: PipelineResult) -> AuditCheck:
 
 def run_s2_parity_flip(pr: PipelineResult) -> AuditCheck:
     # Parity flip ⟺ β_+ ↔ β_-. We compute the modulus symmetry.
+    name, refs = "Parity asymmetry non-trivial", ["1702.07689"]
+    if (reason := F_GB_refusal(pr)) is not None:
+        return _refused("S2", name, refs, "|β|²", reason)
     symm = float(np.max(np.abs(
         np.abs(pr.modes.beta_plus) ** 2  # type: ignore[attr-defined]
         - np.abs(pr.modes.beta_minus) ** 2  # type: ignore[attr-defined]
     )))
     return _mk(
-        "S2", "Parity asymmetry non-trivial", "PASS_R" if symm > 0.0 else "FAIL",
+        "S2", name, "PASS_R" if symm > 0.0 else "FAIL",
         value=symm,
-        references=["1702.07689"],
+        references=refs,
     )
 
 
 def run_s3_gb_decoupling(pr: PipelineResult) -> AuditCheck:
     # GB → 0 should give F_GB → 0 in the limit xi=0.
+    name, refs = "GB→0 decoupling", ["2403.09373"]
+    if (reason := F_GB_refusal(pr)) is not None:
+        return _refused("S3", name, refs, "F_GB", reason)
     xi = float(pr.config.couplings.xi) if pr.config else 0.0  # type: ignore[union-attr]
     F = float(np.mean(pr.modes.F_GB_per_mode()))  # type: ignore[attr-defined]
     ok = (abs(xi) > 1e-8) or (F < 1e-6)
-    return _mk(
-        "S3", "GB→0 decoupling", "PASS_P" if ok else "FAIL",
-        value=F,
-        references=["2403.09373"],
-    )
+    return _mk("S3", name, "PASS_P" if ok else "FAIL", value=F, references=refs)
 
 
 def run_s4_reheating_continuity(pr: PipelineResult) -> AuditCheck:
@@ -94,6 +110,11 @@ def run_s5_anomaly_cross_check(pr: PipelineResult) -> AuditCheck:
     (NaN: the route could not run, or the legacy path, which has none).
     INAPPLICABLE when there is no V4 value or ΔN_L is exactly 0 (a parity
     zero: both routes give 0).
+
+    Agreement does not cover what the two routes share (``v4_route.py``): in
+    particular both take n_L a³ as conserved from the end of inflation to T_reh,
+    and by the anomaly formula about 4e-7 of the default run's charge is left
+    there (``tests/unit/test_reheating_assumptions.py``).
 
     Until round 5 this compared two evaluations of one ODE solution (ratio 1
     by construction), and before P1-04 two unnormalised proxies.
@@ -147,17 +168,10 @@ def run_s7_energy_conservation(pr: PipelineResult) -> AuditCheck:
     return _mk("S7", "Energy positivity", "PASS_R" if ok else "FAIL")
 
 
-def _refused_eta(cid: AuditCheckId, name: str, reason: str) -> AuditCheck:
-    # A refused η_B (pipeline.eta_B_refusal) is not published here either:
-    # FAIL, no value, the reason in the notes.
-    return _mk(cid, name, "FAIL", value=None, references=["1807.06209"],
-               notes=f"η_B refused: {reason}")
-
-
 def run_s8_sphaleron_decoupling(pr: PipelineResult) -> AuditCheck:
     # Sanity: η_B within observationally plausible range [1e-15, 1e-7].
     if (reason := eta_B_refusal(pr)) is not None:
-        return _refused_eta("S8", "η_B within physical band", reason)
+        return _refused("S8", "η_B within physical band", ["1807.06209"], "η_B", reason)
     eta = pr.eta_B
     ok = 1e-15 < abs(eta) < 1e-7 if np.isfinite(eta) else False
     return _mk(
@@ -178,15 +192,32 @@ def run_s9_precision_budget(pr: PipelineResult) -> AuditCheck:
     )
 
 
+S10_MAX_BETA2 = 1e6
+
+
 def run_s10_ghost_bound(pr: PipelineResult) -> AuditCheck:
-    # A |β|² proxy (it must not diverge), not a ghost bound. We found no ghost
-    # bound in arXiv:2403.09373 (v1 to v3); P1-08 sets this check's source.
+    """No ghost, a valid first-order expansion, and no diverging helicity.
+
+    FAIL when :func:`~.pipeline.F_GB_refusal` refuses, i.e. when over the run's
+    window and band the kinetic coefficient Q_λ = G_T − λkg or the gradient
+    coefficient P_λ = F_T − λkg reaches zero, a first-order parameter reaches 1,
+    the Gauss–Bonnet truncation error exceeds 1 % (``couplings.TensorValidity``),
+    a mode diverged, or none of this was checked; and when the larger |β|² of
+    the two helicities, the check's ``value``, reaches 1e6. The CS part of Q_λ > 0
+    is arXiv:2007.08029 Eqs. 2.9–2.10. We found no ghost bound in
+    arXiv:2403.09373 (v1 to v3); P1-08 sets that reference.
+    """
     modes = pr.modes  # type: ignore[assignment]
-    max_beta = float(np.max(np.abs(modes.beta_plus) ** 2))  # type: ignore[attr-defined]
+    max_beta = float(max(np.max(np.abs(b) ** 2)
+                         for b in (modes.beta_plus, modes.beta_minus)))  # type: ignore[attr-defined]
+    refused = F_GB_refusal(pr)
+    validity = pr.tensor_validity
+    notes = refused or (validity.summary() if validity is not None else "")
     return _mk(
-        "S10", "Ghost check (|β|² proxy)",
-        "PASS_S" if max_beta < 1e6 else "FAIL", value=max_beta,
-        references=["2403.09373"],
+        "S10", "Ghost check (G_T, F_T, k g and the worst |β|²)",
+        "PASS_S" if refused is None and max_beta < S10_MAX_BETA2 else "FAIL",
+        value=max_beta if np.isfinite(max_beta) else None, tolerance=S10_MAX_BETA2,
+        references=["2007.08029", "2403.09373"], notes=notes,
     )
 
 
@@ -202,11 +233,13 @@ def run_s12_horizon_crossing(pr: PipelineResult) -> AuditCheck:
 
 
 def run_s13_sgwb_chirality(pr: PipelineResult) -> AuditCheck:
+    name, refs = "SGWB chirality |χ| ≤ 1", ["2403.09373"]
+    if (reason := F_GB_refusal(pr)) is not None:
+        return _refused("S13", name, refs, "|β|²", reason)
     chi = np.max(np.abs(pr.sgwb.chirality))  # type: ignore[attr-defined]
     return _mk(
-        "S13", "SGWB chirality |χ| ≤ 1",
-        "PASS_R" if chi <= 1.0 + 1e-9 else "FAIL", value=float(chi),
-        references=["2403.09373"],
+        "S13", name, "PASS_R" if chi <= 1.0 + 1e-9 else "FAIL", value=float(chi),
+        references=refs,
     )
 
 
@@ -218,7 +251,7 @@ def run_s14_validation_v2(pr: PipelineResult) -> AuditCheck:
     # the reference) lies inside it. Not a comparison at 10 %, and not a recovery
     # of Kawai & Kim, who give no η_B value (Decision 23).
     if (reason := eta_B_refusal(pr)) is not None:
-        return _refused_eta("S14", _S14_NAME, reason)
+        return _refused("S14", _S14_NAME, ["1807.06209"], "η_B", reason)
     eta = pr.eta_B
     ok = 1e-14 < abs(eta) < 1e-7 if np.isfinite(eta) else False
     return _mk(

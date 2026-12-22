@@ -98,7 +98,9 @@ class AnomalyResult:
     # P1-04 quadrature cross-check of the k-integral: mpmath.quad at 30
     # digits vs scipy.integrate.quad on the same interpolated integrand.
     quad_rel_disagreement: float = float("nan")
-    quad_flag: bool = False               # True when disagreement > 1e-8
+    # True when they disagree by more than 1e-8, or when the check did not run
+    # (the default: fail closed). ``eta_B_refusal`` refuses on it.
+    quad_flag: bool = True
     # |ΔN_L(a → c·a) / ΔN_L(a) − 1| (module docstring). 0 for a physical
     # (normalisation-invariant) ΔN_L; c − 1 for the current M4 (P1-04).
     normalisation_residual: float = float("nan")
@@ -116,7 +118,8 @@ class AnomalyResult:
     n_L_end: float = float("nan")
     adiabatic_order: int = 0
     # Physical path only: why it could not evaluate n_L for this run (e.g. a
-    # trajectory too short to start the lowest mode in its adiabatic vacuum).
+    # trajectory too short to start the lowest mode in its adiabatic vacuum, or a
+    # T_reh above the energy left at the end of inflation).
     # The run completes; ``eta_B_refusal`` refuses η_B with this reason.
     physical_error: str | None = None
     # Physical path diagnostics (not refusal conditions):
@@ -168,7 +171,12 @@ def quad_cross_check(log_k: NDArray[np.float64], per_mode: NDArray[np.float64]) 
     Both integrate the same piecewise-linear interpolant (``np.interp``
     semantics), with mpmath split at every node so each sub-interval is
     smooth. Returns (relative disagreement, flag); flag is True above
-    :data:`QUAD_FLAG_THRESHOLD` (P1-04).
+    :data:`QUAD_FLAG_THRESHOLD` (P1-04), and ``eta_B_refusal`` refuses on it.
+
+    Both are exact for that interpolant (≲ 1e-13 apart in practice), so the
+    check catches a failure of either library. It says nothing about how well
+    the k-grid resolves the integrand; ``physical.uv_share`` and the P1-07
+    budget are about that.
     """
     import mpmath as mp
 
@@ -243,14 +251,15 @@ def delta_N_L(inp: AnomalyInputs) -> AnomalyResult:
 def _physical_delta_N_L(inp: AnomalyInputs) -> AnomalyResult:
     """P1-04 physical path (``physical.py``): ΔN_L = Y_L = n_L/s at reheating.
 
-    If the path cannot run (``ValueError``/``RuntimeError`` from the mode
-    solver, e.g. a trajectory that does not reach k/(aH) = 100 for the lowest
-    mode), the run still completes: M4 returns NaN with ``physical_error`` set,
+    If the path cannot run (``ValueError``/``RuntimeError``, e.g. a trajectory
+    that does not reach k/(aH) = 100 for the lowest mode, or a T_reh above the
+    energy left at the end of inflation), the run still completes: M4 returns NaN with ``physical_error`` set,
     and η_B is refused with that reason (fail closed, never a crash).
     """
     bg = _phys.TensorBackground(inp.background)  # type: ignore[arg-type]
     k = np.asarray(inp.modes.k, dtype=float)
     try:
+        _phys.check_reheating_temperature(bg, inp.T_reh)
         res = _phys.lepton_number(bg, k, inp.T_reh)
         # Start-time sensitivity: the same modes started at half the k/(aH).
         half = _phys.lepton_number(bg, k, inp.T_reh, x_start=0.5 * _phys.X_START, uv_probe=False)

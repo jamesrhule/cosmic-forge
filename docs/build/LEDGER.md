@@ -365,6 +365,7 @@
   - **Why.** M1 (P1-01) integrates the post-inflation ρ_φ + ρ_r system from a fixed ρ_φ = 1e-9. It does not cover inflation, where the modes evolve, and it is not matched to M2's ρ_end (2.57e-11 for the fixture).
   - **Known gap.** The fixture's inputs are not mutually consistent: Γ_φ = 1e8 GeV implies T_reh ≈ 8.4e12 GeV under instantaneous decay, against the 1.5e9 GeV input. M4 uses the input T_reh. Matching M1 to M2's end of inflation is routed to P1-05/P1-07.
   - **Pinned by.** `backend/tests/unit/test_m4_units_and_refusal.py::test_delta_n_l_divides_by_t_reh_in_reduced_planck_units` and `backend/tests/unit/test_m4_physical.py::test_delta_n_l_is_y_l_at_reheating`.
+  - **Added 2026-12-22 (G1-PHYS, physics-7).** T_reh is also refused above (90 H_end²/(π² g*))^{1/4}, the energy available at the end of inflation (2.25e15 GeV on the fixture), before M4 solves anything. Γ_φ and T_reh are still not made mutually consistent; that stays with P1-05 to P1-07.
 - **[Decision-by-build 23] M4's modes start in V3's adiabatic vacuum at k/(aH) = 100.** (lane P1-04, `docs/build/lanes/W1-p104.md`)
   - **The decision.** Each M4 mode starts at k/(aH) = 100 on the full M2 trajectory, in V3's adiabatic vacuum (arXiv:2007.08029 Eq. 3.14, Ω to the subtraction order), not V3's Whittaker mode (Eq. 2.20). M3's own grid is unchanged: changing it changes the frozen-audit numbers, and it stays P1-07 work.
   - **Why.** k_min|τ_start| ≫ 1 then holds for every M4 mode (PHYS3 routing 3), and the results do not depend on the start (100 vs 200 agree to < 1e-5).
@@ -432,6 +433,7 @@
     An overall normalisation error common to both routes is caught by the de Sitter and Stewart–Lyth anchors, not by the cross-check.
   - **Why.** Each shared item is a convention or an analytic result with its own tests. The counterterm-scale blind spot (order 4 → 2 at 3.7e-5, ×3 at 7.3e-5, both inside the 2.45e-3 budget) follows from them and is pinned. Counterterm correctness is pinned separately by `test_m4_adiabatic.py`, against V3 Eq. 3.21 order by order.
   - **Pinned by.** `::test_counterterm_scale_errors_below_the_budget_are_invisible_by_design` and `::test_the_counterterm_is_a_small_share_of_n_l_on_the_fast_band`.
+  - **Added 2026-12-22 (G1-PHYS, physics-2).** Both routes also take n_L a³ as conserved from the end of inflation to T_reh. By M4's own formula about 4e-7 of the default run's charge is left at T_reh, because the band re-enters first. The cross-check cannot see this. It has to be settled before the UV refusal may lift (P1-07/P1-08).
 - **[Decision-by-build 33] The route's anomaly constant is V4 Eq. 1's, and n_L = −Q_A follows V3's sign.** (lane R5-PHYS, R5-PHYS-4, amended by the coordinator after the verifier's LOW at `v4_route.py:30`)
   - **The decision.** The route uses N_χ/(24(4π)²) with N_χ = 3, not Eq. 8's printed N_χ/(24·4π).
     - V3 Eq. 2.24 also gives Eq. 1's constant.
@@ -1041,9 +1043,11 @@ CLI: `bake` (JSON + Zarr, `--formula-variant`), `demo`, `serve`, `check` (now 8 
   - `xi` is UCGLE-F1's linear ξ(φ) = xi·φ. It stands for ξ_KK′/8 over the window, but it has no ξ_KK″ term. This is a model difference, not a fit.
   - `M_star`, `M1` and `S_E2` have no counterpart in the tensor action, and M1–M6 do not read them.
   - Kawai & Kim's equation numbers beyond Eq. 2 are still unverified, because arXiv is unreachable from the sandbox.
+  - **Corrected 2026-12-22 (G1-PHYS, physics-1).** This entry evaluated ξ_KK at M2's coordinate instead of the paper's. The map is φ_KK = π f_a − φ, so dφ_KK = −dφ: our `xi` stands for −ξ_KK′(φ_KK)/8, which is +1.98e8 at τ = −5, +3.42e8 at τ = −1 and +3.55e10 at ε = 1, and θ_grav/f_a stands for −γ/2. No run used the old values. Pinned by `backend/tests/unit/test_kk_mapping.py`.
 - **[P1-03] Natural benchmark.** New module `m2_scalar/natural.py`, with slow-roll closed forms for V = Λ⁴(1 − cos φ/f_a). M2's minus sign is the paper's "±" under φ → φ + πf_a.
   - f_a = 8.7, A_s = 2.207e-9, N_e = 60 give Λ = 7.1154324599829784e-3 M_Pl and m = Λ²/f_a = 5.82e-6 M_Pl. Decision 11 quotes m ≈ 5e-6; at one significant figure the computed value rounds to 6e-6, and it is reported as computed.
   - The test reproduces A_s to 1e-9 through M2's compiled V and V′, with a root-found φ_end and the N integral done by quadrature, independently of the closed form.
+  - **Corrected 2026-12-22 (G1-PHYS, physics-1).** M2's sign corresponds to the paper's under φ_KK = π f_a − φ, a shift and a reflection, not a shift alone.
 - **[P1-03] Initial field for `natural`.** φ₀ = min(φ_*(N_e = 60), πf_a(1 − 10⁻⁶)).
   - For the benchmark's f_a = 8.7, the old hilltop start (≈ 1650 e-folds) never ends inflation within the trajectory's N_max = 80, so φ₀ is now the N_e = 60 pivot.
   - For f_a ≲ 1 (the audit conftest's f_a = 1), φ_*(60) is within 1e-13 of the hilltop. The old hilltop bound still applies, so audit behaviour is unchanged.
@@ -1266,6 +1270,7 @@ CLI: `bake` (JSON + Zarr, `--formula-variant`), `demo`, `serve`, `check` (now 8 
   - Its header now says what it is: the benchmark potential with UCGLE-F1 couplings, not P1-08's V2 config; η_B not computable yet; the fixture's 6.1e-10 synthetic.
   - No test loaded the file. One new test now checks that its potential equals `kawai_kim_natural_params()`.
   - Its `Gamma_phi: 1.0e-6` (and the frozen conftest's) is now read as GeV, i.e. 4.1e-25 M_Pl. Only M1 (S4/S7) reads it; recorded, not changed.
+  - **Corrected 2026-12-22 (G1-PHYS, physics-1).** Read −γ/2 = −0.5 for "γ/2 = 0.5", and +1.98e8 to +3.55e10 for "ξ_KK′/8 (−0.2 → −63)"; see "[P1-03] Mapping to Kawai & Kim".
 - **[PH-H1] The frozen Gate 1 condition is met literally.** With the fix, `test_gb_to_zero_decoupling` passes on the default path. Over ξ ∈ logspace(−6, −2, 9) on its config, f − f0 runs from −5.2e-30 to +2.5e-27.
   - For ξ ≥ 1e-3 it holds by physics: f − f0 = +2.2e-29 at 1e-3 and +2.5e-27 at 1e-2, matching the first-order prediction 2.53e-23·ξ².
   - For ξ ≲ 3e-4 the GB signal (≤ 2.3e-30) is below the integrator floor (≈ 1e-29), and the inequality holds there by its 1e-9 slack.
@@ -1298,9 +1303,12 @@ CLI: `bake` (JSON + Zarr, `--formula-variant`), `demo`, `serve`, `check` (now 8 
 - **[PH-H2] Routed to P1-07: the uncertainty budget is heuristic.** Fixed stat 1e-4, grid 2e-3 and inputs 1e-3, and `scheme = max(1e-3, drift)`, which reads a NaN drift as 1e-3 (guarded in `eta_B_refusal`, not in `_budget_total`).
 - **[PH-H1] Routed to P1-07: the high-precision window (to τ = −1e-3) is not converged.** DOP853 steps over the end-of-inflation coupling growth (it needs max_step or dense control).
 - **[PH-H2] Routed to P1-07: mpmath escalation at `high`.** 39 of 64 fixture modes still escalate to mpmath (drift 1e-12 to 8.4e-9 > 1e-12; 2 s at k = 1, 30 s at k = 100). Before the fix it was 64/64.
+  - **Done 2026-12-22 (G1-PHYS).** The escalation sampled the couplings at about 11 points and returned wrong coefficients; it is now an adaptive 50-digit integrator that evaluates them at every substep.
 - **[PH-H2] Routed to P1-07: S1 FAILs at `fast` and `standard`.** rtol 1e-6 / 1e-8 gives drift 1.8e-6 / 1.3e-7 > 1e-8. That is integrator tolerance now, not the extraction.
+  - **Done 2026-12-22 (G1-PHYS).** M3 solves for (α, β) itself; S1 passes at every precision (drift 4.4e-16 at `fast`).
 - **[PH-L S6] Routed to P1-07: S6 measures quadrature agreement, not an adiabatic residual.**
 - **[PH-M fixture couplings / YAML] Routed to P1-08: the paper-valued `kawai_kim_v2.yaml` and the V2 η_B `xfail`.** θ_grav/f̂_a = γ/2 = 0.5, and an ξ that represents ξ_KK′/8 (−0.2 → −63 over the window, with ξ_KK″ ≠ 0, which the linear model cannot carry). The V2 η_B `xfail` is P1-08's too (R4).
+  - **Corrected 2026-12-22 (G1-PHYS, physics-1).** Read −γ/2 = −0.5 for "γ/2 = 0.5", and +1.98e8 to +3.55e10 for "ξ_KK′/8 (−0.2 → −63)"; see "[P1-03] Mapping to Kawai & Kim".
 - **[PH-M tests] Routed to P1-08: changes to the frozen suite.** Any change to the frozen suite (the non-discriminating parity and S3 tests above) goes through P1-08/P1-12 with James's `physics-reviewed` label.
 - **[PH-H2] Routed to another lane, now done: worker and agent η_B gating.** Every place a pipeline η_B reaches a user must apply `ucgle_f1.m7_infer.pipeline.eta_B_refusal(pr)`. The lane named `m8_agent/runs.py` `validation_benchmarks_for(pr)` (unrefused `observed = pr.eta_B`, with `relativeError` and `status` derived from it; `worker.py` passes the rows into `build_run_result`) and the MCP scan in `m8_agent/tools/simulator.py` (`ScanCell.eta_B=float(pr.eta_B)`). It found `cli.py`, `adapters/qcompass.py`, `simulator.py:175` (`r.eta_B.value`) and S8/S14 already gated, and said the gating must land with or before this branch. It landed in `15e4e3c`; see `[W1 merge 3737f6a]`.
 - **[Gate 1 round 3, lane PHYS3] BLOCKED-ON-JAMES: none.** No new secret or environment variable name was introduced.
