@@ -464,7 +464,8 @@ class DetectorSensitivity(_Frozen):
         default=None, description="The signal-to-noise ratio a power-law-integrated curve is drawn for."
     )
     snr: float | None = Field(
-        default=None, description="Signal-to-noise ratio of this run's spectrum in this detector."
+        default=None, description="Signal-to-noise ratio of this run's spectrum in this detector; "
+        "null when the spectrum does not cover the part of the band that carries it."
     )
 
 

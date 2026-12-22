@@ -102,7 +102,7 @@ class ChiralTensorSpectrum:
     # Background at the end of inflation from this module's own chain, in the
     # form V3's adiabatic expansion reads (``m4_anomaly.adiabatic.Background``).
     end_background: Background
-    x_start: float = X_START_SPECTRUM
+    x_start: float | NDArray[np.float64] = X_START_SPECTRUM
 
     def omega_pm(self) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
         """(1 + χ)/2 · P_T and (1 − χ)/2 · P_T: V4 Eq. 12's split of the spectrum."""
@@ -244,15 +244,17 @@ def _mode(ch: _M3Chain, k: float, x_start: float, rtol: float) -> tuple[complex,
 
 
 def chiral_tensor_spectrum(arrays: CouplingArrays, k: NDArray[np.float64],
-                           x_start: float = X_START_SPECTRUM,
+                           x_start: float | NDArray[np.float64] = X_START_SPECTRUM,
                            rtol: float = SPECTRUM_RTOL) -> ChiralTensorSpectrum:
-    """P_T, χ, P_K, χ_K at the end of inflation on the comoving k-grid (module docstring)."""
+    """P_T, χ, P_K, χ_K at the end of inflation on the comoving k-grid (module docstring).
+
+    ``x_start`` is one start for all modes, or one for each."""
     ch = _M3Chain(arrays)
     k = np.asarray(k, dtype=float)
     P_T, chi = np.empty_like(k), np.empty_like(k)
     P_K, chi_K = np.empty_like(k), np.empty_like(k)
-    for i, kk in enumerate(k):
-        h, hp, dh, dhp = _mode(ch, float(kk), x_start, rtol)
+    for i, (kk, x0) in enumerate(zip(k, np.broadcast_to(x_start, k.shape), strict=True)):
+        h, hp, dh, dhp = _mode(ch, float(kk), float(x0), rtol)
         c3 = kk**3 / (2.0 * math.pi**2)
         P_T[i] = c3 * 2.0 * abs(h) ** 2
         P_K[i] = c3 * 2.0 * abs(hp) ** 2

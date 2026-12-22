@@ -155,7 +155,8 @@ export interface DetectorSensitivity {
   observation_years?: number | null;
   /** The signal-to-noise ratio a power-law-integrated curve is drawn for. */
   snr_threshold?: number | null;
-  /** Signal-to-noise ratio of this run's spectrum, computed from the curve. */
+  /** Signal-to-noise ratio of this run's spectrum, computed from the curve.
+   *  Null when the spectrum does not cover the part of the band that carries it. */
   snr?: number | null;
 }
 

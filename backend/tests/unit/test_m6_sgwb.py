@@ -31,10 +31,10 @@ from ucgle_f1.m7_infer.pipeline import PipelineResult, RunPipeline, build_run_re
 _FIXTURE = Path(__file__).resolve().parents[3] / "public" / "fixtures" / "runs" / "kawai-kim-natural.json"
 
 
-def _cfg(T_reh_GeV: float = 1.5e9, Gamma_phi: float = 1.0e8, **couplings: float) -> RunConfig:
+def _cfg(T_reh_GeV: float = 1.5e9, Gamma_phi: float = 1.0e8, potential: dict | None = None, **couplings: float) -> RunConfig:
     blob = json.loads(_FIXTURE.read_text())
     return RunConfig.model_validate({
-        **blob["config"], "precision": "fast", "agent": None,
+        **blob["config"], "precision": "fast", "agent": None, "potential": potential or blob["config"]["potential"],
         "couplings": {**blob["config"]["couplings"], **couplings},
         "reheating": {"T_reh_GeV": T_reh_GeV, "Gamma_phi": Gamma_phi},
     })
@@ -44,6 +44,17 @@ def _arrays(cfg: RunConfig, **kwargs: float) -> CouplingArrays:
     arrays = coupling_profile(cfg.potential, cfg.couplings, **kwargs).arrays
     assert arrays is not None
     return arrays
+
+
+def _natural(phi0: float, scale: float = 1.0) -> dict:
+    """The fixture's potential, ``scale`` times its Λ, with inflation starting at phi0."""
+    params = json.loads(_FIXTURE.read_text())["config"]["potential"]["params"]
+    return {"kind": "natural", "params": {"f_a": params["f_a"], "Lambda": scale * params["Lambda"], "phi0": phi0}}
+
+
+def _modulated(b: float, d: float) -> dict:
+    return {"kind": "custom", "customPython": "m**2*phi**2/2*(1+b*cos(phi/d))",
+            "params": {"m": 6e-6, "phi0": 15.5, "b": b, "d": d}}
 
 
 @pytest.fixture(scope="module")
@@ -161,7 +172,61 @@ def test_frequencies_do_not_depend_on_the_normalisation_of_a(arrays: CouplingArr
     np.testing.assert_allclose(other(f)[1], one(f)[1], rtol=1e-4)
 
 
+@pytest.mark.parametrize(("b", "d"), [(1e-3, 0.1), (1e-5, 0.004)])
+def test_a_small_feature_of_the_potential_is_followed(b: float, d: float) -> None:
+    """No polynomial of the spectrum converges here. The second one is so sharp that a mode
+    started at k/(aH) = 10 gets χ wrong by 11 %."""
+    sharp = _arrays(_cfg(potential=_modulated(b, d)))
+    history = ExpansionHistory(float(sharp.H[-1]), 1.5e9)
+    power = primordial_power(sharp, history)
+    dense = np.geomspace(1e-17, 1e-16, 600)                      # as close together as CAMB's wavenumbers
+    asked = [GRID_HZ[[0, 62, 65, 120]], *([dense] if d > 0.05 else [])]
+    for f in asked:
+        P_T, chi = power(f)
+        some = np.arange(f.size) if f.size < 10 else np.array([7, 301, 598])
+        k = f[some] * float(sharp.a[-1] * sharp.H[-1]) / history.f_end_Hz
+        exact = chiral_tensor_spectrum(sharp, k, x_start=300.0)
+        np.testing.assert_allclose(P_T[some], exact.P_T, rtol=1e-3)
+        np.testing.assert_allclose(chi[some], exact.chi, atol=1e-3 * np.max(np.abs(chi)))
+
+
 # ── what a run publishes ──────────────────────────────────────────────
+
+
+def test_a_run_with_a_small_feature_in_its_potential_publishes_everything() -> None:
+    result = compute_sgwb(None, _arrays(_cfg(potential=_modulated(1e-3, 0.1))), T_reh_GeV=1.5e9)  # type: ignore[arg-type]
+    np.testing.assert_array_equal(result.f_Hz, GRID_HZ)
+    assert np.all(np.isfinite(result.chirality)) and np.max(np.abs(result.chirality)) < 1e-7
+    assert result.detectors is not None and all(c.snr is not None for c in result.detectors)
+    assert result.cmb is not None and result.cmb.ell[-1] == 600 and result.cmb.TB is not None
+    assert "not computed" not in result.note
+
+
+def test_a_band_the_spectrum_does_not_reach_gets_no_ratio() -> None:
+    """One potential, two starts. Both spectra are the same where both exist. The run that starts
+    late says nothing about LISA, where the other has a ratio of 29."""
+    early, late = (compute_sgwb(None, _arrays(_cfg(potential=_natural(phi0, 9.5))), T_reh_GeV=1.5e9)  # type: ignore[arg-type]
+                   for phi0 in (12.0, 8.3))
+    assert early.detectors is not None and late.detectors is not None
+    ratios = {c.detector: c.snr for c in early.detectors}
+    assert ratios["LISA"] == pytest.approx(29.3, rel=0.01)
+    unreached = ["LISA", "Taiji", "Pulsar timing array (68 pulsars, 100 ns)"]
+    for curve in late.detectors:
+        if curve.detector in unreached:
+            assert curve.snr is None, curve.detector
+        else:
+            assert curve.snr == pytest.approx(ratios[curve.detector], rel=5e-3), curve.detector
+    assert f"No ratio is given for {', '.join(unreached)}: the spectrum does not cover" in late.note
+    assert "None of the detectors with a ratio would see it" in late.note
+    assert "listed detectors" not in late.note and "No ratio is given" not in early.note
+
+
+def test_a_run_outside_the_grid_gives_no_spectrum_and_no_verdict() -> None:
+    """Few e-folds and early reheating: every mode of the trajectory is above 1e4 Hz today."""
+    arrays = _arrays(_cfg(potential=_natural(6.5)))
+    result = compute_sgwb(None, arrays, T_reh_GeV=1.0e15)  # type: ignore[arg-type]
+    assert result.f_Hz.size == 0 and result.detectors is None
+    assert "is not computed: no mode from 1e-09 to 10000 Hz starts inside the horizon" in result.note
 
 
 def test_a_run_publishes_the_physical_spectrum(run: tuple[PipelineResult, RunResult], arrays: CouplingArrays) -> None:
@@ -213,6 +278,13 @@ def test_a_low_reheating_temperature_ends_the_spectrum_early() -> None:
     assert result.f_Hz[-1] <= FROZEN * result.f_end_Hz < result.f_Hz[-1] * 10.0**0.1
     np.testing.assert_array_equal(result.f_Hz, GRID_HZ[: result.f_Hz.size])  # still the common grid
     assert "to 46 Hz only" in result.note
+    # Ω_gw falls as f⁻² there, so what is above 46 Hz adds nothing to LIGO–Virgo–KAGRA's ratio.
+    # From T_reh = 5 MeV the spectrum ends at 7.8 Hz, below what that network measures best.
+    lower = compute_sgwb(None, _arrays(cfg), T_reh_GeV=5e-3)  # type: ignore[arg-type]
+    for spectrum, ground in ((result, True), (lower, False)):
+        assert spectrum.detectors is not None
+        ratios = {c.detector: c.snr for c in spectrum.detectors}
+        assert ratios["Taiji"] is not None and (ratios["LIGO–Virgo–KAGRA (design)"] is not None) is ground
 
 
 def test_an_impossible_reheating_temperature_gives_no_spectrum() -> None:

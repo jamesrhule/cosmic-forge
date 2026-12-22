@@ -808,7 +808,7 @@ export interface components {
             observation_years?: number | null;
             /**
              * Snr
-             * @description Signal-to-noise ratio of this run's spectrum in this detector.
+             * @description Signal-to-noise ratio of this run's spectrum in this detector; null when the spectrum does not cover the part of the band that carries it.
              */
             snr?: number | null;
             /**

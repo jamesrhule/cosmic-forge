@@ -12,6 +12,10 @@ h²Ω_s(f) is defined for every detector by
 
 The table holds one value per tenth of a decade, the average that leaves this integral
 unchanged for a spectrum that is flat over the bin: Ω_s⁻² = ∫ Ω⁻² df / Δf.
+
+A run whose trajectory starts late, or whose T_reh is low, gives its spectrum in a part of a
+detector's band only. What the rest would add is unknown, so the ratio is None unless the
+covered part carries it (``detector_curves``).
 """
 
 from __future__ import annotations
@@ -33,6 +37,8 @@ YEAR_S = 365.25 * 86400.0
 SNR_THRESHOLD = 10.0
 # Half a bin, as a factor in f.
 HALF_BIN = 10.0**0.05
+# Largest share of a published SNR² that may come from frequencies the run does not cover.
+MAX_MISSING = 1e-2
 
 
 @lru_cache(maxsize=1)
@@ -69,12 +75,20 @@ def six_digits(values: NDArray[np.float64]) -> list[float]:
     return [float(f"{v:.6g}") for v in values]
 
 
-def detector_curves(f_gw: NDArray[np.float64], h2_Omega_gw: NDArray[np.float64]) -> list[DetectorSensitivity]:
-    """For every detector its sensitivity and power-law-integrated curve, with this run's SNR."""
+def detector_curves(f_gw: NDArray[np.float64], h2_Omega_gw: NDArray[np.float64],
+                    covered: NDArray[np.bool_]) -> list[DetectorSensitivity]:
+    """For every detector its sensitivity and power-law-integrated curve, with this run's SNR.
+
+    ``h2_Omega_gw`` is the run's own spectrum where ``covered``, and elsewhere what it would be
+    if the primordial power stayed as it is at the edge. SNR² is the integral over the covered
+    frequencies. It is None when the others would carry more than ``MAX_MISSING`` of the whole.
+    """
     out = []
     for row in table()["detectors"]:
         f, om, years = np.array(row["f_Hz"]), np.array(row["h2_Omega_s"]), float(row["years"])
-        snr = signal_to_noise(f, om, years, f_gw, h2_Omega_gw)
+        whole = signal_to_noise(f, om, years, f_gw, h2_Omega_gw)
+        own = signal_to_noise(f, om, years, f_gw[covered], h2_Omega_gw[covered])
+        snr = own if own**2 >= (1.0 - MAX_MISSING) * whole**2 else None
         for kind, values, threshold in (("sensitivity", om, None),
                                         ("power-law-integrated", power_law_integrated(f, om, years), SNR_THRESHOLD)):
             out.append(DetectorSensitivity(
