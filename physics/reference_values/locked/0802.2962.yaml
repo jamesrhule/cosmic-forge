@@ -1,0 +1,38 @@
+# Locked: SHA256SUMS pins this file, and each value has its record in
+# backend/tests/data/citations.json. physics/reference_values/README.md says how to change one.
+paper: "0802.2962"
+title: "Leptogenesis"
+read: "PDF from export.arxiv.org, 2026-12-22"
+values:
+  sphaleron_sm:
+    value: "28/79"
+    unit: "1"
+    mass_dimension: 0
+    tolerance: 0
+    printed: "28/79, T > T_EWPT"
+    where: "Eq. (14.17), p. 84"
+    says: "Baryon number per B−L with one Higgs doublet, above the electroweak transition."
+  sphaleron_two_doublets:
+    value: "8/23"
+    unit: "1"
+    mass_dimension: 0
+    tolerance: 0
+    printed: "8/23, T > T_EWPT"
+    where: "Eq. (14.18), p. 84"
+    says: "The same with two Higgs doublets; Eq. (14.16) gives (24 + 4m)/(66 + 13m) for m doublets."
+  entropy_per_photon:
+    value: "7.04"
+    unit: "1"
+    mass_dimension: 0
+    tolerance: 7.1e-4
+    printed: "Y_ΔB = (n_γ0/s_0) η ≃ η/7.04"
+    where: "Eq. (1.2) and the text after it, p. 4"
+    says: "Entropy per photon today. The tolerance is half of the last printed digit."
+  sm_degrees_of_freedom:
+    value: "106.75"
+    unit: "1"
+    mass_dimension: 0
+    tolerance: 0
+    printed: "g* = 106.75"
+    where: "Eq. (4.6) and the text after it, p. 21"
+    says: "Relativistic degrees of freedom of the Standard Model."
