@@ -7,10 +7,11 @@ prints the licence, every file with its SHA-256, and the first lines of each tab
 from __future__ import annotations
 
 import hashlib
+import io
 import json
 import sys
+import tarfile
 import urllib.request
-import zipfile
 from pathlib import Path
 
 RECORD = "https://zenodo.org/api/records/3689582"
@@ -41,18 +42,21 @@ def main() -> int:
     print(json.dumps({k: rec.get(k) for k in ("id", "doi", "conceptdoi", "created", "modified", "revision")}, indent=1))
     print(json.dumps({k: meta.get(k) for k in (
         "title", "version", "publication_date", "license", "access_right", "creators", "related_identifiers", "notes",
-        "description")}, indent=1)[:6000])
+        "description")}, indent=1)[:9000])
+    print("DESCRIPTION", meta.get("description"))
     for f in rec["files"]:
         name = Path(f["key"]).name
         data = get(f["links"]["self"])
         print(f"FILE {f['key']} {f['size']} {f['checksum']}")
         (out / name).write_bytes(data)
         show(name, data)
-        if zipfile.is_zipfile(out / name):
-            with zipfile.ZipFile(out / name) as z:
-                for info in z.infolist():
-                    if not info.is_dir():
-                        show(info.filename, z.read(info))
+        if name.startswith("peak"):
+            continue
+        with tarfile.open(fileobj=io.BytesIO(data)) as tar:
+            for member in tar:
+                if member.isfile():
+                    handle = tar.extractfile(member)
+                    show(member.name, handle.read() if handle else b"")
     return 0
 
 

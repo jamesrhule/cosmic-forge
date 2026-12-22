@@ -21,3 +21,12 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - run: python3 -I scripts/plisc_probe.py "$RUNNER_TEMP/plisc"
+      # The record is CC BY 4.0 (Kai Schmitz, doi:10.5281/zenodo.3689582).
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: zenodo-3689582
+          path: |
+            ${{ runner.temp }}/plisc/record.json
+            ${{ runner.temp }}/plisc/power-law-integrated_sensitivities.tar.gz
+            ${{ runner.temp }}/plisc/strain_noise_power_spectra.tar.gz
+          retention-days: 1
