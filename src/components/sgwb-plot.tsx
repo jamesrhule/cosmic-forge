@@ -1,5 +1,5 @@
 import { Suspense, lazy } from "react";
-import type { SgwbSpectrum } from "@/types/domain";
+import type { DetectorSensitivity, SgwbSpectrum } from "@/types/domain";
 import { ResponsiveChart } from "@/components/charts/responsive-chart";
 import { DetectorPicker, addCurves, useDetectorCurves } from "@/components/detector-curves";
 import { PanelSkeleton } from "@/components/visualizer/panel-skeleton";
@@ -7,7 +7,13 @@ import { PanelSkeleton } from "@/components/visualizer/panel-skeleton";
 const SgwbCompareChart = lazy(() => import("@/components/visualizer/lazy/sgwb-compare-chart"));
 
 export interface SGWBPlotProps {
-  spectra: { id: string; label: string; data: SgwbSpectrum }[];
+  spectra: {
+    id: string;
+    label: string;
+    data: SgwbSpectrum;
+    /** The curves the engine used for this run (`RunResult.spectra.detectors`). */
+    detectors?: DetectorSensitivity[] | null;
+  }[];
   bands?: Array<{ low: number; high: number; label: string }>;
   height?: number;
 }
@@ -42,7 +48,9 @@ export function SGWBPlot({ spectra, bands = [], height = 280 }: SGWBPlotProps) {
   // Detector curves only beside frequencies the engine says are physical: a result
   // stored before it said so gets none either.
   const physical = drawn.length > 0 && drawn.every((s) => s.data.f_Hz_is_placeholder === false);
-  const curves = useDetectorCurves(physical);
+  // The engine's curves are the same for every run.
+  const own = drawn.find((s) => s.data.f_Hz_is_placeholder === false && s.detectors)?.detectors;
+  const curves = useDetectorCurves(physical, own ?? undefined);
 
   return (
     <div>
@@ -60,6 +68,7 @@ export function SGWBPlot({ spectra, bands = [], height = 280 }: SGWBPlotProps) {
                 // By place in `spectra`, so a run keeps its colour when another is refused.
                 colors={drawn.map((s) => COLORS[spectra.indexOf(s) % COLORS.length])}
                 placeholderFrequencies={placeholder !== undefined}
+                physical={physical}
               />
             </Suspense>
           )}
@@ -74,7 +83,20 @@ export function SGWBPlot({ spectra, bands = [], height = 280 }: SGWBPlotProps) {
           {placeholder.data.note ? ` ${placeholder.data.note}` : ""}
         </p>
       )}
-      {physical && <DetectorPicker />}
+      {drawn.map((s) =>
+        // What the spectrum assumes and whether a detector would see it, in the engine's words.
+        s.data.f_Hz_is_placeholder !== true && s.data.note ? (
+          <p
+            key={s.id}
+            data-testid="sgwb-note"
+            className="mt-1 text-[11px] leading-snug text-muted-foreground"
+          >
+            {drawn.length > 1 ? `${s.label}: ` : ""}
+            {s.data.note}
+          </p>
+        ) : null,
+      )}
+      {physical && <DetectorPicker own={own ?? undefined} />}
       {refused.map((s) => (
         <p key={s.id} data-testid="sgwb-refused" className="mt-1 text-xs">
           {s.label}: no spectrum published

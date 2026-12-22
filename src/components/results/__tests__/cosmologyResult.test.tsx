@@ -6,6 +6,7 @@ vi.mock("@/lib/fixtures", () => ({ loadFixture: async () => ({}) }));
 
 import { DomainResult } from "@/components/results/DomainResult";
 import type { DomainRunResult } from "@/lib/domains/types";
+import { formatSci } from "@/lib/utils";
 
 // A stored result in both layouts the API serves (lib/results/cosmologyRun.ts,
 // `cosmologyRunResult`). The real one is checked by e2e/live.
@@ -105,7 +106,28 @@ describe("the cosmology Result (P4-03)", () => {
     ]);
     expect(screen.getByTestId("cosmology-headline").textContent).toContain("2.04×10⁻¹⁶");
     expect(text()).not.toMatch(/6\.10×10⁻¹⁰/);
-    expect(text()).toContain("placeholder");
+    // Its frequencies are physical, and the engine's own words say what they assume.
+    expect(BUNDLED.spectra.sgwb.f_Hz_is_placeholder).toBe(false);
+    expect(text()).not.toContain("placeholder");
+    expect(screen.getByTestId("sgwb-note").textContent).toBe(BUNDLED.spectra.sgwb.note);
+  });
+
+  it("shows the run's ratio in each detector, and says where its band is not covered", () => {
+    const [first, ...others] = BUNDLED.spectra.detectors.filter(
+      (d: { kind: string }) => d.kind === "sensitivity",
+    );
+    expect(others).toHaveLength(5);
+    const rows = () =>
+      [...screen.getByTestId("cosmology-detectors").querySelectorAll("tbody tr")].map((r) =>
+        [...r.querySelectorAll("td")].map((c) => c.textContent),
+      );
+    show(run(BUNDLED));
+    expect(rows()).toHaveLength(6);
+    expect(rows()[0]).toEqual(["LISA", "4 yr", formatSci(first.snr), first.source]);
+    cleanup();
+    const spectra = { ...BUNDLED.spectra, detectors: [{ ...first, snr: null }] };
+    show(run({ ...BUNDLED, spectra }));
+    expect(rows()[0][2]).toBe("band not covered");
   });
 
   it("a completed run without a result says so instead of crashing", () => {

@@ -223,7 +223,8 @@ def cosmology_tree(source: Tree, run_id: str) -> tuple[Tree, VisualizationManife
         ]
     if (sgwb := source.get("sgwb")) is not None:
         tree["sgwb"] = {**{n: sgwb[n] for n in ("f_Hz", "Omega_gw", "chirality")},
-                        "attrs": {**sgwb["attrs"], "frame": len(wi) - 1, "stage": "end of M3's window"}}
+                        # The power is that of the end of inflation; from there it is fixed.
+                        "attrs": {**sgwb["attrs"], "frame": n_early - 1, "stage": "today"}}
         steps += [TransformStep("cosmology.sgwb", "evaluate", "ucgle_f1.m6_gw.compute_sgwb", "As the run stored it."),
                   TransformStep("cosmology.sgwb.mean_chirality", "ratio", "ucgle_f1.viz_export.cosmology_source")]
     if (anomaly := source.get("anomaly")) is not None:

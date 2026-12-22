@@ -90,6 +90,9 @@ async function unnamedNumbers(page: Page): Promise<string[]> {
       '[class*="recharts-cartesian-axis"]',
       ".katex",
       '[data-testid="lepton-flow-refusal"]',
+      // The engine's note, compared word for word below, and the detector curves' citation.
+      '[data-testid="sgwb-note"]',
+      '[data-testid="sgwb-detector-note"]',
       '[data-testid="cosmology-run-header"]',
       '[data-testid="visualizer-transport"]',
     ];
@@ -169,8 +172,8 @@ test.describe("the visualizer computes no physical value (P4-04)", () => {
       expect(await shown(page), `frame ${frame}`).toEqual(want[String(frame)]);
       expect(await unnamedNumbers(page), `frame ${frame}`).toEqual([]);
       // One spectrum and one integrand per run: their panels say whose frame they are.
-      for (const [panel, [text]] of Object.entries(want.panels))
-        await expect(page.getByTestId(panel)).toContainText(text);
+      for (const [panel, texts] of Object.entries(want.panels))
+        for (const text of texts) await expect(page.getByTestId(panel)).toContainText(text);
     }
 
     // How it was made, with the numbers of the seam between M2 and M1.

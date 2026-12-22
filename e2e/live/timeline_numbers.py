@@ -2,7 +2,8 @@
 
     timeline_numbers.py expected STORE.zip [--source RUN.h5] FRAME ...
         For each frame, the text every ``data-contract`` element must have, as JSON,
-        and the frame the spectrum's and the integrand's panels must name as theirs.
+        and the frame the spectrum's and the integrand's panels must name as theirs, with
+        the engine's note on the spectrum word for word.
         With --source every number is also looked up in the HDF5 the run's engine
         left, at the same place on the time axis, and must be the same double.
     timeline_numbers.py domain RUN.h5
@@ -64,10 +65,11 @@ def expected(path: str, source_path: str | None, frames: list[int]) -> dict[str,
     meta = manifest["metadata"]
     source = h5py.File(source_path, "r") if source_path else None
     out: dict[str, dict[str, list[str]]] = {
-        "panels": {"visualizer-sgwb": [f"frame {int(root['sgwb'].attrs['frame'])}"],
+        "panels": {"visualizer-sgwb": [f"frame {int(root['sgwb'].attrs['frame'])}", str(root["sgwb"].attrs["note"])],
                    "visualizer-anomaly": [f"frame {int(root['anomaly'].attrs['frame'])}"]},
     }
     if source is not None:
+        assert json.loads(source["sgwb"].attrs["note"]) == root["sgwb"].attrs["note"]
         # The provenance panel: what the two solutions the axis joins have where they meet.
         join = json.loads(source.attrs["join"])
         out["join"] = {f"cosmology.join.{name}": [text(join[name])] for name in sorted(join)}

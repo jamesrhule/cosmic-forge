@@ -1,33 +1,16 @@
-"""M6 — Stochastic GW spectrum + interferometry overlays.
+"""M6 — Gravitational waves today, and what could see them (P1-06).
 
-Today :func:`compute_sgwb` always returns a placeholder: it lifts the M3
-mode spectrum into an Ω_gw(f) curve with chirality fraction χ(f), using a
-single placeholder k→f conversion (``sgwb._K_TO_HZ``) and a rough spectral
-slope. Its shape is good enough for fixtures and UI testing; its overall
-normalisation is not physical, and nothing in the validation report flags
-it yet.
+* ``primordial.py``: the chiral tensor modes on M2's trajectory: P_T(k) and χ(k) at the
+  end of inflation. M4 also uses it, for its V4 cross-check.
+* ``sgwb.py``: h²Ω_gw(f) and χ(f) today, with the expansion history of
+  ``m1_background/reheating.py``.
+* ``detectors.py``: signal-to-noise ratios for LISA, Taiji, ground networks and a
+  pulsar timing array, and the pulsar-timing overlap.
+* ``cmb.py``: the tensor CMB spectra, TB and EB included, with CAMB (``ucgle_f1[cosmo]``).
 
-Planned integrations (PLAN P1-06), none of them wired today:
-  cosmoGW           (Ω_gw(f) + LISA/Taiji overlap)
-  PTAfast           (PTA array overlap reductions)
-  GWBird            (detector network sensitivity)
-  CAMB              (CMB tensor amplitudes; classy optional)
-
-Every path emits that placeholder: f_Hz is a fixed 1e-19·k conversion
-and Ω_gw is unnormalised. ``SGWBResult`` carries
-``f_Hz_is_placeholder=True`` and a ``note`` (see ``sgwb.py``).
-
-``primordial.py`` (P1-04, round 5) computes the physical chiral tensor
-spectrum at the end of inflation, P_T(k) and χ(k) in comoving k (no
-frequencies), from M2's background with M3's coefficient chain. M4 uses it
-for its independent V4 cross-check; ``compute_sgwb`` and the API spectra
-do not use it yet.
-
-Nothing in this package imports PTAfast, GWBird, CAMB or classy. The
-``gw`` extra is empty and no extra installs classy (see
-``backend/pyproject.toml`` and docs/qcompass/optional-backends.md).
-``sgwb`` soft-imports ``CosmoGW``: a copy you install yourself is imported
-into your own process, and that branch still returns the placeholder.
+CosmoGW, GWBird and PTAfast are GPL or need a GPL package, so nothing here imports them.
+``gpl-runners/gw`` runs them as a separate process; ``data/detectors.json`` is what it
+computed (docs/qcompass/optional-backends.md).
 """
 
 from __future__ import annotations

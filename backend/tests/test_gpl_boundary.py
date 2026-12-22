@@ -88,6 +88,18 @@ def test_no_strong_copyleft_package_is_in_a_lock_we_ship_or_build_with() -> None
         assert names and not copyleft & names, path
 
 
+def test_the_engine_imports_no_gravitational_wave_tool() -> None:
+    """P1-06: CosmoGW, GWBird, PTAfast, healpy and PyTransport run in their own process or not at
+    all. A soft import would use a copy the operator installed beside the engine."""
+    tools = re.compile(
+        r"^\s*(?:import|from)\s+(?:cosmoGW|gwbird|PTAfast|healpy|PyTransport)\b", re.M | re.I
+    )
+    assert tools.search("def f():\n    import CosmoGW  # noqa")
+    sources = [p for top in ("backend/src", "packages", "workers") for p in (REPO / top).rglob("*.py")]
+    assert len(sources) > 200
+    assert not [str(p) for p in sources if tools.search(p.read_text(encoding="utf-8"))]
+
+
 def test_no_package_image_or_release_contains_a_runner() -> None:
     root = _toml(REPO / "pyproject.toml")["tool"]["uv"]["workspace"]
     assert "gpl-runners" in root["exclude"]

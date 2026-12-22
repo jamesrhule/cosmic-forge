@@ -25,7 +25,7 @@ Statuses: DONE | IN-PROGRESS | CI-PENDING | BLOCKED-ON-JAMES:<x> | OPEN-WITH-GAP
 | W1 | P1-03 | DONE | evidence/P1-03.md | Decision 11: physical couplings default; Kawai–Kim natural benchmark (Λ from A_s); A_END_H_END derived; GeV only at the boundary; frozen GB→0 green on default path; known-gap job and --deselect removed |
 | W1 | P1-04 | DONE | evidence/P1-04.md | 4th-order adiabatic subtraction (V3 Eq. 3.21 to 1e-9), physical M4 + reheating matching. Independent V4 route (R5-PHYS, Decision-by-build 30–37; V4 Eqs. 1, 7, 8, 12, 14 from M6's chiral tensor spectrum) agrees at 5.4e-7 / 1.8e-7 / 1.75e-6 (fast/standard/high) vs budget 2.45e-3; 8 mutations caught; S5/S6 honest. η_B refused (UV band; P1-07/P1-08) |
 | W2 | P1-05 | OPEN | | |
-| W2 | P1-06 | OPEN | | |
+| W2 | P1-06 | DONE | evidence/P1-06.md | Ω_gw(f), χ(f), detectors and tensor CMB from the run’s own modes; redshift within 0.19 % of CosmoGW; GPL tools only as separate processes. Undetectable by every listed detector, and the note says so |
 | W2 | P1-07 | OPEN | | |
 | W2 | P1-08 | OPEN | | |
 | W2 | P1-09 | OPEN | | |
@@ -96,9 +96,9 @@ Statuses: DONE | IN-PROGRESS | CI-PENDING | BLOCKED-ON-JAMES:<x> | OPEN-WITH-GAP
 Next ticket: LOOP.md governs the order of work (Decision 25). Wave 2 is open on `build/w2-integration`, cut from `main` @ `c849377`.
 
 **Resume steps, in order**
-1. The opening lanes, each merged into `build/w2-integration` after its verifier: `build/w2-base` (db1-claim-admin first, then the shared files), `build/w2-res-backend`, `build/w2-res-frontend`. Their briefs name every residual.
-2. Then at most four lanes: PHYS (P1-05, P1-06, P1-07, P1-08, then P1-12), ROUTER (P2-01, P2-02, P2-03), SCIENCE (P2-05, P2-06, P2-04), VIZ (P4-03, P4-04, P4-05); INFERENCE (P1-10, P1-09, P1-11, P1-13 after P1-07) as slots free up.
-3. Gate 2 (LOOP §5). Merge no Release PR until James has answered the LEDGER question of what counts as released outside the repository.
+1. The main lanes, resumed on 2026-12-22 19:33 after a usage limit: `build/w2-physics` (P1-05, P1-07, P1-08; with its verifier), `build/w2-router` (P2-01 to P2-03; one repair), `build/w2-viz` (P4-03, P4-04 done; P4-05), `build/w2-science` (P2-05 done; P2-06, P2-04), `build/w2-inference` (P1-09, P1-13, P1-11). Each merges into `build/w2-integration` after its verifier. `build/w2-gw-features` closes g2-gw-features.
+2. P1-12 from `docs/build/evidence/P1-12-prepared/` once physics and physics-gw are both in; then g2-background-join.
+3. The single R19 rebaseline of Wave 2 (`evidence/r19-rebaseline-w2.md`), the ledger fold, Gate 2 (LOOP §5). Merge no Release PR until James has answered the LEDGER question of what counts as released outside the repository.
 
 ## Open findings
 
@@ -140,6 +140,7 @@ Found by the final Gate 1 reviews of 2026-12-21 (`evidence/gate1-round2/gate1-fi
 | g1res-unconverged | HIGH | A CCSD(T) run whose solver stopped before it converged was shown as a normal total energy (R7). Every PySCF solver call now needs its convergence check, and a test finds one without it. | coordinator | FIXED `packages/qfull-chemistry/tests/test_convergence.py` |
 | g2-ecp | HIGH | A basis set that needs an effective core potential for a heavy atom (def2, LANL2DZ, cc-pVnZ-PP) runs without one: HI with def2-svp gives -1996.90 Ha, shown as valid. Older than Wave 1; found by the review of PR #6. | W2, coordinator after W2-RES | FIXED `9bca9cd` |
 | g1-geometry-eval | HIGH | PySCF evaluated a chemistry run's geometry and basis text as Python in the worker. Older than Wave 1; found by lane W2-RES on 2026-12-22. | coordinator | FIXED (PR #6, main @ `182d3fc`) |
+| g2-gw-features | MEDIUM | For a potential with a very sharp feature M6 starts its modes too late and publishes a chirality wrong by up to a factor 2, with S13 passing (sgwb.py); such runs also have no bound on their cost. | coordinator, `build/w2-gw-features` | OPEN |
 | g2-background-join | MEDIUM | M1's background after inflation does not start where M2's trajectory ends: H is 1.83e-5 M_Pl against 2.93e-6 at the join, and the decay rate and T_reh of a configuration are not matched (radiation equality at 5.4e12 GeV, T_reh 1.5e9 GeV). M4, M5 and M6 use the input T_reh; the timeline and the late-time checks use M1's. Shown side by side since P4-04. | coordinator, after lanes physics and physics-gw | OPEN |
 | g1-python312 | MEDIUM | The lanes tested on Python 3.13, CI and the images run 3.12: the committed potential vectors held 3.13's text and accepted two names 3.12 refuses, and the backend job was red. | coordinator | FIXED `6a42d8e` |
 | g1-cpu-watcher | MEDIUM | The CPU-time watcher read the clock of a thread that had ended and raised in the background (OSError), which failed the backend job nearly every time. | coordinator | FIXED `6a42d8e` |
@@ -265,15 +266,16 @@ LOW and NIT items no review round is started for (LOOP §5.4). The first lane of
 | base-down-vouches | LOW | The down of 20261130100000 vouches for every api run, one it had judged planted included, after an out-of-order rollback of 20261102120000. | W3, first lane | OPEN |
 | base-hep4-sentinel | LOW | With quimb installed, test_s_hep_4 passes although it compares nothing (packages/qfull-hep/.../test_s_hep_4.py), and the comment on --extra tn in ci.yml says otherwise. | W2, P2-06 | OPEN |
 | base-known-gap-frame | LOW | The known-gap job is green for any AssertionError, one raised inside the engine included (scripts/known_gap.py). | W2, P1-08 | OPEN |
-| base-runner-path | LOW | A relative QCOMPASS_GPL_RUNNERS_DIR or an interpreter that cannot run gives a bare OSError (gpl_runner.py). | W2, P1-06 | OPEN |
-| base-runner-orphan | LOW | The time limit of a GPL tool exists only in the client, so a killed client leaves the tool running (gpl_runner.py). | W2, P1-06 | OPEN |
+| base-runner-path | LOW | A relative QCOMPASS_GPL_RUNNERS_DIR or an interpreter that cannot run gives a bare OSError (gpl_runner.py). | W2, P1-06 | FIXED (P1-06) |
+| base-runner-orphan | LOW | The time limit of a GPL tool exists only in the client, so a killed client leaves the tool running (gpl_runner.py). | W2, P1-06 | FIXED (P1-06) |
 | base-readmes | NIT | The READMEs of qfull-gravity and qfull-statmech still call the packages placeholders; the docs site links to them. | W3, first lane | OPEN |
-| base-dockerfile-comment | NIT | A build comment in docker/Dockerfile.cpu names antlr4, which the image no longer has. | W2, P1-06 | OPEN |
+| base-dockerfile-comment | NIT | A build comment in docker/Dockerfile.cpu names antlr4, which the image no longer has. | W2, P1-06 | FIXED (P1-06) |
 | rb-mis-edges | LOW | The list of MIS edges has no length limit, so a 1 MB body costs 1.3 s of CPU to refuse (qfull_amo/manifest.py); limit every unbounded list of the plugin models. | W3, first lane | OPEN |
 | rb-ccsd-one-electron | LOW | CCSD(T) with no pair to excite or no empty orbital uses a run and ends in an internal error (qfull_chem/classical.py). | W2, P2-06 | OPEN |
 | rb-wrapped-key | NIT | The last short line of a key wrapped over lines stays in the log (memory/store.py). | W3, first lane | OPEN |
 | rb-surrogate-scan | NIT | Saving a scan with half a surrogate pair is refused with a message about nesting (qcompass_routes.py). | W3, first lane | OPEN |
 | rb-s6-record | NIT | The citation record of check S6 contradicts its corrected docstring (backend/tests/data/citations.json). | W2, P1-07 | OPEN |
+| p108-hilltop-default | LOW | The Configurator's hilltop default cannot run in the engine (its trajectory starts too late); new values need a source. | W3, first lane | OPEN |
 
 ## Gate 0 status (W0 PR #3, head 5afedb5)
 - [x] MERGE-MAP accounts for every conflicted file (50/50).

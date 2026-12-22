@@ -8,7 +8,7 @@ const ARTIFACTS_BY_RUN: Record<string, ArtifactRef[]> = {
       name: "sgwb_spectrum.csv",
       path: "kawai-kim/sgwb_spectrum.csv",
       mimeType: "text/csv",
-      sizeBytes: 1_321,
+      sizeBytes: 9_239,
       description:
         "Tensor spectrum of the run, 16 log-spaced modes; the frequencies are placeholders.",
     },
@@ -17,7 +17,7 @@ const ARTIFACTS_BY_RUN: Record<string, ArtifactRef[]> = {
       name: "audit_report.json",
       path: "kawai-kim/audit_report.json",
       mimeType: "application/json",
-      sizeBytes: 4_862,
+      sizeBytes: 4_864,
       description: "Full S1–S15 audit report with references.",
     },
     {
@@ -35,7 +35,7 @@ const ARTIFACTS_BY_RUN: Record<string, ArtifactRef[]> = {
       name: "sgwb_spectrum.csv",
       path: "starobinsky/sgwb_spectrum.csv",
       mimeType: "text/csv",
-      sizeBytes: 1_344,
+      sizeBytes: 9_159,
       description:
         "Tensor spectrum of the run, 16 log-spaced modes; the frequencies are placeholders.",
     },

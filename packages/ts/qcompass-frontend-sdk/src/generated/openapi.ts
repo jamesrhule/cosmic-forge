@@ -960,7 +960,10 @@ export interface components {
          * @description A detector's published sensitivity next to the run's spectrum.
          */
         DetectorSensitivity: {
-            /** Omega Gw */
+            /**
+             * Omega Gw
+             * @description The curve in h²Ω_gw, as the run's spectrum is.
+             */
             Omega_gw: number[];
             /** Detector */
             detector: string;
@@ -975,7 +978,7 @@ export interface components {
             observation_years?: number | null;
             /**
              * Snr
-             * @description Signal-to-noise ratio of this run's spectrum, computed from the curve.
+             * @description Signal-to-noise ratio of this run's spectrum in this detector; null when the spectrum does not cover the part of the band that carries it.
              */
             snr?: number | null;
             /**
@@ -1705,7 +1708,7 @@ export interface components {
             F_GB: number | null;
             /**
              * F Gb Refusal
-             * @description Why F_GB is not published, or null when it is. The arrays of spectra.sgwb and spectra.modes are the same |β|² and are empty when this is set; spectra.sgwb.note then says so.
+             * @description Why F_GB is not published, or null when it is. spectra.sgwb and spectra.modes come from the same tensor sector and are empty when this is set; spectra.sgwb.note then says so.
              */
             F_GB_refusal?: string | null;
             audit: components["schemas"]["AuditReport"];
@@ -1807,14 +1810,20 @@ export interface components {
         };
         /** SgwbSpectrum */
         SgwbSpectrum: {
-            /** Omega Gw */
+            /**
+             * Omega Gw
+             * @description h²Ω_gw today at each f_Hz.
+             */
             Omega_gw: number[];
             /**
              * P T
-             * @description Primordial tensor power at each f_Hz, both helicities; null while f_Hz is the placeholder.
+             * @description Primordial tensor power at each f_Hz, both helicities; null when f_Hz is the placeholder.
              */
             P_T?: number[] | null;
-            /** Chirality */
+            /**
+             * Chirality
+             * @description (P_R − P_L)/(P_R + P_L) of the primordial power at each f_Hz.
+             */
             chirality: number[];
             /** F Hz */
             f_Hz: number[];

@@ -5,7 +5,12 @@
  */
 import type { ReactNode } from "react";
 import type { DomainRunResult } from "@/lib/domains/types";
-import type { AuditReport, RunResult, ValidationBenchmark } from "@/types/domain";
+import type {
+  AuditReport,
+  DetectorSensitivity,
+  RunResult,
+  ValidationBenchmark,
+} from "@/types/domain";
 import { ValuesCard, type ValueField } from "@/components/results/ValuesCard";
 import { ProvenancePanel } from "@/components/ProvenancePanel";
 import { ArxivLink } from "@/components/arxiv-link";
@@ -90,6 +95,44 @@ function Headline({ result }: { result: RunResult }) {
       )}
       {eta?.kind === "published" && budget && <UncertaintyBar budget={budget} />}
     </Card>
+  );
+}
+
+/** The run's signal-to-noise ratio in each detector, as the engine computed it. */
+function Detectors({ detectors }: { detectors: DetectorSensitivity[] }) {
+  const rows = detectors.filter((d) => d.kind === "sensitivity");
+  if (rows.length === 0) return null;
+  return (
+    <div className="overflow-x-auto" data-testid="cosmology-detectors">
+      <table className="w-full text-sm">
+        <thead className="text-xs text-muted-foreground">
+          <tr>
+            <th className="py-1 text-left">Detector</th>
+            <th className="py-1 text-right">Observing time</th>
+            <th className="py-1 text-right">Signal-to-noise ratio</th>
+            <th className="py-1 pl-3 text-left">Its sensitivity is from</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((d) => (
+            <tr key={d.detector} className="border-t align-top">
+              <td className="py-1.5 pr-2">{d.detector}</td>
+              <td className="whitespace-nowrap py-1.5 text-right font-mono">
+                {typeof d.observation_years === "number" ? `${d.observation_years} yr` : "—"}
+              </td>
+              <td className="py-1.5 text-right font-mono">
+                {typeof d.snr === "number"
+                  ? formatSci(d.snr)
+                  : d.snr === null
+                    ? "band not covered"
+                    : "—"}
+              </td>
+              <td className="py-1.5 pl-3 text-xs text-muted-foreground">{d.source}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
@@ -182,7 +225,17 @@ export function CosmologyResult({ run }: { run: DomainRunResult }) {
       <Headline result={result} />
       <Card className="space-y-2 p-4">
         <h3 className="font-medium">Gravitational-wave spectrum Ω_GW</h3>
-        <SGWBPlot spectra={[{ id: run.id, label: run.label, data: result.spectra.sgwb }]} />
+        <SGWBPlot
+          spectra={[
+            {
+              id: run.id,
+              label: run.label,
+              data: result.spectra.sgwb,
+              detectors: result.spectra.detectors,
+            },
+          ]}
+        />
+        <Detectors detectors={result.spectra.detectors ?? []} />
       </Card>
       <Audit audit={result.audit} />
       <Comparisons rows={result.validation.benchmarks} />

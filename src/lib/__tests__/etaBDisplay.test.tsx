@@ -113,13 +113,12 @@ describe("SGWB frequency axis (M6 placeholder)", () => {
     expect(container.textContent).not.toContain("placeholder");
   });
 
-  it("a bundled run is engine output, so its frequencies are placeholders too", () => {
-    const { container } = render(
-      <SGWBPlot
-        spectra={[{ id: "kk", label: "kk", data: fixture("kawai-kim-natural").spectra.sgwb }]}
-      />,
-    );
-    expect(container.textContent).toContain("placeholder frequencies");
+  it("a bundled run is engine output: physical frequencies, and the engine's note", () => {
+    const { sgwb } = fixture("kawai-kim-natural").spectra;
+    expect(sgwb.f_Hz_is_placeholder).toBe(false);
+    const { container } = render(<SGWBPlot spectra={[{ id: "kk", label: "kk", data: sgwb }]} />);
+    expect(container.textContent).not.toContain("placeholder");
+    expect(screen.getByTestId("sgwb-note").textContent).toBe(sgwb.note);
   });
 
   // phys1-sgwb-two-runs: the reason and the other run used to go missing.
