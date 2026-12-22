@@ -117,3 +117,79 @@ At the merge, run both generators again.
 ### Remaining
 
 None of the sixteen. The first submit of a chemistry problem imports PySCF in the API process (about a second, in a thread) where it is installed; where it is not, the worker makes the same check.
+
+## W2-RES-SCIENCE: the physics-text, constant and custom-potential residuals
+
+Evidence: `docs/build/evidence/W2-RES-SCIENCE.md`. Each residual was reproduced on
+`3accb5a` first. No physics result changed: trajectories are bit for bit the
+same, and 196 honest custom potentials keep their symbolic form and values.
+
+### State of each residual
+
+| ID | State | What changed |
+|---|---|---|
+| cite-comments | FIXED | 1/4 - ln 2 is -0.4431, cited to cond-mat/9809163 Eq. 13 with three records in `citations.json`; the open chain of ten sites has -0.4258. The CCCBDB and Reiher credits are gone: the bond lengths are the package's choice. S-chem-3 compared N2 with a band of 2 Ha credited to CCCBDB; it now compares with the energy PySCF 2.14.0 gave here, and says that this shows it has not moved, not that it is right. |
+| d23-h2-constant | FIXED | The constant was PySCF's energy at R = 0.741 Å; the tests use 0.74 Å. `test_h2_reference.py` computes the full-CI energy from the STO-3G functions without PySCF: -1.137283834 Ha. The three tests hold that and compare to 1e-8 Ha instead of 1e-3. A fourth place, `test_domain_result_labels.py`, had -1.1373 credited to Szabo and Ostlund. |
+| phys5-docstrings | FIXED | See "Recorded text that was wrong" for one of the statements. `test_m4_v4_route.py` now checks every number the docstrings quote. |
+| phys5-budget | labelled in W2-RES-API; closed by P1-07 | The number is shown in three places (S9's value, S5's tolerance, `eta_B.budget` in the API), each with the word "nominal". `UncertaintyBar` would show it, but no page uses that component, and η_B's own ± is not published while η_B is refused. Not touched here. |
+| caps-random-verdict | FIXED | While a custom potential is built or compiled, sympy's assumption queries have a fixed order. A run's own compile has five times the CPU time of the submit check. |
+| caps-fermi-literal | FIXED | `_keep_terms`: a Float term of exp's argument stays inside the exp from size 1 on (300 before). |
+| caps-nan-later | FIXED | `solve_trajectory` says which of V and V' is undefined, at which phi and after how many e-folds. The run fails with that text as `INVALID_INPUT`. |
+| caps-nits | FIXED | The two linter shapes and a third one; a large exponent with symbols on a positive number is written as the `exp` it is; our own message for a number Python will not print; the statements in `W1-r5-caps.md` and its evidence. |
+
+### Recorded text that was wrong
+
+- **phys5-docstrings:** "on the `fast` and `standard` bands the counterterm is under 1e-4 of each bracket" (round 5 verifier). Measured: at most 4.4e-5 on `fast`, but 9.9e-4 at the top of `standard` and 0.095 at the top of `high`. `v4_route.py` said "2e-7 to 4e-5" of "the pipeline's bands", which is `fast` only. The conclusion (S6 measures the band's cut-off there) holds: the integrand still grows as k\*\*2.6 to k\*\*2.9 at the edge.
+- **d23-h2-constant:** four tests, not three.
+- **caps-random-verdict:** it did not need a potential near a limit in any visible sense. `sin((53*P**-33)**A*(1 + (53*Q**-33)**A*(1 + phi)))` with two 30-digit primes has 104 characters; in eight tries it was accepted three times and refused five.
+- **caps-nits:** four statements, not three: 355 widths (twice), "all 8 payloads", the line counts, and in the evidence 6e-153. "Two linter shapes" are three: an indentation split by a backslash was read differently, too.
+
+### Decisions by build
+
+6. **Sympy's assumption queries have a fixed order inside a custom potential's build and compile: alphabetical, with "composite" and "prime" last.**
+   - Why: sympy shuffles them. Whether the query that needs a primality test of a merged base came up was chance, so a potential could pass at submit and be refused in the worker (Decision-by-build 101, F3). With those two last, most are decided before the test is needed: every potential tried that was accepted in some random order is accepted now.
+   - Cost: it replaces `sympy.core.assumptions.shuffle`, on the compiling thread and inside the block only. If a sympy release drops it, the import fails and the test says so.
+   - Pinned by: `backend/tests/test_w2_res_science.py::test_a_potential_near_a_limit_has_one_verdict`, `::test_the_order_of_the_queries_is_sympys_own_outside_a_potential`.
+7. **A run's own compile has five times the submit check's CPU limits (10 s and 20 s).**
+   - Why: the check has already held the same work to 2 s and 4 s; a slower worker must not refuse it. The limit still ends a hang.
+   - Pinned by: `::test_a_run_s_own_compile_has_five_times_the_cpu_time_of_the_submit_check`.
+8. **A Float term from ±1 on stays inside exp.** Extends decision 24 of `W1-r5-caps.md`, which kept it from ±300 on. Below 1 the split moves the overflow by less than one unit of the argument, and an exact term could need more digits than a constant may have.
+   - Pinned by: `::test_a_step_written_with_numbers_is_the_step_with_parameters`, `::test_v_prime_is_a_number_up_to_709_widths_from_the_feature`.
+9. **A potential that is undefined only where the run arrives later is still accepted, and the run ends with the cause.**
+   - Why: where the field goes is known only by running it. A trial step of the solver past an edge does no harm, so V is not checked beyond the path the field takes.
+   - Pinned by: `::test_a_run_that_meets_an_undefined_potential_says_where`, `::test_a_potential_undefined_only_below_the_end_of_inflation_runs`.
+10. **`b**x` with a positive number b and a large exponent x that has symbols is `exp(x*log(b))`,** with exp's limits instead of the cap of 64. For any other base the cap stays, and the message says how the size is counted.
+    - Pinned by: `::test_a_large_exponent_with_symbols_is_the_exp_it_is`, `::test_an_exponent_within_the_cap_and_a_number_s_exponent_are_as_before`.
+
+### Corrected tests
+
+6. `packages/qcompass-core/tests/test_m13_pyscf.py::test_h2_sto3g_fci_matches_reference` and `packages/qfull-chemistry/src/qfull_chem/audit/test_s_chem_1.py::test_h2_sto3g_fci_within_1e_minus_8`
+   - Old: `_H2_FCI_HARTREE = -1.1372744`, `assert abs(energy - _H2_FCI_HARTREE) < 1e-3`.
+   - New: `_H2_FCI_HARTREE = -1.137283834`, `… < 1e-8`.
+   - Proof: at R = 0.74 Å, which both use, the independent calculation gives -1.1372838345 and PySCF agrees to 1e-9. At R = 0.741 Å it gives -1.1372744055, the old number. The old tolerance hid the difference of 9.4e-6 Ha; the second test's name promised 1e-8.
+7. `packages/qfull-chemistry/tests/test_sim_protocol.py::test_validate_returns_summary`
+   - Old: `reference=-1.1372744`, `assert summary["relative_error"] is not None`.
+   - New: `reference=-1.137283834`, `assert summary["relative_error"] < 1e-8`.
+   - Proof: as 6; tightened.
+8. `packages/qfull-chemistry/src/qfull_chem/audit/test_s_chem_3.py::test_n2_ccpvdz_ccsd_t_in_band`
+   - Old: `_LITERATURE_BAND_HA = (-110.0, -108.0)`, `assert lo <= energy <= hi`.
+   - New: `_COMPUTED_HA = -109.279123`, `assert abs(energy - _COMPUTED_HA) < 1.6e-3`.
+   - Proof: tightened from 2 Ha to 1.6 mHa. The band's credit could not be sourced (W1-g1-cite).
+9. `backend/tests/test_domain_result_labels.py`, `KINDS`: `-1.1373` ("Szabo and Ostlund's full CI") at 1e-4 → `-1.137283834` at 1e-6 for the two chemistry rows. Tightened.
+
+### Removals with replacement
+
+- `potentials._keep_large_term` and `_LARGE_EXP_TERM` → `_keep_terms` and `_KEPT_EXP_TERM`.
+- `potentials._POWER_TOO_LONG` → `_too_long`, which names the limit that was hit.
+- `x.db`, an empty file a test run had left and `69a82e0` committed by mistake: deleted, nothing used it.
+
+### What others need
+
+- **P1-07** closes phys5-budget. S5's tolerance and S9's value change with it, and the word "nominal" goes.
+- **res-frontend**: `src/types/qcompass.ts:101` has "FCI -1.137274 Ha (chemical accuracy)" as an example in a comment. At 0.74 Å it is -1.137284.
+- **The ledger**: Decision-by-build 33's docstring residual is closed. Decision-by-build 101 lists the limits; 6 to 10 above change them.
+
+### Remaining
+
+- phys5-budget, for P1-07.
+- **What float64 hides, unchanged:** a number that underflows inside a formula is 0 there. `(53*P**-33)**A` is 0 in the run, though its value is 0.11 at A = 1e-3; `sin` of a number beyond about 1e16 has no correct digit. Parameters could always write both. `W1-r5-caps.md` ("An overflow float64 hides") describes the class.
