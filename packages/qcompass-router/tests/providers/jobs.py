@@ -1,0 +1,98 @@
+"""The one small job per provider that every provider test sends (P2-01)."""
+
+from __future__ import annotations
+
+import time
+from dataclasses import dataclass
+from typing import Any
+
+from qcompass_router.job_protocol import JobResult, JobState
+from qcompass_router.providers import (
+    AzureAdapter,
+    BraketAdapter,
+    IBMAdapter,
+    IonQAdapter,
+    IQMAdapter,
+    JobHandle,
+    PasqalAdapter,
+    QueraAdapter,
+    blockade_pair,
+)
+
+_HEAD = 'OPENQASM 2.0;\ninclude "qelib1.inc";\n'
+BELL = _HEAD + "qreg q[2];\ncreg c[2];\nh q[0];\ncx q[0],q[1];\nmeasure q -> c;\n"
+# Tells qubits from classical bits and first from last: c = (0, 1, q1), so the
+# keys are 010 and 110, and 110 has probability sin^2(0.35) = 0.1176.
+ASYMMETRIC = _HEAD + (
+    "qreg q[3];\ncreg c[3];\nx q[0];\nry(0.7) q[1];\n"
+    "measure q[0] -> c[1];\nmeasure q[1] -> c[2];\nmeasure q[2] -> c[0];\n"
+)
+
+
+@dataclass(frozen=True)
+class Job:
+    """A provider's target, the program it gets, and the SDK packages involved."""
+
+    adapter: Any
+    backend: str
+    program: Any
+    shots: int
+    packages: tuple[str, ...]
+
+    @property
+    def analog(self) -> bool:
+        return not isinstance(self.program, str)
+
+
+# The spacing is well inside each machine's blockade radius at that amplitude.
+JOBS: dict[str, Job] = {
+    "ibm": Job(IBMAdapter, "ibm_manila", BELL, 200, ("qiskit-ibm-runtime", "qiskit")),
+    "braket": Job(BraketAdapter, "sv1", BELL, 200, ("amazon-braket-sdk", "boto3")),
+    "azure-ionq": Job(AzureAdapter, "ionq.simulator", BELL, 200, ("azure-quantum",)),
+    "azure-quantinuum": Job(AzureAdapter, "quantinuum.sim.h2-1sc", BELL, 200, ("azure-quantum",)),
+    "ionq": Job(IonQAdapter, "simulator", BELL, 200, ("ionq-core",)),
+    "iqm": Job(IQMAdapter, "iqm_garnet", BELL, 200, ("iqm-client",)),
+    "quera": Job(QueraAdapter, "aquila", blockade_pair(5.5, 5.0), 200, ("amazon-braket-sdk", "boto3")),
+    "pasqal": Job(PasqalAdapter, "EMU_FREE", blockade_pair(6.0, 6.0), 200, ("pasqal-cloud", "pulser")),
+}
+
+
+def token(name: str) -> str:
+    """The same client token each time, so that a recorded request matches."""
+    import uuid
+
+    return str(uuid.uuid5(uuid.NAMESPACE_URL, f"qcompass-test:{name}"))
+
+
+def finish(adapter: Any, handle: JobHandle, *, every_s: float = 0.0, limit_s: float = 60.0) -> list[str]:
+    """Poll until the job ends; the provider's own words for each state seen."""
+    seen: list[str] = []
+    deadline = time.monotonic() + limit_s
+    while time.monotonic() < deadline:
+        status = adapter.status(handle)
+        seen.append(status.provider_status)
+        if status.state.terminal:
+            assert status.state is JobState.COMPLETED, status
+            return seen
+        time.sleep(every_s)
+    raise AssertionError(f"not finished after {limit_s} s: {seen}")
+
+
+def distribution(result: JobResult) -> dict[str, float]:
+    if result.probabilities is not None:
+        return result.probabilities
+    assert result.counts is not None
+    return {k: n / result.shots for k, n in result.counts.items()}
+
+
+def assert_entangled(job: Job, result: JobResult, *, noise: float) -> None:
+    """A Bell pair for gates, one shared excitation for two blockaded atoms.
+
+    ``noise`` is what the simulated device may put into the other two outcomes.
+    """
+    wanted = ("01", "10") if job.analog else ("00", "11")
+    p = distribution(result)
+    assert abs(sum(p.values()) - 1.0) < 1e-9
+    assert sum(p.get(k, 0.0) for k in wanted) >= 1.0 - noise, p
+    # Six standard deviations of 200 fair draws.
+    assert all(abs(p.get(k, 0.0) - 0.5) < 0.22 for k in wanted), p

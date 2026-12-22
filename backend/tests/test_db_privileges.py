@@ -81,6 +81,9 @@ TABLES: dict[str, tuple[str, str, str]] = {
     "router_pricing_cache": ("", "r", "raw"),
     "router_free_tier_ledger": ("", "r", "raw"),
     "bench_runs": ("r", "r", "ra"),
+    # Jobs at quantum providers (P2-01).
+    "qpu_jobs": ("", "", "raw"),
+    "qpu_spend_ledger": ("", "", "raw"),
     # Migration bookkeeping.
     "_qcompass_origin_reset_20261130100000": ("", "", "r"),
     "_qcompass_job_cancel_20261130100000": ("", "", "r"),
@@ -96,6 +99,12 @@ COLUMNS: dict[tuple[str, str], dict[str, set[str]]] = {
     ("tenant_invitations", "authenticated"): {"a": {"tenant_id", "user_id", "role"}},
     ("api_keys", "authenticated"): {
         "r": {"key_prefix", "tenant_id", "scopes", "label", "issued_at", "expires_at", "revoked_at", "created_by"},
+    },
+    # Not ``handle`` or ``raw_result`` (they can name the provider account), nor ``client_token``.
+    ("qpu_jobs", "authenticated"): {
+        "r": {"id", "tenant_id", "run_id", "provider", "backend", "provider_job_id", "state", "provider_status",
+              "shots", "program_sha256", "origin", "estimate_usd", "billed_usd", "billed_source", "calibration",
+              "error", "created_at", "submitted_at", "running_at", "finished_at", "updated_at"},
     },
 }
 # Serial ids: the table's writer needs USAGE, nobody else anything.
@@ -143,6 +152,7 @@ FUNCTIONS: dict[str, set[str]] = {
     "qcompass_agent_memory_dev_guard()": set(),
     "qcompass_membership_identity_guard()": set(),
     "qcompass_membership_ends_invitation()": set(),
+    "qcompass_cancel_qpu_jobs()": set(),
 }
 
 _TO_ALL = "to anon, authenticated, service_role"

@@ -1,0 +1,176 @@
+interactions:
+- request:
+    body: Action=GetCallerIdentity&Version=2011-06-15
+    headers:
+      Content-Type:
+      - !!binary |
+        YXBwbGljYXRpb24veC13d3ctZm9ybS11cmxlbmNvZGVkOyBjaGFyc2V0PXV0Zi04
+    method: POST
+    uri: http://127.0.0.1:5602/
+  response:
+    body:
+      string: <GetCallerIdentityResponse xmlns="https://sts.amazonaws.com/doc/2011-06-15/"><GetCallerIdentityResult><UserId>SCRUBBED</UserId><Account>000000000000</Account><Arn>arn:aws:sts::000000000000:user/moto</Arn></GetCallerIdentityResult><ResponseMetadata><RequestId>9klm3AWSJwfpD68vVLHfLk6SWCuNt8ihK67DcV9XvCkOJzdduNcp</RequestId></ResponseMetadata></GetCallerIdentityResponse>
+    headers:
+      Content-Type:
+      - text/xml
+    status:
+      code: 200
+      message: OK
+- request:
+    body: null
+    headers: {}
+    method: PUT
+    uri: http://127.0.0.1:5602/amazon-braket-us-east-1-000000000000
+  response:
+    body:
+      string: ''
+    headers:
+      Content-Type:
+      - text/html; charset=utf-8
+      Location:
+      - /amazon-braket-us-east-1-000000000000
+    status:
+      code: 200
+      message: OK
+- request:
+    body: '{"clientToken": "7d6b1d28-18c4-5d12-8861-b1048eafee90", "deviceArn": "arn:aws:braket:::device/quantum-simulator/amazon/sv1", "outputS3Bucket": "amazon-braket-us-east-1-000000000000", "outputS3KeyPrefix": "qcompass/7d6b1d28-18c4-5d12-8861-b1048eafee90", "shots": 200, "tags": {"qcompass": "7d6b1d28-18c4-5d12-8861-b1048eafee90"}, "action": "{\"braketSchemaHeader\": {\"name\": \"braket.ir.openqasm.program\", \"version\": \"1\"}, \"source\": \"OPENQASM 3.0;\\nbit[2] b;\\nqubit[2] q;\\nh q[0];\\ncnot q[0], q[1];\\nb[0] = measure q[0];\\nb[1] = measure q[1];\", \"inputs\": null}"}'
+    headers:
+      Content-Type:
+      - !!binary |
+        YXBwbGljYXRpb24vanNvbg==
+    method: POST
+    uri: http://127.0.0.1:5601/braket/quantum-task
+  response:
+    body:
+      string: '{"quantumTaskArn":"arn:aws:braket:us-east-1:000000000000:quantum-task/df16fa7e-3269-5d88-81e3-cfc715a34114"}
+
+        '
+    headers:
+      Content-Type:
+      - application/json
+    status:
+      code: 201
+      message: CREATED
+- request:
+    body: null
+    headers: {}
+    method: GET
+    uri: http://127.0.0.1:5601/braket/quantum-task/arn%3Aaws%3Abraket%3Aus-east-1%3A000000000000%3Aquantum-task%2Fdf16fa7e-3269-5d88-81e3-cfc715a34114?additionalAttributeNames=QueueInfo
+  response:
+    body:
+      string: '{"createdAt":"2026-12-22T00:00:00Z","deviceArn":"arn:aws:braket:::device/quantum-simulator/amazon/sv1","deviceParameters":"{}","outputS3Bucket":"amazon-braket-us-east-1-000000000000","outputS3Directory":"qcompass/7d6b1d28-18c4-5d12-8861-b1048eafee90/df16fa7e-3269-5d88-81e3-cfc715a34114","quantumTaskArn":"arn:aws:braket:us-east-1:000000000000:quantum-task/df16fa7e-3269-5d88-81e3-cfc715a34114","queueInfo":{"position":"0","queue":"QUANTUM_TASKS_QUEUE"},"shots":200,"status":"QUEUED","tags":{"qcompass":"7d6b1d28-18c4-5d12-8861-b1048eafee90"}}
+
+        '
+    headers:
+      Content-Type:
+      - application/json
+    status:
+      code: 200
+      message: OK
+- request:
+    body: null
+    headers: {}
+    method: GET
+    uri: http://127.0.0.1:5601/braket/quantum-task/arn%3Aaws%3Abraket%3Aus-east-1%3A000000000000%3Aquantum-task%2Fdf16fa7e-3269-5d88-81e3-cfc715a34114?additionalAttributeNames=QueueInfo
+  response:
+    body:
+      string: '{"createdAt":"2026-12-22T00:00:00Z","deviceArn":"arn:aws:braket:::device/quantum-simulator/amazon/sv1","deviceParameters":"{}","outputS3Bucket":"amazon-braket-us-east-1-000000000000","outputS3Directory":"qcompass/7d6b1d28-18c4-5d12-8861-b1048eafee90/df16fa7e-3269-5d88-81e3-cfc715a34114","quantumTaskArn":"arn:aws:braket:us-east-1:000000000000:quantum-task/df16fa7e-3269-5d88-81e3-cfc715a34114","queueInfo":{"position":"None","queue":"QUANTUM_TASKS_QUEUE"},"shots":200,"status":"RUNNING","tags":{"qcompass":"7d6b1d28-18c4-5d12-8861-b1048eafee90"}}
+
+        '
+    headers:
+      Content-Type:
+      - application/json
+    status:
+      code: 200
+      message: OK
+- request:
+    body: null
+    headers: {}
+    method: GET
+    uri: http://127.0.0.1:5601/braket/quantum-task/arn%3Aaws%3Abraket%3Aus-east-1%3A000000000000%3Aquantum-task%2Fdf16fa7e-3269-5d88-81e3-cfc715a34114?additionalAttributeNames=QueueInfo
+  response:
+    body:
+      string: '{"createdAt":"2026-12-22T00:00:00Z","deviceArn":"arn:aws:braket:::device/quantum-simulator/amazon/sv1","deviceParameters":"{}","outputS3Bucket":"amazon-braket-us-east-1-000000000000","outputS3Directory":"qcompass/7d6b1d28-18c4-5d12-8861-b1048eafee90/df16fa7e-3269-5d88-81e3-cfc715a34114","quantumTaskArn":"arn:aws:braket:us-east-1:000000000000:quantum-task/df16fa7e-3269-5d88-81e3-cfc715a34114","queueInfo":{"position":"None","queue":"QUANTUM_TASKS_QUEUE"},"shots":200,"status":"COMPLETED","tags":{"qcompass":"7d6b1d28-18c4-5d12-8861-b1048eafee90"}}
+
+        '
+    headers:
+      Content-Type:
+      - application/json
+    status:
+      code: 200
+      message: OK
+- request:
+    body: null
+    headers: {}
+    method: GET
+    uri: http://127.0.0.1:5601/braket/quantum-task/arn%3Aaws%3Abraket%3Aus-east-1%3A000000000000%3Aquantum-task%2Fdf16fa7e-3269-5d88-81e3-cfc715a34114?additionalAttributeNames=QueueInfo
+  response:
+    body:
+      string: '{"createdAt":"2026-12-22T00:00:00Z","deviceArn":"arn:aws:braket:::device/quantum-simulator/amazon/sv1","deviceParameters":"{}","outputS3Bucket":"amazon-braket-us-east-1-000000000000","outputS3Directory":"qcompass/7d6b1d28-18c4-5d12-8861-b1048eafee90/df16fa7e-3269-5d88-81e3-cfc715a34114","quantumTaskArn":"arn:aws:braket:us-east-1:000000000000:quantum-task/df16fa7e-3269-5d88-81e3-cfc715a34114","queueInfo":{"position":"None","queue":"QUANTUM_TASKS_QUEUE"},"shots":200,"status":"COMPLETED","tags":{"qcompass":"7d6b1d28-18c4-5d12-8861-b1048eafee90"}}
+
+        '
+    headers:
+      Content-Type:
+      - application/json
+    status:
+      code: 200
+      message: OK
+- request:
+    body: null
+    headers: {}
+    method: GET
+    uri: http://127.0.0.1:5602/amazon-braket-us-east-1-000000000000/qcompass/7d6b1d28-18c4-5d12-8861-b1048eafee90/df16fa7e-3269-5d88-81e3-cfc715a34114/results.json
+  response:
+    body:
+      string: '{"braketSchemaHeader": {"name": "braket.task_result.gate_model_task_result", "version": "1"}, "measurements": [["1", "1"], ["1", "1"], ["1", "1"], ["1", "1"], ["0", "0"], ["1", "1"], ["0", "0"], ["1", "1"], ["1", "1"], ["1", "1"], ["1", "1"], ["1", "1"], ["0", "0"], ["1", "1"], ["0", "0"], ["1", "1"], ["0", "0"], ["1", "1"], ["1", "1"], ["1", "1"], ["1", "1"], ["1", "1"], ["1", "1"], ["0", "0"], ["0", "0"], ["0", "0"], ["0", "0"], ["1", "1"], ["0", "0"], ["1", "1"], ["0", "0"], ["1", "1"], ["0", "0"], ["0", "0"], ["0", "0"], ["0", "0"], ["1", "1"], ["0", "0"], ["0", "0"], ["0", "0"], ["1", "1"], ["1", "1"], ["1", "1"], ["0", "0"], ["1", "1"], ["1", "1"], ["0", "0"], ["0", "0"], ["1", "1"], ["0", "0"], ["0", "0"], ["0", "0"], ["1", "1"], ["1", "1"], ["1", "1"], ["0", "0"], ["1", "1"], ["0", "0"], ["0", "0"], ["0", "0"], ["1", "1"], ["0", "0"], ["1", "1"], ["1", "1"], ["0", "0"], ["0", "0"], ["0", "0"], ["1", "1"], ["0", "0"], ["1", "1"], ["1", "1"], ["0", "0"], ["1", "1"],
+        ["1", "1"], ["0", "0"], ["1", "1"], ["0", "0"], ["0", "0"], ["0", "0"], ["1", "1"], ["1", "1"], ["0", "0"], ["0", "0"], ["0", "0"], ["1", "1"], ["1", "1"], ["1", "1"], ["1", "1"], ["1", "1"], ["0", "0"], ["0", "0"], ["1", "1"], ["1", "1"], ["0", "0"], ["1", "1"], ["1", "1"], ["1", "1"], ["1", "1"], ["1", "1"], ["0", "0"], ["1", "1"], ["1", "1"], ["1", "1"], ["1", "1"], ["0", "0"], ["1", "1"], ["0", "0"], ["0", "0"], ["0", "0"], ["1", "1"], ["0", "0"], ["0", "0"], ["1", "1"], ["0", "0"], ["0", "0"], ["1", "1"], ["1", "1"], ["0", "0"], ["0", "0"], ["1", "1"], ["0", "0"], ["0", "0"], ["0", "0"], ["1", "1"], ["1", "1"], ["0", "0"], ["0", "0"], ["0", "0"], ["0", "0"], ["1", "1"], ["0", "0"], ["0", "0"], ["1", "1"], ["0", "0"], ["1", "1"], ["1", "1"], ["0", "0"], ["0", "0"], ["1", "1"], ["0", "0"], ["0", "0"], ["0", "0"], ["1", "1"], ["1", "1"], ["0", "0"], ["0", "0"], ["0", "0"], ["0", "0"], ["1", "1"], ["0", "0"], ["0", "0"], ["1", "1"], ["0", "0"], ["0", "0"], ["0", "0"], ["1", "1"],
+        ["0", "0"], ["1", "1"], ["0", "0"], ["1", "1"], ["0", "0"], ["1", "1"], ["0", "0"], ["0", "0"], ["0", "0"], ["1", "1"], ["1", "1"], ["1", "1"], ["1", "1"], ["0", "0"], ["0", "0"], ["1", "1"], ["0", "0"], ["0", "0"], ["1", "1"], ["0", "0"], ["1", "1"], ["1", "1"], ["1", "1"], ["0", "0"], ["1", "1"], ["0", "0"], ["1", "1"], ["0", "0"], ["1", "1"], ["0", "0"], ["1", "1"], ["0", "0"], ["0", "0"], ["1", "1"], ["0", "0"], ["0", "0"], ["0", "0"], ["1", "1"], ["0", "0"], ["0", "0"], ["0", "0"], ["1", "1"], ["0", "0"], ["0", "0"]], "measurementProbabilities": null, "resultTypes": [], "measuredQubits": [0, 1], "outputs": null, "taskMetadata": {"braketSchemaHeader": {"name": "braket.task_result.task_metadata", "version": "1"}, "id": "0147d210-88ca-425f-a922-5037c6874e52", "shots": 200, "deviceId": "braket_sv", "deviceParameters": null, "createdAt": "2026-12-22T12:01:33.235Z", "endedAt": "2026-12-22T12:01:33.269Z", "status": null, "failureReason": null}, "additionalMetadata": {"action": {"braketSchemaHeader":
+        {"name": "braket.ir.openqasm.program", "version": "1"}, "source": "OPENQASM 3.0;\nbit[2] b;\nqubit[2] q;\nh q[0];\ncnot q[0], q[1];\nb[0] = measure q[0];\nb[1] = measure q[1];", "inputs": null}, "aqtMetadata": null, "dwaveMetadata": null, "ionqMetadata": null, "rigettiMetadata": null, "oqcMetadata": null, "xanaduMetadata": null, "queraMetadata": null, "simulatorMetadata": null, "iqmMetadata": null}}'
+    headers:
+      ETag:
+      - '"fba39e0cd94e07ac95820bb25ef3f949"'
+      content-type:
+      - binary/octet-stream
+      last-modified:
+      - Tue, 22 Dec 2026 12:01:33 GMT
+    status:
+      code: 200
+      message: OK
+- request:
+    body: null
+    headers: {}
+    method: GET
+    uri: http://127.0.0.1:5601/braket/quantum-task/arn%3Aaws%3Abraket%3Aus-east-1%3A000000000000%3Aquantum-task%2Fdf16fa7e-3269-5d88-81e3-cfc715a34114?additionalAttributeNames=QueueInfo
+  response:
+    body:
+      string: '{"createdAt":"2026-12-22T00:00:00Z","deviceArn":"arn:aws:braket:::device/quantum-simulator/amazon/sv1","deviceParameters":"{}","outputS3Bucket":"amazon-braket-us-east-1-000000000000","outputS3Directory":"qcompass/7d6b1d28-18c4-5d12-8861-b1048eafee90/df16fa7e-3269-5d88-81e3-cfc715a34114","quantumTaskArn":"arn:aws:braket:us-east-1:000000000000:quantum-task/df16fa7e-3269-5d88-81e3-cfc715a34114","queueInfo":{"position":"None","queue":"QUANTUM_TASKS_QUEUE"},"shots":200,"status":"COMPLETED","tags":{"qcompass":"7d6b1d28-18c4-5d12-8861-b1048eafee90"}}
+
+        '
+    headers:
+      Content-Type:
+      - application/json
+    status:
+      code: 200
+      message: OK
+- request:
+    body: null
+    headers: {}
+    method: GET
+    uri: http://127.0.0.1:5602/amazon-braket-us-east-1-000000000000/qcompass/7d6b1d28-18c4-5d12-8861-b1048eafee90/df16fa7e-3269-5d88-81e3-cfc715a34114/results.json
+  response:
+    body:
+      string: '{"braketSchemaHeader": {"name": "braket.task_result.gate_model_task_result", "version": "1"}, "measurements": [["1", "1"], ["1", "1"], ["1", "1"], ["1", "1"], ["0", "0"], ["1", "1"], ["0", "0"], ["1", "1"], ["1", "1"], ["1", "1"], ["1", "1"], ["1", "1"], ["0", "0"], ["1", "1"], ["0", "0"], ["1", "1"], ["0", "0"], ["1", "1"], ["1", "1"], ["1", "1"], ["1", "1"], ["1", "1"], ["1", "1"], ["0", "0"], ["0", "0"], ["0", "0"], ["0", "0"], ["1", "1"], ["0", "0"], ["1", "1"], ["0", "0"], ["1", "1"], ["0", "0"], ["0", "0"], ["0", "0"], ["0", "0"], ["1", "1"], ["0", "0"], ["0", "0"], ["0", "0"], ["1", "1"], ["1", "1"], ["1", "1"], ["0", "0"], ["1", "1"], ["1", "1"], ["0", "0"], ["0", "0"], ["1", "1"], ["0", "0"], ["0", "0"], ["0", "0"], ["1", "1"], ["1", "1"], ["1", "1"], ["0", "0"], ["1", "1"], ["0", "0"], ["0", "0"], ["0", "0"], ["1", "1"], ["0", "0"], ["1", "1"], ["1", "1"], ["0", "0"], ["0", "0"], ["0", "0"], ["1", "1"], ["0", "0"], ["1", "1"], ["1", "1"], ["0", "0"], ["1", "1"],
+        ["1", "1"], ["0", "0"], ["1", "1"], ["0", "0"], ["0", "0"], ["0", "0"], ["1", "1"], ["1", "1"], ["0", "0"], ["0", "0"], ["0", "0"], ["1", "1"], ["1", "1"], ["1", "1"], ["1", "1"], ["1", "1"], ["0", "0"], ["0", "0"], ["1", "1"], ["1", "1"], ["0", "0"], ["1", "1"], ["1", "1"], ["1", "1"], ["1", "1"], ["1", "1"], ["0", "0"], ["1", "1"], ["1", "1"], ["1", "1"], ["1", "1"], ["0", "0"], ["1", "1"], ["0", "0"], ["0", "0"], ["0", "0"], ["1", "1"], ["0", "0"], ["0", "0"], ["1", "1"], ["0", "0"], ["0", "0"], ["1", "1"], ["1", "1"], ["0", "0"], ["0", "0"], ["1", "1"], ["0", "0"], ["0", "0"], ["0", "0"], ["1", "1"], ["1", "1"], ["0", "0"], ["0", "0"], ["0", "0"], ["0", "0"], ["1", "1"], ["0", "0"], ["0", "0"], ["1", "1"], ["0", "0"], ["1", "1"], ["1", "1"], ["0", "0"], ["0", "0"], ["1", "1"], ["0", "0"], ["0", "0"], ["0", "0"], ["1", "1"], ["1", "1"], ["0", "0"], ["0", "0"], ["0", "0"], ["0", "0"], ["1", "1"], ["0", "0"], ["0", "0"], ["1", "1"], ["0", "0"], ["0", "0"], ["0", "0"], ["1", "1"],
+        ["0", "0"], ["1", "1"], ["0", "0"], ["1", "1"], ["0", "0"], ["1", "1"], ["0", "0"], ["0", "0"], ["0", "0"], ["1", "1"], ["1", "1"], ["1", "1"], ["1", "1"], ["0", "0"], ["0", "0"], ["1", "1"], ["0", "0"], ["0", "0"], ["1", "1"], ["0", "0"], ["1", "1"], ["1", "1"], ["1", "1"], ["0", "0"], ["1", "1"], ["0", "0"], ["1", "1"], ["0", "0"], ["1", "1"], ["0", "0"], ["1", "1"], ["0", "0"], ["0", "0"], ["1", "1"], ["0", "0"], ["0", "0"], ["0", "0"], ["1", "1"], ["0", "0"], ["0", "0"], ["0", "0"], ["1", "1"], ["0", "0"], ["0", "0"]], "measurementProbabilities": null, "resultTypes": [], "measuredQubits": [0, 1], "outputs": null, "taskMetadata": {"braketSchemaHeader": {"name": "braket.task_result.task_metadata", "version": "1"}, "id": "0147d210-88ca-425f-a922-5037c6874e52", "shots": 200, "deviceId": "braket_sv", "deviceParameters": null, "createdAt": "2026-12-22T12:01:33.235Z", "endedAt": "2026-12-22T12:01:33.269Z", "status": null, "failureReason": null}, "additionalMetadata": {"action": {"braketSchemaHeader":
+        {"name": "braket.ir.openqasm.program", "version": "1"}, "source": "OPENQASM 3.0;\nbit[2] b;\nqubit[2] q;\nh q[0];\ncnot q[0], q[1];\nb[0] = measure q[0];\nb[1] = measure q[1];", "inputs": null}, "aqtMetadata": null, "dwaveMetadata": null, "ionqMetadata": null, "rigettiMetadata": null, "oqcMetadata": null, "xanaduMetadata": null, "queraMetadata": null, "simulatorMetadata": null, "iqmMetadata": null}}'
+    headers:
+      ETag:
+      - '"fba39e0cd94e07ac95820bb25ef3f949"'
+      content-type:
+      - binary/octet-stream
+      last-modified:
+      - Tue, 22 Dec 2026 12:01:33 GMT
+    status:
+      code: 200
+      message: OK
+version: 1

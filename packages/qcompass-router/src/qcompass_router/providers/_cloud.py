@@ -151,7 +151,7 @@ class CloudAdapter(ProviderAdapter):
         except SubmitUnknown:
             raise
         except Exception as exc:
-            status = http_status(exc)
+            status = self._http_status(exc)
             if status is not None and _REFUSED_FROM <= status < _REFUSED_TO and status not in _AMBIGUOUS:
                 self._guard.release(token)
                 msg = f"{self.name} refused the job (HTTP {status})."
@@ -191,6 +191,10 @@ class CloudAdapter(ProviderAdapter):
         if found is None:
             return None
         return self._handle(program, shots, backend, target, client_token, *found)
+
+    def _http_status(self, exc: Exception) -> int | None:
+        """The status the provider answered a failed submission with, if it did."""
+        return http_status(exc)
 
     def _target(self, backend: str) -> str:
         """The provider's own name for ``backend``."""
@@ -242,7 +246,8 @@ class CloudAdapter(ProviderAdapter):
 
     def _result(self, handle: JobHandle, **values: Any) -> JobResult:
         return JobResult(
-            provider=self.name, backend=handle.backend, job_id=handle.job_id, origin=handle.origin,
+            provider=self.name, backend=handle.backend, job_id=handle.job_id,
+            origin="replica" if self._replica_url else handle.origin,
             **values,
         )
 

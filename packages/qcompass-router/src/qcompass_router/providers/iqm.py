@@ -78,6 +78,17 @@ class IQMAdapter(CloudAdapter):
         )
         return str(job.job_id), {}
 
+    def _http_status(self, exc: Exception) -> int | None:
+        from exa.common.errors.station_control_errors import (
+            StationControlError,
+            map_from_error_to_status_code,
+        )
+
+        # The SDK's errors carry the status as their type only.
+        if isinstance(exc, StationControlError):
+            return int(map_from_error_to_status_code(exc))
+        return super()._http_status(exc)
+
     def _find(self, token: str, target: str) -> tuple[str, dict[str, Any]] | None:
         # IQM Server takes no token and lists no jobs, so a lost job cannot be found.
         raise self._unsupported("find")

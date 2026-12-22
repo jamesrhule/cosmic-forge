@@ -1,0 +1,23 @@
+QCompass
+Copyright (c) 2026 the QCompass authors. MIT licence.
+
+This repository contains the following third-party files, unchanged.
+
+Test recordings (packages/qcompass-router/tests/cassettes/upstream). They are
+used by tests only and are in no published package or image.
+
+- test_job_submit_ionq_100_shots.yaml
+- test_plugins_submit_qiskit_to_quantinuum_h2_1e_passthrough.yaml
+    from https://github.com/microsoft/azure-quantum-python, commit
+    55ecf54c19339788c7c9f55b9bb4ddd7a73695ff (azure-quantum_v3.5.0),
+    azure-quantum/tests/unit/recordings.
+    Copyright (c) Microsoft Corporation. MIT licence.
+
+- dap6bu0pqrnc739at7i0_details.json
+- dap6bu0pqrnc739at7i0_results.json
+    from https://github.com/Qiskit/qiskit-ibm-runtime, release 0.53.0,
+    test/unit/backwards_compatibility/resources (recorded at commit d3d1b8b).
+    (C) Copyright IBM 2026. Apache-2.0 licence.
+
+Both licences are beside the files, in LICENSE.azure-quantum-python and
+LICENSE.qiskit-ibm-runtime.

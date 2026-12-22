@@ -1,0 +1,179 @@
+interactions:
+- request:
+    body: '{"containerName": "job-25bc4e85-75de-5a6f-a8bd-aac66f6611dd"}'
+    headers:
+      Content-Type:
+      - application/json
+    method: POST
+    uri: http://127.0.0.1:5601/azure/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/replica/providers/Microsoft.Quantum/workspaces/replica/storage/sasUri?api-version=2026-01-15-preview
+  response:
+    body:
+      string: '{"sasUri":"http://127.0.0.1:5601/azure-blob/job-25bc4e85-75de-5a6f-a8bd-aac66f6611dd?sv=replica&sig=SCRUBBED"}
+
+        '
+    headers:
+      Content-Type:
+      - application/json
+    status:
+      code: 200
+      message: OK
+- request:
+    body: 'OPENQASM 2.0;
+
+      include "qelib1.inc";
+
+      qreg q[2];
+
+      creg c[2];
+
+      h q[0];
+
+      cx q[0], q[1];
+
+      measure q[0] -> c[0];
+
+      measure q[1] -> c[1];'
+    headers:
+      Content-Type:
+      - application/octet-stream
+      x-ms-blob-type:
+      - BlockBlob
+    method: PUT
+    uri: http://127.0.0.1:5601/azure-blob/job-25bc4e85-75de-5a6f-a8bd-aac66f6611dd/inputData?sv=replica&sig=SCRUBBED
+  response:
+    body:
+      string: ''
+    headers:
+      Content-Type:
+      - text/html; charset=utf-8
+      ETag:
+      - '"0"'
+      Last-Modified:
+      - Tue, 22 Dec 2026 00:00:00 GMT
+    status:
+      code: 201
+      message: CREATED
+- request:
+    body: '{"name": "qcompass-25bc4e85-75de-5a6f-a8bd-aac66f6611dd", "containerUri": "http://127.0.0.1:5601/azure-blob/job-25bc4e85-75de-5a6f-a8bd-aac66f6611dd?sv=replica&sig=SCRUBBED", "inputDataFormat": "honeywell.openqasm.v1", "outputDataFormat": "honeywell.quantum-results.v1", "inputDataUri": "http://127.0.0.1:5601/azure-blob/job-25bc4e85-75de-5a6f-a8bd-aac66f6611dd/inputData", "providerId": "quantinuum", "target": "quantinuum.sim.h2-1sc", "inputParams": {"shots": 200}, "itemType": "Job"}'
+    headers:
+      Content-Type:
+      - application/json
+    method: PUT
+    uri: http://127.0.0.1:5601/azure/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/replica/providers/Microsoft.Quantum/workspaces/replica/jobs/25bc4e85-75de-5a6f-a8bd-aac66f6611dd?api-version=2026-01-15-preview
+  response:
+    body:
+      string: '{"beginExecutionTime":null,"cancellationTime":null,"containerUri":"http://127.0.0.1:5601/azure-blob/job-25bc4e85-75de-5a6f-a8bd-aac66f6611dd?sv=replica&sig=SCRUBBED","costEstimate":null,"creationTime":"2026-12-22T00:00:00Z","endExecutionTime":null,"errorData":null,"id":"25bc4e85-75de-5a6f-a8bd-aac66f6611dd","inputDataFormat":"honeywell.openqasm.v1","inputDataUri":"http://127.0.0.1:5601/azure-blob/job-25bc4e85-75de-5a6f-a8bd-aac66f6611dd/inputData?sv=replica&sig=SCRUBBED","inputParams":{"shots":200},"isCancelling":false,"itemType":"Job","jobType":"QuantumComputing","metadata":null,"name":"qcompass-25bc4e85-75de-5a6f-a8bd-aac66f6611dd","outputDataFormat":"honeywell.quantum-results.v1","outputDataUri":"http://127.0.0.1:5601/azure-blob/job-25bc4e85-75de-5a6f-a8bd-aac66f6611dd/rawOutputData?sv=replica&sig=SCRUBBED","providerId":"quantinuum","status":"Waiting","tags":[],"target":"quantinuum.sim.h2-1sc"}
+
+        '
+    headers:
+      Content-Type:
+      - application/json
+    status:
+      code: 201
+      message: CREATED
+- request:
+    body: null
+    headers: {}
+    method: GET
+    uri: http://127.0.0.1:5601/azure/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/replica/providers/Microsoft.Quantum/workspaces/replica/jobs/25bc4e85-75de-5a6f-a8bd-aac66f6611dd?api-version=2026-01-15-preview
+  response:
+    body:
+      string: '{"beginExecutionTime":null,"cancellationTime":null,"containerUri":"http://127.0.0.1:5601/azure-blob/job-25bc4e85-75de-5a6f-a8bd-aac66f6611dd?sv=replica&sig=SCRUBBED","costEstimate":null,"creationTime":"2026-12-22T00:00:00Z","endExecutionTime":null,"errorData":null,"id":"25bc4e85-75de-5a6f-a8bd-aac66f6611dd","inputDataFormat":"honeywell.openqasm.v1","inputDataUri":"http://127.0.0.1:5601/azure-blob/job-25bc4e85-75de-5a6f-a8bd-aac66f6611dd/inputData?sv=replica&sig=SCRUBBED","inputParams":{"shots":200},"isCancelling":false,"itemType":"Job","jobType":"QuantumComputing","metadata":null,"name":"qcompass-25bc4e85-75de-5a6f-a8bd-aac66f6611dd","outputDataFormat":"honeywell.quantum-results.v1","outputDataUri":"http://127.0.0.1:5601/azure-blob/job-25bc4e85-75de-5a6f-a8bd-aac66f6611dd/rawOutputData?sv=replica&sig=SCRUBBED","providerId":"quantinuum","status":"Waiting","tags":[],"target":"quantinuum.sim.h2-1sc"}
+
+        '
+    headers:
+      Content-Type:
+      - application/json
+    status:
+      code: 200
+      message: OK
+- request:
+    body: null
+    headers: {}
+    method: GET
+    uri: http://127.0.0.1:5601/azure/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/replica/providers/Microsoft.Quantum/workspaces/replica/jobs/25bc4e85-75de-5a6f-a8bd-aac66f6611dd?api-version=2026-01-15-preview
+  response:
+    body:
+      string: '{"beginExecutionTime":null,"cancellationTime":null,"containerUri":"http://127.0.0.1:5601/azure-blob/job-25bc4e85-75de-5a6f-a8bd-aac66f6611dd?sv=replica&sig=SCRUBBED","costEstimate":null,"creationTime":"2026-12-22T00:00:00Z","endExecutionTime":null,"errorData":null,"id":"25bc4e85-75de-5a6f-a8bd-aac66f6611dd","inputDataFormat":"honeywell.openqasm.v1","inputDataUri":"http://127.0.0.1:5601/azure-blob/job-25bc4e85-75de-5a6f-a8bd-aac66f6611dd/inputData?sv=replica&sig=SCRUBBED","inputParams":{"shots":200},"isCancelling":false,"itemType":"Job","jobType":"QuantumComputing","metadata":null,"name":"qcompass-25bc4e85-75de-5a6f-a8bd-aac66f6611dd","outputDataFormat":"honeywell.quantum-results.v1","outputDataUri":"http://127.0.0.1:5601/azure-blob/job-25bc4e85-75de-5a6f-a8bd-aac66f6611dd/rawOutputData?sv=replica&sig=SCRUBBED","providerId":"quantinuum","status":"Executing","tags":[],"target":"quantinuum.sim.h2-1sc"}
+
+        '
+    headers:
+      Content-Type:
+      - application/json
+    status:
+      code: 200
+      message: OK
+- request:
+    body: null
+    headers: {}
+    method: GET
+    uri: http://127.0.0.1:5601/azure/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/replica/providers/Microsoft.Quantum/workspaces/replica/jobs/25bc4e85-75de-5a6f-a8bd-aac66f6611dd?api-version=2026-01-15-preview
+  response:
+    body:
+      string: '{"beginExecutionTime":null,"cancellationTime":null,"containerUri":"http://127.0.0.1:5601/azure-blob/job-25bc4e85-75de-5a6f-a8bd-aac66f6611dd?sv=replica&sig=SCRUBBED","costEstimate":{"currencyCode":"USD","estimatedTotal":0.0,"events":[]},"creationTime":"2026-12-22T00:00:00Z","endExecutionTime":"2026-12-22T00:00:00Z","errorData":null,"id":"25bc4e85-75de-5a6f-a8bd-aac66f6611dd","inputDataFormat":"honeywell.openqasm.v1","inputDataUri":"http://127.0.0.1:5601/azure-blob/job-25bc4e85-75de-5a6f-a8bd-aac66f6611dd/inputData?sv=replica&sig=SCRUBBED","inputParams":{"shots":200},"isCancelling":false,"itemType":"Job","jobType":"QuantumComputing","metadata":null,"name":"qcompass-25bc4e85-75de-5a6f-a8bd-aac66f6611dd","outputDataFormat":"honeywell.quantum-results.v1","outputDataUri":"http://127.0.0.1:5601/azure-blob/job-25bc4e85-75de-5a6f-a8bd-aac66f6611dd/rawOutputData?sv=replica&sig=SCRUBBED","providerId":"quantinuum","status":"Succeeded","tags":[],"target":"quantinuum.sim.h2-1sc"}
+
+        '
+    headers:
+      Content-Type:
+      - application/json
+    status:
+      code: 200
+      message: OK
+- request:
+    body: null
+    headers: {}
+    method: GET
+    uri: http://127.0.0.1:5601/azure/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/replica/providers/Microsoft.Quantum/workspaces/replica/jobs/25bc4e85-75de-5a6f-a8bd-aac66f6611dd?api-version=2026-01-15-preview
+  response:
+    body:
+      string: '{"beginExecutionTime":null,"cancellationTime":null,"containerUri":"http://127.0.0.1:5601/azure-blob/job-25bc4e85-75de-5a6f-a8bd-aac66f6611dd?sv=replica&sig=SCRUBBED","costEstimate":{"currencyCode":"USD","estimatedTotal":0.0,"events":[]},"creationTime":"2026-12-22T00:00:00Z","endExecutionTime":"2026-12-22T00:00:00Z","errorData":null,"id":"25bc4e85-75de-5a6f-a8bd-aac66f6611dd","inputDataFormat":"honeywell.openqasm.v1","inputDataUri":"http://127.0.0.1:5601/azure-blob/job-25bc4e85-75de-5a6f-a8bd-aac66f6611dd/inputData?sv=replica&sig=SCRUBBED","inputParams":{"shots":200},"isCancelling":false,"itemType":"Job","jobType":"QuantumComputing","metadata":null,"name":"qcompass-25bc4e85-75de-5a6f-a8bd-aac66f6611dd","outputDataFormat":"honeywell.quantum-results.v1","outputDataUri":"http://127.0.0.1:5601/azure-blob/job-25bc4e85-75de-5a6f-a8bd-aac66f6611dd/rawOutputData?sv=replica&sig=SCRUBBED","providerId":"quantinuum","status":"Succeeded","tags":[],"target":"quantinuum.sim.h2-1sc"}
+
+        '
+    headers:
+      Content-Type:
+      - application/json
+    status:
+      code: 200
+      message: OK
+- request:
+    body: '{"containerName": "job-25bc4e85-75de-5a6f-a8bd-aac66f6611dd", "blobName": "rawOutputData"}'
+    headers:
+      Content-Type:
+      - application/json
+    method: POST
+    uri: http://127.0.0.1:5601/azure/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/replica/providers/Microsoft.Quantum/workspaces/replica/storage/sasUri?api-version=2026-01-15-preview
+  response:
+    body:
+      string: '{"sasUri":"http://127.0.0.1:5601/azure-blob/job-25bc4e85-75de-5a6f-a8bd-aac66f6611dd/rawOutputData?sv=replica&sig=SCRUBBED"}
+
+        '
+    headers:
+      Content-Type:
+      - application/json
+    status:
+      code: 200
+      message: OK
+- request:
+    body: null
+    headers: {}
+    method: GET
+    uri: http://127.0.0.1:5601/azure-blob/job-25bc4e85-75de-5a6f-a8bd-aac66f6611dd/rawOutputData?sv=replica&sig=SCRUBBED
+  response:
+    body:
+      string: '{"c": ["11", "11", "11", "00", "11", "00", "11", "11", "00", "11", "11", "00", "11", "00", "00", "00", "11", "11", "00", "00", "00", "11", "11", "00", "11", "11", "11", "11", "11", "11", "11", "00", "11", "11", "11", "11", "00", "11", "00", "11", "11", "00", "00", "11", "11", "00", "11", "11", "00", "11", "00", "00", "11", "11", "00", "00", "11", "00", "11", "11", "11", "00", "00", "11", "00", "00", "00", "00", "11", "11", "11", "00", "11", "00", "00", "11", "00", "00", "11", "00", "00", "11", "11", "00", "11", "11", "11", "00", "11", "11", "00", "00", "11", "11", "11", "11", "11", "11", "11", "00", "00", "11", "00", "00", "00", "00", "11", "00", "00", "11", "00", "11", "00", "11", "00", "11", "00", "11", "11", "11", "00", "00", "11", "11", "00", "00", "11", "00", "11", "11", "11", "11", "11", "00", "00", "11", "00", "00", "00", "00", "00", "11", "00", "00", "00", "11", "00", "11", "11", "11", "00", "00", "11", "11", "00", "00", "00", "00", "11", "00", "11", "00", "00", "00",
+        "11", "00", "00", "11", "11", "00", "00", "11", "11", "00", "00", "00", "11", "11", "11", "11", "00", "00", "00", "11", "00", "00", "11", "00", "00", "00", "11", "11", "11", "00", "00", "00", "11", "00", "00", "00"]}'
+    headers:
+      Content-Range:
+      - bytes 0-1206/1207
+      Content-Type:
+      - application/octet-stream
+      ETag:
+      - '"0"'
+      Last-Modified:
+      - Tue, 22 Dec 2026 00:00:00 GMT
+      x-ms-blob-type:
+      - BlockBlob
+    status:
+      code: 206
+      message: PARTIAL CONTENT
+version: 1

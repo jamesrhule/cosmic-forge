@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import warnings
+from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import Any, ClassVar
 
 from qcompass_core.errors import BackendUnavailableError
@@ -45,11 +47,11 @@ class PasqalAdapter(CloudAdapter):
             url = f"{self._replica_url}/pasqal"
             return PasqalCloudConnection(
                 project_id=REPLICA_PROJECT, token_provider=_replica_token(),
-                endpoints=Endpoints(core=url, account=url),
+                endpoints=Endpoints(core=url, account=url), client_class=_http_client(),
             ).cloud_client
         return PasqalCloudConnection(
             username=keys["PASQAL_USERNAME"], password=keys["PASQAL_PASSWORD"],
-            project_id=keys["PASQAL_PROJECT_ID"],
+            project_id=keys["PASQAL_PROJECT_ID"], client_class=_http_client(),
         ).cloud_client
 
     def _device(self, target: str) -> Any:
@@ -60,7 +62,8 @@ class PasqalAdapter(CloudAdapter):
             return AnalogDevice
         from pulser.json.abstract_repr.deserializer import deserialize_device
 
-        specs = self._cloud().get_device_specs_dict()
+        with _sdk_errors():
+            specs = self._cloud().get_device_specs_dict()
         if target not in specs:
             msg = f"Pasqal Cloud lists no device {target!r}."
             raise BackendUnavailableError(msg)
@@ -84,16 +87,18 @@ class PasqalAdapter(CloudAdapter):
     ) -> tuple[str, dict[str, Any]]:
         from pasqal_cloud.device import DeviceTypeName
 
-        batch = connection.create_batch(
-            serialized_sequence=program.to_abstract_repr(), jobs=[{"runs": shots}], open=False,
-            device_type=DeviceTypeName(target), tags=[_TAG + token],
-        )
+        with _sdk_errors():
+            batch = connection.create_batch(
+                serialized_sequence=program.to_abstract_repr(), jobs=[{"runs": shots}], open=False,
+                device_type=DeviceTypeName(target), tags=[_TAG + token],
+            )
         return str(batch.id), {}
 
     def _find(self, token: str, target: str) -> tuple[str, dict[str, Any]] | None:
         from pasqal_cloud.utils.filters import BatchFilters
 
-        found = self._cloud().get_batches(filters=BatchFilters(tag=_TAG + token)).results
+        with _sdk_errors():
+            found = self._cloud().get_batches(filters=BatchFilters(tag=_TAG + token)).results
         return (str(found[0].id), {}) if found else None
 
     @staticmethod
@@ -103,25 +108,65 @@ class PasqalAdapter(CloudAdapter):
         return JobStatus(_STATES.get(word, JobState.SUBMITTED), word, "; ".join(map(str, errors)))
 
     def status(self, handle: JobHandle) -> JobStatus:
-        return self._status_of(self._cloud().get_batch(handle.job_id))
+        with _sdk_errors():
+            return self._status_of(self._cloud().get_batch(handle.job_id))
 
     def cancel(self, handle: JobHandle) -> JobStatus:
-        cloud = self._cloud()
-        before = self._status_of(cloud.get_batch(handle.job_id))
-        if before.state.terminal:
-            return before
-        cloud.cancel_batch(handle.job_id)
-        return self._status_of(cloud.get_batch(handle.job_id))
+        with _sdk_errors():
+            cloud = self._cloud()
+            before = self._status_of(cloud.get_batch(handle.job_id))
+            if before.state.terminal:
+                return before
+            cloud.cancel_batch(handle.job_id)
+            return self._status_of(cloud.get_batch(handle.job_id))
 
     def result(self, handle: JobHandle) -> JobResult:
-        batch = self._cloud().get_batch(handle.job_id)
-        self._finished(handle, self._status_of(batch))
-        (job,) = batch.ordered_jobs
-        raw = dict(job.full_result or {})
+        with _sdk_errors():
+            batch = self._cloud().get_batch(handle.job_id)
+            self._finished(handle, self._status_of(batch))
+            (job,) = batch.ordered_jobs
+            raw = dict(job.full_result or {})
         counts = {str(k): int(n) for k, n in raw["counter"].items()}
         return self._result(
             handle, shots=sum(counts.values()), key_order="site", counts=counts, raw=raw,
         )
+
+
+class PasqalError(RuntimeError):
+    """An error of the SDK as an ``Exception``: its own derive from ``BaseException``."""
+
+
+def _http_client() -> Any:
+    """The SDK's HTTP client, but a POST is sent once.
+
+    The SDK repeats every request up to five times after a 5xx. A batch has no
+    idempotency key, so a repeated POST can create (and bill) it twice.
+    """
+    from pasqal_cloud.http_client import HTTPClient
+    from requests import HTTPError
+
+    class OnePost(HTTPClient):  # type: ignore[misc]
+        def _request_with_status_check(self, method: str, *args: Any, **kwargs: Any) -> Any:
+            try:
+                return super()._request_with_status_check(method, *args, **kwargs)
+            except HTTPError as exc:
+                if method != "POST":
+                    raise
+                msg = "Pasqal Cloud did not accept the batch."
+                raise PasqalError(msg) from exc  # not an HTTPError: not repeated
+
+    return OnePost
+
+
+@contextmanager
+def _sdk_errors() -> Iterator[None]:
+    from pasqal_cloud.errors import ExceptionWithResponseContext
+
+    try:
+        yield
+    except ExceptionWithResponseContext as exc:
+        msg = f"Pasqal Cloud: {type(exc).__name__}"
+        raise PasqalError(msg) from exc
 
 
 def _replica_token() -> Any:
