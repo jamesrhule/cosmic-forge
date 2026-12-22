@@ -8,6 +8,7 @@ import live from "./playwright.live.config";
 const seconds = Number((process.env.LIVE_SOAK_SECONDS ??= "600"));
 
 export default {
+  use: { ...live.use, trace: (process.env.DIAG_TRACE ?? "retain-on-failure") as "off" },
   ...live,
   testDir: "./e2e/soak",
   retries: 0,
