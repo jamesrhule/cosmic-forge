@@ -154,9 +154,9 @@ Found by the final Gate 1 reviews of 2026-12-21 (`evidence/gate1-round2/gate1-fi
 | gate-live-5 | MEDIUM | When the API restarts, the workbench reports a healthy run as failed and never corrects itself. | G1-FE | OPEN |
 | gate-live-7 | MEDIUM | When the API is unreachable or answers 401/400, the workbench hides the error or says something false. | G1-FE | OPEN |
 | r2-capabilities-6 | MEDIUM | The verdict admin page (a PLAN Part 7 item) cannot show a report in any build. | G1-FE | OPEN |
-| critic-cuda-build | MEDIUM | deploy.yml builds the never-built CUDA image in the same step as the API image, so its failure would block the API deploy. | G1-OPS | OPEN |
-| critic-verdict-workflow | MEDIUM | The monthly Phase-3 verdict workflow is broken: it installs no domain plugin, and its issue step fails when no domain is FAILED. | G1-OPS | OPEN |
-| r2-capabilities-9 | MEDIUM | 'qcompass-bench run', the published CLI's main command, now fails with a traceback and computes nothing unless DATABASE_URL points at a migrated Postgres. | G1-OPS | OPEN |
+| critic-cuda-build | MEDIUM | deploy.yml builds the never-built CUDA image in the same step as the API image, so its failure would block the API deploy. | G1-OPS | FIXED `cb186e6` |
+| critic-verdict-workflow | MEDIUM | The monthly Phase-3 verdict workflow is broken: it installs no domain plugin, and its issue step fails when no domain is FAILED. | G1-OPS | FIXED `cb186e6` |
+| r2-capabilities-9 | MEDIUM | 'qcompass-bench run', the published CLI's main command, now fails with a traceback and computes nothing unless DATABASE_URL points at a migrated Postgres. | G1-OPS | FIXED `cb186e6` |
 | physics-1 | MEDIUM | The recorded Kawai-Kim mapping (Decision 11's 'like for like') evaluates xi_KK at the wrong field value. xi_KK'/8 is off by 6 to 11 orders of magnitude, and both couplings have the wrong sign. | G1-PHYS | FIXED `cdfcb38` |
 | physics-3 | MEDIUM | S10 'Ghost bound (V5)' reads only beta_plus. For every theta_grav the UI allows, the helicity that goes unstable is minus, so the check passes while the run diverges. | G1-PHYS | FIXED `cdfcb38` |
 | physics-4 | MEDIUM | Nothing checks that the first-order expansion is valid or that the tensor sector is ghost-free. Runs with k g >> 1 or G_T < 0 publish F_GB as computed, with S5, S9 and S10 passing. | G1-PHYS | FIXED `cdfcb38` |
@@ -185,24 +185,24 @@ Found by the final Gate 1 reviews of 2026-12-21 (`evidence/gate1-round2/gate1-fi
 | r16-claims-3 | LOW | In every build with VITE_API_URL (staging and production) GET /qa answers 500 instead of the intended 404 page. | G1-FE | OPEN |
 | r2-capabilities-12 | LOW | The HEP and nuclear Research pages show invented 'Measured' values with uncertainties and sigma scores as a leaderboard, with no synthetic label. | G1-FE | OPEN |
 | r2-capabilities-13 | LOW | Four of the seven demo runs on /visualizer have no synthetic badge, while the other three do. | G1-FE | OPEN |
-| r2-capabilities-15 | LOW | The agent demo notebook, which the backend README offers as the end-to-end walkthrough, now fails in its first cell. | G1-OPS | OPEN |
-| r2-capabilities-17 | LOW | The meta-package README lists all eight domains under 'DELIVERED domains (Phase-3 verdict cut)', but the verdict pipeline marks none as delivered. | G1-OPS | OPEN |
-| sec-api-3 | LOW | The 'Enforce physics-reviewed label on golden.lock change' step's if uses contains(github.event.pull_request.changed_files, 'backend/audit/golden.lock'). pull_request.changed_files is an integer (file count) in the webhook … | G1-OPS | OPEN |
+| r2-capabilities-15 | LOW | The agent demo notebook, which the backend README offers as the end-to-end walkthrough, now fails in its first cell. | G1-OPS | FIXED `cb186e6` |
+| r2-capabilities-17 | LOW | The meta-package README lists all eight domains under 'DELIVERED domains (Phase-3 verdict cut)', but the verdict pipeline marks none as delivered. | G1-OPS | FIXED `cb186e6` |
+| sec-api-3 | LOW | The 'Enforce physics-reviewed label on golden.lock change' step's if uses contains(github.event.pull_request.changed_files, 'backend/audit/golden.lock'). pull_request.changed_files is an integer (file count) in the webhook … | G1-OPS | FIXED `cb186e6` |
 | physics-2 | LOW | Delta N_L is labelled n_L/s at reheating on the claim that n_L a^3 is conserved after inflation. By M4's own anomaly formula it is not: the band's charge falls by at least 2e6 before T_reh. The V4 route makes the same … | G1-PHYS | FIXED `cdfcb38` |
 | physics-5 | LOW | F_GB is mostly a basis mismatch, not Gauss-Bonnet amplification. M3 starts and projects modes with k instead of omega = k sqrt(1+C), so a constant sound-speed shift alone gives /beta/^2 of about (C/4)^2. On the default config … | G1-PHYS | FIXED `cdfcb38` |
 | physics-6 | LOW | The V2 paper and the pipeline use anomaly coefficients that differ by 24 in size and in sign, and this is not recorded for P1-08. | G1-PHYS | FIXED `cdfcb38` |
 | physics-7 | LOW | T_reh is not checked against the energy available at the end of inflation, so Y_L = n_L T_reh/(4 H_end^2) scales linearly past the physical limit. | G1-PHYS | FIXED `cdfcb38` |
 | r16-claims-2 | LOW | P1-04's 'flag disagreement above 1e-8' between mpmath and scipy is untested, cannot fire in practice, and nothing reads it. | G1-PHYS | FIXED `cdfcb38` |
 | r2-capabilities-16 | LOW | Domain run results sent to clients contain the worker's absolute filesystem path, which SEC-L4 was meant to remove from the API. | G1-RESULTS | OPEN |
-| r16-claims-4 | NIT | A few evidence and progress statements are wrong or stale. | G1-OPS | OPEN |
-| sec-api-4 | NIT | codeql.yml, e2e-baselines.yml, phase3-verdict.yml and ucglef1-drift-alarm.yml pin actions by floating tag (@v4/@v3/@v2) while ci/deploy/release-please/staging-db pin by commit SHA; ucglef1-drift-alarm.yml also has no top-level … | G1-OPS | OPEN |
+| r16-claims-4 | NIT | A few evidence and progress statements are wrong or stale. | G1-OPS | FIXED `cb186e6` |
+| sec-api-4 | NIT | codeql.yml, e2e-baselines.yml, phase3-verdict.yml and ucglef1-drift-alarm.yml pin actions by floating tag (@v4/@v3/@v2) while ci/deploy/release-please/staging-db pin by commit SHA; ucglef1-drift-alarm.yml also has no top-level … | G1-OPS | FIXED `cb186e6` |
 
 ## Hand-overs to apply when the Gate 1 lanes merge
 
 The coordinator applies these after the lanes they touch are merged; each lane's notes hold the exact diff.
 
 - From G1-PHYS (`lanes/W1-g1-phys.md`): applied at the merge, except `src/lib/validity.ts`, which calls f_a = 1e8 GeV admissible (with the rebaseline of Decision-by-build 60).
-- From G1-RESULTS: `QCOMPASS_WORKER_MEMORY` (4Gi, 16Gi) in both worker YAMLs with the test, the GPU YAML's header comment and `docs/qcompass/deployment.md`; two texts in `src/lib/serviceErrors.ts` and `src/services/simulator.ts`.
+- From G1-RESULTS: the worker-memory settings are applied (G1-OPS). Open: two texts in `src/lib/serviceErrors.ts` and `src/services/simulator.ts`.
 - From G1-API: the verdict directory variable for `deploy/`; `api_errors.py`'s validation handler.
 - From G1-CITE: `src/components/research/particle-suite.tsx` must not say "Literature" over synthetic rows; the merged row of `LiteratureCompareSheet.tsx` is written out in `lanes/W1-g1-cite.md`.
 - After every merge that touches the API: `scripts/gen_sdk_types.sh`, `scripts/gen_domain_results.py --check`.
@@ -248,6 +248,7 @@ LOW and NIT items no review round is started for (LOOP §5.4). The first lane of
 | phys1-sgwb-two-runs | LOW | With two spectra, sgwb-plot.tsx does not show the reason of a refused second run, or draw the second after a refused first (diff in lanes/W1-g1-phys.md). | W2, P4-03 | OPEN |
 | phys1-xi-timeout | LOW | xi = -1e14 at fast does not finish within 60 s; only the job limit bounds it. | W2, P1-07 | OPEN |
 | phys1-gb-off-config | LOW | The gb-off-control fixture config cannot be run by the engine (its trajectory starts too late). | W2, P1-08 | OPEN |
+| ops1-foreign-driver | LOW | A DATABASE_URL that names another SQLAlchemy driver still ends qcompass-bench run in a traceback; fix it with g1api-bad-database-url. | W2, first lane | OPEN |
 
 ## Gate 0 status (W0 PR #3, head 5afedb5)
 - [x] MERGE-MAP accounts for every conflicted file (50/50).
@@ -319,6 +320,7 @@ These are not secrets; the build sets them:
 
 - `branch-protection-w1` (record after PR #5 merges): add `playwright (live API · chromium)` and `container images (build · smoke)` to `main`'s required checks.
 - `actions-create-prs` (found 2026-12-21): Settings → Actions → General → Workflow permissions → **Allow GitHub Actions to create and approve pull requests**. Without it release-please fails on every push to `main` (twice on 2026-11-02), so no release, PyPI, docs or production deploy can start. Its job is not a required check.
+- `drift-alarm-hardening` (optional; only James may edit `ucglef1-drift-alarm.yml`, R5): add a top-level `permissions: contents: read` and pin its two actions to commits. The exact diff is in `lanes/W1-g1-ops.md`. Its label step never fires; `ci.yml`'s licence gate now enforces the `physics-reviewed` label.
 - `production-environment-protection`: the GitHub `production` environment needs:
   - deployment branches and tags limited to `main` and `qcompass-v*`;
   - a required reviewer with "prevent self-review";
