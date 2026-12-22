@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { defaultsForPotential, M_PL_GEV } from "@/lib/configDefaults";
-import { samplePotential } from "@/lib/potentialEvaluator";
+import { previewIssue, samplePotential } from "@/lib/potentialEvaluator";
 import type { PotentialKind } from "@/types/domain";
 import m2 from "./fixtures/potential-preview.m2.json";
 
@@ -47,5 +47,43 @@ describe("V(ψ) preview against M2", () => {
 
   it("converts GeV with the engine's M_Pl (configDefaults.json units)", () => {
     expect(defaultsForPotential("natural").f / M_PL_GEV).toBe(8.7);
+  });
+});
+
+// R5-CAPS (round-4 FEOPS verifier NIT): a cleared f or μ field reads as 0, and
+// every sample is then NaN (natural) or -Infinity (hilltop). The preview says
+// so instead of drawing empty axes; nothing is clamped.
+describe("V(ψ) preview with a cleared parameter", () => {
+  const natural = defaultsForPotential("natural");
+  const hilltop = defaultsForPotential("hilltop");
+
+  it("the series has no finite value for f = 0 or μ = 0 (what the chart would draw)", () => {
+    expect(
+      samplePotential("natural", { ...natural, f: 0 })!.some((s) => Number.isFinite(s.V)),
+    ).toBe(false);
+    expect(samplePotential("hilltop", { ...hilltop, mu: 0 })!.every((s) => s.V === -Infinity)).toBe(
+      true,
+    );
+  });
+
+  it("names the parameter to fill in", () => {
+    expect(previewIssue("natural", { ...natural, f: 0 })).toMatch(/positive f/);
+    expect(previewIssue("natural", { ...natural, f: -1 })).toMatch(/positive f/);
+    expect(previewIssue("natural", { ...natural, f: Number.NaN })).toMatch(/positive f/);
+    expect(previewIssue("natural", { f_a: 0, Lambda: 0.0071 })).toMatch(/positive f/);
+    expect(previewIssue("hilltop", { ...hilltop, mu: 0 })).toMatch(/positive μ/);
+    expect(previewIssue("starobinsky", { M: Number.NaN })).toMatch(/no finite value/);
+  });
+
+  it("has nothing to say for the defaults and every M2 vector", () => {
+    for (const kind of ["starobinsky", "natural", "hilltop"] as const) {
+      expect(previewIssue(kind, defaultsForPotential(kind))).toBeNull();
+    }
+    for (const c of m2.cases) {
+      expect(
+        previewIssue(c.kind as PotentialKind, c.params as unknown as Record<string, number>),
+      ).toBeNull();
+    }
+    expect(previewIssue("custom", {})).toBeNull();
   });
 });

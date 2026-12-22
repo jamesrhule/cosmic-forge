@@ -8,26 +8,53 @@ return expression is extracted and ``<name>`` renamed to ``phi``. Any other
 snippet is refused with a message that names the canonical form.
 
 Either way the expression is parsed with :mod:`ast` (never ``exec``, never
-sympy's string parser), checked and bounded node by node, and only then
-evaluated with sympy (SEC-L3). The bounds cover exact numbers (digits) and
-Floats (magnitude, with Float cancellation), keep every subexpression within
-float64 (the physics lambdifies to it), and keep ``exp``/``sinh``/``cosh``
-(and ``sin``/``cos``/``tanh`` of a possibly complex argument) within
-float64's exponent range (W1 API3, round-2 WORKER verifier).
+sympy's string parser), then checked and built together, one sympy operation
+at a time (SEC-L3; W1 R5-CAPS, round 3). For each operation:
+
+1. its operands are already built, and passed every check, so they are small;
+2. a pre-check refuses the operation if it could make sympy compute a number of
+   huge magnitude: a power (the exponent's size, the magnitude of what the power
+   raises), an exponential (its argument), a division by or log of a number that
+   may be 0. Sums, products and quotients of numbers within the caps are
+   always cheap;
+3. the result is measured (:mod:`.number_size`) and refused if a number in it
+   exceeds 1000 digits or float64's range, which the physics lambdifies to.
+
+Two limits hold inside sympy's own steps, in the build and in the derivatives:
+on the digits of an exact power, where sympy is about to compute it
+(:mod:`.exact_powers`), and on CPU time (``MAX_CUSTOM_BUILD_SECONDS``).
+
+Nothing is predicted from the source: a constant's size is that of the exact
+object sympy built, with certified numerics, so Float rounding, cancellation,
+multiples of pi and poles need no rules here. An expression with symbols
+evaluates nothing until they cancel, and is sized by the numbers that a
+further operation could take out of it, each symbol counting as 1. Those only
+have to be cheap to compute: what the symbols leave behind is measured then,
+and V's value at a given phi is the submit check's business (:mod:`.check`).
 """
 
 from __future__ import annotations
 
 import ast
+import ctypes
+import decimal
 import math
 import sys
-from dataclasses import dataclass, replace
-from typing import Callable
+import threading
+import time
+from collections.abc import Callable
+from dataclasses import dataclass
+from types import FrameType
+from typing import Any, TypeVar
 
 import numpy as np
 import sympy as sp
+from mpmath.libmp import prec_to_dps
+from sympy.core.cache import clear_cache
 
 from ..domain import HILLTOP_P_DEFAULT, Potential
+from .exact_powers import MAX_POWER_BITS, TooManyDigits, limited_powers
+from .number_size import NotFinite, Size, Sizes, Unsupported, pow10, times
 
 # Functions a custom potential may call (one positional argument each), and
 # its one named constant. ``Rational(p, q)`` is also allowed, with integer
@@ -58,6 +85,8 @@ class ScalarModel:
     Vpp: Callable[..., np.ndarray]
     symbolic_V: sp.Expr
     param_names: tuple[str, ...]
+    symbolic_Vp: sp.Expr | None = None
+    symbolic_Vpp: sp.Expr | None = None
 
 
 # Size limits on a custom potential (SEC-L3). Sympy evaluates exact
@@ -85,28 +114,31 @@ CANONICAL_FORM = (
     "'def V(<name>): return <expression>' is also accepted"
 )
 
-_LOG10_MAX_EXPONENT = math.log10(MAX_CUSTOM_EXPONENT)
-_LOG10_MAX_EXP_ARGUMENT = math.log10(MAX_CUSTOM_EXP_ARGUMENT)
-_LOG10_E = math.log10(math.e)
-_LOG10_2 = math.log10(2.0)
-_LN_10 = math.log(10.0)
-# Rounding of one Float operation, in log10 (generous: 2**-50 relative).
-_FLOAT_SLACK = 0.01
-# How close a non-zero p-bit Float x comes to a zero of sin/cos (a multiple
-# of pi/2): |x - k*pi/2| >= 2**-(2p + 16). The proven worst case over every
-# double (p = 53, the whole exponent range) is about 2**-61, the known worst
-# case for argument reduction; 2p + 16 bits leaves a wide margin for any p.
-_TRIG_ZERO_BITS = (2, 16)
-# An upper bound on the irrationality exponent of pi (Salikhov 2008: 7.6063),
-# rounded up: |pi - N/D| > D**-8, so an exact argument with d digits is at
-# least about 10**-(8*d) from a pole of tan (W1 R4-API, Decision-by-build).
-_PI_IRRATIONALITY = 8.0
-# log10(tanh(1)): |tanh x| >= tanh(1)*min(|x|, 1) for real x.
-_LOG10_TANH_1 = math.log10(math.tanh(1.0))
-# log10(2/pi): |sin x| >= (2/pi)*|x| for |x| <= pi/2.
-_LOG10_2_OVER_PI = math.log10(2.0 / math.pi)
-# Dominance margin of a sum, in log10 (the dominant term is >= 1.12x the rest).
-_DOMINANCE = 0.05
+# (The slack covers the outward rounding of a measured size: 64 itself passes.)
+_LOG10_MAX_EXPONENT = math.log10(MAX_CUSTOM_EXPONENT) + 1e-9
+_LOG10_MAX_EXP_ARGUMENT = math.log10(MAX_CUSTOM_EXP_ARGUMENT) + 1e-9
+# Largest |log10| of a number sympy may compute on the way to a result that
+# the caps then judge: any such power or Float takes well under a millisecond.
+# (Below it a Float's exponent alone is a number to be computed with: sin(pi*x)
+# recasts a tiny Float x as a Rational.)
+_MAX_LOG10_SIZE = 1e5
+# The same for what cancelling symbols can leave of an expression that has some:
+# one Float or one exp(n), refused by the caps before anything computes with it.
+# So this is about cost only. exp(-(phi - 5.5)**2/(2*0.002**2)) is an ordinary
+# bump, though its argument is -2.5e6 at phi = 1.
+_MAX_LOG10_SYMBOLIC = 1e7
+# A term of exp's argument whose own exp, as a factor, could turn a float64
+# product into 0*inf (:func:`_keep_large_term`).
+_LARGE_EXP_TERM = 300
+# CPU seconds sympy may take to build a custom potential, and to compile it (two
+# derivatives and their code; :func:`_within_cpu_time`). The caps bound every
+# number, not sympy's own algorithms: a derivative asks whether ``cosh(phi**Rational(p, q))`` is real
+# through a dense polynomial of degree p (D5: 5 s at p = 1e6, no end at 1e29),
+# the real part of a product of n sums is found by expanding its 2**n terms,
+# and evalf's cost grows up to 20 times per level of nested functions of a
+# complex constant. A real potential takes a few hundredths of a second.
+MAX_CUSTOM_BUILD_SECONDS = 2.0
+MAX_CUSTOM_DERIVATIVE_SECONDS = 4.0
 _FAMILY = {ast.Add: "add", ast.Sub: "add", ast.Mult: "mul", ast.Div: "mul", ast.Pow: "pow"}
 
 
@@ -114,95 +146,55 @@ def _reject(why: str) -> ValueError:
     return ValueError(f"custom potential: {why}")
 
 
+_TOO_MANY_DIGITS = f"a constant subexpression may exceed {MAX_CUSTOM_CONSTANT_DIGITS} digits"
+_POWER_TOO_LONG = (
+    f"sympy would compute a power of an exact number with more than "
+    f"{MAX_POWER_BITS * math.log10(2.0):.0f} digits; write the number or its exponent as a decimal"
+)
+_UNTOLD = "{} is a number that is 0 or cannot be told from 0"
+_TOO_LARGE = f"a subexpression may exceed {FLOAT64_MAX:.4g}, the largest float64"
+_TOO_LARGE_SYMBOLIC = (
+    f"a subexpression may hold a number beyond 10**{_MAX_LOG10_SYMBOLIC:.0f}, each symbol "
+    "counting as 1; put large numbers in parameters"
+)
+
+
 def _not_canonical(why: str) -> ValueError:
     return ValueError(f"custom potential: {CANONICAL_FORM}; {why}")
 
 
-def _hi(x: float) -> float:
-    """An upper bound: NaN (from ∞ − ∞) means unbounded."""
-    return math.inf if math.isnan(x) else x
+def _digits(x: sp.Rational) -> int:
+    """Decimal digits of p and q together (to within one each)."""
+    return sum(int(math.log10(n)) + 1 for n in (abs(int(x.p)) or 1, int(x.q)))
 
 
-def _lo(x: float) -> float:
-    """A lower bound: NaN (from ∞ − ∞) means unbounded below."""
-    return -math.inf if math.isnan(x) else x
-
-
-@dataclass(frozen=True)
-class _Bound:
-    """What evaluating a subtree can produce, bounded before anything is evaluated.
-
-    ``digits``: decimal digits of any exact (Integer/Rational) number sympy may
-    build from it. ``hi``/``lo``: bounds on log10|v| of any non-zero number it
-    may evaluate to. A symbol counts as 0 digits and |v| = 1, which covers the
-    numbers a cancelling symbol leaves behind (``phi - phi``, ``phi/phi``), so
-    the bounds hold even where a symbolic-looking subtree turns out constant.
-    ``has_log``: a ``log`` call occurs below (``exp(k*log(x))`` is ``x**k``).
-    ``prec``: bits of the most precise Float below (0: exact or symbolic
-    only); sympy evaluates Float arithmetic and functions of Floats eagerly.
-    ``cplx``: it may be non-real (``sqrt``/``log``/a fractional power of a
-    possibly negative number); ``sin(i·y)`` is ``i·sinh(y)``.
-    ``nonneg``: it is real and ≥ 0 for every value of its symbols.
-    """
-
-    digits: float
-    hi: float
-    lo: float
-    has_log: bool = False
-    prec: int = 0
-    cplx: bool = False
-    nonneg: bool = False
-
-
-def _within(bound: _Bound) -> _Bound:
-    if _hi(bound.digits) > MAX_CUSTOM_CONSTANT_DIGITS:
-        raise _reject(f"a constant subexpression may exceed {MAX_CUSTOM_CONSTANT_DIGITS} digits")
-    if not _hi(bound.hi) <= MAX_CUSTOM_LOG10_MAGNITUDE:
-        raise _reject(f"a subexpression may exceed {FLOAT64_MAX:.4g}, the largest float64")
-    return bound
-
-
-def _floor(b: _Bound) -> float:
-    """A lower bound on log10|v| of any non-zero *number* sympy builds from ``b``.
-
-    Without a Float below, sympy only builds Integers and Rationals of at most
-    ``digits`` digits (|v| ≥ 10**-digits); everything else stays symbolic and
-    is never evaluated. A Float subtree has its tracked ``lo``.
-    """
-    if b.prec:
-        return _lo(b.lo)
-    return max(_lo(b.lo), -(b.digits + 1.0))
-
-
-def _int_digits(value: int) -> int:
-    return len(str(abs(value)))
-
-
-def _log10_abs(f: sp.Float) -> float:
-    _sign, man, exp, _bc = f._mpf_
-    return math.log10(man) + exp * _LOG10_2
-
-
-def _literal_bound(value: object, text: str) -> _Bound:
+def _literal(value: object, text: str) -> sp.Expr:
     if isinstance(value, bool) or not isinstance(value, int | float):
         raise _reject(f"literal {value!r} not allowed")
     if not math.isfinite(value) or abs(value) > MAX_CUSTOM_LITERAL:
         raise _reject(f"numeric literals must satisfy |x| <= {MAX_CUSTOM_LITERAL:g}")
     if isinstance(value, int):
-        if value == 0:
-            return _Bound(digits=1, hi=0.0, lo=0.0, nonneg=True)
-        mag = math.log10(value)
-        return _Bound(digits=_int_digits(value), hi=mag, lo=mag, nonneg=True)
-    # A float literal is the sympy Float :func:`_build` makes from its text
-    # (``1e-1000`` is 0.0 to Python but 1.0e-1000 to sympy): inexact, so it
-    # never grows exact digits, at the precision its digits imply.
-    f = sp.Float(text)
-    if f.is_zero:
-        return _Bound(digits=0, hi=0.0, lo=0.0, prec=f._prec, nonneg=True)
-    mag = _log10_abs(f)
-    if mag > math.log10(MAX_CUSTOM_LITERAL) + 1e-9:  # (1e30's text rounds a hair above)
+        return sp.Integer(value)
+    # A float literal is the sympy Float of its text (``1e-1000`` is 0.0 to
+    # Python but 1.0e-1000 to sympy). Its decimal exponent is read first:
+    # sympy's parse of ``1e-1000000`` takes ~9 s, and of ``1e-3000000`` ~80 s
+    # (W1 R5-CAPS).
+    try:
+        dec = decimal.Decimal(text)
+    except decimal.InvalidOperation as exc:
+        raise _reject(f"literal {text!r} not allowed") from exc
+    if not dec:
+        # The Float sympy builds from any zero text, without the parse:
+        # ``0e-99999999999`` keeps it busy for minutes (W1 R5-CAPS, C4).
+        return sp.Float(0)
+    if dec.adjusted() < -MAX_CUSTOM_CONSTANT_DIGITS:
+        raise _reject(
+            f"numeric literals must be 0 or satisfy 1e-{MAX_CUSTOM_CONSTANT_DIGITS} <= |x| <= "
+            f"{MAX_CUSTOM_LITERAL:g}",
+        )
+    if dec > decimal.Decimal(MAX_CUSTOM_LITERAL):  # past 1e30 by less than a double shows
         raise _reject(f"numeric literals must satisfy |x| <= {MAX_CUSTOM_LITERAL:g}")
-    return _Bound(digits=0, hi=mag, lo=mag, prec=f._prec, nonneg=True)
+    return sp.Float(text)
 
 
 def _float_text(node: ast.Constant, source: str) -> str:
@@ -219,30 +211,6 @@ def _rational_arg(node: ast.AST) -> int:
     if abs(inner.value) > MAX_CUSTOM_LITERAL:
         raise _reject(f"numeric literals must satisfy |x| <= {MAX_CUSTOM_LITERAL:g}")
     return sign * inner.value
-
-
-def _int_literal(node: ast.AST) -> int | None:
-    """The value of ``n``, ``-n`` or ``+n`` for an integer literal ``n``, else None."""
-    sign = 1
-    if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub | ast.UAdd):
-        sign = -1 if isinstance(node.op, ast.USub) else 1
-        node = node.operand
-    if isinstance(node, ast.Constant) and type(node.value) is int:
-        return sign * node.value
-    return None
-
-
-def _nonneg_literal(node: ast.AST) -> bool:
-    """A literal exponent that is ≥ 0: ``2``, ``0.5``, ``1/2``, ``Rational(3, 4)``."""
-    if isinstance(node, ast.Constant):
-        return type(node.value) in (int, float) and node.value >= 0
-    if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.UAdd):
-        return _nonneg_literal(node.operand)
-    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Mult | ast.Div):
-        return _nonneg_literal(node.left) and _nonneg_literal(node.right)
-    if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == _RATIONAL:
-        return all(_int_literal(a) is not None and _int_literal(a) >= 0 for a in node.args)  # type: ignore[operator]
-    return False
 
 
 def _chain(node: ast.BinOp) -> tuple[ast.AST, list[tuple[ast.operator, ast.AST]]]:
@@ -289,176 +257,195 @@ def _check_shape(tree: ast.Expression) -> None:
             stack.append((child, depth if same_run else depth + 1))
 
 
-def _log10_sum(his: list[float]) -> float:
-    """log10 of the sum of 10**h (an upper bound on a sum of terms bounded by ``his``)."""
-    top = max(his)
-    if not math.isfinite(top):
-        return top
-    return top + math.log10(sum(10.0 ** (h - top) for h in his))
+def _fractional_power(base: sp.Expr, exponent: sp.Expr) -> sp.Expr:
+    """``base**exponent``, without sympy 1.14's hang on a non-integer Rational
+    power of a product holding a Float and a surd (W1 R5-CAPS, R5-6):
+    ``(0.25*2**Rational(3, 4))**Rational(1, 2)`` never returns
+    (Mul._eval_power -> expand_power_base -> Mul.flatten -> gcd). The
+    product's numbers are first evaluated to one Float at the Float's
+    precision, the value sympy's own evaluation of such a power gives where
+    it returns (``(0.25*3**Rational(1, 3))**Rational(1, 2)`` is
+    0.600468477588001 either way)."""
+    if isinstance(exponent, sp.Rational) and not exponent.is_Integer:
+        base = _collapse_float_surd(base)
+    return base**exponent
 
 
-def _sum_floor(terms: list[_Bound], signs: list[int]) -> float:
-    """A lower bound on log10|s| for every non-zero sum s of a subset of ``terms``.
-
-    Sympy groups an Add's numbers (and the coefficients of like terms), so any
-    subset of the terms can be summed, including the parts of a child Add or
-    of a number times an Add, which flatten into this one (a child's ``hi``
-    bounds each part and its floor every sum of parts). ``signs`` is +1 for a
-    term known to be ≥ 0, -1 for one known to be ≤ 0, 0 if unknown.
-
-    * Terms of one sign cannot cancel: a non-zero sum is at least its largest
-      term, so at least the smallest floor (``phi**2 + 0.1``).
-    * A dominant term, whose floor exceeds the sum of every other term's
-      bound, cannot be cancelled by them (``phi - 0.5``): any subset holding
-      it is at least the difference; peel it and bound the rest the same way.
-    * Otherwise the terms can cancel; the caller's generic bound applies
-      (returned as -inf here).
-    """
-    floors = [_floor(t) for t in terms]
-    his = [_hi(t.hi) for t in terms]
-    live = list(range(len(terms)))
-    lo = math.inf
-    while live:
-        if len(live) == 1 or all(signs[i] == 1 for i in live) or all(signs[i] == -1 for i in live):
-            return min(lo, *(floors[i] for i in live))
-        top = max(live, key=lambda i: floors[i])
-        rest = [i for i in live if i != top]
-        others = _log10_sum([his[i] for i in rest])
-        if not (math.isfinite(floors[top]) and floors[top] - others > _DOMINANCE):
-            return -math.inf
-        lo = min(lo, floors[top] + math.log10(1.0 - 10.0 ** (others - floors[top])) - _FLOAT_SLACK)
-        live = rest
-    return lo
+def _collapse_float_surd(base: sp.Expr) -> sp.Expr:
+    """A product holding a Float and a surd (a non-integer power of a Rational),
+    with its numbers evaluated to one Float at the Float's precision; any
+    other expression unchanged (see :func:`_fractional_power`)."""
+    if (
+        isinstance(base, sp.Mul)
+        and any(isinstance(t, sp.Float) for t in base.args)
+        and any(isinstance(t, sp.Pow) and t.base.is_Rational and not t.exp.is_Integer
+                for t in base.args)
+    ):
+        prec = max(t._prec for t in base.args if isinstance(t, sp.Float))
+        numbers = [t for t in base.args if t.is_number]
+        others = [t for t in base.args if not t.is_number]
+        # One Float (or a complex Float a + b*I for a negative surd's root).
+        return sp.Mul(sp.Mul(*numbers).evalf(prec_to_dps(prec)), *others)
+    return base
 
 
-def _sum(terms: list[_Bound], *, subtracts: bool, signs: list[int] | None = None) -> _Bound:
-    """One flattened Add of ``terms`` (sympy sums its numbers in one Add)."""
-    n = len(terms)
-    digits = sum(t.digits for t in terms) + (n - 1)
-    hi = _hi(max(t.hi for t in terms) + math.log10(n))
-    prec = max(t.prec for t in terms)
-    if prec:
-        # Float addition: each term (an exact number converted to a Float, or
-        # a Float) is a multiple of its ulp, ulp(x) ≥ |x|·2**-prec, so every
-        # partial sum is a multiple of the smallest one and a non-zero sum is
-        # at least that ulp. ``1.0000001 - 1.0`` is ~1e-7, not ~1e-1.
-        lo = min(-digits, *(_floor(t) for t in terms)) - prec * _LOG10_2 - 1.0
-        hi += _FLOAT_SLACK
-    else:
-        lo = -digits  # a non-zero sum of Rationals with these digits
-    # Where the terms provably cannot cancel, a tighter bound (W1 R4-API: the
-    # generic one refused ``exp(-1/(phi**2 + 0.1))`` as exp of 10**19).
-    lo = max(lo, _sum_floor(terms, signs if signs is not None else [0] * n))
-    return _Bound(
-        digits, hi, lo, any(t.has_log for t in terms), prec, any(t.cplx for t in terms),
-        not subtracts and all(t.nonneg for t in terms),
-    )
+def _keep_large_term(arg: sp.Expr) -> sp.Expr:
+    """exp's argument, with a large Float among its terms as the Rational it is.
+
+    Sympy takes a Float term out of exp: ``exp((phi - 4.0)/0.005)`` becomes
+    ``3.7e-348*exp(200.0*phi)``, which is 0*inf in float64 at phi = 5.5, where
+    the value is e**300. An exact term stays inside."""
+    if not isinstance(arg, sp.Add):
+        return arg
+    return sp.Add(*(sp.Rational(t) if isinstance(t, sp.Float) and abs(t) > _LARGE_EXP_TERM else t
+                    for t in arg.args))
 
 
-def _product(a: _Bound, op: ast.operator, b: _Bound) -> _Bound:
-    prec = max(a.prec, b.prec)
-    slack = _FLOAT_SLACK if prec else 0.0
-    if isinstance(op, ast.Mult):
-        hi, lo = a.hi + b.hi, _floor(a) + _floor(b)
-    else:  # Div
-        hi, lo = a.hi - _floor(b), _floor(a) - b.hi
-    return _Bound(
-        a.digits + b.digits, _hi(hi + slack), _lo(lo - slack), a.has_log or b.has_log, prec,
-        a.cplx or b.cplx, a.nonneg and b.nonneg,
-    )
-
-
-def _power(a: _Bound, b: _Bound, exponent: ast.AST) -> _Bound:
-    # Every exponent is bounded, whether or not it looks constant.
-    if not _hi(b.hi) <= _LOG10_MAX_EXPONENT + 1e-12:
-        raise _reject(f"exponents must satisfy |x| <= {MAX_CUSTOM_EXPONENT}")
-    e_max = 10.0 ** b.hi
-    fa = _floor(a)
-    if _nonneg_literal(exponent):
-        hi, lo = e_max * max(a.hi, 0.0), e_max * min(fa, 0.0)
-    else:
-        size = e_max * max(abs(a.hi), abs(fa))
-        hi, lo = size, -size
-    if b.cplx and (a.cplx or not a.nonneg):
-        # |a**b| = |a|**Re(b) * e**(-arg(a)*Im(b)), and |arg(a)| <= pi for a
-        # negative or complex base: (-1)**(-64*sqrt(-1)) is e**(64*pi), ~1.9e87
-        # (W1 R4-API, the round-3B API3 verifier's bypass).
-        widen = math.pi * e_max * _LOG10_E
-        hi, lo = hi + widen, lo - widen
-    prec = max(a.prec, b.prec)
-    slack = _FLOAT_SLACK if prec else 0.0
-    n = _int_literal(exponent)
-    real_base = not a.cplx
-    return _Bound(
-        a.digits * e_max + b.digits, _hi(hi + slack), _lo(lo - slack), a.has_log or b.has_log, prec,
-        cplx=a.cplx or b.cplx or (not a.nonneg and n is None),
-        nonneg=real_base and not b.cplx and (a.nonneg or (n is not None and n % 2 == 0)),
-    )
-
-
-class _Checker:
-    """Walk the parsed, unevaluated tree: allow-list every node and bound it (SEC-L3).
-
-    Nothing is evaluated here; :func:`_build` evaluates the same tree only
-    after every node passed.
-    """
+class _Builder:
+    """Build the parsed tree with sympy, one allow-listed, pre-checked operation
+    at a time, and check every result before it is used (module docstring)."""
 
     def __init__(self, symbols: dict[str, sp.Symbol], source: str) -> None:
         self.symbols = symbols
         self.source = source
+        self.sizes = Sizes(self._check)
 
-    def visit(self, node: ast.AST) -> _Bound:
-        return _within(self._visit(node))
+    def visit(self, node: ast.AST) -> sp.Expr:
+        try:
+            with limited_powers():
+                return self._checked(self._visit(node))
+        except TooManyDigits:
+            raise _reject(_POWER_TOO_LONG) from None
 
-    def _visit(self, node: ast.AST) -> _Bound:
+    # ── Checks on built objects ──
+
+    def _checked(self, expr: sp.Expr) -> sp.Expr:
+        self._size(expr)
+        return expr
+
+    def _size(self, expr: sp.Expr) -> Size:
+        try:
+            return self.sizes.of(expr)
+        except NotFinite:
+            raise _reject("a subexpression is not finite (zoo, oo or nan)") from None
+        except Unsupported as exc:
+            raise _reject(f"sympy rewrites it with {exc}, which has no known bound") from None
+
+    @staticmethod
+    def _check(expr: sp.Expr, size: Size) -> None:
+        """The caps, on every subexpression of a result, so on every number in it."""
+        if isinstance(expr, sp.Rational) and _digits(expr) > MAX_CUSTOM_CONSTANT_DIGITS:
+            raise _reject(_TOO_MANY_DIGITS)
+        if not size.hi <= (MAX_CUSTOM_LOG10_MAGNITUDE if size.number else _MAX_LOG10_SYMBOLIC):
+            raise _reject(_TOO_LARGE if size.number else _TOO_LARGE_SYMBOLIC)
+        if isinstance(expr, sp.Float) and size.pull > _MAX_LOG10_SIZE:
+            raise _reject(f"a constant is below 1e-{_MAX_LOG10_SIZE:.0f}")
+
+    # ── Pre-checked operations ──
+
+    def _divide(self, a: sp.Expr, b: sp.Expr) -> sp.Expr:
+        if self._size(b).may_be_zero:
+            raise _reject(f"a quotient is not finite: {_UNTOLD.format('its divisor')}")
+        return a / b
+
+    def _power(self, base: sp.Expr, exponent: sp.Expr) -> sp.Expr:
+        b, e = self._size(base), self._size(exponent)
+        # Every exponent is bounded, whether or not it looks constant.
+        if not e.hi <= _LOG10_MAX_EXPONENT:
+            raise _reject(f"exponents must satisfy |x| <= {MAX_CUSTOM_EXPONENT}")
+        k = pow10(e.hi)
+        pull = b.pull
+        if b.may_be_zero:
+            positive = isinstance(exponent, sp.Rational | sp.Float) and exponent > 0
+            if not (b.zero or positive):
+                raise _reject(f"a power is not finite: {_UNTOLD.format('its base')}")
+            pull = max(b.hi, 0.0)  # x**e with e > 0, or a zero sympy keeps as it is
+        if times(pull, k) > (_MAX_LOG10_SIZE if b.number else _MAX_LOG10_SYMBOLIC):
+            raise _reject(_TOO_LARGE if b.number else _TOO_LARGE_SYMBOLIC)
+        return _fractional_power(base, exponent)
+
+    def _call(self, func: str, arg: sp.Expr) -> sp.Expr:
+        if func == "sqrt":
+            return self._power(arg, sp.Rational(1, 2))
+        size = self._size(arg)
+        if func == "log":
+            if size.may_be_zero:
+                raise _reject(f"log() is not finite: {_UNTOLD.format('its argument')}")
+            # Sympy rewrites exp(r*log(x)) as x**r, also inside a sum
+            # (exp(log(x)/2 + phi)), where _fractional_power never sees it:
+            # log's argument gets the same collapse (W1 R5-CAPS, C5).
+            return sp.log(_collapse_float_surd(arg))
+        if func == "exp":
+            # Sympy rewrites exp(k*log(x)) as x**k: a power like any other.
+            if self.sizes.log_factor(arg) > _LOG10_MAX_EXPONENT:
+                raise _reject(
+                    "exp() of a log: sympy rewrites exp(k*log(x)) as x**k, so the factor must "
+                    f"satisfy |k| <= {MAX_CUSTOM_EXPONENT}; write x**k instead",
+                )
+        # A number's sin, cos and tanh grow like exp of its imaginary part. (With
+        # symbols nothing is evaluated: sin(i*x) is i*sinh(x), and the result's
+        # size is checked after.)
+        grows = size.hi if func in ("exp", "sinh", "cosh") else size.im
+        if size.number and not grows <= _LOG10_MAX_EXP_ARGUMENT:
+            kind = "" if func in ("exp", "sinh", "cosh") else "a complex "
+            raise _reject(
+                f"{func}() of {kind}argument up to 10**{grows:.3g}: it must satisfy "
+                f"|x| <= {MAX_CUSTOM_EXP_ARGUMENT:.6g} (float64 overflows beyond it)",
+            )
+        if func == "exp":
+            arg = _keep_large_term(arg)
+        return _SAFE_FUNCTIONS[func](arg)
+
+    # ── The tree ──
+
+    def _visit(self, node: ast.AST) -> sp.Expr:
         if isinstance(node, ast.Constant):
-            return _literal_bound(node.value, _float_text(node, self.source))
+            return _literal(node.value, _float_text(node, self.source))
         if isinstance(node, ast.Name):
             if node.id in _SAFE_FUNCTIONS or node.id == _RATIONAL:
                 raise _reject(f"'{node.id}' must be called")
-            if node.id in _SAFE_CONSTANTS and node.id not in self.symbols:
-                return _Bound(digits=1, hi=0.5, lo=0.49, nonneg=True)
-            return _Bound(digits=0, hi=0.0, lo=0.0)
+            if node.id in self.symbols:
+                return self.symbols[node.id]
+            return _SAFE_CONSTANTS.get(node.id) or sp.Symbol(node.id)
         if isinstance(node, ast.UnaryOp):
             if not isinstance(node.op, ast.USub | ast.UAdd):
                 raise _reject(f"operator {type(node.op).__name__} not allowed")
             operand = self.visit(node.operand)
-            return operand if isinstance(node.op, ast.UAdd) else replace(operand, nonneg=False)
+            return -operand if isinstance(node.op, ast.USub) else operand
         if isinstance(node, ast.BinOp):
             return self._binop(node)
         if isinstance(node, ast.Call):
-            return self._call(node)
+            return self._visit_call(node)
         if isinstance(node, ast.Attribute):
             raise _reject("imports / attributes not allowed")
         if isinstance(node, ast.Lambda):
             raise _not_canonical("a lambda is not accepted; write its expression in phi")
         raise _reject(f"{type(node).__name__} not allowed")
 
-    def _binop(self, node: ast.BinOp) -> _Bound:
+    def _binop(self, node: ast.BinOp) -> sp.Expr:
         for sub in (node, node.left, node.right):
             if isinstance(sub, ast.BinOp) and isinstance(sub.op, ast.BitXor):
                 raise _reject("'^' is not allowed; write powers with '**'")
             if isinstance(sub, ast.BinOp) and type(sub.op) not in _FAMILY:
                 raise _reject(f"operator {type(sub.op).__name__} not allowed")
         first, rest = _chain(node)
-        family = _FAMILY[type(node.op)]
-        if family == "add":
-            terms = [self.visit(first)] + [self.visit(rhs) for _, rhs in rest]
-            # +1: known ≥ 0, -1: known ≤ 0 (a subtracted term ≥ 0), 0: unknown.
-            signs = [1 if terms[0].nonneg else 0] + [
-                (-1 if isinstance(op, ast.Sub) else 1) if t.nonneg else 0
-                for (op, _), t in zip(rest, terms[1:], strict=True)
-            ]
-            subtracts = any(isinstance(op, ast.Sub) for op, _ in rest)
-            return _within(_sum(terms, subtracts=subtracts, signs=signs))
-        if family == "pow":
-            return _within(_power(self.visit(node.left), self.visit(node.right), node.right))
         acc = self.visit(first)
         for op, rhs in rest:
-            acc = _within(_product(acc, op, self.visit(rhs)))
+            b = self.visit(rhs)
+            if isinstance(op, ast.Add):
+                acc = acc + b
+            elif isinstance(op, ast.Sub):
+                acc = acc - b
+            elif isinstance(op, ast.Mult):
+                acc = acc * b
+            elif isinstance(op, ast.Div):
+                acc = self._divide(acc, b)
+            else:
+                acc = self._power(acc, b)
+            self._checked(acc)
         return acc
 
-    def _call(self, node: ast.Call) -> _Bound:
+    def _visit_call(self, node: ast.Call) -> sp.Expr:
         func = node.func
         allowed = isinstance(func, ast.Name) and (func.id in _SAFE_FUNCTIONS or func.id == _RATIONAL)
         if not allowed or not isinstance(func, ast.Name):
@@ -471,128 +458,147 @@ class _Checker:
             p, q = (_rational_arg(a) for a in (*node.args, ast.Constant(1))[:2])
             if q == 0:
                 raise _reject("Rational() with a zero denominator")
-            if p == 0:
-                return _Bound(digits=1 + _int_digits(q), hi=0.0, lo=0.0, nonneg=True)
-            mag = math.log10(abs(p)) - math.log10(abs(q))
-            return _Bound(_int_digits(p) + _int_digits(q), mag, mag, nonneg=p * q > 0)
+            return sp.Rational(p, q)
         if len(node.args) != 1 or isinstance(node.args[0], ast.Starred):
             raise _reject(f"{func.id}() takes exactly one argument")
-        c = self.visit(node.args[0])
-        fc = _floor(c)
-        size = max(abs(c.hi), abs(fc))
-        slack = _FLOAT_SLACK if c.prec else 0.0
-        real_arg = not c.cplx
-        if func.id == "sqrt":
-            return _Bound(2 * c.digits + 1, _hi(c.hi / 2 + slack), _lo(fc / 2 - slack), c.has_log,
-                          c.prec, cplx=c.cplx or not c.nonneg, nonneg=real_arg and c.nonneg)
-        if func.id == "log":
-            mag = _LN_10 * size + 1.0
-            if c.prec and (c.cplx or not c.nonneg):
-                mag += math.pi  # log(-x) = log(x) + i·pi, evaluated for a Float
-            lo = -math.inf
-            if c.prec and real_arg:
-                # |log x| for a real p-bit Float x != 1: at least 2**-(p+1) near
-                # 1 (its neighbours are 1 -/+ 2**-p), pi for x < 0; an exact
-                # value (Floats cancelled) has at most ``digits`` (W1 R4-API).
-                lo = min(-(c.prec + 1) * _LOG10_2, -(c.digits + 2.0)) - slack - _FLOAT_SLACK
-            return _Bound(c.digits + 1, _hi(math.log10(mag) + slack), lo, True, c.prec,
-                          cplx=c.cplx or not c.nonneg)
-        # Of a log, sympy rewrites these algebraically (tanh(log(x)) is
-        # (x**2 - 1)/(x**2 + 1), exp(k*log(x)) is x**k): bound them as such.
-        digits = 2 * c.digits + 2 if c.has_log else c.digits + 1
-        if func.id in ("sin", "cos", "tanh") and real_arg:
-            # A finite floor for a non-zero value (W1 R4-API: -inf refused
-            # ``1/sin(0.5*phi)`` and ``log(tanh(0.5*phi))`` as beyond float64).
-            if func.id == "tanh":
-                lo = min(fc, 0.0) + _LOG10_TANH_1  # |tanh x| >= tanh(1)*min(|x|, 1)
-            elif c.prec:
-                # Zeros at multiples of pi/2: a p-bit Float is at least
-                # 2**-(2p+16) from one; a small x keeps |sin x| >= (2/pi)|x|;
-                # an exact value (Floats cancelled) has at most ``digits``.
-                scale, extra = _TRIG_ZERO_BITS
-                lo = min(-(scale * c.prec + extra) * _LOG10_2, -(digits + 1.0))
-                if func.id == "sin":
-                    lo = min(lo, fc + _LOG10_2_OVER_PI)
-            else:
-                lo = -math.inf  # exact: _floor bounds it by its digits
-            return _Bound(digits, 0.0, _lo(lo - slack), c.has_log, c.prec)
-        # exp, sinh, cosh, or sin/cos/tanh of a complex argument (sin(i·y) is
-        # i·sinh(y)): they grow like exp of the argument's size.
-        if c.has_log and not _hi(c.hi) <= _LOG10_MAX_EXPONENT + 1e-12:
-            raise _reject(f"{func.id}() of a log: the factor must satisfy |x| <= {MAX_CUSTOM_EXPONENT}")
-        if not _hi(c.hi) <= _LOG10_MAX_EXP_ARGUMENT:
-            kind = "" if func.id in ("exp", "sinh", "cosh") else "a complex "
-            raise _reject(
-                f"{func.id}() of {kind}argument up to 10**{c.hi:.3g}: it must satisfy "
-                f"|x| <= {MAX_CUSTOM_EXP_ARGUMENT:.6g} (float64 overflows beyond it)",
-            )
-        mag = _LOG10_E * 10.0 ** c.hi
-        grow = MAX_CUSTOM_EXPONENT if c.has_log else 1
-        hi = mag
-        if func.id == "tanh":
-            # tanh of a complex argument can sit next to a pole (tanh(i*y) is
-            # i*tan(y), y near pi/2): a Float is at least ~2**-prec from one,
-            # an exact number with d digits at least ~10**-(8*(d + log10|y|))
-            # (pi's irrationality exponent). W1 R4-API: the exact case had no
-            # pole term, so tanh(sqrt(-1)*Rational(...)) ~ 1e16*I passed as ~4.8.
-            pole = _PI_IRRATIONALITY * (c.digits + max(_hi(c.hi), 0.0) + 1.0)
-            hi = mag + (c.prec * _LOG10_2 if c.prec else 0.0) + pole + 6.0
-        if func.id == "exp":
-            lo = -mag  # |exp(z)| = exp(Re z) ≥ exp(-|z|): never zero
-        elif func.id == "cosh" and real_arg:
-            lo = 0.0  # cosh(x) ≥ 1
-        elif func.id == "sinh" and real_arg:
-            lo = fc - slack  # |sinh x| ≥ |x| (W1 R4-API: was -inf)
-        else:
-            lo = -math.inf  # sinh(0) = 0, sin(i·y) and friends can vanish
-        nonneg = real_arg and func.id in ("exp", "cosh")
-        return _Bound(digits * grow, _hi(hi + slack), lo, c.has_log, c.prec, c.cplx, nonneg)
+        return self._call(func.id, self.visit(node.args[0]))
 
 
-def _build(node: ast.AST, source: str, symbols: dict[str, sp.Symbol]) -> sp.Expr:
-    """Evaluate a checked tree with sympy, node by node as ``sympify`` would."""
-    if isinstance(node, ast.Constant):
-        if isinstance(node.value, int):
-            return sp.Integer(node.value)
-        return sp.Float(_float_text(node, source))
-    if isinstance(node, ast.Name):
-        if node.id in symbols:
-            return symbols[node.id]
-        if node.id in _SAFE_CONSTANTS:
-            return _SAFE_CONSTANTS[node.id]
-        return sp.Symbol(node.id)
-    if isinstance(node, ast.UnaryOp):
-        operand = _build(node.operand, source, symbols)
-        return -operand if isinstance(node.op, ast.USub) else +operand
-    if isinstance(node, ast.BinOp):
-        first, rest = _chain(node)
-        acc = _build(first, source, symbols)
-        for op, rhs in rest:
-            b = _build(rhs, source, symbols)
-            if isinstance(op, ast.Add):
-                acc = acc + b
-            elif isinstance(op, ast.Sub):
-                acc = acc - b
-            elif isinstance(op, ast.Mult):
-                acc = acc * b
-            elif isinstance(op, ast.Div):
-                acc = acc / b
-            else:
-                acc = acc**b
-        return acc
-    if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
-        if node.func.id == _RATIONAL:
-            return sp.Rational(*(_rational_arg(a) for a in node.args))
-        return _SAFE_FUNCTIONS[node.func.id](_build(node.args[0], source, symbols))
-    raise _reject(f"{type(node).__name__} not allowed")  # unreachable after _Checker
+_T = TypeVar("_T")
+# How often the CPU clock of a build is read (seconds).
+_CPU_CHECK_INTERVAL = 0.05
+
+
+_TOO_COSTLY = (
+    "simplify the expression (common causes: a rational exponent or constant with many digits "
+    "inside cosh or tanh, which can be written as a decimal; constants nested many functions "
+    "deep; a product of many sums)"
+)
+
+
+class _TooSlow(BaseException):
+    """Raised in the compiling thread when its CPU time is up."""
+
+
+def _interruptible(frame: FrameType | None) -> bool:
+    """Whether an exception may land in this frame of a timed block: inside the
+    block, and not in an import or a lock (sympy imports inside functions; an
+    interrupted import would leave its module's lock taken for good)."""
+    inside = False
+    while frame is not None and frame.f_code is not _within_cpu_time.__code__:
+        if frame.f_globals.get("__name__", "").startswith(
+            ("importlib.", "_frozen_importlib", "threading"),
+        ):
+            return False
+        inside = True
+        frame = frame.f_back
+    return inside
+
+
+def _within_cpu_time(seconds: float, doing: str, block: Callable[[], _T]) -> _T:
+    """``block()``, refused if it takes more CPU time than ``seconds`` or an
+    exact power with too many digits.
+
+    A watcher thread reads this thread's CPU clock (its own work, not the
+    machine's load) and raises :class:`_TooSlow` in it: sympy is Python code,
+    so the exception lands between two bytecodes, and one long call is
+    interrupted, which a check between operations would never see
+    (``signal.alarm`` would work in the main thread only).
+    """
+    ident = threading.get_ident()
+    if hasattr(time, "pthread_getcpuclockid"):
+        clock_id = time.pthread_getcpuclockid(ident)
+
+        def clock() -> float:
+            return time.clock_gettime(clock_id)
+    else:  # Windows and macOS: wall time
+        clock = time.monotonic
+    end = clock() + seconds
+    lock, finished = threading.Lock(), threading.Event()
+
+    def raise_in_block(exc: type[BaseException] | None) -> None:
+        ctypes.pythonapi.PyThreadState_SetAsyncExc(
+            ctypes.c_ulong(ident), None if exc is None else ctypes.py_object(exc))
+
+    def watch() -> None:
+        while not finished.wait(_CPU_CHECK_INTERVAL):
+            if clock() > end:
+                with lock:
+                    # The block's thread is stopped here (it needs the GIL), and
+                    # the exception lands where it resumes.
+                    if not finished.is_set() and _interruptible(sys._current_frames().get(ident)):
+                        raise_in_block(_TooSlow)
+                        return
+
+    try:
+        with limited_powers():
+            try:
+                threading.Thread(target=watch, name="potential-cpu-time", daemon=True).start()
+                return block()
+            finally:
+                with lock:
+                    finished.set()
+                    raise_in_block(None)  # one still pending must not land later
+    except TooManyDigits:
+        raise _reject(_POWER_TOO_LONG) from None
+    except _TooSlow:
+        clear_cache()  # a query stopped half-way is remembered as undecided
+        raise _reject(
+            f"{doing} it takes sympy more than {seconds:g} s; {_TOO_COSTLY}",
+        ) from None
+    except MemoryError:
+        raise _reject(
+            f"{doing} it, sympy runs out of the memory a check may use; {_TOO_COSTLY}",
+        ) from None
 
 
 def _syntax_detail(exc: BaseException) -> str:
     if isinstance(exc, SyntaxError):
-        return f"{exc.msg}, line {exc.lineno}"
+        return f"{exc.msg}, line {exc.lineno}" if exc.lineno else exc.msg
     return type(exc).__name__
 
 
+def float64_function(
+    args: tuple[sp.Symbol, ...], expr: sp.Expr, backend: str,
+    functions: dict[str, Callable[..., Any]] | None = None,
+) -> Callable[..., Any]:
+    """``sp.lambdify`` for ``backend``, with every exact number whose integers a
+    float64 cannot hold written as the float it is: numpy's functions take no
+    Python integer of 2**64 or more (``sqrt(10**25 + 1)`` was a TypeError), a
+    float times ``1/10**400`` is an OverflowError, and Python prints no
+    integer of more than 4300 digits."""
+    from sympy.printing import numpy as printers
+    from sympy.printing.precedence import precedence
+
+    base = printers.JaxPrinter if backend == "jax" else printers.NumPyPrinter
+
+    def is_long(x: sp.Expr) -> bool:
+        return isinstance(x, sp.Rational) and max(abs(x.p), x.q) > 2**53
+
+    class Printer(base):  # type: ignore[misc, valid-type]
+        def _print_Rational(self, x: sp.Rational) -> str:
+            return repr(x.p / x.q) if is_long(x) else str(super()._print_Rational(x))
+
+        def _print_Integer(self, x: sp.Integer) -> str:
+            return repr(float(x.p)) if is_long(x) else str(super()._print_Integer(x))
+
+        def _print_Mul(self, x: sp.Mul) -> str:
+            c, rest = x.as_coeff_Mul()
+            if is_long(c):  # else printed as p*rest/q
+                return f"{self._print(c)}*{self.parenthesize(rest, precedence(x))}"
+            return str(super()._print_Mul(x))
+
+    # The settings lambdify gives the printer it picks itself.
+    printer = Printer({"fully_qualified_modules": False, "inline": True,
+                       "allow_unknown_functions": True,
+                       "user_functions": {name: name for name in functions or {}}})
+    modules = [functions, backend] if functions else backend
+    fn: Callable[..., Any] = sp.lambdify(args, expr, modules=modules, printer=printer)
+    return fn
+
+
+# Sympy's own failures on a bounded expression: refusals, not 500s.
+_SYMPY_ERRORS = (TypeError, ArithmeticError, RecursionError)
 _PARSE_ERRORS = (SyntaxError, ValueError, MemoryError, RecursionError)
 
 
@@ -662,11 +668,8 @@ def _custom_expr(source: str, symbols: dict[str, sp.Symbol] | None = None) -> sp
     no imports); ``def V(<name>): return <expr>`` is also accepted
     (:func:`_function_return`, D17). Sympy never parses or evaluates the
     raw string (SEC-L3): Python's ``ast`` parses it once (``^`` stays XOR
-    and is refused), the unevaluated tree is allow-listed and bounded node
-    by node (literals, every exponent, the digits any exact subexpression
-    can reach, Float magnitudes and cancellation, float64's range, the
-    ``exp``/``log`` rewrite, node count and depth), and only then is that
-    same tree evaluated with sympy's operators.
+    and is refused), the tree's node count and depth are checked, and
+    :class:`_Builder` evaluates it one checked sympy operation at a time.
     """
     if len(source) > MAX_CUSTOM_SOURCE_CHARS:
         raise _reject(f"source longer than {MAX_CUSTOM_SOURCE_CHARS} characters")
@@ -683,8 +686,14 @@ def _custom_expr(source: str, symbols: dict[str, sp.Symbol] | None = None) -> sp
     names = dict(symbols or {})
     tree = ast.Expression(body=expr)
     _check_shape(tree)
-    _Checker(names, text).visit(expr)
-    return _build(expr, text, names)
+    try:
+        return _within_cpu_time(MAX_CUSTOM_BUILD_SECONDS, "building",
+                                lambda: _Builder(names, text).visit(expr))
+    except _SYMPY_ERRORS as exc:
+        # Sympy's own failures on a bounded expression ("Invalid comparison of
+        # non-real …" from an assumption query) are refusals, not 500s (W1
+        # R5-CAPS, R5-10).
+        raise _reject(f"sympy could not evaluate it ({type(exc).__name__}: {exc})") from exc
 
 
 def compile_potential(pot: Potential) -> ScalarModel:
@@ -738,13 +747,6 @@ def compile_potential(pot: Potential) -> ScalarModel:
     else:
         raise ValueError(f"Unknown potential kind: {pot.kind}")
 
-    Vp = sp.diff(expr, phi)
-    Vpp = sp.diff(Vp, phi)
-    if pot.kind == "custom" and any(e.has(sp.zoo, sp.oo, -sp.oo, sp.nan) for e in (expr, Vp, Vpp)):
-        # ``log(0)``, ``1/0``…: lambdify cannot print them (a KeyError, which
-        # used to be a 500), and V would not be a finite number anyway.
-        raise ValueError("custom potential: V or its derivatives are not finite (zoo, oo or nan)")
-
     # Prefer JAX backend; gracefully fall back to numpy.
     try:
         import jax  # noqa: F401
@@ -753,9 +755,31 @@ def compile_potential(pot: Potential) -> ScalarModel:
     except ImportError:
         backend = "numpy"
 
-    V_fn = sp.lambdify((phi, *params), expr, modules=backend)
-    Vp_fn = sp.lambdify((phi, *params), Vp, modules=backend)
-    Vpp_fn = sp.lambdify((phi, *params), Vpp, modules=backend)
+    def compiled() -> tuple[Any, ...]:
+        Vp = sp.diff(expr, phi)
+        Vpp = sp.diff(Vp, phi)
+        if pot.kind == "custom" and any(
+            e.has(sp.zoo, sp.oo, -sp.oo, sp.nan) for e in (expr, Vp, Vpp)
+        ):
+            # The builder refuses these in V; a derivative may still make one,
+            # and lambdify cannot print it (a KeyError, which used to be a 500).
+            raise _reject("V or its derivatives are not finite (zoo, oo or nan)")
+        code = (float64_function((phi, *params), e, backend) for e in (expr, Vp, Vpp))
+        return Vp, Vpp, *code
+
+    try:
+        if pot.kind == "custom":
+            out = _within_cpu_time(MAX_CUSTOM_DERIVATIVE_SECONDS, "differentiating", compiled)
+        else:
+            out = compiled()
+    except _SYMPY_ERRORS as exc:
+        if pot.kind != "custom":
+            raise
+        # An assumption query of sympy's own ("Invalid NaN comparison"; W1
+        # R5-CAPS, R5-10).
+        msg = f"custom potential: sympy could not differentiate it ({type(exc).__name__}: {exc})"
+        raise ValueError(msg) from exc
+    Vp, Vpp, V_fn, Vp_fn, Vpp_fn = out
 
     return ScalarModel(
         V=V_fn,
@@ -763,6 +787,8 @@ def compile_potential(pot: Potential) -> ScalarModel:
         Vpp=Vpp_fn,
         symbolic_V=expr,
         param_names=param_names,
+        symbolic_Vp=Vp,
+        symbolic_Vpp=Vpp,
     )
 
 

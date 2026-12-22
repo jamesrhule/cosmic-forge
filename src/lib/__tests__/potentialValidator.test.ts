@@ -100,3 +100,147 @@ describe("custom potential linter against the backend parser", () => {
     });
   }
 });
+
+// Round 5 (R5-CAPS): the round-4 FEOPS verifier's divergences, by message.
+describe("custom potential linter: tokens, not regexes", () => {
+  it("flags a tuple, a non-numeric literal, a call of a call and a trailing backslash", () => {
+    expect(errors("phi, 1")[0].message).toMatch(/Tuples are not allowed/);
+    expect(errors("(phi,)")[0].message).toMatch(/Tuples are not allowed/);
+    expect(errors("1j*phi")[0].message).toMatch(/Complex literals \(`1j`\)/);
+    expect(errors("True*phi")[0].message).toMatch(/`True` is not a number/);
+    expect(errors("...")[0].message).toMatch(/Ellipsis/);
+    expect(errors("exp(phi)(2)")[0].message).toMatch(/Calling the result of a call/);
+    expect(errors("phi**2 \\")[0].message).toMatch(/backslash ends the snippet/);
+    expect(errors("exp(phi, 2)")[0].message).toMatch(/`exp\(\)` takes exactly one argument/);
+    expect(errors("Rational(phi)")[0].message).toMatch(/integer literals/);
+  });
+
+  it("flags a legacy body that uses phi besides its parameter", () => {
+    expect(errors("def V(psi): return psi*phi")[0]).toMatchObject({
+      line: 1,
+      column: 24,
+      message: expect.stringMatching(/uses `phi` besides its parameter `psi`/),
+    });
+  });
+
+  it("reads docstrings and strings as Python does: #, quotes and return inside them", () => {
+    for (const src of [
+      'def V(psi):\n    """doc # not a comment"""\n    return psi',
+      'def V(psi):\n    r"""raw \\d"""\n    return psi',
+      'def V(psi):\n    """doc\nreturn x\n    """\n    return psi',
+      'def V(psi):\n    "say \\"hi\\""\n    return psi',
+    ]) {
+      expect(errors(src)).toEqual([]);
+    }
+    expect(errors('def V(psi):\n    """a"""\n    """b"""\n    return psi')).toHaveLength(1);
+  });
+});
+
+// R5-CAPS follow-up (C3): every token went into every open frame, so linting
+// was quadratic in the nesting depth (4096 `(` took ~0.3 s, 40,000 ~49 s on
+// 7408cfc), and the editor lints each keystroke twice.
+describe("custom potential linter: linear time and the backend's limits", () => {
+  const deep = (open: string, n: number) => `${open.repeat(n)}phi${")".repeat(n)}`;
+
+  it("lints deep and long snippets within a time budget", () => {
+    const cases = [
+      deep("(", 200),
+      deep("sin(", 200),
+      `Rational(${"(".repeat(199)}1${")".repeat(199)})*phi`,
+      `${(deep("(", 100) + "+").repeat(19)}phi`,
+      `phi${"+phi".repeat(1023)}`,
+      "(".repeat(4096),
+      "(".repeat(40000),
+      `def V(x): return ${"(".repeat(4000)}`,
+    ];
+    const started = performance.now();
+    for (const [k, src] of cases.entries()) lintPotentialSnippet(`${src}${" ".repeat(k + 1)}`);
+    expect(performance.now() - started).toBeLessThan(500);
+  });
+
+  it("strips in linear time, whatever whitespace is inside the snippet", () => {
+    // R5-CAPS round 3 (D6): one lint of each took 7 to 11 ms on 12f8b50.
+    const runs = [
+      `x${" ".repeat(4094)}x`,
+      `phi${" ".repeat(4000)}#`,
+      `phi${"\u3000".repeat(4000)}`,
+    ];
+    const started = performance.now();
+    for (let k = 0; k < 40; k++) for (const src of runs) lintPotentialSnippet(`${src}${k}`);
+    expect(performance.now() - started).toBeLessThan(400);
+  });
+
+  it("reads a bare carriage return as a newline and refuses a NUL, as Python does", () => {
+    const [second, ...more] = errors("phi\r + m");
+    expect(more).toEqual([]);
+    expect(second).toMatchObject({ line: 2, column: 2 });
+    expect(second.message).toContain("a second statement");
+    expect(errors("(phi\r+ m)\r\n")).toEqual([]);
+    const nul = errors("(phi\r\n + 1)  # a\0b");
+    expect(nul).toHaveLength(1);
+    expect(nul[0]).toMatchObject({ line: 2, column: 11 });
+    expect(nul[0].message).toContain("NUL");
+  });
+
+  it("names the backend's node and nesting limits (512, 32)", () => {
+    expect(errors(deep("sin(", 31))).toEqual([]);
+    expect(errors(deep("sin(", 32))[0].message).toMatch(/nested deeper than 32 levels/);
+    expect(errors(`phi${"+phi".repeat(255)}`)).toEqual([]);
+    expect(errors(`phi${"+phi".repeat(256)}`)[0].message).toMatch(/more than 512 numbers/);
+    expect(errors(`${"-".repeat(4000)}phi`)[0].message).toMatch(/more than 512 numbers/);
+  });
+
+  it("stops at the backend's 4096 characters and Python's 200 nested brackets, with one message", () => {
+    expect(lintPotentialSnippet("(".repeat(40000))).toEqual([
+      expect.objectContaining({ severity: "error", message: expect.stringMatching(/4096/) }),
+    ]);
+    expect(lintPotentialSnippet(deep("(", 201))).toEqual([
+      expect.objectContaining({
+        severity: "error",
+        message: expect.stringMatching(/nested more than 200/),
+      }),
+    ]);
+    expect(errors(deep("(", 200))).toEqual([]);
+  });
+
+  it("returns a fresh copy of the issues each time", () => {
+    const first = lintPotentialSnippet("phi = 1");
+    first[0].message = "changed";
+    expect(lintPotentialSnippet("phi = 1")[0].message).not.toBe("changed");
+  });
+});
+
+// R5-CAPS follow-up (C6): shapes the backend accepts, which the linter flagged.
+describe("custom potential linter: parenthesised calls and Unicode names", () => {
+  it("reads a called name in parentheses as ast does", () => {
+    for (const src of ["(exp)(phi)", "((sin))((phi))", "(Rational)(1, 2)*phi", "(exp\n)(phi)"]) {
+      expect(errors(src)).toEqual([]);
+    }
+    expect(errors("(exp)(phi)(phi)")[0].message).toMatch(/Calling the result of a call/);
+    expect(errors("(phi)(2)")[0].message).toMatch(/`phi\(\)` is not allowed/);
+  });
+
+  it("reads names as Python does: XID_Start and XID_Continue as typed, then NFKC", () => {
+    for (const src of ["a·b*phi", "℘*phi", "x‍*phi", "ｐｈｉ**2"]) {
+      expect(errors(src)).toEqual([]);
+    }
+    expect(errors("·a*phi")[0].message).toMatch(/`·` is not allowed/);
+    // R5-CAPS round 3 (D4): NFKC makes these identifiers, Python does not.
+    for (const [src, bad] of [
+      ["phi²", "²"],
+      ["m²*phi**2/2", "²"],
+      ["phi**2/2*λ₄", "₄"],
+      ["＿a*phi", "＿"],
+      ["™*phi", "™"],
+      ["def V(ψ): return ψ²", "²"],
+    ]) {
+      expect(errors(src)[0].message).toContain(`\`${bad}\` is not allowed`);
+    }
+    // Keywords, too, are matched as typed.
+    expect(errors("ｌａｍｂｄａ*phi")).toEqual([]);
+    expect(errors("ｄｅｆ V(x): return x").length).toBeGreaterThan(0);
+    expect(errors("def V(psi): return ｐｈｉ*psi")[0].message).toMatch(
+      /uses `phi` besides its parameter/,
+    );
+  });
+});
