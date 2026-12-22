@@ -347,11 +347,11 @@
 - **[Decision-by-build 118] CMB-S4 is a published forecast of a cancelled project.** (lane W2-HARNESS, HARNESS-8 of `docs/build/lanes/W2-harness.md`)
   - **The decision.** LiteBIRD's row uses 5 δr; the CMB-S4 row uses the forecast 95% limit, and the memo says which source is missing.
   - **Why.** The agencies' own statement could not be read: `cmb-s4.org` is outside this session's network. Two papers read on arXiv say it (2511.01814 p. 3, 2607.15666 p. 28).
-  - **Pinned by.** `backend/tests/unit/test_physics_verify.py` `test_the_memo_must_be_what_the_engine_computes`; the memo is `physics/memos/kawai-kim-natural.md`.
+  - **Pinned by.** `backend/tests/unit/test_physics_verify.py` `test_the_memo_says_what_the_model_does_not_predict` ("cancelled" and "published forecast"); the memo is `physics/memos/kawai-kim-natural.md`.
 - **[Decision-by-build 119] `physics/` is in `.prettierignore`.** (lane W2-HARNESS, HARNESS-9 of `docs/build/lanes/W2-harness.md`)
   - **The decision.** The formatter does not touch the folder.
   - **Why.** The locked files are hashed and the memo is generated, as for the other generated files there.
-  - **Pinned by.** the `SHA256SUMS` of `physics/reference_values/locked/`, which `verify` checks.
+  - **Pinned by.** no test is named for the ignore entry itself; `verify` checks the locked files against `physics/reference_values/locked/SHA256SUMS`.
 - **[Decision-by-build 120] A check that disappears is a failure.** (lane W2-HARNESS, HARNESS-10 of `docs/build/lanes/W2-harness.md`)
   - **The decision.** `physics/checks.txt` names every step, recovery, engine check and constant, and what each recovery and constant is compared with. `verify` compares it with the registry before it checks anything; a new check that is not listed fails too, with the line to add. No command writes the file, so that nobody accepts a loss by regenerating it. Dropping a check takes a removed line, a named replacement and a ledger entry (R2, R4). The names are pinned, not the content: an engine check that keeps its name and gets a wider `rtol` shows only in the diff. The test's floors, one per count, are a third place.
   - **Why.** The review showed that 45 engine checks could go while everything stayed green, and P1-05, P1-06 and P1-08 edit this registry next.
