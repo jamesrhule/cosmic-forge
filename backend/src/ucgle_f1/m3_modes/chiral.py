@@ -34,7 +34,8 @@ is a coupling-induced mixing measure, and three things limit what it says
 * It contains the Chern–Simons part. With the default couplings it is only
   that: 2.80588e-17 at ξ = 0.0085 and at ξ = 0.
 
-A start and projection in the adiabatic basis is P1-07 work.
+A start and projection in the basis of ω belongs with the comparison to that paper
+(P1-08). The uncertainty budget does not need it: M3 does not enter the lepton number.
 
 How it is solved
 ----------------
@@ -58,7 +59,7 @@ forms and with the first-order integral instead.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Callable
+from typing import Any, Callable
 
 import numpy as np
 from numpy.typing import NDArray
@@ -74,6 +75,14 @@ _UNITARITY_TOL = 1e-12
 # any measure (S10 fails at 1e6). The integration of that k stops there, well
 # before the squares overflow float64.
 DIVERGED_ABS2 = 1e100
+
+# One mode may evaluate the couplings this often: a base, and so much per radian of
+# the free wave. While |C| and |kg| are below 1, no precision needs more than 2,000
+# and 27 (``high``, k = 10³). Couplings far outside that range make a mode oscillate
+# or grow √|C| times faster than its free wave, and without a limit the solver
+# follows it for hours (xi = −1e14 at ``fast``: 2.5·10⁵ evaluations, then mpmath).
+MAX_EVALUATIONS = 10_000
+MAX_EVALUATIONS_PER_RADIAN = 200
 
 
 @dataclass
@@ -107,10 +116,10 @@ class ChiralModeResult:
     alpha_minus: NDArray[np.complex128]
     beta_minus: NDArray[np.complex128]
     unitarity_drift: NDArray[np.float64]  # per-mode max |α|²−|β|²−1|
-    # Why this result must not be used, when a mode grew past DIVERGED_ABS2:
-    # its α, β and drift are then the values where the integration stopped (a
-    # lower bound). ``pipeline.eta_B_refusal`` and ``F_GB_refusal`` refuse on
-    # it, and S10 fails.
+    # Why this result must not be used, when a mode grew past DIVERGED_ABS2 (its
+    # α, β and drift are then the values where the integration stopped, a lower
+    # bound) or needed more than MAX_EVALUATIONS (it and the later modes are NaN).
+    # ``pipeline.eta_B_refusal`` and ``F_GB_refusal`` refuse on it, and S10 fails.
     diverged: str | None = None
     # Why |β|² is not a result, or None. ``RunPipeline`` sets it from
     # ``pipeline.F_GB_refusal``; F_GB is then NaN for every caller, scan cells
@@ -185,6 +194,22 @@ def _bogoliubov(
     return complex(alpha), complex(beta)
 
 
+class _TooFast(Exception):
+    """A mode used up its evaluations (MAX_EVALUATIONS)."""
+
+
+def _limited(limit: int) -> Callable[..., NDArray[np.complex128]]:
+    """:func:`_ode_rhs` that raises _TooFast after ``limit`` calls."""
+    left = iter(range(limit))
+
+    def rhs(*args: Any) -> NDArray[np.complex128]:
+        if next(left, None) is None:
+            raise _TooFast
+        return _ode_rhs(*args)
+
+    return rhs
+
+
 def _abs2(z: complex) -> float:
     """|z|² as a float: inf past float64's range, where ``abs(z) ** 2`` raises."""
     return z.real * z.real + z.imag * z.imag
@@ -240,16 +265,26 @@ def solve_chiral_modes(inp: ChiralSpectrumInputs) -> ChiralModeResult:
         # scipy's LSODA / Radau do not accept complex y0; we use DOP853,
         # which supports complex states natively. The event only stops a mode
         # that diverges; it does not change the steps of one that does not.
-        sol = solve_ivp(
-            _ode_rhs,
-            tau_span,
-            np.zeros(4, dtype=np.complex128),
-            method="DOP853",
-            args=(float(k), tau_span[0], inp.A, inp.B, inp.C),
-            rtol=inp.rtol,
-            atol=max(inp.atol * min(1.0, bound), float(np.finfo(float).tiny)),
-            events=grown,
-        )
+        limit = MAX_EVALUATIONS + int(MAX_EVALUATIONS_PER_RADIAN * k * (tau_span[1] - tau_span[0]))
+        try:
+            sol = solve_ivp(
+                _limited(limit),
+                tau_span,
+                np.zeros(4, dtype=np.complex128),
+                method="DOP853",
+                args=(float(k), tau_span[0], inp.A, inp.B, inp.C),
+                rtol=inp.rtol,
+                atol=max(inp.atol * min(1.0, bound), float(np.finfo(float).tiny)),
+                events=grown,
+            )
+        except _TooFast:
+            for out in (alphas_p, betas_p, alphas_m, betas_m, drifts):
+                out[i:] = np.nan
+            diverged = diverged or (
+                f"M3 gave up on mode k = {k:.3g} after {limit} evaluations: the couplings drive it far "
+                "faster than its free wave"
+            )
+            break
         if not sol.success:
             raise RuntimeError(f"Chiral ODE failed at k={k}: {sol.message}")
 

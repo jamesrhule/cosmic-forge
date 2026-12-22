@@ -18,6 +18,7 @@ import json
 import math
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pytest
@@ -25,7 +26,7 @@ from scipy.integrate import solve_ivp
 from scipy.interpolate import CubicSpline
 
 from ucgle_f1.domain import RunConfig, RunResult
-from ucgle_f1.m3_modes import ChiralModeResult, ChiralSpectrumInputs, solve_chiral_modes
+from ucgle_f1.m3_modes import ChiralModeResult, ChiralSpectrumInputs, chiral, solve_chiral_modes
 from ucgle_f1.m4_anomaly.physical import X_START, TensorBackground, solve_mode
 from ucgle_f1.m7_infer import couplings as coupling_mod
 from ucgle_f1.m7_infer.audit import run_audit, run_s10_ghost_bound
@@ -191,7 +192,8 @@ def test_the_default_run_is_inside_the_valid_range(run_with: Callable[..., Run])
     assert rr.spectra.modes.h_minus == list(np.abs(pr.modes.beta_minus))  # type: ignore[attr-defined]
     assert len(rr.spectra.sgwb.chirality) == 8 and "chirality ratio is meaningful" in (rr.spectra.sgwb.note or "")
     assert all(_check(rr, cid).value is not None for cid in ("S2", "S3", "S13"))
-    assert _budget_total(pr).total == pytest.approx(2.4515e-3, rel=1e-3)
+    # The budget is computed (P1-07), and far above the policy (test_uncertainty_budget.py).
+    assert (_budget_total(pr).total or 0.0) > 1e5 and _check(rr, "S9").verdict == "FAIL"
     v = pr.tensor_validity
     assert v is not None and v.problem() is None
     assert v.max_kg < 1e-5 and 0.0 < v.max_delta_T < 1e-10
@@ -304,10 +306,114 @@ def test_the_truncation_estimate_is_the_measured_error_of_f_gb(
     error = abs(raw / _exact_f_gb(_cfg(xi=xi, theta_grav=0.0)) - 1.0)
     v = pr.tensor_validity
     assert v is not None and v.truncation == pytest.approx(error, rel=0.1)
-    assert _budget_total(pr).schemeSystematic >= v.truncation
-    # Above S9's 1 % the number is not published; below it the budget carries it.
+    # The budget carries it as it is. (θ_grav = 0: the run has no lepton number, so M4's
+    # relative changes do not exist, and the sum is NaN, not a number without them.)
+    assert {c.id: c.value for c in rr.eta_B.budget_components or []}["Gauss-Bonnet, first order"] == v.truncation
+    assert math.isnan(_budget_total(pr).schemeSystematic or 0.0)
+    # Above 1 % the number is not published; below it the budget carries it.
     assert (rr.F_GB_refusal is not None) == (v.truncation > 1e-2) == (xi == 1.0e8)
     assert _check(rr, "S10").verdict == ("FAIL" if xi == 1.0e8 else "PASS_S")
+
+
+def _band_error(potential: dict[str, object] | None, xi: float, k: np.ndarray, precision: str) -> tuple[float, float]:
+    """(estimate, measured relative error of the band's F_GB) of the first-order GB terms.
+
+    Measured with M3's own solver: once with the run's C = Δ and B = −𝒪[δ_T], once with the
+    exact C = Δ/Q and B = −𝒪[δ_T]/Q + ¼(Q′/Q)², Q = 1 + δ_T."""
+    blob = json.loads(_FIXTURE.read_text())["config"]
+    cfg = RunConfig.model_validate({
+        **blob, **({"potential": potential} if potential else {}), "precision": precision,
+        "couplings": {**blob["couplings"], "xi": xi, "theta_grav": 0.0},
+    })
+    ar = coupling_profile(cfg.potential, cfg.couplings, tau_start=M3_TAU_START).arrays
+    assert ar is not None
+    s = ar.tau > M3_TAU_START - 0.3
+    N, aH, Q = ar.N, ar.a * ar.H, 1.0 + ar.delta_T
+    op = coupling_mod._op(ar.delta_T, N, aH, ar.eps)
+    q1 = aH * CubicSpline(N, np.log(Q))(N, 1)
+
+    def f_gb(C: np.ndarray, B: np.ndarray) -> float:
+        c, b = CubicSpline(ar.tau[s], C[s]), CubicSpline(ar.tau[s], B[s])
+        return float(np.mean(solve_chiral_modes(ChiralSpectrumInputs(
+            tau_grid=np.linspace(M3_TAU_START, M3_TAU_END[precision], 501), A=lambda _t: np.zeros(2),
+            B=lambda t: np.full(2, float(b(t))), C=lambda t: np.full(2, float(c(t))), k_modes=k,
+            rtol=1e-10, atol=1e-12, unitarity_tol=np.inf, use_diffrax=False,
+        )).F_GB_per_mode()))
+
+    first, exact = f_gb(ar.Delta, -op), f_gb(ar.Delta / Q, 0.25 * q1**2 - op / Q)
+    v = coupling_mod.tensor_validity(ar, k, M3_TAU_START, M3_TAU_END[precision])
+    return v.truncation, abs(exact / first - 1.0)
+
+
+@pytest.mark.parametrize(("potential", "xi", "precision", "k"), [
+    (None, 1.0e7, "fast", K_FAST),
+    ({"kind": "starobinsky", "params": {"M": 1.0e-5}}, 1.38e8, "standard", np.logspace(-2, 1, 8)),
+    # phys1-truncation: 2·max(|δ_T|, |Δ|) says 0.95 % here, and F_GB was published.
+    ({"kind": "starobinsky", "params": {"M": 1.0e-5}}, 1.38e8, "high", np.logspace(-3, 1, 9)),
+])
+def test_the_truncation_estimate_is_not_below_the_error(
+    potential: dict[str, object] | None, xi: float, precision: str, k: np.ndarray,
+) -> None:
+    estimate, error = _band_error(potential, xi, k, precision)
+    assert error > 2e-3
+    assert 0.99 * error <= estimate <= 1.3 * error
+    if precision == "high":
+        assert error == pytest.approx(0.0125, rel=0.01) and estimate > coupling_mod.MAX_TRUNCATION
+
+
+# ── phys1-xi-timeout: any coupling ends in bounded work ───────────────
+
+
+@pytest.mark.parametrize("xi", [-1.0e14, -1.0e30, 1.0e30])
+def test_an_extreme_coupling_ends(monkeypatch: pytest.MonkeyPatch, xi: float) -> None:
+    """ξ = −1e14 took 2.5·10⁵ evaluations and then 50-digit arithmetic, over a minute."""
+    calls = 0
+    solve = chiral._ode_rhs
+
+    def counted(*args: Any) -> np.ndarray:
+        nonlocal calls
+        calls += 1
+        return solve(*args)
+
+    monkeypatch.setattr(chiral, "_ode_rhs", counted)
+    monkeypatch.setattr(chiral, "_mpmath_refine", lambda *_a: pytest.fail("escalated a run that is refused"))
+    cfg = _cfg(xi=xi)
+    pr = RunPipeline(seed=0).run(cfg)
+    assert calls < 120_000
+    rr = build_run_result("x", cfg, pr, audit_runner=run_audit)
+    assert rr.F_GB_refusal is not None and rr.eta_B.refusal == rr.F_GB_refusal
+    assert _check(rr, "S10").verdict == "FAIL"
+    assert RunResult.model_validate_json(rr.model_dump_json()).F_GB is None
+
+
+def test_a_mode_that_uses_up_its_evaluations_has_no_value() -> None:
+    fast = lambda _t: np.full(2, 1.0e8)  # noqa: E731 — ω = 1e4 k
+    zero = lambda _t: np.zeros(2)  # noqa: E731
+    res = solve_chiral_modes(ChiralSpectrumInputs(
+        tau_grid=np.linspace(-5.0, -1.0, 11), A=zero, B=zero, C=fast, k_modes=np.array([1.0, 2.0]),
+        rtol=1e-6, atol=1e-8, unitarity_tol=1e-4, use_diffrax=False,
+    ))
+    assert res.diverged is not None and "k = 1 " in res.diverged and "evaluations" in res.diverged
+    assert np.all(np.isnan(res.F_GB_per_mode())) and np.all(np.isnan(res.unitarity_drift))
+
+
+@pytest.mark.parametrize(("precision", "k", "xi"), [("fast", 10.0, 1e7), ("standard", 100.0, 1e7), ("high", 0.001, 1e6)])
+def test_the_limit_is_far_from_a_valid_run(monkeypatch: pytest.MonkeyPatch, precision: str, k: float, xi: float) -> None:
+    from ucgle_f1.m7_infer.couplings import tensor_validity
+
+    cfg = _cfg(xi=xi)
+    prof = coupling_profile(cfg.potential, cfg.couplings, tau_start=M3_TAU_START)
+    assert prof.arrays is not None
+    band = np.array([k])
+    v = tensor_validity(prof.arrays, band, M3_TAU_START, M3_TAU_END[precision])
+    assert max(v.max_delta_T, v.max_Delta, v.max_kg) < 1.0
+    monkeypatch.setattr(chiral, "MAX_EVALUATIONS", chiral.MAX_EVALUATIONS // 4)
+    monkeypatch.setattr(chiral, "MAX_EVALUATIONS_PER_RADIAN", chiral.MAX_EVALUATIONS_PER_RADIAN // 4)
+    res = solve_chiral_modes(ChiralSpectrumInputs(
+        tau_grid=np.linspace(M3_TAU_START, M3_TAU_END[precision], 501), A=prof.A_of_tau, B=prof.B_of_tau,
+        C=prof.C_of_tau, k_modes=band, rtol=1e-10, atol=1e-12, unitarity_tol=np.inf, use_diffrax=False,
+    ))
+    assert res.diverged is None
 
 
 def test_missing_validity_fails_closed(run_with: Callable[..., Run]) -> None:

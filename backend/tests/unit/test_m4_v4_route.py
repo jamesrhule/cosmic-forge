@@ -7,11 +7,11 @@ takes the lepton number from the chiral tensor spectrum P_T, χ of
 a″/a, its own WKB vacuum at k/(aH) = 300) through Maleknejad
 arXiv:2412.09490 Eqs. 1, 7, 8, 12 and 14. This file checks
 
-* agreement within the run's uncertainty budget on the Kawai–Kim
-  configuration (P1-04 done-when), at the run's ``fast`` precision;
+* agreement within the run's uncertainty budget, and within S5's 1e-4, on the
+  Kawai–Kim configuration (P1-04 done-when), at the run's ``fast`` precision;
 * that the comparison fails when one ingredient of M4 is changed: each
   mutation below edits one line of ``physical.py`` (loaded as a separate
-  module) and the disagreement must exceed both the budget and the 0.5 %
+  module) and the disagreement must exceed both S5's 1e-4 and the 0.5 %
   η_B policy; one of them is also run end to end through the pipeline,
   where η_B is refused on the V4 rule and S5 FAILs;
 * the documented blind spot: on the pipeline's band the fourth-order
@@ -31,6 +31,7 @@ import json
 import math
 import sys
 import types
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -49,7 +50,7 @@ from ucgle_f1.m4_anomaly.v4_route import (
     spectral_lepton_number,
 )
 from ucgle_f1.m6_gw.primordial import X_START_SPECTRUM, chiral_tensor_spectrum
-from ucgle_f1.m7_infer.audit import run_s5_anomaly_cross_check, run_s6_adiabatic_residual
+from ucgle_f1.m7_infer.audit import S5_MAX, run_s5_anomaly_cross_check, run_s6_adiabatic_residual
 from ucgle_f1.m7_infer.couplings import M3_TAU_START, CouplingArrays, coupling_profile
 from ucgle_f1.m7_infer.pipeline import (
     ETA_B_MAX_REL_UNCERTAINTY,
@@ -135,7 +136,10 @@ CAUGHT = {
 
 def test_v4_route_agrees_with_m4_within_the_budget_on_kawai_kim(pr: PipelineResult) -> None:
     an = pr.anomaly
-    budget = _budget_total(pr).total
+    # The old constant budget (P1-07 replaced it by a computed one, which is far larger:
+    # it counts what the two routes share).
+    budget = 2.45e-3
+    assert budget < (_budget_total(pr).total or 0.0)
     assert an.v4_error is None  # type: ignore[attr-defined]
     assert an.delta_N_L != 0.0  # type: ignore[attr-defined]
     assert an.v4_rel_disagreement <= budget  # type: ignore[attr-defined]
@@ -148,10 +152,19 @@ def test_v4_route_agrees_with_m4_within_the_budget_on_kawai_kim(pr: PipelineResu
     assert an.delta_Q_A_V4 == pytest.approx(y, rel=1e-12, abs=0)  # type: ignore[attr-defined]
     assert an.v4_rel_disagreement == pytest.approx(  # type: ignore[attr-defined]
         abs(an.delta_N_L - y) / abs(y), rel=1e-9, abs=0)  # type: ignore[attr-defined]
-    # S5 now reads it: PASS_P within the run's budget.
+    # S5 now reads it: PASS_P within the run's budget, and never beyond 1e-4.
     s5 = run_s5_anomaly_cross_check(pr)
     assert s5.verdict == "PASS_P" and s5.value == an.v4_rel_disagreement  # type: ignore[attr-defined]
-    assert s5.tolerance == budget
+    assert s5.tolerance == S5_MAX == 1e-4 < budget
+    for rel, verdict in ((9e-5, "PASS_P"), (2e-4, "PASS_S"), (2.45e-3, "PASS_S"), (5.1e-3, "FAIL"), (math.nan, "FAIL")):
+        other = replace(pr, anomaly=replace(an, v4_rel_disagreement=rel))  # type: ignore[type-var]
+        assert run_s5_anomaly_cross_check(other).verdict == verdict, rel
+    # A budget below 1e-4 is the tolerance.
+    parts = [c.model_copy(update={"value": 0.0}) for c in an.budget]  # type: ignore[attr-defined]
+    parts[0] = parts[0].model_copy(update={"value": 1e-5})
+    small = replace(pr, anomaly=replace(an, budget=parts), transport=replace(  # type: ignore[type-var]
+        pr.transport, budget=tuple(c.model_copy(update={"value": 0.0}) for c in pr.transport.budget)))  # type: ignore[type-var,union-attr]
+    assert run_s5_anomaly_cross_check(small).tolerance == pytest.approx(1e-5, rel=1e-6)
 
 
 def test_m4_per_mode_bracket_matches_the_spectral_bracket(arrays: CouplingArrays) -> None:
@@ -170,13 +183,8 @@ def test_the_cross_check_fails_when_an_m4_ingredient_is_changed(
     mod = _mutant(old, new)
     r = mod.lepton_number(mod.TensorBackground(arrays), K_FAST, T_REH, uv_probe=False)
     rel = relative_disagreement(r.Y_L, v4_y)
-    budget = 2.45e-3      # the fast run's _budget_total (asserted against the pipeline below)
-    assert rel > budget and rel > ETA_B_MAX_REL_UNCERTAINTY, (name, rel)
+    assert rel > S5_MAX and rel > ETA_B_MAX_REL_UNCERTAINTY, (name, rel)
     assert rel > 0.5, (name, rel)
-
-
-def test_budget_constant_used_above_is_the_runs(pr: PipelineResult) -> None:
-    assert _budget_total(pr).total == pytest.approx(2.45e-3, rel=1e-3)
 
 
 def test_the_old_self_consistency_check_misses_what_the_v4_route_catches(
@@ -313,7 +321,7 @@ def test_uv_share_refuses_a_sign_changing_integrand() -> None:
         background=None, scalar_model=None, sgwb=None, eta_B=6.1e-10,
         modes=SimpleNamespace(unitarity_drift=np.array([1e-6])),
         anomaly=SimpleNamespace(normalisation_residual=0.0, adiabatic_subtraction_implemented=True,
-                                v4_rel_disagreement=0.0, quad_flag=False, n_L_end=1.0,
+                                v4_rel_disagreement=0.0, quad_flag=False, quad_rel_disagreement=0.0, n_L_end=1.0,
                                 uv_band_sensitivity=share),
     )
     assert "UV" in (eta_B_refusal(fake) or "")

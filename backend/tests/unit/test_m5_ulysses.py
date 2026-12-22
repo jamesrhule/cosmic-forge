@@ -357,11 +357,15 @@ def test_the_images_have_ulysses(image: str) -> None:
 def test_the_refusal_rule_reads_m5(pr: PipelineResult) -> None:
     converged = SimpleNamespace(
         normalisation_residual=0.0, adiabatic_subtraction_implemented=True, v4_rel_disagreement=0.0,
-        quad_flag=False, n_L_end=1.0, uv_band_sensitivity=0.0,
+        quad_flag=False, quad_rel_disagreement=0.0, n_L_end=1.0, uv_band_sensitivity=0.0,
+        budget=[c.model_copy(update={"value": 0.0}) for c in pr.anomaly.budget],  # type: ignore[attr-defined]
     )
     m4_is_fine = replace(pr, anomaly=converged)
     assert "lighter than the Hubble rate" in (eta_B_refusal(m4_is_fine) or "")
     assert eta_B_refusal(replace(m4_is_fine, transport=_run(20.0))) is None
+    # P1-07: M5's own part of the uncertainty budget counts once M5 has no objection.
+    assert "neutrino masses 0.0109" in (eta_B_refusal(replace(m4_is_fine, transport=replace(
+        _run(13.0), problem=None))) or "")
     assert "M5" in (eta_B_refusal(replace(m4_is_fine, transport=None)) or "")
 
 
@@ -370,3 +374,64 @@ def test_importing_the_engine_does_not_import_ulysses() -> None:
     code = ("import sys, ucgle_f1.m7_infer.pipeline, ucgle_f1.m8_agent.server; "
             "assert not {'ulysses', 'numba'} & set(sys.modules)")
     subprocess.run([sys.executable, "-c", code], check=True, timeout=120)
+
+
+# ── M5's part of the uncertainty budget (P1-07) ───────────────────────
+
+
+def _parts(result: Transport) -> dict[str, float | None]:
+    return {c.id: c.value for c in result.budget}
+
+
+def test_m5s_components_are_what_ulysses_gives() -> None:
+    z_i = 1e10 / T_REH
+    got = _parts(_run(z_i))
+    kept = model.UCGLE_F1(Y_L, 1e10, T_REH)
+    others = {
+        "washout": model.UCGLE_F1Spectators(Y_L, 1e10, T_REH),
+        "washout tolerance": model.UCGLE_F1(Y_L, 1e10, T_REH, rtol=1e-7),
+        "neutrino masses": model.UCGLE_F1(Y_L, 1e10, T_REH, lightest_eV=0.03011),
+    }
+    _ = kept.EtaB, [m.EtaB for m in others.values()]
+    for name, m in others.items():
+        assert got[name] == pytest.approx(abs(m.washout_factor / kept.washout_factor - 1.0), rel=1e-9), name
+    assert got["washout"] == pytest.approx(0.265, rel=0.01) and got["neutrino masses"] == pytest.approx(0.82, rel=0.01)
+    assert (got["washout tolerance"] or 1.0) < 1e-6
+    assert got["washout off shell"] == pytest.approx(0.186 * 0.15 * 5.7e-3, rel=1e-3)
+    # Far below M1 nothing is washed out, and only the ΔL = 2 scattering is left.
+    far = _parts(_run(100.0))
+    assert max(far["washout"] or 0.0, far["neutrino masses"] or 0.0, far["washout tolerance"] or 0.0) < 1e-12
+
+
+def test_the_heaviest_neutrinos_planck_allows_wash_out_most() -> None:
+    """The component takes normal ordering; inverted ordering at its own limit is no worse (1 %)."""
+    normal = model.UCGLE_F1(Y_L, 1e10, T_REH, lightest_eV=bridge.MAX_LIGHTEST_EV)
+    inverted = model.UCGLE_F1(Y_L, 1e10, T_REH, lightest_eV=0.01583, ordering=1)
+    _ = normal.EtaB, inverted.EtaB
+    assert (1.0 - inverted.washout_factor) == pytest.approx(1.0 - normal.washout_factor, rel=0.01)
+
+
+@pytest.mark.usefixtures("no_ulysses")
+def test_the_fallbacks_budget_is_the_bound_or_nothing() -> None:
+    assert _parts(_run(16.0))["washout"] == bridge.MAX_UNBUDGETED_WASHOUT
+    assert _parts(_run(15.9))["washout"] is None  # not computed: it needs ULYSSES
+    assert bridge.washout_factor(1e10, T_REH) == 1.0
+
+
+def test_no_result_no_budget() -> None:
+    for bad in ({"T_reh_GeV": 100.0}, {"M_R_GeV": None}):
+        assert transport(replace(AsymmetryInputs(Y_L, T_REH, M_R_GeV=3e14, H_end_GeV=FAR_BELOW), **bad)).budget == ()
+
+
+def test_a_component_ulysses_cannot_solve_is_not_a_number(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The run keeps its η_B; the budget is undefined, which refuses it."""
+    solve = model.odeintw
+
+    def fails_when_loose(*args: Any, **kw: Any) -> Any:
+        states, report = solve(*args, **kw)
+        return states, report if kw["rtol"] < 5e-8 else {"message": "Excess work done on this call"}
+
+    monkeypatch.setattr(model, "odeintw", fails_when_loose)
+    result = _run(20.0)
+    assert result.problem is None and math.isfinite(result.eta_B)
+    assert _parts(result)["washout tolerance"] is None and _parts(result)["neutrino masses"] is not None

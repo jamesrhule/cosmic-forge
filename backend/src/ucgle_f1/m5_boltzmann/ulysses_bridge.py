@@ -29,8 +29,9 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from typing import Literal
+from typing import Any, Literal
 
+from ..domain import BudgetComponent
 from ..m1_background.background import G_STAR_SM
 
 C_SPH = 28.0 / 79.0  # B/(B − L) in the Standard Model above the electroweak transition
@@ -51,8 +52,8 @@ NORMFACT = C_SPH * G_S_TODAY / G_STAR_SM
 # The sphalerons' freeze-out as ULYSSES has it (arXiv:2301.05722, before Eq. 9).
 T_SPH_GEV = 131.7
 
-# How much washout may be left out of the budget: with it, today's 0.245 % budget
-# stays below the 0.5 % policy.
+# The largest washout M5 may leave uncomputed, below half the 0.5 % policy: the ΔL = 2
+# scattering, and all of it without ULYSSES. The budget then carries this bound.
 MAX_UNBUDGETED_WASHOUT = 2e-3
 # M_R/T_reh from which every light-neutrino spectrum with Σm_ν < 0.12 eV (Planck,
 # arXiv:1807.06209 Eq. 63b) keeps the washout below that, ULYSSES's spectator factors included
@@ -60,6 +61,9 @@ MAX_UNBUDGETED_WASHOUT = 2e-3
 Z_WITHOUT_WASHOUT = 16.0
 # Σm_ν² at that limit, the larger of the two orderings (eV²).
 MAX_SUM_M2_EV2 = 5.7e-3
+# The lightest mass at that limit, normal ordering (eV). Inverted ordering washes out
+# as much at its own limit, to 1 %.
+MAX_LIGHTEST_EV = 0.03011
 
 
 @dataclass(frozen=True)
@@ -86,6 +90,9 @@ class Transport:
     z_i: float | None = None  # M_R/T_reh, where ULYSSES starts
     # The same factor from ULYSSES's model with spectator processes: the scheme difference.
     washout_factor_spectators: float | None = None
+    # M5's components of the uncertainty budget (m7_infer/budget.py). Empty when M5 has no
+    # result, which refuses η_B.
+    budget: tuple[BudgetComponent, ...] = ()
 
 
 def eta_B_from_delta_N_L(inp: AsymmetryInputs) -> float:  # noqa: N802
@@ -127,7 +134,7 @@ def _why_not(inp: AsymmetryInputs, factors: str) -> str | None:
         return (
             f"M1/T_reh = {M_R / T_reh:.3g} is below {Z_WITHOUT_WASHOUT:g}: the right-handed neutrinos wash out "
             "part of the lepton number, by an amount that depends on light-neutrino masses the configuration "
-            f"does not give and the budget does not carry ({factors})"
+            f"does not give ({factors})"
         )
     if (lost := off_shell_washout(T_reh)) > MAX_UNBUDGETED_WASHOUT:
         return (
@@ -135,6 +142,34 @@ def _why_not(inp: AsymmetryInputs, factors: str) -> str | None:
             f"{-math.expm1(-lost):.2g} of the lepton number (hep-ph/0401240 Eq. 136), and M5 does not compute it"
         )
     return None
+
+
+def _budget(T_reh_GeV: float, washout: tuple[float, str], masses: tuple[float, str],  # noqa: N803
+            tolerance: tuple[float, str]) -> tuple[BudgetComponent, ...]:
+    off_shell = (-math.expm1(-off_shell_washout(T_reh_GeV)),
+                 "ΔL = 2 scattering, which M5 leaves out (hep-ph/0401240 Eq. 136), at Σm² = 5.7e-3 eV²")
+    return tuple(
+        BudgetComponent(id=name, term=term, value=value, note=note)
+        for name, term, (value, note) in (
+            ("washout", "schemeSystematic", washout),
+            ("washout off shell", "schemeSystematic", off_shell),
+            ("washout tolerance", "gridSystematic", tolerance),
+            ("neutrino masses", "inputPropagation", masses),
+        )
+    )
+
+
+def washout_factor(M_R_GeV: float, T_reh_GeV: float) -> float:  # noqa: N803
+    """ULYSSES's washout factor alone; 1 on the fallback path."""
+    try:
+        from . import ulysses_model as model
+    except ModuleNotFoundError as exc:
+        if exc.name != "ulysses":
+            raise
+        return 1.0
+    main = model.UCGLE_F1(1.0, M_R_GeV, T_reh_GeV)
+    _ = main.EtaB
+    return main.washout_factor
 
 
 def transport(inp: AsymmetryInputs) -> Transport:
@@ -153,8 +188,18 @@ def transport(inp: AsymmetryInputs) -> Transport:
     except ModuleNotFoundError as exc:
         if exc.name != "ulysses":
             raise
-        return Transport(eta_B_from_delta_N_L(inp), "analytic-fallback",
-                         _why_not(inp, "not computed, because ULYSSES is not installed"))
+        bounded = M_R >= Z_WITHOUT_WASHOUT * T_reh
+        return Transport(
+            eta_B_from_delta_N_L(inp), "analytic-fallback",
+            _why_not(inp, "not computed, because ULYSSES is not installed"),
+            budget=_budget(
+                T_reh,
+                (MAX_UNBUDGETED_WASHOUT if bounded else math.nan,
+                 f"upper bound for M1 ≥ {Z_WITHOUT_WASHOUT:g} T_reh; the washout itself needs ULYSSES"),
+                (0.0, "part of the bound on the washout"),
+                (0.0, "the fallback solves no equation"),
+            ),
+        )
     z_i = M_R / T_reh
     main = model.UCGLE_F1(inp.delta_N_L, M_R, T_reh, T_sph_GeV=inp.T_sph_GeV)
     spectators = model.UCGLE_F1Spectators(inp.delta_N_L, M_R, T_reh, T_sph_GeV=inp.T_sph_GeV)
@@ -165,5 +210,26 @@ def transport(inp: AsymmetryInputs) -> Transport:
         return Transport(nan, "ulysses", f"ULYSSES did not solve the Boltzmann equations: {exc}", model.VERSION)
     factors = (f"washout factor {main.washout_factor:.3g}, or {spectators.washout_factor:.3g} with "
                "ULYSSES's spectator processes")
-    return Transport(eta, "ulysses", _why_not(inp, factors), model.VERSION, main.washout_factor, z_i,
-                     spectators.washout_factor)
+    kept = main.washout_factor
+
+    def moved(factor: float) -> float:
+        return abs(factor / kept - 1.0) if kept > 0.0 else math.nan
+
+    def again(**changed: Any) -> float:
+        other = model.UCGLE_F1(inp.delta_N_L, M_R, T_reh, T_sph_GeV=inp.T_sph_GeV, **changed)
+        try:
+            _ = other.EtaB
+        except model.NotConverged:
+            return math.nan  # not computed, which refuses η_B
+        return other.washout_factor
+
+    return Transport(
+        eta, "ulysses", _why_not(inp, factors), model.VERSION, kept, z_i, spectators.washout_factor,
+        budget=_budget(
+            T_reh,
+            (moved(spectators.washout_factor), "ULYSSES's model with spectator processes against its density matrix"),
+            (moved(again(lightest_eV=MAX_LIGHTEST_EV)),
+             f"lightest neutrino at {MAX_LIGHTEST_EV:g} eV, the most Planck's Σm < 0.12 eV allows, not massless"),
+            (moved(again(rtol=10.0 * main.rtol)), "ULYSSES solved with ten times the tolerance"),
+        ),
+    )

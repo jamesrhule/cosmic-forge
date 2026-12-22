@@ -9,7 +9,7 @@ e^{−iωη}/(2√ω), i.e. in the basis of ω itself.
 These tests solve M3's own mode equation with the adiabatic (first-order WKB)
 start and projection and compare. The numbers are the ones quoted in the
 docstrings of ``m3_modes/chiral.py`` and ``m7_infer/couplings.py`` and in the
-API description of ``RunResult.F_GB``. Changing M3's basis is P1-07 work.
+API description of ``RunResult.F_GB``. Changing M3's basis is P1-08 work.
 """
 
 from __future__ import annotations

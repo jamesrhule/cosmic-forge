@@ -11,7 +11,14 @@ from __future__ import annotations
 import numpy as np
 
 from ..domain import AuditCheck, AuditCheckId, AuditVerdict
-from .pipeline import F_GB_refusal, PipelineResult, eta_B_refusal
+from .budget import add_up, components, largest
+from .pipeline import (
+    ETA_B_MAX_REL_UNCERTAINTY,
+    F_GB_refusal,
+    PipelineResult,
+    _budget_total,
+    eta_B_refusal,
+)
 
 
 def _mk(
@@ -98,6 +105,11 @@ def run_s4_reheating_continuity(pr: PipelineResult) -> AuditCheck:
     )
 
 
+# Two solvers at relative tolerances of 1e-9 and 1e-10 on one band: they differ by
+# 2e-7 to 2e-6 on the Kawai–Kim fixture.
+S5_MAX = 1e-4
+
+
 def run_s5_anomaly_cross_check(pr: PipelineResult) -> AuditCheck:
     """M4's ΔN_L against the independent V4 route (P1-04 done-when).
 
@@ -105,9 +117,12 @@ def run_s5_anomaly_cross_check(pr: PipelineResult) -> AuditCheck:
     route (``m4_anomaly/v4_route.py``) takes the lepton number from the
     chiral tensor spectrum of ``m6_gw.primordial`` (arXiv:2412.09490 Eqs. 1,
     7, 8, 12, 14), computed without M4's mode solver. PASS_P within the run's
-    uncertainty budget (:func:`~.pipeline._budget_total`), PASS_S within the
+    uncertainty budget (``budget.py``) and within :data:`S5_MAX`, PASS_S within the
     0.5 % η_B policy, FAIL beyond it or when no independent comparison exists
     (NaN: the route could not run, or the legacy path, which has none).
+    The budget alone cannot be the tolerance: the two routes share the band, the
+    k grid and the counterterm, which make most of it, so they must agree far
+    better than η_B is known.
     INAPPLICABLE when there is no V4 value or ΔN_L is exactly 0 (a parity
     zero: both routes give 0).
 
@@ -119,15 +134,14 @@ def run_s5_anomaly_cross_check(pr: PipelineResult) -> AuditCheck:
     Until round 5 this compared two evaluations of one ODE solution (ratio 1
     by construction), and before P1-04 two unnormalised proxies.
     """
-    from .pipeline import ETA_B_MAX_REL_UNCERTAINTY, _budget_total
-
     dQ = pr.anomaly.delta_Q_A_V4  # type: ignore[attr-defined]
     dN = pr.anomaly.delta_N_L  # type: ignore[attr-defined]
     if dQ is None or dN == 0.0:
         return _mk("S5", "V4 anomaly cross-check", "INAPPLICABLE")
     rel = float(getattr(pr.anomaly, "v4_rel_disagreement", float("nan")))
     budget = _budget_total(pr).total
-    if rel <= budget:
+    tolerance = S5_MAX if budget is None else min(S5_MAX, budget)  # a NaN budget leaves S5_MAX
+    if rel <= tolerance:
         verdict: AuditVerdict = "PASS_P"
     elif rel <= ETA_B_MAX_REL_UNCERTAINTY:
         verdict = "PASS_S"
@@ -137,7 +151,7 @@ def run_s5_anomaly_cross_check(pr: PipelineResult) -> AuditCheck:
         getattr(pr.anomaly, "v4_error", None) or "no independent V4 comparison on this path")
     return _mk(
         "S5", "V4 anomaly cross-check (independent spectral route)", verdict,
-        value=rel if np.isfinite(rel) else None, tolerance=budget,
+        value=rel if np.isfinite(rel) else None, tolerance=tolerance,
         references=["2412.09490"], notes=notes,
     )
 
@@ -182,13 +196,15 @@ def run_s8_sphaleron_decoupling(pr: PipelineResult) -> AuditCheck:
 
 
 def run_s9_precision_budget(pr: PipelineResult) -> AuditCheck:
-    from .pipeline import _budget_total
-
-    b = _budget_total(pr)
+    """The computed budget (``budget.py``) against the policy η_B is refused on."""
+    parts = components(pr)
+    total = add_up(parts).total
+    known = total is not None and np.isfinite(total)
     return _mk(
-        "S9", "Uncertainty budget ≤ 1%",
-        "PASS_P" if b.total < 1e-2 else "FAIL",
-        value=b.total, tolerance=1e-2,
+        "S9", "Uncertainty budget ≤ 0.5%",
+        "PASS_P" if total is not None and total <= ETA_B_MAX_REL_UNCERTAINTY else "FAIL",
+        value=total if known else None, tolerance=ETA_B_MAX_REL_UNCERTAINTY,
+        notes=largest(parts, ETA_B_MAX_REL_UNCERTAINTY),
     )
 
 

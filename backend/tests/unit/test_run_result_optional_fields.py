@@ -1,7 +1,8 @@
 """The optional result fields Wave 2's tickets fill are null until they do.
 
 The fields exist so that the API's schema and the SDK's types change once for
-P1-05, P1-06, P1-07 and P4-04 (P1-05's are filled: ``test_m5_ulysses.py``). A field that nothing computes yet must read null
+P1-05, P1-06, P1-07 and P4-04 (P1-05's are filled: ``test_m5_ulysses.py``, and P1-07's:
+``test_uncertainty_budget.py``). A field that nothing computes yet must read null
 and nothing else: a stand-in would be a number the engine never computed (R7).
 The ticket that fills a field takes it out of ``UNFILLED`` and tests its value.
 """
@@ -29,7 +30,6 @@ UNFILLED = {
         "spectra.sgwb.f_reh_Hz",
         "spectra.sgwb.f_end_Hz",
     ),
-    "P1-07": ("eta_B.budget_components",),
 }
 FIELDS = [field for fields in UNFILLED.values() for field in fields]
 

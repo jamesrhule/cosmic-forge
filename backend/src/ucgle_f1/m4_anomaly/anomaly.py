@@ -48,9 +48,11 @@ import numpy as np
 from numpy.typing import NDArray
 from scipy.integrate import quad as scipy_quad
 
+from ..domain import BudgetComponent
 from ..m3_modes import ChiralModeResult
 from ..m6_gw.primordial import chiral_tensor_spectrum
 from . import physical as _phys
+from . import uncertainty
 from . import v4_route as _v4
 from .adiabatic import ADIABATIC_ORDER
 
@@ -80,6 +82,9 @@ class AnomalyInputs:
     # P1-04: the tensor-sector background (``CouplingProfile.arrays``). Set →
     # physical path; None → legacy proxy (no subtraction, η_B refused).
     background: object | None = None
+    # The same background with M2 solved less accurately, for the uncertainty budget.
+    coarse_background: object | None = None
+    mode_rtol: float = _phys.MODE_RTOL
 
 
 @dataclass
@@ -130,6 +135,9 @@ class AnomalyResult:
     start_sensitivity: float = float("nan")
     # why the V4 route could not run, if it could not (v4_rel_disagreement NaN).
     v4_error: str | None = None
+    # Physical path: M4's components of the uncertainty budget (``uncertainty.py``).
+    # None: not computed, which refuses η_B.
+    budget: list[BudgetComponent] | None = None
 
 
 def _chirality_density(res: ChiralModeResult) -> NDArray[np.float64]:
@@ -171,12 +179,12 @@ def quad_cross_check(log_k: NDArray[np.float64], per_mode: NDArray[np.float64]) 
     Both integrate the same piecewise-linear interpolant (``np.interp``
     semantics), with mpmath split at every node so each sub-interval is
     smooth. Returns (relative disagreement, flag); flag is True above
-    :data:`QUAD_FLAG_THRESHOLD` (P1-04), and ``eta_B_refusal`` refuses on it.
+    :data:`QUAD_FLAG_THRESHOLD` (P1-04) and on a NaN, and ``eta_B_refusal`` refuses on it.
 
     Both are exact for that interpolant (≲ 1e-13 apart in practice), so the
     check catches a failure of either library. It says nothing about how well
-    the k-grid resolves the integrand; ``physical.uv_share`` and the P1-07
-    budget are about that.
+    the k-grid resolves the integrand; ``physical.uv_share`` and the budget's
+    "k grid" component (``uncertainty.py``) are about that.
     """
     import mpmath as mp
 
@@ -199,7 +207,7 @@ def quad_cross_check(log_k: NDArray[np.float64], per_mode: NDArray[np.float64]) 
     m_float = float(m_val)
     denom = max(abs(m_float), 1e-300)
     rel = abs(s_val - m_float) / denom if m_float != 0.0 or s_val != 0.0 else 0.0
-    return float(rel), bool(rel > QUAD_FLAG_THRESHOLD)
+    return float(rel), not rel <= QUAD_FLAG_THRESHOLD  # a NaN is flagged
 
 
 def _source(
@@ -258,13 +266,14 @@ def _physical_delta_N_L(inp: AnomalyInputs) -> AnomalyResult:
     """
     bg = _phys.TensorBackground(inp.background)  # type: ignore[arg-type]
     k = np.asarray(inp.modes.k, dtype=float)
+    rtol = inp.mode_rtol
     try:
         _phys.check_reheating_temperature(bg, inp.T_reh)
-        res = _phys.lepton_number(bg, k, inp.T_reh)
+        res = _phys.lepton_number(bg, k, inp.T_reh, rtol=rtol)
         # Start-time sensitivity: the same modes started at half the k/(aH).
-        half = _phys.lepton_number(bg, k, inp.T_reh, x_start=0.5 * _phys.X_START, uv_probe=False)
+        half = _phys.lepton_number(bg, k, inp.T_reh, x_start=0.5 * _phys.X_START, rtol=rtol, uv_probe=False)
         c = NORMALISATION_PROBE_C
-        resc = _phys.lepton_number(bg.rescaled(c), c * k, inp.T_reh, uv_probe=False)
+        resc = _phys.lepton_number(bg.rescaled(c), c * k, inp.T_reh, rtol=rtol, uv_probe=False)
     except (ValueError, RuntimeError) as exc:
         nan = float("nan")
         return AnomalyResult(
@@ -300,6 +309,20 @@ def _physical_delta_N_L(inp: AnomalyInputs) -> AnomalyResult:
         norm = abs(resc.Y_L / res.Y_L - 1.0)
     else:
         norm = 0.0 if resc.Y_L == 0.0 else float("inf")
+
+    def again(bg: _phys.TensorBackground, k: NDArray[np.float64], rtol: float) -> _phys.LeptonNumber | None:
+        try:
+            return _phys.lepton_number(bg, k, inp.T_reh, rtol=rtol, uv_probe=False)
+        except (ValueError, RuntimeError):
+            return None  # its component of the budget is None, which refuses η_B
+
+    coarse = None if inp.coarse_background is None else _phys.TensorBackground(inp.coarse_background)  # type: ignore[arg-type]
+    budget = uncertainty.estimate(
+        bg, res, inp.T_reh, early=half,
+        middle=again(bg, uncertainty.midpoints(k), rtol),
+        loose=again(bg, k, uncertainty.LOOSER * rtol),
+        coarse=None if coarse is None else again(coarse, k, rtol),
+    )
     return AnomalyResult(
         # Per-k regularised source k³ Σ_λ[B − B^ad](τ_end)/(2π²) on the run's
         # k-grid (the integrand of n_L over ln k), not a τ series.
@@ -318,6 +341,7 @@ def _physical_delta_N_L(inp: AnomalyInputs) -> AnomalyResult:
         eq7_self_consistency=float(res.eq7_self_consistency),
         start_sensitivity=float(start_sensitivity),
         v4_error=v4_error,
+        budget=budget,
     )
 
 
