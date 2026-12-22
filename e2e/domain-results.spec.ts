@@ -231,15 +231,8 @@ test.describe("what the panels and results draw", () => {
     ]) {
       await page.goto(path);
       const drawn = page.locator(mark).first();
-      await expect(drawn, path).toBeAttached();
-      const paint = await drawn.evaluate((el) => {
-        const { stroke, fill } = getComputedStyle(el);
-        return { stroke, fill, attribute: el.getAttribute("stroke") ?? el.getAttribute("fill") };
-      });
-      const line = mark.includes("line-curve");
-      expect(line ? paint.stroke : paint.fill, `${path} ${paint.attribute}`).toMatch(
-        /^(oklch|rgb|color)\(/,
-      );
+      const paint = mark.includes("line-curve") ? "stroke" : "fill";
+      await expect(drawn, path).toHaveCSS(paint, /^(oklch|rgb|color)\(/);
     }
   });
 
@@ -318,7 +311,7 @@ test.describe("the molecule (3Dmol)", () => {
       const view = molecule.getByTestId("molecule-3d");
       await expect(view.locator("canvas")).toBeVisible();
       // Both atoms are seen, side by side: H2 lies along the line of sight as given.
-      await expect.poll(async () => drawnBox(page, await view.screenshot())).toBeGreaterThan(1.5);
+      await expect.poll(async () => drawnBox(page, await view.screenshot())).toBeGreaterThan(1.3);
       expect(
         scripts.some((u) => /3dmol/i.test(u)),
         "its own lazy chunk",

@@ -159,8 +159,8 @@ def chemistry_frames(
                 ],
                 slater=slater,
                 hamiltonian_terms=[
-                    {"label": "h_pq", "coefficient": -0.5, "operator": "a†_p a_q"},
-                    {"label": "g_pqrs", "coefficient": 0.25, "operator": "a†_p a†_q a_s a_r"},
+                    {"label": "h_pq", "coefficient": -0.5, "operator": r"a^\dagger_p a_q"},
+                    {"label": "g_pqrs", "coefficient": 0.25, "operator": r"a^\dagger_p a^\dagger_q a_s a_r"},
                 ],
                 active_terms=default_active_terms("chemistry"),
             )

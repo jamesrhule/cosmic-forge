@@ -76,11 +76,18 @@ function Headline({ result }: { result: RunResult }) {
           reason={etaBNotPublished(eta?.kind === "refused" ? eta.reason : "not reported")}
         />
         <Published
-          label="Gauss–Bonnet amplification F_GB"
+          label="F_GB: mean |β|² of the tensor modes over the run’s band"
           value={fGb === null ? undefined : <Sci value={fGb} />}
           reason={`F_GB not published — ${result.F_GB_refusal ?? "no finite value was returned"}`}
         />
       </dl>
+      {fGb !== null && (
+        <p className="text-xs text-muted-foreground">
+          F_GB measures the mixing the couplings induce in the plane-wave basis the engine starts
+          from. It depends on that basis and is not the amplification of Kawai & Kim’s paper, which
+          happens after inflation.
+        </p>
+      )}
       {eta?.kind === "published" && budget && <UncertaintyBar budget={budget} />}
     </Card>
   );
@@ -174,7 +181,7 @@ export function CosmologyResult({ run }: { run: DomainRunResult }) {
     <div className="space-y-4" data-testid="cosmology-result">
       <Headline result={result} />
       <Card className="space-y-2 p-4">
-        <h3 className="font-medium">Gravitational-wave background</h3>
+        <h3 className="font-medium">Gravitational-wave spectrum Ω_GW</h3>
         <SGWBPlot spectra={[{ id: run.id, label: run.label, data: result.spectra.sgwb }]} />
       </Card>
       <Audit audit={result.audit} />

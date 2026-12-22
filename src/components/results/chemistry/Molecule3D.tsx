@@ -52,13 +52,14 @@ function MoleculeCanvas({ xyz }: { xyz: string }) {
       ({ createViewer }) => {
         if (gone) return;
         try {
-          viewer = createViewer(element, { backgroundAlpha: 0 });
+          // The zoom's floor is 5 Å by default, in which a diatomic is a dot.
+          viewer = createViewer(element, { backgroundAlpha: 0, minimumZoomToDistance: 1.2 });
           viewer.addModel(xyz, "xyz");
           viewer.setStyle({}, { stick: { radius: 0.12 }, sphere: { scale: 0.3 } });
           // A diatomic is usually given along z, the line of sight: seen from the
           // side, or it looks like one atom.
           viewer.rotate(90, "y");
-          viewer.rotate(20, "x");
+          viewer.rotate(10, "x");
           viewer.zoomTo();
           viewer.render();
         } catch {

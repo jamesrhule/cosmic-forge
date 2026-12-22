@@ -67,6 +67,11 @@ describe("the cosmology Result (P4-03)", () => {
     show(run(BUNDLED));
     expect(screen.queryByTestId("not-published")).toBeNull();
     expect(screen.getByTestId("cosmology-headline").textContent).toContain("6.10×10⁻¹⁰");
+    // Not the paper's amplification (RunResult.F_GB's own description).
+    expect(text()).toContain("is not the amplification of Kawai & Kim’s paper");
+    // Two parameters share a name: the inflaton's decay constant and the CS scale.
+    expect(text()).toContain("potential.f_a8.7");
+    expect(text()).toContain("couplings.f_a1e+16");
     expect(screen.getByTestId("cosmology-comparisons").textContent).toContain(
       "Observed η_B (Planck 2018)",
     );

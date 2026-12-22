@@ -4,6 +4,10 @@ This document audits the multi-domain frontend scaffolding pass against the
 contract in the Lovable prompt. It is co-authored by the frontend agent and
 the backend team — every "Missing entirely" row is a handoff item.
 
+> Since P4-03 every domain has its own Result component and visualizer; the
+> placeholder card this audit names is gone. The text below is the audit as
+> written.
+
 Pass type: **AUDIT + SCAFFOLDING** (per user option-2 decision).
 Per-domain rich Result/Visualizer panels are deferred to a depth pass,
 EXCEPT carve-outs 1 (HEP/Nuclear ParticleObservablesTable) and
