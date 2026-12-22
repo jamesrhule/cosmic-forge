@@ -42,10 +42,11 @@ Heavy optional backends (`ulysses`, `camb`, …) are pulled in by extras — see
 `pyproject.toml`. Some backends are not installed by any extra (PLAN R11; see
 `docs/qcompass/optional-backends.md`):
 
-- CosmoGW and PTAfast (GPL code) and Cobaya (requires GPL py-bobyqa). Their
-  separate-process runners are delivered by P1-06 and P1-09. Until then the
-  soft imports stay: if you install CosmoGW or cobaya yourself, it is imported
-  into your own process.
+- CosmoGW and PTAfast (GPL code). Their separate-process runners are delivered
+  by P1-06. Until then the soft import stays: if you install CosmoGW yourself,
+  it is imported into your own process.
+- Cobaya (requires GPL py-bobyqa) runs as a separate process from
+  `gpl-runners/cobaya` and is never imported.
 - classy (CLASS): no licence is granted on PyPI or in its repository. Nothing
   imports it.
 - The vLLM server runs as its own process; the `vllm` provider reaches it over
@@ -87,6 +88,13 @@ baryon asymmetry (Planck 2018, [1807.06209](https://arxiv.org/abs/1807.06209)),
 not a Kawai–Kim prediction: V2 gives no η_B value. The smoke-test
 configurations in `backend/configs/` use `precision='fast'` so tests
 complete in CI budget; use `high` for the widest k band.
+
+## Inference
+
+`ucgle-f1 posterior backend/configs/posterior_v2.yaml --out <directory>` samples the posterior
+of V2's f_a, Λ and N_e with bilby and Cobaya. A fixed seed reproduces it. The likelihood is that of
+the measured A_s, n_s and r; η_B is refused, so it is not in it. The result, how to run it and where
+the samples are stored: `backend/posterior/README.md` and `docs/book/posterior.md`.
 
 ## Agent orchestrator (M8)
 

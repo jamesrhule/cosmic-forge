@@ -125,6 +125,8 @@ for name, sampler in result["samplers"].items():
 - **The prior on $N_e$.** The data prefer the upper end.
 - **Reheating** is not modelled here: $N_e$ is free within its prior and is not tied to the
   configuration's reheating temperature.
+- **Planck's numbers are for a model without tensors.** Table 2 is the fit of base ΛCDM. How $n_s$
+  moves with $r$ in Planck's own fits is not in the likelihood.
 - **No correlation** between $A_s$ and $n_s$ is used. $\Lambda$ is free and moves $A_s$ alone, so this
   changes nothing for $f_a$ and $N_e$.
 

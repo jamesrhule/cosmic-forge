@@ -5,11 +5,12 @@ part of the request: the same request gives the same samples, bit for bit, on th
 machine and versions.
 
 * **bilby** (MIT) with dynesty (MIT), the extra ``infer``: nested sampling, so also the
-  evidence. Three things in bilby 2.8 stand in the way of a seed, and are set here. It
+  evidence. Two things in bilby 2.8 stand in the way of a seed, and are set here. It
   draws the first live points and the rejection sampling from a generator of its own that
   ``seed=`` does not touch. It loads a finished run from its output directory when the
-  parameters have the same names. Its default samplers keep state between two runs in one
-  process, so dynesty's own uniform sampler is used.
+  parameters have the same names. Of its samplers, ``rwalk`` keeps state between two runs in
+  one process, and the default ``act-walk`` repeats but asks for four times as many values of
+  the likelihood in three dimensions as dynesty's own uniform sampler, which is used here.
 * **Cobaya** (LGPL-3.0-or-later) requires Py-BOBYQA (GPL-3.0-or-later), so it runs from
   ``gpl-runners/cobaya`` through ``qcompass_core.gpl_runner`` and calls back for each value
   of the likelihood (PLAN R11). Without that runner the call raises ``GplToolMissing``.
