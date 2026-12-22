@@ -39,7 +39,7 @@ Lane notes: `docs/build/lanes/W1-g1-fe.md`. R19: `docs/build/evidence/r19-rebase
 | `/qa`, `/qa?tab=control`, `/qa?tab=research` | 500 | 404 |
 | the four existing tests | not run | pass |
 
-Before: 6 failed, 1 passed, exit 1. After: **11 passed, exit 0**, twice: before and after the last merge.
+Before: 6 failed, 1 passed, exit 1. After: **11 passed, exit 0**, twice: before and after the last merge. (The further round makes it 14; see below.)
 
 ## In a browser, fixture builds
 
@@ -48,6 +48,41 @@ Before: 6 failed, 1 passed, exit 1. After: **11 passed, exit 0**, twice: before 
 - Before (`e2e/configurator-layout.spec.ts`, `/qa` in `smoke.spec.ts`, "every card" in `synthetic-fixture-badge.spec.ts`): 6 failed, exit 1. Form width at 1024, 1440 and 1920: `Expected: >= 250, Received: 40`; dragging the handle: still 40; `/qa`: 200 instead of 404; the demo cards: no badge.
 - After: all of them pass. The leaderboard badge on both research pages passes too.
 - Measured column widths, form/centre/rail: 40/950/32, 40/1366/32, 40/1846/32 before; 286/511/225, 403/719/316, 537/959/422 after.
+
+## Further round: gate-live-7 for callers with a credential
+
+**Before** is `7220587`, the head the verifier read. **After** is this branch. Same machine and versions.
+
+**Unit tests**, `npx vitest run src/lib/__tests__/{apiOutage,tenantSession,signInAgain}.test.tsx`. Before: 60 failed, 38 passed, exit 1. After: 98 passed, exit 0.
+
+| File | Before | What the failure says |
+|---|---|---|
+| `apiOutage.test.tsx`: 7 surfaces for a signed-in user and an API key, with the API unreachable, answering 503 or 401, and back after Retry | 56 of 56 fail | `Unable to find role="alert"` |
+| the same file: the home page for both callers | 2 of 2 fail | `Unable to find an element with the text: Benchmarks unavailable`, after 10 s |
+| `tenantSession.test.tsx`: a Retry that fails too | 1 of 1 fails | no "Loading tenants…" while it asks |
+| `signInAgain.test.tsx`: the link leads to a form when the API refuses the session | 1 of 2 fails | no "Sign in" link |
+
+**In a browser, on the real stack** (`e2e/live/api-outage.spec.ts`; the old build is the one `bunx playwright test -c playwright.live.config.ts` made for the first round):
+
+| Test | Before | After |
+|---|---|---|
+| unreachable, signed out | passes | passes |
+| unreachable, signed in | fails: no "Benchmarks unavailable" in 30 s | passes |
+| a session the API refuses: "Sign in" shows a form, and signing in loads the list | fails: "Loading runs…" for 30 s | passes |
+| a mistyped token | fails: the same | passes |
+
+**Requests counted**, with the verifier's cases (Chromium 1243, signed in as `ana` unless it says otherwise):
+
+| Case | Before | After |
+|---|---|---|
+| run list, API unreachable, 6 s | 251 requests, "Loading runs…" | 3, "Couldn't load the run list" |
+| run list, API answers 503, 6 s | 209, "Loading runs…" | 2, the same error |
+| run list, API answers 401, 10 s | 508, "Loading runs…", no "Sign in" | 2, the error with "Sign in" |
+| home page, API unreachable, 30 s | 140, "Loading benchmarks…" | 2, "Benchmarks unavailable" |
+| the API really killed for 3 s, the page reloaded meanwhile | no error in 30 s | 2 until it is back; one Retry loads the list and the tenant, 5 in all |
+| signed out, a mistyped token, 10 s | (the spec above) | 3, the error |
+
+One correction on the way: the refused-session spec first took its token from a request made before the sign-in, so it refused nothing and failed on the new build too. Both results above are with the corrected spec (`7b01620`).
 
 ## gate-live-11
 
@@ -60,7 +95,24 @@ new steps 4 of 4 selected Fast
 
 The same race failed "home F1 summary badges a flagged run's couplings" once here under load (the click on "Load from benchmark" was lost before hydration). It waits for the panels now and passed 4 of 4.
 
-## Full suites
+## Full suites, further round
+
+On the code of `7b01620` (the commit after it changes only documents). The live suite ran on its own ports, 8991, 4512 and 8992.
+
+| Command | Result |
+|---|---|
+| `npx vitest run` | 43 files, 530 passed, exit 0 |
+| `bunx playwright test -c playwright.live.config.ts` | 14 passed, exit 0 |
+| `bunx playwright test --project=chromium` | 66 passed, 3 failed, exit 1: the byte-identity screenshots, with the pixel counts of the first round (`/visualizer/kawai-kim-natural` 8804 again), so this round moves nothing on the locked pages |
+| `npx tsc --noEmit`; `npx eslint .`; `npx prettier --check .` | exit 0; 0 errors, 15 warnings; exit 0 |
+| `scripts/check_r19.sh`; `scripts/gen_sdk_types.sh --check` | 9 PNGs match; in sync; exit 0 |
+| the five `pytest` contract files below | 187 passed, exit 0 |
+| `scripts/test_ratchet.py` | OK: python 1871, typescript 751, no new skip marker, exit 0 |
+| Scratch merge of this branch with `build/w1-foundations`, `w1-g1-results`, `w1-g1-ops` and `w1-r5caps` | no conflict; `npx tsc --noEmit` exit 0; `npx vitest run` 45 files, 773 passed, exit 0 |
+
+Firefox, WebKit and CI: not run here.
+
+## Full suites, first round
 
 On the final head, with `d9f9e3c` (API lane) and `e050a34` (`build/w1-foundations` with the citation lane) merged in. The three R19 pages render there exactly as in `r19-rebaseline-c.md`'s "after" (0 pixels differ). One earlier full vitest run had one failure: "a refused submit says why" passed its 5 s limit on this machine at a load of 24 (its file took 16 s instead of 2). It renders the whole Configurator; the file's limit is now 30 s, as in the drawer's, and its assertions are unchanged.
 
