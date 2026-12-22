@@ -1,4 +1,5 @@
 import { CartesianGrid, Line, LineChart, Tooltip, XAxis, YAxis } from "recharts";
+import type { DrawnCurve } from "@/components/detector-curves";
 import { formatLogTick, logTicks } from "@/lib/utils";
 
 /** One frequency of either run; a value that has no logarithm is left out. */
@@ -11,7 +12,9 @@ export interface SgwbRow {
 export interface SgwbChartProps {
   width: number;
   height: number;
-  data: SgwbRow[];
+  data: Array<SgwbRow & Record<string, unknown>>;
+  /** Detector sensitivity curves, in rows of their own. */
+  curves?: DrawnCurve[];
   snapADash?: string;
   snapBDash?: string;
   hasPartner: boolean;
@@ -23,6 +26,7 @@ export default function SgwbChart({
   width,
   height,
   data,
+  curves = [],
   snapADash,
   snapBDash,
   hasPartner,
@@ -61,7 +65,9 @@ export default function SgwbChart({
         scale="log"
         domain={["auto", "auto"]}
         ticks={logTicks(
-          data.flatMap((d) => [d.omegaA, d.omegaB]).filter((v) => typeof v === "number"),
+          data
+            .flatMap((d) => [d.omegaA, d.omegaB, ...curves.map((c) => d[c.key])])
+            .filter((v) => typeof v === "number"),
         )}
         tickFormatter={formatLogTick}
         tick={{
@@ -90,6 +96,20 @@ export default function SgwbChart({
           `f = ${Number(label).toExponential(2)} ${placeholderFrequencies ? "(placeholder)" : "Hz"}`
         }
       />
+      {curves.map((c) => (
+        <Line
+          key={c.key}
+          type="linear"
+          dataKey={c.key}
+          name={c.detector}
+          stroke={c.stroke}
+          strokeDasharray={c.dash}
+          strokeWidth={1.2}
+          dot={false}
+          connectNulls
+          isAnimationActive={false}
+        />
+      ))}
       <Line
         type="monotone"
         dataKey="omegaA"

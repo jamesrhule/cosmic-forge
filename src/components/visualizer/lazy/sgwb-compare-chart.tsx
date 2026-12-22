@@ -8,12 +8,15 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import type { DrawnCurve } from "@/components/detector-curves";
 import { formatLogTick, logTicks } from "@/lib/utils";
 
 export interface SgwbCompareChartProps {
   width: number;
   height: number;
-  data: Array<Record<string, number>>;
+  data: Array<{ f: number } & Record<string, unknown>>;
+  /** Detector sensitivity curves, in rows of their own. */
+  curves?: DrawnCurve[];
   spectra: { id: string; label: string }[];
   bands: Array<{ low: number; high: number; label: string }>;
   colors: string[];
@@ -28,6 +31,7 @@ export default function SgwbCompareChart({
   width,
   height,
   data,
+  curves = [],
   spectra,
   bands,
   colors,
@@ -94,6 +98,20 @@ export default function SgwbCompareChart({
         }
       />
       <Legend wrapperStyle={{ fontSize: 11, paddingTop: 10 }} />
+      {curves.map((c) => (
+        <Line
+          key={c.key}
+          type="linear"
+          dataKey={c.key}
+          name={c.detector}
+          dot={false}
+          stroke={c.stroke}
+          strokeDasharray={c.dash}
+          strokeWidth={1.2}
+          connectNulls
+          isAnimationActive={false}
+        />
+      ))}
       {spectra.map((s, i) => (
         <Line
           key={s.id}

@@ -1,5 +1,6 @@
 import { Suspense, lazy, useMemo, useRef } from "react";
 import { ResponsiveChart } from "@/components/charts/responsive-chart";
+import { addCurves, useDetectorCurves } from "@/components/detector-curves";
 import { EmptyPanel } from "@/components/visualizer/empty-panel";
 import { PanelContextMenu } from "@/components/visualizer/panel-context-menu";
 import { PanelSkeleton } from "@/components/visualizer/panel-skeleton";
@@ -27,7 +28,8 @@ interface ResolvedSnapshot {
  *
  * The Recharts surface lives in a lazy chunk; this file picks the snapshot. Each
  * run is drawn at its own frequencies. What the snapshot is for, its mean chirality
- * and whether its frequencies are M6's placeholder all come with it.
+ * and whether its frequencies are M6's placeholder all come with it. Published detector
+ * curves are drawn beside physical frequencies only (`detector-curves.tsx`).
  */
 export function SGWBSnapshotPlot({ timelineA, timelineB }: SGWBSnapshotPlotProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -46,6 +48,11 @@ export function SGWBSnapshotPlot({ timelineA, timelineB }: SGWBSnapshotPlotProps
     add(snapB, "omegaB");
     return [...byFrequency.values()].sort((x, y) => x.f - y.f);
   }, [snapA, snapB]);
+
+  const shown = [snapA, snapB].filter((s) => s !== null);
+  const curves = useDetectorCurves(
+    shown.length > 0 && shown.every((s) => s.snapshot.f_Hz_is_placeholder === false),
+  );
 
   if (!timelineA || !snapA) {
     return (
@@ -103,7 +110,8 @@ export function SGWBSnapshotPlot({ timelineA, timelineB }: SGWBSnapshotPlotProps
                 <SgwbChart
                   width={width}
                   height={height}
-                  data={data}
+                  data={addCurves(data, curves)}
+                  curves={curves}
                   snapADash={chiralityDash(snapA.snapshot)}
                   snapBDash={snapB ? chiralityDash(snapB.snapshot) : undefined}
                   hasPartner={Boolean(snapB)}
@@ -113,6 +121,15 @@ export function SGWBSnapshotPlot({ timelineA, timelineB }: SGWBSnapshotPlotProps
             )}
           </ResponsiveChart>
         </div>
+        {curves.length > 0 ? (
+          <p
+            data-testid="sgwb-detector-note"
+            className="px-2 pb-1 text-[10px] leading-snug text-muted-foreground"
+          >
+            Dashed: published sensitivity of {curves.map((c) => c.detector).join(", ")} (K. Schmitz,
+            arXiv:2002.04615, CC BY 4.0). Which ones are drawn is chosen on a run’s result page.
+          </p>
+        ) : null}
         {placeholder ? (
           <p
             data-testid="sgwb-placeholder-note"

@@ -3,7 +3,8 @@
 JAMES DECISION 24: the data are fetched in CI, pinned by the record's DOI and SHA-256,
 with the record's licence recorded. The record is CC BY 4.0, so a copy may be shipped
 with its attribution. The full tables have 5,000 to 40,000 rows each; what is committed
-(``ucgle_f1/m8_agent/data/detector_sensitivity``) keeps the rows a straight line in
+(``ucgle_f1/m8_agent/data/detector_sensitivity``, and the same files under
+``public/fixtures`` for the workbench without an API) keeps the rows a straight line in
 log-log needs to reproduce every other row to :data:`TOLERANCE_DEX`.
 
   fetch DIR   download the record and check DOI, licence and every SHA-256
@@ -37,7 +38,10 @@ ARCHIVES = {
     "power-law-integrated_sensitivities.tar.gz": "a5c0d07648c9e18d522d210e8f92418fb1d32ebdb1f88fa8bfb5f768f1ade338",
     "strain_noise_power_spectra.tar.gz": "a38c1a9f55f6ebe0868c69aebc92248eaea5dd8aaaeed40298aac22d4c11f66e",
 }
-TABLES = Path(__file__).resolve().parents[1] / "backend/src/ucgle_f1/m8_agent/data/detector_sensitivity"
+_ROOT = Path(__file__).resolve().parents[1]
+TABLES = _ROOT / "backend/src/ucgle_f1/m8_agent/data/detector_sensitivity"
+# The same files for the workbench built without an API.
+BUNDLED = _ROOT / "public/fixtures/detector_sensitivity"
 
 # Largest distance, in decades, between a row left out and the line through its neighbours.
 TOLERANCE_DEX = 0.001
@@ -49,7 +53,7 @@ USEFUL_DEX, AGREEMENT_DEX, END_DEX = 3.0, 0.02, 0.25
 AGREEMENT_MEASURED_DEX = {"HLVO2": 0.08}
 YEAR_S = 365.2425 * 86400.0  # "one average year in the Gregorian calendar" (the paper)
 
-# name, how it is searched for, and the observing time the paper takes (its Sec. 2 and Appendix A).
+# name, how it is searched for, and the observing time the paper takes (its Sec. 3.2 and App. A.4).
 DETECTORS: dict[str, tuple[str, str, float]] = {
     "LISA": ("LISA", "auto-correlation", 1.0),
     "DECIGO": ("DECIGO", "cross-correlation", 1.0),
@@ -188,7 +192,7 @@ def power_range(x: list[float], y: list[float], kept: list[int]) -> tuple[int, i
 
 def envelope(x: list[float], y_noise: list[float], years: float, n_det: int, powers: tuple[int, int],
              at: list[float]) -> list[float]:
-    """log10 of the power-law-integrated sensitivity at ``at`` (the definition in Appendix A, SNR 1)."""
+    """log10 of the power-law-integrated sensitivity at ``at`` (the paper's App. A.1, SNR 1)."""
     f = [10.0 ** v for v in x]
     width = [(f[min(i + 1, len(f) - 1)] - f[max(i - 1, 0)]) / 2.0 for i in range(len(f))]
     weight = [w * 10.0 ** (-2.0 * n) for w, n in zip(width, y_noise)]
@@ -206,11 +210,12 @@ def envelope(x: list[float], y_noise: list[float], years: float, n_det: int, pow
 def check(source: Path) -> int:
     wrong = 0
     made = tables(source)
-    have = {p.name for p in TABLES.iterdir()} if TABLES.is_dir() else set()
-    for name in sorted(have | set(made)):
-        same = name in have and name in made and (TABLES / name).read_text(encoding="utf-8") == made[name]
-        wrong += not same
-        print(f"{'ok  ' if same else 'DIFF'} {name}")
+    for folder in (TABLES, BUNDLED):
+        have = {p.name for p in folder.iterdir()} if folder.is_dir() else set()
+        for name in sorted(have | set(made)):
+            same = name in have and name in made and (folder / name).read_text(encoding="utf-8") == made[name]
+            wrong += not same
+            print(f"{'ok  ' if same else 'DIFF'} {folder.relative_to(_ROOT)}/{name}")
     plis = members(source / "power-law-integrated_sensitivities.tar.gz")
     noise = members(source / "strain_noise_power_spectra.tar.gz")
     for ident, (_, search, years) in DETECTORS.items():
@@ -236,9 +241,10 @@ def main(argv: list[str]) -> int:
     if command == "fetch":
         fetch(source)
     elif command == "write":
-        TABLES.mkdir(parents=True, exist_ok=True)
-        for name, text in tables(source).items():
-            (TABLES / name).write_text(text, encoding="utf-8")
+        for folder in (TABLES, BUNDLED):
+            folder.mkdir(parents=True, exist_ok=True)
+            for name, text in tables(source).items():
+                (folder / name).write_text(text, encoding="utf-8")
     elif command == "print":
         for name, text in tables(source).items():
             print(f"=== {name}\n{text}", end="")

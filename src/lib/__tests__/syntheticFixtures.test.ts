@@ -148,7 +148,16 @@ const YAML_INPUT_KEYS = new Set([
   ...["shots", "seed", "fcidump_path", "charge", "spin"],
 ]);
 
+/**
+ * Published data (P4-05): someone else's results, which say whose they are. The file
+ * itself names the record's DOI, the paper and the licence it may be shipped under.
+ */
+const PUBLISHED = "detector_sensitivity/";
+const saysItsSource = (text: string) =>
+  [/\b10\.\d{4,}\/[\w.]+/, /arXiv:\d{4}\.\d{5}/, /licenses\/by\/4\.0/].every((r) => r.test(text));
+
 function unlabelledIn(name: string, text: string): string[] {
+  if (name.startsWith(PUBLISHED)) return saysItsSource(text) ? [] : ["no source, or no licence"];
   if (name.endsWith(".json")) return unlabelled(JSON.parse(text));
   if (name.endsWith(".jsonl")) {
     const events = text.trim().split("\n");
@@ -210,6 +219,11 @@ describe("every fixture with result values says it is synthetic (r2-capabilities
     ["a shape nobody has seen yet", "b.json", { summary: { ground_state: [1.5, 2] } }],
     ["one unflagged row among flagged ones", "c.json", [{ synthetic: true, e: 1 }, { e: 2 }]],
     ["a verdict without a number", "d.json", { checks: [{ verdict: "PASS_R" }] }],
+    [
+      "a published table without its licence",
+      "detector_sensitivity/x.json",
+      { doi: "10.5281/z.1" },
+    ],
     ["synthetic that is not true", "e.json", { synthetic: "yes", energy: 1 }],
     ["a number called published without its paper", "f.json", [{ value: 1, source_label: "?" }]],
     ["a benchmark's made-up reference", "g.json", { expectedEta_B: 5.85e-10, description: "?" }],

@@ -59,7 +59,7 @@ def test_the_index_names_the_record_its_licence_and_the_paper_s_conventions(scri
     assert index.archives == script.ARCHIVES and "K. Schmitz" in index.source
     assert [d.detector for d in index.detectors] == DETECTORS
     years = {d.detector: d.observation_years for d in index.detectors}
-    # The paper's Sec. 2 and Appendix A.
+    # The paper's Sec. 3.2 (Fig. 1) and App. A.4.
     assert {years[d] for d in ("LISA", "DECIGO", "BBO", "ET", "CE", "HL", "HLV", "HLVK", "HLVO2")} == {1.0}
     assert (years["NANOGrav"], years["PPTA"], years["EPTA"]) == (11.42, 10.82, 17.66)
     assert years["IPTA"] == years["SKA"] == 20.0
@@ -86,8 +86,14 @@ def test_every_curve_is_whole_and_credited(detector: str) -> None:
     assert np.all(np.diff(slope) > -0.2)
 
 
+def test_the_offline_workbench_has_the_same_files(script: ModuleType) -> None:
+    served = {p.name: p.read_bytes() for p in script.TABLES.iterdir()}
+    assert {p.name: p.read_bytes() for p in script.BUNDLED.iterdir()} == served
+    assert set(served) == {"index.json", *(f"{d}.csv" for d in DETECTORS)}
+
+
 def test_lisa_follows_from_the_paper_s_own_formulas() -> None:
-    """The instrument noise and the response fit of the paper's Appendix A, integrated here.
+    """The instrument noise (App. A.3) and the response fit (App. A.2) of the paper, integrated here.
 
     Measured: within 0.0067 decades (1.6 %) up to 5 mHz, 0.012 (2.8 %) up to 10 mHz and
     0.039 (9.4 %) above. The paper integrates its response function itself and prints
