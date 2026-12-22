@@ -118,7 +118,7 @@ _COSMOLOGY = (
 )
 
 _DOMAINS = (
-    _q("domain.tau", "stated by the manifest's axis", "cosmic_forge_viz.real.domain_frames", "linear-scale"),
+    _q("domain.tau", "stated by the manifest's axis", "cosmic_forge_viz.domain_frames.domain_frames", "linear-scale"),
     _q("chemistry.energy_convergence", "Ha", _PLUGIN.format("chem"), "linear-scale"),
     _q("chemistry.orbitals.occupation", "electrons", _PLUGIN.format("chem"), "linear-scale"),
     _q("chemistry.orbitals.energy_hartree", "Ha", _PLUGIN.format("chem"), "colour"),

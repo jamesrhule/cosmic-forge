@@ -83,7 +83,7 @@ def test_cloud_run_services_are_production_safe(service: Path) -> None:
     (container,) = spec["containers"]
     assert container["image"] == "${IMAGE}"
     env = {e["name"]: e for e in container["env"]}
-    assert "QCOMPASS_DEV_ALLOW_ANONYMOUS" not in env
+    assert "QCOMPASS_DEV_ALLOW_ANONYMOUS" not in env and "QCOMPASS_ARTIFACT_DIR" not in env
     assert env["QCOMPASS_ENV"]["value"] == "${QCOMPASS_ENV}"
     expected = SECRETS_BY_SERVICE[service.name]
     for name in expected:

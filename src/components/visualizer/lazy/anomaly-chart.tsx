@@ -10,11 +10,21 @@ import {
 } from "recharts";
 import { formatLogTick, logTicks } from "@/lib/utils";
 
+/** One k of either run. */
+export interface AnomalyRow {
+  k: number;
+  integrandA?: number | null;
+  integrandB?: number | null;
+  runningA?: number | null;
+  runningB?: number | null;
+}
+
 export interface AnomalyChartProps {
   width: number;
   height: number;
-  data: Record<string, number>[];
-  cutoff: number;
+  data: AnomalyRow[];
+  /** `null`: the scheme has none, and none is drawn. */
+  cutoff: number | null;
   hasPartner: boolean;
 }
 
@@ -81,19 +91,21 @@ export default function AnomalyChart({
         formatter={(v) => Number(v).toExponential(2)}
         labelFormatter={(label) => `k = ${Number(label).toExponential(2)}`}
       />
-      <ReferenceLine
-        x={cutoff}
-        yAxisId="left"
-        stroke="var(--color-destructive)"
-        strokeDasharray="3 2"
-        ifOverflow="extendDomain"
-        label={{
-          value: "cutoff",
-          position: "top",
-          fontSize: 10,
-          fill: "var(--color-destructive)",
-        }}
-      />
+      {cutoff !== null ? (
+        <ReferenceLine
+          x={cutoff}
+          yAxisId="left"
+          stroke="var(--color-destructive)"
+          strokeDasharray="3 2"
+          ifOverflow="extendDomain"
+          label={{
+            value: "cutoff",
+            position: "top",
+            fontSize: 10,
+            fill: "var(--color-destructive)",
+          }}
+        />
+      ) : null}
       <Bar
         yAxisId="left"
         dataKey="integrandA"
@@ -120,6 +132,7 @@ export default function AnomalyChart({
         stroke="var(--color-chart-3)"
         strokeWidth={1.6}
         dot={false}
+        connectNulls
         isAnimationActive={false}
       />
       {hasPartner ? (
@@ -132,6 +145,7 @@ export default function AnomalyChart({
           strokeWidth={1.6}
           strokeDasharray="3 3"
           dot={false}
+          connectNulls
           isAnimationActive={false}
         />
       ) : null}

@@ -265,9 +265,7 @@ class NuclearFrame(BaseFrame):
     domain: Literal["nuclear"] = "nuclear"
     shell_occupation: list[_ShellOccupation] = Field(default_factory=list)
     lnv_tracker: _LnvTracker | None = None
-    model_domain: Literal[
-        "1+1D_toy", "few_body_3d", "effective_hamiltonian",
-    ] = "1+1D_toy"
+    model_domain: Literal["1+1D_toy", "few_body_3d", "effective_hamiltonian"] | None = None
 
 
 # ── AMO / neutral-atom arrays ─────────────────────────────────────
@@ -314,11 +312,11 @@ class GravityFrame(BaseFrame):
     domain: Literal["gravity"] = "gravity"
     spectrum: list[float] = Field(default_factory=list)
     spectral_form_factor: list[float] = Field(default_factory=list)
-    is_learned_hamiltonian: bool = False
+    is_learned_hamiltonian: bool | None = Field(
+        default=None, description="None is unknown, which the workbench treats as learned without a warning (R18).",
+    )
     provenance_warning: str | None = None
-    model_domain: Literal[
-        "toy_SYK_1+1D", "JT_matrix_model", "SYK_sparse",
-    ] = "toy_SYK_1+1D"
+    model_domain: Literal["toy_SYK_1+1D", "JT_matrix_model", "SYK_sparse"] | None = None
 
 
 # ── Statistical mechanics ─────────────────────────────────────────

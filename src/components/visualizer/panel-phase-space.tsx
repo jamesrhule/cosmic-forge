@@ -4,6 +4,7 @@ import { ClientOnly } from "@/components/client-only";
 import { EmptyPanel } from "@/components/visualizer/empty-panel";
 import { PanelContextMenu } from "@/components/visualizer/panel-context-menu";
 import { PanelSkeleton } from "@/components/visualizer/panel-skeleton";
+import { Served } from "@/components/visualizer/served";
 import { useVisualizerStore } from "@/store/visualizer";
 import { useChat } from "@/store/ui";
 import type { BakedVisualizationTimeline } from "@/types/visualizer";
@@ -75,6 +76,7 @@ export function PhaseSpaceCanvas({ timelineA, timelineB, height = "100%" }: Phas
             </Suspense>
           )}
         </ClientOnly>
+        <ModeNote timeline={timelineA} />
         <PinFrameCorner timelineA={timelineA} />
       </div>
     </PanelContextMenu>
@@ -168,6 +170,40 @@ function drawTimeline(
   }
 }
 
+/* ─── What the points are, for a computed timeline ─────────────── */
+
+function ModeNote({ timeline }: { timeline: BakedVisualizationTimeline }) {
+  const frame = useVisualizerStore((s) => s.currentFrameIndex);
+  const engine = timeline.meta.engine;
+  if (!engine) return null;
+  const modes = timeline.frames[frame]?.modes.length ?? 0;
+  const end = engine.display.chirality_scale;
+  return (
+    <div
+      data-testid="phase-space-note"
+      className="pointer-events-none absolute bottom-1 left-2 right-2 font-mono text-[10px] leading-snug text-muted-foreground"
+    >
+      {engine.refusals.modes ? (
+        `No modes published: ${engine.refusals.modes}`
+      ) : modes === 0 ? (
+        "No modes here: M3 solves them up to the end of its window only."
+      ) : (
+        <>
+          {modes} modes · log₁₀ k against Re √(2k) h₊
+          {end ? (
+            <>
+              {" · colour: χ from −"}
+              <Served quantity="cosmology.modes.chirality" value={end} />
+              {" to +"}
+              <Served quantity="cosmology.modes.chirality" value={end} />
+            </>
+          ) : null}
+        </>
+      )}
+    </div>
+  );
+}
+
 /* ─── Pin-frame corner badge ────────────────────────────────────── */
 
 function PinFrameCorner({ timelineA }: { timelineA: BakedVisualizationTimeline }) {
@@ -175,13 +211,14 @@ function PinFrameCorner({ timelineA }: { timelineA: BakedVisualizationTimeline }
   const addContext = useChat((s) => s.addContext);
   const setOpen = useChat((s) => s.setOpen);
   const tau = timelineA.frames[frame]?.tau ?? 0;
+  const axis = timelineA.meta.engine?.axis.label ?? "τ";
   return (
     <button
       type="button"
       onClick={() => {
         addContext({
           kind: "visualizer_frame",
-          label: `${timelineA.runId} @ τ=${tau.toFixed(2)}`,
+          label: `${timelineA.runId} @ ${axis}=${tau.toFixed(2)}`,
           runId: timelineA.runId,
           frameIndex: frame,
           tau,
@@ -190,7 +227,7 @@ function PinFrameCorner({ timelineA }: { timelineA: BakedVisualizationTimeline }
       }}
       className="absolute right-2 top-2 rounded bg-card/80 px-2 py-1 font-mono text-[10px] text-muted-foreground shadow-sm hover:bg-accent hover:text-accent-foreground"
     >
-      τ={tau.toFixed(2)} · pin
+      {axis}={tau.toFixed(2)} · pin
     </button>
   );
 }

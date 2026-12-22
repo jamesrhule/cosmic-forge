@@ -1,10 +1,11 @@
-import { useMemo, useRef } from "react";
+import { useRef } from "react";
 import { EmptyPanel } from "@/components/visualizer/empty-panel";
 import { PanelContextMenu } from "@/components/visualizer/panel-context-menu";
 import { useVisualizerStore } from "@/store/visualizer";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
+import { formatServed, type ServedQuantity } from "@/lib/visualizer/accuracyContract";
 import { cn } from "@/lib/utils";
-import type { BakedVisualizationTimeline } from "@/types/visualizer";
+import type { BakedVisualizationTimeline, LeptonFlow } from "@/types/visualizer";
 
 export interface LeptonFlowSankeyProps {
   timelineA: BakedVisualizationTimeline | null;
@@ -16,41 +17,42 @@ interface NodeDef {
   label: string;
   /** Read this magnitude out of `LeptonFlow` for the active frame. */
   key: "chiral_gw" | "anomaly" | "delta_N_L" | "eta_B_running";
+  quantity: ServedQuantity;
 }
 
 const NODES: NodeDef[] = [
-  { id: "gw", label: "Chiral GW", key: "chiral_gw" },
-  { id: "anom", label: "Anomaly", key: "anomaly" },
-  { id: "lepton", label: "ΔN_L", key: "delta_N_L" },
-  { id: "bau", label: "η_B", key: "eta_B_running" },
+  {
+    id: "gw",
+    label: "Chiral GW",
+    key: "chiral_gw",
+    quantity: "cosmology.lepton_flow.chiral_gw",
+  },
+  { id: "anom", label: "Anomaly", key: "anomaly", quantity: "cosmology.lepton_flow.anomaly" },
+  { id: "lepton", label: "ΔN_L", key: "delta_N_L", quantity: "cosmology.lepton_flow.delta_N_L" },
+  { id: "bau", label: "η_B", key: "eta_B_running", quantity: "cosmology.lepton_flow.eta_B_running" },
 ];
 
 /**
  * Panel 5 — lepton flow.
  *
- * Custom four-node SVG Sankey: GW → anomaly → ΔN_L → η_B. Stroke widths
- * are normalised to the largest magnitude across both timelines so the
- * comparison stays visually honest. No external Sankey library — keeps
- * the bundle slim and the colours fully token-driven.
+ * Custom four-node SVG Sankey: GW → anomaly → ΔN_L → η_B. The numbers under the
+ * nodes are the engine's, with their signs; a number it refuses is shown as not
+ * published, with its reason (Decision 23). Link widths come with the frame
+ * (`links`). A computed run has none: its four quantities have different units, so
+ * its links are equally thin. No external Sankey library — keeps the bundle slim
+ * and the colours fully token-driven.
  */
 export function LeptonFlowSankey({ timelineA, timelineB }: LeptonFlowSankeyProps) {
-  const containerRef = useRef<HTMLDivElement | null>(null);
   const svgRef = useRef<SVGSVGElement | null>(null);
   const frameIdx = useVisualizerStore((s) => s.currentFrameIndex);
   const reducedMotion = usePrefersReducedMotion();
 
-  const flow = useMemo(() => {
-    if (!timelineA) return null;
-    const fa = timelineA.frames[Math.min(frameIdx, timelineA.frames.length - 1)]?.lepton_flow;
-    const fb = timelineB?.frames[Math.min(frameIdx, timelineB.frames.length - 1)]?.lepton_flow;
-    if (!fa) return null;
-    const valuesA = NODES.map((n) => Math.abs(fa[n.key] ?? 0));
-    const valuesB = fb ? NODES.map((n) => Math.abs(fb[n.key] ?? 0)) : null;
-    const maxAbs = Math.max(1e-30, ...valuesA, ...(valuesB ?? []));
-    return { valuesA, valuesB, maxAbs };
-  }, [timelineA, timelineB, frameIdx]);
+  const at = (timeline: BakedVisualizationTimeline | null | undefined) =>
+    timeline?.frames[Math.min(frameIdx, timeline.frames.length - 1)]?.lepton_flow ?? null;
+  const flowA = at(timelineA);
+  const flowB = at(timelineB);
 
-  if (!timelineA || !flow) {
+  if (!timelineA || !flowA) {
     return (
       <PanelContextMenu panelId="lepton-flow" label="Lepton flow" timelineA={timelineA}>
         <div className="h-full w-full">
@@ -60,6 +62,11 @@ export function LeptonFlowSankey({ timelineA, timelineB }: LeptonFlowSankeyProps
     );
   }
 
+  const refusals = [
+    { side: "A", why: timelineA.meta.engine?.refusals.eta_B },
+    { side: "B", why: flowB ? timelineB?.meta.engine?.refusals.eta_B : undefined },
+  ].filter((r) => r.why);
+
   return (
     <PanelContextMenu
       panelId="lepton-flow"
@@ -68,11 +75,7 @@ export function LeptonFlowSankey({ timelineA, timelineB }: LeptonFlowSankeyProps
       timelineB={timelineB}
       getExportTarget={() => svgRef.current}
     >
-      <div
-        ref={containerRef}
-        className="flex h-full w-full flex-col"
-        data-testid="visualizer-lepton-flow"
-      >
+      <div className="flex h-full w-full flex-col" data-testid="visualizer-lepton-flow">
         <div className="flex items-center justify-between px-2 pt-1 text-[10px] font-mono text-muted-foreground">
           <span>chiral GW → η_B</span>
           <span>frame {frameIdx}</span>
@@ -87,51 +90,57 @@ export function LeptonFlowSankey({ timelineA, timelineB }: LeptonFlowSankeyProps
             aria-label="Sankey diagram of chiral lepton asymmetry flow"
           >
             <SankeyGraph
-              values={flow.valuesA}
-              maxAbs={flow.maxAbs}
+              flow={flowA}
               variant="A"
+              refused={Boolean(timelineA.meta.engine?.refusals.eta_B)}
               animate={!reducedMotion}
             />
-            {flow.valuesB ? (
+            {flowB ? (
               <g transform="translate(0,12)">
                 <SankeyGraph
-                  values={flow.valuesB}
-                  maxAbs={flow.maxAbs}
+                  flow={flowB}
                   variant="B"
+                  refused={Boolean(timelineB?.meta.engine?.refusals.eta_B)}
                   animate={!reducedMotion}
                 />
               </g>
             ) : null}
           </svg>
         </div>
+        {refusals.map(({ side, why }) => (
+          <p
+            key={side}
+            data-testid="lepton-flow-refusal"
+            title={why}
+            className="line-clamp-3 px-2 pb-1 text-[10px] leading-snug text-muted-foreground"
+          >
+            {refusals.length > 1 || side === "B" ? `${side}: ` : ""}η_B not published: {why}
+          </p>
+        ))}
       </div>
     </PanelContextMenu>
   );
 }
 
 interface SankeyGraphProps {
-  values: number[];
-  maxAbs: number;
+  flow: LeptonFlow;
   variant: "A" | "B";
+  /** The run's η_B is refused, and with it what it is proportional to. */
+  refused: boolean;
   animate: boolean;
 }
 
-function SankeyGraph({ values, maxAbs, variant, animate }: SankeyGraphProps) {
+function SankeyGraph({ flow, variant, refused, animate }: SankeyGraphProps) {
   // Node positions (x centres) and a fixed y centreline.
   const xs = [50, 150, 250, 350];
   const cy = 100;
   const stroke = variant === "A" ? "var(--color-accent-indigo)" : "var(--color-chart-4)";
   const opacity = variant === "A" ? 0.85 : 0.55;
-
-  // Width of each link is proportional to the smaller of its two endpoint
-  // magnitudes — preserves a flow interpretation (you can't transmit more
-  // than either reservoir holds).
-  const links = [];
-  for (let i = 0; i < NODES.length - 1; i++) {
-    const w = Math.min(values[i], values[i + 1]);
-    const norm = (w / maxAbs) * 36 + 1.2;
-    links.push({ from: xs[i], to: xs[i + 1], width: norm });
-  }
+  const links = xs.slice(1).map((to, i) => ({
+    from: xs[i],
+    to,
+    width: (flow.links?.[i] ?? 0) * 36 + 1.2,
+  }));
 
   return (
     <g
@@ -155,52 +164,44 @@ function SankeyGraph({ values, maxAbs, variant, animate }: SankeyGraphProps) {
           />
         );
       })}
-      {NODES.map((n, i) => (
-        <g key={n.id} transform={`translate(${xs[i]} ${cy})`}>
-          <rect
-            x={-22}
-            y={-18}
-            width={44}
-            height={36}
-            rx={6}
-            fill="var(--color-card)"
-            stroke={stroke}
-            strokeWidth={1.2}
-          />
-          <text
-            x={0}
-            y={4}
-            textAnchor="middle"
-            className="font-mono"
-            style={{
-              fontSize: 9,
-              fill: "var(--color-foreground)",
-            }}
-          >
-            {n.label}
-          </text>
-          <text
-            x={0}
-            y={32}
-            textAnchor="middle"
-            className="font-mono"
-            style={{
-              fontSize: 8,
-              fill: "var(--color-muted-foreground)",
-            }}
-          >
-            {formatNumber(values[i])}
-          </text>
-        </g>
-      ))}
+      {NODES.map((n, i) => {
+        const value = flow[n.key];
+        const withheld = value === null && refused && n.key !== "chiral_gw";
+        return (
+          <g key={n.id} transform={`translate(${xs[i]} ${cy})`}>
+            <rect
+              x={-22}
+              y={-18}
+              width={44}
+              height={36}
+              rx={6}
+              fill="var(--color-card)"
+              stroke={stroke}
+              strokeWidth={1.2}
+              strokeDasharray={withheld ? "3 2" : undefined}
+            />
+            <text
+              x={0}
+              y={4}
+              textAnchor="middle"
+              className="font-mono"
+              style={{ fontSize: 9, fill: "var(--color-foreground)" }}
+            >
+              {n.label}
+            </text>
+            <text
+              x={0}
+              y={32}
+              textAnchor="middle"
+              data-contract={n.quantity}
+              className="font-mono"
+              style={{ fontSize: 8, fill: "var(--color-muted-foreground)" }}
+            >
+              {withheld ? "not published" : formatServed(value)}
+            </text>
+          </g>
+        );
+      })}
     </g>
   );
-}
-
-function formatNumber(v: number): string {
-  if (!Number.isFinite(v)) return "—";
-  if (v === 0) return "0";
-  const abs = Math.abs(v);
-  if (abs < 1e-3 || abs >= 1e4) return v.toExponential(2);
-  return v.toFixed(3);
 }

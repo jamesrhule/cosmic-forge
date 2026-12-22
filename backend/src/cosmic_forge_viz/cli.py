@@ -9,6 +9,7 @@ Usage::
     cosmic-forge-viz serve --host 127.0.0.1 --port 8765
     cosmic-forge-viz check
     cosmic-forge-viz run-fixtures public/fixtures [--check]     # timelines of the bundled domain runs
+    cosmic-forge-viz contract src/lib/visualizer/accuracy-contract.json      # the frontend's copy
 
 argparse-based (no Typer dependency) so it works in the minimal-deps
 CI environment.
@@ -118,6 +119,14 @@ def _run_fixtures(args: argparse.Namespace) -> int:
     return 1 if args.check and changed else 0
 
 
+def _contract(args: argparse.Namespace) -> int:
+    """Write the accuracy contract for the frontend."""
+    from .accuracy_contract import contract_json
+
+    Path(args.out).write_text(json.dumps(contract_json(), indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="cosmic-forge-viz")
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -156,6 +165,10 @@ def main(argv: list[str] | None = None) -> int:
     p_runs.add_argument("root", help="The workbench's public/fixtures directory")
     p_runs.add_argument("--check", action="store_true", help="Compare only; exit 1 when a file is stale")
     p_runs.set_defaults(handler=_run_fixtures)
+
+    p_contract = sub.add_parser("contract", help="Write the accuracy contract as JSON.")
+    p_contract.add_argument("out")
+    p_contract.set_defaults(handler=_contract)
 
     args = parser.parse_args(argv)
     return int(args.handler(args))

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createLazyFileRoute, getRouteApi, Link, useNavigate } from "@tanstack/react-router";
 import { VisualizerLayout } from "@/components/visualizer/visualizer-layout";
 import { RunPicker } from "@/components/visualizer/run-picker";
@@ -6,10 +6,18 @@ import { useVisualizerStore } from "@/store/visualizer";
 import { track } from "@/lib/telemetry";
 import type { ComparisonMode } from "@/types/visualizer";
 import type { VisualizerSearch } from "@/lib/visualizerSearch";
-import { ensureBaked } from "@/services/visualizer";
+import {
+  ensureBaked,
+  getComputedTimeline,
+  isTimeline,
+  type NoTimeline,
+} from "@/services/visualizer";
+import { ServiceErrorPanel } from "@/components/service-error";
+import { VisualizerRunSkeleton } from "@/components/loading/route-skeletons";
+import { useServiceData } from "@/hooks/use-service-data";
 import { SyntheticBadge } from "@/components/qcompass/synthetic-badge";
 import { useCosmologyRuns } from "@/hooks/use-cosmology-runs";
-import type { RunVisualizationLoaderData } from "./visualizer.$runId";
+import type { RunLoaderData, RunVisualizationLoaderData } from "./visualizer.$runId";
 
 const routeApi = getRouteApi("/visualizer/$runId");
 const parentApi = getRouteApi("/visualizer");
@@ -27,7 +35,113 @@ export const Route = createLazyFileRoute("/visualizer/$runId")({
 });
 
 function VisualizerRunRoute() {
-  const loaded = routeApi.useLoaderData() as unknown as RunVisualizationLoaderData;
+  const loaded = routeApi.useLoaderData() as unknown as RunLoaderData;
+  return "api" in loaded ? <ComputedRun /> : <VisualizerRun loaded={loaded} />;
+}
+
+/** How often to ask again while the worker is still at it. */
+const PENDING_POLL_MS = 3000;
+
+/**
+ * A run of the compute API: its own timeline, or why it has none. Nothing else is
+ * ever drawn under its id (R7).
+ */
+function ComputedRun() {
+  const { runId } = routeApi.useParams();
+  const { runB } = routeApi.useSearch() as unknown as VisualizerSearch;
+  const [asked, setAsked] = useState(0);
+  const partner = runB && runB !== runId ? runB : null;
+  const a = useServiceData(() => getComputedTimeline(runId), "visualization", [runId, asked]);
+  const b = useServiceData(
+    () => (partner ? getComputedTimeline(partner) : Promise.resolve(null)),
+    "visualization",
+    [partner],
+  );
+
+  // While it is being baked the page keeps its message; it doesn't flash "loading".
+  const [last, setLast] = useState<NoTimeline | null>(null);
+  useEffect(() => setLast(null), [runId]);
+  useEffect(() => {
+    if (a.state !== "ready" || isTimeline(a.data)) return;
+    setLast(a.data);
+    if (!a.data.pending) return;
+    const timer = setTimeout(() => setAsked((n) => n + 1), PENDING_POLL_MS);
+    return () => clearTimeout(timer);
+  }, [a]);
+
+  if (a.state === "error") {
+    return (
+      <div className="mx-auto max-w-md px-4 py-10">
+        <ServiceErrorPanel
+          title={`Couldn’t load the timeline of ${runId}`}
+          error={a.error}
+          onRetry={a.retry}
+        />
+      </div>
+    );
+  }
+  if (a.state === "ready" && isTimeline(a.data)) {
+    if (b.state === "loading") return <VisualizerRunSkeleton />;
+    return (
+      <VisualizerRun
+        loaded={{ a: a.data, b: b.state === "ready" && b.data && isTimeline(b.data) ? b.data : null }}
+        partnerProblem={
+          partner === null
+            ? null
+            : b.state === "error"
+              ? b.error.description
+              : b.data && !isTimeline(b.data)
+                ? b.data.detail
+                : null
+        }
+      />
+    );
+  }
+  const none = a.state === "ready" && !isTimeline(a.data) ? a.data : last;
+  if (!none) return <VisualizerRunSkeleton />;
+  return (
+    <div className="flex h-full min-h-[60vh] items-center justify-center px-4">
+      <div className="max-w-md text-center">
+        <h2 className="text-base font-semibold text-foreground">
+          {none.pending ? "No visualization yet for " : "No visualization for "}
+          <span className="font-mono">{runId}</span>
+        </h2>
+        <p
+          className="mt-2 text-sm text-muted-foreground"
+          data-testid="visualizer-no-timeline"
+          aria-live="polite"
+        >
+          {none.detail}
+          {none.pending
+            ? " This page shows it as soon as it is there."
+            : " What the run computed is on its result page."}
+        </p>
+        <Link
+          to="/domains/$domain/runs/$id"
+          params={{ domain: "cosmology.ucglef1", id: runId }}
+          className="mr-2 mt-4 inline-flex items-center justify-center rounded-md border px-3 py-1.5 text-xs font-medium hover:bg-muted"
+        >
+          Open the run’s result
+        </Link>
+        <Link
+          to="/visualizer"
+          className="mt-4 inline-flex items-center justify-center rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90"
+        >
+          Back to runs
+        </Link>
+      </div>
+    </div>
+  );
+}
+
+function VisualizerRun({
+  loaded,
+  partnerProblem = null,
+}: {
+  loaded: RunVisualizationLoaderData;
+  /** Why the asked partner run is not drawn. */
+  partnerProblem?: string | null;
+}) {
   // SSR-dehydrated loader data loses the non-enumerable `baked` buffers.
   const a = ensureBaked(loaded.a);
   const b = loaded.b ? ensureBaked(loaded.b) : null;
@@ -176,6 +290,11 @@ function VisualizerRunRoute() {
               onChange={handlePartnerChange}
             />
             {b && (b.synthetic || syntheticRunIds.includes(b.runId)) && <SyntheticBadge />}
+            {partnerProblem ? (
+              <span data-testid="visualizer-partner-problem" className="truncate" title={partnerProblem}>
+                {search.runB}: {partnerProblem}
+              </span>
+            ) : null}
           </div>
         }
       />

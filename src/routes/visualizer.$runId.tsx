@@ -16,6 +16,13 @@ export interface RunVisualizationLoaderData {
 }
 
 /**
+ * What the loader returns: a bundled run's timelines, or `{ api: true }`. With
+ * `VITE_API_URL` the component loads the run's own timeline in the browser, where
+ * the session's token is, as every other API view does.
+ */
+export type RunLoaderData = RunVisualizationLoaderData | { api: true };
+
+/**
  * `/visualizer/$runId` — critical config only.
  *
  * The component lives in the sibling `.lazy.tsx` so the R3F + Recharts +
@@ -61,7 +68,8 @@ export const Route = createFileRoute("/visualizer/$runId")({
   loaderDeps: ({ search }) => ({
     runB: (search as VisualizerSearch).runB,
   }),
-  loader: async ({ params, deps }): Promise<RunVisualizationLoaderData> => {
+  loader: async ({ params, deps }): Promise<RunLoaderData> => {
+    if (usesApi()) return { api: true };
     const { runB } = deps as { runB: string | undefined };
     try {
       const wantPartner = runB && runB !== params.runId;
@@ -124,19 +132,9 @@ function RunNotFoundComponent() {
           No visualization for <span className="font-mono">{params.runId}</span>
         </h2>
         <p className="mt-2 text-sm text-muted-foreground" data-testid="visualizer-run-not-found">
-          {usesApi()
-            ? "No six-panel timeline is stored for this run. What it computed is on its result page."
-            : "This run either doesn’t exist or completed before the visualizer integration shipped. Pick another from the index."}
+          This run either doesn’t exist or completed before the visualizer integration shipped. Pick
+          another from the index.
         </p>
-        {usesApi() && (
-          <Link
-            to="/domains/$domain/runs/$id"
-            params={{ domain: "cosmology.ucglef1", id: params.runId }}
-            className="mr-2 mt-4 inline-flex items-center justify-center rounded-md border px-3 py-1.5 text-xs font-medium hover:bg-muted"
-          >
-            Open the run’s result
-          </Link>
-        )}
         <Link
           to="/visualizer"
           className="mt-4 inline-flex items-center justify-center rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90"

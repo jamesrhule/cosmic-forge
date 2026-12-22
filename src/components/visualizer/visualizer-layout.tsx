@@ -11,6 +11,7 @@ import { AnomalyIntegrandPlot } from "@/components/visualizer/panel-anomaly";
 import { LeptonFlowSankey } from "@/components/visualizer/panel-lepton-flow";
 import { FormulaOverlay } from "@/components/visualizer/panel-formula";
 import { PanelErrorBoundary } from "@/components/visualizer/panel-error-boundary";
+import { TimelineProvenance } from "@/components/visualizer/timeline-provenance";
 import { StreamingProgressIndicator } from "@/components/visualizer/streaming-progress-indicator";
 import { VisualizerMasterContext } from "@/components/visualizer/visualizer-context";
 import { FpsOverlay } from "@/components/dev/fps-overlay";
@@ -23,9 +24,9 @@ import type { BakedVisualizationTimeline } from "@/types/visualizer";
 
 /**
  * The stream toggle replays the bundled demo JSONL, so it exists only in a
- * fixture build's dev server ("Demo"). With `VITE_API_URL` there is no live
- * cosmology frame stream until P4-04, so no "Live" toggle either (c5): it
- * would only ever error.
+ * fixture build's dev server ("Demo"). With `VITE_API_URL` a timeline is baked
+ * when the run is over and there is no frame stream until P4-05, so no "Live"
+ * toggle either (c5): it would only ever error.
  */
 const SHOW_LIVE_STREAM_TOGGLE =
   DATA_SOURCE !== "api" && (FEATURES.liveVisualization || import.meta.env.DEV);
@@ -150,6 +151,11 @@ export function VisualizerLayout({
               <RefreshCw className="mr-1 h-3.5 w-3.5" />
               <span className="text-[11px]">Sync phase</span>
             </Toggle>
+            {timelineA?.meta.engine ? (
+              <TimelineProvenance
+                timelines={[timelineA, showB ? timelineB : null].filter((t) => !!t)}
+              />
+            ) : null}
             {SHOW_LIVE_STREAM_TOGGLE && timelineA?.runId ? (
               <LiveStreamControl runId={timelineA.runId} />
             ) : null}

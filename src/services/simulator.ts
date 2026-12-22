@@ -144,7 +144,9 @@ export async function getRun(id: string): Promise<RunResult> {
     return cosmologyRunResult(run as unknown as Parameters<typeof cosmologyRunResult>[0]);
   }
 
-  if (FEATURES.persistRuns) {
+  // A bundled run is read from its fixture: a row holds the copy some browser
+  // stored, which may be of an older fixture (P4-04).
+  if (FEATURES.persistRuns && !isBundledRunId(id)) {
     try {
       const { data, error } = await supabase
         .from("run_results")
@@ -191,8 +193,9 @@ export async function listRuns(): Promise<RunResult[]> {
             row as unknown as { run_results?: { payload?: RunResult } | { payload?: RunResult }[] }
           ).run_results;
           const result = Array.isArray(payload) ? payload[0]?.payload : payload?.payload;
-          // With the API, rows backfilled from bundled fixtures are not runs (c5).
-          if (usesApi() && isBundledRunId(row.id as string)) continue;
+          // Rows backfilled from bundled fixtures: not runs with the API (c5), and
+          // otherwise the fixture itself is listed, not the stored copy (P4-04).
+          if (isBundledRunId(row.id as string)) continue;
           if (result) {
             dbRuns.push(result);
             seen.add(row.id as string);

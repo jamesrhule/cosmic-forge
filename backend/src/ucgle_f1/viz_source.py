@@ -64,10 +64,10 @@ def read_source(data: bytes) -> Tree:
         with h5py.File(io.BytesIO(data), "r") as f:
             tree = get(f)
     except OSError as exc:
-        raise VizSourceError("the run's visualization file is not HDF5") from exc
+        raise VizSourceError("The run's visualization file is not HDF5.") from exc
     schema = tree.get("attrs", {}).get("schema")
     if schema != SCHEMA:
-        raise VizSourceError(f"the run's visualization file has schema {schema!r}, not {SCHEMA!r}")
+        raise VizSourceError(f"The run's visualization file has schema {schema!r}, not {SCHEMA!r}.")
     return tree
 
 

@@ -75,6 +75,16 @@ export async function loadFixture<T>(path: string, opts: LoadFixtureOptions<T> =
   }
 }
 
+/** A binary fixture (a computed timeline's `.zarr.zip`). */
+export async function loadFixtureBytes(path: string): Promise<ArrayBuffer> {
+  assertFixtureReadAllowed(path);
+  const res = await fetchFixture(path);
+  if (!res.ok) {
+    throw new ServiceError("NOT_FOUND", `Fixture not found: ${path} (status ${res.status})`);
+  }
+  return res.arrayBuffer();
+}
+
 /**
  * Stream a JSONL fixture line by line as parsed events. Honours an
  * optional `AbortSignal` so callers can cancel mid-stream (e.g. the

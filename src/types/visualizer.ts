@@ -38,16 +38,25 @@ export type RenderResolution = "low" | "medium" | "high";
  * Per-frame data
  * ────────────────────────────────────────────────────────────────── */
 
+/*
+ * A number the engine did not compute, or refuses to publish, is `null`: it is
+ * shown as missing, never as 0. Every other number is shown as served; what a
+ * panel may do to it is in `src/lib/visualizer/accuracy-contract.json` (P4-04).
+ */
+
 /** A single k-mode sample inside one frame. */
 export interface VisualizationModeSample {
   /** Comoving wavenumber. */
   k: number;
+  /** √(2k) h in a computed timeline: 1 in size for a wave the couplings leave alone. */
   h_plus_re: number;
   h_plus_im: number;
   h_minus_re: number;
   h_minus_im: number;
+  /** (|h₊|² − |h₋|²)/(|h₊|² + |h₋|²), computed with the mode; absent in older frames. */
+  chirality?: number | null;
   /** Bogoliubov asymmetry; particle trail length is proportional to this. */
-  alpha_sq_minus_beta_sq: number;
+  alpha_sq_minus_beta_sq: number | null;
   /** True if this k-mode is currently inside the GB tachyonic window. */
   in_tachyonic_window: boolean;
   /** Kaluza-Klein level (F3/F5 variants only). */
@@ -60,40 +69,52 @@ export interface SgwbSnapshot {
   Omega_gw: number[];
   /** Per-frequency chirality, in [-1, +1]. */
   chirality: number[];
+  /** What moment the spectrum is for. */
+  stage?: string | null;
+  mean_chirality?: number | null;
+  /** M6: `f_Hz` is a placeholder conversion, not physical Hz (R6); `note` explains it. */
+  f_Hz_is_placeholder?: boolean | null;
+  note?: string | null;
 }
 
 /** Anomaly integrand vs. k for the current frame. */
 export interface AnomalyIntegrandSample {
   k: number[];
   integrand: number[];
-  /** Cumulative integral of `integrand` up to each k. */
+  /** Cumulative integral of `integrand` up to each k. In a computed timeline: its share of the band's. */
   running_integral: number[];
-  /** Minimal-subtraction cutoff drawn as a vertical line. */
-  cutoff: number;
+  /** Minimal-subtraction cutoff drawn as a vertical line; `null` when the scheme has none. */
+  cutoff: number | null;
 }
 
 /** Sankey flow magnitudes for the four-node lepton flow panel. */
 export interface LeptonFlow {
-  chiral_gw: number;
-  anomaly: number;
-  delta_N_L: number;
+  chiral_gw: number | null;
+  anomaly: number | null;
+  delta_N_L: number | null;
   /** Running η_B at this frame; final frame matches `RunResult.eta_B.value`. */
-  eta_B_running: number;
+  eta_B_running: number | null;
+  /** Relative widths of the three links, 0 to 1; `null` where they have no common unit. */
+  links?: number[] | null;
 }
 
 /** A single frame of the visualization timeline. */
 export interface VisualizationFrame {
-  /** Conformal time. */
+  /** Place on the timeline's axis (`meta.axis`; conformal time where it names none). */
   tau: number;
+  tau_conformal?: number | null;
   /** Cosmic time in seconds (for human-readable scrubber labels). */
-  t_cosmic_seconds: number;
+  t_cosmic_seconds?: number | null;
   phase: Phase;
   modes: VisualizationModeSample[];
   /** Panel 2 — chiral GB window magnitudes. */
-  B_plus: number;
-  B_minus: number;
+  B_plus: number | null;
+  B_minus: number | null;
+  /** The Chern–Simons term of ω² per k, opposite for the two helicities. */
+  A_plus?: number | null;
+  A_minus?: number | null;
   /** GB-instability driver. */
-  xi_dot_H: number;
+  xi_dot_H: number | null;
   /** Optional: present at a small subset of frames (snapshot moments). */
   sgwb_snapshot?: SgwbSnapshot;
   /** Optional: present once per ~10 frames to bound payload size. */
@@ -135,6 +156,31 @@ export interface VisualizationTimelineMeta {
   /** [start_frame_index, end_frame_index] inclusive per phase. */
   phaseBoundaries: Partial<Record<Phase, [number, number]>>;
   visualizationHints: VisualizationHints;
+  /** Set for a computed timeline only. */
+  engine?: EngineTimelineMeta;
+}
+
+/** One step between the engine's output and what is served (`accuracy_contract.TransformStep`). */
+export interface TransformStep {
+  quantity: string;
+  op: string;
+  by: string;
+  detail?: string;
+  params?: Record<string, unknown>;
+}
+
+/** What a computed timeline says about itself (`cosmic_forge_viz.real`, the store's manifest). */
+export interface EngineTimelineMeta {
+  axis: { label: string; unit: string; zero?: string };
+  /** Every unbroken stretch of a phase, where `phaseBoundaries` has the first one. */
+  phaseSegments: Array<[Phase, number, number]>;
+  phaseConditions: Partial<Record<Phase, string>>;
+  /** Why something is not published: `eta_B`, `modes`. */
+  refusals: Partial<Record<"eta_B" | "modes", string>>;
+  /** Ends of display scales. */
+  display: { chirality_scale?: number; coupling_linear_below?: number };
+  contractVersion: number;
+  transformProvenance: TransformStep[];
 }
 
 export interface VisualizationTimeline {

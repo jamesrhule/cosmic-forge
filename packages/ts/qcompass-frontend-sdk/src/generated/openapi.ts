@@ -198,6 +198,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/qcompass/domains/{domain}/runs/{run_id}/visualization/store": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Visualization Store */
+        get: operations["get_visualization_store_api_qcompass_domains__domain__runs__run_id__visualization_store_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/qcompass/domains/{domain}/schema": {
         parameters: {
             query?: never;
@@ -1536,14 +1553,32 @@ export interface components {
         };
         /** VisualizationResponse */
         VisualizationResponse: {
+            /**
+             * Detail
+             * @description Without a timeline: why there is none, for its owner.
+             */
+            detail?: string | null;
             /** Domain */
             domain: string;
             /** Frames */
             frames: {
                 [key: string]: components["schemas"]["JsonValue"];
             }[];
+            /**
+             * Manifest
+             * @description The baked timeline's manifest: units, phase boundaries and transform_provenance. Null for synthetic frames.
+             */
+            manifest?: {
+                [key: string]: components["schemas"]["JsonValue"];
+            } | null;
             /** N Frames */
             n_frames: number;
+            /**
+             * Pending
+             * @description Without a timeline: true while one is still to come, so asking again later makes sense.
+             * @default false
+             */
+            pending?: boolean;
             /** Run Id */
             run_id: string;
             /** Schema Version */
@@ -1553,6 +1588,11 @@ export interface components {
              * @description Where the frames come from, e.g. "synthetic-bake".
              */
             source: string;
+            /**
+             * Status
+             * @description Whether the run has a baked timeline; with "not-baked" there are no frames. Null while the endpoint serves synthetic frames.
+             */
+            status?: ("baked" | "not-baked") | null;
             /**
              * Synthetic
              * @description True when the frames are synthetic, not computed from the run.
@@ -2168,6 +2208,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VisualizationResponse"];
+                };
+            };
+            /** @description Invalid input. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Client error. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Server error. */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    get_visualization_store_api_qcompass_domains__domain__runs__run_id__visualization_store_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-qcompass-tenant"?: string | null;
+            };
+            path: {
+                domain: string;
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A Zarr v3 store in one zip; its manifest is in the root attributes. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/zip": string;
                 };
             };
             /** @description Invalid input. */

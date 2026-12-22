@@ -128,8 +128,9 @@ def build_app() -> FastAPI:
     # PROMPT 8 v2 §A: qcompass HTTP / WS surface + scan persistence.
     # Soft-imports the route modules so a stale build still starts.
     try:
-        from . import contract_routes, qcompass_routes
+        from . import contract_routes, qcompass_routes, viz_routes
         qcompass_routes.mount_qcompass_routes(app)
+        viz_routes.mount_viz_routes(app)
         qcompass_routes.mount_scan_routes(app)
         contract_routes.mount_contract_routes(app)
     except ImportError:  # pragma: no cover — needs the backend's qcompass extra

@@ -110,13 +110,15 @@ def main() -> int:
             "UCGLE_F1_STATE_DIR": str(state / "state"),
             "UCGLE_F1_ARTIFACTS": str(state / "artifacts"),
             "QCOMPASS_ARTIFACTS": str(state / "qcompass"),
+            # The buckets as a directory: timelines are baked and served (P4-04).
+            "QCOMPASS_ARTIFACT_DIR": str(state / "buckets"),
             "PYTHONUNBUFFERED": "1",
             "SUPABASE_URL": f"http://127.0.0.1:{supabase}",
             "SUPABASE_PUBLISHABLE_KEY": "mock-publishable-key",
         }
         env.pop(
             "SUPABASE_SERVICE_ROLE_KEY", None
-        )  # artefact uploads report BLOCKED, never call out
+        )  # never call out to Storage
         _sign_up(url)
 
         def start_api() -> subprocess.Popen[bytes]:

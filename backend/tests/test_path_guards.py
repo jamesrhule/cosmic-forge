@@ -76,7 +76,9 @@ def test_get_run_and_viz_reject_unsafe_run_id(qcompass_client: TestClient, run_i
     assert qcompass_client.get(f"/api/qcompass/domains/chemistry/runs/{run_id}").status_code == 400
     assert qcompass_client.get(f"/api/qcompass/domains/chemistry/runs/{run_id}/stream").status_code == 400
     viz = qcompass_client.get(f"/api/qcompass/domains/chemistry/runs/{run_id}/visualization")
-    assert viz.status_code in {400, 503}  # 503 only when cosmic_forge_viz is not installed
+    assert viz.status_code == 400
+    store = qcompass_client.get(f"/api/qcompass/domains/chemistry/runs/{run_id}/visualization/store")
+    assert store.status_code == 400
 
 
 def test_viz_server_rejects_unsafe_run_id(tmp_path: Path) -> None:

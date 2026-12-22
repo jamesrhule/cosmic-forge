@@ -1,9 +1,11 @@
+import * as sdk from "@qcompass/frontend-sdk";
 import { FEATURES } from "@/config/features";
-import { loadFixture, loadJsonlFixture } from "@/lib/fixtures";
-import { usesApi } from "@/lib/sdk";
+import { loadFixture, loadFixtureBytes, loadJsonlFixture } from "@/lib/fixtures";
+import { api, usesApi } from "@/lib/sdk";
 import { VisualizationIndexShape, VisualizationTimelineShape } from "@/lib/fixtureSchemas";
 import { ServiceError } from "@/types/domain";
 import { bakeTimelineBuffers } from "@/lib/visualizerBake";
+import { readTimelineStore } from "@/lib/visualizer/zarrTimeline";
 import { supabase } from "@/integrations/supabase/client";
 import { loadTimelineFromStorage, persistVisualizationTimeline } from "@/lib/persistence";
 import { trackError } from "@/lib/telemetry";
@@ -14,15 +16,21 @@ import type {
   VisualizationTimeline,
 } from "@/types/visualizer";
 
+const COSMOLOGY = "cosmology.ucglef1";
+
 /**
  * Each shipped run gets one timeline fixture. The mapping is intentionally
  * separate from `RUN_FIXTURES` in `simulator.ts` because not every run
  * ships a visualization (e.g. the failing-run fixture has none).
+ *
+ * A `.zarr.zip` is what the worker bakes for a computed run, written by the engine
+ * (`scripts/gen_cosmology_fixtures.py`), and goes through the same reader. A
+ * `.json` is a made-up demo and says `synthetic: true` (R7).
  */
 const VISUALIZATION_FIXTURES: Record<string, string> = {
-  "kawai-kim-natural": "visualizations/kawai-kim-natural.json",
-  "starobinsky-standard": "visualizations/starobinsky-standard.json",
-  "gb-off-control": "visualizations/gb-off-control.json",
+  "kawai-kim-natural": "visualizations/kawai-kim-natural.zarr.zip",
+  "starobinsky-standard": "visualizations/starobinsky-standard.zarr.zip",
+  "gb-off-control": "visualizations/gb-off-control.zarr.zip",
   "f2-nieh-yan-demo": "visualizations/f2-nieh-yan-demo.json",
   "f3-large-N-demo": "visualizations/f3-large-N-demo.json",
   "f5-resonance-demo": "visualizations/f5-resonance-demo.json",
@@ -57,37 +65,73 @@ const MAX_TIMELINE_BYTES = 200 * 1024 * 1024;
 
 const TIMELINE_TTL_DAYS = 30;
 
+/** Why a computed run has no timeline, and whether asking again later makes sense. */
+export interface NoTimeline {
+  detail: string;
+  pending: boolean;
+}
+
 /**
- * Fetch a pre-rendered visualization timeline for a completed run.
+ * The timeline the worker baked from a run's own numbers, or why there is none.
  *
- * With `VITE_API_URL` there is none yet: NOT_FOUND until the worker writes the
- * timelines it computed (P4-04). The `viz-timelines` bucket is not read there,
- * because only browsers write to it: whatever it holds for a run was uploaded
- * by a user, and showing it would pass it off as computed (R7,
- * critic-forged-timeline).
+ * With `VITE_API_URL` only: the API serves what the worker stored and checks that it
+ * is what the worker stored. The `viz-timelines` bucket is never read here, because
+ * a browser can write to it for its own runs: showing that would pass it off as
+ * computed (R7, critic-forged-timeline).
  *
- * Fixture build:
- *   1. Storage signed URL (`viz_timelines` row + `viz-timelines` bucket)
- *   2. Bundled fixture (canonical demo runs only)
- *   3. NOT_FOUND
+ * @endpoint GET /api/qcompass/domains/cosmology.ucglef1/runs/{id}/visualization/store
+ * @endpoint GET /api/qcompass/domains/cosmology.ucglef1/runs/{id}/visualization
+ */
+export async function getComputedTimeline(
+  runId: string,
+): Promise<BakedVisualizationTimeline | NoTimeline> {
+  try {
+    const store = await api((c) => sdk.getVisualizationStore(c, COSMOLOGY, runId));
+    return safeBake(await readTimelineStore(store, runId));
+  } catch (err) {
+    if (!(err instanceof ServiceError && err.code === "NOT_FOUND")) throw err;
+    // No timeline, or no such run: the second is this call's own NOT_FOUND.
+    const why = await api((c) => sdk.getVisualization(c, COSMOLOGY, runId, 1));
+    return { detail: why.detail ?? err.message, pending: why.pending === true };
+  }
+}
+
+/** True for a timeline, false for the reason there is none. */
+export function isTimeline(
+  t: BakedVisualizationTimeline | NoTimeline,
+): t is BakedVisualizationTimeline {
+  return "frames" in t;
+}
+
+/**
+ * The timeline of a bundled run (fixture build).
  *
- * On a fixture hit we fire-and-forget a backfill to Storage (signed-in
+ *   1. Bundled engine output, for the runs that have it
+ *   2. Storage signed URL (`viz_timelines` row + `viz-timelines` bucket)
+ *   3. Bundled synthetic demo
+ *   4. NOT_FOUND
+ *
+ * On a demo we fire-and-forget a backfill to Storage (signed-in
  * authors only — RLS silently rejects anonymous writes) so the next read
  * is hot. Returns a `BakedVisualizationTimeline` with GPU-ready
  * Float32Array buffers attached as a non-enumerable `baked` property —
  * see `src/lib/visualizerBake.ts`.
+ *
+ * With `VITE_API_URL` use {@link getComputedTimeline}; this is NOT_FOUND.
  */
 export async function getVisualization(runId: string): Promise<BakedVisualizationTimeline> {
-  void FEATURES.liveVisualization;
-
   if (usesApi()) {
-    throw new ServiceError(
-      "NOT_FOUND",
-      `No computed visualization timeline for run ${runId}; real-run timelines arrive with P4-04.`,
-    );
+    throw new ServiceError("NOT_FOUND", `Run ${runId} is not a bundled one.`);
   }
 
-  // 1. Storage first. No engine writes there, so what it returns is synthetic
+  // 1. What the engine computed for a bundled run ships with the app; a copy a
+  //    browser stored is never read in its place.
+  const path = Object.hasOwn(VISUALIZATION_FIXTURES, runId) ? VISUALIZATION_FIXTURES[runId] : null;
+  if (path?.endsWith(".zarr.zip")) {
+    return safeBake(await readTimelineStore(await loadFixtureBytes(path), runId));
+  }
+
+  // 2. Storage. No engine writes there, so what it returns is synthetic
   //    whether or not the copy still says so.
   if (FEATURES.persistRuns) {
     const stored = await loadTimelineFromStorage(runId);
@@ -97,8 +141,7 @@ export async function getVisualization(runId: string): Promise<BakedVisualizatio
     }
   }
 
-  // 2. Bundled fixture.
-  const path = VISUALIZATION_FIXTURES[runId];
+  // 3. Bundled demo.
   if (!path) {
     throw new ServiceError("NOT_FOUND", `No visualization timeline available for run ${runId}.`);
   }
@@ -107,7 +150,7 @@ export async function getVisualization(runId: string): Promise<BakedVisualizatio
   });
   guardSize(timeline);
 
-  // 3. Best-effort backfill so the next read is hot.
+  // Best-effort backfill so the next read is hot.
   if (FEATURES.persistRuns) {
     void backfillTimeline(runId, timeline);
   }
@@ -149,8 +192,8 @@ export async function renderVisualization(
  * Stream visualization frames from a still-running job.
  *
  * Fixture mode: yields frames from a pre-recorded JSONL file with a
- * 50ms delay between frames. With `VITE_API_URL` there is no live
- * cosmology frame stream yet (P4-04): NOT_IMPLEMENTED, never the bundled
+ * 50ms delay between frames. With `VITE_API_URL` there is no frame stream of a
+ * running cosmology run yet (P4-05): NOT_IMPLEMENTED, never the bundled
  * demo stream (the workbench hides its toggle in that build).
  */
 export async function* streamVisualization(
@@ -161,7 +204,7 @@ export async function* streamVisualization(
   if (usesApi()) {
     throw new ServiceError(
       "NOT_IMPLEMENTED",
-      `No live visualization stream for run ${runId}; computed-run frames arrive with P4-04.`,
+      `No live visualization stream for run ${runId}: a timeline is baked when the run is over.`,
     );
   }
   // Per-frame guard: a malformed line should be skipped (and tracked)

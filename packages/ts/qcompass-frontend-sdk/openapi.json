@@ -2697,6 +2697,18 @@
       "VisualizationResponse": {
         "additionalProperties": false,
         "properties": {
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Without a timeline: why there is none, for its owner.",
+            "title": "Detail"
+          },
           "domain": {
             "title": "Domain",
             "type": "string"
@@ -2711,9 +2723,30 @@
             "title": "Frames",
             "type": "array"
           },
+          "manifest": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "$ref": "#/components/schemas/JsonValue"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The baked timeline's manifest: units, phase boundaries and transform_provenance. Null for synthetic frames.",
+            "title": "Manifest"
+          },
           "n_frames": {
             "title": "N Frames",
             "type": "integer"
+          },
+          "pending": {
+            "default": false,
+            "description": "Without a timeline: true while one is still to come, so asking again later makes sense.",
+            "title": "Pending",
+            "type": "boolean"
           },
           "run_id": {
             "title": "Run Id",
@@ -2727,6 +2760,22 @@
             "description": "Where the frames come from, e.g. \"synthetic-bake\".",
             "title": "Source",
             "type": "string"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "baked",
+                  "not-baked"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whether the run has a baked timeline; with \"not-baked\" there are no frames. Null while the endpoint serves synthetic frames.",
+            "title": "Status"
           },
           "synthetic": {
             "description": "True when the frames are synthetic, not computed from the run.",
@@ -3807,6 +3856,8 @@
             "required": false,
             "schema": {
               "default": 256,
+              "maximum": 4096,
+              "minimum": 1,
               "title": "Max Frames",
               "type": "integer"
             }
@@ -3887,6 +3938,107 @@
           }
         },
         "summary": "Get Visualization"
+      }
+    },
+    "/api/qcompass/domains/{domain}/runs/{run_id}/visualization/store": {
+      "get": {
+        "operationId": "get_visualization_store_api_qcompass_domains__domain__runs__run_id__visualization_store_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "domain",
+            "required": true,
+            "schema": {
+              "title": "Domain",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-qcompass-tenant",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Qcompass-Tenant"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/zip": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "A Zarr v3 store in one zip; its manifest is in the root attributes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Invalid input."
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Client error."
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Server error."
+          }
+        },
+        "summary": "Get Visualization Store"
       }
     },
     "/api/qcompass/domains/{domain}/schema": {

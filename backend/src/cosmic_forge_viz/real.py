@@ -44,6 +44,9 @@ from .schema import BaseFrame, VisualizationManifest, frame_for_domain
 
 Tree = dict[str, Any]
 
+# The terms of the F1 estimate a panel can point at (public/fixtures/formulas).
+F1_TERMS = ["xi", "theta_grav", "RtildeR", "S_E2", "M1", "fa", "Mstar"]
+
 MAX_MODES = 32
 # Frames per part of the timeline. The window's is a target: its stride is whole.
 WINDOW_FRAMES = 126
@@ -221,6 +224,9 @@ def bake_cosmology(source: Tree, run_id: str) -> Baked:
             "phase_starts": starts, "phase_conditions": attrs["phase_conditions"],
             "axis": attrs["axis"], "refusals": attrs["refusals"], "lepton": attrs["lepton"], "join": attrs["join"],
             "display": display, "active_terms": _active_terms(attrs["config"], phases),
+            # Presentation, as every timeline carries it (src/types/visualizer.ts).
+            "hints": {"panelEmphasis": {}, "particleColorMode": "chirality", "extraOverlays": [],
+                      "formulaTermIds": F1_TERMS},
         },
     )
     check_provenance(manifest.transform_provenance)

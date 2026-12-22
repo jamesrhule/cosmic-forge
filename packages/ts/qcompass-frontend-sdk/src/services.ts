@@ -172,6 +172,17 @@ export function getVisualization(
   );
 }
 
+/** The baked timeline as one zipped Zarr v3 store; NOT_FOUND, with the reason, while there is none. */
+export function getVisualizationStore(
+  client: QcompassClient,
+  domain: string,
+  runId: string,
+): Promise<Blob> {
+  return client.getBlob(
+    `/api/qcompass/domains/${enc(domain)}/runs/${enc(runId)}/visualization/store`,
+  );
+}
+
 export function openVisualizationStream(
   client: QcompassClient,
   domain: string,

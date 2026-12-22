@@ -413,7 +413,7 @@ class JobQueue:
                     "select (select payload ->> 'text' from public.job_events where run_id = :id "
                     "and tenant_id = cast(:tenant as uuid) and type = 'log' and payload ->> 'level' = 'error' "
                     "order by id desc limit 1), (select error from public.jobs where run_id = :id "
-                    "and tenant_id = cast(:tenant as uuid) order by created_at desc limit 1)"
+                    "and tenant_id = cast(:tenant as uuid) and kind <> 'viz.bake' order by created_at desc limit 1)"
                 ),
                 {"id": run.id, "tenant": run.tenant_id},
             ).one()
@@ -481,6 +481,86 @@ class JobQueue:
         with self._engine.connect() as conn:
             row = conn.execute(text(sql), params).mappings().first()
         return dict(row) if row else None
+
+    # ── baked timelines (P4-04) ───────────────────────────────────────
+
+    def request_bake(
+        self, run_id: str, tenant_uuid: str, source_path: str, *, job_id: str, worker_id: str, attempt: int,
+    ) -> str | None:
+        """Queue the bake of a run's timeline, while its own job's attempt holds the lease; the job id, or None.
+
+        Not a submission: no plan limit applies, and as its run is over it
+        doesn't count as one of the tenant's concurrent jobs (plans.py).
+        """
+        lease, params = self._lease_clause(run_id, job_id, worker_id, attempt)
+        with self._engine.begin() as conn:
+            row = conn.execute(
+                text(
+                    "insert into public.jobs (tenant_id, run_id, kind, payload, compute_class) "
+                    "select cast(:tenant as uuid), cast(:run as text), 'viz.bake', cast(:payload as jsonb), 'cpu' "
+                    "where true" + lease + " returning id::text"
+                ),
+                {"tenant": tenant_uuid, "run": run_id, "payload": _dumps({"source_path": source_path}), **params},
+            ).first()
+        return str(row[0]) if row else None
+
+    def save_timeline(
+        self, run_id: str, tenant_uuid: str, row: dict[str, Any], *, job_id: str, worker_id: str, attempt: int,
+    ) -> bool:
+        """The row of a baked timeline (``public.baked_timelines``); False when the lease is lost."""
+        lease, params = self._lease_clause(run_id, job_id, worker_id, attempt)
+        columns = ("storage_path", "read_token", "source_path", "bytes_size", "sha256", "frame_count")
+        with self._engine.begin() as conn:
+            res = conn.execute(
+                text(
+                    f"insert into public.baked_timelines (run_id, tenant_id, {', '.join(columns)}, manifest) "
+                    "select cast(:id as text), cast(:t as uuid), cast(:storage_path as text), "
+                    "cast(:read_token as text), cast(:source_path as text), cast(:bytes_size as bigint), "
+                    "cast(:sha256 as text), cast(:frame_count as integer), cast(:manifest as jsonb) where true"
+                    + lease + " on conflict (run_id) do update set "
+                    + ", ".join(f"{c} = excluded.{c}" for c in (*columns, "manifest")) + ", baked_at = now()"
+                ),
+                {"id": run_id, "t": tenant_uuid, **{c: row[c] for c in columns},
+                 "manifest": _dumps(row["manifest"]), **params},
+            )
+        return res.rowcount > 0
+
+    def timeline(self, run_id: str, *, tenant_uuid: str) -> dict[str, Any] | None:
+        """The baked timeline of one of the tenant's own runs."""
+        with self._engine.connect() as conn:
+            row = conn.execute(
+                text(
+                    "select b.storage_path, b.read_token, b.source_path, b.bytes_size, b.sha256, b.frame_count, "
+                    f"b.manifest from public.baked_timelines b join public.runs r on r.id = b.run_id "
+                    f"where b.run_id = :id and r.tenant_id = cast(:tenant as uuid) and r.{self._API_RUN}"
+                ),
+                {"id": run_id, "tenant": tenant_uuid},
+            ).mappings().first()
+        return dict(row) if row else None
+
+    def timeline_jobs(self, run: RunRecord) -> dict[str, dict[str, Any]]:
+        """The newest job of each side of a run's timeline: ``run`` computed the run (its
+        ``timeline`` says why there is none to bake), ``bake`` bakes it. Each has ``status``,
+        ``error`` and ``timeline``; a side without a job is left out."""
+        with self._engine.connect() as conn:
+            rows = conn.execute(
+                text(
+                    "select distinct on (kind = 'viz.bake') "
+                    "case when kind = 'viz.bake' then 'bake' else 'run' end as side, "
+                    "status::text as status, error, result ->> 'timeline' as timeline from public.jobs "
+                    "where run_id = :id and tenant_id = cast(:tenant as uuid) "
+                    "order by kind = 'viz.bake', created_at desc"
+                ),
+                {"id": run.id, "tenant": run.tenant_id},
+            ).mappings().all()
+        return {r["side"]: {k: r[k] for k in ("status", "error", "timeline")} for r in rows}
+
+    def tenant_tier(self, tenant_uuid: str) -> str | None:
+        with self._engine.connect() as conn:
+            return conn.execute(
+                text("select subscription_tier::text from public.tenants where id = cast(:t as uuid)"),
+                {"t": tenant_uuid},
+            ).scalar()
 
     def cancel_run(self, run_id: str) -> bool:
         """Cancel the run's open jobs; a running worker stops at its next heartbeat.
