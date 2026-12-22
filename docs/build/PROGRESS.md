@@ -29,7 +29,7 @@ Statuses: DONE | IN-PROGRESS | CI-PENDING | BLOCKED-ON-JAMES:<x> | OPEN-WITH-GAP
 | W2 | P1-07 | OPEN | | |
 | W2 | P1-08 | OPEN | | |
 | W2 | P1-09 | OPEN | | |
-| W2 | P1-10 | OPEN | | |
+| W2 | P1-10 | DONE | evidence/P1-10.md | 12 derivations, 66 steps, 50 checks against the engine; a wrong sign or unit fails physics-verify (INV-080 to INV-084). One known disagreement, n_L to eta_B, owned by P1-05 |
 | W2 | P1-11 | OPEN | | |
 | W2 | P1-12 | OPEN | | |
 | W2 | P1-13 | OPEN | | |
@@ -254,6 +254,12 @@ LOW and NIT items no review round is started for (LOOP §5.4). The first lane of
 | w2fe-new-admin | NIT | A user who has just become admin still reads Admin only when the role lookup that follows fails (src/lib/auth.tsx). | W3, first lane | OPEN |
 | w2fe-owner-test | NIT | No test pins that nothing is stored before the owner of a conversation is known (src/store/ui.ts). | W3, first lane | OPEN |
 | w2fe-cut-answer | LOW | An API answer cut off by closing the drawer is kept without saying so and goes back to the model. | W3, P5-01 | OPEN |
+| hz-given-premise | LOW | A harness step whose given rule is its own conclusion passes with a wrong sign (physics/sympy_harness/core.py). | W2, lane physics (P1-08) | OPEN |
+| hz-minus-helicity | LOW | Only the plus helicity of A, B, C and of the mode equation is bound to a derivation (tensor_modes.py). | W2, lane physics (P1-08) | OPEN |
+| hz-empty-dimensions | LOW | INV-080 checks nothing for the M7 coefficients, whose symbols are all declared dimensionless (tensor_modes.py). | W2, lane physics (P1-08) | OPEN |
+| hz-memo-config | LOW | The memo says the engine refuses eta_B for its benchmark, but the check runs another configuration (memo.py). | W2, lane physics (P1-08) | OPEN |
+| hz-printed-value | LOW | A locked value is not compared with its own printed text, so a slip plus a relock passes (references.py). | W2, lane physics (P1-08) | OPEN |
+| hz-memo-digits | NIT | Two memo numbers are a literal or carry one digit more than the source (memo.py). | W2, lane physics (P1-08) | OPEN |
 
 ## Gate 0 status (W0 PR #3, head 5afedb5)
 - [x] MERGE-MAP accounts for every conflicted file (50/50).
