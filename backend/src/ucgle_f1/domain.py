@@ -526,7 +526,7 @@ class BenchmarkEntry(_Frozen):
     arxivId: str
     description: str
     config: RunConfig
-    expectedEta_B: float | None = None  # None: no published value to compare with (Decision 23)
+    expectedEta_B: float | None = None  # None: no source gives a value for this configuration
 
 
 class BenchmarkIndex(_Frozen):
