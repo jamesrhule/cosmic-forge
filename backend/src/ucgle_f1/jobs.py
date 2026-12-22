@@ -27,7 +27,6 @@ from typing import Any
 from sqlalchemy import Connection, Engine, text
 
 from .db import get_engine
-from .domain import ServiceError
 
 JOB_KINDS = (
     "ucgle_f1.run",
@@ -187,6 +186,8 @@ class JobQueue:
         if compute_class not in COMPUTE_CLASSES:
             raise ValueError(f"unknown compute class {compute_class!r}")
         if compute_class not in served_compute_classes():
+            from .domain import ServiceError
+
             raise ServiceError(
                 "NOT_IMPLEMENTED", f"no worker serves compute class {compute_class} in this deployment",
             )

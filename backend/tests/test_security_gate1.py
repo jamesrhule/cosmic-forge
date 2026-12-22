@@ -528,7 +528,9 @@ def test_l3_hung_handler_is_abandoned_and_the_job_fails_with_job_timeout(
 ) -> None:
     # Handlers run in a child process the worker stops at the limit, so the
     # handler is a module-level function (gate1_worker_handlers) the child
-    # imports; it sleeps 2 s, then tries to store a result and complete.
+    # imports; it sleeps 4 s, then tries to store a result and complete. The
+    # limit covers the child's start, which takes 0.3 s idle and longer on a
+    # busy machine; at 0.5 s the handler was sometimes stopped before it began.
     from gate1_worker_handlers import ignore_cancel_and_sleep
 
     from ucgle_f1.worker import Worker
@@ -536,11 +538,11 @@ def test_l3_hung_handler_is_abandoned_and_the_job_fails_with_job_timeout(
     q = JobQueue()
     q.enqueue_run(
         run_id="run_hang", tenant_uuid=tenants["acme"]["uuid"], kind="qcompass.run",
-        payload={"domain": "chemistry", "manifest": {}, "gates": str(tmp_path), "sleep": 2}, label="run_hang",
+        payload={"domain": "chemistry", "manifest": {}, "gates": str(tmp_path), "sleep": 4}, label="run_hang",
         config={"domain": "chemistry", "kind": "qcompass.run", "manifest": {}}, enforce_limits=False,
     )
     worker = Worker(q, ("cpu",), handlers={"qcompass.run": ignore_cancel_and_sleep},
-                    job_timeout_seconds=0.5, poll_seconds=0.05)
+                    job_timeout_seconds=2, poll_seconds=0.05)
     t = threading.Thread(target=worker.run_once, daemon=True)
     started = time.monotonic()
     t.start()

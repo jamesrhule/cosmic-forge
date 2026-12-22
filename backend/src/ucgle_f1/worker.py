@@ -48,9 +48,7 @@ from multiprocessing.connection import Connection
 from multiprocessing.connection import wait as wait_for
 from typing import Any
 
-from .domain import ServiceError
 from .jobs import COMPUTE_CLASSES, JOB_KINDS, TERMINAL_RUN_STATUSES, Job, JobQueue, RunFailure
-from .plans import GPU_CLASSES
 from .proc_limits import cap_address_space, memory_limit_bytes, resident_bytes
 from .proc_limits import confine_child as _confine_child
 from .proc_limits import cpu_count as _cpu_count
@@ -419,6 +417,8 @@ def _failure_of(exc: BaseException, memory_bytes: int | None = None) -> RunFailu
     validation text or a stable code, never the raw exception or a path."""
     from pydantic import ValidationError
 
+    from .domain import ServiceError
+
     # Loaded whenever a plugin raised it; UCGLE-F1 runs don't need qcompass-core.
     reference_error = getattr(sys.modules.get("qcompass_core.errors"), "ClassicalReferenceError", ())
     if isinstance(exc, MemoryError):
@@ -710,6 +710,8 @@ class Worker:
         None, no cap, for the GPU classes: CUDA reserves far more address
         space than it uses, and RLIMIT_AS counts what is reserved.
         """
+        from .plans import GPU_CLASSES
+
         if self.memory_bytes is None or job.compute_class in GPU_CLASSES:
             return None
         return max(self.memory_bytes - (resident_bytes() or 0) - _MEMORY_RESERVE_BYTES, 0)
