@@ -159,6 +159,25 @@ def test_nothing_a_client_reads_names_the_account(queue: JobQueue, tenant: str) 
     assert _why(queue, refused) == "UPSTREAM_FAILURE: The provider refused the job."
 
 
+def test_the_log_never_repeats_what_an_sdk_said() -> None:
+    """requests puts the whole address, a signed one included, into its errors."""
+    from qcompass_router.job_protocol import SubmitUnknown
+
+    from ucgle_f1.qpu_jobs import traced
+
+    try:
+        try:
+            json.loads("{?sv=2024&sig=SECRET")
+        except ValueError as cause:
+            cause.args = ("Max retries exceeded with url: /job-1?sv=2024&sig=SECRET",)
+            cause.response = {"ResponseMetadata": {"HTTPStatusCode": 503}}  # type: ignore[attr-defined]
+            raise SubmitUnknown("may exist") from cause
+    except SubmitUnknown as exc:
+        logged = traced(exc)
+    assert "SECRET" not in logged
+    assert "SubmitUnknown" in logged and "<- JSONDecodeError at json.decoder:" in logged and "(HTTP 503)" in logged
+
+
 # ── at most once ───────────────────────────────────────────────────────────
 
 

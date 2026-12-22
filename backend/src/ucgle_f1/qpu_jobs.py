@@ -20,8 +20,10 @@ provider is called and the provider's job id after it, even when the lease is
 gone by then: that id is what a cancellation needs. A row belongs to one queue
 job (its token is made from the job's id), so attempts never disagree about it.
 
-A provider's own texts go to the worker's log. A client reads a stable code and
-a sentence of ours: a provider's message can name the account.
+**Texts.** A client reads a stable code and a sentence of ours: a provider's
+message can name the account. The worker's log gets an SDK exception's types,
+places and HTTP status but not its message, which can hold a signed URL (R9), and
+the reason a provider gives for a job that failed.
 """
 
 from __future__ import annotations
@@ -307,11 +309,11 @@ def handle_qpu_submit(ctx: JobContext) -> dict[str, Any]:
                 raise SubmitUnknown("an earlier attempt's answer was lost")
         if handle is None:
             handle = adapter.submit(source, shots, backend, client_token=token)
-    except SubmitUnknown:
-        log.warning("qpu job %s: submission not confirmed", row["id"], exc_info=True)
+    except SubmitUnknown as exc:
+        log.warning("qpu job %s: submission not confirmed: %s", row["id"], traced(exc))
         handle = _look_up(adapter, source, shots, backend, token)
-    except Exception as exc:
-        log.warning("qpu job %s: not submitted", row["id"], exc_info=True)
+    except Exception as exc:  # nothing was created (see CloudAdapter.submit)
+        log.warning("qpu job %s: not submitted: %s", row["id"], traced(exc))
         problem = _problem(exc)
         store.end(token, "failed", error=f"{problem.code}: {problem}")
         raise ServiceError(problem.code, str(problem)) from None  # type: ignore[arg-type]
@@ -330,8 +332,8 @@ def _look_up(adapter: CloudAdapter, source: str, shots: int, backend: str, token
     """The job an earlier submission created, if the provider can say."""
     try:
         return adapter.find(source, shots, backend, token)
-    except Exception:
-        log.warning("could not look up a submission at %s", adapter.name, exc_info=True)
+    except Exception as exc:  # unanswered is not "there is none"; neither is sent again
+        log.warning("could not look up a submission at %s: %s", adapter.name, traced(exc))
         return None
 
 
@@ -407,9 +409,9 @@ def handle_qpu_poll(ctx: JobContext) -> dict[str, Any]:
         stop = cancel or overrun or row["age_s"] > MAX_JOB_AGE_S
         status = adapter.cancel(handle) if stop else adapter.status(handle)
         result = adapter.result(handle) if status.state is JobState.COMPLETED else None
-    except Exception:
+    except Exception as exc:  # a provider that does not answer is asked again
         unanswered = int(request.get("unanswered", 0)) + 1
-        log.warning("qpu job %s: no answer (%d)", row["id"], unanswered, exc_info=True)
+        log.warning("qpu job %s: no answer (%d): %s", row["id"], unanswered, traced(exc))
         if unanswered < _MAX_UNANSWERED:
             store.poll_later(ctx.job, row["id"], poll_delay(polls), polls=polls, unanswered=unanswered,
                              cancel=cancel)
@@ -465,6 +467,27 @@ def _finish(ctx: JobContext, store: QpuStore, row: dict[str, Any], word: str, re
     ctx.queue.set_run_status(ctx.run_id, "completed")
     ctx.emit("status", {"status": "completed", "at": datetime.now(UTC).isoformat()})
     return _answer(row["id"], row["provider_job_id"], state="completed")
+
+
+def traced(exc: BaseException) -> str:
+    """An exception for the log: its chain of types and places, and our own messages only."""
+    from qcompass_router.providers._cloud import http_status
+
+    links: list[str] = []
+    seen: set[int] = set()
+    current: BaseException | None = exc
+    while current is not None and id(current) not in seen:
+        seen.add(id(current))
+        tb = current.__traceback__
+        while tb is not None and tb.tb_next is not None:
+            tb = tb.tb_next
+        module = str(tb.tb_frame.f_globals.get("__name__", "")) if tb is not None else ""
+        place = f" at {module}:{tb.tb_lineno}" if tb is not None else ""
+        said = f": {current}" if module.startswith(("qcompass_", "ucgle_f1")) else ""
+        links.append(f"{type(current).__name__}{place}{said}")
+        current = current.__cause__ or current.__context__
+    status = http_status(exc)
+    return " <- ".join(links) + (f" (HTTP {status})" if status is not None else "")
 
 
 def _emit(ctx: JobContext, stage: str, **about: Any) -> None:

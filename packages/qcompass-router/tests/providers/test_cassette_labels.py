@@ -112,10 +112,11 @@ def test_notice_names_what_was_vendored() -> None:
 def test_scrubbing_removes_a_secret_in_every_form_it_is_sent_in() -> None:
     secret = "p@ss/word+" + "0123456789"
     text = f"{secret} p%40ss%2Fword%2B0123456789 cEBzcy93b3JkKzAxMjM0NTY3ODk="
-    assert "0123456789" not in scrub(text, (secret,)) and "cEBz" not in scrub(text, (secret,))
+    clean = scrub(text, {secret: "gone"})
+    assert "0123456789" not in clean and "cEBz" not in clean
     with pytest.raises(NotClean):
         check_clean(text, (secret,))
-    check_clean(scrub(text, (secret,)), (secret,))
+    check_clean(clean, (secret,))
 
 
 @pytest.mark.parametrize(("text", "gone"), [
@@ -131,4 +132,4 @@ def test_scrubbing_removes_a_secret_in_every_form_it_is_sent_in() -> None:
     ("name=Ada, ada@example.org", "ada@example.org"),
 ])
 def test_scrubbing_knows_the_ids_and_tokens_providers_answer_with(text: str, gone: str) -> None:
-    assert gone not in scrub(text, ())
+    assert gone not in scrub(text, {})

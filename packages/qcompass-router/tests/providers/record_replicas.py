@@ -40,7 +40,7 @@ def main() -> None:
                 "note": "SYNTHETIC. Our adapter and the provider's SDK against replica.py, a "
                         "loopback stand-in with a seeded simulator. Not a provider's answer.",
             }
-            with tapes.record("replica", name, secrets=(), about=about) as found:
+            with tapes.record("replica", name, secrets={}, about=about) as found:
                 handle = job.adapter().submit(
                     job.program, job.shots, job.backend, client_token=token(name),
                 )

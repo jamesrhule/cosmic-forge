@@ -1,0 +1,83 @@
+# W2 lane router (`build/w2-router`)
+
+## P2-01: real provider submission
+
+Evidence, with the provider table: `docs/build/evidence/P2-01.md`.
+
+| Part of the ticket | State |
+|---|---|
+| No `NotImplementedError` in `providers/`; submit, poll, cancel, result for seven cloud adapters | done |
+| Handles in Postgres (`public.qpu_jobs`), `qpu.submit` and `qpu.poll` in the worker | done |
+| The router refuses a job that would cross `QCOMPASS_MAX_LIVE_SPEND_USD` (R8) | done |
+| "Each adapter runs a Bell job against its provider's simulator through recorded cassettes" | Azure (both targets): through Microsoft's recordings. The other five: replicas and local simulators only; BLOCKED-ON-JAMES for their keys |
+| The `live` job | written; never run. BLOCKED-ON-JAMES for the environment `live` and its keys |
+| CI jobs `providers` and `qpu worker image` | CI-PENDING: they first run on GitHub |
+
+### Where the recorded text was wrong or short
+
+- **The `ionq` package does have a licence.** The scouting pass said it states none. Its metadata names none, but the wheel of 0.0.0a15 holds the Apache-2.0 text, "Copyright 2024 IonQ Quantum, Inc.". It is unusable for another reason, below (decision 2).
+- **Recordings of a real provider simulator do exist.** The scouting pass had Azure as "replica only". Microsoft published VCR recordings of real Azure Quantum jobs until azure-quantum v3.5.0 (MIT). Two of them are vendored, and our adapter replays them end to end.
+- **`resonance.meetiqm.com` (PROGRESS) is out of date.** iqm-client 34.0.3 says "Use https://resonance.iqm.tech". PROGRESS is the coordinator's; `pricing.py` still has the old host in its endpoint list, which is P2-02's.
+- **PROGRESS says live paths stay off until the cap is set.** PLAN R8 says the default 0 allows free targets. The code follows PLAN.
+
+### Defects found on the way
+
+- **Three adapters could never be available.** `is_available()` imported `iqm_client`, `ionq` and `bloqade_analog`. The first and last do not exist in the locked packages (the modules are `iqm.iqm_client` and `bloqade.analog`), so the router never offered IQM, IonQ or QuEra, whatever was installed.
+- **The router promised hardware without an account.** With the SDKs installed and no keys, `budget_usd=0, require_real_hardware=True` returned an IBM device "on the free tier". It now needs the account's keys.
+- **Two simulators returned nothing.** `local_aer` threw its counts away. `local_lightning` returned a job id and ran nothing.
+- **Two prices were too low.** The seed had Braket SV1 at $0 and QuEra Aquila without its $0.30 per task (AWS Price List, published 2026-09-11). At the default cap SV1 would have been sent as free.
+- **Pasqal's SDK repeats a batch after a 5xx, up to five times.** A batch has no idempotency key, so it could run and be billed several times. The replica test showed two jobs. The adapter sends a POST once. Its exceptions also derive from `BaseException`, so `except Exception` did not see them.
+- **ionq-core repeats a POST after a 5xx too**, by default twice. Submissions use a client without retries.
+
+### Decisions (proposals for a Decision-by-build number)
+
+1. **Three kinds of recording, one directory each, and a label that is checked.** `live` is ours and only `live-providers.yml` writes it; `upstream` was recorded and published by a provider's SDK project; `replica` is our adapters against a server of ours, and is synthetic (R7). *Why:* PLAN's done-when wants recordings only James's keys can make, and a replica must not be able to pass for one. *Pinned by* `test_cassette_labels.py`: SHA-256, kind, host and source of every file, with a relabelled replica as the failing case.
+2. **ionq-core replaces `ionq` (R10).** `ionq` 0.0.0a15 requires `pydantic<2`; every QCompass package requires `>=2.12`, so the two cannot be installed together. It has only alpha releases. ionq-core 0.2.0 is IonQ's own client for the v0.4 API (Apache-2.0, github.com/ionq/ionq-core). It is marked Alpha too, hence `<0.3`. The base lane made the lock change; the adapter's import and the test that named the old module follow here.
+3. **IBM: the client-side `SamplerV2` and `EstimatorV2`** (`qiskit_ibm_runtime.executor_sampler`, `.executor_estimator`). PLAN names the classes; the ones at the package's top level are deprecated since 0.50.0 in favour of these. *Pinned by* `test_local_simulators.py`.
+4. **A free price needs a source; so does any price that may be spent.** Free targets are listed with the provider's statement and its date (`spend.FREE_TARGETS`). IBM is free only if IBM's API reports the instance's plan as free, asked at each submission. IQM's API does not say, so the operator states it (`QCOMPASS_FREE_PLAN_PROVIDERS=iqm`). A seed price without `price_source` authorises nothing: today that leaves AWS's prices. *Pinned by* `test_spend.py`.
+5. **The cap is cumulative over the deployment's life, and is enforced inside `submit()`.** R8 says "cumulative spend" and names no period. The price is reserved in `public.qpu_spend_ledger` under one lock before the provider is called. A paid live job without that database is refused, because a per-process count is not cumulative. A cancelled or unconfirmed job keeps its reservation until P2-02 settles it. *Pinned by* `test_two_workers_cannot_cross_the_cap_together` and `test_the_cap_is_for_all_jobs_together`.
+6. **At most once.** The row and its token are written before the call. A lost answer is looked up; it is sent again only where the provider recognises the token (Braket's `clientToken`, Azure's job id). Otherwise the run fails, an incident is opened and the money stays reserved. That gives up some runs that never reached a provider, instead of paying twice. *Pinned by* the "at most once" tests of `test_qpu_jobs.py` and `test_a_lost_answer_never_makes_a_second_job`.
+7. **SV1 is priced at one minute and stopped after it.** Braket bills simulators by duration. The poll cancels a job that has run longer than what was reserved. *Pinned by* `test_a_simulator_is_stopped_after_the_minute_it_was_priced_for`.
+8. **The two QPU handlers write their own tables from the job's process.** Other handlers have no write path of their own. Here the row must be committed before the provider is called, and the provider's id after it even when the lease is gone. The run's status, result and events still go through the worker. *Pinned by* `test_qpu_jobs.py`.
+9. **Retired devices keep their seed price and refuse jobs** (R2): `ionq/aria`, `azure/ionq_aria`, `braket/ionq_aria_1`, `braket/rigetti_ankaa_3`, `braket/tn1`. Sources: IonQ's v0.4 specification of 2026-10-01 and the device list of amazon-braket-sdk 1.127.7.
+10. **One analog program for QuEra and Pasqal** (`AnalogProgram`), and one gate program for the rest. A user's text reaches Qiskit's parser only, after `include`, calibrations and pragmas are refused: that parser opens the files an `include` names, from the working directory by default. *Pinned by* `test_only_one_module_hands_text_to_a_circuit_parser` and `test_an_include_never_opens_a_file`.
+11. **The SDK tests are collected where the SDKs are, and one CI job must have them.** Installing Qiskit in the ordinary jobs switches qfull-condmat's code path until P2-04. The job `providers` sets `QCOMPASS_REQUIRE_PROVIDER_SDKS=1`, which turns a missing SDK into an error. No skip marker is added. *Pinned by* `test_provider_job.py`.
+12. **No public API route yet.** `enqueue_qpu_job` queues a job. A route that can spend money needs its scope, plan limits and page, which this ticket does not name.
+
+### Corrected tests
+
+| Test | Old | New | Why the old one was wrong |
+|---|---|---|---|
+| `tests/lineage_6a/test_provider_soft_import.py::test_cloud_adapters_unavailable_without_creds` | `(IonQNativeAdapter(), "ionq")` | `(IonQNativeAdapter(), "ionq_core")` | the test skips an adapter whose SDK is installed; the SDK is ionq-core now (decision 2). With it installed, the old line demanded that the adapter be unavailable |
+| `tests/test_pricing_stub.py::test_quera_per_shot` | `math.isclose(cost, 200 * 0.01)` | `math.isclose(cost, 0.30 + 200 * 0.01)` | AWS bills Aquila $0.30 per task and $0.01 per shot (AWS Price List API, AmazonBraket, published 2026-09-11) |
+| `backend/tests/test_ci_actions_pinned.py::test_jobs_and_dependency_review_settings_are_unchanged` | 17 jobs | the same 17 and `providers`, `qpu-image` | two jobs added; still an exact comparison |
+| `backend/tests/test_db_privileges.py` (matrix) | no QPU tables | `qpu_jobs`, `qpu_spend_ledger`, the readable columns of the first, `qcompass_cancel_qpu_jobs()` | new objects need their row |
+
+### Removals with replacement
+
+| Removed | Replaced by |
+|---|---|
+| the seven `submit()` stubs, and `ProviderAdapter.get_backend()` raising | real submission; `AdapterBackend`, a `QBackend` |
+| the imports `ionq`, `qiskit_ionq` in the IonQ adapter | `ionq_core` (decision 2). qiskit-ionq was a second way to detect the SDK and never submitted anything; it is in no extra |
+| the import `bloqade_analog` in the QuEra adapter | `braket.aws`, which submits. `bloqade-analog` stays in the `[quera]` extra (R2) |
+| `NotImplementedError` when an adapter lists no backends | `TypeError` with the same text |
+| `_owned_elsewhere("P2-01")` for the two job kinds | `handle_qpu_submit`, `handle_qpu_poll` |
+
+### What others need
+
+- **Coordinator.** `worker.py`'s docstring says "The child has no write path of its own". Two handlers now do (decision 8). The lane may change only handler lines there, so the sentence is under "shared file requests".
+- **Coordinator, PROGRESS.** The IQM address, `https://resonance.iqm.tech`; and "BLOCKED-ON-JAMES" gains the GitHub environment `live` with the variables `QCOMPASS_MAX_LIVE_SPEND_USD` and `QCOMPASS_FREE_PLAN_PROVIDERS`.
+- **P2-02.** `billed_usd` and `billed_source` in `qpu_jobs`; `SpendGuard.settle(token, usd, source=…)` in the ledger; the tenant's budget has been charged the estimate and wants the difference. Add `price_source` to a seed entry to let it be spent. IonQ answers `GET /jobs/{id}/cost`, Azure `costEstimate`, IBM `usage_seconds`: all three are in the stored result. `pricing.py`'s IQM endpoint has the old host.
+- **P2-03.** `qpu_jobs.calibration` takes the newest row of `router_calibration_devices` for the device at submission; it is null until that table has live rows. IQM's calibration set id is already in the handle. Extend `credentials.py`, do not read the environment again.
+- **P2-04.** Transforms are not applied on the way to a provider: the adapters translate exactly what they are given.
+- **P2-07, P2-08.** `enqueue_qpu_job`, and the runbook `docs/qcompass/quantum-hardware.md`.
+- **Whoever deploys the qpu worker.** `deploy.yml` does not. It needs a service with `--classes qpu`, the image built with `--build-arg QPU="--extra qpu"`, the provider keys from Secret Manager (Cloud Run refuses to start on a missing one, so only those that exist), and `QCOMPASS_SERVED_CLASSES=cpu,qpu` on the API.
+- **SDK upgrades.** Run `tests/providers/record_replicas.py` afterwards. `iqm-client` stays at 34.0.3: later releases need pydantic below 2.13, and qiskit-ibm-runtime needs 2.13.
+
+### Remaining
+
+- No job of ours has run at a provider. The first live runs will find differences; the replica answers what the SDKs accept, not what the services do.
+- IBM offers no cloud simulator through this SDK, so its live job runs on the least busy Heron of a free instance.
+- IQM's `:mock` and Quantinuum's syntax checker do not simulate, so the live test checks their job's life and not its counts. H2-1E is refused live: nobody publishes the price of its eHQC in a form this repository has.
+- IBM's own SDK repeats a submission after a 5xx. It says that IBM's API makes this safe. That is IBM's word; nothing here tests it.
+- `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` are set in this sandbox. They were not used and not looked at. The tests delete every provider variable before they run.

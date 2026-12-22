@@ -16,13 +16,15 @@ import base64
 import hashlib
 import json
 import re
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator, Mapping
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from importlib import metadata
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote
+
+from qcompass_router.providers import credentials
 
 CASSETTES = Path(__file__).resolve().parents[1] / "cassettes"
 # Where the replica listened while the committed cassettes were recorded.
@@ -46,7 +48,7 @@ _PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"(amazon-braket-(?:[a-z0-9-]*-)?)\d{12}\b"), r"\g<1>000000000000"),
     (re.compile(r"(<Account>)[^<]*"), r"\g<1>000000000000"),
     (re.compile(r"(<UserId>|<ID>)[^<]*"), rf"\g<1>{_GONE}"),
-    (re.compile(r"(:a/)[0-9a-f]{32}(:)[0-9a-f-]{36}"), r"\g<1>scrubbed\g<2>scrubbed"),
+    (re.compile(r"(:a/|%3Aa%2F)[0-9a-f]{32}(:|%3A)[0-9a-f-]{36}"), r"\g<1>scrubbed\g<2>scrubbed"),
     (re.compile(r'("(?:submitter_id|user_id|email|account_id|createdBy|created_by)"\s*:\s*")[^"]*'),
      rf"\g<1>{_GONE}"),
     (re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+"), _GONE),
@@ -57,23 +59,48 @@ class NotClean(AssertionError):
     """A recording still holds a secret; it is not written."""
 
 
+# Settings the SDKs put into addresses. They name no account.
+_NOT_SECRET = frozenset({"AWS_REGION", "AZURE_QUANTUM_LOCATION", "IQM_SERVER_URL"})
+_ZERO = "00000000-0000-0000-0000-000000000000"
+# What a recording holds instead of a key, where a replay needs its shape.
+_SHAPED = {
+    "IBM_QUANTUM_INSTANCE": "crn:v1:bluemix:public:quantum-computing:us-east:a/scrubbed:scrubbed::",
+    "AZURE_QUANTUM_SUBSCRIPTION_ID": _ZERO, "AZURE_CLIENT_ID": _ZERO, "AZURE_TENANT_ID": _ZERO,
+    "PASQAL_PROJECT_ID": _ZERO,
+}
+
+
+def replay_keys(provider: str) -> dict[str, str]:
+    """The keys a recording is replayed with: what :func:`secrets_of` wrote into it."""
+    settings = {"AWS_REGION": "us-east-1", "AZURE_QUANTUM_LOCATION": "eastus",
+                "IQM_SERVER_URL": "https://resonance.iqm.tech"}
+    return {name: settings.get(name) or _SHAPED.get(name) or f"scrubbed-{name.lower().replace('_', '-')}"
+            for name in credentials.REQUIRED[provider]}
+
+
+def secrets_of(provider: str, env: Mapping[str, str]) -> dict[str, str]:
+    """The account's keys in ``env``, each with what a recording holds instead."""
+    written = replay_keys(provider)
+    return {env[n].strip(): written[n] for n in written if n not in _NOT_SECRET and env.get(n, "").strip()}
+
+
 def _forms(secret: str) -> list[str]:
     raw = secret.encode()
     return [secret, quote(secret, safe=""), quote(secret), base64.b64encode(raw).decode().rstrip("="),
             json.dumps(secret)[1:-1]]
 
 
-def scrub(text: str, secrets: tuple[str, ...]) -> str:
-    """``text`` without any of ``secrets`` (as they are, URL-quoted or in base64) or known ids."""
-    for secret in sorted({s for s in secrets if len(s) >= 4}, key=len, reverse=True):
-        for form in _forms(secret):
-            text = text.replace(form, _GONE)
+def scrub(text: str, secrets: Mapping[str, str]) -> str:
+    """``text`` with each of ``secrets`` replaced (as it is, URL-quoted or in base64), and known ids."""
+    for secret in sorted((s for s in secrets if len(s) >= 4), key=len, reverse=True):
+        for form, written in zip(_forms(secret), _forms(secrets[secret]), strict=True):
+            text = text.replace(form, written)
     for pattern, replacement in _PATTERNS:
         text = pattern.sub(replacement, text)
     return text
 
 
-def check_clean(text: str, secrets: tuple[str, ...]) -> None:
+def check_clean(text: str, secrets: Iterable[str]) -> None:
     for secret in secrets:
         if len(secret) >= 4 and any(form in text for form in _forms(secret)):
             msg = "The recording still holds the value of a secret; nothing was written."
@@ -87,7 +114,7 @@ def _token() -> str:
                        for p in parts), "AA"])
 
 
-def _recorder(secrets: tuple[str, ...], record_mode: str) -> Any:
+def _recorder(secrets: Mapping[str, str], record_mode: str) -> Any:
     import vcr
     import yaml
 
@@ -134,20 +161,22 @@ def _recorder(secrets: tuple[str, ...], record_mode: str) -> Any:
 
 
 @contextmanager
-def replay(kind: str, name: str) -> Iterator[Any]:
+def replay(kind: str, name: str, *, root: Path = CASSETTES) -> Iterator[Any]:
     """Answer every request from ``cassettes/<kind>/<name>.yaml``; anything else is an error."""
-    with _recorder((), "none").use_cassette(str(CASSETTES / kind / f"{name}.yaml")) as cassette:
+    with _recorder({}, "none").use_cassette(str(root / kind / f"{name}.yaml")) as cassette:
         yield cassette
 
 
 @contextmanager
-def record(kind: str, name: str, *, secrets: tuple[str, ...], about: dict[str, Any]) -> Iterator[dict[str, Any]]:
+def record(
+    kind: str, name: str, *, secrets: Mapping[str, str], about: dict[str, Any], root: Path = CASSETTES,
+) -> Iterator[dict[str, Any]]:
     """Record into ``cassettes/<kind>/<name>.yaml`` and write its sidecar.
 
     The block fills the yielded dict with what is only known afterwards (the
     provider's job id).
     """
-    path = CASSETTES / kind / f"{name}.yaml"
+    path = root / kind / f"{name}.yaml"
     path.unlink(missing_ok=True)
     found: dict[str, Any] = {}
     with _recorder(secrets, "all").use_cassette(str(path)):
