@@ -24,7 +24,8 @@ something here.
 1. **Phase space (top left): the points have their colour.** They were black, although the panel colours each mode by its chirality
    (`src/lib/visualizerColors.ts`). The material asked for per-vertex colours that the sphere does not have, which multiplies every colour
    by zero. It now uses the per-point colour, unlit and in the palette's own colour space, so a point is exactly the palette's colour. At
-   frame 0 both helicities are nearly equal, so all points are the middle tone between indigo (h₊) and amber (h₋).
+   frame 0 both helicities are nearly equal, so all points are the middle tone between indigo (h₊) and amber (h₋). CI's Firefox has no
+   WebGL and draws a 2D stand-in, which always had this colour: there, only the axes change.
 2. **The logarithmic axes (top right, bottom left): each tick label stands at its own power of ten.** Labels were rounded to a power of
    ten, so on the k axis "10^-3", "10^0" and "10^1" each stood at two places, and labels overlapped on the frequency axis. The ticks are
    now the powers of ten in range, at most eight. The curves and bars are where they were.
@@ -43,4 +44,4 @@ The text of each page, compared node by node before and after:
 **Images** (`r19-rebaseline-w2/`): `chromium-visualizer-kawai-kim-natural-{before,after,diff}.png`. In the diff red marks a changed pixel.
 
 **Pinned by** `src/lib/__tests__/logTicks.test.ts` and `e2e/cosmology-regression.spec.ts` "the phase-space points have the colour of their
-chirality", which computes each mode's colour from the fixture and finds it on the canvas (without WebGL it checks the message).
+chirality", which computes each mode's colour from the fixture and finds it on the canvas, 3D or 2D.

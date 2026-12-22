@@ -93,7 +93,7 @@ export default function SgwbCompareChart({
             : `f = ${Number(label).toExponential(2)} Hz`
         }
       />
-      <Legend wrapperStyle={{ fontSize: 11 }} />
+      <Legend wrapperStyle={{ fontSize: 11, paddingTop: 10 }} />
       {spectra.map((s, i) => (
         <Line
           key={s.id}

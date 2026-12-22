@@ -81,14 +81,6 @@ test.describe("cosmology regression", () => {
   test("the phase-space points have the colour of their chirality", async ({ page }) => {
     await page.goto("/visualizer/kawai-kim-natural");
     await expect(page.getByText(/F1 · Scalar–GB–CS \(primary\)/)).toBeVisible();
-    const webgl = await page.evaluate(() => {
-      const c = document.createElement("canvas");
-      return Boolean(c.getContext("webgl2") || c.getContext("webgl"));
-    });
-    if (!webgl) {
-      await expect(page.getByText(/WebGL/).first()).toBeVisible();
-      return;
-    }
     // Amber for h₋, indigo for h₊, mixed by their share (visualizerColors.ts).
     type Mode = Record<"h_plus_re" | "h_plus_im" | "h_minus_re" | "h_minus_im", number>;
     const [frame] = fixture<{ frames: Array<{ modes: Mode[] }> }>(
@@ -100,7 +92,8 @@ test.describe("cosmology regression", () => {
       const share = plus / (plus + minus);
       return [0xd9, 0x77, 0x06].map((a, i) => a + ([0x43, 0x38, 0xca][i] - a) * share);
     });
-    const canvas = page.locator("canvas").first();
+    // The 3D view, or without WebGL its 2D stand-in, whose points are 90 % opaque.
+    const canvas = page.getByTestId("visualizer-phase-space").locator("canvas");
     await expect(canvas).toBeVisible();
     await expect
       .poll(() =>
@@ -112,7 +105,7 @@ test.describe("cosmology regression", () => {
           const { data } = context.getImageData(0, 0, el.width, el.height);
           const seen = colours.filter((c) => {
             for (let i = 0; i < data.length; i += 4) {
-              if (data[i + 3] === 255 && c.every((v, k) => Math.abs(data[i + k] - v) <= 2)) {
+              if (data[i + 3] > 220 && c.every((v, k) => Math.abs(data[i + k] - v) <= 2)) {
                 return true;
               }
             }

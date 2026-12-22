@@ -165,7 +165,7 @@ def test_real_worker_output_reaches_the_api_in_the_wire_shape(api) -> None:  # t
     assert [n for n, r in runs.items() if r.get("synthetic")] == ["nuclear-ncsm"]
     # g1res-synthetic-list: the runs list says it too, for that run only.
     listed = [r for d in {run["domain"] for run in runs.values()}
-              for r in api.get(f"/api/qcompass/domains/{d}/runs").json()]
+              for r in client.get(f"/api/qcompass/domains/{d}/runs", headers=headers).json()]
     assert len(listed) == len(runs)
     assert [r["id"].split("_")[1] for r in listed if r["synthetic"]] == ["nuclear"]
 

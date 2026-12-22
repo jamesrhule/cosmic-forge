@@ -84,7 +84,7 @@ def test_a_run_has_a_labelled_timeline_that_agrees_with_it(run_id: str) -> None:
 
 def test_a_generated_timeline_is_in_the_backend_s_schema() -> None:
     for run in RUNS.values():
-        for frame in timeline_for_run(run)["frames"] if _problem(run) or _short(run) != "gravity" else []:
+        for frame in timeline_for_run(run)["frames"]:
             frame_for_domain(_short(run)).model_validate(frame)
 
 
