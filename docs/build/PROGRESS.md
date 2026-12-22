@@ -316,7 +316,7 @@ These are not secrets; the build sets them:
 
 ### 3. Account and repository settings only James can click
 
-- `branch-protection-w1` (record after PR #5 merges): add `playwright (live API · chromium)` and `container images (build · smoke)` to `main`'s required checks.
+- `branch-protection-w1` (due since PR #5 merged on 2026-12-22): add `playwright (live API · chromium)` and `container images (build · smoke)` to `main`'s required checks.
 - `actions-create-prs` (found 2026-12-21): Settings → Actions → General → Workflow permissions → **Allow GitHub Actions to create and approve pull requests**. Without it release-please fails on every push to `main` (twice on 2026-11-02), so no release, PyPI, docs or production deploy can start. Its job is not a required check.
 - `drift-alarm-hardening` (optional; only James may edit `ucglef1-drift-alarm.yml`, R5): add a top-level `permissions: contents: read` and pin its two actions to commits. The exact diff is in `lanes/W1-g1-ops.md`. Its label step never fires; `ci.yml`'s licence gate now enforces the `physics-reviewed` label.
 - `production-environment-protection`: the GitHub `production` environment needs:
