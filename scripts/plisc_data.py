@@ -41,6 +41,10 @@ TABLES = Path(__file__).resolve().parents[1] / "backend/src/ucgle_f1/m8_agent/da
 
 # Largest distance, in decades, between a row left out and the line through its neighbours.
 TOLERANCE_DEX = 0.001
+# The envelope of the published noise against the published curve (``check``): where the
+# curve is at most this many decades above its best value, and at the ends of the band.
+# There the envelope is one steep power law whose integral hangs on the last few rows.
+USEFUL_DEX, AGREEMENT_DEX, END_DEX = 3.0, 0.02, 0.25
 YEAR_S = 365.2425 * 86400.0  # "one average year in the Gregorian calendar" (the paper)
 
 # name, how it is searched for, and the observing time the paper takes (its Sec. 2 and Appendix A).
@@ -214,12 +218,14 @@ def check(source: Path) -> int:
         nx, ny = columns(noise[f"strain_{ident}.dat"])
         at = list(range(0, len(x), max(1, len(x) // 60)))
         ours = envelope(nx, ny, years, 1 if search == "auto-correlation" else 2, powers, [x[i] for i in at])
-        off, where = max((abs(o - y[i]), x[i]) for o, i in zip(ours, at))
-        ok = gap <= TOLERANCE_DEX * (1.0 + 1e-9) and off <= 0.02
+        floor = min(y)
+        useful = max(abs(o - y[i]) for o, i in zip(ours, at) if y[i] <= floor + USEFUL_DEX)
+        ends = max(abs(o - y[i]) for o, i in zip(ours, at))
+        ok = gap <= TOLERANCE_DEX * (1.0 + 1e-9) and useful <= AGREEMENT_DEX and ends <= END_DEX
         wrong += not ok
-        print(f"{'ok  ' if ok else 'BAD '} {ident}: thinned rows within {gap:.5f} dex; "
-              f"envelope of the published noise over powers {powers[0]} to {powers[1]} within {off:.4f} dex "
-              f"of the published curve (worst at 1e{where:.2f} Hz)")
+        print(f"{'ok  ' if ok else 'BAD '} {ident}: thinned rows within {gap:.5f} dex; envelope of the published noise "
+              f"over powers {powers[0]} to {powers[1]} within {useful:.4f} dex of the published curve up to "
+              f"{USEFUL_DEX:g} decades above its best value, {ends:.4f} dex in the whole band")
     return 1 if wrong else 0
 
 
