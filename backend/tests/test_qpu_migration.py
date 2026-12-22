@@ -126,6 +126,16 @@ def test_no_rollback_loses_a_bill_or_a_use(database: str) -> None:
                             "'INSERT')").fetchone() == (True,)
 
 
+@pytest.mark.parametrize("older", ["20261031170000", VERSION])
+def test_it_rolls_back_after_an_older_migration_did(database: str, older: str) -> None:
+    """Out of order, as some tests of older migrations do on a shared database."""
+    rollback(older, database)
+    apply_migrations(database)  # the older one alone: its table is back without the later columns
+    rollback(BILLS, database)
+    assert apply_migrations(database) == [BILLS]
+    assert (_bill_columns(database), _scheduled(database)) == (_ALL, _CRON)
+
+
 @pytest.mark.parametrize("wrong", [
     "bill_kind = 'billed'",  # no source
     "bill_kind = 'billed', bill_source = 'x', bill_amount = 1",  # no currency

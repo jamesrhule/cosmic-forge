@@ -24,8 +24,11 @@ begin
     end if;
   end if;
 
-  if to_regclass('public.qpu_spend_ledger') is not null then
-    select exists (select 1 from public.qpu_spend_ledger where bill_kind is not null) into used;
+  -- A column is not there if an older migration, which made its table, was rolled
+  -- back first; hence the look-ups before each question.
+  if exists (select 1 from information_schema.columns where table_schema = 'public'
+              and table_name = 'qpu_spend_ledger' and column_name = 'bill_kind') then
+    execute 'select exists (select 1 from public.qpu_spend_ledger where bill_kind is not null)' into used;
     if not used then
       alter table public.qpu_spend_ledger
         drop constraint if exists qpu_spend_ledger_bill_check,
@@ -36,9 +39,12 @@ begin
     end if;
   end if;
 
-  select exists (select 1 from public.router_free_tier_ledger where started_at is not null) into used;
-  if not used then
-    alter table public.router_free_tier_ledger
-      drop column if exists period, drop column if exists valid_days, drop column if exists started_at;
+  if exists (select 1 from information_schema.columns where table_schema = 'public'
+              and table_name = 'router_free_tier_ledger' and column_name = 'started_at') then
+    execute 'select exists (select 1 from public.router_free_tier_ledger where started_at is not null)' into used;
+    if not used then
+      alter table public.router_free_tier_ledger
+        drop column if exists period, drop column if exists valid_days, drop column if exists started_at;
+    end if;
   end if;
 end $$;

@@ -127,6 +127,8 @@ def test_package_stores_migration_is_reversible_without_data_loss() -> None:
             " wall_seconds, provenance_hash, ok) values ('chemistry', 'keep-me', '0.2.0', now(), 1, 'h', true)"
         )
         conn.execute("insert into public.router_pricing_cache (provider) values ('ibm')")
+    # 20261223100100 adds columns to a table this migration created: newest first.
+    rollback("20261223100100", url)
     rollback("20261031170000", url)
     try:
         with psycopg.connect(url) as conn:
@@ -140,7 +142,7 @@ def test_package_stores_migration_is_reversible_without_data_loss() -> None:
         assert kept == [("keep-me",)], "R13: rollback must not drop data"
         assert priced == [("ibm",)]
     finally:
-        assert apply_migrations(url) == ["20261031170000"]
+        assert apply_migrations(url) == ["20261031170000", "20261223100100"]
         restate_grants(url)
         with psycopg.connect(url, autocommit=True) as conn:
             for t in ("router_calibration_daily", "router_calibration_devices",
