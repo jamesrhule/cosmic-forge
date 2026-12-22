@@ -29,6 +29,26 @@ async function expectSettled(page: Page, asked: string[], where: string): Promis
   expect(asked.slice(before), where).toEqual([]);
 }
 
+/** Sign in as ana; from then on the API refuses that session's token, as after a key rotation. */
+async function refusedSession(page: Page): Promise<void> {
+  await page.goto(`/login?redirect=${encodeURIComponent(RUNS)}`);
+  const signedIn = page.waitForRequest(
+    (r) => r.url().startsWith(LIVE_API_URL) && !!r.headers().authorization,
+  );
+  await signIn(page, user("ana"), /\/runs$/);
+  const session = (await signedIn).headers().authorization;
+  await expect(tenantPicker(page)).toContainText(personalTenant(user("ana")));
+  await page.route(`${LIVE_API_URL}/**`, (route) =>
+    route.request().headers().authorization === session
+      ? route.fulfill({
+          status: 401,
+          headers: { "access-control-allow-origin": "*" },
+          json: { detail: { code: "AUTH_INVALID", message: "Unknown bearer token" } },
+        })
+      : route.continue(),
+  );
+}
+
 test.describe("the API goes away", () => {
   test("killed mid-run and restarted: the page follows the run to its end", async ({ page }) => {
     await page.goto("/");
@@ -102,26 +122,8 @@ test.describe("the API goes away", () => {
   test("a session the API refuses: the page asks to sign in, and doing so mends it", async ({
     page,
   }) => {
-    await page.goto(`/login?redirect=${encodeURIComponent(RUNS)}`);
-    const signedIn = page.waitForRequest(
-      (r) => r.url().startsWith(LIVE_API_URL) && !!r.headers().authorization,
-    );
-    await signIn(page, user("ana"), /\/runs$/);
-    const session = (await signedIn).headers().authorization;
-    await expect(tenantPicker(page)).toContainText(personalTenant(user("ana")));
-
-    // From here on the API refuses this session's token, as after a key rotation.
+    await refusedSession(page);
     const asked = apiRequests(page);
-    await page.route(`${LIVE_API_URL}/**`, (route) =>
-      route.request().headers().authorization === session
-        ? route.fulfill({
-            status: 401,
-            headers: { "access-control-allow-origin": "*" },
-            json: { detail: { code: "AUTH_INVALID", message: "Unknown bearer token" } },
-          })
-        : route.continue(),
-    );
-    asked.length = 0;
     await page.goto(RUNS);
     const alert = page.getByRole("alert").filter({ hasText: "Couldn't load the run list" });
     await expect(alert).toContainText("your session has ended");
@@ -132,6 +134,40 @@ test.describe("the API goes away", () => {
     await signIn(page, user("ana"), /\/runs$/);
     await expect(tenantPicker(page)).toContainText(personalTenant(user("ana")));
     await expect(page.getByRole("alert")).toHaveCount(0);
+  });
+
+  // g1fe-same-user-signin: /pricing asks the API for nothing itself.
+  test("a refused session, signed in again from a page without API data", async ({ page }) => {
+    await refusedSession(page);
+    await page.goto("/pricing");
+    const strip = page.getByRole("alert").filter({ hasText: "Couldn't load your tenants" });
+    await strip.getByRole("link", { name: "Sign in" }).click();
+    await expect(page.getByText("no longer accepts your session")).toBeVisible();
+    await signIn(page, user("ana"), /\/pricing$/);
+    await expect(tenantPicker(page)).toContainText(personalTenant(user("ana")));
+    await expect(strip).toHaveCount(0);
+  });
+
+  // g1fe-stale-error: with no tenant before and none after, only the strip changed.
+  test("back up for a user with no tenant: the strip's Retry mends the page below too", async ({
+    page,
+  }) => {
+    await page.goto("/login?redirect=%2Fpricing");
+    await signIn(page, user("nobody"), /\/pricing$/);
+    await expect(page.getByTestId("no-tenant")).toBeVisible();
+    await page.route(`${LIVE_API_URL}/**`, (route) => route.abort("connectionrefused"));
+    await page.goto(RUNS);
+    const list = page.getByRole("alert").filter({ hasText: "Couldn't load the run list" });
+    await expect(list).toContainText("The compute API can't be reached");
+    await page.unrouteAll();
+    await page
+      .getByRole("alert")
+      .filter({ hasText: "Couldn't load your tenants" })
+      .getByRole("button", { name: "Retry" })
+      .click();
+    await expect(page.getByTestId("no-tenant")).toBeVisible();
+    await expect(list).toContainText("doesn't belong to a tenant");
+    await expect(list).not.toContainText("can't be reached");
   });
 
   test("a mistyped token: the page says the API doesn't accept it, once", async ({ page }) => {
