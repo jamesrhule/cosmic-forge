@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from dataclasses import dataclass
 from decimal import Decimal
 from functools import lru_cache
@@ -26,6 +27,10 @@ MANIFEST = LOCKED / "SHA256SUMS"
 CITATIONS = ROOT / "backend" / "tests" / "data" / "citations.json"
 
 _FIELDS = {"value", "unit", "mass_dimension", "tolerance", "printed", "where", "says"}
+# Only for a value of 0 or 1 that the paper does not write as a number, such as the 1 in
+# front of (Λ/H)⁴: how the printed text gives it.
+_OPTIONAL = {"reading"}
+_SUPERSCRIPTS = str.maketrans("⁰¹²³⁴⁵⁶⁷⁸⁹⁻", "0123456789-")
 
 
 @dataclass(frozen=True)
@@ -62,6 +67,29 @@ def _tolerable(value: str, tolerance: float) -> bool:
     return Decimal(tolerance) * abs(number) <= half_a_digit
 
 
+def printed_numbers(printed: str) -> set[Decimal]:
+    """Every number the printed text writes, with a minus sign where one stands before it.
+
+    Exponents and subscripts are not among them, except that 1.3 × 10⁻¹⁶ is one number and
+    24(4π)² also gives 384.
+    """
+    text = printed.replace("−", "-").replace("–", " ")
+    text = re.sub(r"(\d) × 10([⁰¹²³⁴⁵⁶⁷⁸⁹⁻]+)", lambda m: f"{m[1]}e{m[2].translate(_SUPERSCRIPTS)}", text)
+    squares = {Decimal(n) * Decimal(m) ** 2 for n, m in re.findall(r"(\d+)\((\d+)π\)²", text)}
+    written = re.findall(r"(?<![\w.])(?:- ?)?\d+(?:\.\d+)?(?:e-?\d+)?", text)
+    found = {Decimal(n.replace(" ", "")) for n in written}
+    return found | {abs(n) for n in found} | squares
+
+
+def _not_printed(value: str, printed: str) -> bool:
+    """Whether the locked value is not in the paper's own words. A numerator of 1 may be implicit."""
+    numbers = printed_numbers(printed)
+    numerator, _, denominator = value.partition("/")
+    if denominator and Decimal(denominator) not in numbers:
+        return True
+    return Decimal(numerator) not in numbers and not (denominator and abs(Decimal(numerator)) == 1)
+
+
 @lru_cache(maxsize=1)
 def locked_values() -> dict[str, Locked]:
     """Every locked value by its reference. Raises ``ValueError`` on a malformed file."""
@@ -70,9 +98,12 @@ def locked_values() -> dict[str, Locked]:
         blob = yaml.safe_load(path.read_text(encoding="utf-8"))
         paper = str(blob["paper"])
         for name, entry in blob["values"].items():
-            if set(entry) != _FIELDS:
+            if set(entry) - _OPTIONAL != _FIELDS:
                 raise ValueError(f"{path.name}: {name} must have exactly the fields {sorted(_FIELDS)}")
             ref = f"{paper}/{name}"
+            by_reading = str(entry.get("reading", "")).strip() and str(entry["value"]) in ("0", "1")
+            if not by_reading and _not_printed(str(entry["value"]), str(entry["printed"])):
+                raise ValueError(f"{path.name}: {name} is {entry['value']}, but the paper prints {entry['printed']!r}")
             if not _tolerable(str(entry["value"]), float(entry["tolerance"])):
                 raise ValueError(f"{path.name}: the tolerance of {name} is wider than half of its last digit")
             found[ref] = Locked(
@@ -128,4 +159,4 @@ def citation_problems(path: Path, cited: set[str]) -> list[str]:
 
 
 __all__ = ["CITATIONS", "LOCKED", "MANIFEST", "PHYSICS", "ROOT", "Locked", "citation_problems", "locked",
-           "locked_values", "manifest_problems", "manifest_text"]
+           "locked_values", "manifest_problems", "manifest_text", "printed_numbers"]

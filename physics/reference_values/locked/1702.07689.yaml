@@ -34,6 +34,7 @@ values:
     mass_dimension: 0
     tolerance: 1.0e-12
     printed: "ξ(φ) is an even function as required"
+    reading: "the slope of an even function at 0"
     where: "Sec. after Eq. (6), p. 2"
     says: "ξ is even, so its slope at φ = 0 vanishes."
   decay_constant:

@@ -52,12 +52,14 @@ def _mode_equation() -> Derivation:
     mass_expanded = (2 / eta**2 + lam * k * Theta / (8 * eta * Q_ds) - k**2 * Theta**2 / (256 * Q_ds**2))
 
     # A, B, C on M2's trajectory: the couplings are linear in φ, and the equation of motion of
-    # klein-gordon replaces every N-derivative, so no numerical derivative is taken here.
+    # klein-gordon replaces every N-derivative, so no numerical derivative is taken here. ξ is a
+    # slope in φ, mass^−1, and so is θ_grav/f_a; the Chern–Simons term has another 1/M_Pl²
+    # (chern-simons-action). λ = −1 has −A, and the same B and C.
     ph, x, a0, f, Lam, xi, f1 = sp.symbols("phi x a_0 f Lambda xi f_phi", positive=True)
     V = Lam**4 * (1 - sp.cos(ph / f))
     V1 = sp.diff(V, ph)
-    h2 = V / (3 - x**2 / 2)
-    e_H = x**2 / 2
+    e_H = x**2 / (2 * M**2)
+    h2 = V / (M**2 * (3 - e_H))
     x_N = -(3 - e_H) * x - V1 / h2
 
     def DN(e: sp.Expr) -> sp.Expr:
@@ -67,11 +69,12 @@ def _mode_equation() -> Derivation:
         first_n = DN(e)
         return a0**2 * h2 * (DN(first_n) / 2 + (3 - e_H) * first_n / 2)
 
-    g_n = f1 * sp.sqrt(h2) * x / a0
-    delta_n = -4 * xi * h2 * x
-    Delta_n = -4 * xi * h2 * (x_N - e_H * x - x)
+    g_n = f1 * sp.sqrt(h2) * x / (a0 * M**2)
+    delta_n = -4 * xi * h2 * x / M**2
+    Delta_n = -4 * xi * h2 * (x_N - e_H * x - x) / M**2
 
-    def couplings(name: str) -> Points:
+    def couplings(name: str, helicity: int) -> Points:
+        """``CouplingProfile``'s function, as M3 calls it: component 0 is λ = +1, 1 is λ = −1."""
         tr, profile, par = engine.benchmark()
         ar, n = profile.arrays, len(profile.tau)
         offset = len(ar.N) - n
@@ -79,7 +82,8 @@ def _mode_equation() -> Derivation:
             j = i + offset
             assert ar.tau[j] == profile.tau[i]
             yield ({ph: float(tr.phi[j]), x: float(tr.dphi_dN[j]), a0: float(ar.a[j]), f: par["f"],
-                    Lam: par["Lambda"], xi: par["xi"], f1: par["f_phi"]}, float(getattr(profile, name)[i]))
+                    Lam: par["Lambda"], xi: par["xi"], f1: par["f_phi"]},
+                   float(getattr(profile, name)(float(profile.tau[i]))[helicity]))
 
     symbols = sp.symbols("aH A2 g_0 g_1 g_2 d_0 d_1 d_2 D_0", real=True)
     (h0, A2, g0, g1, g2, d0, d1, d2, D0) = symbols
@@ -126,8 +130,8 @@ def _mode_equation() -> Derivation:
         name="tensor-mode-equation",
         title="u″ + [k² P_λ/Q_λ − z″/z] u = 0 and its first order in the couplings",
         dims={tau: -1, k: 1, lam: 0, s: 0, a.func: 0, g.func: -1, dT.func: 0, Dl.func: 0, u.func: 0, zz.func: 0,
-              Q.func: 0, P.func: 0, N: 0, yN.func: 0, An.func: 1, eps: 0, eta: -1, Theta: 0, H: 1, ph: 0, x: 0,
-              a0: 0, f: 0, Lam: 0, xi: 0, f1: 0, h0: 1, A2: 2, g0: -1, g1: 0, g2: 1, d0: 0, d1: 1, d2: 2, D0: 0,
+              Q.func: 0, P.func: 0, N: 0, yN.func: 0, An.func: 1, eps: 0, eta: -1, Theta: 0, H: 1, ph: 1, x: 1,
+              a0: 0, f: 1, Lam: 1, xi: -1, f1: -1, M: 1, h0: 1, A2: 2, g0: -1, g1: 0, g2: 1, d0: 0, d1: 1, d2: 2, D0: 0,
               n: 0},
         steps=(
             Step("canonical-form", d(zz**2 * d(u / zz)) + zz**2 * k**2 * P / Q * (u / zz),
@@ -156,9 +160,12 @@ def _mode_equation() -> Derivation:
         ),
         engine=(
             EngineCheck("M7 ½y″ + ℋy′", probe_op, lambda: op(probe, n), 0, rtol=1e-6),
-            EngineCheck("M7 A_+", operator(g_n), lambda: couplings("A_plus"), 0, rtol=1e-6),
-            EngineCheck("M7 B", -operator(delta_n), lambda: couplings("B"), 0, rtol=1e-6),
-            EngineCheck("M7 C", Delta_n, lambda: couplings("C"), 0, rtol=1e-9),
+            EngineCheck("M7 A_+", operator(g_n), partial(couplings, "A_of_tau", 0), 1, rtol=1e-6),
+            EngineCheck("M7 A_−", -operator(g_n), partial(couplings, "A_of_tau", 1), 1, rtol=1e-6),
+            EngineCheck("M7 B", -operator(delta_n), partial(couplings, "B_of_tau", 0), 2, rtol=1e-6),
+            EngineCheck("M7 B, λ = −1", -operator(delta_n), partial(couplings, "B_of_tau", 1), 2, rtol=1e-6),
+            EngineCheck("M7 C", Delta_n, partial(couplings, "C_of_tau", 0), 0, rtol=1e-9),
+            EngineCheck("M7 C, λ = −1", Delta_n, partial(couplings, "C_of_tau", 1), 0, rtol=1e-9),
             EngineCheck("M4 z′/z", Z0, lambda: m4("_zero", 1), 1),
             EngineCheck("M4 ω₀²", k**2 * (Q0 + D0) / Q0 - (A2 + d2 / (2 * Q0) - (d1 / Q0) ** 2 / 2 + Z0**2),
                         lambda: m4("_zero", 3), 2, rtol=1e-10),
@@ -213,17 +220,20 @@ def _bogoliubov() -> Derivation:
     point = {alpha: state[0] + sp.I * state[1], beta: state[2] + sp.I * state[3], w: wv, sig: sv}
     rhs = [part for _, value in equations[:2] for part in re_im(value.subs(point))]
 
-    def m3_rhs(component: int) -> Points:
+    def m3_rhs(component: int, helicity: int) -> Points:
+        """δω²_λ = λkA + B + k²C; the other helicity has other amplitudes, so a mix-up shows."""
         from ucgle_f1.m3_modes.chiral import _ode_rhs
 
         r = engine.rng(f"m3/{component}")
         for _ in range(5):
             v = [float(q) for q in r.uniform(-1.0, 1.0, 4)]
             kk, ww, ss, start = (float(q) for q in r.uniform(0.3, 2.0, 4))
-            A, B, C = 0.3 * ww / kk, 0.5 * ww, 0.2 * ww / kk**2
-            y = np.array([complex(v[0] - 1.0, v[1]), complex(v[2], v[3])] * 2)
+            lam_A = 0.3 * ww / kk
+            A, B, C = (lam_A if helicity == 0 else -lam_A), 0.5 * ww, 0.2 * ww / kk**2
+            mine, other = [complex(v[0] - 1.0, v[1]), complex(v[2], v[3])], [0.4 + 0.1j, -0.2j]
+            y = np.array(mine + other if helicity == 0 else other + mine)
             out = _ode_rhs(start + ss, y, kk, start, lambda _t, A=A: np.array([A, -A]),
-                           lambda _t, B=B: np.array([B, B]), lambda _t, C=C: np.array([C, C]))
+                           lambda _t, B=B: np.array([B, B]), lambda _t, C=C: np.array([C, C]))[2 * helicity:]
             got = (out[0].real, out[0].imag, out[1].real, out[1].imag)[component]
             yield {**dict(zip(state, v, strict=True)), k: kk, wv: ww, sv: ss}, float(got)
 
@@ -269,7 +279,8 @@ def _bogoliubov() -> Derivation:
             Recovery("no-coupling-no-particles", beta2, "2112.02444/no_creation", at=((W, 0),)),
         ),
         engine=(
-            *(EngineCheck(f"M3 d{name}/dτ", rhs[i], partial(m3_rhs, i), 1)
+            *(EngineCheck(f"M3 d{name}/dτ{which}", rhs[i], partial(m3_rhs, i, helicity), 1)
+              for helicity, which in enumerate(("", ", λ = −1"))
               for i, name in enumerate(("Re α", "Im α", "Re β", "Im β"))),
             EngineCheck("M3 |β|² for a constant coupling", beta2, constant_coupling, 0, rtol=1e-8),
             EngineCheck("M3 β from (h, h′)", state[2] ** 2 + state[3] ** 2, extraction, 0),

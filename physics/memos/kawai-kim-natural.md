@@ -7,7 +7,7 @@ What this benchmark predicts, for which experiment, and which result would exclu
 
 - Natural inflation, V = Λ⁴ (1 − cos φ/f_a), with f_a = 8.7 M_Pl.
 - Λ = 0.00712 M_Pl, fixed by the scalar amplitude A_s = 2.207 × 10⁻⁹ at N_e = 60 e-folds before the end of inflation. A_s, f_a and N_e are inputs, taken from arXiv:1702.07689 (p. 2).
-- The Gauss–Bonnet coupling is off. That paper reports that a coupling with δ < 0 tends to lower the tensor-to-scalar ratio. The engine does not compute the effect of the coupling on the background, so this memo says nothing about δ ≠ 0.
+- The Gauss–Bonnet coupling is off. That paper reports that a coupling with δ < 0 tends to lower the tensor-to-scalar ratio. A run of the engine leaves out the effect of the coupling on the background, so this memo says nothing about δ ≠ 0.
 
 ## What the engine computes
 
@@ -39,7 +39,7 @@ At N_e = 50 the ratio is r = 0.111. The number of e-folds depends on reheating, 
 ### LEGEND-1000
 
 - **No prediction.** The engine predicts no neutrino mass, mixing or phase, and computes no effective Majorana mass m_ββ. For the washout, M5 takes the oscillation parameters from ULYSSES and assumes normal ordering and a massless lightest neutrino. The input M1, the common mass of the right-handed neutrinos, enters that washout only.
-- LEGEND-1000 aims at a ⁷⁶Ge half-life of 1.30 × 10²⁸ yr (99.7% CL discovery sensitivity), which it converts to m_ββ of 9 to 21 meV (arXiv:2107.11462, abstract). With the units restored the other way, that half-life is a decay rate ln 2/T½ = 5.33 × 10⁻²⁹ per year, or 1.11 × 10⁻⁶⁰ GeV.
+- LEGEND-1000 aims at a ⁷⁶Ge half-life of 1.3 × 10²⁸ yr (99.7% CL discovery sensitivity), which it converts to m_ββ of 9 to 21 meV (arXiv:2107.11462, abstract). With the units restored the other way, that half-life is a decay rate ln 2/T½ = 5.33 × 10⁻²⁹ per year, or 1.11 × 10⁻⁶⁰ GeV.
 - Gravitational leptogenesis assumes heavy right-handed Majorana neutrinos (arXiv:2007.08029, Sec. 2.2), so it allows neutrinoless double-beta decay. It does not say at what rate. A signal at LEGEND-1000, or none, neither confirms nor excludes this benchmark.
 
 ### CMB-S4

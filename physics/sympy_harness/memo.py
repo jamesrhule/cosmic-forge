@@ -12,6 +12,7 @@ import math
 import re
 from collections.abc import Iterable
 from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
 
 import numpy as np
 
@@ -20,11 +21,15 @@ from .core import Finding
 from .references import LOCKED, PHYSICS, ROOT, Locked, citation_problems, locked, locked_values
 from .units import restore
 
+if TYPE_CHECKING:
+    from ucgle_f1.domain import Couplings, Potential
+
 TEMPLATE = PHYSICS / "memo_template.md"
 MEMOS = PHYSICS / "memos"
 # PLAN P1-10 names these three; every memo says what it predicts for each, or why nothing.
 EXPERIMENTS = ("LiteBIRD", "LEGEND-1000", "CMB-S4")
 _PLACEHOLDER = re.compile(r"\{\{(\w+)\}\}")
+_SUPERSCRIPT = str.maketrans("-0123456789", "⁻⁰¹²³⁴⁵⁶⁷⁸⁹")
 
 
 @dataclass(frozen=True)
@@ -92,21 +97,28 @@ def _g(value: float) -> str:
     if -3 <= int(exponent) <= 3:
         text = f"{float(f'{value:.3g}'):.{max(0, 2 - int(exponent))}f}"
     else:
-        text = f"{mantissa} × 10{str(int(exponent)).translate(str.maketrans('-0123456789', '⁻⁰¹²³⁴⁵⁶⁷⁸⁹'))}"
+        text = f"{mantissa} × 10{str(int(exponent)).translate(_SUPERSCRIPT)}"
     return text.replace("-", "−")
 
 
-def _eta_b_is_refused() -> bool:
-    """Whether the engine refuses η_B for the benchmark potential with UCGLE-F1's own couplings."""
-    from ucgle_f1.domain import RunConfig
-    from ucgle_f1.m2_scalar.natural import kawai_kim_natural_params
+def _as_given(value: float) -> str:
+    """An input or a quoted number with the digits it was given with: 2.207 × 10⁻⁹, 1.3 × 10²⁸."""
+    mantissa, _, exponent = repr(value).partition("e")
+    return mantissa if not exponent else f"{mantissa} × 10{str(int(exponent)).translate(_SUPERSCRIPT)}"
+
+
+def _eta_b_refusal(potential: Potential, couplings: Couplings) -> str | None:
+    """What the engine says about η_B for the memo's own configuration.
+
+    The benchmark fixes no reheating. T_reh only dilutes the lepton number, so any one shows
+    the reason; this is the shipped configuration's.
+    """
+    from ucgle_f1.domain import Reheating, RunConfig
     from ucgle_f1.m7_infer.pipeline import RunPipeline, eta_B_refusal
 
-    cfg = RunConfig.model_validate({
-        "potential": {"kind": "natural", "params": kawai_kim_natural_params()},
-        "couplings": {"xi": 0.0085, "theta_grav": 0.78, "f_a": 1e16, "M_star": 2.4e18, "M1": 1e10, "S_E2": 0.046},
-        "reheating": {"Gamma_phi": 1e8, "T_reh_GeV": 1.5e9}, "precision": "fast", "agent": None})
-    return eta_B_refusal(RunPipeline(seed=0).run(cfg)) is not None
+    cfg = RunConfig(potential=potential, couplings=couplings,
+                    reheating=Reheating(Gamma_phi=1e8, T_reh_GeV=1.5e9), precision="fast")
+    return eta_B_refusal(RunPipeline(seed=0).run(cfg))
 
 
 def benchmark_memo() -> Memo:
@@ -145,8 +157,9 @@ def benchmark_memo() -> Memo:
     spectrum = chiral_tensor_spectrum(arrays, np.array([arrays.a[i] * arrays.H[i]]))
     r_modes, chi = float(spectrum.P_T[0]) / a_s, float(spectrum.chi[0])
 
-    if not _eta_b_is_refused():
-        raise ValueError("the engine no longer refuses η_B for this benchmark: the memo text says it does")
+    refusal = _eta_b_refusal(Potential(kind="natural", params=params), coupling)
+    if refusal is None or "not converged in the UV" not in refusal:
+        raise ValueError(f"the memo says that η_B is refused because n_L is not converged; the engine says {refusal!r}")
 
     half_life = locked("2107.11462/half_life")
     # Γ = ln 2/T½ in natural units: the value in 1/yr over the size of 1 GeV in 1/yr.
@@ -160,7 +173,7 @@ def benchmark_memo() -> Memo:
     s4_five, s4_limit = locked("2008.12619/r_five_sigma"), locked("2008.12619/r_upper_limit")
     values = {
         "title": "Kawai–Kim natural-inflation benchmark",
-        "f_a": f"{f_a:g}", "A_s": "2.207 × 10⁻⁹", "N_e": f"{n_e:g}", "N_low": f"{n_low:g}",
+        "f_a": f"{f_a:g}", "A_s": _as_given(a_s), "N_e": f"{n_e:g}", "N_low": f"{n_low:g}",
         "Lambda": _g(params["Lambda"]), "phi_star": _g(phi_star),
         "epsilon": _g(eps), "r": _g(r), "r_low": _g(r_low), "r_modes": _g(r_modes), "chi": _g(chi),
         "n_t": _g(-2.0 * eps),
@@ -173,7 +186,7 @@ def benchmark_memo() -> Memo:
         "litebird_excluded": _g(litebird.excluded_below),
         "s4_five": f"{float(s4_five.value):g}", "s4_limit": f"{float(s4_limit.value):g}",
         "s4_factor": f"{r / float(s4_five.value):.0f}",
-        "half_life": _g(float(half_life.value)), "rate_year": _g(rate.restored), "rate_gev": _g(rate.value),
+        "half_life": _as_given(float(half_life.value)), "rate_year": _g(rate.restored), "rate_gev": _g(rate.value),
         "m_bb_low": f"{float(locked('2107.11462/m_bb_low').value):g}",
         "m_bb_high": f"{float(locked('2107.11462/m_bb_high').value):g}",
     }

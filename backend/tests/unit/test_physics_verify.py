@@ -17,6 +17,7 @@ import shutil
 import subprocess
 import sys
 from dataclasses import replace
+from decimal import Decimal
 from pathlib import Path
 
 import pytest
@@ -121,6 +122,10 @@ def test_a_wrong_derivation_fails(tmp_path: Path, change: tuple[str, str], invar
     (("a**2 * (2 * H**2 + sp.diff(H, t)),",
       "a**2 * (2 * H**2 + sp.diff(H, t)) + H * (sp.diff(a, t) - a * H),"), "never contributes"),
     (("    recoveries=(", "    recoveries=() and ("), "no recovery"),
+    # hz-given-premise: the wrong sign holds when the step may assume it.
+    (("             a**2 * (2 * H**2 + sp.diff(H, t)),\n             given=(hubble,)),",
+      "             a**2 * (2 * H**2 - sp.diff(H, t)),\n             given=((2 * sp.diff(a * sp.diff(a, t), t), "
+      "2 * a**2 * (2 * H**2 - sp.diff(H, t))),)),"), "is the conclusion"),
 ])
 def test_a_check_that_cannot_fail_is_refused(tmp_path: Path, change: tuple[str, str], message: str) -> None:
     run = verify("--registry", str(_registry(tmp_path, change)))
@@ -140,8 +145,8 @@ def test_an_empty_registry_fails(tmp_path: Path) -> None:
 
 # What the CI job checked when this was written. Raise a number when checks are added;
 # it never falls (R4). physics/checks.txt names the checks one by one.
-FLOORS = {"derivations": 12, "steps": 66, "recoveries": 34, "engine checks": 51,
-          "INV-080": 151, "INV-081": 66, "INV-082": 34, "INV-083": 58, "INV-084": 1}
+FLOORS = {"derivations": 12, "steps": 66, "recoveries": 34, "engine checks": 58,
+          "INV-080": 158, "INV-081": 66, "INV-082": 34, "INV-083": 65, "INV-084": 1}
 
 
 def _below_floor(out: str) -> dict[str, int]:
@@ -211,11 +216,45 @@ def test_a_changed_locked_value_fails_until_it_is_relocked(copy: Path) -> None:
     run = verify("--registry", reg, cwd=copy)
     assert run.returncode == 1
     assert "0907.5424.yaml" in run.stdout and "SHA256SUMS" in run.stdout
-    # Relocked, the derivation itself disagrees with it.
+    # Relocked, it is not what the paper prints.
+    _relock(copy)
+    run = verify("--registry", reg, cwd=copy)
+    assert run.returncode == 1 and "but the paper prints" in run.stdout, run.stdout
+    # With the printed text changed too, the derivation itself disagrees with it.
+    _edit(file, "a ∝ t^{1/2}", "a ∝ t^{1/3}")
     _relock(copy)
     run = verify("--registry", reg, cwd=copy)
     assert run.returncode == 1
     assert "FAIL  INV-082 test-scale-factor/radiation-exponent" in run.stdout
+
+
+@pytest.mark.parametrize(("file", "old", "new"), [
+    ("0907.5424.yaml", 'value: "1/2"', 'value: "1/3"'),
+    ("1702.07689.yaml", 'value: "-28/79"', 'value: "28/97"'),
+    ("1702.07689.yaml", 'value: "2.207e-9"', 'value: "2.207e-8"'),
+    ("2007.08029.yaml", 'value: "-10"', 'value: "10"\n    unit_was: "-10"'),
+    ("2412.09490.yaml", 'value: "1/384"', 'value: "1/96"'),
+    # A reading in words is for 0 and 1 only.
+    ("2007.08029.yaml", 'value: "1"\n', 'value: "2"\n'),
+])
+def test_a_locked_value_must_be_what_the_paper_prints(copy: Path, file: str, old: str, new: str) -> None:
+    """hz-printed-value: a slip, relocked, used to pass where no derivation recovers the value."""
+    _edit(copy / "physics/reference_values/locked" / file, old, new)
+    _relock(copy)
+    run = verify("--registry", str(_registry(copy)), cwd=copy)
+    assert run.returncode == 1
+    assert "but the paper prints" in run.stdout or "exactly the fields" in run.stdout, run.stdout
+
+
+def test_printed_numbers(harness: object) -> None:
+    from physics.sympy_harness.references import printed_numbers
+
+    for text, numbers in {
+        "1.3 × 10⁻¹⁶": {"1.3e-16"}, "− 10 log(2Λ/H)": {"-10", "10", "2"}, "9–21 meV": {"9", "21"},
+        "N_χ/(24(4π)²)": {"24", "4", "384"}, "a ∝ t^{1/2}": {"1", "2"}, "(Λ/H)⁴": set(),
+        "1/(2048 π⁴) (H/M_Pl)²": {"1", "2048"},
+    }.items():
+        assert printed_numbers(text) == {Decimal(n) for n in numbers}, text
 
 
 def test_a_locked_tolerance_cannot_be_widened(copy: Path) -> None:
@@ -276,6 +315,31 @@ def test_the_memo_must_be_what_the_engine_computes(copy: Path) -> None:
     assert _failed_invariants(run.stdout) == {"INV-084"}, run.stdout
 
 
+def test_the_memos_refusal_is_about_the_memos_configuration(
+    harness: object, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """hz-memo-config: the engine was asked about another configuration (ξ = 0.0085, θ_grav = 0.78)."""
+    from physics.sympy_harness import memo
+    from ucgle_f1.m7_infer import pipeline
+
+    asked = []
+
+    def refusal(pr: pipeline.PipelineResult) -> str:
+        asked.append(pr.config)
+        return "ΔN_L is not converged in the UV"
+
+    monkeypatch.setattr(pipeline, "eta_B_refusal", refusal)
+    values = memo.benchmark_memo().values
+    (cfg,) = asked
+    assert cfg.couplings.xi == 0.0 and cfg.potential.params["f_a"] == 8.7
+    assert cfg.couplings.theta_grav / cfg.couplings.f_a * 2.4352e18 == pytest.approx(-0.5, rel=1e-12)
+    # hz-memo-digits: as the paper and the experiment print them, and not a literal in the memo.
+    assert (values["A_s"], values["half_life"]) == ("2.207 × 10⁻⁹", "1.3 × 10²⁸")
+    monkeypatch.setattr(pipeline, "eta_B_refusal", lambda pr: "a ghost")
+    with pytest.raises(ValueError, match="a ghost"):
+        memo.benchmark_memo()
+
+
 def test_the_memo_says_what_the_model_does_not_predict() -> None:
     text = " ".join((PHYSICS / "memos/kawai-kim-natural.md").read_text(encoding="utf-8").split())
     legend = text[text.index("### LEGEND-1000"):text.index("### CMB-S4")]
@@ -308,10 +372,10 @@ def test_the_list_of_checks_is_the_registry(harness: object) -> None:
     for gone in registry:
         lost = sorted(f.where for f in coverage([d for d in registry if d is not gone], constants))
         assert lost == sorted(f"{gone.name}/{c.name}" for c in (*gone.steps, *gone.recoveries, *gone.engine))
-    # 5 of the 51 engine checks and 12 of the 34 recoveries left, which used to pass.
+    # 5 of the 58 engine checks and 12 of the 34 recoveries left, which used to pass.
     thin = [replace(d, engine=d.engine[:1] if i < 5 else (), recoveries=[r for r in d.recoveries if r.at][:1])
             for i, d in enumerate(registry)]
-    assert len(coverage(thin, constants)) == 46 + 22
+    assert len(coverage(thin, constants)) == 53 + 22
     # The same name, compared with another published value.
     d = registry[0]
     other = replace(d, recoveries=(replace(d.recoveries[0], locked=d.recoveries[1].locked), *d.recoveries[1:]))
@@ -375,6 +439,43 @@ def test_an_engine_function_with_a_flipped_sign_fails(
     monkeypatch.setattr(engine, function, wrong)
     found = harness.check_engine(d, c)  # type: ignore[attr-defined]
     assert found.status == "fail" and found.invariant == "INV-083", found
+
+
+def test_each_helicity_is_bound_on_its_own(harness: object, monkeypatch: pytest.MonkeyPatch) -> None:
+    """hz-minus-helicity: a wrong λ = −1 in A, B, C or in M3's equation used to pass."""
+    from ucgle_f1.m3_modes import chiral
+    from ucgle_f1.m7_infer.couplings import CouplingProfile
+
+    registry = {d.name: d for d in harness.load_registry()}  # type: ignore[attr-defined]
+
+    def failing(derivation: str) -> set[str]:
+        d = registry[derivation]
+        return {c.name for c in d.engine if c.name.startswith(("M7 A", "M7 B", "M7 C", "M3 d"))
+                and harness.check_engine(d, c).status == "fail"}  # type: ignore[attr-defined]
+
+    assert failing("tensor-mode-equation") == failing("bogoliubov-coefficients") == set()
+    for name, check in (("A_of_tau", "M7 A_−"), ("B_of_tau", "M7 B, λ = −1"), ("C_of_tau", "M7 C, λ = −1")):
+        right = getattr(CouplingProfile, name)
+        with monkeypatch.context() as patch:
+            patch.setattr(CouplingProfile, name, lambda self, t, right=right: right(self, t) * [1.0, -1.0])
+            assert failing("tensor-mode-equation") == {check}
+    right_rhs = chiral._ode_rhs
+    monkeypatch.setattr(chiral, "_ode_rhs", lambda *args: right_rhs(*args) * [1.0, 1.0, -1.0, -1.0])
+    assert failing("bogoliubov-coefficients") == {f"M3 d{n}/dτ, λ = −1" for n in ("Re α", "Im α", "Re β", "Im β")}
+
+
+def test_the_coupling_coefficients_have_dimensions(harness: object) -> None:
+    """hz-empty-dimensions: their symbols were all declared pure numbers, so INV-080 said nothing."""
+    from physics.sympy_harness.core import check_dimensions
+
+    d = next(d for d in harness.load_registry() if d.name == "tensor-mode-equation")  # type: ignore[attr-defined]
+    m_pl = harness.M_PL  # type: ignore[attr-defined]
+    for check in (c for c in d.engine if c.name.startswith(("M7 A", "M7 B", "M7 C"))):
+        assert m_pl in check.derived.free_symbols, check.name
+        for wrong in (replace(check, dimension=check.dimension + 1), replace(check, derived=check.derived * m_pl),
+                      replace(check, derived=check.derived.subs(m_pl, 1))):
+            found = check_dimensions(replace(d, steps=(), recoveries=(), engine=(wrong,)))
+            assert [f.status for f in found] == ["fail"], (check.name, wrong.dimension)
 
 
 def test_the_known_disagreement_must_be_removed_when_it_is_fixed(

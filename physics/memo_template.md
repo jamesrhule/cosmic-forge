@@ -7,7 +7,7 @@ What this benchmark predicts, for which experiment, and which result would exclu
 
 - Natural inflation, V = Λ⁴ (1 − cos φ/f_a), with f_a = {{f_a}} M_Pl.
 - Λ = {{Lambda}} M_Pl, fixed by the scalar amplitude A_s = {{A_s}} at N_e = {{N_e}} e-folds before the end of inflation. A_s, f_a and N_e are inputs, taken from arXiv:1702.07689 (p. 2).
-- The Gauss–Bonnet coupling is off. That paper reports that a coupling with δ < 0 tends to lower the tensor-to-scalar ratio. The engine does not compute the effect of the coupling on the background, so this memo says nothing about δ ≠ 0.
+- The Gauss–Bonnet coupling is off. That paper reports that a coupling with δ < 0 tends to lower the tensor-to-scalar ratio. A run of the engine leaves out the effect of the coupling on the background, so this memo says nothing about δ ≠ 0.
 
 ## What the engine computes
 

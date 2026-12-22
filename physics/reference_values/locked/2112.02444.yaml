@@ -18,5 +18,6 @@ values:
     mass_dimension: 0
     tolerance: 0
     printed: "there is no particle creation, as expected"
+    reading: "|β|² without a time-dependent frequency"
     where: "Sec. after Eq. (2.61), p. 11"
     says: "|β|² vanishes when the potential U vanishes."

@@ -86,8 +86,11 @@ recovery tensor-mode-equation/first-order-in-theta == 2007.08029/cs_mass_linear
 recovery tensor-mode-equation/second-order-in-theta == 2007.08029/cs_mass_quadratic
 engine tensor-mode-equation/M7 ½y″ + ℋy′
 engine tensor-mode-equation/M7 A_+
+engine tensor-mode-equation/M7 A_−
 engine tensor-mode-equation/M7 B
+engine tensor-mode-equation/M7 B, λ = −1
 engine tensor-mode-equation/M7 C
+engine tensor-mode-equation/M7 C, λ = −1
 engine tensor-mode-equation/M4 z′/z
 engine tensor-mode-equation/M4 ω₀²
 engine tensor-mode-equation/M4 δ(z′/z)
@@ -105,6 +108,10 @@ engine bogoliubov-coefficients/M3 dRe α/dτ
 engine bogoliubov-coefficients/M3 dIm α/dτ
 engine bogoliubov-coefficients/M3 dRe β/dτ
 engine bogoliubov-coefficients/M3 dIm β/dτ
+engine bogoliubov-coefficients/M3 dRe α/dτ, λ = −1
+engine bogoliubov-coefficients/M3 dIm α/dτ, λ = −1
+engine bogoliubov-coefficients/M3 dRe β/dτ, λ = −1
+engine bogoliubov-coefficients/M3 dIm β/dτ, λ = −1
 engine bogoliubov-coefficients/M3 |β|² for a constant coupling
 engine bogoliubov-coefficients/M3 β from (h, h′)
 
