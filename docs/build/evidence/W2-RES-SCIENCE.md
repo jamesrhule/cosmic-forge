@@ -29,7 +29,17 @@ suites it touches pass. Command, at the repository root:
 && bunx vitest run src/lib/__tests__/potentialValidator.test.ts
 ```
 
-@@DONEWHEN@@
+Exit code 0. Summary lines:
+
+```
+699 passed in 819.35s (0:13:39)
+66 passed, 2 skipped in 520.01s (0:08:40)
+Test Files  1 passed (1)
+     Tests  263 passed (263)
+```
+
+`gen_potential_vectors.py --check` prints nothing when the vectors are current.
+The two skipped tests need `pyblock2` and `qiskit_addon_sqd`, as before.
 
 ## The suites it touches
 

@@ -177,6 +177,11 @@ same, and 196 honest custom potentials keep their symbolic form and values.
    - Proof: tightened from 2 Ha to 1.6 mHa. The band's credit could not be sourced (W1-g1-cite).
 9. `backend/tests/test_domain_result_labels.py`, `KINDS`: `-1.1373` ("Szabo and Ostlund's full CI") at 1e-4 → `-1.137283834` at 1e-6 for the two chemistry rows. Tightened.
 
+10. `src/lib/__tests__/potentialValidator.test.ts`, "strips in linear time, whatever whitespace is inside the snippet"
+    - Old: `const started = performance.now(); … expect(performance.now() - started).toBeLessThan(400)`.
+    - New: `const started = process.cpuUsage(); … expect((user + system) / 1000).toBeLessThan(400)`.
+    - Proof: the wall time of the same work was 448 ms in a full run at a load of 12 on four CPUs, and 137 ms on its own. The limit is unchanged. The quadratic version it was written against (`12f8b50`) takes 1,959 ms of CPU and fails.
+
 ### Removals with replacement
 
 - `potentials._keep_large_term` and `_LARGE_EXP_TERM` → `_keep_terms` and `_KEPT_EXP_TERM`.

@@ -165,9 +165,11 @@ describe("custom potential linter: linear time and the backend's limits", () => 
       `phi${" ".repeat(4000)}#`,
       `phi${"\u3000".repeat(4000)}`,
     ];
-    const started = performance.now();
+    // CPU time: on a busy machine the same work takes several times its wall time.
+    const started = process.cpuUsage();
     for (let k = 0; k < 40; k++) for (const src of runs) lintPotentialSnippet(`${src}${k}`);
-    expect(performance.now() - started).toBeLessThan(400);
+    const { user, system } = process.cpuUsage(started);
+    expect((user + system) / 1000).toBeLessThan(400);
   });
 
   it("reads a bare carriage return as a newline and refuses a NUL, as Python does", () => {
