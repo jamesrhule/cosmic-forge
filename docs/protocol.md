@@ -47,6 +47,9 @@ Every message from the server is one binary frame: msgpack, or JSON in UTF-8 (it
 A `frame` of a run that is being computed also has `frame`, its place in the timeline, and `at`, the worker's clock in Unix seconds when it
 was computed. `seq` counts everything one attempt at the run sends, from 1 and without gaps.
 
+A run that only waits for a worker is followed as long as every other stream of the API (`QCOMPASS_STREAM_IDLE_SECONDS`), then the stream ends with
+`error` and the client connects again.
+
 After `end` the server leaves the socket open for the client to close, for 30 seconds.
 
 ## A run that is being computed

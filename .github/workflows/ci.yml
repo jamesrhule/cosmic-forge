@@ -376,7 +376,8 @@ jobs:
   backend:
     name: backend (ucgle_f1 tests + audits)
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    # 19 minutes before Wave 2's lanes; the visualizer's real runs add about six.
+    timeout-minutes: 45
     # P3-01: tests run against a real, throwaway Postgres (never SQLite).
     services:
       postgres:

@@ -28,7 +28,7 @@ import hashlib
 import json
 import logging
 import time
-from typing import Any
+from typing import Any, Literal
 
 from cosmic_forge_viz import protocol
 from cosmic_forge_viz.stream import Entry, FrameLog
@@ -294,9 +294,11 @@ class _Feed:
                 if rows:
                     bound.saw_event()
                 elif bound.run_check_due():
-                    if not await asyncio.to_thread(_pending, self.rec):
+                    state = await asyncio.to_thread(_state, self.rec)
+                    if state == "over":
                         return   # baked, failed or cancelled without a last message
-                    bound.saw_event()   # quiet while M4 works, and alive
+                    if state == "working":
+                        bound.saw_event()   # quiet while M4 works, and alive
                 if self.log.viewers:
                     idle_since = time.monotonic()
                 elif time.monotonic() - idle_since > 1.0:
@@ -327,13 +329,19 @@ class _Feed:
                 self.log.add([Entry(slot, seq, data)])
 
 
-def _pending(rec: RunRecord) -> bool:
-    """Whether a timeline of the run is still to come."""
+def _state(rec: RunRecord) -> Literal["over", "waiting", "working"]:
+    """Whether a timeline of the run is still to come, and if so whether a worker is at it.
+
+    A run that only waits shows no life: as for the run's other streams (SF1), its viewers
+    are let go after ``QCOMPASS_STREAM_IDLE_SECONDS``. One that a worker has is never idle:
+    a lost worker's run is failed or queued again by the janitor.
+    """
     queue = get_queue()
     now = queue.get_run(rec.id, tenant_uuid=rec.tenant_id)
-    if now is None or queue.timeline(rec.id, tenant_uuid=rec.tenant_id) is not None:
-        return False
-    return _missing(now)[0]
+    if now is None or queue.timeline(rec.id, tenant_uuid=rec.tenant_id) is not None or not _missing(now)[0]:
+        return "over"
+    jobs = queue.timeline_jobs(now)
+    return "working" if any(job["status"] == "running" for job in jobs.values()) else "waiting"
 
 
 async def _follow(
@@ -381,7 +389,9 @@ async def _follow(
 async def _settled(rec: RunRecord) -> dict[str, Any]:
     """The run's timeline once nothing more is to come, or the reason there is none."""
     bound = StreamBound()
-    while await asyncio.to_thread(_pending, rec) and bound.expired() is None:
+    while (state := await asyncio.to_thread(_state, rec)) != "over" and bound.expired() is None:
+        if state == "working":
+            bound.saw_event()
         await asyncio.sleep(SETTLE_POLL_SECONDS)
     now = await asyncio.to_thread(lambda: get_queue().get_run(rec.id, tenant_uuid=rec.tenant_id))
     return await asyncio.to_thread(timeline_of, now or rec)

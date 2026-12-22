@@ -656,8 +656,15 @@ def test_l4_submit_returns_a_logical_sidecar_reference(tenants: dict[str, Any]) 
 # ── Gate 1 code review ────────────────────────────────────────────────
 
 
-def test_b2_a_run_without_a_timeline_gets_no_stand_in_frames(tenants: dict[str, Any]) -> None:
-    """R7. Frames used to be made up here and labelled; since P4-04 there are none, and the reason."""
+def test_b2_a_run_without_a_timeline_gets_no_stand_in_frames(
+    tenants: dict[str, Any], monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """R7. Frames used to be made up here and labelled; since P4-04 there are none, and the reason.
+
+    Since P4-05 the stream follows a run that is not over. This one waits for a worker
+    that never comes, so its stream ends as every stream of an idle run does (SF1); and
+    when the run is over it ends at once. No frame either way.
+    """
     from cosmic_forge_viz.protocol import decode
 
     client = tenants["client"]
@@ -667,12 +674,20 @@ def test_b2_a_run_without_a_timeline_gets_no_stand_in_frames(tenants: dict[str, 
     assert body["synthetic"] is False and body["source"] == "engine"
     assert body["frames"] == [] and body["n_frames"] == 0
     assert body["status"] == "not-baked" and body["detail"]
-    with client.websocket_connect("/ws/qcompass/domains/hep/runs/run_b2/visualization", headers=acme) as ws:
-        header = decode(ws.receive_bytes())
-        after = decode(ws.receive_bytes())
+
+    def stream() -> list[dict[str, Any]]:
+        with client.websocket_connect("/ws/qcompass/domains/hep/runs/run_b2/visualization", headers=acme) as ws:
+            return [decode(ws.receive_bytes()) for _ in range(2)]
+
+    monkeypatch.setenv("QCOMPASS_STREAM_IDLE_SECONDS", "0.5")
+    header, after = _bounded(stream)
     assert header["type"] == "header" and header["payload"]["synthetic"] is False
     assert header["payload"]["detail"] == body["detail"]
-    assert after["type"] == "end", "no frame"
+    assert after["type"] == "error" and after["payload"]["code"] == "STREAM_ABORTED", "no frame"
+    assert JobQueue().set_run_status("run_b2", "failed")
+    header, after = _bounded(stream)
+    assert header["type"] == "header" and header["payload"]["status"] == "not-baked"
+    assert after["type"] == "end" and "did not finish" in after["payload"]["detail"], "no frame"
 
 
 def _lease_job(q: JobQueue, tenant_uuid: str, run_id: str, *, max_attempts: int = 3) -> None:
