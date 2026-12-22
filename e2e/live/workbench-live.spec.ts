@@ -131,7 +131,10 @@ test.describe("workbench on the live API (P4-02)", () => {
     const { fixtureReads, apiCalls } = guardFixtures(page);
     const listed = await request.get(`${LIVE_API_URL}/api/qcompass/domains/cosmology.ucglef1/runs`);
     expect(listed.status()).toBe(200);
-    const runIds = ((await listed.json()) as Array<{ id: string }>).map((r) => r.id);
+    const rows = (await listed.json()) as Array<{ id: string; status: string }>;
+    const runIds = rows.map((r) => r.id);
+    // The domain's visualizer tab offers completed runs only.
+    const computed = rows.find((r) => r.status === "completed")?.id;
 
     await page.goto("/visualizer");
     await expect(page.getByTestId("visualizer-api-index")).toBeVisible();
@@ -154,28 +157,26 @@ test.describe("workbench on the live API (P4-02)", () => {
       true,
     );
 
-    if (runIds.length > 0) {
+    if (computed) {
       // A computed run has no six-panel timeline yet: the page says so instead
       // of replaying a demo.
       const none = "No six-panel timeline is stored for this run.";
-      await page.getByTestId("visualizer-api-run").filter({ hasText: runIds[0] }).click();
+      await page.getByTestId("visualizer-api-run").filter({ hasText: computed }).click();
       await expect(page.getByTestId("visualizer-run-not-found")).toContainText(none);
 
       // The domain's visualizer tab leads to the same page, and on to the Result.
       await page.goto("/domains/cosmology.ucglef1/visualizer");
       await page
-        .getByRole("link", { name: new RegExp(runIds[0]) })
+        .getByRole("link", { name: new RegExp(computed) })
         .first()
         .click();
-      await expect(page).toHaveURL(new RegExp(`/visualizer/${runIds[0]}`));
+      await expect(page).toHaveURL(new RegExp(`/visualizer/${computed}`));
       await expect(page.getByTestId("visualizer-run-not-found")).toContainText(none);
       await expect(page.getByTestId("synthetic-fixture-label")).toHaveCount(0);
       await page.getByRole("link", { name: "Open the run’s result" }).click();
 
       const stored = (await (
-        await request.get(
-          `${LIVE_API_URL}/api/qcompass/domains/cosmology.ucglef1/runs/${runIds[0]}`,
-        )
+        await request.get(`${LIVE_API_URL}/api/qcompass/domains/cosmology.ucglef1/runs/${computed}`)
       ).json()) as { payload: { result: { run_result: Record<string, never> } } };
       const { eta_B, F_GB, F_GB_refusal, audit } = stored.payload.result.run_result as unknown as {
         eta_B: { refusal?: string | null };

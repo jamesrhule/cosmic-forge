@@ -355,6 +355,16 @@ test.describe("cosmology's domain pages", () => {
     await expect(page.getByText(/F1 · Scalar–GB–CS/)).toBeVisible();
   });
 
+  test("the visualizer tab offers the completed runs, each with a timeline", async ({ page }) => {
+    await page.goto("/domains/cosmology.ucglef1/visualizer");
+    const offered = page.locator("main li");
+    await expect(offered).toHaveCount(3);
+    await expect(offered.filter({ hasText: "failing-run" })).toHaveCount(0);
+    for (const id of ["kawai-kim-natural", "starobinsky-standard", "gb-off-control"]) {
+      await expect(offered.filter({ hasText: id })).toHaveCount(1);
+    }
+  });
+
   test("a failed run says so and shows no result", async ({ page }) => {
     await page.goto("/domains/cosmology.ucglef1/runs/failing-run");
     await expect(page.getByTestId("run-failure")).toBeVisible();
