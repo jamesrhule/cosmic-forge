@@ -283,6 +283,24 @@ test.describe("workbench on the live API (P4-02)", () => {
     expect(fixtureReads, "no /fixtures/ request was attempted").toEqual([]);
   });
 
+  // R7: this kernel has no electric field; +34.7 is not the model's energy.
+  test("hep: a number the kernel does not stand behind says so", async ({ page, request }) => {
+    const { fixtureReads } = guardFixtures(page);
+    const run = await runToEnd(request, "hep.lattice", {
+      kind: "schwinger",
+      schwinger: { L: 8, m: 0.1, g: 1.0, theta: 3.14159 },
+    });
+    expect(run.status).toBe("completed");
+    await page.goto(`/domains/hep.lattice/runs/${run.id}`);
+    await expect(page.getByText("Energy estimate", { exact: true })).toBeVisible();
+    await expect(page.getByText(/leaves the electric-field energy out/)).toBeVisible();
+    await expect(page.getByText("Ground-state energy", { exact: true })).toHaveCount(0);
+    await expect(page.getByTestId("observable-chiral_condensate")).toContainText(
+      "without the electric-field energy",
+    );
+    expect(fixtureReads, "no /fixtures/ request was attempted").toEqual([]);
+  });
+
   // gate-live-6: a failed run says why, also when it is opened afterwards.
   test("hep: a failed run's page says why it failed", async ({ page, request }) => {
     const { fixtureReads } = guardFixtures(page);
