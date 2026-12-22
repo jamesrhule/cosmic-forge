@@ -30,7 +30,7 @@ The tables now hold (frontend fixture and API copy, byte for byte the same rows)
 | chiral_condensate, m/g = 0.5 | -0.042349 (2) | same |
 | lnv_rate, ¹³⁰Te | (0.9 ± 1.4) · 10⁻²⁶ yr⁻¹ | arXiv:2104.06906 (CUORE), PDF p. 5 |
 
-- **String tension.** The one-flavour, charge-1 papers we read (1509.00246, 1702.08838, 1606.03385, 2105.03276, 2303.05481, 1303.0441) plot it and print no value. 2110.14105, Table 2 prints 0.322(3) g², but for the charge-3 model at finite lattice spacing, which no run here computes. It is a candidate if P2-09 adds that model.
+- **String tension.** The one-flavour, charge-1 papers we searched (1509.00246, 1702.08838, 1606.03385, 2105.03276, 2303.05481, 1303.0441) plot it and print no value. 2110.14105, Table 2 prints 0.322(3) g², but for the charge-3 model at finite lattice spacing, which no run here computes. It is a candidate if P2-09 adds that model.
 - **Anomaly density** ⟨Q⟩/V vanishes at θ = 0 by symmetry, and no paper was found that prints a value for a θ the runs use. **Effective coupling** "g_eff" in GeV⁻¹ is defined nowhere in the code. For both, and for the string tension, the sheet says "No literature references for this observable."
 - **Display.**
   - The sheet rounded every value to three digits beside a six-digit uncertainty. It now shows the paper's digits.
@@ -47,7 +47,7 @@ The tables now hold (frontend fixture and API copy, byte for byte the same rows)
 - any bundled fixture's text cites a paper nobody looked up;
 - a record is left behind by what it was for.
 
-Ten of its tests feed it broken input and see it fail, the original invented row among them.
+Twelve of its tests feed it broken input and see it fail, the original invented row among them.
 
 What that found, and fixed here:
 
@@ -95,7 +95,7 @@ None. No existing test changed.
   ```
 
   `sigmaTone` and `tone` go.
-- **G1-FE**, `r2-capabilities-12`: `public/fixtures/benchmarks/particle-suite.json` still has four of the removed numbers as `reference_value` (-0.183, -0.04, 0.219, 0.0138), a fifth, 0.91, without any source, under the heading "Literature-comparison heatmap". They are synthetic references, not literature.
+- **G1-FE**, `r2-capabilities-12`: `public/fixtures/benchmarks/particle-suite.json` still has four of the removed numbers as `reference_value` (-0.183, -0.04, 0.219, 0.0138), a fifth, 0.91, without any source, under the heading "Literature-comparison heatmap". `origin/build/w1-g1-fe` (`94ad583`) labels the file and the page synthetic, which settles R7; the heading should not say "Literature". That branch and this one merge without a conflict, and `test_citations.py`, `syntheticFixtures.test.ts` and `literatureComparison.test.tsx` pass on the merged tree.
 
 ## Remaining
 
