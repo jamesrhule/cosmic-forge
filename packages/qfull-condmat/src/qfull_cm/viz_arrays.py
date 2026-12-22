@@ -3,8 +3,11 @@
 * A chain's ground state: the energy of each bond and ⟨S^z⟩ of each site. The
   kernel diagonalises for eigenvalues only (its matrix would not fit twice), so the
   state comes from the same terms as a sparse matrix. Its energy must be the run's.
-* The OTOC kernel's quantity at every step and for every distance; the run keeps
-  the last step at the last distance.
+* The OTOC kernel's quantity for every distance, at every step or at
+  :data:`MAX_STEPS` of them; the run keeps the last step at the last distance.
+
+The work has a bound that no input of the run moves: the kernel raises its
+propagator to a power, so a run of a million steps takes it no longer than one of ten.
 """
 
 from __future__ import annotations
@@ -15,6 +18,7 @@ import numpy as np
 import scipy.linalg
 import scipy.sparse as sp
 import scipy.sparse.linalg as spla
+from scipy.sparse.csgraph import connected_components
 from qcompass_core.viz import NothingToDraw, same
 
 from .classical import bond_terms
@@ -23,6 +27,8 @@ from .manifest import CondMatProblem, HeisenbergParams
 _DENSE_MAX = 10          # sites: a dense solver gives every degenerate state
 _LOWEST = 6              # states asked of the sparse solver
 _DEGENERATE = 1e-8
+_MAX_RESTARTS = 500      # of the sparse solver, about 10 s at L = 14; its default is 10 per basis state
+MAX_STEPS = 128          # times of an OTOC run that are drawn
 
 
 def _site(op: np.ndarray, site: int, L: int) -> sp.csr_array:
@@ -35,7 +41,11 @@ def _ground_states(H: sp.csr_array, L: int) -> tuple[float, np.ndarray]:
     if L <= _DENSE_MAX:
         w, v = scipy.linalg.eigh(H.toarray())
     else:
-        w, v = spla.eigsh(H, k=_LOWEST, which="SA", v0=np.ones(H.shape[0]))
+        try:
+            w, v = spla.eigsh(H, k=_LOWEST, which="SA", v0=np.ones(H.shape[0]), maxiter=_MAX_RESTARTS)
+        except spla.ArpackNoConvergence as exc:
+            raise NothingToDraw("The lowest states lie too close together to tell the ground state apart, "
+                                "so none is drawn.") from exc
         order = np.argsort(w)
         w, v = w[order], v[:, order]
         if w[-1] - w[0] < _DEGENERATE:
@@ -75,12 +85,27 @@ def _chain(p: HeisenbergParams, energy: float, notes: list[str]) -> dict[str, An
     }
 
 
-def _otoc(problem: CondMatProblem, stored: dict[str, Any]) -> dict[str, Any]:
+def _evolved(H: sp.csr_array, psi: np.ndarray, times: np.ndarray) -> np.ndarray:
+    """``exp(iHt) psi`` for each time, a row each; real symmetric ``H``.
+
+    ``H`` is diagonalised once, inside the blocks ``psi`` lies in (it conserves the total
+    S^z), and every time is reached directly. So neither the number of steps nor their
+    length adds work, which stays below that of the kernel's own diagonalisation.
+    """
+    _, block = connected_components(H, directed=False)
+    inside = np.flatnonzero(np.isin(block, block[psi != 0]))
+    w, v = scipy.linalg.eigh(H[inside][:, inside].toarray())
+    out = np.zeros((len(times), len(psi)), dtype=complex)
+    out[:, inside] = (np.exp(1j * np.outer(times, w)) * (v.T @ psi[inside])) @ v.T
+    return out
+
+
+def _otoc(problem: CondMatProblem, stored: dict[str, Any], notes: list[str]) -> dict[str, Any]:
     """|⟨V W_d(t)W_d(t) V⟩| in the kernel's state |0…0⟩, W on the site at distance d from V."""
     p = problem.otoc
     assert p is not None
     chain = HeisenbergParams(L=p.L, J=1.0, Jz=1.0, boundary="open")
-    H = sp.csr_array((1 << p.L, 1 << p.L), dtype=complex)
+    H = sp.csr_array((1 << p.L, 1 << p.L))
     for i, j, terms in bond_terms(chain):
         for coef, a, b in terms:
             H = H + coef * (_site(a, i, p.L) @ _site(b, j, p.L))
@@ -89,19 +114,20 @@ def _otoc(problem: CondMatProblem, stored: dict[str, Any]) -> dict[str, Any]:
     # W at distance d: the site on the side of the kernel's own W (the last one).
     site = {d: p.operator_site + d if p.operator_site + d < p.L else p.operator_site - d for d in distances}
     W = {d: _site(sz, site[d], p.L) for d in distances}
-    psi = np.zeros(1 << p.L, dtype=complex)
+    psi = np.zeros(1 << p.L)
     psi[0] = 1.0
     psi = _site(sz, p.operator_site, p.L) @ psi
-    values = np.empty((p.n_steps + 1, len(distances)))
-    for step in range(p.n_steps + 1):
-        if step:
-            # W(t) = U W U† with U = e^{−iHt}, as in the kernel: the state goes back in time.
-            psi = spla.expm_multiply(1j * p.dt * H, psi)
-        values[step] = [float(np.linalg.norm(W[d] @ psi) ** 2) for d in distances]
+    steps = np.linspace(0.0, p.n_steps, min(p.n_steps, MAX_STEPS - 1) + 1).round()
+    times = p.dt * steps
+    if len(steps) <= p.n_steps:
+        notes.append(f"Drawn at {len(steps)} of the run's {p.n_steps + 1:,} times, evenly spaced, with the first "
+                     "and the last.")
+    # W(t) = U W U† with U = e^{−iHt}, as in the kernel: the state goes back in time.
+    values = np.array([[float(np.linalg.norm(W[d] @ state) ** 2) for d in distances]
+                       for state in _evolved(H, psi, times)])
     last = distances.index(abs(p.L - 1 - p.operator_site))
     same(float(values[-1, last]), stored.get("otoc_magnitude"), "the OTOC magnitude at the last step")
-    return {"otoc": {"times": p.dt * np.arange(p.n_steps + 1), "distances": np.array(distances, dtype=float),
-                     "intensity": values}}
+    return {"otoc": {"times": times, "distances": np.array(distances, dtype=float), "intensity": values}}
 
 
 def viz_arrays(problem: CondMatProblem, result: Any) -> dict[str, Any]:
@@ -117,7 +143,7 @@ def viz_arrays(problem: CondMatProblem, result: Any) -> dict[str, Any]:
         tree = _chain(HeisenbergParams(L=f.L, J=f.J1, Jz=f.J1, boundary="open"), float(result.classical_energy), notes)
         notes.insert(0, "The kernel solves the open J1 chain, without J2, and that is what is drawn.")
     elif problem.kind == "otoc":
-        tree = _otoc(problem, classical)
+        tree = _otoc(problem, classical, notes)
         axis = {"label": "t", "unit": "1/J"}
         notes.append("Taken in the fully polarised state: 1/16 at every time and distance, which says nothing "
                      "about scrambling.")

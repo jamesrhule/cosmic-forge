@@ -11,7 +11,9 @@ does and writes, under ``public/fixtures/``:
 * ``artifacts/<dir>/sgwb_spectrum.csv`` and ``audit_report.json``, where the run has them;
 * ``events/run-kawai-kim.jsonl``: the events that run emits, which the offline
   workbench replays;
-* ``visualizations/index.json`` (with ``scripts/gen_visualizer_fixtures.py``).
+* ``visualizations/index.json`` (with ``scripts/gen_visualizer_fixtures.py``);
+* ``chat/transcripts/``: the offline assistant's answers about these runs
+  (with ``scripts/gen_chat_transcripts.py``).
 
 It also writes ``src/lib/visualizer/__tests__/fixtures/kawai-kim-natural.frames.json``: some
 frames as the engine's own reader reads that store, for the browser's reader to match.
@@ -274,9 +276,11 @@ def main(argv: list[str] | None = None) -> int:
             print(f"wrote {path} ({file.stat().st_size} bytes)")
     SAMPLE.write_text(json.dumps(reader_sample(), ensure_ascii=False) + "\n", encoding="utf-8")
     sys.path.insert(0, str(ROOT / "scripts"))
+    import gen_chat_transcripts
     import gen_visualizer_fixtures
 
     gen_visualizer_fixtures.write_index()
+    gen_chat_transcripts.write()
     return 0
 
 

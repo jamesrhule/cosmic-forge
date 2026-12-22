@@ -23,6 +23,11 @@ Two on-disk forms, one writer each (R20):
 Compression is gzip: every Zarr reader has it, and the browser's
 (``zarrita``) then needs no WebAssembly, which the site's CSP refuses.
 
+A store holds at most :data:`MAX_STORE_BYTES` of numbers and text, counted
+unpacked. The writers refuse to finish a larger one and the readers to open it
+(:class:`StoreTooLarge`): an API server unpacks a store for every request, and
+what a store takes packed says little about that.
+
 ``zarr`` is soft-imported: :func:`bake_timeline` raises
 ``RuntimeError`` without it, and :func:`bake_synthetic` then writes the
 JSON snapshot only (``zarr_path`` is ``None``).
@@ -43,6 +48,7 @@ import numpy as np
 
 from ucgle_f1._paths import safe_component, safe_join
 
+from .downsample import downsample_indices
 from .fixtures import build_synthetic_timeline, generated_step
 from .phases import progression
 from .schema import BaseFrame, VisualizationManifest, VisualizationTimeline
@@ -83,6 +89,27 @@ def _codecs() -> list[Any]:
     return [GzipCodec(level=5)]
 
 
+# Unpacked size of the largest store. The six-panel timeline of a cosmology run has
+# 0.2 MB, and no accepted problem of another domain gives more than 2 MB.
+MAX_STORE_BYTES = 8 * 1024 * 1024
+
+
+class StoreTooLarge(ValueError):
+    """A timeline larger than :data:`MAX_STORE_BYTES`. The text is for users."""
+
+    def __init__(self, size: int) -> None:
+        super().__init__(f"This run's timeline has {size / 1e6:,.1f} MB; one of more than "
+                         f"{MAX_STORE_BYTES / 1e6:.1f} MB is not kept, so there is nothing to draw.")
+
+
+def _checked(root: Any) -> Any:
+    """``root``, when its arrays are no larger than a store may be. It reads their metadata only."""
+    size = sum(int(array.nbytes) for _, array in root.members(max_depth=None) if hasattr(array, "shape"))
+    if size > MAX_STORE_BYTES:
+        raise StoreTooLarge(size)
+    return root
+
+
 def _put(group: Any, name: str, data: Any) -> None:
     """``data`` as one array of ``group``, in one chunk per 64 Ki rows."""
     data = np.asarray(data)
@@ -121,12 +148,13 @@ def write_arrays(tree: dict[str, Any], store_uri: str | Path, manifest: Visualiz
         "frame_count": manifest.frame_count, "arrays": sorted(listed),
         "manifest_json": manifest.model_dump_json(),
     })
+    _checked(root)
     return str(path)
 
 
 def read_arrays(store_uri: str | Path) -> dict[str, Any]:
     """The tree :func:`write_arrays` wrote, with the groups' attributes."""
-    root = _zarr().open_group(str(store_uri), mode="r", zarr_format=3)
+    root = _checked(_zarr().open_group(str(store_uri), mode="r", zarr_format=3))
     out: dict[str, Any] = {"attrs": dict(root.attrs)}
     for path in root.attrs["arrays"]:
         *groups, name = path.split("/")
@@ -162,6 +190,9 @@ def unpack_store(data: bytes, out_dir: str | Path) -> str:
     """Write a packed store below ``out_dir``. Only plain relative names are taken."""
     root = Path(out_dir)
     with zipfile.ZipFile(io.BytesIO(data)) as zf:
+        # A chunk that did not get smaller is a little larger than its numbers.
+        if (size := sum(info.file_size for info in zf.infolist())) > 2 * MAX_STORE_BYTES:
+            raise StoreTooLarge(size)
         for info in zf.infolist():
             parts = info.filename.split("/")
             if info.is_dir():
@@ -248,6 +279,7 @@ def bake_timeline(
 
             _put(root, "payload_offsets", np.array(offsets, dtype="uint64"))
             _put(root, "payloads", np.frombuffer(b"".join(payload_blobs), dtype="uint8"))
+        _checked(root)
 
     return str(path)
 
@@ -261,20 +293,19 @@ def read_manifest(store_uri: str | Path) -> VisualizationManifest:
     return VisualizationManifest.model_validate_json(str(raw))
 
 
-def read_payloads(store_uri: str | Path) -> list[dict]:
-    """Read per-frame JSON payloads back out of a baked store."""
-    group = _zarr().open_group(str(store_uri), mode="r", zarr_format=3)
+def read_payloads(store_uri: str | Path, max_frames: int | None = None) -> list[dict]:
+    """Per-frame JSON payloads of a baked store: all, or ``max_frames`` of them, evenly spaced.
+
+    Only the frames asked for are parsed: as objects they take several times their text.
+    """
+    group = _checked(_zarr().open_group(str(store_uri), mode="r", zarr_format=3))
     if "payloads" not in list(group.array_keys()):
         return []
     offsets = list(map(int, group["payload_offsets"][:]))
     blob = np.asarray(group["payloads"][:], dtype="uint8").tobytes()
-    out: list[dict] = []
-    for i in range(len(offsets) - 1):
-        chunk = blob[offsets[i] : offsets[i + 1]]
-        if not chunk:
-            continue
-        out.append(json.loads(chunk.decode("utf-8")))
-    return out
+    total = len(offsets) - 1
+    return [json.loads(blob[offsets[i] : offsets[i + 1]])
+            for i in downsample_indices(total, total if max_frames is None else max_frames)]
 
 
 def manifest_for_timeline(
@@ -382,6 +413,8 @@ def bake_from_provenance(
 
 
 __all__ = [
+    "MAX_STORE_BYTES",
+    "StoreTooLarge",
     "bake_from_provenance",
     "bake_synthetic",
     "bake_timeline",

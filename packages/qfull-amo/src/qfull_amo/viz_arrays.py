@@ -20,7 +20,8 @@ from qcompass_core.viz import NothingToDraw, same
 from .classical import rydberg_terms
 from .manifest import AMOProblem, RydbergParams
 
-_DENSE_MAX = 10  # atoms
+_DENSE_MAX = 10       # atoms
+_MAX_RESTARTS = 500   # of the sparse solver, about 10 s with 14 atoms; its default is 10 per basis state
 
 
 def _positions(n: int, ring: bool) -> tuple[np.ndarray, np.ndarray]:
@@ -42,7 +43,11 @@ def _ground_state(p: RydbergParams, energy: float) -> np.ndarray:
     if p.L <= _DENSE_MAX:
         w, v = scipy.linalg.eigh(H.toarray())
     else:
-        w, v = spla.eigsh(H, k=2, which="SA", v0=np.ones(dim))
+        try:
+            w, v = spla.eigsh(H, k=2, which="SA", v0=np.ones(dim), maxiter=_MAX_RESTARTS)
+        except spla.ArpackNoConvergence as exc:
+            raise NothingToDraw("The two lowest states lie too close together to tell the ground state apart, "
+                                "so none is drawn.") from exc
         order = np.argsort(w)
         w, v = w[order], v[:, order]
     same(float(w[0]), energy, "the ground-state energy")

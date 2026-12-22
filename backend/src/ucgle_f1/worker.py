@@ -24,7 +24,9 @@ worker's log only.
 A run's timeline (P4-04). Once a run is completed, its job leaves an HDF5 file of
 what the visualizer draws in ``run-artifacts`` and queues a ``viz.bake`` job, which
 bakes it into the ``viz-timelines`` bucket. Neither can change the run: it is over,
-and what goes wrong there is the timeline's reason, not the run's.
+and what goes wrong there is the timeline's reason, not the run's. Each has
+:data:`TIMELINE_SECONDS` for it and no more: the tenant's plan does not count this work
+(``plans``), so no input of a run may make it hold a worker for long.
 
 Handlers publish progress to ``public.job_events`` as work actually
 finishes (M1…M6 for UCGLE-F1 runs, prepare/run for domain runs); nothing is
@@ -84,6 +86,9 @@ MIN_JOB_TIMEOUT_SECONDS = _WAIT_POLL_SECONDS
 # wait can represent on this platform.
 MAX_JOB_TIMEOUT_SECONDS = float(threading.TIMEOUT_MAX)
 _JOB_TIMEOUT_ENV = "QCOMPASS_JOB_TIMEOUT_SECONDS"
+# What a job may take for a timeline: from the end of the run to the end of its export,
+# or for a bake. The longest export of an accepted problem takes about 15 s of one core.
+TIMELINE_SECONDS = 120.0
 
 
 def _valid_timeout(value: object, source: str) -> float:
@@ -502,6 +507,7 @@ def _qcompass_run(ctx: JobContext, domain: str, live: _LiveView | None) -> dict[
 
 def handle_viz_bake(ctx: JobContext) -> dict[str, Any]:
     """Bake a completed run's timeline from the file its job left (P4-04)."""
+    from cosmic_forge_viz.baker import StoreTooLarge
     from cosmic_forge_viz.real import bake_run
 
     from .domain import ServiceError
@@ -512,8 +518,8 @@ def handle_viz_bake(ctx: JobContext) -> dict[str, Any]:
         raise ServiceError("UPSTREAM_FAILURE", "The run's visualization file could not be read from storage.")
     try:
         baked = bake_run(read_source(data), ctx.run_id)
-    except VizSourceError as exc:
-        log.exception("run %s: unreadable visualization file", ctx.run_id)
+    except (VizSourceError, StoreTooLarge) as exc:
+        log.exception("run %s: its visualization file can't be baked", ctx.run_id)
         raise ServiceError("UPSTREAM_FAILURE", str(exc)) from None
     ctx.check_cancelled()
     failure = ctx.queue.store_timeline(ctx.run_id, baked.store, baked.manifest.model_dump(mode="json"))
@@ -737,6 +743,7 @@ class Worker:
         poll_seconds: float = 0.5,
         handlers: dict[str, Handler] | None = None,
         job_timeout_seconds: float | None = None,
+        timeline_seconds: float = TIMELINE_SECONDS,
         memory_bytes: int | None = None,
     ) -> None:
         unknown = set(classes) - set(COMPUTE_CLASSES)
@@ -754,6 +761,7 @@ class Worker:
             job_timeout_seconds_default() if job_timeout_seconds is None
             else _valid_timeout(job_timeout_seconds, "job_timeout_seconds")
         )
+        self.timeline_seconds = min(_valid_timeout(timeline_seconds, "timeline_seconds"), self.job_timeout_seconds)
         # What the container has, for the cap on each job's process; None if unknown.
         self.memory_bytes = memory_limit_bytes() if memory_bytes is None else memory_bytes
         # Job processes that survived terminate and kill. While one lives the
@@ -971,6 +979,7 @@ class Worker:
     def _wait_child(self, attempt: _Attempt, proc: Any, conn: Connection) -> tuple[str, Any]:
         job = attempt.job
         deadline = time.monotonic() + self.job_timeout_seconds
+        after_the_run = False  # what is left of the job is the run's timeline
         lost_lease = RunFailure(
             "JOB_LEASE_LOST",
             f"Attempt {job.attempts} at this run was cancelled, or taken over after its worker went quiet; "
@@ -982,6 +991,9 @@ class Worker:
             return RunFailure("JOB_CRASHED", f"The run's process ended unexpectedly (exit code {proc.exitcode}).")
 
         while True:
+            if attempt.run_ended and not after_the_run:
+                after_the_run = True
+                deadline = min(deadline, time.monotonic() + self.timeline_seconds)
             if attempt.lost.is_set() and (
                 attempt.refused_at is None or time.monotonic() - attempt.refused_at > _REFUSED_GRACE
             ):
@@ -991,6 +1003,8 @@ class Worker:
                 attempt.lost.set()  # nothing the child asks for is applied from here on
                 return "abandoned", RunFailure(
                     "JOB_TIMEOUT",
+                    f"Drawing the run takes longer than the {self.timeline_seconds:g}s it may take, so it was stopped."
+                    if after_the_run else
                     f"The run exceeded the {self.job_timeout_seconds:g}s time limit and was stopped.",
                 )
             ready = wait_for([conn, proc.sentinel], timeout=min(remaining, _WAIT_POLL_SECONDS))
@@ -1280,6 +1294,7 @@ __all__ = [
     "HANDLERS",
     "JobCancelled",
     "JobContext",
+    "TIMELINE_SECONDS",
     "Worker",
     "job_timeout_seconds_default",
     "main",

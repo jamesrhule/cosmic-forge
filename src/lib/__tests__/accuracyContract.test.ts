@@ -18,22 +18,11 @@ import {
 // `e2e/live/visualizer-accuracy.spec.ts` compares a real run's page with its HDF5.
 
 const SRC = resolve(__dirname, "../..");
-/** Everything that draws or prints an engine's number. */
-const VIEWS = [
-  "components/visualizer",
-  "components/results",
-  "components/qcompass",
-  "components/LiteratureCompareSheet.tsx",
-  "components/potential-preview-chart.tsx",
-  "components/sgwb-plot.tsx",
-  "lib/visualizer",
-  "lib/results",
-  "lib/visualizerBake.ts",
-  "lib/visualizerColors.ts",
-  "services/visualizer.ts",
-  "services/potentialPreview.ts",
-  "services/qcompass",
-];
+/**
+ * Everything that can draw or print an engine's number: the whole app. Only `store/` is
+ * left out, whose `delta` is a piece of an answer's text and a time step.
+ */
+const VIEWS = ["components", "routes", "lib", "services", "hooks"];
 /** The one module that may put a served quantity through a function of numbers. */
 const TRANSFORMS = "lib/visualizer/displayTransforms.ts";
 
@@ -61,16 +50,25 @@ const ARITHMETIC = new Set([
 ]);
 /** Size, order and rounding: no new number to read. */
 const MATH_ALLOWED = new Set(["abs", "min", "max", "round", "floor", "ceil"]);
+/** A number the source file itself gives: 1e-25, -1, or a constant's NAME. */
+const isConstant = (node: ts.Node): boolean =>
+  ts.isNumericLiteral(node) ||
+  (ts.isPrefixUnaryExpression(node) && isConstant(node.operand)) ||
+  (ts.isParenthesizedExpression(node) && isConstant(node.expression)) ||
+  (ts.isIdentifier(node) && /^[A-Z][A-Z0-9_]*$/.test(node.text));
 
 /** Where a source file does arithmetic on a served quantity. */
 function arithmeticOn(name: string, text: string): string[] {
   const file = ts.createSourceFile(name, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   const found: string[] = [];
+  /** Names the file gives to a served quantity: `const v = snap.Omega_gw[i]`, `chirality.map((c) => …)`. */
+  const aliases = new Map<string, string>();
   const reads = (node: ts.Node): string | null => {
     if (ts.isParenthesizedExpression(node) || ts.isNonNullExpression(node))
       return reads(node.expression);
     if (ts.isPropertyAccessExpression(node) && FIELDS.has(node.name.text)) return node.name.text;
-    if (ts.isIdentifier(node) && FIELDS.has(node.text)) return node.text;
+    if (ts.isIdentifier(node))
+      return FIELDS.has(node.text) ? node.text : (aliases.get(node.text) ?? null);
     if (ts.isElementAccessExpression(node)) return reads(node.expression);
     if (
       ts.isBinaryExpression(node) &&
@@ -117,8 +115,48 @@ function arithmeticOn(name: string, text: string): string[] {
       const field = node.arguments.map(reads).find(Boolean);
       if (field) report(node, field);
     }
+    // A bound of the page's own: below it, the page would show the bound as the engine's value.
+    if (
+      ts.isCallExpression(node) &&
+      /^Math\.(max|min)$/.test(node.expression.getText()) &&
+      node.arguments.some(isConstant)
+    ) {
+      const field = node.arguments.map(reads).find(Boolean);
+      if (field) report(node, field);
+    }
+    // The same for a number put where the engine gives none.
+    if (
+      ts.isBinaryExpression(node) &&
+      (node.operatorToken.kind === ts.SyntaxKind.QuestionQuestionToken ||
+        node.operatorToken.kind === ts.SyntaxKind.BarBarToken) &&
+      isConstant(node.right)
+    ) {
+      const field = reads(node.left);
+      if (field) report(node, field);
+    }
     ts.forEachChild(node, visit);
   };
+  const name_ = (node: ts.Node) => {
+    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer) {
+      const field = reads(node.initializer);
+      if (field) aliases.set(node.name.text, field);
+    }
+    if (
+      ts.isCallExpression(node) &&
+      ts.isPropertyAccessExpression(node.expression) &&
+      /^(map|flatMap|forEach)$/.test(node.expression.name.text)
+    ) {
+      const field = reads(node.expression.expression);
+      const callback = node.arguments[0];
+      const first =
+        callback && (ts.isArrowFunction(callback) || ts.isFunctionExpression(callback))
+          ? callback.parameters[0]?.name
+          : undefined;
+      if (field && first && ts.isIdentifier(first)) aliases.set(first.text, field);
+    }
+    ts.forEachChild(node, name_);
+  };
+  name_(file);
   visit(file);
   return found;
 }

@@ -10,7 +10,7 @@ const ARTIFACTS_BY_RUN: Record<string, ArtifactRef[]> = {
       mimeType: "text/csv",
       sizeBytes: 9_239,
       description:
-        "Tensor spectrum of the run, 16 log-spaced modes; the frequencies are placeholders.",
+        "The run's gravitational-wave spectrum: h²Ω_GW today and its chirality, at 131 frequencies.",
     },
     {
       runId: "kawai-kim-natural",
@@ -37,7 +37,7 @@ const ARTIFACTS_BY_RUN: Record<string, ArtifactRef[]> = {
       mimeType: "text/csv",
       sizeBytes: 9_155,
       description:
-        "Tensor spectrum of the run, 16 log-spaced modes; the frequencies are placeholders.",
+        "The run's gravitational-wave spectrum: h²Ω_GW today and its chirality, at 131 frequencies.",
     },
     {
       runId: "starobinsky-standard",

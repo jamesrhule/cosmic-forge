@@ -268,14 +268,18 @@ def mode_samples(k: Any, row: Tree, inside: Any) -> list[dict[str, Any]]:
     ]
 
 
-def cosmology_frames(tree: Tree, manifest: VisualizationManifest) -> list[dict[str, Any]]:
-    """The store's arrays as :class:`~.schema.CosmologyFrame` dicts, for the JSON and WebSocket API."""
+def cosmology_frames(
+    tree: Tree, manifest: VisualizationManifest, max_frames: int | None = None,
+) -> list[dict[str, Any]]:
+    """The store's arrays as :class:`~.schema.CosmologyFrame` dicts, for the JSON and WebSocket API:
+    all, or ``max_frames`` of them, evenly spaced."""
     meta = manifest.metadata
     f, modes, sgwb, anomaly = tree["frames"], tree.get("modes"), tree.get("sgwb"), tree.get("anomaly")
     model = frame_for_domain("cosmology")
     lepton_from = meta["phase_boundaries"].get("reheating", [manifest.frame_count])[0] - 1
+    total = manifest.frame_count
     out = []
-    for i in range(manifest.frame_count):
+    for i in downsample_indices(total, total if max_frames is None else max_frames):
         phase = meta["phases"][int(f["phase"][i])]
         frame: dict[str, Any] = {
             "tau": float(f["tau"][i]), "phase": phase, "provenance_ref": manifest.run_id,
@@ -335,14 +339,17 @@ def bake_run(source: Tree, run_id: str) -> Baked:
     return bake_cosmology(source, run_id) if source["attrs"]["domain"] == "cosmology" else bake_domain(source, run_id)
 
 
-def read_baked(store: bytes) -> tuple[VisualizationManifest, list[dict[str, Any]]]:
-    """Manifest and frames of a packed store of either kind."""
+def read_baked(store: bytes, max_frames: int | None = None) -> tuple[VisualizationManifest, list[dict[str, Any]]]:
+    """Manifest and frames of a packed store of either kind: all, or ``max_frames`` of them, evenly spaced.
+
+    Raises :class:`~.baker.StoreTooLarge` for one no server should unpack.
+    """
     with tempfile.TemporaryDirectory(prefix="qcompass-timeline-") as tmp:
         path = unpack_store(store, Path(tmp) / "store")
         manifest = read_manifest(path)
         if manifest.domain == "cosmology":
-            return manifest, cosmology_frames(read_arrays(path), manifest)
-        return manifest, read_payloads(path)
+            return manifest, cosmology_frames(read_arrays(path), manifest, max_frames)
+        return manifest, read_payloads(path, max_frames)
 
 
 __all__ = [

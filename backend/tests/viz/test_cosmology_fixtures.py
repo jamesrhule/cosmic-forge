@@ -24,8 +24,8 @@ FIXTURES = REPO / "public" / "fixtures"
 IDS = ("kawai-kim-natural", "starobinsky-standard", "gb-off-control")
 
 
-def _gen() -> ModuleType:
-    spec = importlib.util.spec_from_file_location("gen_cosmology_fixtures", REPO / "scripts" / "gen_cosmology_fixtures.py")
+def _gen(name: str = "gen_cosmology_fixtures") -> ModuleType:
+    spec = importlib.util.spec_from_file_location(name, REPO / "scripts" / f"{name}.py")
     assert spec and spec.loader
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -86,6 +86,11 @@ def test_the_index_and_the_readers_sample_are_the_files() -> None:
         assert {"runId": run_id, "synthetic": False, "frameCount": len(frames),
                 "kModes": len(frames[0]["modes"])} in index
     assert json.loads(gen.SAMPLE.read_text(encoding="utf-8")) == json.loads(json.dumps(gen.reader_sample()))
+
+
+def test_the_offline_assistant_says_what_the_files_say() -> None:
+    """The answers of ``public/fixtures/chat/transcripts`` are written from the runs above."""
+    assert _gen("gen_chat_transcripts").stale() == []
 
 
 @pytest.mark.slow

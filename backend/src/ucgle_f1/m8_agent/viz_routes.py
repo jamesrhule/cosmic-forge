@@ -64,6 +64,13 @@ SEND_SECONDS = 60.0
 _NOT_EXPORTED = "What the run computed could not be exported for drawing."
 
 
+def _said(error: str | None) -> str | None:
+    """What a job's ``CODE: message`` (jobs.RunFailure) says of the timeline; None for the other
+    codes, whose words are about a run."""
+    code, _, message = str(error or "").partition(": ")
+    return message or None if code in ("UPSTREAM_FAILURE", "JOB_TIMEOUT") or code.startswith("PLAN_") else None
+
+
 def _missing(rec: RunRecord) -> tuple[bool, str]:
     """(whether a timeline is still to come, why there is none now)."""
     if rec.status in ("queued", "running"):
@@ -75,14 +82,11 @@ def _missing(rec: RunRecord) -> tuple[bool, str]:
     if bake is not None:
         if bake["status"] in ("queued", "running"):
             return True, "The timeline is being baked."
-        # "CODE: message" (jobs.RunFailure). The other codes' words are about a run.
-        code, _, message = str(bake["error"] or "").partition(": ")
-        told = code == "UPSTREAM_FAILURE" or code.startswith("PLAN_")
-        return False, message if told and message else "The timeline could not be baked."
+        return False, _said(bake["error"]) or "The timeline could not be baked."
     if run is not None and run["status"] in ("queued", "running"):
         return True, "What the run computed is being exported for drawing."
     if run is not None and run["status"] == "failed":
-        return False, _NOT_EXPORTED
+        return False, _said(run["error"]) or _NOT_EXPORTED
     said = (run or {}).get("timeline")
     if said and said.startswith("BLOCKED-ON-JAMES:"):
         return False, f"This deployment has no artefact storage, so no timeline is kept ({said})."
@@ -98,8 +102,10 @@ def _store_bytes(row: dict[str, Any]) -> bytes:
     return data
 
 
-def timeline_of(rec: RunRecord) -> dict[str, Any]:
-    """:class:`VisualizationResponse` with every stored frame, or with none and the reason."""
+def timeline_of(rec: RunRecord, max_frames: int | None = None) -> dict[str, Any]:
+    """:class:`VisualizationResponse` with every stored frame, or ``max_frames`` of them, or with
+    none and the reason. No more is unpacked than ``baker.MAX_STORE_BYTES``."""
+    from cosmic_forge_viz.baker import StoreTooLarge
     from cosmic_forge_viz.real import read_baked
 
     domain = str(rec.config.get("domain"))
@@ -111,7 +117,10 @@ def timeline_of(rec: RunRecord) -> dict[str, Any]:
     if row is None:
         pending, detail = _missing(rec)
         return {**body, "status": "not-baked", "pending": pending, "detail": detail}
-    manifest, frames = read_baked(_store_bytes(row))
+    try:
+        manifest, frames = read_baked(_store_bytes(row), max_frames)
+    except StoreTooLarge as exc:
+        return {**body, "status": "not-baked", "pending": False, "detail": str(exc)}
     return {**body, "status": "baked", "n_frames": len(frames), "frames": frames,
             "manifest": manifest.model_dump(mode="json")}
 
@@ -126,12 +135,8 @@ def mount_viz_routes(app: FastAPI) -> None:
         domain: str, run_id: str, max_frames: int = Query(256, ge=1, le=4096),
         principal: Principal = Depends(read),
     ) -> dict:
-        from cosmic_forge_viz.downsample import downsample_frames
-
         # SEC-L4: only a run of the caller's tenant (404 otherwise, as for GET …/runs/{run_id}).
-        body = timeline_of(stored_run(principal, short_domain(domain), run_id))
-        frames = downsample_frames(body["frames"], max_frames)
-        return {**body, "frames": frames, "n_frames": len(frames)}
+        return timeline_of(stored_run(principal, short_domain(domain), run_id), max_frames)
 
     @app.get(
         f"/api/{base}/store", response_class=Response,
@@ -217,8 +222,21 @@ async def _until_gone(websocket: WebSocket, window: _Window) -> None:
         window.heard(message.get("text"))
 
 
+class _TakesNothing(Exception):
+    """A socket took nothing for :data:`SEND_SECONDS`."""
+
+
+async def _send_bytes(websocket: WebSocket, data: bytes) -> None:
+    """Every message goes through here, so that no send waits for ever."""
+    try:
+        async with asyncio.timeout(SEND_SECONDS):
+            await websocket.send_bytes(data)
+    except TimeoutError:
+        raise _TakesNothing from None
+
+
 async def _send(websocket: WebSocket, type_: Any, payload: dict[str, Any], *, seq: int = 0, tau: float = 0.0) -> None:
-    await websocket.send_bytes(protocol.encode(protocol.envelope(type_, seq=seq, tau=tau, payload=payload)))
+    await _send_bytes(websocket, protocol.encode(protocol.envelope(type_, seq=seq, tau=tau, payload=payload)))
 
 
 async def _close(websocket: WebSocket, code: int) -> None:
@@ -245,16 +263,17 @@ async def _stream(websocket: WebSocket, rec: RunRecord, window: _Window) -> None
                 await _send(websocket, "end", {k: body.get(k) for k in ("status", "pending", "detail")} | live)
                 return
             counts = live
+        frames = body.pop("frames")
+        await _send(websocket, "header", body)
+        for seq, frame in enumerate(frames, start=1):
+            await _send(websocket, "frame", frame, seq=seq, tau=float(frame["tau"]))
+            await asyncio.sleep(0)
+        await _send(websocket, "end", {**counts, "status": body["status"], "detail": body.get("detail")})
     except HTTPException as exc:
         await _send(websocket, "error", {"message": str(exc.detail)})
         await _close(websocket, 1011)
-        return
-    frames = body.pop("frames")
-    await _send(websocket, "header", body)
-    for seq, frame in enumerate(frames, start=1):
-        await _send(websocket, "frame", frame, seq=seq, tau=float(frame["tau"]))
-        await asyncio.sleep(0)
-    await _send(websocket, "end", {**counts, "status": body["status"], "detail": body.get("detail")})
+    except _TakesNothing:
+        await _close(websocket, 1011)
 
 
 class _Feed:
@@ -367,9 +386,8 @@ async def _follow(
                 told, told_at = viewer.dropped, time.monotonic()
                 await _send(websocket, "stats", counts())
             try:
-                async with asyncio.timeout(SEND_SECONDS):
-                    await websocket.send_bytes(entry.data)
-            except TimeoutError:
+                await _send_bytes(websocket, entry.data)
+            except _TakesNothing:
                 await _close(websocket, 1011)
                 return None
             metrics.add_viz_frames(domain=domain, sent=1)

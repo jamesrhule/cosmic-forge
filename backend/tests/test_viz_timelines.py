@@ -7,7 +7,9 @@
   concurrent job;
 - the API has no service-role key (SEC-L5): it reads the object with the token the
   worker left, and refuses one that is not the worker's (critic-forged-timeline);
-- the size limit of the tenant's plan holds for the real size.
+- the size limit of the tenant's plan holds for the real size;
+- what follows a run is short, whatever the run was: it has a time limit of its own,
+  and no timeline is larger than the API may unpack.
 """
 
 from __future__ import annotations
@@ -15,6 +17,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import time
 from pathlib import Path
 from typing import Any
 
@@ -249,6 +252,102 @@ def test_an_export_that_breaks_does_not_touch_the_run(api: Any, buckets: Path, h
     body = _viz(client, headers, "chemistry.molecular", run_id)
     assert body["detail"] == viz_routes._NOT_EXPORTED and not body["pending"]
     assert "/srv/" not in json.dumps(body)
+
+
+# ── what follows a run is short ────────────────────────────────────
+
+OTOC = {"kind": "otoc", "backend_preference": "classical", "otoc": {"L": 4, "n_steps": 3_000_000, "dt": 0.1}}
+
+
+def test_a_run_of_a_million_steps_does_not_hold_the_worker(api: Any, buckets: Path) -> None:
+    """The kernel takes 10 ms for it; its export used to take hours, for a run that was over."""
+    client, headers = api
+    run_id = _submit(client, headers, "condmat.lattice", OTOC)
+    worker = Worker(JobQueue(), ("cpu",))
+    started = time.monotonic()
+    assert worker.run_once() and worker.run_once()
+    assert time.monotonic() - started < 60.0
+    body = _viz(client, headers, "condmat.lattice", run_id)
+    assert (body["status"], body["n_frames"]) == ("baked", 128)
+    assert any("128 of the run's 3,000,001 times" in n for n in body["manifest"]["metadata"]["notes"])
+    assert body["frames"][-1]["tau"] == pytest.approx(3e5)
+
+
+def export_that_never_ends(ctx: Any) -> dict[str, Any]:
+    ctx.queue.set_run_status(ctx.run_id, "running")
+    time.sleep(2.0)   # longer than the export may take: the run itself has the job's limit
+    ctx.queue.set_run_status(ctx.run_id, "completed")
+    time.sleep(600)
+    return {}
+
+
+def bake_that_never_ends(ctx: Any) -> dict[str, Any]:
+    time.sleep(600)
+    return {}
+
+
+@pytest.mark.parametrize("handlers", [
+    {"qcompass.run": export_that_never_ends},
+    {"qcompass.run": HANDLERS["qcompass.run"], "viz.bake": bake_that_never_ends},
+], ids=["export", "bake"])
+def test_what_follows_a_run_has_a_time_limit_of_its_own(api: Any, buckets: Path, handlers: dict[str, Any]) -> None:
+    client, headers = api
+    run_id = _submit(client, headers, "chemistry.molecular", H2)
+    if "viz.bake" in handlers:
+        assert Worker(JobQueue(), ("cpu",)).run_once()   # the run, with the time it needs
+    worker = Worker(JobQueue(), ("cpu",), handlers=handlers, timeline_seconds=1.5)
+    started = time.monotonic()
+    assert worker.run_once()
+    assert time.monotonic() - started < 60.0
+    q = JobQueue()
+    run = q.get_run(run_id)
+    assert run is not None and run.status == "completed" and q.failure(run) is None
+    body = _viz(client, headers, "chemistry.molecular", run_id)
+    assert (body["status"], body["pending"], body["frames"]) == ("not-baked", False, [])
+    assert body["detail"] == "Drawing the run takes longer than the 1.5s it may take, so it was stopped."
+    assert not worker.run_once(), "nothing is left to do, and the worker is free"
+
+
+def test_a_timeline_no_server_should_unpack_is_neither_baked_nor_opened(
+    api: Any, buckets: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import numpy as np
+
+    from cosmic_forge_viz import baker
+    from ucgle_f1.viz_source import write_source
+
+    client, headers = api
+    worker = Worker(JobQueue(), ("cpu",))
+    # What a future kernel could leave: 64 frames that each repeat 8,000 numbers.
+    run_id = _submit(client, headers, "chemistry.molecular", H2)
+    assert worker.run_once()
+    (source,) = (buckets / "run-artifacts" / run_id).glob("*.h5")
+    source.write_bytes(write_source({
+        "spectrum": np.linspace(-1.0, 1.0, 8000), "form_factor": {"t": np.arange(64.0), "g": np.ones(64)},
+        "attrs": {"domain": "gravity", "by": "a.kernel", "axis": {"label": "t", "unit": ""}, "model_domain": "SYK_sparse",
+                  "is_learned_hamiltonian": False, "provenance_warning": None},
+    }))
+    assert worker.run_once()
+    body = _viz(client, headers, "chemistry.molecular", run_id)
+    assert (body["status"], body["pending"]) == ("not-baked", False)
+    assert re.fullmatch(r"This run's timeline has \d+\.\d MB; one of more than 8\.4 MB is not kept, so there is nothing "
+                        r"to draw\.", body["detail"]), body["detail"]
+
+    # One that was stored all the same is not opened, on any route.
+    second = _submit(client, headers, "chemistry.molecular", H2)
+    assert worker.run_once() and worker.run_once()
+    assert _viz(client, headers, "chemistry.molecular", second)["status"] == "baked"
+    monkeypatch.setattr(baker, "MAX_STORE_BYTES", 1000)
+    body = _viz(client, headers, "chemistry.molecular", second, "?max_frames=1")
+    assert (body["status"], body["pending"], body["frames"]) == ("not-baked", False, [])
+    assert "nothing to draw" in body["detail"]
+    with client.websocket_connect(
+        f"/ws/qcompass/domains/chemistry.molecular/runs/{second}/visualization", headers=headers,
+    ) as ws:
+        from cosmic_forge_viz.protocol import decode
+
+        header, end = decode(ws.receive_bytes()), decode(ws.receive_bytes())
+        assert header["payload"]["status"] == "not-baked" and end["type"] == "end"
 
 
 def test_a_bake_that_fails_is_the_timelines_failure(api: Any, buckets: Path) -> None:

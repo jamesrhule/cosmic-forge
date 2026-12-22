@@ -236,25 +236,27 @@ def test_a_viewer_that_stops_reading_gets_a_window_and_no_more(client: TestClien
             assert queue.set_run_status("run_stalled", "failed", **lease)
 
 
-def test_a_socket_that_takes_nothing_is_given_up(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+class Asleep:
     """A laptop that fell asleep: the connection is there, and no send to it ever ends."""
+
+    taken = 0
+    closing = False
+
+    async def send_bytes(self, _data: bytes) -> None:
+        if self.taken == 2:   # the header and one frame fit its buffer
+            await asyncio.Event().wait()
+        self.taken += 1
+
+    async def close(self, code: int) -> None:
+        self.closing = code == 1011
+        await asyncio.Event().wait()
+
+
+def test_a_socket_that_takes_nothing_is_given_up(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
     queue, job, lease = claimed("run_asleep", "acme")
     assert queue.store_live("run_asleep", [frame(i, i + 1) for i in range(5)], **lease)
     monkeypatch.setattr(viz_routes, "SEND_SECONDS", 0.2)
     reset_queue()
-
-    class Asleep:
-        taken = 0
-        closing = False
-
-        async def send_bytes(self, _data: bytes) -> None:
-            if self.taken == 2:   # the header and one frame fit its buffer
-                await asyncio.Event().wait()
-            self.taken += 1
-
-        async def close(self, code: int) -> None:
-            self.closing = code == 1011
-            await asyncio.Event().wait()
 
     async def scenario() -> tuple[Any, Asleep, int]:
         socket, rec = Asleep(), queue.get_run("run_asleep", tenant_uuid=job.tenant_id)
@@ -267,6 +269,22 @@ def test_a_socket_that_takes_nothing_is_given_up(client: TestClient, monkeypatch
 
     ended, socket, viewers = asyncio.run(scenario())
     assert ended is None and socket.closing and viewers == 0
+
+
+def test_a_replay_is_given_up_too(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The same for the frames of a baked timeline, and for a stream that has only its header to send."""
+    _, job, _ = claimed("run_replayed", "acme")
+    rec = JobQueue().get_run("run_replayed", tenant_uuid=job.tenant_id)
+    assert rec is not None
+    monkeypatch.setattr(viz_routes, "SEND_SECONDS", 0.2)
+    body = {"status": "baked", "detail": None, "frames": [{"tau": float(i)} for i in range(50)]}
+    for taken, sent in ((0, 2), (2, 2)):
+        socket = Asleep()
+        socket.taken = taken
+        monkeypatch.setattr(viz_routes, "timeline_of", lambda _rec: {**body})
+        asyncio.run(asyncio.wait_for(viz_routes._stream(
+            socket, rec, viz_routes._Window()), 20))  # type: ignore[arg-type]
+        assert socket.closing and socket.taken == sent
 
 
 def test_two_viewers_share_one_reader(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:

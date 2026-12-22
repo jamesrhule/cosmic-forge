@@ -247,6 +247,11 @@ describe("the bundled artefact list says what the files are", () => {
     expect(refs.map((r) => [r.path, r.sizeBytes])).toEqual(
       refs.map((r) => [r.path, statSync(resolve(root, "artifacts", r.path)).size]),
     );
+    for (const r of refs.filter((r) => r.name.endsWith(".csv"))) {
+      const text = readFileSync(resolve(root, "artifacts", r.path), "utf8");
+      const rows = text.split("\n").filter((line) => /^\d/.test(line)).length;
+      expect(r.description).toContain(`at ${rows} frequencies`);
+    }
   });
 });
 
