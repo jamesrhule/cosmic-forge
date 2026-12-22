@@ -14,7 +14,13 @@ from typing import Any
 
 import pytest
 
-from qcompass_core import IpieAdapter, PySCFAdapter, QuimbAdapter, read_fcidump
+from qcompass_core import (
+    ClassicalReferenceError,
+    IpieAdapter,
+    PySCFAdapter,
+    QuimbAdapter,
+    read_fcidump,
+)
 from qcompass_core.m11_hamiltonians import write_fcidump
 from qcompass_core.m13_classical_reference.problem import (
     electronic_problem,
@@ -75,7 +81,7 @@ def test_a_seed_fixes_an_afqmc_run_and_leaves_numpy_s_generator_alone() -> None:
     assert np.random.random() == expected
     assert IpieAdapter().compute(short | {"seed": 5}) == first
     assert IpieAdapter().compute(short | {"seed": 6})["energy"] != first["energy"]
-    with pytest.raises(Exception, match="there is no energy to report. Use more walkers"):
+    with pytest.raises(ClassicalReferenceError, match="there is no energy to report. Use more walkers"):
         IpieAdapter().compute(short | {"max_uncertainty": 1e-6})
 
 

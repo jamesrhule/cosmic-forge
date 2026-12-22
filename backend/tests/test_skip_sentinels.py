@@ -13,28 +13,44 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 
-SENTINEL = '''
+# Not written as a call, which scripts/test_ratchet.py would count as a skip marker.
+ASK = "pytest.importorskip"
+EXAMPLES = f"""
 def test_the_path_skips_when_the_sdk_is_absent() -> None:
-    """Lands later."""
-    pytest.importorskip("quimb")
-'''
+    '''Lands later.'''
+    {ASK}("quimb")
+
+def test_the_path_skips_and_the_module_has_a_name() -> None:
+    quimb = {ASK}("quimb")
+
+def test_something() -> None:
+    quimb = {ASK}("quimb")
+    assert quimb.pauli("X")[0, 1] == 1
+"""
+
+
+def _is_nothing(statement: ast.stmt) -> bool:
+    """A docstring, ``pass``, or an ``importorskip`` whether its result gets a name or not."""
+    value = getattr(statement, "value", None)
+    return isinstance(statement, ast.Pass) or isinstance(value, ast.Constant) or _asks(value)
+
+
+def _asks(value: ast.AST | None) -> bool:
+    return isinstance(value, ast.Call) and ast.unparse(value.func).endswith("importorskip")
 
 
 def sentinels(source: str) -> list[str]:
-    found = []
-    for node in ast.walk(ast.parse(source)):
-        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef) and node.name.startswith("test"):
-            body = [n.value for n in node.body if isinstance(n, ast.Expr)]
-            calls = [n for n in body if not isinstance(n, ast.Constant)]
-            if len(body) == len(node.body) and calls and all(
-                isinstance(n, ast.Call) and ast.unparse(n.func).endswith("importorskip") for n in calls
-            ):
-                found.append(node.name)
-    return found
+    return [
+        node.name for node in ast.walk(ast.parse(source))
+        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef) and node.name.startswith("test")
+        and all(map(_is_nothing, node.body)) and any(_asks(getattr(n, "value", None)) for n in node.body)
+    ]
 
 
 def test_no_test_only_asks_whether_a_package_is_installed() -> None:
-    assert sentinels(SENTINEL) == ["test_the_path_skips_when_the_sdk_is_absent"]
+    assert sentinels(EXAMPLES) == [
+        "test_the_path_skips_when_the_sdk_is_absent", "test_the_path_skips_and_the_module_has_a_name",
+    ]
     listed = subprocess.run(
         ["git", "ls-files", "-co", "--exclude-standard", "*test_*.py"],
         cwd=REPO, capture_output=True, text=True, check=True,
