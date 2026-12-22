@@ -95,6 +95,18 @@ def _nav_paths(node: Any) -> list[str]:
     return [p for item in items for p in _nav_paths(item)]
 
 
+def test_every_nav_target_and_every_relative_link_exists() -> None:
+    """critic-docs-build: the nav pointed at 15 pages that did not exist. The CI
+    job `docs site` builds with --strict; this says the same without the tools."""
+    config = _config()
+    docs_dir = REPO / config["docs_dir"]
+    nav = _nav_paths(config["nav"])
+    assert nav and not [page for page in nav if not (docs_dir / page).is_file()]
+    for page in (docs_dir / name for name in nav):
+        for link in re.findall(r"\]\(([^)#\s]+)", page.read_text(encoding="utf-8")):
+            assert urlsplit(link).scheme or (page.parent / link).is_file(), f"{page}: {link}"
+
+
 # What must not be published before James signs it off (LEDGER, Decision 23).
 UNSIGNED = ("paper/preprint.md", "references.bib")
 

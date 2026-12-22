@@ -70,6 +70,7 @@ ENV PATH=/opt/qcompass/.venv/bin:$PATH \
     PYTHONUNBUFFERED=1 \
     HOME=/var/lib/qcompass \
     QCOMPASS_ENV=production \
+    QDK_PYTHON_TELEMETRY=none \
     UCGLE_F1_STATE_DIR=/var/lib/qcompass \
     UCGLE_F1_ARTIFACTS=/var/lib/qcompass/artifacts \
     QCOMPASS_PRICING_CACHE=/var/lib/qcompass/pricing \

@@ -182,10 +182,14 @@ def test_r5_a_planted_run_with_a_client_job_is_never_an_api_run(tenants: dict[st
 
 
 def test_r5_origin_fix_down_restores_20261102120000s_outcome(tenants: dict[str, Any]) -> None:
-    _sql("insert into public.runs (id, tenant_id, config, origin) values ('qc_marked', %s, '{}', 'api')",
-         tenants["acme"]["uuid"])
-    _sql("insert into public.jobs (tenant_id, run_id, kind) values (%s, 'qc_marked', 'cosmology.run')",
-         tenants["acme"]["uuid"])
+    def run_without_event(run_id: str) -> None:
+        _sql("insert into public.runs (id, tenant_id, config, origin) values (%s, %s, '{}', 'api')",
+             run_id, tenants["acme"]["uuid"])
+        _sql("insert into public.jobs (tenant_id, run_id, kind) values (%s, %s, 'cosmology.run')",
+             tenants["acme"]["uuid"], run_id)
+
+    # Written after the fix, so by the API: its event was pruned since.
+    run_without_event("qc_since")
     newer = [v for v in _applied_from(ORIGIN_FIX) if v != ORIGIN_FIX]
     for v in reversed(newer):
         rollback(v, _url())
@@ -193,7 +197,8 @@ def test_r5_origin_fix_down_restores_20261102120000s_outcome(tenants: dict[str, 
     try:
         assert _sql(f"select to_regclass('public._qcompass_origin_reset_{ORIGIN_FIX}')") == [(None,)]
         # The run the up migration had not seen yet is untouched by the down.
-        assert _sql("select origin from public.runs where id = 'qc_marked'") == [("api",)]
+        assert _sql("select origin from public.runs where id = 'qc_since'") == [("api",)]
+        run_without_event("qc_marked")  # what 20261102120000's backfill made of a planted run
         assert apply_migrations(_url()) == [ORIGIN_FIX, *newer]
         assert _sql("select origin from public.runs where id = 'qc_marked'") == [("client",)]
         for v in reversed(newer):
@@ -205,6 +210,9 @@ def test_r5_origin_fix_down_restores_20261102120000s_outcome(tenants: dict[str, 
     finally:
         apply_migrations(_url())
     assert _sql("select origin from public.runs where id = 'qc_marked'") == [("client",)]
+    assert _sql("select origin from public.runs where id = 'qc_since'") == [("api",)], (
+        "a run the API wrote is taken for a planted one when the fix is applied again"
+    )
 
 
 # ── R5-ORIGIN-EVIDENCE / R5-PLANTED-JOBS ───────────────────────────────
@@ -272,16 +280,17 @@ def test_r5_only_the_enqueue_event_is_api_evidence() -> None:
         "qc_ev_enqueued": [(tenant, "status", {"type": "status", "status": "queued"}),
                            (tenant, "status", {"type": "status", "status": "running"})],
     }
-    for run_id, rows in events.items():
-        _sql("insert into public.runs (id, tenant_id, config, origin) values (%s, %s, '{}', 'api')", run_id, tenant)
-        for ev_tenant, type_, payload in rows:
-            _sql("insert into public.job_events (run_id, tenant_id, type, payload) values (%s, %s, %s, %s)",
-                 run_id, ev_tenant, type_, json.dumps(payload))
     newer = [v for v in _applied_from(ORIGIN_FIX) if v != ORIGIN_FIX]
     for v in reversed(newer):
         rollback(v, _url())
     rollback(ORIGIN_FIX, _url())
     try:
+        # As 20261102120000's backfill left them, before the fix looks at them.
+        for run_id, rows in events.items():
+            _sql("insert into public.runs (id, tenant_id, config, origin) values (%s, %s, '{}', 'api')", run_id, tenant)
+            for ev_tenant, type_, payload in rows:
+                _sql("insert into public.job_events (run_id, tenant_id, type, payload) values (%s, %s, %s, %s)",
+                     run_id, ev_tenant, type_, json.dumps(payload))
         assert apply_migrations(_url()) == [ORIGIN_FIX, *newer]
         origins = dict(_sql("select id, origin from public.runs where id like 'qc\\_ev\\_%%'"))
         assert origins == {run_id: ("api" if run_id == "qc_ev_enqueued" else "client") for run_id in events}

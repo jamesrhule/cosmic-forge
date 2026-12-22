@@ -101,6 +101,12 @@ def test_jobs_and_dependency_review_settings_are_unchanged() -> None:
         "backend": "backend (ucgle_f1 tests + audits)",
         "backend-slow": "backend (slow audits)",
         "packages": "packages (qcompass-* + qfull-*)",
+        # W2-BASE-SHARED. Not required on main.
+        "known-gap": "known gap (V2 eta_B)",
+        "physics-verify": "physics-verify",
+        "gpl-runners": "gpl runners",
+        "python-advisories": "python advisories (every lock)",
+        "docs-site": "docs site",
     }
     review = ci["jobs"]["dependency-review"]
     assert review["if"] == "github.event_name == 'pull_request'"
@@ -114,4 +120,10 @@ def test_jobs_and_dependency_review_settings_are_unchanged() -> None:
             " CC-BY-NC-4.0, EUPL-1.2"
         ),
         "comment-summary-in-pr": "on-failure",
+        # Only what gpl-runners/ may lock; test_gpl_boundary.py keeps these out
+        # of every other lock.
+        "allow-dependencies-licenses": (
+            "pkg:pypi/healpy, pkg:pypi/cosmogw, pkg:pypi/py-bobyqa, pkg:pypi/pygit2,"
+            " pkg:pypi/grandalf, pkg:pypi/block2"
+        ),
     }

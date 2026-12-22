@@ -35,7 +35,7 @@ dependencies = [
 # same runner serves condmat); nothing imports netket today. quimb and
 # TeNPy stay in-process.
 classical = [
-  "quimb[tensor]>=1.13",
+  "quimb>=1.13",
   "physics-tenpy>=1.0",
 ]
 # Security floor carried into the published wheel (the workspace lock gets it

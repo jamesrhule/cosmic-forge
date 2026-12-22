@@ -39,25 +39,15 @@ exclude_docs: |
   /paper/
   /references.bib
 
+# Only pages that exist: `mkdocs build --strict` fails on any other entry and on
+# a broken link (CI job `docs site`; backend/tests/test_docs_site_scripts.py).
+# P6-02 writes the rest and adds each with its page:
+#   Architecture: architecture/{core,router,bench,viz,auth,observability}.md
+#   Domains: domains/{cosmology,chemistry,condmat,hep,nuclear,amo,gravity,statmech}.md
+#   Audits: audits.md
 nav:
   - Home: index.md
-  - Architecture:
-      - Protocol layer (qcompass-core): architecture/core.md
-      - Router + pricing: architecture/router.md
-      - Bench + verdict pipeline: architecture/bench.md
-      - Visualization (cosmic_forge_viz): architecture/viz.md
-      - Auth + tenancy: architecture/auth.md
-      - Observability: architecture/observability.md
-  - Domains:
-      - Cosmology (UCGLE-F1): domains/cosmology.md
-      - Chemistry: domains/chemistry.md
-      - Condmat: domains/condmat.md
-      - HEP (particle research): domains/hep.md
-      - Nuclear: domains/nuclear.md
-      - AMO: domains/amo.md
-      - Gravity (SYK / JT): domains/gravity.md
-      - StatMech (QAE / Metropolis / TFD): domains/statmech.md
-  - Audits: audits.md
+  - Optional backends: optional-backends.md
   - Deployment: deployment.md
 
 markdown_extensions:
