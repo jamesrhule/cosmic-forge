@@ -25,7 +25,6 @@ import math
 from collections.abc import Callable, Sequence
 
 import numpy as np
-from scipy.optimize import minimize
 
 # config/config.json of the same commit.
 ACCURACY_HA = 0.0016
@@ -156,6 +155,8 @@ def cheapest_split(cost: Callable[[Sequence[float]], float], parts: int) -> tupl
     searches the logarithm of the cost with a method that needs no gradient,
     from fixed starts.
     """
+    from scipy.optimize import minimize  # half a second, and `import qcompass_core` reads this file
+
     def errors(x: np.ndarray) -> list[float]:
         weights = np.exp(x - x.max())
         return [float(w) for w in ACCURACY_HA * weights / weights.sum()]

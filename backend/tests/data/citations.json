@@ -185,6 +185,45 @@
       "doi": "10.1063/1.168740",
       "source": "https://arxiv.org/abs/cond-mat/9809163",
       "checked": "2026-12-22"
+    },
+    "2311.17388": {
+      "title": "End-to-end complexity for simulating the Schwinger model on quantum computers",
+      "doi": "10.22331/q-2024-09-17-1474",
+      "source": "https://arxiv.org/abs/2311.17388",
+      "checked": "2026-12-22"
+    },
+    "2107.12769": {
+      "title": "Lattice Quantum Chromodynamics and Electrodynamics on a Universal Quantum Computer",
+      "source": "https://arxiv.org/abs/2107.12769",
+      "checked": "2026-12-22"
+    },
+    "1905.06903": {
+      "title": "Magic State Distillation: Not as Costly as You Think",
+      "doi": "10.22331/q-2019-12-02-205",
+      "source": "https://arxiv.org/abs/1905.06903",
+      "checked": "2026-12-22"
+    },
+    "1808.02892": {
+      "title": "A Game of Surface Codes: Large-Scale Quantum Computing with Lattice Surgery",
+      "doi": "10.22331/q-2019-03-05-128",
+      "source": "https://arxiv.org/abs/1808.02892",
+      "checked": "2026-12-22"
+    },
+    "2404.16351": {
+      "title": "QREChem: Quantum Resource Estimation Software for Chemistry Applications",
+      "source": "https://arxiv.org/abs/2404.16351",
+      "checked": "2026-12-22"
+    },
+    "2110.05899": {
+      "title": "TFermion: A non-Clifford gate cost assessment library of quantum phase estimation algorithms for quantum chemistry",
+      "doi": "10.22331/q-2022-07-20-768",
+      "source": "https://arxiv.org/abs/2110.05899",
+      "checked": "2026-12-22"
+    },
+    "1212.6253": {
+      "title": "Efficient Clifford+T approximation of single-qubit operators",
+      "source": "https://arxiv.org/abs/1212.6253",
+      "checked": "2026-12-22"
     }
   },
   "uses": [
@@ -1141,6 +1180,102 @@
       "id": "2607.15666",
       "where": "p. 28",
       "says": "CMB-S4, \"to be funded jointly by the DOE and the NSF\", \"was cancelled\". Not the agencies' own statement.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "packages/qcompass-router/src/qcompass_router/ft/test_vectors.py",
+      "entry": "",
+      "id": "2011.03494",
+      "where": "Tables III, IV and V, and the abstract",
+      "says": "FeMoco by THC: 2,196 logical qubits and 3.2e10 Toffoli gates (Li et al., M = 450, lambda = 1201.5), 2,142 and 5.3e9 (Reiher et al., M = 350, lambda = 306.3); about four million physical qubits and under four days for the second.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "packages/qcompass-router/src/qcompass_router/ft/test_vectors.py",
+      "entry": "",
+      "id": "2311.17388",
+      "where": "Tables 1 and 2, Sec. 4.4 and Fig. 5",
+      "says": "Schwinger model, N = 128, wt = 10: 1.72e13 T gates, 200 days at 1 MHz. Physical qubits 1.844e6 at p = 1e-3 and 4.61e5 at p = 1e-4, read from the drawing commands of the figure in the arXiv source.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "packages/qcompass-router/src/qcompass_router/ft/test_vectors.py",
+      "entry": "",
+      "id": "2107.12769",
+      "where": "p. 7 (examples) and pp. 12 to 42 (the U(1) theory: circuits, Trotter and synthesis errors, complexity)",
+      "says": "U(1) lattice gauge theory in 3+1 dimensions, L = 10, T = 1: 7.35e17 T gates and 7.3e4 qubits; L = 100, T = 10: 7.19e23 and 7.3e7.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "packages/qcompass-core/src/qcompass_core/m12_resource_estimator/surface_code.py",
+      "entry": "",
+      "id": "2311.17388",
+      "where": "Sec. 4.4",
+      "says": "Physical qubits 4 N x 2 d^2, d from p_L < 1/M with M = 100 T, p_L = 0.1 (100 p)^((d + 1)/2).",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "packages/qcompass-core/src/qcompass_core/m12_resource_estimator/surface_code.py",
+      "entry": "",
+      "id": "1905.06903",
+      "where": "Table 1 and Sec. 2",
+      "says": "Output error, qubits and cycles of eleven distillation protocols at p = 1e-4 and 1e-3; p_L = 0.1 (100 p)^((d + 1)/2).",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "packages/qcompass-core/src/qcompass_core/m12_resource_estimator/surface_code.py",
+      "entry": "",
+      "id": "1808.02892",
+      "where": "Sec. 2 (data blocks)",
+      "says": "A fast data block of n qubits takes 2n + sqrt(8n) + 1 tiles and one time step, d code cycles, per magic state.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "packages/qcompass-core/src/qcompass_core/m12_resource_estimator/counts.py",
+      "entry": "",
+      "id": "2311.17388",
+      "where": "Table 4",
+      "says": "One rotation takes 4 log2(1/eps) + 5 + 4 log2(1 + sqrt 2) T gates in the worst case.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "packages/qcompass-core/src/qcompass_core/m12_resource_estimator/counts.py",
+      "entry": "",
+      "id": "2107.12769",
+      "where": "p. 77 (oracle errors of SU(2))",
+      "says": "A Toffoli gate costs 4 T gates.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "packages/qcompass-core/src/qcompass_core/m12_resource_estimator/counts.py",
+      "entry": "",
+      "id": "2404.16351",
+      "where": "Sec. Results",
+      "says": "A Toffoli gate takes 4 T gates.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "packages/qcompass-core/src/qcompass_core/m12_resource_estimator/_vendor/qrechem/formulas.py",
+      "entry": "",
+      "id": "2404.16351",
+      "where": "Sec. Methods and Table I",
+      "says": "Trotterised phase estimation: T gates 10 + 12 log2(1/eps) per rotation, ancillas from the gap; FeMoco 1.45e15 and 3.73e16 T gates.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "packages/qcompass-core/src/qcompass_core/m12_resource_estimator/_vendor/tfermion/formulas.py",
+      "entry": "",
+      "id": "2110.05899",
+      "where": "abstract",
+      "says": "T-gate costs of phase estimation methods for molecules, with the library adapted here.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "packages/qcompass-core/src/qcompass_core/m12_resource_estimator/_vendor/qrechem/formulas.py",
+      "entry": "",
+      "id": "1212.6253",
+      "where": "abstract",
+      "says": "K + 12 log2(1/eps) T gates with K about 10 for any single-qubit operator, K + 4 log2(1/eps) for a z-rotation. QREChem takes the first for every rotation.",
       "checked": "2026-12-22"
     }
   ]

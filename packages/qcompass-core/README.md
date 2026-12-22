@@ -49,14 +49,19 @@ pip install qcompass-core[chem]      # PySCF (block2 DMRG is not installed, see 
 pip install qcompass-core[tn]        # quimb tensor networks
 pip install qcompass-core[afqmc]     # ipie AFQMC
 pip install qcompass-core[ibm]       # qiskit + qiskit-aer + IBM runtime
-pip install qcompass-core[azure]     # azure-quantum (Microsoft QRE)
-pip install qcompass-core[research]  # vendored research adapters (TFermion, QREChem)
+pip install qcompass-core[azure]     # azure-quantum
+pip install qcompass-core[ft]        # Microsoft Quantum Resource Estimator, run locally (qdk)
 ```
 
 block2 (`Block2Adapter`) is GPL-3.0-only, so no QCompass extra installs it
 (PLAN R11). The separate-process DMRG runner is delivered by P2-06. Until
 then, if you install pyblock2 yourself, `Block2Adapter` imports it into your
 own process. See `docs/qcompass/optional-backends.md`.
+
+QREChem's and TFermion's formulas are part of the package (Apache-2.0,
+adapted at pinned commits, see `NOTICE` in the repository), so
+`QREChemAdapter` and `TFermionAdapter` need no extra. `[research]` is empty
+and stays for compatibility.
 
 Adapters with absent extras raise `ResourceEstimationError` /
 `ClassicalReferenceError` / `BackendUnavailableError` rather than

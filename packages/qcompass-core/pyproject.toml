@@ -71,12 +71,9 @@ azure = [
   "azure-quantum>=2",
   "cryptography>=50.0.0",
 ]
-research = [
-  # QREChem and TFermion are research code with unstable APIs; keep
-  # them behind a clearly named extra so the default install stays
-  # clean. Users opt in by `pip install qcompass-core[research]` and
-  # pin SHAs in their lock file.
-]
+# Empty, kept for whoever installs it: neither QREChem nor TFermion is a
+# package. Their formulas are adapted in m12_resource_estimator/_vendor (P2-05).
+research = []
 dev = [
   "pytest>=8",
   "pytest-asyncio>=0.24",

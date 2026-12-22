@@ -101,3 +101,25 @@ Plus `test_boundary.py` for the import guard.
   `Simulation.run()` propagates into
   `ProvenanceRecord.error_mitigation_config`.
 - Audit suite `A-router-1..6` enforcing the full contract.
+
+## Fault-tolerant plans
+
+```python
+from qcompass_core import LogicalCounts
+from qcompass_router import surface_code_compile
+
+plan = surface_code_compile(LogicalCounts(100, toffoli_count=10**9))
+print(plan.provider, plan.physical_qubits, plan.wallclock_s, plan.logical_error_rate)
+```
+
+`surface_code_compile` also takes a Qiskit-style circuit. The physical
+numbers come from Microsoft's Quantum Resource Estimator, run on your
+machine (`qcompass-router[ft]`, no Azure account), and from a closed form
+when that has no answer: it is not installed, no code distance meets the
+error budget, or the run is longer than it can count. `provider` names the
+one that ran, `notes` says why the other did not and what was assumed.
+
+`qfull_chem.femoco_ft` and `qfull_hep.ft` compute the logical counts of
+FeMoco and of lattice QED (1+1D and 3+1D) from the formulas of the papers
+they cite. `ft.PINNED_TEST_VECTORS` holds what those papers print next to
+what is computed here, labelled.
