@@ -232,4 +232,4 @@ Files of other lanes, all for residuals that PROGRESS gives to this ticket: `phy
 - **The factor of 2** in Fig. 2's amplitude. We were unable to find where it comes from.
 - **The Configurator's hilltop default cannot run either** ("trajectory covers τ ≥ −0.0247 only"). Not in this residual, and new values for it need a source. `test_a_bundled_config_inflates_long_enough_to_run` lists it by name.
 - **S11 and M3's grid.** A start inside the horizon for every mode of M3 needs a start per mode, and a reason to publish F_GB in that form. No ticket asks for it.
-
+- **`test_r4_3_one_tenant_cannot_hold_every_slot` asks for an answer within 1 s of wall-clock time.** Under this machine's load it failed in P1-07's and in this ticket's full run, and passed alone both times. Not this lane's file.
