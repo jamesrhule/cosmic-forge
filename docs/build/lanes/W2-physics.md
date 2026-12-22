@@ -221,9 +221,8 @@ Files of other lanes, all for residuals that PROGRESS gives to this ticket: `phy
 ### What others need
 
 - **Coordinator, the merge with P1-06 is done here** (`6d0000d`): S13 is this branch's, the images have both extras, `UNFILLED` is empty and that test file now checks that a run fills every field.
-- **g2-gw-features (`build/w2-gw-features`).** M6 is not reproducible to the last bit: `BarycentricInterpolator` permutes its nodes at random unless it gets `rng=`, so P_T and χ of one run differ by 1e-14 between two calls (R17). And S13 is now a test for that lane: it passes a right χ(f) of a rippled potential and fails one whose modes start too late.
 - **Coordinator, LEDGER.** Decision 23 says "the two mismatches (upper δ limit, 20m amplitude) are published as mismatches". The first is none; see decision 5. `P1-08-equations.md` is for the independent verifier.
-- **P1-12.** `P1-12-prepared/README.md`: the patch, how to apply it, the new hash, and the rationale per check. It needs P1-06 merged.
+- **P1-12.** `P1-12-prepared/README.md`: the patch, how to apply it, the new hash, and the rationale per check.
 - **P1-11.** `scripts/p108_measure.py` prints the mechanism table; `benchmarks.kawai_kim.background()` and `tensor_modes()` give the curves of Figs. 1 and 2 in about 4 s.
 - **P4-03, P4-04 (rebaseline (b)).** The mechanism quantities are in the same table. A run's `audit` has new names for S2, S7, S8, S13 and S14.
 - **P1-09.** An inference over the benchmark can vary A_s and N_e only. δ and γ are no parameters of a run.
@@ -235,3 +234,46 @@ Files of other lanes, all for residuals that PROGRESS gives to this ticket: `phy
 - **The Configurator's hilltop default cannot run either** ("trajectory covers τ ≥ −0.0247 only"). Not in this residual, and new values for it need a source. `test_a_bundled_config_inflates_long_enough_to_run` lists it by name.
 - **S11 and M3's grid.** A start inside the horizon for every mode of M3 needs a start per mode, and a reason to publish F_GB in that form. No ticket asks for it.
 - **`test_r4_3_one_tenant_cannot_hold_every_slot` asks for an answer within 1 s of wall-clock time.** Under this machine's load it failed in P1-07's and in this ticket's full run, and passed alone both times. Not this lane's file.
+
+## The repair after the verification
+
+Base: `e9718e2`, with `build/w2-integration` @ `c9c7659` (P1-06) merged in as `6d0000d`. The verifier's two MEDIUM findings are fixed, and four of its five LOW ones, which sit in the same lines. The common cause: a limit or a tolerance measured on the shipped configuration was stated for every run.
+
+| Finding | Now | Test that failed before |
+|---|---|---|
+| MEDIUM: M3's limit refused valid runs at `high` with a ripple on the potential | P107-9 above: only a refused run is limited | `test_no_published_run_meets_the_limit`, `test_a_rippled_potential_is_solved_to_the_end` |
+| MEDIUM: S13 failed a right spectrum at a step | P108-12: the expected χ is an integral over the trajectory | `test_s13_passes_a_right_spectrum_of_any_potential` |
+| LOW: S1, S2, S3 and S7 fitted the shipped configuration only | P108-15 | `test_s1_to_s3_pass_on_any_run_that_is_published`, `test_s7_follows_a_fast_decay` |
+| LOW: S8 compared M5 with M5 | P108-11 | `test_s8_does_not_use_m5s_conversion` |
+| LOW: which 60 e-folds n_s is taken at | said in the evidence, printed by `p108_measure.py` | `test_the_spectral_index` |
+| LOW: the reason of the upper limit of δ | the same | `test_the_range_of_delta` |
+
+A random scan (natural, Starobinsky, power-law, rippled and stepped potentials; ξ, θ_grav and f_a over many decades; `fast` and `standard`) found the last gap: 8 of 154 valid runs failed S2 or S3 with a solver allowance of 1e-5. With `standard`'s tolerance at `fast` and an allowance of 1e-4, 95 valid runs passed S1, S2, S3 and S13.
+
+**For the ledger entry under Decision 23.** The verifier reproduced the mechanism from the paper's equations with its own program. The upper limit of δ agrees in value (0.227 against about 0.2), not in the reason the paper's text gives. We were unable to reproduce a factor of 2 in the amplitude after the instability, and so was the verifier.
+
+### Corrected tests
+
+| Test | Old | New | Why the old one was wrong |
+|---|---|---|---|
+| `test_tensor_validity.py::test_the_limit_is_far_from_a_valid_run` (3 cases, removed) | a quarter of the limit is enough for three modes of the shipped potential | `test_no_published_run_meets_the_limit` and three cases of `test_a_rippled_potential_is_solved_to_the_end` | it generalised from one potential; the limit does refuse valid runs |
+| `test_tensor_validity.py::test_a_mode_that_uses_up_its_evaluations_has_no_value` | the limit holds for any input | with `refused=True`; assertions unchanged | the limit is for refused runs |
+| `test_m3_convergence.py::LADDER` | `fast`: rtol 1e-6, atol 1e-8 | 1e-8 and 1e-10; assertions unchanged | it copies the pipeline's own settings, which got tighter |
+| `test_run_result_optional_fields.py::test_a_field_nothing_computes_is_null`, now `test_a_run_fills_the_field` | a field no ticket has filled reads null | each of the 11 fields is filled by a run | P1-05, P1-06 and P1-07 are merged here, so `UNFILLED` was empty |
+| `test_run_result_optional_fields.py::test_a_result_stored_before_the_fields_existed_still_validates` | the fields removed were those still null | all 11 removed; each reads null afterwards | the same |
+
+### Removals with replacement
+
+| Removed | Replaced by |
+|---|---|
+| `audit.primordial_chirality`, −πΘ/16 at horizon crossing | `couplings.first_order_chirality`, whose value for constant Θ it is |
+
+### Handed over
+
+- **g2-gw-features (`build/w2-gw-features`).** `BarycentricInterpolator` in `sgwb.py` permutes its nodes at random unless it gets `rng=`: P_T and χ of the same run differ by 1e-14 between two calls (R17). S13 is now a check for that lane: it passes a right χ(f) of a rippled potential and fails one whose modes start too late.
+
+### Remaining
+
+- **LOW, not fixed: `domain.py`, the validator of `inputUncertainties`.** Each unknown key repeats the list of known inputs, so a refused request of 0.64 MB gets an answer of 10 MB. It is in no line this repair touches. Fix: name the first few unknown paths and "N more", and print the list once.
+- **A ripple faster than about a radian between two samples of M2's trajectory (0.003 e-folds)** is not resolved. F_GB is still published there, and S3 fails. M6 will refuse its spectrum from half a radian on (g2-gw-features).
+- **At `high` a visible Gauss–Bonnet coupling still escalates to 50 digits**, about 20 s a mode, where |β|² is above about 10³. Below that the second solution now meets 1e-12 and mpmath is not asked.
