@@ -128,6 +128,24 @@ def _alignments(args: argparse.Namespace) -> int:
     return 1 if args.check and stale else 0
 
 
+def _figure(args: argparse.Namespace) -> int:
+    """Draw one frame of a baked timeline as a still figure."""
+    from .plots import NotDrawn, timeline_figure
+    from .real import read_baked
+
+    manifest, frames = read_baked(Path(args.store).read_bytes())
+    try:
+        fig = timeline_figure(manifest.run_id, manifest.domain, frames, manifest.metadata, frame=args.frame)
+    except ImportError:
+        print("matplotlib is not installed", file=sys.stderr)
+        return 2
+    except NotDrawn as exc:
+        print(f"not drawn: {exc}", file=sys.stderr)
+        return 1
+    fig.savefig(args.out, dpi=args.dpi)
+    return 0
+
+
 def _contract(args: argparse.Namespace) -> int:
     """Write the accuracy contract for the frontend."""
     from .accuracy_contract import contract_json
@@ -179,6 +197,13 @@ def main(argv: list[str] | None = None) -> int:
     p_align.add_argument("root", help="The workbench's public/fixtures directory")
     p_align.add_argument("--check", action="store_true", help="Compare only; exit 1 when the file is stale")
     p_align.set_defaults(handler=_alignments)
+
+    p_figure = sub.add_parser("figure", help="Draw one frame of a baked timeline (needs matplotlib).")
+    p_figure.add_argument("store", help="A packed store: <run>.zarr.zip")
+    p_figure.add_argument("out", help="The image, by its suffix: .png, .pdf or .svg")
+    p_figure.add_argument("--frame", type=int, default=None, help="Default: the last")
+    p_figure.add_argument("--dpi", type=int, default=150)
+    p_figure.set_defaults(handler=_figure)
 
     p_contract = sub.add_parser("contract", help="Write the accuracy contract as JSON.")
     p_contract.add_argument("out")

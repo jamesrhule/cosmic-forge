@@ -200,6 +200,37 @@ def test_a_viewer_behind_is_told_what_it_missed_and_metrics_count_it(
     assert f'qcompass_viz_frames_sent_total{{domain="cosmology"}} {end["frames_sent"]}' in text
 
 
+def test_a_viewer_that_stops_reading_gets_a_window_and_no_more(client: TestClient) -> None:
+    """The socket takes everything here; what the viewer says it has read is what counts."""
+    acme = headers_of("acme")
+    queue, _, lease = claimed("run_stalled", "acme")
+    window = viz_routes.WINDOW_FRAMES
+    with client.websocket_connect(ws("run_stalled"), headers=acme) as stalled:
+        with client.websocket_connect(ws("run_stalled"), headers=acme) as fast:
+            for socket in (stalled, fast):
+                assert decode(socket.receive_bytes())["type"] == "header"
+            stalled.send_text('{"type": "read", "frames": 0}')
+            time.sleep(0.3)
+            got = []
+            for start in range(1, 1601, 100):   # 1,600 frames of 200 places
+                assert queue.store_live("run_stalled", [frame(s % 200, s) for s in range(start, start + 100)], **lease)
+                got += [decode(fast.receive_bytes())["seq"] for _ in range(100)]
+            assert got == list(range(1, 1601)), "the other viewer has every frame"
+            # What the stalled one was sent: a window, and nothing since.
+            first = [decode(stalled.receive_bytes())["seq"] for _ in range(window)]
+            assert first == list(range(1, window + 1))
+            # It goes on: the newest frame of every place, and how many it missed.
+            stalled.send_text('{"type": "read", "frames": %d}' % window)
+            stats = decode(stalled.receive_bytes())
+            assert stats["type"] == "stats" and stats["payload"]["frames_dropped"] == 1600 - window - 200
+            assert decode(stalled.receive_bytes())["seq"] == 1401
+            # What is no report is ignored.
+            for text in ("", "read", "[1]", '{"type": "read"}', '{"type": "read", "frames": "9"}', "x" * 300):
+                stalled.send_text(text)
+            assert decode(stalled.receive_bytes())["seq"] == 1402
+            assert queue.set_run_status("run_stalled", "failed", **lease)
+
+
 def test_two_viewers_share_one_reader(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
     acme = headers_of("acme")
     queue, _, lease = claimed("run_shared", "acme")

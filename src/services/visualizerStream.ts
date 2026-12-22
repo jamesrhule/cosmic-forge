@@ -7,6 +7,10 @@
  * `error`. While a run is computed its frames come as they are made and a frame
  * names its place in the timeline (`frame`); a baked timeline is replayed.
  *
+ * The page tells the server how many frames it has read (`{"type": "read", "frames"}`),
+ * and the server keeps a bounded number on their way: a page that falls behind loses
+ * frames there, instead of showing the run minutes late.
+ *
  * What waits for the page is bounded (`MAX_WAITING`): a newer frame of a place
  * replaces the older one, and beyond the bound the oldest goes. The page is told how
  * many it missed, here and on the server together.
@@ -19,6 +23,8 @@ import type { DomainVisualizationFrame, VisualizationDomain } from "@/types/mani
 
 /** More than any timeline of the engine has. */
 export const MAX_WAITING = 512;
+/** Frames read between two reports, unless the page has read everything there is. */
+const REPORT_EVERY = 32;
 
 export interface StreamMessage {
   type: "header" | "frame" | "stats" | "end" | "error";
@@ -161,6 +167,15 @@ export function openVisualizationSocket(
     });
   opts.signal?.addEventListener("abort", close, { once: true });
 
+  let read = 0;
+  let reported = 0;
+  const report = () => {
+    // What this buffer dropped was received too: it is not on its way any more.
+    const done = read + waiting.dropped;
+    if (done === reported || socket?.readyState !== WebSocket.OPEN) return;
+    reported = done;
+    socket.send(JSON.stringify({ type: "read", frames: done }));
+  };
   async function* messages(): AsyncGenerator<StreamMessage> {
     try {
       while (true) {
@@ -168,6 +183,8 @@ export function openVisualizationSocket(
         if (next) {
           yield next;
           if (next.type === "end" || next.type === "error") return;
+          if (next.type === "frame") read++;
+          if (waiting.size === 0 || read + waiting.dropped - reported >= REPORT_EVERY) report();
         } else if (closed) {
           if (failure) throw failure;
           return;

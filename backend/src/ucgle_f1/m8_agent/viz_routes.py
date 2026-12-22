@@ -25,6 +25,7 @@ NOTE: no ``from __future__ import annotations`` here, as in
 
 import asyncio
 import hashlib
+import json
 import logging
 import time
 from typing import Any
@@ -45,6 +46,10 @@ log = logging.getLogger(__name__)
 # whether the run and its bake are over.
 LIVE_POLL_SECONDS = 0.05
 SETTLE_POLL_SECONDS = 0.5
+# Live frames that may be on their way to a viewer that says how many it has read. A
+# socket holds megabytes before a send waits, and a browser any amount, so without this
+# a slow page would fall minutes behind instead of losing frames.
+WINDOW_FRAMES = 128
 # At most one message about dropped frames per viewer in this time.
 STATS_SECONDS = 1.0
 # How long the socket stays open for the client to close it, once everything is sent.
@@ -151,8 +156,9 @@ def mount_viz_routes(app: FastAPI) -> None:
             return
         await accept_websocket(websocket)
         # Reading is how a server learns that the client has left.
-        gone = asyncio.create_task(_until_gone(websocket))
-        stream = asyncio.create_task(_stream(websocket, rec))
+        window = _Window()
+        gone = asyncio.create_task(_until_gone(websocket, window))
+        stream = asyncio.create_task(_stream(websocket, rec, window))
         try:
             await asyncio.wait({gone, stream}, return_when=asyncio.FIRST_COMPLETED)
             if gone.done():
@@ -174,9 +180,35 @@ def mount_viz_routes(app: FastAPI) -> None:
                     task.exception()   # a send to a client that left; seen, not raised
 
 
-async def _until_gone(websocket: WebSocket) -> None:
-    while (await websocket.receive())["type"] != "websocket.disconnect":
-        pass
+class _Window:
+    """What a viewer says it has read: ``{"type": "read", "frames": n}``, n over the whole connection.
+
+    One that never says so is sent every frame as fast as its socket takes them.
+    """
+
+    def __init__(self) -> None:
+        self.read: int | None = None
+        self._changed = asyncio.Event()
+
+    def heard(self, text: str | None) -> None:
+        try:
+            said = json.loads(text) if text and len(text) <= 200 else None
+        except ValueError:
+            return
+        if isinstance(said, dict) and said.get("type") == "read" and type(said.get("frames")) is int:
+            self.read = max(self.read or 0, said["frames"])
+            self._changed.set()
+
+    async def room(self, sent: int) -> None:
+        """Wait until fewer than :data:`WINDOW_FRAMES` of the ``sent`` frames are unread."""
+        while self.read is not None and sent - self.read >= WINDOW_FRAMES:
+            self._changed.clear()
+            await self._changed.wait()
+
+
+async def _until_gone(websocket: WebSocket, window: _Window) -> None:
+    while (message := await websocket.receive())["type"] != "websocket.disconnect":
+        window.heard(message.get("text"))
 
 
 async def _send(websocket: WebSocket, type_: Any, payload: dict[str, Any], *, seq: int = 0, tau: float = 0.0) -> None:
@@ -185,13 +217,13 @@ async def _send(websocket: WebSocket, type_: Any, payload: dict[str, Any], *, se
     await websocket.send_bytes(protocol.encode(protocol.envelope(type_, seq=seq, tau=tau, payload=payload)))
 
 
-async def _stream(websocket: WebSocket, rec: RunRecord) -> None:
+async def _stream(websocket: WebSocket, rec: RunRecord, window: _Window) -> None:
     """A run's frames: as they are computed while it is not over, else the baked ones."""
     try:
         body = await asyncio.to_thread(timeline_of, rec)
         counts: dict[str, int] = {}
         if body.get("pending"):
-            live = await _follow(websocket, rec, body)
+            live = await _follow(websocket, rec, body, window)
             if live is None:
                 return
             body = await _settled(rec)
@@ -296,7 +328,9 @@ def _pending(rec: RunRecord) -> bool:
     return _missing(now)[0]
 
 
-async def _follow(websocket: WebSocket, rec: RunRecord, body: dict[str, Any]) -> dict[str, int] | None:
+async def _follow(
+    websocket: WebSocket, rec: RunRecord, body: dict[str, Any], window: _Window,
+) -> dict[str, int] | None:
     """Send a run's frames as they come; what this viewer got and missed, or None when the stream was cut."""
     await _send(websocket, "header", {k: v for k, v in body.items() if k != "frames"})
     feed = await _Feed.of(rec)
@@ -308,7 +342,10 @@ async def _follow(websocket: WebSocket, rec: RunRecord, body: dict[str, Any]) ->
         return {"frames_sent": viewer.sent, "frames_dropped": viewer.dropped}
 
     try:
-        while (entry := await viewer.next()) is not None:
+        while True:
+            await window.room(viewer.sent)
+            if (entry := await viewer.next()) is None:
+                break
             if viewer.dropped > told and time.monotonic() - told_at >= STATS_SECONDS:
                 metrics.add_viz_frames(domain=domain, dropped=viewer.dropped - told)
                 told, told_at = viewer.dropped, time.monotonic()

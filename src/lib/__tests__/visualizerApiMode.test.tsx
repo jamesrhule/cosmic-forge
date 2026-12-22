@@ -384,6 +384,7 @@ describe("the stream of a run in an API build", () => {
       super();
       FakeSocket.all.push(this);
     }
+    send() {}
     close() {
       if (this.readyState === 3) return;
       this.readyState = 3;

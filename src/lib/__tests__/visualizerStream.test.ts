@@ -42,6 +42,10 @@ class FakeSocket extends EventTarget {
     super();
     FakeSocket.last = this;
   }
+  sent: string[] = [];
+  send(text: string) {
+    this.sent.push(text);
+  }
   close() {
     this.closed++;
     this.readyState = 3;
@@ -142,6 +146,28 @@ describe("the socket", () => {
     FakeSocket.last.say({ type: "stats", seq: 0, tau: 0, payload: { frames_dropped: 10 } });
     FakeSocket.last.say(frame(12, 0));
     await vi.waitFor(() => expect(socket.dropped()).toBe(11));
+    socket.close();
+  });
+
+  it("tells the server how many frames it has read, so that it stops when the page does", async () => {
+    const socket = openVisualizationSocket("cosmology", "r");
+    await opened();
+    const ws = FakeSocket.last;
+    for (let i = 1; i <= 100; i++) ws.say(frame(i));
+    const reader = socket.messages[Symbol.asyncIterator]();
+    await reader.next();
+    await new Promise((r) => setTimeout(r, 20)); // all 100 are here
+    const reads = () => ws.sent.map((t) => (JSON.parse(t) as { frames: number }).frames);
+    // Received is not read: a page that stops reports nothing more.
+    expect(Math.max(0, ...reads())).toBeLessThanOrEqual(1);
+    for (let i = 2; i <= 40; i++) await reader.next();
+    const partly = reads().at(-1)!;
+    expect(partly).toBeGreaterThanOrEqual(32);
+    expect(partly).toBeLessThan(40);
+    for (let i = 41; i <= 100; i++) await reader.next();
+    void reader.next(); // asks for more: there is none, and all 100 are read
+    await vi.waitFor(() => expect(reads().at(-1)).toBe(100));
+    expect(JSON.parse(ws.sent[0])).toMatchObject({ type: "read" });
     socket.close();
   });
 
