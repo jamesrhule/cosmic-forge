@@ -347,6 +347,9 @@ async def _follow(
                 await _send(websocket, "stats", counts())
             await websocket.send_bytes(entry.data)
             metrics.add_viz_frames(domain=domain, sent=1)
+            # A send that finds room in the socket's buffer doesn't yield: in a burst nobody
+            # else would have a turn, and what this viewer says it has read would go unheard.
+            await asyncio.sleep(0)
         if feed.log.closed != "over":
             await _send(websocket, "error", {"code": "STREAM_ABORTED", "message": feed.log.closed, **counts()})
             await websocket.close(code=1011)

@@ -35,7 +35,7 @@ interface Message {
 }
 const path = (run: string) => `/ws/qcompass/domains/cosmology.ucglef1/runs/${run}/visualization`;
 
-/** A viewer in this process. `reads` false: it says that it has read nothing, for ever. */
+/** A viewer in this process. `reads` false: it says that it has read nothing, until it resumes. */
 function viewer(run: string, reads: boolean) {
   const seen = {
     frames: 0,
@@ -62,7 +62,11 @@ function viewer(run: string, reads: boolean) {
     seen.latency.push(received - message.at! * 1000);
     if (reads) say(seen.frames);
   });
-  return { seen, resume: () => say(seen.frames), close: () => socket.close() };
+  const resume = () => {
+    reads = true;
+    say(seen.frames);
+  };
+  return { seen, resume };
 }
 
 /** A connection that answers nothing and drains nothing, opened again when the server drops it. */
@@ -168,7 +172,10 @@ test(`streaming for ${SECONDS} s grows nothing`, async ({ page }, info) => {
   expect(fast.seen.frames).toBeGreaterThan(0.9 * SECONDS * FPS);
   expect([fast.seen.gaps, fast.seen.end!.payload.frames_dropped]).toEqual([0, 0]);
   expect(p95, said).toBeLessThan(LATENCY_MS);
-  expect(window).toBe(128);
+  // The window is 128 frames; the first burst may be under way when the viewer first speaks.
+  expect(window).toBeGreaterThanOrEqual(128);
+  expect(window).toBeLessThan(400);
+  expect(new Set(steady.map((x) => x.stalled)).size, "and nothing after that").toBe(1);
   expect(missed).toBeGreaterThan(0.8 * SECONDS * FPS);
   expect(steady.length).toBeGreaterThan(8);
   const allowed = sentMb / 10;

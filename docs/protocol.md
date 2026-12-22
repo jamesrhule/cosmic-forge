@@ -6,17 +6,16 @@ numbers.
 
 ## Routes
 
-| Route | What it gives |
-|---|---|
-| `GET /api/qcompass/domains/{domain}/runs/{run_id}/visualization` | The baked timeline as JSON frames; without one, `status: "not-baked"` and the reason |
-| `GET /api/qcompass/domains/{domain}/runs/{run_id}/visualization/store` | The same as a Zarr v3 store in one zip, which the page reads |
-| `WS /ws/qcompass/domains/{domain}/runs/{run_id}/visualization` | The stream described below |
-| `GET /api/runs/compare` | `?ids=A,B`: two cosmology runs, their numbers and which frame of B stands beside each frame of A |
-| `GET /api/detector_sensitivity` | The published detector curves there are, with source and conventions |
-| `GET /api/detector_sensitivity/{detector}.csv` | One of them |
+| Route                                                                  | What it gives                                                                                    |
+| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `GET /api/qcompass/domains/{domain}/runs/{run_id}/visualization`       | The baked timeline as JSON frames; without one, `status: "not-baked"` and the reason             |
+| `GET /api/qcompass/domains/{domain}/runs/{run_id}/visualization/store` | The same as a Zarr v3 store in one zip, which the page reads                                     |
+| `WS /ws/qcompass/domains/{domain}/runs/{run_id}/visualization`         | The stream described below                                                                       |
+| `GET /api/runs/compare`                                                | `?ids=A,B`: two cosmology runs, their numbers and which frame of B stands beside each frame of A |
+| `GET /api/detector_sensitivity`                                        | The published detector curves there are, with source and conventions                             |
+| `GET /api/detector_sensitivity/{detector}.csv`                         | One of them                                                                                      |
 
-Each needs the `read` scope, and shows a caller only the runs of its own tenant: another tenant's run is 404, and the WebSocket closes with
-1008.
+Each needs the `read` scope, and shows a caller only the runs of its own tenant: another tenant's run is 404, and the WebSocket closes with 1008.
 
 ## Signing in on a WebSocket
 
@@ -37,13 +36,13 @@ Every message from the server is one binary frame: msgpack, or JSON in UTF-8 (it
 {"type": …, "seq": …, "tau": …, "payload": {…}}
 ```
 
-| `type` | When | `payload` |
-|---|---|---|
-| `header` | First, and again when more is known | What the JSON route gives, without the frames. `status` is `not-baked` (nothing yet; `detail` says why), `live` (frames of a run that is being computed follow) or `baked` |
-| `frame` | Any number of times | One frame, as the domain's schema has it |
-| `stats` | At most once a second, when this viewer has missed frames | `frames_sent` and `frames_dropped` over the connection |
-| `end` | Last | `status` and `detail` of the timeline as it is now, and the same two counts |
-| `error` | Instead of `end`, when the stream was cut | `message`; the client may connect again |
+| `type`   | When                                                      | `payload`                                                                                                                                                                  |
+| -------- | --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `header` | First, and again when more is known                       | What the JSON route gives, without the frames. `status` is `not-baked` (nothing yet; `detail` says why), `live` (frames of a run that is being computed follow) or `baked` |
+| `frame`  | Any number of times                                       | One frame, as the domain's schema has it                                                                                                                                   |
+| `stats`  | At most once a second, when this viewer has missed frames | `frames_sent` and `frames_dropped` over the connection                                                                                                                     |
+| `end`    | Last                                                      | `status` and `detail` of the timeline as it is now, and the same two counts                                                                                                |
+| `error`  | Instead of `end`, when the stream was cut                 | `message`; the client may connect again                                                                                                                                    |
 
 A `frame` of a run that is being computed also has `frame`, its place in the timeline, and `at`, the worker's clock in Unix seconds when it
 was computed. `seq` counts everything one attempt at the run sends, from 1 and without gaps.
@@ -81,8 +80,10 @@ done: their stream waits, then replays the frames that were baked.
   {"type": "read", "frames": 96}
   ```
 
-  `frames` counts over the connection. The server keeps at most 128 frames on their way to a viewer that reports. One that never reports is sent
+  `frames` counts over the connection. The server keeps at most 128 frames on their way to a viewer that reports (more
+  only while the first burst is under way and it has not reported yet). One that never reports is sent
   everything as fast as its socket takes it.
+
 - **In the page.** What it has not read yet is bounded too (512 frames), and it draws at a rate that leaves its thread free.
 
 `GET /metrics` counts `qcompass_viz_frames_sent_total` and `qcompass_viz_frames_dropped_total` per domain.
