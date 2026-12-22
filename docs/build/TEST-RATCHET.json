@@ -1,14 +1,14 @@
 {
-  "commit": "c27fc7b120429248520307cdd0afc2af1f73b09c",
+  "commit": "39f7e7dcb6434e758460208c1571488e694dc1c3",
   "tests": {
     "python": {
-      "backend": 1951,
+      "backend": 1952,
       "packages": 435
     },
     "typescript": {
-      "vitest": 773,
+      "vitest": 787,
       "playwright": 207,
-      "playwright-live": 17
+      "playwright-live": 20
     }
   },
   "markers": {
