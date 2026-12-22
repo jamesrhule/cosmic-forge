@@ -384,7 +384,7 @@ Coverage is kept or raised in each.
 ### Shared and other lanes' files touched
 
 - `backend/src/ucgle_f1/m7_infer/pipeline.py`: `RunPipeline.run(on_modes=…)`, ten lines after M3's `on_module`. Lane physics edits the file elsewhere.
-- `backend/src/ucgle_f1/m6_gw/sgwb.py`: `BarycentricInterpolator` with `rng=0` (decision 40).
+- `backend/src/ucgle_f1/m6_gw/sgwb.py`: `partial(BarycentricInterpolator, rng=0)` and its import (decision 40). Kept through the merge with g2-gw-features.
 - `bun.lock`: es-toolkit 1.46.0 → 1.54.0 (MIT), one line, within recharts' range. GHSA-mc5p-3gj7-h877 (high) was published on 2026-12-22 and turned `audit:gate` red on every branch.
   recharts imports none of the affected `template`. The golden images are the same with both versions.
 - `worker.py`, `jobs.py`, `adapters/qcompass.py`, `m8_agent/{server,principal,qcompass_routes,observability}.py`; `packages/ts/qcompass-frontend-sdk/src/{client,services}.ts`.
