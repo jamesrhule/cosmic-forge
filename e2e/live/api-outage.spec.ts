@@ -103,9 +103,11 @@ test.describe("the API goes away", () => {
     page,
   }) => {
     await page.goto(`/login?redirect=${encodeURIComponent(RUNS)}`);
-    const listed = page.waitForRequest(`${LIVE_API_URL}/api/qcompass/tenants`);
+    const signedIn = page.waitForRequest(
+      (r) => r.url().startsWith(LIVE_API_URL) && !!r.headers().authorization,
+    );
     await signIn(page, user("ana"), /\/runs$/);
-    const session = (await listed).headers().authorization;
+    const session = (await signedIn).headers().authorization;
     await expect(tenantPicker(page)).toContainText(personalTenant(user("ana")));
 
     // From here on the API refuses this session's token, as after a key rotation.
