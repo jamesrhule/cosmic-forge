@@ -7,7 +7,7 @@ Statuses: DONE | IN-PROGRESS | CI-PENDING | BLOCKED-ON-JAMES:<x> | OPEN-WITH-GAP
 | W0 | P0-01 | DONE | evidence/P0-01.md | three-browser cosmology verified in CI (P0-06, R19 control) |
 | W0 | P0-02 | DONE | evidence/P0-02.md | Gate 0 review: 5 drops restored; CI green on PR #3 @ 5afedb5 |
 | W0 | P0-03 | DONE | evidence/P0-03.md | fresh clone: frozen install, build, 68 tests, tsc 0 |
-| W0 | P0-04 | OPEN-WITH-GAP | evidence/P0-04.md | frozen test_gb_to_zero_decoupling fails (ΔF_GB 5.9e-7) on all baselines; fix owned by P1-03 |
+| W0 | P0-04 | DONE | evidence/P0-04.md, evidence/GATE-1.md | its one gap, the frozen test_gb_to_zero_decoupling, passes since P1-03 (33 frozen audits green) |
 | W0 | P0-05 | DONE | evidence/P0-05.md | all jobs green @ 5afedb5 except dependency review (BLOCKED-ON-JAMES:dependency-graph) |
 | W0 | P0-06 | DONE | evidence/P0-06.md, evidence/P0-06-r19-control.md | playwright green on 3 browsers @ 5afedb5; R19 locked |
 | W0 | P0-07 | DONE | evidence/P0-07.md | keys moved, R9 degrade, gitleaks clean; tag `ucglef1-v1.0.0` (annotated) at `73ae381` pushed by James's `freeze-tag.yml` (on main since `5da2546`) |
@@ -93,45 +93,12 @@ Statuses: DONE | IN-PROGRESS | CI-PENDING | BLOCKED-ON-JAMES:<x> | OPEN-WITH-GAP
 | Gate 4 | OPEN |
 | Gate 5 | OPEN |
 
-Next ticket: LOOP.md governs the order of work (Decision 25). Now at LOOP §5 for Gate 1: the last W1 reviews are in, their findings are in "Open findings" below, and fix lanes are running on `build/w1-g1-*`, `build/w1-r5caps` (round 3) and `build/w1-decision23` (Decision 23's wording and labels). After they merge: one verification pass over the fixes (§5.3), `evidence/GATE-1.md`, then PR #5 merges with a merge commit and W2 is cut from main. W2's scouting is on `build/w2-scout`. The old "Resume steps" below are history.
-
-**Merged state**
-- `main` is `5da2546`: W0 plus James's `freeze-tag.yml`. Tag `ucglef1-v1.0.0` exists at `73ae381`.
-- PR #5 (`build/w1-foundations`) holds:
-  - rounds 2–4;
-  - P1-04 (DONE since round 5, R5-PHYS);
-  - the STAGING lane;
-  - R19 rebaseline (a), confirmed green on all three browsers at `6484f70`.
-- The four lane merges are `1f67aab`, `c8303ad`, `c90389b` and `4c77f1c`. Local checks before pushing:
-  - gitleaks, SDK types, lock, `check_r19`, tsc, prettier and vitest (305) pass, and lint has 0 errors;
-  - the adapter tests pass;
-  - nothing frozen changed.
-- CI on the pushed head is the authority; check it first on resume.
+Next ticket: LOOP.md governs the order of work (Decision 25). Gate 1's conditions hold (`evidence/GATE-1.md`); what is left of LOOP §5.5 is the merge of PR #5, then Wave 2 from `main`.
 
 **Resume steps, in order**
-1. Confirm CI is green on the PR #5 head. Fix anything red.
-2. ~~Number and ledger the Decision-by-build proposals~~ — DONE 2026-11-30 (7–29, `2e91e80`). The original step was: number and ledger the Decision-by-build proposals from 7 upward (R4-API 7, R4-FEOPS 8, P1-04's). The lane notes are named in LEDGER "[W1 merges, 2026-11-09]".
-3. Round 5 (fix lanes, each with a verifier):
-   - **(a) P1-04 physics** — DONE: R5-PHYS merged at `0738f13`, ledgered at `68dcaa5` (Decision-by-build 30–37). Evidence: `evidence/gate1-round2/round5-phys-verify.txt`.
-   - **(c) Staging and ops** — DONE: R5-OPS and its follow-up merged at `b2a4627`, ledgered at `d05c7a5` (Decision-by-build 38–57; 58 is the CodeQL rename `3fed040`). Evidence: `evidence/gate1-round2/round5-ops-verify.txt`.
-   - **(b) Caps (R5-CAPS)** — OPEN, not merged. Branch `build/w1-r5caps` at `12f8b50`. Two rounds so far; both are in `evidence/gate1-round2/round5-caps-verify.txt`, with each verifier's payloads and suggested fixes.
-     - Round 1 (`7408cfc`): fixed R5-1..R5-9. Its verifier found a MEDIUM regression (Float distance-from-1 floors) and two LOWs.
-     - Round 2, the follow-up (`12f8b50`): C1–C6. The verifiers closed C2, C3, C4 and C5. C1 and C6 are partial.
-     - The lane's proposed Decision-by-build 11–16 (lane notes `docs/build/lanes/W1-r5-caps.md`) get numbered from 59 at merge. It has no corrected tests so far.
-     - **Next: a round 3 fix lane on `build/w1-r5caps` for the items below, then two independent verifiers (soundness, usability). Merge into `build/w1-foundations` only if neither reports a regression or anything MEDIUM or above. Then ledger it (Decision-by-build from 59) and confirm CI.**
-     - Open items (file:line at `12f8b50`):
-       1. MEDIUM, new in round 2 (against both `7408cfc` and `c4ddffc`). `potentials.py` uses `_float_gap`'s 2**-prec spacing candidate on values that are not one Float. The sites are `_unit_pair` :756, `_power` :536 and sqrt :991. Sympy's `Float._new` returns exact `S.Zero` when a Float cancels, so `0.0*Rational(1, 3)`, `0.5 - 0.5` and `cosh(3.7e-19) - 1` leave exact values. Example: `exp(-5e-14/(1 - (1 + (0.0*Rational(1, 3) + Rational(1, 10**29)))**2))` is accepted with hi 204.8 but builds 10**(1.09e15). Inside `phi + sin(exp(...))` it ties up a compile slot for 10 s. Suggested fix: add `t.ex`/`a.ex`/`c.ex` to the no-spacing guards. That needs item 2 as well.
-       2. MEDIUM, from round 1 (`7408cfc`; `c4ddffc` refused these). The `_sum` single-Float rule at :477 marks a sum ex=False, but an exact term can cancel the Float. log's near-1 floor (:1020) and cos's near-zero floor (:1054) then hold an exact value. Examples: `(1/log(cosh(3.7e-19) - 1 + 1 + Rational(1, 10**20)))**18` is accepted with hi 293 but has the value 10**360; the cos convergent-of-pi/2 payload is 10**469. The fix must keep `log(1.0 + log(1.0 + phi))` accepted (test_r4_1). Symbol terms count too, because phi/phi cancels.
-       3. LOW, over-refusal since `7408cfc` (`c4ddffc` accepted these). A sum `1 + T` gets floor -inf when T is a non-literal power or a parameter-scaled trig term. Examples: `V0/(1 + (mu/phi)**p)` (KKLTI), `V0/(1 + alpha*cos(phi/f))`, `V0*(1 + cos(phi/f))**n`. They are refused with the misleading "may exceed 1.798e+308". Fix the floor, or record a Decision-by-build with a message that names the workaround. Add KKLTI to the honest corpus either way.
-       4. LOW, a round-2 regression against `7408cfc`. `potentialValidator.ts` :397-398 checks XID_Start/XID_Continue after NFKC, but CPython checks the raw characters first. So `phi²`, `m²*phi**2/2`, `φ²`, `λ₄`, `＿a`, `™` and similar lint clean but get a backend 422. Fix: test the raw run, keep NFKC for the token text, and match keywords on the raw text. Add the verifier's vectors to `gen_potential_vectors.py`.
-       5. LOW, pre-existing. `cosh`/`tanh` of `phi**Rational(p, q)` with a large q make `sp.diff` effectively hang. The child's memory limit contains it, but the message is a misleading "MemoryError". Bound q, or name the cause in the message.
-       6. NITs:
-          - `pyStrip`'s regex is quadratic over internal whitespace, about 14 ms at the cap. Use index loops.
-          - The linter does not flag the backend's AST depth (32) and node (512) limits. Count them, or reword Decision-by-build 15's reason.
-          - A form feed in a def's indentation should reset the column.
-          - The lane notes say 37 SNIPPET_CASES were added; the fixer's report says 40.
-4. Final Gate 1 verification on the merged head, with CI green: the R16 review, a security review (auth, API, sandbox), a physics review and a critic. Fix what they find, then close Gate 1. Gate 1 can pass with P1-04 OPEN-WITH-GAP only if its tests are green and the gap is recorded (R14). Then merge PR #5 with a merge commit and record `BLOCKED-ON-JAMES:branch-protection-w1`.
-5. W2 per PLAN.
+1. PR #5: confirm all 16 checks are green on its head, take it out of draft (`pulls/5/ccr/ready_for_review`), merge with a merge commit, and mark Gate 1 PASSED with the merge's SHA.
+2. Watch the first staging deploy run on `main`: without the secrets it reports BLOCKED-ON-JAMES. release-please is expected to be red until `actions-create-prs`. Merge no Release PR until James has answered the question in the LEDGER (what counts as released outside the repository).
+3. Wave 2: cut `build/w2-base` from `main`, bring in `build/w2-scout`, then the first lane (LOOP §4): `db1-claim-admin`, the other residuals below, and the shared files.
 
 ## Open findings
 

@@ -31,6 +31,9 @@
     "g1fe-scan-planck-band",
     "g1fe-stale-error",
     "g1fe-verdict-404",
+    "g1pass-chat-after-signout",
+    "g1pass-explain-audit",
+    "g1pass-verdict-cosmology",
     "g1res-bench-quantum",
     "g1res-class-rule",
     "g1res-jz-comment",
@@ -54,8 +57,11 @@
     "phys1-truncation",
     "phys1-xi-timeout",
     "phys5-budget",
-    "phys5-docstrings"
+    "phys5-docstrings",
+    "sec-api-1",
+    "sec-api-2",
+    "sec-api-5"
   ],
-  "evidence": "2fb220361a2ee3feed2794d7eeca5f35e209618135f5a7550d2282a02eda1941",
+  "evidence": "ae84cb9f944942afc784febdd3ecda70dc4f09818f20b2465deaa4bc3dc8b503",
   "stall": 0
 }
