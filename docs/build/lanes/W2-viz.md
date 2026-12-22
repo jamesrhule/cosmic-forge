@@ -385,6 +385,8 @@ Coverage is kept or raised in each.
 
 - `backend/src/ucgle_f1/m7_infer/pipeline.py`: `RunPipeline.run(on_modes=…)`, ten lines after M3's `on_module`. Lane physics edits the file elsewhere.
 - `backend/src/ucgle_f1/m6_gw/sgwb.py`: `BarycentricInterpolator` with `rng=0` (decision 40).
+- `bun.lock`: es-toolkit 1.46.0 → 1.54.0 (MIT), one line, within recharts' range. GHSA-mc5p-3gj7-h877 (high) was published on 2026-12-22 and turned `audit:gate` red on every branch.
+  recharts imports none of the affected `template`. The golden images are the same with both versions.
 - `worker.py`, `jobs.py`, `adapters/qcompass.py`, `m8_agent/{server,principal,qcompass_routes,observability}.py`; `packages/ts/qcompass-frontend-sdk/src/{client,services}.ts`.
 - `.github/workflows/ci.yml` (two jobs), `golden-images.yml` (new), `backend/pyproject.toml` (`addopts`), `playwright.config.ts`.
 - `NOTICE`: lanes physics-gw and router add one too. Keep one header and every lane's sections.
