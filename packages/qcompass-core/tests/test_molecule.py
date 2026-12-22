@@ -13,7 +13,11 @@ from pathlib import Path
 import pytest
 
 from qcompass_core import ClassicalReferenceError, PySCFAdapter
-from qcompass_core.m13_classical_reference import InvalidMoleculeError, build_molecule, parse_geometry
+from qcompass_core.m13_classical_reference import (
+    InvalidMoleculeError,
+    build_molecule,
+    parse_geometry,
+)
 
 gto = pytest.importorskip("pyscf.gto")  # pragma: no cover - optional
 
@@ -62,8 +66,8 @@ def test_a_file_is_never_opened(tmp_path: Path, monkeypatch: pytest.MonkeyPatch)
     "9,0,0,0; h@1 0 0 1.",
     "# comment\nN 0 0 0\n\n N\t0 0 1.0975 ",
     "H; F 1 0.9",
-    "H\nH 1 2.67247631453057\nH 1 4.22555607338457 2 50.7684795164077\n"
-    "H 1 2.90305235726773 2 79.3904651036893 3 6.20854462618583",
+    ("H\nH 1 2.67247631453057\nH 1 4.22555607338457 2 50.7684795164077\n"
+     "H 1 2.90305235726773 2 79.3904651036893 3 6.20854462618583"),
 ], ids=["water", "charges-and-labels", "comments-and-tabs", "bond", "z-matrix"])
 def test_the_atoms_are_the_ones_pyscf_reads(text: str) -> None:
     """Bit for bit, so no energy changes."""

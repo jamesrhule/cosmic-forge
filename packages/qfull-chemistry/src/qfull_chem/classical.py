@@ -24,7 +24,11 @@ from typing import Any, TypedDict
 from pydantic import ValidationError
 from qcompass_core import PySCFAdapter, hash_payload
 from qcompass_core.errors import ClassicalReferenceError
-from qcompass_core.m13_classical_reference import InvalidMoleculeError, build_molecule, require_converged
+from qcompass_core.m13_classical_reference import (
+    InvalidMoleculeError,
+    build_molecule,
+    require_converged,
+)
 
 from .manifest import ChemistryProblem
 

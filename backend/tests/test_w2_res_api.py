@@ -410,11 +410,12 @@ WRITTEN = {
 }
 
 
-@pytest.mark.parametrize("form", WRITTEN)
-@pytest.mark.parametrize("kind", [k for k in SECRETS])
+# All but one pair: a first line of three characters is not how anything wraps a JWT.
+_PAIRS = [(k, f) for k in SECRETS for f in WRITTEN if (k, f) != ("jwt", "broken inside its prefix")]
+
+
+@pytest.mark.parametrize(("kind", "form"), _PAIRS)
 def test_a_secret_is_redacted_however_it_is_written(kind: str, form: str) -> None:
-    if (kind, form) == ("jwt", "broken inside its prefix"):
-        return  # a line of three characters is not how anything wraps a token
     text = WRITTEN[form](SECRETS[kind])
     assert redact_secrets(f"key={text} and more") == "key=[redacted] and more"
     assert redact_secrets([{"note": text}]) == [{"note": "[redacted]"}]
