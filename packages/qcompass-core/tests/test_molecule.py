@@ -11,6 +11,7 @@ import ast
 from pathlib import Path
 
 import pytest
+from pyscf import gto
 
 from qcompass_core import ClassicalReferenceError, PySCFAdapter
 from qcompass_core.m13_classical_reference import (
@@ -19,8 +20,6 @@ from qcompass_core.m13_classical_reference import (
     parse_geometry,
 )
 
-gto = pytest.importorskip("pyscf.gto")  # pragma: no cover - optional
-
 H2 = "H 0 0 0; H 0 0 0.74"
 PACKAGES = Path(__file__).resolve().parents[2]
 
@@ -28,6 +27,7 @@ PACKAGES = Path(__file__).resolve().parents[2]
 def _marker(tmp_path: Path) -> tuple[Path, str]:
     """A file, and an expression that would create it."""
     marker = tmp_path / "evaluated"
+    # Without a comma: PySCF takes one for a space, which would cut the expression short.
     return marker, f"__import__('pathlib').Path({str(marker)!r}).touch()"
 
 

@@ -1,0 +1,70 @@
+# W2-RES-API: evidence
+
+Branch `build/w2-res-backend`, base `3accb5a`. What changed, the decisions, the
+corrected tests and what other lanes need: `docs/build/lanes/W2-res-backend.md`.
+
+**Method.** Each residual was reproduced on the base first, and has tests that
+fail there for the residual's reason and pass here. The base sources are
+`git archive 3accb5a`, unpacked in the scratchpad; this branch's tests ran
+against them with `PYTHONPATH` on the base's `backend/src` and `packages/*/src`.
+For the package tests the three new helper modules (`molecule.py`,
+`quantum_path.py`, `report_seal.py`) were added to the base, where nothing calls
+them, so that a test fails on behaviour and not on its import. The repository's
+pytest plugin starts a throwaway PostgreSQL 16; no `DATABASE_URL` was set. No
+network, no paid or credentialed call; the papers were read from arXiv by hand.
+
+**Versions (R17).** Python 3.12.13, FastAPI 0.162.0, Starlette 1.10.0, pydantic
+2.14.2, SQLAlchemy 2.1.6, psycopg 3.3.6, PyJWT 2.15.1, httpx 0.28.1, PyYAML
+6.0.3, PySCF 2.14.0, NumPy 2.2.6, SciPy 1.18.1, pytest 9.2.0, PostgreSQL 16,
+bun 1.4.4, uv 0.11.32.
+
+## Done-when
+
+@DONEWHEN@
+
+## Before and after
+
+| Residual | Tests | Before (`3accb5a`) | After |
+|---|---|---|---|
+| critic-incidents | `test_w2_res_api.py`, the four janitor tests | 4 of 4 fail: one row per job, title `Job <uuid> dead-lettered`, run id in the body, open for ever | pass |
+| g1api-surrogate | same file, `test_half_a_surrogate_pair_*` | 3 of 4 fail with 500 | pass |
+| g1api-verdict-502 | `test_verdict_api.py` | 8 fail: criteria that are text, lists or null are 500; `DELIVERED` with no criterion met is 200; a hand-written file and an edited report are served as the latest | pass |
+| g1api-bad-database-url | `test_g1_api_no_database.py` | 11 fail: the lifespan raises `ValueError`, `ArgumentError`, `ModuleNotFoundError` or `TypeError`; `sqlite:///…` starts | pass |
+| ops1-foreign-driver | `test_cli_without_database.py` | 5 of 5 new URLs fail | pass |
+| g1api-run-404-code | `test_a_run_s_routes_agree_on_status_and_code` | 404 with `INVALID_INPUT` | 422 |
+| g1res-scan-list-row | the two scan tests | 2 of 2 fail: 500 for the list; 255 levels are stored, answered with 500, and break the list | pass |
+| g1res-model-limits | `test_a_problem_its_kernel_cannot_take_…` (21 cases), `test_parameters_too_large_…` | 22 of 22 fail: 202, then "internal error" or a number | pass |
+| w2res-geometry-eval (new, HIGH) | `test_molecule.py`, `test_an_expression_in_a_geometry_…` | the expression ran in all five geometry forms and both basis-data forms; a geometry that named an `.xyz` file was read and computed (−1.11676 Ha) | refused, nothing ran, nothing opened |
+| g1res-bench-quantum | `test_quantum_results.py` | 6 of 7 fail (the seventh tests the helper alone): the placeholder's number is stored and printed | pass |
+| sec-api-1, sec-api-2 | `test_the_literature_routes_…`, `test_metrics_need_…`, `test_only_these_routes_answer_without_a_credential`, A8 | 4 of 4 fail: 200 without a credential | pass |
+| sec-api-5 | `test_a_model_id_is_never_a_path`, `test_the_model_routes_answer_4xx_…` | 6 of 6 fail. Run by hand on the base: `install_model("../../escaped")` writes `~/escaped.gguf` and `~/escaped.manifest.json` | pass |
+| g1pass-verdict-cosmology | `test_phase3_verdict.py` | cosmology cannot be delivered; a comment or a note counted as a citation | pass |
+| g1pass-explain-audit | `test_explain_audit_gives_the_reason_…` | "FAIL with value=0.2 against tolerance=1000000.0", no reason | pass |
+| cite-guard-audit | `test_citations.py` | with the new records on the base, `test_every_citation_on_a_run_s_audit_is_verified` fails: its S15 block says nothing | pass |
+| ops5-redaction | the redaction tests | 35 of 36 fail (the other checks that plain text stays as it was); 128 kB of `-eyJaaaa` takes 3.7 s, and four times as long for each doubling | pass; 1 MB takes about a second or less for every pattern tried |
+| phys5-budget | `test_the_uncertainty_budget_is_called_nominal_…` | S9 and S5 give the number without a word about it | pass |
+
+Totals on the base: `test_w2_res_api.py` 78 failed, 4 passed (without the
+linear-time test, which would take minutes there); `test_citations.py`,
+`test_verdict_api.py`, `test_g1_api_no_database.py` and A8 together 21 failed,
+99 passed; the four package files 26 failed, 44 passed.
+
+## No physics result changed
+
+- 154 problems, edge values included, over the seven domains, before and after:
+  the 55 that run on both sides give the same number. The one difference, in the
+  last digit (O atom, CCSD(T)), also appears between two runs of the base.
+- `scripts/gen_domain_results.py --check`: exit 0. The seven domains' real runs
+  are the committed ones.
+- `test_the_atoms_are_the_ones_pyscf_reads` compares the parsed atoms with
+  PySCF's own for Cartesian and Z-matrix text, bit for bit.
+- `backend/audit/physics/**` and `golden.lock` are untouched. The only change in
+  `m7_infer` is the text of two notes.
+
+## The audit's citations
+
+`citations.json` has 17 new records, for what each check cites. The papers were
+read for this (`pdftotext` of the arXiv PDFs). Where a paper does not state the
+check itself, the record says so: 1702.07689 and 2007.08029 print no Bogoliubov
+coefficients (S1), 2007.08029 says nothing about H falling (S4), and we found no
+ghost bound in 2403.09373 (S10, which P1-08 settles).

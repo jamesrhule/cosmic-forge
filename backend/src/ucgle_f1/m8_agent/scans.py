@@ -193,14 +193,15 @@ def reset_scan_registry() -> None:
 
 
 def _part(stored: str | None) -> Any:
-    """One stored JSON part; None when it is nested too deeply to decode.
+    """One stored JSON part; None when Python cannot decode it (nested too
+    deeply, or an integer of more than 4300 digits; Postgres stores both).
 
     Not always an object: members can write rows through the Data API, and
     the route that serves the record checks it.
     """
     try:
         return json.loads(stored or "{}") or {}
-    except RecursionError:
+    except (RecursionError, ValueError):
         return None
 
 

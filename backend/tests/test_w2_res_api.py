@@ -209,7 +209,7 @@ def test_one_unreadable_scan_does_not_hide_the_others(api: Api) -> None:
     # Members can write this table through the Data API; these shapes are what they could write.
     for bad_id, column, value in (
         ("scan_list", "axes", "[1]"), ("scan_text", "payload", '"x"'), ("scan_number", "provenance", "5"),
-        ("scan_deep", "payload", _nested(5000)),
+        ("scan_deep", "payload", _nested(5000)), ("scan_digits", "payload", '{"n": ' + "7" * 5000 + "}"),
     ):
         _sql(f"insert into public.scans (scan_id, tenant_id, domain, kind, {column}) "
              "values (%s, %s::uuid, 'hep', 'k', %s::jsonb)", bad_id, api.tenant, value)
@@ -217,7 +217,9 @@ def test_one_unreadable_scan_does_not_hide_the_others(api: Api) -> None:
         listed = api.get(prefix)
         assert listed.status_code == 200, listed.text
         assert [s["scanId"] for s in listed.json()["scans"]] == [good]
-        assert set(listed.json()["unreadable"]) == {"scan_list", "scan_text", "scan_number", "scan_deep"}
+        assert set(listed.json()["unreadable"]) == {
+            "scan_list", "scan_text", "scan_number", "scan_deep", "scan_digits",
+        }
     assert "can be deleted" in _refused(api.get("/api/qcompass/scans/scan_deep"), 502, "UPSTREAM_FAILURE")
     assert api.client.delete("/api/qcompass/scans/scan_deep", headers=api.headers).status_code == 200
     assert api.get(f"/api/qcompass/scans/{good}").json()["payload"] == {"x": 1}
