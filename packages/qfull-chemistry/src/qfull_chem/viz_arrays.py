@@ -11,7 +11,8 @@ import math
 from typing import Any
 
 import numpy as np
-from qcompass_core.m13_classical_reference import build_molecule
+from qcompass_core.errors import ClassicalReferenceError
+from qcompass_core.m13_classical_reference import build_molecule, require_converged
 from qcompass_core.viz import NothingToDraw, same
 
 from .manifest import ChemistryProblem
@@ -23,6 +24,13 @@ MAX_DETERMINANTS = 8
 
 def viz_arrays(problem: ChemistryProblem, result: Any) -> dict[str, Any]:
     """SCF energy, orbital energies and occupations per iteration, and the leading determinants."""
+    try:
+        return _viz_arrays(problem, result)
+    except ClassicalReferenceError as exc:
+        raise NothingToDraw(f"The run's calculation, run again to be drawn: {exc}") from exc
+
+
+def _viz_arrays(problem: ChemistryProblem, result: Any) -> dict[str, Any]:
     if problem.molecule == "FeMoco_toy" or problem.geometry is None:
         raise NothingToDraw("This run has no classical reference, so there is no calculation to draw.")
     from pyscf import fci, scf
@@ -37,16 +45,15 @@ def viz_arrays(problem: ChemistryProblem, result: Any) -> dict[str, Any]:
     )
     e_hf = float(mf.kernel())
     steps.append((e_hf, np.array(mf.mo_energy), np.array(mf.mo_occ)))
-    if not mf.converged:
-        raise NothingToDraw("The Hartree–Fock iterations did not converge, so they are not drawn.")
+    require_converged(mf, "RHF")
     if classical.get("e_hf") is not None:
         same(e_hf, classical["e_hf"], "the Hartree–Fock energy")
 
     energy = float(result.classical_energy)
     if not math.isfinite(energy):
         raise NothingToDraw("This run has no classical energy, so there is no calculation to draw.")
-    notes = ["The iterations are those of the restricted Hartree–Fock step; the last point is the "
-             f"{result.classical_method} energy."]
+    notes = [("The iterations are those of the restricted Hartree–Fock step; the last point is the "
+             f"{result.classical_method} energy.")]
     tree: dict[str, Any] = {
         "scf": {
             "energy": np.array([s[0] for s in steps]),
@@ -57,6 +64,7 @@ def viz_arrays(problem: ChemistryProblem, result: Any) -> dict[str, Any]:
     if result.classical_method == "FCI" and mol.nao <= MAX_FCI_ORBITALS:
         solver = fci.FCI(mol, mf.mo_coeff)
         e_fci, vector = solver.kernel()
+        require_converged(solver, "FCI")
         same(float(e_fci), energy, "the FCI energy")
         norb = int(mol.nao)
         top = sorted(fci.addons.large_ci(vector, norb, mol.nelec, tol=1e-3, return_strs=False),

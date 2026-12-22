@@ -10,19 +10,15 @@ const h = vi.hoisted(() => ({
 vi.mock("@/lib/sdk", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/sdk")>()),
   usesApi: () => h.api,
+  api: async <T,>(call: (client: { postJson: typeof post }) => Promise<T>) =>
+    call({ postJson: post }),
 }));
-vi.mock("@/lib/apiClient", async (importOriginal) => {
-  const real = await importOriginal<typeof import("@/lib/apiClient")>();
-  return {
-    ...real,
-    apiFetch: async (path: string, opts: { body: unknown }) => {
-      h.asked.push([path, opts.body]);
-      const res = h.answer(opts.body);
-      if (!res.ok) throw new ServiceError("INVALID_INPUT", "hilltop: 'mu' must be positive");
-      return res.json();
-    },
-  };
-});
+async function post(path: string, body: unknown): Promise<unknown> {
+  h.asked.push([path, body]);
+  const res = h.answer(body);
+  if (!res.ok) throw new ServiceError("INVALID_INPUT", "hilltop: 'mu' must be positive");
+  return res.json();
+}
 vi.mock("@/components/visualizer/lazy/potential-preview-chart-inner", () => ({
   default: (props: typeof h.chart) => {
     h.chart = props;

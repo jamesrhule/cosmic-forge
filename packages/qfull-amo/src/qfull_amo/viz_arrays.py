@@ -71,8 +71,8 @@ def viz_arrays(problem: AMOProblem, result: Any) -> dict[str, Any]:
                 "detail": "The kernel's own Hamiltonian, solved again for the state behind the run's energy.",
                 "axis": {"label": "ground state", "unit": ""}, "r_blockade": float(p.blockade_radius),
                 "labels": {"positions": "lattice spacings"},
-                "notes": ["Positions in units of the spacing. The blockade radius is the run's input; its repulsion "
-                          "falls as the radius grows (see the result's note)."],
+                "notes": [("Positions in units of the spacing. The blockade radius is the run's input; its repulsion "
+                          "falls as the radius grows (see the result's note).")],
             },
         }
     p_mis = problem.mis_toy

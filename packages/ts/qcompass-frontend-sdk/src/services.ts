@@ -159,6 +159,17 @@ export function streamRun(
   }) as AsyncGenerator<QcompassRunStreamEvent>;
 }
 
+// ── Configurator ───────────────────────────────────────────────────
+
+/** V(ψ) of a built-in potential, as M2 computes it for these parameters. */
+export function previewPotential(
+  client: QcompassClient,
+  body: JsonRequest<"/api/qcompass/potential/preview", "post">,
+  signal?: AbortSignal,
+): Promise<JsonResponse<"/api/qcompass/potential/preview", "post">> {
+  return client.postJson("/api/qcompass/potential/preview", body, { signal });
+}
+
 // ── Visualization ──────────────────────────────────────────────────
 
 export function getVisualization(

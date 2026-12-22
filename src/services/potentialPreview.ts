@@ -6,9 +6,10 @@
  * (`src/lib/potential-previews.json`, written by `scripts/gen_potential_vectors.py`
  * with the same function). The browser has no copy of the expressions.
  */
+import * as sdk from "@qcompass/frontend-sdk";
 import bundled from "@/lib/potential-previews.json";
 import { defaultsForPotential } from "@/lib/configDefaults";
-import { apiFetch } from "@/lib/apiClient";
+import { api } from "@/lib/sdk";
 import type { PotentialKind } from "@/types/domain";
 
 /** ψ in M_Pl and V in M_Pl⁴; `null` where V is not finite. */
@@ -65,13 +66,9 @@ export function bundledPreview(
 
 /** @endpoint POST /api/qcompass/potential/preview */
 export async function previewPotential(
-  kind: PotentialKind,
+  kind: Exclude<PotentialKind, "custom">,
   given: Record<string, number>,
   signal?: AbortSignal,
 ): Promise<PotentialPreview> {
-  return apiFetch<PotentialPreview>("/api/qcompass/potential/preview", {
-    method: "POST",
-    body: { kind, params: previewParams(kind, given) },
-    signal,
-  });
+  return api((c) => sdk.previewPotential(c, { kind, params: previewParams(kind, given) }, signal));
 }

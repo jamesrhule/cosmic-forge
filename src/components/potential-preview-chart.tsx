@@ -41,7 +41,7 @@ function useEnginePreview(
     if (!wanted) return;
     const ctrl = new AbortController();
     const timer = setTimeout(() => {
-      const [k, p] = JSON.parse(key) as [PotentialKind, Record<string, number>];
+      const [k, p] = JSON.parse(key) as [Exclude<PotentialKind, "custom">, Record<string, number>];
       previewPotential(k, p, ctrl.signal).then(
         (preview) => !ctrl.signal.aborted && setLoaded({ preview }),
         (err: unknown) =>
