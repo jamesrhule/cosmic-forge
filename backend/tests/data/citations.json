@@ -1447,6 +1447,21 @@
       "where": "Table III",
       "says": "RHF, CCSD and CCSD(T) energies of N2 in cc-pVDZ at 2.118 bohr, all electrons correlated.",
       "checked": "2026-12-22"
+    },
+    {
+      "file": "packages/qcompass-bench/src/qcompass_bench/circuits.py",
+      "id": "2308.04481",
+      "where": "Eq. 2, p. 5",
+      "says": "Lattice Schwinger Hamiltonian with open boundaries after the Jordan-Wigner map: (m/2) Σ[(-1)^j Z_j + 1] over 2L sites, (1/2) Σ(σ⁺σ⁻ + h.c.) over neighbours, (g²/2) Σ_j(Σ_{k≤j} Q_k)² with Q_k = -(Z_k + (-1)^k)/2.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "packages/qcompass-bench/tests/test_bench_circuits.py",
+      "id": "2308.04481",
+      "where": "Table I, p. 10, rows L = 6 and 7, columns exact",
+      "printed": "ε = -0.30791, χ = 0.32720; ε = -0.31117, χ = 0.32947",
+      "says": "Vacuum energy per spatial site and chiral condensate of the Schwinger model at m = 0.5, g = 0.3 (chiral condensate: Eq. 3 of the same paper).",
+      "checked": "2026-12-22"
     }
   ]
 }

@@ -14,6 +14,8 @@ from typing import Any
 from .classical import compute_reference
 from .manifest import CondMatProblem
 
+KERNEL = "phase1_placeholder"
+
 
 @dataclass
 class IBMOutcome:
@@ -55,11 +57,12 @@ def _run_kernel(problem: CondMatProblem) -> tuple[float, dict[str, Any]]:
         raise ImportError(msg) from exc
 
     # Phase-1 kernel: returns the classical energy as a placeholder
-    # so the dispatch shape is exercisable end-to-end. Phase-2 wires
-    # a real VQE / hardware-efficient ansatz.
+    # so the dispatch shape is exercisable end-to-end; the plugin drops
+    # it (qcompass_core.quantum_path). Phase-2 wires a real VQE /
+    # hardware-efficient ansatz and gives KERNEL its name.
     classical = compute_reference(problem)
     return classical["energy"], {
-        "kernel": "phase1_placeholder",
+        "kernel": KERNEL,
         "kind": problem.kind,
         "shots": problem.shots,
     }

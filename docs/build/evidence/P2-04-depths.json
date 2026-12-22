@@ -1,0 +1,1103 @@
+{
+ "rows": [
+  {
+   "circuit": "heisenberg-1d",
+   "case": "pytket",
+   "qubits": 10,
+   "steps": 20,
+   "time": 2.0,
+   "records": [
+    {
+     "name": "pytket",
+     "parameters": {
+      "allow_swaps": false
+     },
+     "runtime_ms": 21670,
+     "versions": {
+      "qiskit": "2.6.1",
+      "pytket": "2.18.6",
+      "pytket-qiskit": "0.79.0"
+     },
+     "applied": true,
+     "notes": "FullPeepholeOptimise. Qiskit's compiler alone reaches 354 layers, 123 of two-qubit gates, this 371 layers, 123 of two-qubit gates.",
+     "depth_before": 1041,
+     "depth_after": 743,
+     "two_qubit_depth_before": 480,
+     "two_qubit_depth_after": 123,
+     "compiled_depth_before": 354,
+     "compiled_depth_after": 371,
+     "compiled_two_qubit_depth_before": 123,
+     "compiled_two_qubit_depth_after": 123,
+     "circuits": 1,
+     "sampling_overhead": 1.0,
+     "error_bound": 0.0,
+     "fidelity_loss": 0.0
+    }
+   ],
+   "exact": [
+    0.18198171411064584,
+    -0.353071339646525
+   ],
+   "error_before": [
+    -0.0001882854898616615,
+    0.000513017652126524
+   ],
+   "error_after": [
+    -0.00018828548985036497,
+    0.0005130176521351837
+   ],
+   "moved": 1.1296519275560968e-14,
+   "sampled": false
+  },
+  {
+   "circuit": "heisenberg-1d",
+   "case": "obp",
+   "qubits": 10,
+   "steps": 20,
+   "time": 2.0,
+   "records": [
+    {
+     "name": "obp",
+     "parameters": {
+      "threshold": 0.01,
+      "max_qwc_groups": 10,
+      "max_paulis": 2000
+     },
+     "runtime_ms": 1095,
+     "versions": {
+      "qiskit": "2.6.1",
+      "qiskit-addon-obp": "0.3.0",
+      "qiskit-addon-utils": "0.4.0"
+     },
+     "applied": true,
+     "notes": "9 slices moved into the observables.",
+     "depth_before": 1041,
+     "depth_after": 1002,
+     "two_qubit_depth_before": 480,
+     "two_qubit_depth_after": 462,
+     "compiled_depth_before": 354,
+     "compiled_depth_after": 337,
+     "compiled_two_qubit_depth_before": 123,
+     "compiled_two_qubit_depth_after": 117,
+     "circuits": 8,
+     "sampling_overhead": 1.4430827596862392,
+     "error_bound": 0.008832381927541069,
+     "fidelity_loss": 0.0
+    }
+   ],
+   "exact": [
+    0.18198171411064584,
+    -0.353071339646525
+   ],
+   "error_before": [
+    -0.0001882854898616615,
+    0.000513017652126524
+   ],
+   "error_after": [
+    0.0007980694131171917,
+    0.00021973255536394953
+   ],
+   "moved": 0.0009863549029788532,
+   "sampled": false
+  },
+  {
+   "circuit": "heisenberg-1d",
+   "case": "mpf",
+   "qubits": 10,
+   "steps": 20,
+   "time": 2.0,
+   "records": [
+    {
+     "name": "mpf",
+     "parameters": {
+      "order": 2,
+      "symmetric": true,
+      "trotter_steps": "3,4,5",
+      "steps": 20
+     },
+     "runtime_ms": 406,
+     "versions": {
+      "qiskit": "2.6.1",
+      "qiskit-addon-mpf": "0.3.0"
+     },
+     "applied": true,
+     "notes": "Weights 0.723214, -4.06349, 4.34028. The error has no bound.",
+     "depth_before": 1041,
+     "depth_after": 261,
+     "two_qubit_depth_before": 480,
+     "two_qubit_depth_after": 120,
+     "compiled_depth_before": 354,
+     "compiled_depth_after": 99,
+     "compiled_two_qubit_depth_before": 123,
+     "compiled_two_qubit_depth_after": 33,
+     "circuits": 3,
+     "sampling_overhead": 83.30183925410402,
+     "error_bound": null,
+     "fidelity_loss": 0.0
+    }
+   ],
+   "exact": [
+    0.18198171411064584,
+    -0.353071339646525
+   ],
+   "error_before": [
+    -0.0001882854898616615,
+    0.000513017652126524
+   ],
+   "error_after": [
+    2.307167859816328e-06,
+    1.2570967457548043e-06
+   ],
+   "moved": 0.0005117605553807691,
+   "sampled": false
+  },
+  {
+   "circuit": "heisenberg-1d",
+   "case": "mpf+obp",
+   "qubits": 10,
+   "steps": 20,
+   "time": 2.0,
+   "records": [
+    {
+     "name": "mpf",
+     "parameters": {
+      "order": 2,
+      "symmetric": true,
+      "trotter_steps": "1,2,3",
+      "steps": 20
+     },
+     "runtime_ms": 220,
+     "versions": {
+      "qiskit": "2.6.1",
+      "qiskit-addon-mpf": "0.3.0"
+     },
+     "applied": true,
+     "notes": "Weights 0.0416667, -1.06667, 2.025. The error has no bound.",
+     "depth_before": 1041,
+     "depth_after": 157,
+     "two_qubit_depth_before": 480,
+     "two_qubit_depth_after": 72,
+     "compiled_depth_before": 354,
+     "compiled_depth_after": 64,
+     "compiled_two_qubit_depth_before": 123,
+     "compiled_two_qubit_depth_after": 21,
+     "circuits": 3,
+     "sampling_overhead": 9.817777777772804,
+     "error_bound": null,
+     "fidelity_loss": 0.0
+    },
+    {
+     "name": "obp",
+     "parameters": {
+      "threshold": 0.01,
+      "max_qwc_groups": 10,
+      "max_paulis": 2000
+     },
+     "runtime_ms": 419,
+     "versions": {
+      "qiskit": "2.6.1",
+      "qiskit-addon-obp": "0.3.0",
+      "qiskit-addon-utils": "0.4.0"
+     },
+     "applied": true,
+     "notes": "12 slices moved into the observables.",
+     "depth_before": 157,
+     "depth_after": 139,
+     "two_qubit_depth_before": 72,
+     "two_qubit_depth_after": 64,
+     "compiled_depth_before": 64,
+     "compiled_depth_after": 59,
+     "compiled_two_qubit_depth_before": 21,
+     "compiled_two_qubit_depth_after": 18,
+     "circuits": 24,
+     "sampling_overhead": 6.244456445835353,
+     "error_bound": 0.009245572609744698,
+     "fidelity_loss": 0.0
+    }
+   ],
+   "exact": [
+    0.18198171411064584,
+    -0.353071339646525
+   ],
+   "error_before": [
+    -0.0001882854898616615,
+    0.000513017652126524
+   ],
+   "error_after": [
+    0.0007796647627444364,
+    5.771173012919517e-05
+   ],
+   "moved": 0.0009679502526060979,
+   "sampled": false
+  },
+  {
+   "circuit": "heisenberg-1d",
+   "case": "cutting",
+   "qubits": 10,
+   "steps": 20,
+   "time": 2.0,
+   "records": [
+    {
+     "name": "cutting",
+     "parameters": {
+      "max_subcircuit_width": 6,
+      "max_sampling_overhead": 1024.0,
+      "seed": 0
+     },
+     "runtime_ms": 1385,
+     "versions": {
+      "qiskit": "2.6.1",
+      "qiskit-addon-cutting": "0.10.1"
+     },
+     "applied": false,
+     "notes": "Not applied: the cheapest cuts found need 1.8e+57 times the shots, more than the 1024 allowed.",
+     "depth_before": 1041,
+     "depth_after": 1041,
+     "two_qubit_depth_before": 480,
+     "two_qubit_depth_after": 480,
+     "compiled_depth_before": 354,
+     "compiled_depth_after": 354,
+     "compiled_two_qubit_depth_before": 123,
+     "compiled_two_qubit_depth_after": 123,
+     "circuits": 1,
+     "sampling_overhead": 1.0,
+     "error_bound": 0.0,
+     "fidelity_loss": 0.0
+    }
+   ],
+   "exact": [
+    0.18198171411064584,
+    -0.353071339646525
+   ],
+   "error_before": [
+    -0.0001882854898616615,
+    0.000513017652126524
+   ]
+  },
+  {
+   "circuit": "heisenberg-1d",
+   "case": "one step, cutting",
+   "qubits": 10,
+   "steps": 1,
+   "time": 2.0,
+   "records": [
+    {
+     "name": "cutting",
+     "parameters": {
+      "max_subcircuit_width": 6,
+      "max_sampling_overhead": 1024.0,
+      "seed": 0
+     },
+     "runtime_ms": 468,
+     "versions": {
+      "qiskit": "2.6.1",
+      "qiskit-addon-cutting": "0.10.1"
+     },
+     "applied": true,
+     "notes": "At most 6 qubits at a time.",
+     "depth_before": 53,
+     "depth_after": 29,
+     "two_qubit_depth_before": 24,
+     "two_qubit_depth_after": 9,
+     "compiled_depth_before": 28,
+     "compiled_depth_after": 28,
+     "compiled_two_qubit_depth_before": 9,
+     "compiled_two_qubit_depth_after": 9,
+     "circuits": 128,
+     "sampling_overhead": 256.0,
+     "error_bound": 0.0,
+     "fidelity_loss": 0.0
+    }
+   ],
+   "exact": [
+    0.18198171411064584,
+    -0.353071339646525
+   ],
+   "error_before": [
+    -0.042881718554976245,
+    0.24217320653225693
+   ],
+   "error_after": [
+    -0.054037151610645734,
+    0.23134802714652491
+   ],
+   "moved": 0.01115543305566949,
+   "sampled": true
+  },
+  {
+   "circuit": "heisenberg-1d",
+   "case": "aqc_tensor",
+   "qubits": 10,
+   "steps": 20,
+   "time": 2.0,
+   "records": [
+    {
+     "name": "aqc_tensor",
+     "parameters": {
+      "bond_dim": 64,
+      "target_fidelity": 0.9999,
+      "max_seconds": 600.0
+     },
+     "runtime_ms": 124647,
+     "versions": {
+      "qiskit": "2.6.1",
+      "qiskit-addon-aqc-tensor": "0.3.2",
+      "qiskit-aer": "0.18.2"
+     },
+     "applied": true,
+     "notes": "",
+     "depth_before": 1041,
+     "depth_after": 73,
+     "two_qubit_depth_before": 480,
+     "two_qubit_depth_after": 21,
+     "compiled_depth_before": 354,
+     "compiled_depth_after": 79,
+     "compiled_two_qubit_depth_before": 123,
+     "compiled_two_qubit_depth_after": 21,
+     "circuits": 1,
+     "sampling_overhead": 1.0,
+     "error_bound": 0.01989714117076591,
+     "fidelity_loss": 9.897405669234693e-05
+    }
+   ],
+   "exact": [
+    0.18198171411064584,
+    -0.353071339646525
+   ],
+   "error_before": [
+    -0.0001882854898616615,
+    0.000513017652126524
+   ],
+   "error_after": [
+    0.0013805669430334566,
+    0.003764065784145676
+   ],
+   "moved": 0.003251048132019152,
+   "sampled": false
+  },
+  {
+   "circuit": "otoc-loschmidt",
+   "case": "pytket",
+   "qubits": 8,
+   "steps": 20,
+   "time": 2.0,
+   "records": [
+    {
+     "name": "pytket",
+     "parameters": {
+      "allow_swaps": false
+     },
+     "runtime_ms": 27201,
+     "versions": {
+      "qiskit": "2.6.1",
+      "pytket": "2.18.6",
+      "pytket-qiskit": "0.79.0"
+     },
+     "applied": true,
+     "notes": "FullPeepholeOptimise. Qiskit's compiler alone reaches 715 layers, 242 of two-qubit gates, this 772 layers, 242 of two-qubit gates.",
+     "depth_before": 2081,
+     "depth_after": 1457,
+     "two_qubit_depth_before": 960,
+     "two_qubit_depth_after": 242,
+     "compiled_depth_before": 715,
+     "compiled_depth_after": 772,
+     "compiled_two_qubit_depth_before": 242,
+     "compiled_two_qubit_depth_after": 242,
+     "circuits": 1,
+     "sampling_overhead": 1.0,
+     "error_bound": 0.0,
+     "fidelity_loss": 0.0
+    }
+   ],
+   "exact": [
+    0.9999809870736399
+   ],
+   "error_before": [
+    3.9571407328686803e-07
+   ],
+   "error_after": [
+    3.9571407339789033e-07
+   ],
+   "moved": 1.1102230246251565e-16,
+   "sampled": false
+  },
+  {
+   "circuit": "otoc-loschmidt",
+   "case": "obp",
+   "qubits": 8,
+   "steps": 20,
+   "time": 2.0,
+   "records": [
+    {
+     "name": "obp",
+     "parameters": {
+      "threshold": 0.01,
+      "max_qwc_groups": 10,
+      "max_paulis": 2000
+     },
+     "runtime_ms": 1922,
+     "versions": {
+      "qiskit": "2.6.1",
+      "qiskit-addon-obp": "0.3.0",
+      "qiskit-addon-utils": "0.4.0"
+     },
+     "applied": true,
+     "notes": "23 slices moved into the observables.",
+     "depth_before": 2081,
+     "depth_after": 1982,
+     "two_qubit_depth_before": 960,
+     "two_qubit_depth_after": 914,
+     "compiled_depth_before": 715,
+     "compiled_depth_after": 682,
+     "compiled_two_qubit_depth_before": 242,
+     "compiled_two_qubit_depth_after": 230,
+     "circuits": 8,
+     "sampling_overhead": 1.4040717932950273,
+     "error_bound": 0.009958339000245777,
+     "fidelity_loss": 0.0
+    }
+   ],
+   "exact": [
+    0.9999809870736399
+   ],
+   "error_before": [
+    3.9571407328686803e-07
+   ],
+   "error_after": [
+    0.0037500584523250113
+   ],
+   "moved": 0.0037496627382517245,
+   "sampled": false
+  },
+  {
+   "circuit": "otoc-loschmidt",
+   "case": "mpf",
+   "qubits": 8,
+   "steps": 20,
+   "time": 2.0,
+   "records": [
+    {
+     "name": "mpf",
+     "parameters": {
+      "order": 2,
+      "symmetric": true,
+      "trotter_steps": "3,4,5",
+      "steps": 20
+     },
+     "runtime_ms": 344,
+     "versions": {
+      "qiskit": "2.6.1",
+      "qiskit-addon-mpf": "0.3.0"
+     },
+     "applied": true,
+     "notes": "Weights 0.723214, -4.06349, 4.34028. The error has no bound.",
+     "depth_before": 2081,
+     "depth_after": 521,
+     "two_qubit_depth_before": 960,
+     "two_qubit_depth_after": 240,
+     "compiled_depth_before": 715,
+     "compiled_depth_after": 190,
+     "compiled_two_qubit_depth_before": 242,
+     "compiled_two_qubit_depth_after": 62,
+     "circuits": 3,
+     "sampling_overhead": 83.30183925410402,
+     "error_bound": null,
+     "fidelity_loss": 0.0
+    }
+   ],
+   "exact": [
+    0.9999809870736399
+   ],
+   "error_before": [
+    3.9571407328686803e-07
+   ],
+   "error_after": [
+    -2.403744203682834e-09
+   ],
+   "moved": 3.9811781749055086e-07,
+   "sampled": false
+  },
+  {
+   "circuit": "otoc-loschmidt",
+   "case": "mpf+obp",
+   "qubits": 8,
+   "steps": 20,
+   "time": 2.0,
+   "records": [
+    {
+     "name": "mpf",
+     "parameters": {
+      "order": 2,
+      "symmetric": true,
+      "trotter_steps": "1,2,3",
+      "steps": 20
+     },
+     "runtime_ms": 220,
+     "versions": {
+      "qiskit": "2.6.1",
+      "qiskit-addon-mpf": "0.3.0"
+     },
+     "applied": true,
+     "notes": "Weights 0.0416667, -1.06667, 2.025. The error has no bound.",
+     "depth_before": 2081,
+     "depth_after": 313,
+     "two_qubit_depth_before": 960,
+     "two_qubit_depth_after": 144,
+     "compiled_depth_before": 715,
+     "compiled_depth_after": 120,
+     "compiled_two_qubit_depth_before": 242,
+     "compiled_two_qubit_depth_after": 38,
+     "circuits": 3,
+     "sampling_overhead": 9.817777777772804,
+     "error_bound": null,
+     "fidelity_loss": 0.0
+    },
+    {
+     "name": "obp",
+     "parameters": {
+      "threshold": 0.01,
+      "max_qwc_groups": 10,
+      "max_paulis": 2000
+     },
+     "runtime_ms": 800,
+     "versions": {
+      "qiskit": "2.6.1",
+      "qiskit-addon-obp": "0.3.0",
+      "qiskit-addon-utils": "0.4.0"
+     },
+     "applied": true,
+     "notes": "40 slices moved into the observables.",
+     "depth_before": 313,
+     "depth_after": 274,
+     "two_qubit_depth_before": 144,
+     "two_qubit_depth_after": 126,
+     "compiled_depth_before": 120,
+     "compiled_depth_after": 102,
+     "compiled_two_qubit_depth_before": 38,
+     "compiled_two_qubit_depth_after": 32,
+     "circuits": 24,
+     "sampling_overhead": 7.9277123310663855,
+     "error_bound": 0.027722937940147272,
+     "fidelity_loss": 0.0
+    }
+   ],
+   "exact": [
+    0.9999809870736399
+   ],
+   "error_before": [
+    3.9571407328686803e-07
+   ],
+   "error_after": [
+    0.008738728264601758
+   ],
+   "moved": 0.008738332550528471,
+   "sampled": false
+  },
+  {
+   "circuit": "otoc-loschmidt",
+   "case": "cutting",
+   "qubits": 8,
+   "steps": 20,
+   "time": 2.0,
+   "records": [
+    {
+     "name": "cutting",
+     "parameters": {
+      "max_subcircuit_width": 5,
+      "max_sampling_overhead": 1024.0,
+      "seed": 0
+     },
+     "runtime_ms": 2660,
+     "versions": {
+      "qiskit": "2.6.1",
+      "qiskit-addon-cutting": "0.10.1"
+     },
+     "applied": false,
+     "notes": "Not applied: the cheapest cuts found need 3.23e+114 times the shots, more than the 1024 allowed.",
+     "depth_before": 2081,
+     "depth_after": 2081,
+     "two_qubit_depth_before": 960,
+     "two_qubit_depth_after": 960,
+     "compiled_depth_before": 715,
+     "compiled_depth_after": 715,
+     "compiled_two_qubit_depth_before": 242,
+     "compiled_two_qubit_depth_after": 242,
+     "circuits": 1,
+     "sampling_overhead": 1.0,
+     "error_bound": 0.0,
+     "fidelity_loss": 0.0
+    }
+   ],
+   "exact": [
+    0.9999809870736399
+   ],
+   "error_before": [
+    3.9571407328686803e-07
+   ]
+  },
+  {
+   "circuit": "otoc-loschmidt",
+   "case": "one step, cutting",
+   "qubits": 8,
+   "steps": 1,
+   "time": 2.0,
+   "records": [
+    {
+     "name": "cutting",
+     "parameters": {
+      "max_subcircuit_width": 5,
+      "max_sampling_overhead": 1024.0,
+      "seed": 0
+     },
+     "runtime_ms": 638,
+     "versions": {
+      "qiskit": "2.6.1",
+      "qiskit-addon-cutting": "0.10.1"
+     },
+     "applied": true,
+     "notes": "At most 5 qubits at a time.",
+     "depth_before": 105,
+     "depth_after": 48,
+     "two_qubit_depth_before": 48,
+     "two_qubit_depth_after": 14,
+     "compiled_depth_before": 48,
+     "compiled_depth_after": 48,
+     "compiled_two_qubit_depth_before": 14,
+     "compiled_two_qubit_depth_after": 14,
+     "circuits": 128,
+     "sampling_overhead": 256.0,
+     "error_bound": 0.0,
+     "fidelity_loss": 0.0
+    }
+   ],
+   "exact": [
+    0.9999809870736399
+   ],
+   "error_before": [
+    1.901292636008467e-05
+   ],
+   "error_after": [
+    0.0048865754263601735
+   ],
+   "moved": 0.004867562500000089,
+   "sampled": true
+  },
+  {
+   "circuit": "otoc-loschmidt",
+   "case": "aqc_tensor",
+   "qubits": 8,
+   "steps": 20,
+   "time": 2.0,
+   "records": [
+    {
+     "name": "aqc_tensor",
+     "parameters": {
+      "bond_dim": 64,
+      "target_fidelity": 0.9999,
+      "max_seconds": 600.0
+     },
+     "runtime_ms": 19751,
+     "versions": {
+      "qiskit": "2.6.1",
+      "qiskit-addon-aqc-tensor": "0.3.2",
+      "qiskit-aer": "0.18.2"
+     },
+     "applied": true,
+     "notes": "",
+     "depth_before": 2081,
+     "depth_after": 127,
+     "two_qubit_depth_before": 960,
+     "two_qubit_depth_after": 39,
+     "compiled_depth_before": 715,
+     "compiled_depth_after": 143,
+     "compiled_two_qubit_depth_before": 242,
+     "compiled_two_qubit_depth_after": 39,
+     "circuits": 1,
+     "sampling_overhead": 1.0,
+     "error_bound": 0.018471762095285775,
+     "fidelity_loss": 8.530149872620907e-05
+    }
+   ],
+   "exact": [
+    0.9999809870736399
+   ],
+   "error_before": [
+    3.9571407328686803e-07
+   ],
+   "error_after": [
+    7.153627473388546e-06
+   ],
+   "moved": 6.757913400101678e-06,
+   "sampled": false
+  },
+  {
+   "circuit": "schwinger-1plus1d",
+   "case": "pytket",
+   "qubits": 6,
+   "steps": 20,
+   "time": 2.0,
+   "records": [
+    {
+     "name": "pytket",
+     "parameters": {
+      "allow_swaps": false
+     },
+     "runtime_ms": 12555,
+     "versions": {
+      "qiskit": "2.6.1",
+      "pytket": "2.18.6",
+      "pytket-qiskit": "0.79.0"
+     },
+     "applied": true,
+     "notes": "FullPeepholeOptimise. Qiskit's compiler alone reaches 1332 layers, 642 of two-qubit gates, this 1530 layers, 642 of two-qubit gates.",
+     "depth_before": 1621,
+     "depth_after": 2857,
+     "two_qubit_depth_before": 840,
+     "two_qubit_depth_after": 642,
+     "compiled_depth_before": 1332,
+     "compiled_depth_after": 1530,
+     "compiled_two_qubit_depth_before": 642,
+     "compiled_two_qubit_depth_after": 642,
+     "circuits": 1,
+     "sampling_overhead": 1.0,
+     "error_bound": 0.0,
+     "fidelity_loss": 0.0
+    }
+   ],
+   "exact": [
+    -0.01859643499612748,
+    -0.16496921967559897
+   ],
+   "error_before": [
+    9.021722842200361e-05,
+    -9.405661192851689e-05
+   ],
+   "error_after": [
+    9.021722842962598e-05,
+    -9.405661192452008e-05
+   ],
+   "moved": 7.62237495344209e-15,
+   "sampled": false
+  },
+  {
+   "circuit": "schwinger-1plus1d",
+   "case": "obp",
+   "qubits": 6,
+   "steps": 20,
+   "time": 2.0,
+   "records": [
+    {
+     "name": "obp",
+     "parameters": {
+      "threshold": 0.01,
+      "max_qwc_groups": 10,
+      "max_paulis": 2000
+     },
+     "runtime_ms": 756,
+     "versions": {
+      "qiskit": "2.6.1",
+      "qiskit-addon-obp": "0.3.0",
+      "qiskit-addon-utils": "0.4.0"
+     },
+     "applied": true,
+     "notes": "7 slices moved into the observables.",
+     "depth_before": 1621,
+     "depth_after": 1597,
+     "two_qubit_depth_before": 840,
+     "two_qubit_depth_after": 830,
+     "compiled_depth_before": 1332,
+     "compiled_depth_after": 1310,
+     "compiled_two_qubit_depth_before": 642,
+     "compiled_two_qubit_depth_after": 636,
+     "circuits": 9,
+     "sampling_overhead": 1.2171665342024618,
+     "error_bound": 0.009986597825803368,
+     "fidelity_loss": 0.0
+    }
+   ],
+   "exact": [
+    -0.01859643499612748,
+    -0.16496921967559897
+   ],
+   "error_before": [
+    9.021722842200361e-05,
+    -9.405661192851689e-05
+   ],
+   "error_after": [
+    0.0024352750148501773,
+    0.00046733310708771403
+   ],
+   "moved": 0.0023450577864281737,
+   "sampled": false
+  },
+  {
+   "circuit": "schwinger-1plus1d",
+   "case": "mpf",
+   "qubits": 6,
+   "steps": 20,
+   "time": 2.0,
+   "records": [
+    {
+     "name": "mpf",
+     "parameters": {
+      "order": 2,
+      "symmetric": true,
+      "trotter_steps": "3,4,5",
+      "steps": 20
+     },
+     "runtime_ms": 104,
+     "versions": {
+      "qiskit": "2.6.1",
+      "qiskit-addon-mpf": "0.3.0"
+     },
+     "applied": true,
+     "notes": "Weights 0.723214, -4.06349, 4.34028. The error has no bound.",
+     "depth_before": 1621,
+     "depth_after": 406,
+     "two_qubit_depth_before": 840,
+     "two_qubit_depth_after": 210,
+     "compiled_depth_before": 1332,
+     "compiled_depth_after": 337,
+     "compiled_two_qubit_depth_before": 642,
+     "compiled_two_qubit_depth_after": 162,
+     "circuits": 3,
+     "sampling_overhead": 83.30183925410402,
+     "error_bound": null,
+     "fidelity_loss": 0.0
+    }
+   ],
+   "exact": [
+    -0.01859643499612748,
+    -0.16496921967559897
+   ],
+   "error_before": [
+    9.021722842200361e-05,
+    -9.405661192851689e-05
+   ],
+   "error_after": [
+    -6.677905724206817e-05,
+    2.9777749061654646e-05
+   ],
+   "moved": 0.00015699628566407178,
+   "sampled": false
+  },
+  {
+   "circuit": "schwinger-1plus1d",
+   "case": "mpf+obp",
+   "qubits": 6,
+   "steps": 20,
+   "time": 2.0,
+   "records": [
+    {
+     "name": "mpf",
+     "parameters": {
+      "order": 2,
+      "symmetric": true,
+      "trotter_steps": "1,2,3",
+      "steps": 20
+     },
+     "runtime_ms": 494,
+     "versions": {
+      "qiskit": "2.6.1",
+      "qiskit-addon-mpf": "0.3.0"
+     },
+     "applied": true,
+     "notes": "Weights 0.0416667, -1.06667, 2.025. The error has no bound.",
+     "depth_before": 1621,
+     "depth_after": 244,
+     "two_qubit_depth_before": 840,
+     "two_qubit_depth_after": 126,
+     "compiled_depth_before": 1332,
+     "compiled_depth_after": 210,
+     "compiled_two_qubit_depth_before": 642,
+     "compiled_two_qubit_depth_after": 98,
+     "circuits": 3,
+     "sampling_overhead": 9.817777777772804,
+     "error_bound": null,
+     "fidelity_loss": 0.0
+    },
+    {
+     "name": "obp",
+     "parameters": {
+      "threshold": 0.01,
+      "max_qwc_groups": 10,
+      "max_paulis": 2000
+     },
+     "runtime_ms": 340,
+     "versions": {
+      "qiskit": "2.6.1",
+      "qiskit-addon-obp": "0.3.0",
+      "qiskit-addon-utils": "0.4.0"
+     },
+     "applied": true,
+     "notes": "12 slices moved into the observables.",
+     "depth_before": 244,
+     "depth_after": 229,
+     "two_qubit_depth_before": 126,
+     "two_qubit_depth_after": 120,
+     "compiled_depth_before": 210,
+     "compiled_depth_after": 198,
+     "compiled_two_qubit_depth_before": 98,
+     "compiled_two_qubit_depth_after": 96,
+     "circuits": 24,
+     "sampling_overhead": 6.244456445835355,
+     "error_bound": 0.009245572609744696,
+     "fidelity_loss": 0.0
+    }
+   ],
+   "exact": [
+    -0.01859643499612748,
+    -0.16496921967559897
+   ],
+   "error_before": [
+    9.021722842200361e-05,
+    -9.405661192851689e-05
+   ],
+   "error_after": [
+    0.000716805019805776,
+    -0.005888454157753076
+   ],
+   "moved": 0.005794397545824559,
+   "sampled": false
+  },
+  {
+   "circuit": "schwinger-1plus1d",
+   "case": "cutting",
+   "qubits": 6,
+   "steps": 20,
+   "time": 2.0,
+   "records": [
+    {
+     "name": "cutting",
+     "parameters": {
+      "max_subcircuit_width": 4,
+      "max_sampling_overhead": 1024.0,
+      "seed": 0
+     },
+     "runtime_ms": 1759,
+     "versions": {
+      "qiskit": "2.6.1",
+      "qiskit-addon-cutting": "0.10.1"
+     },
+     "applied": false,
+     "notes": "Not applied: the cheapest cuts found need inf times the shots, more than the 1024 allowed.",
+     "depth_before": 1621,
+     "depth_after": 1621,
+     "two_qubit_depth_before": 840,
+     "two_qubit_depth_after": 840,
+     "compiled_depth_before": 1332,
+     "compiled_depth_after": 1332,
+     "compiled_two_qubit_depth_before": 642,
+     "compiled_two_qubit_depth_after": 642,
+     "circuits": 1,
+     "sampling_overhead": 1.0,
+     "error_bound": 0.0,
+     "fidelity_loss": 0.0
+    }
+   ],
+   "exact": [
+    -0.01859643499612748,
+    -0.16496921967559897
+   ],
+   "error_before": [
+    9.021722842200361e-05,
+    -9.405661192851689e-05
+   ]
+  },
+  {
+   "circuit": "schwinger-1plus1d",
+   "case": "one step, cutting",
+   "qubits": 6,
+   "steps": 1,
+   "time": 2.0,
+   "records": [
+    {
+     "name": "cutting",
+     "parameters": {
+      "max_subcircuit_width": 4,
+      "max_sampling_overhead": 1024.0,
+      "seed": 0
+     },
+     "runtime_ms": 138,
+     "versions": {
+      "qiskit": "2.6.1",
+      "qiskit-addon-cutting": "0.10.1"
+     },
+     "applied": false,
+     "notes": "Not applied: the cheapest cuts found need 1.5e+17 times the shots, more than the 1024 allowed.",
+     "depth_before": 82,
+     "depth_after": 82,
+     "two_qubit_depth_before": 42,
+     "two_qubit_depth_after": 42,
+     "compiled_depth_before": 77,
+     "compiled_depth_after": 77,
+     "compiled_two_qubit_depth_before": 34,
+     "compiled_two_qubit_depth_after": 34,
+     "circuits": 1,
+     "sampling_overhead": 1.0,
+     "error_bound": 0.0,
+     "fidelity_loss": 0.0
+    }
+   ],
+   "exact": [
+    -0.01859643499612748,
+    -0.16496921967559897
+   ],
+   "error_before": [
+    -0.29987916900882583,
+    -0.08385647401634377
+   ]
+  },
+  {
+   "circuit": "schwinger-1plus1d",
+   "case": "aqc_tensor",
+   "qubits": 6,
+   "steps": 20,
+   "time": 2.0,
+   "records": [
+    {
+     "name": "aqc_tensor",
+     "parameters": {
+      "bond_dim": 64,
+      "target_fidelity": 0.9999,
+      "max_seconds": 600.0
+     },
+     "runtime_ms": 31145,
+     "versions": {
+      "qiskit": "2.6.1",
+      "qiskit-addon-aqc-tensor": "0.3.2",
+      "qiskit-aer": "0.18.2"
+     },
+     "applied": true,
+     "notes": "",
+     "depth_before": 1621,
+     "depth_after": 447,
+     "two_qubit_depth_before": 840,
+     "two_qubit_depth_after": 147,
+     "compiled_depth_before": 1332,
+     "compiled_depth_after": 532,
+     "compiled_two_qubit_depth_before": 642,
+     "compiled_two_qubit_depth_after": 146,
+     "circuits": 1,
+     "sampling_overhead": 1.0,
+     "error_bound": 0.016763953405649124,
+     "fidelity_loss": 7.025753344669372e-05
+    }
+   ],
+   "exact": [
+    -0.01859643499612748,
+    -0.16496921967559897
+   ],
+   "error_before": [
+    9.021722842200361e-05,
+    -9.405661192851689e-05
+   ],
+   "error_after": [
+    -0.0022659991329415895,
+    -0.004293844358873755
+   ],
+   "moved": 0.004199787746945238,
+   "sampled": false
+  }
+ ]
+}

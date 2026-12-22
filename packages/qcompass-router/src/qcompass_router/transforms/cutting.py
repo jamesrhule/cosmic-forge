@@ -9,8 +9,10 @@ from ..decision import TransformRecord
 from ._common import Outcome, run_addon_transform
 from .program import CutPart, NotApplicable, Part, Program
 
-# find_cuts looks for cuts up to this sampling overhead's root, and no further.
 MAX_OVERHEAD = 1024.0
+# A gate cut stands for six experiments and a wire cut for eight, so their number is a
+# power of the number of cuts even where cutting costs few shots.
+MAX_EXPERIMENTS = 4_096
 
 
 def apply_cutting(
@@ -18,6 +20,7 @@ def apply_cutting(
     *,
     max_subcircuit_width: int = 8,
     max_sampling_overhead: float = MAX_OVERHEAD,
+    max_experiments: int = MAX_EXPERIMENTS,
     seed: int = 0,
     observables: Any = None,
     **addon_kwargs: Any,
@@ -25,7 +28,8 @@ def apply_cutting(
     """Cut the circuit into pieces of at most ``max_subcircuit_width`` qubits.
 
     The place of the cuts is searched with ``seed``; the result is refused above
-    ``max_sampling_overhead``, the factor on the shots. Other keywords are fields of the
+    ``max_sampling_overhead``, the factor on the shots, or ``max_experiments`` (for each
+    measurement basis). Other keywords are fields of the
     add-on's ``OptimizationParameters`` (``max_backjumps``, ``gate_lo``, ``wire_lo``). Every
     experiment of the decomposition is made, none is drawn at random, so the result is
     exact but for the statistical error. Some experiments measure a qubit before the end;
@@ -44,7 +48,8 @@ def apply_cutting(
             "seed": seed, "max_gamma": math.sqrt(max_sampling_overhead), "max_backjumps": 1_000,
             **addon_kwargs,
         }
-        cut = [_cut(part, max_subcircuit_width, search, max_sampling_overhead) for part in parts]
+        limits = (max_sampling_overhead, max_experiments)
+        cut = [_cut(part, max_subcircuit_width, search, limits) for part in parts]
         return Outcome(
             program.with_parts(piece for piece, _ in cut),
             sampling_overhead=max(overhead for _, overhead in cut),
@@ -55,12 +60,15 @@ def apply_cutting(
     return run_addon_transform(
         "cutting", circuit,
         {"max_subcircuit_width": max_subcircuit_width, "max_sampling_overhead": max_sampling_overhead,
-         "seed": seed, **addon_kwargs},
+         "max_experiments": max_experiments, "seed": seed, **addon_kwargs},
         needs=("qiskit_addon_cutting",), call=_call, observables=observables,
     )
 
 
-def _cut(part: Part, width: int, search: dict[str, Any], limit: float) -> tuple[CutPart, float]:
+def _cut(
+    part: Part, width: int, search: dict[str, Any], limits: tuple[float, int],
+) -> tuple[CutPart, float]:
+    import numpy as np
     from qiskit import transpile
     from qiskit.quantum_info import PauliList
     from qiskit_addon_cutting import (
@@ -81,12 +89,21 @@ def _cut(part: Part, width: int, search: dict[str, Any], limit: float) -> tuple[
     if not paulis:
         msg = "the observables are constants"
         raise NotApplicable(msg)
-    # Fewer two-qubit gates are fewer places a cut has to pass.
-    flat = transpile(part.circuit, basis_gates=list(COMPILED_BASIS), optimization_level=2, seed_transpiler=0)
-    marked, about = find_cuts(flat, OptimizationParameters(**search), DeviceConstraints(width))
-    overhead = float(about["sampling_overhead"])
-    if overhead > limit:
-        msg = f"the cheapest cuts found need {overhead:.3g} times the shots, more than the {limit:g} allowed"
+    # Written with rotations a weak coupling is cheap to cut; compiled there are fewer gates.
+    compiled = transpile(part.circuit, basis_gates=list(COMPILED_BASIS), optimization_level=2, seed_transpiler=0)
+    found = []
+    for flat in (part.circuit, compiled):
+        with np.errstate(over="ignore"):  # a price beyond every float is inf
+            marked, about = find_cuts(flat, OptimizationParameters(**search), DeviceConstraints(width))
+        kinds = [kind for kind, _ in about["cuts"]]
+        count = 6.0 ** kinds.count("Gate Cut") * 8.0 ** kinds.count("Wire Cut")
+        found.append((count > limits[1], float(about["sampling_overhead"]), count, flat, marked))
+    _, overhead, count, flat, marked = min(found, key=lambda f: f[:3])
+    if overhead > limits[0]:
+        msg = f"the cheapest cuts found need {overhead:.3g} times the shots, more than the {limits[0]:g} allowed"
+        raise NotApplicable(msg)
+    if count > limits[1]:
+        msg = f"the cuts found need {count:.3g} experiments, more than the {limits[1]} allowed"
         raise NotApplicable(msg)
     wired = cut_wires(marked)
     problem = partition_problem(wired, observables=expand_observables(PauliList(list(paulis)), flat, wired))

@@ -65,7 +65,7 @@ from .providers import (
 )
 from .router import Router
 from .spend import SpendGuard
-from .transforms import apply_transforms
+from .transforms import apply_transforms, error_mitigation_config
 
 __version__ = "0.1.0"
 
@@ -118,6 +118,7 @@ __all__ = [
     "UserBudget",
     "apply_transforms",
     "assert_no_drift",
+    "error_mitigation_config",
     "ft",
     "list_providers",
     "load_calibration_seed",

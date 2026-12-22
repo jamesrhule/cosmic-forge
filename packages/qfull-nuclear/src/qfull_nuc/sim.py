@@ -11,6 +11,9 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal
 
+from qcompass_core import quantum_path
+
+from . import quantum_ibm, quantum_ionq
 from .classical import compute_reference
 from .manifest import NuclearProblem, model_domain_for_kind
 from .particle_obs import ParticleObservable, build_particle_obs
@@ -111,6 +114,7 @@ class NuclearSimulation:
         )
         particle_obs = build_particle_obs(instance.problem, classical_metadata)
         model_domain = model_domain_for_kind(instance.problem.kind)
+        quantum_energy = quantum_path.quantum_energy(path, metadata, quantum_energy)
         sidecar_path, provenance = self._write_provenance(
             instance,
             classical_hash=classical_hash,
@@ -233,16 +237,17 @@ def _resolve_path(preference: str) -> PathTaken:
     if preference == "auto":
         # Spec says IonQ preferred, IBM fallback. Try the IonQ SDK
         # first, then IBM.
-        try:
-            importlib.import_module("braket")
-            return "ionq"
-        except ImportError:
-            pass
-        try:
-            importlib.import_module("qiskit_aer")
-            return "ibm"
-        except ImportError:
-            return "classical"
+        for candidate, module, kernel in (
+            ("ionq", "braket", quantum_ionq.KERNEL), ("ibm", "qiskit_aer", quantum_ibm.KERNEL),
+        ):
+            if quantum_path.is_placeholder(kernel):  # it computes nothing (until PLAN P2-10)
+                continue
+            try:
+                importlib.import_module(module)
+                return candidate  # type: ignore[return-value]
+            except ImportError:
+                continue
+        return "classical"
     msg = f"Unknown backend_preference: {preference!r}"
     raise ValueError(msg)
 

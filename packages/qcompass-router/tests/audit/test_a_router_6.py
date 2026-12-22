@@ -64,3 +64,61 @@ def test_round_trip_into_provenance_record() -> None:
     ] == ["cutting", "obp"]
     assert restored.error_mitigation_config["provider"] == "ibm"
     assert restored.error_mitigation_config["backend"] == "ibm_heron"
+
+
+def test_what_ran_on_aer_is_what_the_provenance_says() -> None:
+    """The whole way with the real add-ons: plan, run every circuit, read the values, record."""
+    import numpy as np
+    from qcompass_core import ProvenanceRecord
+    from qiskit import QuantumCircuit
+    from qiskit.quantum_info import SparsePauliOp, Statevector
+
+    from qcompass_router import (
+        Expectation,
+        LocalAerAdapter,
+        Router,
+        RouterRequest,
+        error_mitigation_config,
+    )
+
+    def evolution(steps: int) -> QuantumCircuit:
+        circuit = QuantumCircuit(4)
+        circuit.x([1, 3])
+        for _ in range(steps):
+            circuit.rx(0.5 / steps, range(4))
+            for q in (0, 1, 2):
+                circuit.rzz(1.2 / steps, q, q + 1)
+            circuit.rx(0.5 / steps, range(4))
+        return circuit
+
+    asked = ((("IIZI", 1.0),), (("IZZI", 1.0), ("IIII", 0.5)))
+    router, shots = Router(providers=[LocalAerAdapter()]), 100_000
+    decision, program = router.plan(
+        RouterRequest(budget_usd=0.0, shots=shots), circuit=Expectation(evolution(10), asked),
+        transforms=["mpf", "obp", "pytket"],
+        transform_parameters={
+            "mpf": {"family": evolution, "steps": 10, "trotter_steps": (2, 3)}, "obp": {"threshold": 0.01},
+        },
+    )
+    mpf, obp, _ = decision.transforms_applied
+    assert mpf.applied and obp.applied and obp.compiled_depth_after < mpf.compiled_depth_before / 2
+    assert obp.circuits == len(program.circuits()) > 1
+
+    handles = [router.submit(decision, circuit, shots) for circuit in program.circuits()]
+    aer = router.providers[0]
+    values = np.array(program.expectation_values([aer.result(h).counts for h in handles]))
+    state = Statevector(evolution(400))
+    truth = np.array([state.expectation_value(SparsePauliOp.from_list(list(o))).real for o in asked])
+    overhead = mpf.sampling_overhead * obp.sampling_overhead
+    # Five standard deviations: every circuit had all the shots, and the weights add up to √overhead.
+    noise = 5 * np.sqrt(overhead / shots)
+    assert np.abs(values - truth).max() < noise + obp.error_bound + 0.001 < 0.2
+    assert abs(truth[0] - truth[1]) > 0.2 and abs(truth[0]) < 0.95, "values a wrong reading would miss"
+
+    record = ProvenanceRecord(
+        classical_reference_hash="sha256:a-router-6", error_mitigation_config=error_mitigation_config(decision),
+    )
+    stored = ProvenanceRecord.model_validate_json(record.model_dump_json()).error_mitigation_config
+    assert stored is not None
+    assert [TransformRecord.model_validate(t) for t in stored["transforms"]] == decision.transforms_applied
+    assert {k: stored[k] for k in ("provider", "backend")} == {"provider": "local_aer", "backend": "aer_simulator"}

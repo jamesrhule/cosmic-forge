@@ -13,9 +13,11 @@ from __future__ import annotations
 import math
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
+from functools import cached_property
 from typing import Any
 
 from ..providers import circuits
+from ._common import Depths, compiled, measure
 
 # Gates the add-ons take as they are; anything larger is written out first.
 _GATES = (
@@ -105,6 +107,11 @@ class Program:
     @property
     def observables(self) -> tuple[Any, ...]:
         return self.parts[0].observables
+
+    @cached_property
+    def depths(self) -> tuple[Depths, Depths]:
+        """The deepest circuit, as sent and after Qiskit's compiler (:mod:`._common`)."""
+        return measure(self), compiled(self)
 
     def circuits(self) -> tuple[Any, ...]:
         """What to run, measurements included."""

@@ -45,6 +45,7 @@ def apply_mpf(
         if not program.observables:
             msg = "a multi-product formula adds up expectation values; a program read as counts has none"
             raise NotApplicable(msg)
+        (part, *others) = program.each()
         if family is None or steps is None:
             msg = "a multi-product formula needs `family`, the circuit for any number of steps, and `steps`"
             raise NotApplicable(msg)
@@ -56,7 +57,6 @@ def apply_mpf(
         def _with(k: int) -> Any:
             return as_program(family(k)).each()[0].circuit
 
-        (part, *others) = program.each()
         if others or _with(steps) != part.circuit:
             msg = f"the circuit is not `family({steps})`; a multi-product formula has to be the first transform"
             raise NotApplicable(msg)

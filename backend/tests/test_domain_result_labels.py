@@ -336,8 +336,10 @@ def test_a_placeholder_quantum_path_never_reports_a_quantum_result(
     energies = fields["energies"]
     assert energies.classical_energy == stored["classical_energy"]
     assert energies.quantum_energy is None, "no circuit ran"
+    assert stored["quantum_energy"] is None, "nor in the plugin's own result"
     if stored["path_taken"] == "classical":
-        assert short in {"gravity", "statmech"}, "these plugins have no quantum path yet"
+        # P2-04: "auto" takes no path that computes nothing; the other two have none yet.
+        assert preference == "auto" or short in {"gravity", "statmech"}
     else:
         assert "placeholder" in energies.quantum_note
         # Nor may the stored metadata claim a sampler that was never called.

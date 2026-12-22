@@ -77,7 +77,7 @@ def circuit_depth(circuit: Any) -> int:
     with contextlib.suppress(Exception):
         from .program import as_program
 
-        return measure(as_program(circuit)).sent
+        return as_program(circuit).depths[0].sent
     if isinstance(circuit, str):
         return qasm_depth(circuit)
     # A circuit whose depth() raises falls through to len(); best effort.
@@ -205,13 +205,13 @@ def run_addon_transform(
     versions = {d: importlib.metadata.version(d) for d in map(_distribution, ("qiskit", *needs))}
     try:
         program = as_program(circuit, observables)
-        before = (measure(program), compiled(program))
+        before = program.depths
     except Exception as exc:  # noqa: BLE001 — no circuit this can read
         return circuit, record(f"Not applied: {_said(exc)}")
     try:
         with measure_ms() as ms:
             outcome = call(program)
-        after = (measure(outcome.program), compiled(outcome.program))
+        after = outcome.program.depths
     except NotApplicable as exc:
         return circuit, record(f"Not applied: {exc}.", before)
     except Exception as exc:  # noqa: BLE001 — graceful no-op

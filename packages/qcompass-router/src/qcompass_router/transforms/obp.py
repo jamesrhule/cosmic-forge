@@ -7,6 +7,7 @@ Terms that are too small are dropped, up to ``threshold``.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import replace
 from typing import Any
 
@@ -16,6 +17,8 @@ from .program import NotApplicable, Part, Program, one_norm
 
 # Without a limit on its size a backpropagated observable can fill the memory.
 MAX_PAULIS = 2_000
+# A coefficient this small is rounding, and not counted as dropped.
+_ZERO = 1e-14
 
 
 def apply_obp(
@@ -29,16 +32,12 @@ def apply_obp(
 ) -> tuple[Any, TransformRecord]:
     """Move the end of the circuit into ``observables``, dropping at most ``threshold``.
 
-    ``threshold`` bounds what the dropped terms can change in an expectation value;
-    ``max_qwc_groups`` is the largest number of measurement bases the result may need.
-    Other keywords go to ``backpropagate``. Its ``max_seconds`` uses the process's alarm
-    signal, so it works in a main thread only.
+    ``threshold`` bounds what the dropped terms can change in an expectation value: it is
+    the sum of their coefficients' sizes. ``max_qwc_groups`` is the largest number of
+    measurement bases the result may need. Other keywords go to ``backpropagate``.
     """
 
     def _call(program: Program) -> Outcome:
-        from qiskit_addon_obp import backpropagate
-        from qiskit_addon_obp.utils.simplify import OperatorBudget
-        from qiskit_addon_obp.utils.truncating import setup_budget
         from qiskit_addon_utils.slicing import combine_slices, slice_by_gate_types
 
         if not program.observables:
@@ -47,26 +46,18 @@ def apply_obp(
 
         def _part(part: Part) -> tuple[Part, float, float, int]:
             slices = slice_by_gate_types(part.circuit)
-            if not slices:
+            grown, dropped, moved = _absorb(
+                part.observables, slices, threshold, max_qwc_groups, max_paulis, addon_kwargs,
+            )
+            if not moved:
                 return part, 0.0, 1.0, 0
-            grown, rest, about = backpropagate(list(part.observables), slices, **{
-                "truncation_error_budget": setup_budget(max_error_total=threshold),
-                "operator_budget": OperatorBudget(max_qwc_groups=max_qwc_groups, max_paulis=max_paulis),
-                **addon_kwargs,
-            })
-            if about.num_backpropagated_slices == 0:
-                # obp 0.3.0 then returns no slices at all instead of all of them.
-                return part, 0.0, 1.0, 0
-            body = combine_slices(rest) if rest else None
-            if body is None:
-                body = part.circuit.copy_empty_like()
-            error = max(float(about.accumulated_error(i)) for i in range(len(grown)))
+            rest = slices[:-moved]
+            body = combine_slices(rest) if rest else part.circuit.copy_empty_like()
             growth = max(
                 (one_norm(new) / one_norm(old) for new, old in zip(grown, part.observables, strict=True)
                  if one_norm(old) > 0), default=1.0,
             )
-            return (replace(part, circuit=body, observables=tuple(grown)), error, growth,
-                    about.num_backpropagated_slices)
+            return replace(part, circuit=body, observables=tuple(grown)), max(dropped), growth, moved
 
         done = [_part(part) for part in program.each()]
         moved = sum(slices for *_, slices in done)
@@ -85,6 +76,46 @@ def apply_obp(
         {"threshold": threshold, "max_qwc_groups": max_qwc_groups, "max_paulis": max_paulis, **addon_kwargs},
         needs=("qiskit_addon_obp", "qiskit_addon_utils"), call=_call, observables=observables,
     )
+
+
+def _absorb(
+    observables: Sequence[Any], slices: Sequence[Any], threshold: float, max_groups: int, max_paulis: int,
+    addon_kwargs: dict[str, Any],
+) -> tuple[list[Any], list[float], int]:
+    """The observables after the last slices, what was dropped from each, and how many slices.
+
+    The add-on is asked for one slice at a time, without a budget: obp 0.3.0's own
+    truncation drops a term whose coefficient its search happens to hit (0.5 beside 1.0)
+    and reports an error of 0, and it returns no slices when it moved none.
+    """
+    from qiskit.quantum_info import PauliList
+    from qiskit_addon_obp import backpropagate
+    from qiskit_addon_obp.utils.simplify import OperatorBudget
+
+    exact = {"operator_budget": OperatorBudget(atol=_ZERO, rtol=0.0)}
+    kept, dropped, moved = list(observables), [0.0] * len(observables), 0
+    for piece in reversed(slices):
+        grown, *_ = backpropagate(kept, [piece], **{**exact, **addon_kwargs})
+        cut = [_drop_small(o.simplify(atol=_ZERO, rtol=0.0), threshold - spent) for o, spent in zip(grown, dropped, strict=True)]
+        paulis = sorted({p for o, _ in cut for p in o.paulis.to_labels()})
+        if len(paulis) > max_paulis or len(PauliList(paulis).group_commuting(qubit_wise=True)) > max_groups:
+            break
+        kept = [o for o, _ in cut]
+        dropped = [spent + more for spent, (_, more) in zip(dropped, cut, strict=True)]
+        moved += 1
+    return kept, dropped, moved
+
+
+def _drop_small(observable: Any, budget: float) -> tuple[Any, float]:
+    """``observable`` without its smallest terms, as many as fit into ``budget``, and their sum."""
+    import numpy as np
+
+    sizes = np.abs(observable.coeffs)
+    order = np.argsort(sizes, kind="stable")
+    count = min(int(np.searchsorted(np.cumsum(sizes[order]), budget, side="right")), len(order) - 1)
+    if count <= 0:
+        return observable, 0.0
+    return observable[np.sort(order[count:])], float(np.sum(sizes[order[:count]]))
 
 
 apply = apply_obp
