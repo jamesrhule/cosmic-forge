@@ -18,7 +18,9 @@ To add a derivation: write a :class:`Derivation` in ``derivations/``, declare th
 dimension of every symbol (keep M_Pl, as ``M_PL``), give each step both sides in a form
 sympy does not make identical by itself, add at least one limit that recovers a value in
 ``physics/reference_values/locked/``, and bind the result to the engine function that uses
-it. If simplify cannot reduce a step that holds numerically, split the step.
+it. Add each check to ``physics/checks.txt``: verify fails on a check that is not listed, and
+on a listed one that is gone. If simplify cannot reduce a step that holds numerically, split
+the step.
 
 What it proves is the algebra written in ``derivations/`` and that the bound engine
 functions compute it. It does not prove an engine function that no check names.

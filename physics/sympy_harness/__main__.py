@@ -11,7 +11,7 @@ from pathlib import Path
 
 from .core import Derivation, Finding, check_derivation
 from .references import MANIFEST, ROOT, manifest_problems, manifest_text
-from .registry import load_registry
+from .registry import coverage, load_registry
 
 PARTS = ("conventions", "memos")
 INVARIANTS = {
@@ -44,6 +44,11 @@ def verify(args: argparse.Namespace) -> int:
         findings += _guarded("INV-081", "registry", lambda: load(args.registry))
         if not derivations and not findings:
             findings.append(Finding("INV-081", "registry", "fail", "no derivations to verify"))
+    if args.registry is None and not findings:
+        from .conventions import conventions
+
+        findings += _guarded("INV-081", "physics/checks.txt",
+                             lambda: coverage(derivations, conventions().constants, args.only or ()))
     if args.also is not None:
         findings += _guarded("INV-081", "registry", lambda: load(args.also))
     if args.only:

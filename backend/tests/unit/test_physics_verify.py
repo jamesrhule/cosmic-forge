@@ -138,18 +138,26 @@ def test_an_empty_registry_fails(tmp_path: Path) -> None:
 
 # ── The CI job itself ─────────────────────────────────────────────────
 
+# What the CI job checked when this was written. Raise a number when checks are added;
+# it never falls (R4). physics/checks.txt names the checks one by one.
+FLOORS = {"derivations": 12, "steps": 66, "recoveries": 33, "engine checks": 50,
+          "INV-080": 149, "INV-081": 66, "INV-082": 33, "INV-083": 57, "INV-084": 1}
+
+
+def _below_floor(out: str) -> dict[str, int]:
+    """The counts in ``verify``'s output that are under their own floor (0 when not printed)."""
+    summary = "".join(re.findall(r"^physics-verify: .*$", out, re.MULTILINE))
+    counts = {what: int(n) for n, what in re.findall(r"(\d+) (derivations|steps|recoveries|engine checks)", summary)}
+    counts |= {inv: int(n) for inv, n in re.findall(r"^ok\s+(INV-\d{3}) .*\((\d+) checks\)$", out, re.MULTILINE)}
+    return {what: counts.get(what, 0) for what, floor in FLOORS.items() if counts.get(what, 0) < floor}
+
 
 def test_the_real_registry_passes_and_reports_the_known_disagreement() -> None:
     """The command of the ``physics-verify`` job, as it runs there."""
     run = verify()
     assert run.returncode == 0, run.stdout + run.stderr
     assert "0 failures" in run.stdout
-    counts = re.search(r"(\d+) derivations, (\d+) steps, (\d+) recoveries, (\d+) engine checks", run.stdout)
-    assert counts, run.stdout
-    # Raise these when derivations are added; they never fall (R4).
-    assert [int(n) for n in counts.groups()] >= [12, 65, 33, 50]
-    for inv in ("INV-080", "INV-081", "INV-082", "INV-083", "INV-084"):
-        assert re.search(rf"^ok\s+{inv}", run.stdout, re.MULTILINE), run.stdout
+    assert _below_floor(run.stdout) == {}, run.stdout
     # n_L/s → η_B in the ULYSSES bridge: P1-05 owns the fix. The harness says so
     # on every run, with the measured ratio, until that fix lands.
     known = [line for line in run.stdout.splitlines() if line.startswith("KNOWN")]
@@ -162,6 +170,15 @@ def test_a_wrong_derivation_turns_the_ci_command_red(tmp_path: Path) -> None:
     assert run.returncode == 1, run.stdout + run.stderr
     assert _failed_invariants(run.stdout) == {"INV-081"}
     assert "FAIL  INV-081 test-scale-factor/second-conformal-derivative" in run.stdout
+
+
+@pytest.mark.parametrize("lost", FLOORS)
+def test_each_count_has_its_own_floor(lost: str) -> None:
+    """A rise in one count hid a loss in another while two lists were compared: [12, 66, 0, 1] >= [12, 65, 33, 50]."""
+    n = {what: floor - 1 if what == lost else floor + 1 for what, floor in FLOORS.items()}
+    lines = [f"ok    {what} its text ({n[what]} checks)" for what in n if what.startswith("INV")]
+    summary = ", ".join(f"{n[what]} {what}" for what in n if not what.startswith("INV"))
+    assert _below_floor("\n".join([*lines, f"physics-verify: {summary}, 0 failures in 9 s"])) == {lost: n[lost]}
 
 
 # ── Conventions, locked values and the memo ───────────────────────────
@@ -231,6 +248,25 @@ def test_a_constant_the_engine_does_not_use_fails(copy: Path) -> None:
     assert re.search(r"^FAIL\s+INV-083 .*M_PL_GEV", run.stdout, re.MULTILINE), run.stdout
 
 
+def test_a_check_that_disappears_fails_the_ci_command(copy: Path) -> None:
+    """R4 for the harness itself: everything left passes, and the run still fails and names what is gone."""
+    with (copy / "physics/sympy_harness/derivations/__init__.py").open("a", encoding="utf-8") as registry:
+        registry.write("\nfrom dataclasses import replace\n\nREGISTRY = [replace(d, steps=d.steps[1:], "
+                       "engine=d.engine[1:]) if d.name == 'klein-gordon' else d for d in REGISTRY]\n")
+    conventions = copy / "physics/conventions.md"
+    _edit(conventions, """  - name: N_CHI
+    says: left-handed minus right-handed light lepton species
+    value: 3
+    engine: ucgle_f1.m4_anomaly.v4_route:N_CHI
+""", "")
+    _edit(conventions, "    locked: 1702.07689/decay_constant\n", "")
+    run = verify("--only", "klein-gordon", "--only", "conventions", cwd=copy)
+    assert run.returncode == 1, run.stdout + run.stderr
+    gone = re.findall(r"^FAIL\s+(INV-\d{3} [^:]*): physics/checks\.txt lists", run.stdout, re.MULTILINE)
+    assert gone == ["INV-083 conventions/KK_F_A", "INV-083 conventions/N_CHI", "INV-083 klein-gordon/M2 H",
+                    "INV-081 klein-gordon/wave-operator"], run.stdout
+
+
 def test_the_memo_must_be_what_the_engine_computes(copy: Path) -> None:
     memo = copy / "physics/memos/kawai-kim-natural.md"
     text = memo.read_text(encoding="utf-8")
@@ -260,6 +296,49 @@ def harness(monkeypatch: pytest.MonkeyPatch) -> object:
     import physics.sympy_harness as h
 
     return h
+
+
+def test_the_list_of_checks_is_the_registry(harness: object) -> None:
+    """checks.txt names every check: a lost one and an unlisted one both fail, whatever the others do."""
+    from physics.sympy_harness.conventions import conventions
+    from physics.sympy_harness.registry import coverage
+
+    registry, constants = harness.load_registry(), conventions().constants  # type: ignore[attr-defined]
+    assert coverage(registry, constants) == []
+    # A whole derivation: every one of its checks is named.
+    for gone in registry:
+        lost = sorted(f.where for f in coverage([d for d in registry if d is not gone], constants))
+        assert lost == sorted(f"{gone.name}/{c.name}" for c in (*gone.steps, *gone.recoveries, *gone.engine))
+    # 5 of the 50 engine checks and 12 of the 33 recoveries left, which used to pass.
+    thin = [replace(d, engine=d.engine[:1] if i < 5 else (), recoveries=[r for r in d.recoveries if r.at][:1])
+            for i, d in enumerate(registry)]
+    assert len(coverage(thin, constants)) == 45 + 21
+    # The same name, compared with another published value.
+    d = registry[0]
+    other = replace(d, recoveries=(replace(d.recoveries[0], locked=d.recoveries[1].locked), *d.recoveries[1:]))
+    assert len(coverage([other, *registry[1:]], constants)) == 2
+    # Added and not listed: otherwise it could go again unseen.
+    new = replace(gone, steps=(*gone.steps, replace(gone.steps[0], name="new")))
+    found = coverage([new if d is gone else d for d in registry], constants)
+    assert [(f.status, f.where) for f in found] == [("fail", f"{gone.name}/new")]
+    assert f"add the line 'step {gone.name}/new'" in found[0].message
+
+
+def test_the_whole_run_reads_the_list(harness: object, monkeypatch: pytest.MonkeyPatch,
+                                      capsys: pytest.CaptureFixture[str]) -> None:
+    """``verify`` without arguments, as in CI: with every other check passing, a lost one is exit 1."""
+    from physics.sympy_harness import __main__ as cli
+
+    registry = harness.load_registry()  # type: ignore[attr-defined]
+    monkeypatch.setattr(cli, "check_derivation", lambda d: [])
+    monkeypatch.setattr("physics.sympy_harness.memo.check_memos", lambda: [])
+    assert cli.main(["verify"]) == 0, capsys.readouterr().out
+    d = next(d for d in registry if d.name == "lepton-number")
+    fewer = [replace(d, engine=d.engine[:-1]) if e is d else e for e in registry]
+    monkeypatch.setattr(cli, "load_registry", lambda path: fewer)
+    capsys.readouterr()
+    assert cli.main(["verify"]) == 1
+    assert f"FAIL  INV-083 lepton-number/{d.engine[-1].name}: physics/checks.txt lists" in capsys.readouterr().out
 
 
 def test_flipping_any_step_of_the_real_registry_fails_it(harness: object) -> None:
