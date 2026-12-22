@@ -8,6 +8,8 @@ The runner here is a stand-in without any GPL code. It uses the repository's own
 from __future__ import annotations
 
 import os
+import signal
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -117,6 +119,15 @@ def test_another_version_is_refused_and_no_fallback_hides_it(tmp_path: Path) -> 
     assert not ran.exists(), "the operation started before the versions were compared"
 
 
+def _assert_it_ends(pid: str) -> None:
+    child = Path("/proc") / pid
+    deadline = time.monotonic() + 10
+    # A killed child nobody has reaped yet still has its entry, as a zombie.
+    while child.exists() and "\nState:\tZ" not in (child / "status").read_text():
+        assert time.monotonic() < deadline, "the tool's child is still running"
+        time.sleep(0.05)
+
+
 @pytest.mark.usefixtures("runners")
 def test_a_tool_out_of_time_is_stopped_with_its_children(tmp_path: Path) -> None:
     pid_file = tmp_path / "pid"
@@ -124,12 +135,45 @@ def test_a_tool_out_of_time_is_stopped_with_its_children(tmp_path: Path) -> None
     with pytest.raises(GplToolError, match="did not finish within 3 s"):
         run_gpl_tool(TOOL, "hang", {"pid_file": str(pid_file)}, timeout=3)
     assert time.monotonic() - start < 30
-    child = Path("/proc") / pid_file.read_text()
-    deadline = time.monotonic() + 10
-    # A killed child nobody has reaped yet still has its entry, as a zombie.
-    while child.exists() and "\nState:\tZ" not in (child / "status").read_text():
-        assert time.monotonic() < deadline, "the tool's child is still running"
-        time.sleep(0.05)
+    _assert_it_ends(pid_file.read_text())
+
+
+@pytest.mark.usefixtures("runners")
+def test_a_killed_client_leaves_no_tool_behind(tmp_path: Path) -> None:
+    pid_file = tmp_path / "pid"
+    call = (
+        "import sys; from qcompass_core.gpl_runner import GplTool, run_gpl_tool;"
+        "run_gpl_tool(GplTool('stand-in', {'stand-in': '1.0'}), 'hang',"
+        " {'pid_file': sys.argv[1]}, timeout=600)"
+    )
+    client = subprocess.Popen([sys.executable, "-c", call, str(pid_file)])
+    try:
+        deadline = time.monotonic() + 60
+        while not (pid_file.exists() and pid_file.read_text()):
+            assert client.poll() is None and time.monotonic() < deadline, "the tool did not start"
+            time.sleep(0.05)
+    finally:
+        client.send_signal(signal.SIGKILL)
+        client.wait()
+    _assert_it_ends(pid_file.read_text())
+
+
+def test_a_relative_runners_directory_works(runners: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.chdir(runners.parent)
+    monkeypatch.setenv(RUNNERS_DIR, runners.name)
+    assert run_gpl_tool(TOOL, "double", {"x": 21}, timeout=30).output == 42
+
+
+@pytest.mark.parametrize("content", ["#!/no/such/interpreter\n", ""])
+def test_an_interpreter_that_cannot_run_is_an_error_with_its_reason(
+    runners: Path, content: str
+) -> None:
+    python = runners / "stand-in" / ".venv" / "bin" / "python"
+    python.unlink()
+    python.write_text(content)
+    python.chmod(0o755)
+    with pytest.raises(GplToolError, match=r"(?s)stand-in double: .*Error: .*bin/python"):
+        run_gpl_tool(TOOL, "double", {"x": 21}, timeout=30, fallback=Fallback("none", list))
 
 
 @pytest.mark.usefixtures("runners")
