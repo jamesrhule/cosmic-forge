@@ -46,6 +46,22 @@ reproduced on `7408cfc` before it was fixed (evidence, "Follow-up"):
 | D7 | Hardening: a potential that is not finite where the run starts. |
 | D8 | Found by this round's fuzz, pre-existing (`c4ddffc` hangs too): `(5/10**20)**Rational(p, q)` and `(12*phi)**Rational(p, q)` with a long q. Sympy pulls `n**(p/q)` apart into integer powers up to `n**(q - 1)`, one C call. |
 
+**Round 4 (the two verifiers' reports on `4b4fcc3`).** Each was reproduced on
+`4b4fcc3` before the fix (evidence, "Round 4"):
+
+| ID | Finding | The general statement that was false | Now |
+|---|---|---|---|
+| E1 | MEDIUM regression: `exp` of a sum of logs hangs in one C call (soundness 1, `number_size.py:570`) | "The digits of an exact power can be bounded before each operation." The bound added the terms' digits; sympy multiplies their denominators. | The size is checked where sympy computes the power (`exact_powers.py`), not predicted. |
+| E2 | LOW regression: `(phi/2)**Rational(16667, 10000)` and kin refused (soundness 2, `potentials.py:331`) | "A denominator q can make an integer of q times the base's digits." For most bases sympy's result is small. | The predicted digits are gone; such a power is never refused. |
+| E3 | LOW regression: `10**20*phi**2/2` refused with a message about ufuncs (soundness 3, `check.py:184`) | "Any exact integer is a number to numpy." From 2\*\*64 on it is a Python object; `sqrt(10**25 + 1)` failed in the run, too. | The generated code holds such integers as floats, and the check takes any number. |
+| E4 | MEDIUM, pre-existing: `sp.diff` hangs in one C call (soundness, new, `potentials.py:686`) | "The operations the builder does are all that sympy does." The chain rule multiplies constants the builder never did. | The same limit holds in the derivatives. |
+| E5 | LOW regression: a narrow `cosh**-2` bump or Fermi step refused because V'' is `inf/inf` (usability 1, `check.py:174`) | "A V'' that is not finite in float64 is not finite." | V'' is judged by its value (mpmath, no overflow). V and V', which the run evaluates in float64, are judged there. |
+| E6 | LOW regression: `(phi/10)**(967/1000)`, `10**(-phi/7 - phi**2/300)` refused (usability 2, `potentials.py:331`) | As E2. | As E2. |
+| E7 | LOW, pre-existing: a narrow feature written with literals refused, `exp(-(phi - 4.8)**2/(2*0.1**2))` (usability, new, `potentials.py:361`) | "An argument with symbols that is large at phi = 1 overflows." | 709.78 is for numbers. An expression with symbols has a cost limit only, 10\*\*±1e7. |
+| E8 | NIT: the message said 1000 digits for a limit of 3000 | | A long power has its own message. |
+| E9 | NIT, linter: a bare carriage return and a NUL | | Read as Python reads them. |
+| E10 | NITs, notes: "Honest potentials refused: none known", decision 21's cost, the `_D3_MORE` comment | | Corrected. |
+
 ## Design (round 3): measure constants, don't predict them
 
 Rounds R4-API, R5 and the follow-up each fixed one unsound lower bound and
@@ -56,19 +72,26 @@ new `number_size.py` measures what was built.
 
 1. **One operation at a time.** Children are built first and have passed every check. A chain `a + b - c` goes step by step.
 2. **Pre-check, before the operation.** Only four can make sympy compute something huge:
-   - a power: exponent at most 64; the |log10| of what it raises times the exponent; and the digits of its exact rational factors times the exponent and its denominators, at most 3000 (D8);
-   - `exp`/`sinh`/`cosh`, and `sin`/`cos`/`tanh` of a complex number: the argument at most 709.78;
-   - `exp` of a log: `k*log(x)` becomes `x**k`, also deep inside the argument (sympy's `logcombine`), so its digits count k times (and k's denominators) and k is at most 64;
+   - a power: exponent at most 64, and the |log10| of what it raises times the exponent;
+   - `exp`/`sinh`/`cosh`, and `sin`/`cos`/`tanh` of a complex number: the argument at most 709.78 (with symbols: a cost limit only, E7);
+   - `exp` of a log: `k*log(x)` becomes `x**k`, so k is at most 64;
    - a quotient, a negative power or a log of a number that may be 0.
 3. **Measurement, after the operation** (`Sizes`). A number is enclosed in intervals (outward rounding, elementary functions padded) at 64, 256, 1024 and 4096 bits until |v| is known to 2\*\*-20. A value still not told from 0 has no lower bound, and step 2 then refuses what needs one. Results are memoised per subexpression and precision, so the cost is one evaluation per new node.
 4. **Symbols.** Sympy evaluates nothing until they cancel, and the number they leave is measured. `hi` bounds the numbers a sum or product can take out of a built expression, every symbol, function value and reciprocal of a sum counting as 1. `pull` bounds what a power can take out: coefficients, numeric bases, exp's argument. A sum's terms are not taken out of a power (`Add._eval_power` in 1.14), so a sum has `pull` 0 and needs no floor. That is what makes D3's shapes sound, and `(2**phi)**(1/(1.0*phi - phi + 1/10**29*phi))` is refused because its built exponent is `1e29/phi`.
-5. **CPU time.** Bounded numbers do not bound sympy's own algorithms (D5; expanding a product of n complex sums into 2\*\*n terms; evalf's repeated evaluation in nested functions of a complex constant). Building has 2 s of CPU and compiling 4 s. A watcher thread raises an exception in the compiling thread, never inside an import or a lock.
+5. **Exact powers** (round 4; `exact_powers.py`). `n**e` of an exact n is the one step where sympy computes a number far larger than its operands, in one C call. Many routes lead there: a written power, `exp(k*log(n))`, a product that merges the powers of a common factor, the chain rule. All end in `Rational._eval_power` or `Integer._eval_power`, so the limit is applied in those two methods, on the thread that is building or differentiating a custom potential and nowhere else.
+   - An integer power over 100,000 bits (30,103 digits) is refused.
+   - A fractional power is never refused. Where the integer sympy would collect under the root exceeds float64's range, the power stays as written, which has the same value.
+6. **CPU time.** Bounded numbers do not bound sympy's own algorithms (D5; expanding a product of n complex sums into 2\*\*n terms; evalf's repeated evaluation in nested functions of a complex constant). Building has 2 s of CPU and compiling 4 s. A watcher thread raises an exception in the compiling thread, never inside an import or a lock.
 
 **Deviations from the mandate.** None in the approach. Two details differ:
 the CPU limit, because a cap on D5's exponent alone missed the same hang
 through `exp(-1/(R + sin(phi*sqrt(-1))))` (found by this round's fuzz); and
 "distance from 1" is not measured, because the value of the function that
-would need it is measured after the operation.
+would need it is measured after the operation. Round 4 adds a third: the
+digits of exact powers are limited inside sympy's two `_eval_power` methods
+instead of by a pre-check. Round 3's pre-check (D8) was a prediction again, and
+failed like the floors: it missed two routes (E1, E4) and refused what was cheap
+(E2, E6). The wrapper is inert outside a custom potential's build and compile.
 
 ## Decisions
 
@@ -102,13 +125,16 @@ and distance-from-1 floors (R5-2), `tanh`'s disk and pole bounds (R5-3),
 - **C5: `log`'s argument gets R5-6's collapse** (`_collapse_float_surd`): a product holding a Float and a surd becomes one Float times the rest before `log`. Sympy's `exp(r*log(x))` → `x**r` rewrite then never meets the hanging shape, inside a sum included.
 - **C6 and D4: names and parenthesised calls as Python reads them.** A name is a run of ASCII letters, digits, `_` and non-ASCII characters. Its characters and keywords are checked as typed (XID_Start or `_`, then XID_Continue), and only then is it NFKC-normalized: `ｐｈｉ` is `phi`, `phi²` is an error, `ｉｆ` is a plain name. A name filling one or more groups is called by the `(` right after them.
 - **D6, linter:** `strip()` is two index loops; a form feed in an indentation goes back to column 0; the backend's 512-node and 32-level limits are counted on snippets that lint clean (`sizeIssue`).
-- **D7: the submit check evaluates V, V' and V''** with numpy at the run's starting value (`initial_field`) and parameters, in the compile child, and refuses a value that is not a finite real number. It uses numpy with either backend, because JAX's first evaluation starts a compiler inside the child's memory cap.
+- **D7: the submit check evaluates V, V' and V''** with numpy at the run's starting value (`initial_field`) and parameters, in the compile child, and refuses a value that is not a finite real number. It uses numpy with either backend, because JAX's first evaluation starts a compiler inside the child's memory cap. A V'' that is not finite in float64 is evaluated again in mpmath (E5).
+- **E3: `float64_function`** is `sp.lambdify` with a printer that writes an exact number whose integers exceed 2\*\*53 as the float it is. For any other expression the generated code is the same, character for character.
+- **E7: `_keep_large_term`.** Sympy takes a Float term out of exp: `exp((phi - 4.0)/0.005)` becomes `3.7e-348*exp(200.0*phi)`, which is `0*inf` in float64 at phi = 5.5 (the value is e\*\*300). A Float term beyond ±300 beside symbols is made the Rational it is, and stays inside.
+- **E9, linter:** a bare `\r` is a newline, and a NUL anywhere is one error.
 
 ## Decision-by-build (proposed)
 
 The coordinator numbers and ledgers these. Each has its reason and the test
 that pins it. **Superseded by 17 (nothing to ledger): 1, 2, 4, 5, 6, 11, 12.**
-Round 3 rewrote 10, 15 and 16.
+Round 3 rewrote 10, 15 and 16. Round 4 rewrote 20 and 21 and added 22 to 24.
 
 1. ~~Value kinds and pi-awareness.~~ Superseded by 17.
 2. ~~Dominance margin.~~ Superseded by 17.
@@ -140,11 +166,20 @@ Round 3 rewrote 10, 15 and 16.
     - **Why.** They bound what no size bound does (D5 and the design's point 5). The largest honest build takes 0.04 s. Both together end before the child's 10 s.
     - **Cost.** A product of more than about 35 `tanh` factors, which takes over 4 s to compile, is refused by this message instead of the child's.
     - **Pinned by.** `::test_d5_*` and `::test_the_cpu_limit_stops_its_own_thread_only_and_leaves_nothing_behind`.
-20. **D7: V, V' and V'' must be finite real numbers at the starting field value.** The trajectory does not use V'', but it is the potential's own curvature; one that is infinite where the run starts is refused too. Pinned by `::test_d7_*`.
-21. **D8: an exact rational power counts its exponent's denominator.** Digits of the base × max(1, |e|) × the denominators in e may not exceed 3000; the message says to write a long exponent as a decimal.
-    - **Why.** Sympy computes that integer in C, where the CPU limit cannot stop it. A product can merge two such powers and multiply their denominators, so the limit also keeps products cheap.
-    - **Cost.** `(2*phi)**Rational(p, q)` needs q ≤ about 1500, and `12**Rational(p, q)` q ≤ about 1000. `(1 + phi)**Rational(p, q)` and `phi**Rational(p, q)` raise no number and are not limited by this.
-    - **Pinned by.** `::test_d1_d2_numbers_no_cap_allows_are_refused_quickly` (7 payloads) and `::test_d8_exact_rational_powers_with_ordinary_denominators_are_accepted`.
+20. **D7, E5: V, V' and V'' must be finite real numbers at the starting field value.** V and V' in float64, as the run evaluates them. V'' is refused only if it is infinite, undefined or complex itself, not for an overflow on the way: the run does not use it.
+    - **Why V'' at all.** One that is infinite where the run starts (`(phi - 5.5)**1.5`) is a potential without a curvature there.
+    - **Cost.** A bump or step more than about 355 widths (`1/(1 + exp(x))`, `cosh(x)**-2`) from the start has a V' of `inf/inf` in float64. It is refused, and the run would give NaN; a wider feature, a Gaussian or a `tanh` form works.
+    - **Pinned by.** `::test_d7_*`, `test_r5_caps_round4.py::test_e5_*`.
+21. **D8, E1, E2, E4, E6: exact powers are limited where sympy computes them**, on the thread building or differentiating a custom potential (`exact_powers.py`). Over 100,000 bits an integer power is refused; a fractional power stays as written instead of growing an integer beyond float64.
+    - **Why a wrapper around two sympy methods.** Every route ends there, and the size is known there. Two rounds of pre-checks missed routes.
+    - **Cost.** It depends on sympy keeping `Rational._eval_power` and `Integer._eval_power`. If a release moves them, `::test_e1_the_limit_holds_where_sympy_computes_the_power_and_only_there` fails. An exact constant of more than 1000 digits is still refused.
+    - **Replaces** round 3's 21 (digits × |e| × denominators ≤ 3000) and its cost: `12**Rational(p, q)` has no limit on q now.
+    - **Pinned by.** `::test_e1_*`, `::test_e2_e6_*`, `::test_e6_*`.
+22. **E7: float64's limits are for numbers.** An expression with symbols may hold up to 10\*\*±1e7 (an exp argument of 2.3e7, each symbol counting as 1). It is a cost limit: what cancelling symbols leave is one Float or one `exp(n)`, which the caps refuse before anything computes with it.
+    - **Effect.** Gaussians, `sech**2`, `tanh` and Fermi features with literal centres and widths down to about 1e-3 are accepted. Overflow at the starting value is decision 20's.
+    - **Pinned by.** `::test_e7_*`.
+23. **E3: exact numbers whose integers exceed 2\*\*53 are floats in the generated code.** Pinned by `::test_e3_large_exact_integers_are_floats_to_the_physics` (arrays and scalars).
+24. **E7: a Float term beyond ±300 in the argument of an exp with symbols is made exact**, so sympy keeps it there. Pinned by the Fermi step in `::test_e7_a_narrow_feature_with_literal_numbers_is_accepted`.
 
 ## Corrected tests (old → new)
 
@@ -155,6 +190,13 @@ No assertion merged at `c4ddffc` was changed. In the lane's own
 - `test_r5_2_the_quadratic_floor_needs_a_whole_sum_with_no_real_root` (4 refusals) → `test_r5_2_a_sum_with_a_real_root_or_cancelling_symbols_is_measured`: the same four are accepted with the value of their formula, and the cancelling one is refused when its true argument is 1000 (`1e-297`). They were refused only because no floor could be predicted: `exp(-1/(phi**2 - 2*phi + 1))` has no large number in it, and `1e-298/1e-300` is 100.
 - `test_r5_9_*`: `exp(16*log(phi))` refused → it equals `phi**16`; k = 65, -10\*\*30 and 65 inside a sum are refused with "write x\*\*k instead". 16 was a limit of the predicted bound on log(phi).
 - `_TANH_POLE_REMAINDER`: `sin(1e-82*sqrt(-1)*tanh(sqrt(-1)*(pi/2 + 1e-300)))` refused → accepted in under 15 s with |value| ≤ 1 (`test_r5_3_sin_of_a_large_real_product_of_two_imaginary_factors_is_accepted_quickly`). Its argument is the real number -1e218, whose sine is ordinary.
+
+Round 4, in round 3's own `test_r5_caps_round3.py`:
+
+- `test_d1_d2_numbers_no_cap_allows_are_refused_quickly`: 8 of its 25 payloads "refused" → accepted within 15 s with the value of their formula at rel 1e-12 (`test_r5_caps_round4.py::test_e2_e6_*`, `::test_e6_*`). These are D8's seven and `exp(phi*sin(10**30*log(3)))`.
+  - **Why the old assertion was wrong.** Its title says "numbers no cap allows", and these hold none: `(12*phi)**Rational(p, q)` with p/q = pi/2 is 74.84 at phi = 1.3. They were refused because the step that hung could only be avoided by refusing; the finding was the hang, which the new test covers with the same time limit.
+  - **The sin payload.** Sympy never forms `3**(10**30)` for it: phi comes first, and `logcombine` is not reached. `exp(2*sin(10**30*log(3)))`, where it is, is refused (`::test_e1_an_integer_power_too_long_to_compute_is_refused`).
+- The `_D3_MORE` comment: its fifth shape was accepted on `12f8b50` and `c4ddffc` (E10). No assertion changed.
 
 In `potentialValidator.test.ts` one title changed ("NFKC, then XID_Start and
 XID_Continue" → "XID_Start and XID_Continue as typed, then NFKC", D4);
@@ -182,6 +224,10 @@ Round 3:
 - `sp.zoo`/`oo`/`nan` in V: refused by `compile_potential` after the build → refused by the builder where it appears, still "not finite".
 - `ScalarModel` gains `symbolic_Vp` and `symbolic_Vpp` (optional; D7 evaluates them).
 
+Round 4:
+- `number_size.py`: `Size.digits`, `log_digits`, `denominators`, `power_digits`, `weight` and `Sizes._exact`, and the two pre-checks that used them (`_MAX_POWER_DIGITS`) → `exact_powers.limited_powers`. A constant's own 1000-digit limit is read off the Rational.
+- `sp.lambdify(..., modules=backend)` → `float64_function`.
+
 ## BLOCKED-ON-JAMES
 
 None. No secret, paid resource or setting is involved, and no new environment
@@ -189,9 +235,12 @@ variable was introduced (R9).
 
 ## Remaining
 
-- **Honest potentials refused:** none known. The 173-potential corpus, the 26 alpha-attractors, D3's 15 shapes and the 23 shapes this section used to list are all accepted.
+- **Honest potentials refused, as far as known:**
+  - a feature more than about 355 widths from the starting value, whose V' is NaN in the run (decision 20);
+  - a literal width below about 1e-3 M_Pl in a Gaussian (decision 22), and a constant factor such as `exp(-722)` (beyond 709.78): the message says to use a parameter, or gives the limit;
+  - a product of more than about 35 `tanh` factors (below).
 - **CPU-limited, not bounded:** V'' of a product of n functions has about n² terms of n factors, so more than about 35 `tanh` factors end at the 4 s limit, with a clear message.
-- **The CPU limit's exception** needs CPython (`PyThreadState_SetAsyncExc`) and lands between bytecodes, so one long C call would not be interrupted. D8 was one. The size caps bound the ones known (a power's integers have at most 3000 digits, a product of two such powers at most 10\*\*7, Float scales lie within 10\*\*±1e5); I looked for others in the sympy code a build reaches and found none.
+- **The CPU limit's exception** needs CPython (`PyThreadState_SetAsyncExc`) and lands between bytecodes, so one long C call would not be interrupted. Exact powers were the ones found (D8, E1, E4), and their size is limited where they are computed. Every other integer operation makes a result no longer than its operands together, and Float scales lie within 10\*\*±1e7.
 - **The fuzz's reference** is mpmath at 600 and 1600 digits, and the measurement uses mpmath's elementary functions too (padded by 2\*\*-prec relative after 12 guard bits).
 - `Mod`'s gcd inside sympy is the cause of D5; an upstream fix would make the limit's message rarer.
 - **History scan:** `gitleaks git .` finds nothing now (the `e6afe48` dummy token is allowed on `build/w1-foundations`).

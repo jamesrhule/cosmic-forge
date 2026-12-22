@@ -94,20 +94,10 @@ _REFUSED = [
     # logcombine, which looks for k*log(x) at any depth of exp's argument.
     "2**(10**30*log(1 + (1/10**29))/log(2))",
     "exp(10**30*log(1 + (1/10**29)))",
-    "exp(phi*sin(10**30*log(3)))",
     f"exp(10**29*(log(1 + {_R29}) + log(1 + (1/10**28)))/log(2))",
     # test_r5_caps_potential_bounds.py writes this one with Rational(1, 10**300),
     # which is refused for its non-literal argument.
     "exp(1e-82*tanh(sqrt(-1)*(pi/2 + sqrt(2)*(1/10**60)**5)))",
-    # D8 (found by this round's fuzz; c4ddffc hangs too): sympy pulls n**(p/q)
-    # apart into integer powers up to n**(q - 1), in C, where no CPU limit helps.
-    f"(5/10**20)**{_PI_HALF}",
-    f"(12*phi)**{_PI_HALF}",
-    f"exp({_PI_HALF}*log(5/10**20))",
-    f"phi + 12**(phi + {_PI_HALF})*12**(-phi)",
-    f"(2**phi*12**phi)**({_PI_HALF}/phi)",
-    f"exp(phi*sin({_PI_HALF}*log(12)))",
-    "12**Rational(7, 113)*12**Rational(6, 117)*12**Rational(1, 119)",
     # A constant that may be 0, or is.
     "1/(sin(1)**2 + cos(1)**2 - 1)",
     "log(sin(1)**2 + cos(1)**2 - 1)",
@@ -445,7 +435,7 @@ _D3 = [
     "V0/sin(pi*phi)",
     "V0/(exp(phi) - exp(-phi))",
 ]
-# Refused on 12f8b50 and on c4ddffc.
+# Refused on 12f8b50 and on c4ddffc, except the one with mu, which both accept.
 _D3_MORE = [
     "V0*exp(-1/(phi - 1.0))",
     "V0*exp(1/(1.0 + 0.99*cos(phi/0.1)))",
@@ -485,6 +475,8 @@ def test_d3_the_honest_corpus_is_accepted() -> None:
 
 
 def test_d8_exact_rational_powers_with_ordinary_denominators_are_accepted() -> None:
+    """(D8's payloads, whose exponents are not ordinary, are accepted since round 4:
+    ``test_r5_caps_round4.py``.)"""
     for source, value in [
         ("(12*phi)**Rational(5, 7)", 12 ** (5 / 7)),
         ("2**Rational(617, 500)*phi", 2**1.234),

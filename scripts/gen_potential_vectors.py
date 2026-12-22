@@ -301,6 +301,18 @@ SNIPPET_CASES: list[str] = [
     "(" * 31 + "phi" + "+1)-phi" * 31,
     "sin(-" * 15 + "phi**2" + ")" * 15,
     "def V(x): return " + "sin(-" * 16 + "x" + ")" * 16,
+    # R5-CAPS E9: a bare carriage return is a newline to Python, and a NUL is
+    # refused wherever it is.
+    "phi\r+ m",
+    "phi**2\rphi",
+    "# note\rphi**2",
+    "(phi\r+ m)",
+    "\rphi\r",
+    "phi \\\r+ m",
+    "def V(x):\r    return x**2",
+    "phi*'a\rb'",
+    "phi + 1  # \0",
+    "phi\0",
 ]
 
 

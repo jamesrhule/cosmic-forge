@@ -330,7 +330,7 @@ function tokenize(source: string): Tokens {
       i += 1;
       continue;
     }
-    if (ch === " " || ch === "\t" || ch === "\f" || ch === "\r") {
+    if (ch === " " || ch === "\t" || ch === "\f") {
       i += 1;
       continue;
     }
@@ -905,7 +905,20 @@ function lint(source: string): PotentialLintIssue[] {
     ];
   }
   const issues: PotentialLintIssue[] = [];
-  const { lines, issues: tokenIssues, tooDeep } = tokenize(pyStrip(source));
+  // Python reads a bare carriage return as a newline, and no NUL at all.
+  const text = pyStrip(source).replace(/\r(?!\n)/g, "\n");
+  const nul = text.indexOf("\0");
+  if (nul >= 0) {
+    const before = text.slice(0, nul).split("\n");
+    return [
+      error(
+        before.length,
+        before[before.length - 1].length + 1,
+        `A NUL character is not allowed in a potential. ${CANONICAL}`,
+      ),
+    ];
+  }
+  const { lines, issues: tokenIssues, tooDeep } = tokenize(text);
   if (tooDeep) return [tooDeep];
 
   if (lines.length === 0) {

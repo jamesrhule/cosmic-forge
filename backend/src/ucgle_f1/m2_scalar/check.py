@@ -26,9 +26,10 @@ RATE_LIMITED when the tenant has its share running), with a Retry-After; it
 never says to simplify the expression.
 
 The caps bound the numbers sympy computes, not V's values: ``1/(phi - phi0)``
-is a fine expression. So the child also evaluates V, V' and V'' in float64 at
-the starting field value the run would use, with the bound parameters, and
-refuses the potential if one is not a finite real number (W1 R5-CAPS, D7).
+is a fine expression. So the child also evaluates V, V' and V'' at the
+starting field value the run would use, with the bound parameters, and
+refuses the potential if one is not a finite real number (W1 R5-CAPS, D7;
+V and V' in float64, as the run does).
 
 Every other failure is a :class:`ValueError` whose message says what is
 wrong; the routes answer it with 422 INVALID_INPUT.
@@ -47,6 +48,7 @@ from contextvars import ContextVar
 from multiprocessing.connection import Connection
 from typing import Any
 
+import mpmath
 import numpy as np
 import sympy as sp
 
@@ -164,28 +166,54 @@ def _compile_and_bind(
 def _check_finite(model: ScalarModel, start: float, args: tuple[float, ...]) -> None:
     """Refuse V, V' or V'' that is not a finite real number where the run starts.
 
-    With numpy, whichever backend the run uses: both evaluate the same
-    expression in float64, and JAX's first evaluation starts a compiler and
-    thread pools that need not fit the child's memory cap.
+    In float64, with numpy whichever backend the run uses: both evaluate the
+    same expression, and JAX's first evaluation starts a compiler and thread
+    pools that need not fit the child's memory cap. The run evaluates V and V'
+    this way, so an overflow in them (``inf/inf``) ends it, too. It never
+    evaluates V'', so there an overflow on the way (the curvature of a narrow
+    ``cosh(x)**-2`` bump, hundreds of widths away) is not the potential's fault,
+    and V'' is refused only if it is not finite and real itself.
     """
-    names = ("phi", *model.param_names)
-    # V'' of |phi| (sqrt(phi**2)) holds a delta function numpy does not have.
-    modules = [{"DiracDelta": lambda x, *_: np.inf if x == 0 else 0.0}, "numpy"]
+    symbols = tuple(sp.Symbol(n, real=True) for n in ("phi", *model.param_names))
     for label, expr in (("V", model.symbolic_V), ("V'", model.symbolic_Vp),
                         ("V''", model.symbolic_Vpp)):
-        f = sp.lambdify([sp.Symbol(n, real=True) for n in names], expr, modules=modules)
-        value: Any
-        try:
-            with np.errstate(all="ignore"), warnings.catch_warnings():
-                warnings.simplefilter("ignore")
-                value = f(np.float64(start), *args)
-        except ArithmeticError as exc:  # 1/0 or an overflow among the parameters
-            value = type(exc).__name__
-        if isinstance(value, str) or np.iscomplexobj(value) or not np.isfinite(value):
+        assert expr is not None
+        f = potentials.float64_function(symbols, expr, "numpy", _DIRAC_DELTA)
+        value = _value(f, np.float64(start), *args)
+        if not _is_finite(value) and (label != "V''" or not _is_finite(
+                _value_without_overflow(symbols, expr, start, *args))):
             raise ValueError(
                 f"custom potential: {label} is not a finite real number at the starting field "
                 f"value phi0 = {start:g} with these parameters (it is {value})",
             )
+
+
+# V'' of |phi| (sqrt(phi**2)) holds a delta function numpy and mpmath do not have.
+_DIRAC_DELTA = {"DiracDelta": lambda x, *_: math.inf if x == 0 else 0.0}
+
+
+def _value(f: Callable[..., Any], *args: Any) -> Any:
+    try:
+        with np.errstate(all="ignore"), warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            return f(*args)
+    except ArithmeticError as exc:  # 1/0 or an overflow among the parameters
+        return type(exc).__name__
+
+
+def _value_without_overflow(symbols: tuple[sp.Symbol, ...], expr: sp.Expr, *args: float) -> Any:
+    """``expr`` in mpmath, whose exponents have no limit."""
+    f = sp.lambdify(symbols, expr, modules=[_DIRAC_DELTA, "mpmath"])
+    with mpmath.workdps(30):
+        return _value(f, *(mpmath.mpf(x) for x in args))
+
+
+def _is_finite(value: Any) -> bool:
+    """Whether a value (a float, an int of any size, an mpf, or an exception's
+    name) is a finite real number."""
+    if isinstance(value, str | complex | mpmath.mpc | np.complexfloating):
+        return False
+    return bool(mpmath.isfinite(value))
 
 
 def _child_main(

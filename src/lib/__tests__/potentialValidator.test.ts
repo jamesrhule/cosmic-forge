@@ -170,6 +170,18 @@ describe("custom potential linter: linear time and the backend's limits", () => 
     expect(performance.now() - started).toBeLessThan(400);
   });
 
+  it("reads a bare carriage return as a newline and refuses a NUL, as Python does", () => {
+    const [second, ...more] = errors("phi\r + m");
+    expect(more).toEqual([]);
+    expect(second).toMatchObject({ line: 2, column: 2 });
+    expect(second.message).toContain("a second statement");
+    expect(errors("(phi\r+ m)\r\n")).toEqual([]);
+    const nul = errors("(phi\r\n + 1)  # a\0b");
+    expect(nul).toHaveLength(1);
+    expect(nul[0]).toMatchObject({ line: 2, column: 11 });
+    expect(nul[0].message).toContain("NUL");
+  });
+
   it("names the backend's node and nesting limits (512, 32)", () => {
     expect(errors(deep("sin(", 31))).toEqual([]);
     expect(errors(deep("sin(", 32))[0].message).toMatch(/nested deeper than 32 levels/);

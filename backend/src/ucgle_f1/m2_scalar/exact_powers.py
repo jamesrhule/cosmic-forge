@@ -1,0 +1,101 @@
+"""A limit on the integers sympy computes for a power of an exact number (W1 R5-CAPS, round 4).
+
+``n**e`` with an exact n is the one step in which sympy computes a number far
+larger than its operands in a single C call, which no CPU limit can interrupt
+(D8, E1, E4). It reaches that step by many routes: a power as written,
+``exp(k*log(n))``, a product that merges the powers of a common factor
+(``12**(1/89)*18**(1/97)``: the denominators multiply), a derivative's chain
+rule. All of them end in ``Rational._eval_power`` or ``Integer._eval_power``.
+Round 3 bounded the integers route by route, before each operation, and missed
+two routes; the limit here is applied in those two methods, where the size of
+the integer about to be computed is known.
+
+* An integer power whose result exceeds ``MAX_POWER_BITS`` is refused
+  (:class:`TooManyDigits`).
+* A fractional power is never refused. Sympy pulls ``n**(p/q)`` apart into the
+  primes of n and collects them again under one root, ``2**v * 3**w`` with v
+  and w up to q - 1. Where that integer would exceed float64's range the power
+  is left as it is written, which has the same value and is what sympy itself
+  does when it finds nothing to pull out.
+
+Both apply only within :func:`limited_powers`, on the thread that entered it:
+the two methods are sympy's own everywhere else.
+"""
+
+from __future__ import annotations
+
+import functools
+import math
+import sys
+import threading
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+
+import sympy as sp
+from sympy.core.cache import clear_cache
+
+# 30,000 digits: far beyond any constant the caps accept (1000), and computed
+# in well under a millisecond.
+MAX_POWER_BITS = 100_000
+MAX_ROOT_BITS = sys.float_info.max_exp
+
+
+class TooManyDigits(ValueError):
+    """An exact power sympy was about to compute has more than ``MAX_POWER_BITS`` bits."""
+
+
+class _Thread(threading.local):
+    limited = False
+
+
+_THREAD = _Thread()
+
+
+@contextmanager
+def limited_powers() -> Iterator[None]:
+    """Limit sympy's exact powers in this block, on this thread."""
+    if _THREAD.limited:
+        yield
+        return
+    _THREAD.limited = True
+    try:
+        yield
+    except TooManyDigits:
+        clear_cache()  # a query stopped half-way is remembered as undecided
+        raise
+    finally:
+        _THREAD.limited = False
+
+
+def _root_bits(n: int, e: sp.Rational) -> int:
+    """Bits of the integer sympy would collect under the root of ``n**e``, at most
+    (``Integer._eval_power``: the primes whose reduced exponent is prime to e's
+    denominator, with the gcd of those exponents taken out)."""
+    if n.bit_length() * e.q <= MAX_ROOT_BITS:
+        return 0
+    left = {prime: k * e.p % e.q for prime, k in sp.Integer(n).factors(limit=2**15).items()}
+    left = {prime: v for prime, v in left.items() if v and math.gcd(v, e.q) == 1}
+    common = math.gcd(*left.values())
+    return sum(v // common * prime.bit_length() for prime, v in left.items())
+
+
+def _limit(cls: type[sp.Rational]) -> None:
+    original: Callable[[sp.Rational, sp.Expr], sp.Expr | None] = cls._eval_power
+
+    @functools.wraps(original)
+    def _eval_power(self: sp.Rational, expt: sp.Expr) -> sp.Expr | None:
+        if _THREAD.limited and isinstance(expt, sp.Rational):
+            size = max(abs(self.p), self.q).bit_length() - 1  # a power of 2 is one bit longer
+            if size * (abs(expt.p) // expt.q) > MAX_POWER_BITS:
+                raise TooManyDigits
+            # (A negative power is turned round first and comes back here.)
+            if (cls is sp.Integer and expt.q > 1 and expt.p > 0
+                    and _root_bits(abs(self.p), expt) > MAX_ROOT_BITS):
+                return None
+        return original(self, expt)
+
+    cls._eval_power = _eval_power
+
+
+_limit(sp.Rational)
+_limit(sp.Integer)

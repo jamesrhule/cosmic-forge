@@ -1111,6 +1111,56 @@
       "snippet": "def V(x): return sin(-sin(-sin(-sin(-sin(-sin(-sin(-sin(-sin(-sin(-sin(-sin(-sin(-sin(-sin(-sin(-x))))))))))))))))",
       "backend_verdict": "refuse",
       "backend_reason": "custom potential: expression nested deeper than 32 levels"
+    },
+    {
+      "snippet": "phi\r+ m",
+      "backend_verdict": "refuse",
+      "backend_reason": "custom potential: customPython must be one expression in phi, the canonical form (e.g. 'm**2*phi**2/2' or 'Lambda**4*(1 - cos(phi/f_a))'); 'def V(<name>): return <expression>' is also accepted; a snippet is one expression or one 'def V(<name>)', not Expr, Expr"
+    },
+    {
+      "snippet": "phi**2\rphi",
+      "backend_verdict": "refuse",
+      "backend_reason": "custom potential: customPython must be one expression in phi, the canonical form (e.g. 'm**2*phi**2/2' or 'Lambda**4*(1 - cos(phi/f_a))'); 'def V(<name>): return <expression>' is also accepted; a snippet is one expression or one 'def V(<name>)', not Expr, Expr"
+    },
+    {
+      "snippet": "# note\rphi**2",
+      "backend_verdict": "accept",
+      "backend_reason": ""
+    },
+    {
+      "snippet": "(phi\r+ m)",
+      "backend_verdict": "accept",
+      "backend_reason": ""
+    },
+    {
+      "snippet": "\rphi\r",
+      "backend_verdict": "accept",
+      "backend_reason": ""
+    },
+    {
+      "snippet": "phi \\\r+ m",
+      "backend_verdict": "accept",
+      "backend_reason": ""
+    },
+    {
+      "snippet": "def V(x):\r    return x**2",
+      "backend_verdict": "accept",
+      "backend_reason": ""
+    },
+    {
+      "snippet": "phi*'a\rb'",
+      "backend_verdict": "refuse",
+      "backend_reason": "custom potential: customPython must be one expression in phi, the canonical form (e.g. 'm**2*phi**2/2' or 'Lambda**4*(1 - cos(phi/f_a))'); 'def V(<name>): return <expression>' is also accepted; it does not parse (unterminated string literal (detected at line 1), line 1)"
+    },
+    {
+      "snippet": "phi + 1  # \u0000",
+      "backend_verdict": "refuse",
+      "backend_reason": "custom potential: customPython must be one expression in phi, the canonical form (e.g. 'm**2*phi**2/2' or 'Lambda**4*(1 - cos(phi/f_a))'); 'def V(<name>): return <expression>' is also accepted; it does not parse (source code string cannot contain null bytes)"
+    },
+    {
+      "snippet": "phi\u0000",
+      "backend_verdict": "refuse",
+      "backend_reason": "custom potential: customPython must be one expression in phi, the canonical form (e.g. 'm**2*phi**2/2' or 'Lambda**4*(1 - cos(phi/f_a))'); 'def V(<name>): return <expression>' is also accepted; it does not parse (source code string cannot contain null bytes)"
     }
   ]
 }

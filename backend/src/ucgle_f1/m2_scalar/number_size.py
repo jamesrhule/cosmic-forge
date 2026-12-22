@@ -35,7 +35,6 @@ from __future__ import annotations
 import math
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
-from typing import Any
 
 import sympy as sp
 from mpmath.libmp import (
@@ -382,14 +381,8 @@ class Size:
     its |v| (-inf: exactly 0). ``lo``: a number's |v| from below, -inf if it
     may be 0. ``im``: a number's |Im v| from above, -inf if it is real.
     ``pull``: |log10| of what a power can take out of it, in either direction.
-
-    The last three size the exact integers a power makes sympy compute.
-    ``digits``: the decimal digits of its exact rational factors, those of a
-    base ``y`` in ``y**e`` counted ``|e|*q`` times, q the denominators in e
-    (sympy pulls ``n**(p/q)`` apart into powers up to ``n**(q - 1)``; W1
-    R5-CAPS, D8). ``log_digits``: the same for the ``y**k`` it makes of
-    ``k*log(y)`` in exp's argument or an exponent. ``denominators``: log10 of
-    the product of the denominators in it.
+    (How many digits an exact power takes is no part of a size: that is
+    limited where sympy computes it, :mod:`.exact_powers`.)
     """
 
     hi: float
@@ -397,9 +390,6 @@ class Size:
     lo: float = -math.inf
     im: float = -math.inf
     pull: float = 0.0
-    digits: float = 0.0
-    log_digits: float = 0.0
-    denominators: float = 0.0
 
     @property
     def zero(self) -> bool:
@@ -420,19 +410,6 @@ def pow10(x: float) -> float:
 def times(x: float, k: float) -> float:
     """``x*k`` with 0*inf = 0."""
     return 0.0 if x == 0.0 or k == 0.0 else x * k
-
-
-def weight(x: float) -> float:
-    """10**x, at least 1."""
-    return max(1.0, pow10(x))
-
-
-def power_digits(base: Size, exponent: Size) -> float:
-    """``Size.digits`` of ``base**exponent``: at most this many digits (to within
-    the exponent's rounding) in the integers sympy computes for it. An
-    exponent's logs count too: ``b**(k*log(y)/log(b))`` is ``y**k``."""
-    return (times(base.digits, weight(exponent.hi) * weight(exponent.denominators))
-            + exponent.log_digits)
 
 
 def log10_sum(xs: Iterable[float]) -> float:
@@ -538,11 +515,9 @@ class Sizes:
         if isinstance(expr, sp.Rational):
             p, q = abs(int(expr.p)), int(expr.q)
             if not p:
-                return Size(hi=-math.inf, number=True, digits=1.0)
-            over, under = math.log10(p), math.log10(q)
-            digits = math.floor(over + 1.0) + math.floor(under + 1.0)
-            return Size(hi=over - under, lo=over - under, pull=abs(over - under), number=True,
-                        digits=digits, denominators=under)
+                return Size(hi=-math.inf, number=True)
+            mag = math.log10(p) - math.log10(q)
+            return Size(hi=mag, lo=mag, pull=abs(mag), number=True)
         if expr in (sp.zoo, sp.oo, -sp.oo, sp.nan) or not isinstance(expr, sp.Expr):
             raise NotFinite
         if isinstance(expr, sp.Float):
@@ -551,7 +526,6 @@ class Sizes:
             mag = _log10(expr._mpf_, True)
             return Size(hi=mag, lo=_log10(expr._mpf_, False), pull=abs(mag), number=True)
         parts = [self.of(a) for a in expr.args]
-        exact = self._exact(expr, parts)
         if all(p.number for p in parts):  # pi, E and I too: they have no parts
             hi, lo, im = self._value(expr)
             if (isinstance(expr, sp.Pow) and parts[1].im > -math.inf and lo > -math.inf
@@ -560,31 +534,9 @@ class Sizes:
                 # is pi or -pi by convention, or by the sign of a rounded 0
                 # imaginary part: sized in both directions.
                 hi = max(abs(hi), abs(lo))
-            return Size(hi=hi, lo=lo, im=im, pull=max(abs(hi), abs(lo)), number=True, **exact)
+            return Size(hi=hi, lo=lo, im=im, pull=max(abs(hi), abs(lo)), number=True)
         hi, pull = self._symbolic(expr, parts)
-        return Size(hi=hi, pull=pull, **exact)
-
-    @staticmethod
-    def _exact(expr: sp.Expr, parts: list[Size]) -> dict[str, Any]:
-        """``digits``, ``log_digits`` and ``denominators`` of an expression with parts."""
-        out = {"log_digits": sum(p.log_digits for p in parts),
-               "denominators": sum(p.denominators for p in parts)}
-        if isinstance(expr, sp.Mul):
-            # Each factor's logs, times the size and denominators of the others.
-            hi = sum(p.hi for p in parts)
-            out["digits"] = sum(p.digits for p in parts)
-            out["log_digits"] = sum(
-                times(p.log_digits,
-                      weight(hi - p.hi) * weight(out["denominators"] - p.denominators))
-                for p in parts)
-        elif isinstance(expr, sp.Pow):
-            out["digits"] = power_digits(*parts)
-        elif isinstance(expr, sp.exp):
-            out["digits"] = out["log_digits"]
-        elif isinstance(expr, sp.log):
-            out["log_digits"] += parts[0].digits
-            out["denominators"] = 0.0  # those of k count in k*log(x), not x's
-        return out
+        return Size(hi=hi, pull=pull)
 
     @staticmethod
     def _symbolic(expr: sp.Expr, parts: list[Size]) -> tuple[float, float]:
