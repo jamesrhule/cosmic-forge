@@ -181,6 +181,106 @@
   - **The decision.** `string_tension`, `anomaly_density` and `effective_coupling` have no row; the sheet says "No literature references for this observable."
   - **Why.** A value for another system would read as a comparison.
   - **Pinned by.** the lane notes name no test for the rule. The sheet's empty state is covered by `literatureComparison.test.tsx` "says there is none where no paper gives a value".
+- **[Decision-by-build 76] Everything computed from a refused |β|² is refused with it.** (lane G1-PHYS)
+  - **The decision.** A refused run (`F_GB_refusal`) publishes empty `spectra` arrays, not nulls inside `number[]`, with the reason in `spectra.sgwb.note`; S2, S3 and S13 fail without a value; `F_GB_per_mode()` is NaN, so a scan cell publishes no F_GB. S10 keeps its `value`, the worst |β|².
+  - **Why.** The wire types stay true and a chart draws nothing. The worst |β|² is the number S10 fails on.
+  - **Pinned by.** `backend/tests/unit/test_tensor_validity.py::test_an_invalid_tensor_sector_fails_s10_and_publishes_nothing` and `::test_a_scan_cell_does_not_publish_a_refused_f_gb`.
+- **[Decision-by-build 77] A refused F_GB is null with a reason, not a number with a flag beside it.** (lane G1-PHYS)
+  - **The decision.** `RunResult.F_GB` is `number | null`, with `F_GB_refusal`.
+  - **Why.** Same shape as η_B (R6, R7), so a consumer that ignores the reason shows nothing.
+  - **Pinned by.** `backend/tests/unit/test_tensor_validity.py::test_an_invalid_tensor_sector_fails_s10_and_publishes_nothing`.
+- **[Decision-by-build 78] The limits of the tensor sector.** (lane G1-PHYS)
+  - **The decision.** A ghost or gradient instability anywhere a run evaluates, any first-order parameter ≥ 1, or a Gauss–Bonnet truncation above S9's 1 % of F_GB: S10 fails, `eta_B_refusal` gives the reason first, and F_GB is refused.
+  - **Why.** All from measured errors, none tuned to a run.
+  - **Pinned by.** `backend/tests/unit/test_tensor_validity.py::test_the_truncation_estimate_is_the_measured_error_of_f_gb` and `::test_the_first_order_chern_simons_terms_hold_up_to_the_ghost_limit`.
+- **[Decision-by-build 79] One range for F_GB and η_B.** (lane G1-PHYS)
+  - **The decision.** The extrema are taken over everything a run evaluates: each mode from τ = −5, or from k/(aH) = 300 where the V4 route starts it, to the end of inflation.
+  - **Why.** M3's own window alone would let F_GB through at f_a = 1e10 GeV (|kg| = 0.58) while the V4 route starts the same modes as ghosts (4.4). A mode that was a ghost inside the horizon has no vacuum for M3 to start from either.
+  - **Pinned by.** the lane notes name no test for this one. The case is `cs-large` (f_a = 1.0e10) of `backend/tests/unit/test_tensor_validity.py::test_an_invalid_tensor_sector_fails_s10_and_publishes_nothing`.
+- **[Decision-by-build 80] S10 is "Ghost check (G_T, F_T, k g and the worst |β|²)" and cites arXiv:2007.08029 next to 2403.09373.** (lane G1-PHYS)
+  - **The decision.** 2007.08029 is cited for Eqs. 2.9–2.10, the CS ghost condition. P1-08 still owns the second reference (Decision 23).
+  - **Why.** The name and references follow what the check now computes.
+  - **Pinned by.** the lane notes name no test for this one; the name and both references are in `backend/src/ucgle_f1/m7_infer/audit.py`.
+- **[Decision-by-build 81] A diverging run completes and is refused; it does not fail.** (lane G1-PHYS)
+  - **The decision.** A mode that passes |β|² ≈ 1e99 stops integrating and sets `ChiralModeResult.diverged`; the run completes, S10 fails, η_B and F_GB are refused.
+  - **Why.** The stopped mode's |β|² is a lower bound, is above S10's limit by 93 orders, and the reason names the mode.
+  - **Pinned by.** the lane notes name no test for this one. It is covered by `backend/tests/unit/test_tensor_validity.py::test_a_diverging_run_is_refused_not_an_overflow_error`.
+- **[Decision-by-build 82] No new η_B refusal for physics-2.** (lane G1-PHYS)
+  - **The decision.** The assumption that n_L a³ is conserved from the end of inflation to T_reh is stated in text; no rule refuses on it.
+  - **Why.** The refuting verifier asked for text only, and every run is refused by the UV rule today. It is a condition for lifting that rule (P1-07).
+  - **Pinned by.** the lane notes name no test: there is no new rule.
+- **[Decision-by-build 83] A gravity result that does not say whether its Hamiltonian was learned is blocked.** (lane G1-RESULTS)
+  - **The decision.** It is not shown as first-principles. The API never fills in a missing flag, and either copy saying "learned" is enough to need the warning.
+  - **Why.** The guard fails closed (R18).
+  - **Pinned by.** `src/components/results/__tests__/apiRuns.test.tsx` "a run without the learned flag" and `backend/tests/test_domain_results.py::test_a_gravity_result_without_the_learned_flag_stays_unflagged`.
+- **[Decision-by-build 84] What a client may read about a failure.** (lane G1-RESULTS)
+  - **The decision.** Pydantic problems without the input; a `ValueError`, `NotImplementedError` or `ClassicalReferenceError` raised by our own packages that wraps nothing and names no file; otherwise a code.
+  - **Why.** The exception itself may carry internals; it goes to the worker's log only.
+  - **Pinned by.** `backend/tests/test_domain_results.py::test_a_failed_run_returns_its_reason_and_never_internals` (nine cases).
+- **[Decision-by-build 85] `jobs.error` holds the public text.** (lane G1-RESULTS)
+  - **The decision.** Operators find the traceback in the worker's log under the job id.
+  - **Why.** Tenant members can read that column through the Data API.
+  - **Pinned by.** the lane notes name no separate test; `::test_a_failed_run_returns_its_reason_and_never_internals` reads the column.
+- **[Decision-by-build 86] A kernel that generates its numbers makes the run `synthetic`.** (lane G1-RESULTS)
+  - **The decision.** NCSM today; P2-10 replaces the kernel and drops the entry. A random-matrix or SYK draw is not `synthetic`.
+  - **Why.** The NCSM kernel is a seeded random matrix (R7). A random draw is what a random-matrix or SYK problem asks for.
+  - **Pinned by.** the lane notes name no test for this one. `backend/tests/test_domain_results.py::test_real_worker_output_reaches_the_api_in_the_wire_shape` asserts that only the NCSM run is `synthetic`.
+- **[Decision-by-build 87] `QCOMPASS_SERVED_CLASSES` on the API names the classes with a worker, default `cpu`.** (lane G1-RESULTS)
+  - **The decision.** A class no worker serves is refused (501 `NOT_IMPLEMENTED`) before anything is written. P1-13 moves "high" to `gpu_small` in `jobs._CLASS_FOR_PRECISION`, and the deploy sets the variable when it runs a GPU worker.
+  - **Why.** A job of a class no worker serves would never run (r2-capabilities-7).
+  - **Pinned by.** the lane notes name no test for this one. It is covered by `backend/tests/test_domain_results.py::test_a_class_no_worker_serves_is_refused_at_submit`.
+- **[Decision-by-build 88] GPU jobs have no memory cap.** (lane G1-RESULTS)
+  - **The decision.** Jobs of the GPU classes are not capped by address space. P1-13 decides how to bound them.
+  - **Why.** CUDA reserves address space for the whole device. There are no GPU jobs until P1-13.
+  - **Pinned by.** `backend/tests/test_worker_memory.py::test_gpu_jobs_are_not_capped_by_address_space`.
+- **[Decision-by-build 89] L = 14 stays accepted and the worker stays at 4 GiB.** (lane G1-RESULTS)
+  - **The decision.** The kernels were made to fit.
+  - **Why.** The alternatives were dropping a size (R2) or a larger instance.
+  - **Pinned by.** the lane notes name no test for this one. It is covered by `backend/tests/test_worker_memory.py::test_the_largest_accepted_size_fits_the_deployed_worker`.
+- **[Decision-by-build 90] A number whose kernel does not compute the problem as named is shown with a note, not withheld.** (lane G1-RESULTS)
+  - **The decision.** Such an energy is called "Energy estimate". The kernels are repaired by P2-06 to P2-12, not here.
+  - **Why.** The number is shown with what is wrong with it (R7); the tickets then fix the kernel and drop the note.
+  - **Pinned by.** `backend/tests/test_domain_result_labels.py::test_an_energy_that_is_not_the_problem_s_says_so`.
+- **[Decision-by-build 91] A quantum result needs a quantum kernel that names itself in the path's metadata.** (lane G1-RESULTS)
+  - **The decision.** A quantum energy is passed on only when the path's own metadata names a kernel that is no placeholder, so a stored result from before is withheld too. P2-07 to P2-11 set it when they replace a placeholder.
+  - **Why.** The mapping fails closed: a placeholder's number was shown as a quantum result.
+  - **Pinned by.** `backend/tests/test_domain_result_labels.py::test_a_quantum_path_that_names_no_kernel_is_not_believed`.
+- **[Decision-by-build 92] Which tenant a user starts in.** (lane G1-FE)
+  - **The decision.** The one they last chose, else their own (`personal-<first 12 hex digits of the user id>`, as `ensure_personal_tenant` names it), else the first in the API's order.
+  - **Why.** It is the default `src/lib/tenants.ts` documents.
+  - **Pinned by.** `src/lib/__tests__/tenantSession.test.tsx`.
+- **[Decision-by-build 93] A lost connection is not a run status.** (lane G1-FE)
+  - **The decision.** 20 connections without news end in "connection lost" plus Reconnect, after about four minutes. The page never says "failed": only the API can.
+  - **Why.** The browser does not know how the run ended.
+  - **Pinned by.** `src/lib/__tests__/streamDropped.test.tsx`.
+- **[Decision-by-build 94] In a fixture build a timeline from Storage is always labelled synthetic.** (lane G1-FE)
+  - **The decision.** Whatever it says, until P4-04.
+  - **Why.** No engine writes there.
+  - **Pinned by.** `src/lib/__tests__/cosmologyFixtureBadges.test.ts`.
+- **[Decision-by-build 95] A number or verdict in a fixture is a result unless the test knows what else it is.** (lane G1-FE)
+  - **The decision.** New fixtures are refused by default; `syntheticFixtures.test.ts` lists the exceptions with a reason each.
+  - **Why.** The checks that named folders missed the particle suite (r2-capabilities-12, R7).
+  - **Pinned by.** `src/lib/__tests__/syntheticFixtures.test.ts`.
+- **[Decision-by-build 96] The API build's assistant asks a hosted model by default.** (lane G1-FE)
+  - **The decision.** It asks `claude-sonnet-4-6`, and a model id stored by an earlier build is reset once.
+  - **Why.** No screen has ever let anyone choose one.
+  - **Pinned by.** `src/lib/__tests__/chatDrawer.test.tsx`.
+- **[Decision-by-build 97] `qcompass-bench report` and `leaderboard` exit 0 without `DATABASE_URL`.** (lane G1-OPS)
+  - **The decision.** They print the `BLOCKED-ON-JAMES` marker and exit 0. A database that is configured and fails is exit 1 for all three commands.
+  - **Why.** Like the other commands that report `BLOCKED-ON-JAMES`.
+  - **Pinned by.** `packages/qcompass-bench/tests/test_cli_without_database.py`.
+- **[Decision-by-build 98] The golden.lock label is enforced by a step of `licence gate`, not a job of its own.** (lane G1-OPS)
+  - **The decision.** A PR whose `backend/audit/golden.lock` differs from the base needs the `physics-reviewed` label, read from the API; unreadable labels fail the step.
+  - **Why.** That check is required already, so branch protection needs no change (as LOOP §7 does for the invariants).
+  - **Pinned by.** `backend/tests/test_physics_label_gate.py`.
+- **[Decision-by-build 99] The GPU worker exists only while `GPU_MIN_INSTANCES` is above 0.** (lane G1-OPS)
+  - **The decision.** A deploy at 0 builds and deploys no GPU worker, and stops one that is left.
+  - **Why.** Before, a deploy at 0 replaced the service with one that could never start by itself; skipping alone would have left the L4 running, and billed (R8).
+  - **Pinned by.** `backend/tests/test_deploy_gpu_worker.py`.
+- **[Decision-by-build 100] The monthly verdict needs all eight domains.** (lane G1-OPS)
+  - **The decision.** `MIN_DOMAINS` is 8, and the workflow creates its own three labels when a domain is FAILED.
+  - **Why.** The sync installed no plugin, so the report had no domain in it, and the repository did not have the labels the issue step asks for.
+  - **Pinned by.** `packages/qcompass-bench/tests/test_verdict_workflow.py`.
 - **[Decision 23 applied, 2026-12-21] Labels, citations and wording** (branch `build/w1-decision23`, from `80ddc50`).
   - **What 6.1e-10 is.** Planck 2018 (arXiv:1807.06209), Table 2, TT,TE,EE+lowE+lensing: Ω_b h² = 0.02237 ± 0.00015. That paper prints no η_B. With η₁₀ = 273.754 Ω_b h² (Fields et al., arXiv:1912.01132, Eq. A24) it gives (6.12 ± 0.04)e-10, and the code keeps two figures (`m8_agent/runs.py::OBSERVED_ETA_B`).
   - **The validation row.** The worker's row was `{id: "V2", label: "Kawai-Kim 1702.07689", arxivId: "1702.07689"}`. It is now `{id: "OBS", label: "Observed η_B (Planck 2018)", arxivId: "1807.06209"}`.
@@ -1966,6 +2066,94 @@ and the M8 `/ws/qcompass/...` route already use.
     - New: `with as_tenant(acme):`, with `acme = get_auth_store().ensure_tenant("acme")`.
     - Why: the holders stand in for the route, whose key is now the tenant's UUID. Holding the shares under the slug left acme's own request a second, separate share, which is the bypass authdb-tenantkey describes. Every assertion is unchanged.
 - **[G1-CITE] No corrected test:** no existing test changed; the lane's `test_citations.py` and `literatureComparison.test.tsx` are new.
+- **[G1-PHYS] Stubs that gained the fields the refusal rules read, and an F_GB snapshot after M3 solves for (α, β)** (lane notes `docs/build/lanes/W1-g1-phys.md` → "Corrected tests"; evidence `docs/build/evidence/W1-g1-phys.md`). No assertion was removed or loosened.
+  - `backend/tests/unit/test_m4_units_and_refusal.py::_fake` (used by `::test_eta_b_refusal_rule`).
+    - Old: no `quad_flag`, no tensor validity.
+    - New: `quad_flag=False` and a coupling-free `TensorValidity`. All old assertions are unchanged; ten new ones cover the new conditions and their order.
+    - Why: both fail closed when missing.
+  - `backend/tests/unit/test_m4_v4_route.py::test_uv_share_refuses_a_sign_changing_integrand`.
+    - Old: a stub without `quad_flag`. New: `quad_flag=False`. The assertion is unchanged.
+    - Why: the same.
+  - `backend/tests/unit/test_gb_signal.py` (module docstring).
+    - Old: "a resolvable Gauss–Bonnet signal". New: also says what the signal is (M3's basis).
+    - Why: wording only (physics-5).
+  - `backend/tests/test_qcompass_adapter.py::test_adapter_matches_direct_pipeline_eta_b` (snapshot; the comment on the last digits is updated too, since β no longer comes from a cancellation).
+    - Old: `F_GB: 2.80613e-17`, `audit_passed: 11`.
+    - New: `F_GB: 2.80588e-17`, `audit_passed: 12`.
+    - Why the old one was wrong: M3 at `fast` was 9.1e-5 off. The first-order integral, which uses no ODE solver, gives 2.8058796e-17; M3 now 2.8058797e-17. The twelfth pass is S1.
+  - `backend/tests/unit/test_m3_basis.py::test_f_gb_on_the_default_couplings_is_chern_simons_mixing` and `backend/tests/unit/test_tensor_validity.py::test_the_default_run_is_inside_the_valid_range` (both new on the lane's branch).
+    - Old: `approx(2.80613e-17, rel=1e-5)`. New: `approx(2.80588e-17, rel=1e-5)`.
+    - Why: the same.
+  - `backend/tests/unit/test_tensor_validity.py`, two reads of `F_GB_per_mode()` on refused runs.
+    - Old: the accessor. New: `_raw_f_gb`, from β₊ and β₋. The assertions are unchanged.
+    - Why: the accessor is NaN for a refused run now.
+- **[G1-RESULTS] Corrections for validation at submit, served compute classes, a timing limit and the failure reason** (lane notes `docs/build/lanes/W1-g1-results.md` → "Corrected tests"; evidence `docs/build/evidence/W1-g1-results.md`).
+  - `backend/audit/agent/test_a7_qcompass_routes.py::test_sse_stream_replays_history_then_status`.
+    - Old: submits `{"problem": {"molecule": …}}` as the problem; asserts `"status" in text`.
+    - New: submits the problem itself; asserts `"status": "completed"` (stricter).
+    - Why the old one was wrong: the plugin refuses that problem, so the run it streamed had failed and the test could not tell.
+  - `backend/audit/agent/test_a7_qcompass_routes.py::test_visualization_endpoint_returns_typed_timeline`.
+    - Old: submits `{"problem": {}}` for hep, expects a run. New: submits a Schwinger problem; the assertions are unchanged.
+    - Why: an invalid problem is now a 422, which is the finding.
+  - `backend/tests/test_plan_limits.py::test_gpu_access_by_tier`.
+    - Old: a pro tenant's `gpu_small` job is accepted.
+    - New: the same, with `QCOMPASS_SERVED_CLASSES=cpu,gpu_small` set.
+    - Why: the test is about plans and needs a deployment with a GPU worker; without one the job is refused for every plan (`backend/tests/test_domain_results.py::test_a_class_no_worker_serves_is_refused_at_submit`).
+  - `backend/tests/test_security_gate1.py::test_l3_hung_handler_is_abandoned_and_the_job_fails_with_job_timeout`.
+    - Old: job limit 0.5 s, handler sleeps 2 s; `time.sleep(3)` before the last checks.
+    - New: limit 6 s, handler sleeps 10 s, and the last checks wait until 11 s after the handler began; every assertion unchanged, one added (`started` exists when the job is failed).
+    - Why: the limit covers starting the job's process, and the test needs the handler to have begun. On the base commit it failed one time in three on a busy machine (load 14); at 2 s the verifier saw 1 of 27 fail.
+  - `src/lib/__tests__/streamReconnect.test.ts` "a domain run that ended while the stream was down is not streamed again".
+    - Old: the mocked run has `payload: {error: "JOB_TIMEOUT"}`; message `Run qc_gone failed: JOB_TIMEOUT`.
+    - New: the mocked run has `failure: {code, message}`; the message ends with that text (`Run qc_gone failed: The run exceeded the 3600s time limit.`).
+    - Why: the API never returned `payload.error`; the real response gave "failed: failed".
+  - `e2e/live/workbench-live.spec.ts` "chemistry: H2 manifest run completes with zero fixture reads".
+    - Old: `expect(run.payload.result).toBeTruthy()`.
+    - New: replaced by `expect(energy).toBeCloseTo(-1.13728, 4)` on `run.payload.result.classical_energy`, `run.energies` matching that energy with `"FCI"` and `"Ha"`, and the page showing it and no "unavailable" (stricter).
+    - Why: the page must show the energy the worker computed (gate-live-2, gate-live-4). The lane notes list this under "What changed", not under "Corrected tests".
+- **[G1-FE] Corrections for browser-written rows, the demo timelines' own synthetic flag and hydration** (lane notes `docs/build/lanes/W1-g1-fe.md` → "Corrected tests (old → new)"; evidence `docs/build/evidence/W1-g1-fe.md`).
+  - `src/lib/__tests__/visualizerApiMode.test.tsx` "getVisualization skips Storage for a bundled id and still consults it for a real one", now "getVisualization has no timeline for any run, whatever a user uploaded for it".
+    - Old: `expect(h.storageReads).toEqual(["qc_real_1"])`.
+    - New: an uploaded timeline exists for a real and for a bundled id; both answer NOT_FOUND and `h.storageReads` is `[]`.
+    - Why the old one was wrong: it required the finding. The bucket holds only what browsers upload.
+  - The same file, "getRun skips Postgres for a bundled id and asks the API, which does not have it", now "getRun asks the API only, for a bundled id and for a real one".
+    - Old: `expect(h.dbTables).toEqual(["run_results"])` after `getRun("qc_real_1")`. New: `toEqual([])`.
+    - Why: `run_results` is written by the browser too ("authors write results").
+  - The same file, "the loader and catalogue helpers return no bundled id and read no fixture".
+    - Old: `listVisualizationSummaries()`. New: it is awaited. Same expectation.
+    - Why: it now reads the index file.
+  - `src/lib/__tests__/cosmologyFixtureBadges.test.ts` "the /visualizer loader badges every listed run whose fixture is flagged", now "the /visualizer loader badges every listed run: each timeline is flagged".
+    - Old: three badged ids, and the four demo ids listed as unbadged ("no flag of their own (routed)").
+    - New: all seven are listed and badged, and a second test turns one flag off and sees that badge go.
+    - Why the old one was wrong: it pinned r2-capabilities-13.
+  - `e2e/synthetic-fixture-badge.spec.ts` "home F1 summary badges a flagged run's couplings and drops it once edited".
+    - Old: no wait before the first click. New: waits for the hydrated panels. No assertion changed.
+    - Why: the click was lost under load, as in gate-live-11 (evidence).
+  - The same file, "every bundled run card is badged; the demo timelines (no run fixture) are not", now "every card is badged, the demo timelines included, and so is a demo's own page".
+    - Old: `toHaveCount(3)`. New: `toHaveCount(7)`, each card checked by name, plus a demo's own page with a demo partner.
+    - Why: it pinned r2-capabilities-13.
+  - `src/lib/__tests__/etaBDisplay.test.tsx`, the `ActionsRail` of "the Configurator's live run status says why η_B is not published".
+    - Old: `benchmarks={[]}`. New: `benchmarks={{ state: "ready", data: { benchmarks: [] } }}`. No assertion changed.
+    - Why: the list now carries its loading state.
+  - `e2e/live/workbench-live.spec.ts` "cosmology: Configurator run completes with zero fixture reads".
+    - Old: `fast.focus()` and Space. New: wait for three `[data-panel]`, then click the label. The `aria-checked` assertion is unchanged.
+    - Why: tighter; it now needs a form a person can click.
+- **[G1-OPS] Two corrections for the cuda12 decision and the second GCP job, two tightenings** (lane notes `docs/build/lanes/W1-g1-ops.md` → "Corrected tests"; evidence `docs/build/evidence/W1-g1-ops.md`).
+  - `backend/tests/test_security_gate1_release_r3b.py::test_cuda12_image_is_not_published_while_r11_is_open`, now `::test_cuda12_image_is_not_published`.
+    - Old: `assert "BLOCKED-ON-JAMES:cuda-image-r11" in runs`.
+    - New: `assert "Decision-by-build 5" in runs`, and neither `cuda-image-r11` nor `until James` anywhere in the workflow. What is published is asserted as before.
+    - Why the old one was wrong: it held the workflow to a question that Decision-by-build 5 answered on 2026-11-02 (never published).
+  - `backend/tests/test_security_gate1_deploy_r3b.py::test_gcp_credentials_come_from_the_target_environment`.
+    - Old: `for other, job in wf["jobs"].items(): if other != "gcp": assert "secrets.GCP_" not in json.dumps(job)`.
+    - New: the same for every job but `gcp` and `gcp-gpu`. Each of these two must run in the target's environment, have exactly `contents: read` and `id-token: write`, and read the four GCP secrets.
+    - Why the old one was wrong: it assumed one GCP job, which is the finding. The checks on the job now apply to both.
+  - `backend/tests/test_ci_actions_pinned.py::test_one_release_is_one_commit_across_the_pinned_workflows` (tightened).
+    - Old: reads `ci.yml`, `deploy.yml`, `release-please.yml` and `staging-db.yml`.
+    - New: reads every workflow but `ucglef1-drift-alarm.yml` (R5), and also asserts `len(seen) > 10`.
+    - Why: sec-api-4; three workflows outside the four still used floating tags.
+  - `backend/tests/test_docs_site_scripts.py::test_the_preprint_and_its_bibliography_stay_out_of_the_site` (tightened).
+    - Old: refuses an inline link to `paper/` or `references.bib`. New: refuses any mention of the two paths.
+    - Why: a link by reference or as HTML passed. It has no exception for a sign-off: bringing the pages back means changing the test, with a "Corrected tests" entry that quotes James's sign-off.
 
 ## Removals with replacement
 
@@ -2153,3 +2341,27 @@ and the M8 `/ws/qcompass/...` route already use.
   - The words "consistent", "tension", "discrepant" and their colours in `LiteratureCompareSheet` → "N σ apart", Δ and the sentence on when that is a test.
   - The "literature" column of the HEP visualizer table (first row only) → the list below the table, with every row and its source.
   - Citations on ten of the fifteen audit rows of `public/fixtures/formulas/F1-F7.json` (from the notes' "The class" section; S3's is corrected to arXiv:2007.08029 and four others are kept) → none: we did not find the statement in the cited paper. No page draws this field.
+- **[G1-PHYS]** (lane notes `docs/build/lanes/W1-g1-phys.md` → "Removals"; no capability is removed)
+  - The β₊-only S10 → the two-helicity check.
+  - Private helpers of `m3_modes/chiral.py`: `_omega_sq` → `_delta_omega_sq`; `_initial_bunch_davies` → the zero start vector of (α − 1, β).
+  - `audit._refused_eta` → `audit._refused`, for all five checks that refuse.
+  - `mpmath.odefun` in `_mpmath_refine` → a leapfrog in 50-digit arithmetic with Richardson extrapolation, adaptive (the notes record it under "What changed", not under "Removals").
+- **[G1-RESULTS]** (lane notes `docs/build/lanes/W1-g1-results.md` → "Removals with replacement")
+  - `kron_chain` (dense) in `qfull_cm._heisenberg_ed` and `qfull_amo._rydberg_hamiltonian` → adding each term's non-zero entries. `np.linalg.eigvalsh` there → `scipy.linalg.eigvalsh` with `overwrite_a`, the same LAPACK routine without the copy. Compared with an independent dense build in `packages/qfull-{condmat,amo}/tests/test_dense_ed.py`.
+  - `streamLive`'s reading of `payload.error` and `payload.status_detail` → `run.failure`.
+  - `sampler`, `shots` and `civec_norm` in the SQD path's metadata → `kernel: "phase1_placeholder_sqd"`. Nothing read them, and nothing had been sampled.
+  - The hand-written `CreateScanRequest` in the TypeScript SDK → the generated one, under the same name.
+  - The raw exception text in `jobs.error` and in the run's log event → the public reason there, the traceback in the worker's log.
+- **[G1-FE]** (lane notes `docs/build/lanes/W1-g1-fe.md` → "Removals with replacement"; no fixture, view, route or test is dropped)
+  - `VISUALIZATION_SUMMARIES` (hand-kept frame counts) → `public/fixtures/visualizations/index.json`, held equal to the timelines by a test.
+  - `services/qcompass/auth.ts::listTenants` → `loadTenants` there (fills the store) and the request in `tenantSession.ts`.
+  - `sdk.ts::authHeaders` → `tenantSession.ts::requestHeaders`. `toServiceError` moved to `apiErrors.ts` and is still exported from `sdk.ts`.
+  - `getVerdictReport(id = "sample")` → `getVerdictReport()`, the newest report. `getVerdict` (by id) stays in the SDK.
+  - `/qa`'s in-component 404 → `beforeLoad`; the root route renders the page.
+  - The chat's "Assistant error" toast → the message in the conversation.
+- **[G1-OPS]** (lane notes `docs/build/lanes/W1-g1-ops.md` → "Removals with replacement")
+  - `deploy.yml`, job `gcp`: the CUDA build, the `worker_gpu` output and the GPU deploy → the job `gcp-gpu`.
+  - `phase3-verdict.yml`: the step output `report_md` → the job's `REPORT`; `uv sync --package qcompass_bench || uv sync` → a locked sync of every package.
+  - `run_bench()` raising `DatabaseNotConfigured` before it computed anything → a warning after it has.
+  - `packages/qcompass/README.md`: "DELIVERED domains" and its cosmology entry → "Included domains" and a sentence on where cosmology runs.
+  - `docs/qcompass/deployment.md`: the question to James about publishing the cuda12 image → Decision-by-build 5's answer.
