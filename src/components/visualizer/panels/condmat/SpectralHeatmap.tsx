@@ -7,6 +7,7 @@
  */
 import { useMemo } from "react";
 import type { CondmatFrame } from "../types";
+import { onLinearScale } from "@/lib/visualizer/displayTransforms";
 import { PanelShell } from "../PanelShell";
 
 export interface SpectralHeatmapProps {
@@ -57,7 +58,7 @@ export function SpectralHeatmap({ frame }: SpectralHeatmapProps) {
         >
           {grid.Akw.map((row, ki) =>
             row.map((v, oi) => {
-              const t = v / grid.max;
+              const t = onLinearScale(v, 0, grid.max);
               return (
                 <rect
                   key={`${ki}-${oi}`}

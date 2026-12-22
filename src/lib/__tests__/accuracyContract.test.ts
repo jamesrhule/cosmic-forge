@@ -186,6 +186,11 @@ describe("no view computes a physical value (P4-04)", () => {
     ["an energy difference", "const d = quantum_energy - classical_energy;"],
     ["a distance in σ", "const s = Math.sqrt(measured.uncertainty ** 2 + 1);"],
     ["an integral", "sum += frame.integrand[i] * dk;"],
+    ["a floor of the page's own", "row[id] = Math.max(s.data.Omega_gw[i], 1e-25);"],
+    ["a ceiling under a name", "const y = Math.min(MOST, snap.Omega_gw[i]);"],
+    ["a number put where there is none", "const e = frame.string_tension ?? 0;"],
+    ["a quantity under another name", "const v = snap.Omega_gw[i]; const y = Math.max(v, 1e-25);"],
+    ["the same in a loop's callback", "snap.chirality.map((c) => c * 2);"],
   ])("finds %s", (_what, code) => {
     expect(arithmeticOn("x.ts", code)).not.toEqual([]);
   });

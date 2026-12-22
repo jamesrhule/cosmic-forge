@@ -182,6 +182,33 @@ describe("SGWB frequency axis (M6 placeholder)", () => {
       expect(starts[1]).toBeGreaterThan(starts[0] + 50);
     });
 
+    it("the axis reaches the smallest value, and each value has its own height", async () => {
+      const Omega_gw = [1.48e-16, 2.1e-26, 9.56e-30, 6.37e-35];
+      const data = {
+        ...spectrum(),
+        f_Hz: [1e-9, 1e-6, 1e-3, 1],
+        Omega_gw,
+        chirality: [0, 0, 0, 0],
+      };
+      const { container } = render(<SGWBPlot spectra={[{ id: "a", label: "a", data }]} />);
+      const path = await vi.waitFor(() => {
+        const drawn = container.querySelector(".recharts-line-curve")?.getAttribute("d");
+        expect(drawn).toBeTruthy();
+        return drawn!;
+      });
+      // Ends of the curve's pieces: the last pair of each cubic.
+      const y = path
+        .split(/[MC]/)
+        .filter(Boolean)
+        .map((piece) => Number(piece.split(",").at(-1)));
+      expect(y).toHaveLength(4);
+      const decades = Omega_gw.map(Math.log10);
+      const perDecade = (y[3] - y[0]) / (decades[0] - decades[3]);
+      expect(perDecade).toBeGreaterThan(1);
+      y.forEach((v, i) => expect(v).toBeCloseTo(y[0] + perDecade * (decades[0] - decades[i]), 0));
+      expect(Math.max(...y)).toBeLessThan(280);
+    });
+
     it("every run refused: reasons, no empty chart", () => {
       const { container } = render(
         <SGWBPlot spectra={[{ id: "bad", label: "bad", data: refused }]} />,

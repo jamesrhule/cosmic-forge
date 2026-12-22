@@ -23,6 +23,7 @@ export function StringBreakingAnim({ frame, frames = [] }: StringBreakingAnimPro
   // router-branch fixed scale (σ = 0.5 fills the bar).
   const known = frames.filter(hasTension);
   const peak = known.length > 0 ? Math.max(1e-9, ...known.map((f) => f.string_tension)) : 0.5;
+  const filled = tension === null ? 0 : onLinearScale(tension, 0, peak);
 
   return (
     <PanelShell
@@ -44,7 +45,7 @@ export function StringBreakingAnim({ frame, frames = [] }: StringBreakingAnimPro
       <div className="h-2 w-3/4 overflow-hidden rounded-full bg-muted">
         <div
           className={"h-full transition-all " + (broken ? "bg-amber-500" : "bg-primary")}
-          style={{ width: `${Math.min(100, Math.max(0, ((tension ?? 0) / peak) * 100))}%` }}
+          style={{ width: `${Math.min(100, Math.max(0, filled * 100))}%` }}
         />
       </div>
       {broken ? (

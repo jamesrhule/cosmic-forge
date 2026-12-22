@@ -368,6 +368,53 @@ test.describe("cosmology's domain pages", () => {
     await expect(page.getByText(/F1 · Scalar–GB–CS/)).toBeVisible();
   });
 
+  test("a spectrum far below any detector is shown as it was computed", async ({ page }) => {
+    // The benchmark's own spectrum, as weak as a reheating at 10 GeV leaves it.
+    const run = fixture<{ spectra: { sgwb: { f_Hz: number[]; Omega_gw: number[] } } }>(
+      "runs/kawai-kim-natural.json",
+    );
+    const { sgwb } = run.spectra;
+    sgwb.Omega_gw = sgwb.Omega_gw.map((_, i) => 1.5e-16 * 10 ** (-0.15 * i));
+    await page.route("**/fixtures/runs/kawai-kim-natural.json", (route) =>
+      route.fulfill({ json: run }),
+    );
+    await page.goto("/domains/cosmology.ucglef1/runs");
+    await page.getByRole("link", { name: /kawai-kim-natural/ }).click();
+    const plot = page.getByTestId("cosmology-result").locator("svg.recharts-surface").first();
+    await expect(plot.locator(".recharts-line-curve").last()).toBeVisible();
+    await plot.scrollIntoViewIfNeeded();
+    const box = (await plot.locator(".recharts-cartesian-grid").boundingBox())!;
+    // Along the curve's right half, where every value is below 1e-25.
+    const seen = new Set<string>();
+    for (const at of [0.6, 0.7, 0.8, 0.9]) {
+      await page.mouse.move(box.x + at * box.width, box.y + box.height / 2);
+      const tooltip = page.locator(".recharts-tooltip-wrapper");
+      await expect(tooltip).toContainText("kawai-kim-natural");
+      const text = await tooltip.innerText();
+      const f = /f = (\S+) Hz/.exec(text)![1];
+      const i = sgwb.f_Hz.findIndex((x) => x.toExponential(2) === f);
+      expect(text).toContain(sgwb.Omega_gw[i].toExponential(2));
+      expect(sgwb.Omega_gw[i]).toBeLessThan(1e-25);
+      seen.add(sgwb.Omega_gw[i].toExponential(2));
+    }
+    expect(seen.size).toBe(4);
+  });
+
+  test("the offline assistant says of a run what its page says", async ({ page }) => {
+    await page.goto("/domains/cosmology.ucglef1/runs/kawai-kim-natural");
+    const heading = await page.getByTestId("cosmology-audit").locator("h3").innerText();
+    const [, passed, total] = /(\d+) of (\d+) checks passed/.exec(heading)!;
+    await page.getByRole("button", { name: "Open assistant" }).click();
+    const box = page.getByRole("textbox").last();
+    await box.fill("Summarize the audit");
+    await box.press("Enter");
+    const chat = page.getByRole("dialog").last();
+    await expect(chat).toContainText(`${passed} of ${total} audit checks pass`);
+    await expect(chat).toContainText("blocking failure");
+    await expect(chat).toContainText("This answer is scripted");
+    await expect(chat).not.toContainText("6.10×10⁻¹⁰");
+  });
+
   test("the visualizer tab offers the completed runs, each with a timeline", async ({ page }) => {
     await page.goto("/domains/cosmology.ucglef1/visualizer");
     const offered = page.locator("main li");

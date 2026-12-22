@@ -1,6 +1,7 @@
 /**
  * Energy levels of the frame's Hamiltonian (gravity: SYK / JT), one line each.
  */
+import { onLinearScale } from "@/lib/visualizer/displayTransforms";
 import type { GravityFrame } from "../types";
 import { PanelShell } from "../PanelShell";
 
@@ -8,7 +9,7 @@ export function SpectrumLevels({ frame }: { frame: GravityFrame | null }) {
   const levels = frame?.spectrum ?? [];
   const low = Math.min(...levels);
   const high = Math.max(...levels);
-  const y = (e: number) => 94 - ((e - low) / Math.max(1e-9, high - low)) * 88;
+  const y = (e: number) => 94 - onLinearScale(e, low, high) * 88;
   return (
     <PanelShell
       title="Energy spectrum"

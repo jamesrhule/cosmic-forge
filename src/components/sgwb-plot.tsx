@@ -3,6 +3,7 @@ import type { DetectorSensitivity, SgwbSpectrum } from "@/types/domain";
 import { ResponsiveChart } from "@/components/charts/responsive-chart";
 import { DetectorPicker, addCurves, useDetectorCurves } from "@/components/detector-curves";
 import { PanelSkeleton } from "@/components/visualizer/panel-skeleton";
+import { onLogAxis } from "@/lib/visualizer/displayTransforms";
 
 const SgwbCompareChart = lazy(() => import("@/components/visualizer/lazy/sgwb-compare-chart"));
 
@@ -25,13 +26,18 @@ const COLORS = [
   "var(--color-chart-5)",
 ];
 
-/** One row per frequency; each spectrum keeps its own frequencies. */
-function rows(spectra: SGWBPlotProps["spectra"]): Array<Record<string, number> & { f: number }> {
-  const byFrequency = new Map<number, Record<string, number> & { f: number }>();
+type Row = Record<string, number | null> & { f: number };
+
+/**
+ * One row per frequency; each spectrum keeps its own frequencies. The values are the
+ * engine's, however small; one without a logarithm is not drawn.
+ */
+function rows(spectra: SGWBPlotProps["spectra"]): Row[] {
+  const byFrequency = new Map<number, Row>();
   for (const s of spectra) {
     s.data.f_Hz.forEach((f, i) => {
-      const row = byFrequency.get(f) ?? { f };
-      row[s.id] = Math.max(s.data.Omega_gw[i], 1e-25);
+      const row: Row = byFrequency.get(f) ?? { f };
+      row[s.id] = onLogAxis(s.data.Omega_gw[i]);
       byFrequency.set(f, row);
     });
   }

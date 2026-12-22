@@ -127,6 +127,15 @@ describe("detector curves beside a spectrum", () => {
     fireEvent.click(button);
   });
 
+  it("the spectrum is the run's own however small it gets (R6)", () => {
+    // The benchmark with T_reh = 10 GeV: a third of its frequencies are below 1e-25.
+    const Omega_gw = [1.48e-16, 2.1e-26, 9.56e-30, 6.37e-35, 0, Number.NaN];
+    plot(spectrum({ f_Hz: [1e-9, 1e-6, 1e-3, 1, 10, 100], Omega_gw }));
+    const { data } = h.charts.at(-1) as { data: Array<Record<string, number | null>> };
+    // Zero has no place on a logarithmic axis; it is left out, and nothing stands in for it.
+    expect(data.map((r) => r.run0)).toEqual([1.48e-16, 2.1e-26, 9.56e-30, 6.37e-35, null, null]);
+  });
+
   it("the engine's note stands under the plot whenever there is one", () => {
     plot(
       spectrum({ f_Hz_is_placeholder: false, note: "None of the listed detectors would see it." }),
