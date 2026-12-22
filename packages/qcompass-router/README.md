@@ -38,39 +38,83 @@ parametric CI step in `.github/workflows/ci.yml` (with empty
 
 ## Provider adapters
 
-Nine soft-imported adapters under `src/qcompass_router/providers/`.
-Each defines a class that satisfies `ProviderAdapter` (ABC) and
-guards SDK imports inside `is_available()`:
+Nine adapters under `src/qcompass_router/providers/`. Importing them needs no
+SDK; `is_available()` says whether a provider can be quoted (its SDK is there),
+`can_submit()` whether a job could be sent now (its keys are too).
 
-| Adapter | Kind | Optional extra |
-|---|---|---|
-| `local_aer` | local | `[ibm]` |
-| `local_lightning` | local | `[lightning]` |
-| `ibm` | cloud-sc | `[ibm]` |
-| `braket` | cloud-other | `[braket]` |
-| `azure` | cloud-other | `[azure]` |
-| `ionq` | cloud-ion | `[ionq]` |
-| `iqm` | cloud-sc | `[iqm]` |
-| `quera` | cloud-neutral-atom | `[quera]` |
-| `pasqal` | cloud-neutral-atom | `[pasqal]` |
+| Adapter | Runs | SDK (extra) | Keys (environment) |
+|---|---|---|---|
+| `local_aer` | gate circuits here | qiskit-aer (`[ibm]`) | none |
+| `local_lightning` | gate circuits here | pennylane-lightning (`[lightning]`) | none |
+| `ibm` | `SamplerV2`, `EstimatorV2` | qiskit-ibm-runtime (`[ibm]`) | `IBM_QUANTUM_TOKEN`, `IBM_QUANTUM_INSTANCE` |
+| `braket` | gate circuits | amazon-braket-sdk (`[braket]`) | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION` |
+| `quera` | analog programs, through Braket | the same (`[quera]`) | the same |
+| `azure` | IonQ and Quantinuum targets | azure-quantum (`[azure]`) | the four `AZURE_QUANTUM_*`, `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_CLIENT_SECRET` |
+| `ionq` | gate circuits, REST v0.4 | ionq-core (`[ionq]`) | `IONQ_API_KEY` |
+| `iqm` | gate circuits on Resonance | iqm-client (`[iqm]`) | `IQM_TOKEN`, `IQM_SERVER_URL` (`https://resonance.iqm.tech`) |
+| `pasqal` | analog programs | pulser, pasqal-cloud (`[pasqal]`) | `PASQAL_PROJECT_ID`, `PASQAL_USERNAME`, `PASQAL_PASSWORD` |
 
-Importing the package without any optional SDK installed
-succeeds; calling a missing SDK raises a clear hint via the
-adapter's own helpers.
+```python
+from qcompass_router.providers import IonQAdapter
+
+adapter = IonQAdapter()
+handle = adapter.submit(openqasm_text, shots=100, backend="simulator")
+handle.to_dict()                 # JSON: keep it, any process can go on from it
+adapter.status(handle).state     # one request, never waits
+adapter.result(handle).counts    # or .probabilities, .expectation_values, .raw
+adapter.cancel(handle)
+```
+
+- **Programs.** Gate circuits are OpenQASM 2 or 3 text or a Qiskit circuit, with
+  measurements at the end. Analog programs are `AnalogProgram` (atom positions
+  and one global drive) or its JSON. Each adapter writes them in its provider's
+  language; a user's text reaches no provider's parser.
+- **Counts** are what the provider counted. Their keys are Qiskit's (the last
+  classical bit first), or atom by atom for analog programs. IonQ's ideal
+  simulator returns probabilities only, and then `counts` is `None`.
+- **Errors.** `SubmitRejected`: the provider created nothing. `SubmitUnknown`:
+  it may have; use `find()` with the same `client_token`, and submit again only
+  if `adapter.idempotent`.
+- **Which backends.** A retired device (`BraketAdapter.retired`,
+  `IonQAdapter.retired`, `AzureAdapter.retired`) keeps its seed price for
+  comparison and refuses jobs. `ibm_heron` and `ibm_eagle` are processor families;
+  a job goes to the family's least busy device.
+
+### What a job may cost
+
+`QCOMPASS_MAX_LIVE_SPEND_USD` (default 0) caps the price of all live jobs ever
+sent. `submit()` reserves a job's price in `public.qpu_spend_ledger` before it
+calls the provider, so no path goes around it. A target is free only if its
+provider says so (`spend.FREE_TARGETS`, or the plan IBM reports for the
+instance), or if the operator states a free plan in
+`QCOMPASS_FREE_PLAN_PROVIDERS` (IQM Starter, which its API does not report). A
+price counts only if the seed names its source. Anything else is refused.
+
+### Tests and recordings
+
+`tests/cassettes` holds three kinds of recordings, each labelled in its sidecar:
+`live` (our runs, written by `.github/workflows/live-providers.yml` only; none
+yet), `upstream` (published by Microsoft and Qiskit; `NOTICE`) and `replica`
+(our adapters against `tests/providers/replica.py`: **synthetic**, no provider
+involved). `QCOMPASS_PROVIDER_REPLICA_URL` points the adapters at a running
+replica for local development; their results then say `origin="replica"`, and
+production refuses the variable.
 
 ## Stub pricing
 
 `fixtures/pricing_seed.yaml` ships seed values per provider; the
 PROMPT 6A `pricing_stub.estimate(provider, backend, shots)`
 returns the static dollar cost. PROMPT 6B replaces this with the
-live pricing module + on-disk cache + SSL-pinned fetchers.
+live pricing module + on-disk cache + SSL-pinned fetchers. An entry with
+`price_source` was taken from the publisher and date it names; every other
+rate is a planning estimate.
 
 ## Audit (PROMPT 6A)
 
 Five tests under `tests/`:
 
 - `test_provider_soft_import.py` — every adapter importable
-  without its SDK; `is_available()` returns False with no creds.
+  without its SDK; `is_available()` returns False without it.
 - `test_router_local_aer.py` — `budget=0` resolves to
   `local_aer`.
 - `test_router_real_hw_no_budget.py` — `budget=0,

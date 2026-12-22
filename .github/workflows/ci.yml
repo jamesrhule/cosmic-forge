@@ -501,6 +501,21 @@ jobs:
       - name: adapters, router and worker
         run: uv run --frozen --no-sync pytest -c pyproject.toml packages/qcompass-router -q
 
+  # The worker image of the class `qpu` (plan-author correction 3): every SDK
+  # imports beside the worker, and a Braket program runs on Amazon's simulator.
+  qpu-image:
+    name: qpu worker image (build · smoke)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: build
+        run: |
+          docker build -f docker/Dockerfile.cpu --target worker --build-arg QPU="--extra qpu" \
+            --build-arg REVISION=${{ github.sha }} -t qcompass-worker-qpu:ci .
+      - name: smoke test
+        run: docker run --rm --network none -i --entrypoint python qcompass-worker-qpu:ci - < scripts/qpu_image_smoke.py
+
   # The V2 gap (JAMES DECISION 23): runs the one test the slow audits leave out
   # and records what it says. Green while the test fails on its own assertion;
   # red when it passes (P1-08 can close) or could not measure anything.

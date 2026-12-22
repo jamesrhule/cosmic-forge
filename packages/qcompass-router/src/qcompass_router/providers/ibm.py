@@ -11,7 +11,7 @@ from urllib.parse import urlsplit
 from qcompass_core.errors import BackendUnavailableError
 
 from .. import pricing_stub
-from ..job_protocol import JobResult, JobState, JobStatus
+from ..job_protocol import JobResult, JobState, JobStatus, UnsupportedProgram
 from . import circuits
 from ._cloud import CloudAdapter
 from .base import JobHandle, ProviderKind
@@ -107,10 +107,11 @@ class IBMAdapter(CloudAdapter):
         from qiskit.transpiler import generate_preset_pass_manager
 
         wanted = circuit if isinstance(circuit, circuits.Expectation) else None
+        measured: Any = circuit
         if wanted is not None:
-            circuit = circuits.as_circuit(wanted.circuit).remove_final_measurements(inplace=False)
-            circuit.measure_all()
-        program = circuits.gate_program(circuit)
+            measured = circuits.as_circuit(wanted.circuit).remove_final_measurements(inplace=False)
+            measured.measure_all()
+        program = circuits.gate_program(measured)
         device = self._device(target)
         compiled = generate_preset_pass_manager(
             optimization_level=2, backend=device, seed_transpiler=0,
@@ -123,7 +124,7 @@ class IBMAdapter(CloudAdapter):
         for terms in wanted.observables:
             if any(len(p) != program.num_qubits for p, _ in terms):
                 msg = f"An observable does not have {program.num_qubits} letters."
-                raise circuits.UnsupportedProgram(msg)
+                raise UnsupportedProgram(msg)
             observables.append(SparsePauliOp.from_list(list(terms)).apply_layout(isa.layout))
         return _Compiled(device, program, isa, tuple(observables))
 

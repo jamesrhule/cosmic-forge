@@ -109,6 +109,7 @@ def test_jobs_and_dependency_review_settings_are_unchanged() -> None:
         "docs-site": "docs site",
         # P2-01. Not required on main.
         "providers": "providers (real SDKs, no provider)",
+        "qpu-image": "qpu worker image (build · smoke)",
     }
     review = ci["jobs"]["dependency-review"]
     assert review["if"] == "github.event_name == 'pull_request'"

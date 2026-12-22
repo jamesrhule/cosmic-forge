@@ -54,8 +54,8 @@ ibm = [
 braket = ["amazon-braket-sdk>=1.117.0"]
 azure = ["azure-quantum>=2", "cryptography>=50.0.0"]
 # IonQ's own client for its v0.4 API (Apache-2.0; marked Alpha, hence the cap).
-# The `ionq` package on PyPI is not used: it states no licence and needs
-# pydantic<2.
+# The `ionq` package on PyPI is not used: it needs pydantic<2, which
+# qcompass-core excludes, and has only alpha releases (0.0.0a15).
 ionq = ["ionq-core>=0.2,<0.3"]
 # The floor matters: iqm-client caps packaging<25, and without it a new package
 # that wants packaging>=25 makes the resolver fall back to iqm-client 20.
@@ -118,9 +118,9 @@ warn_unused_ignores = true
 [[tool.mypy.overrides]]
 module = [
   "qiskit.*", "qiskit_aer.*", "qiskit_ibm_runtime.*",
-  "braket.*", "azure.quantum.*", "iqm_client.*", "qiskit_iqm.*",
-  "bloqade.*", "bloqade_analog.*", "pulser.*",
-  "pennylane.*", "pennylane_lightning.*",
+  "braket.*", "boto3.*", "azure.*", "ionq_core.*", "iqm.*", "exa.*",
+  "bloqade.*", "pulser.*", "pasqal_cloud.*",
+  "pennylane.*", "pennylane_lightning.*", "qcompass_core.*",
 ]
 ignore_missing_imports = true
 
