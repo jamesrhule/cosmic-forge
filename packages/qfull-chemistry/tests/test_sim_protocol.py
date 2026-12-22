@@ -81,11 +81,12 @@ def test_validate_returns_summary(tmp_path: Path) -> None:
     instance = sim.prepare(manifest)
     backend = qcompass_core.get_backend(manifest.backend_request)
     result = sim.run(instance, backend)
-    summary = sim.validate(result, reference=-1.1372744)
+    # H2 / STO-3G full CI at R = 0.74 Å (test_h2_reference.py).
+    summary = sim.validate(result, reference=-1.137283834)
     assert summary["domain"] == "chemistry"
     assert summary["molecule"] == "H2"
     assert summary["path_taken"] == "classical"
-    assert summary["relative_error"] is not None
+    assert summary["relative_error"] < 1e-8
 
 
 def test_prepare_rejects_wrong_domain() -> None:

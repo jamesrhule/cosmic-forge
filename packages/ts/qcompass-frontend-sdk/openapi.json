@@ -2727,6 +2727,14 @@
             },
             "title": "Scans",
             "type": "array"
+          },
+          "unreadable": {
+            "description": "Ids of stored scans that are not in this shape, so they are left out of `scans`.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Unreadable",
+            "type": "array"
           }
         },
         "required": [
@@ -3070,6 +3078,7 @@
       },
       "UncertaintyBudget": {
         "additionalProperties": false,
+        "description": "Relative and nominal: fixed figures per module and the tensor sector's\ntruncation, not an estimate of this run's error (PLAN P1-07 computes one).",
         "properties": {
           "gridSystematic": {
             "title": "Gridsystematic",
@@ -4722,6 +4731,40 @@
     "/api/qcompass/literature/lattice-qcd": {
       "get": {
         "operationId": "lattice_qcd_references_api_qcompass_literature_lattice_qcd_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-qcompass-tenant",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Qcompass-Tenant"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -4774,6 +4817,40 @@
     "/api/qcompass/literature/nuclear": {
       "get": {
         "operationId": "nuclear_references_api_qcompass_literature_nuclear_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-qcompass-tenant",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Qcompass-Tenant"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -6514,6 +6591,40 @@
     "/metrics": {
       "get": {
         "operationId": "metrics_metrics_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-qcompass-tenant",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Qcompass-Tenant"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {

@@ -1,5 +1,5 @@
 # LiH / 6-31G — small-molecule DMRG benchmark.
-# Equilibrium bond length: 1.595 Å (NIST CCCBDB).
+# Bond length 1.595 Å: near equilibrium, not cited from a source.
 molecule: LiH
 basis: 6-31g
 active_space: [4, 11]

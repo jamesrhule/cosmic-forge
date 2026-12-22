@@ -28,7 +28,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal
 
-from .classical import compute_reference
+from .classical import check_molecule, compute_reference
 from .manifest import ChemistryProblem
 from .quantum_dice import run_dice
 from .quantum_sqd import run_sqd
@@ -89,6 +89,7 @@ class ChemistrySimulation:
             )
             raise ValueError(msg)
         problem = ChemistryProblem.model_validate(manifest_obj.problem)
+        check_molecule(problem)
         run_id = f"qcchem_{secrets.token_hex(6)}"
         return ChemistryInstance(
             run_id=run_id,

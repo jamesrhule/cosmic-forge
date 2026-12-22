@@ -1,4 +1,4 @@
-# N2 / cc-pVDZ — equilibrium geometry (1.0975 Å, NIST CCCBDB).
+# N2 / cc-pVDZ. Bond length 1.0975 Å: near equilibrium, not cited from a source.
 # CCSD(T) is the post-HF reference; chemical accuracy is 1.6 mHa.
 molecule: N2
 basis: cc-pvdz

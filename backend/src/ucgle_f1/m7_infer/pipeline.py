@@ -259,6 +259,15 @@ class RunPipeline:
         return pr
 
 
+# Said wherever the budget is shown (phys5-budget): S9's value, S5's tolerance
+# and UncertaintyBudget's own description. On the fast band the adiabatic order
+# alone moves ΔN_L by 82 %.
+BUDGET_IS_NOMINAL = (
+    "a nominal budget: fixed figures per module and the tensor sector's truncation, "
+    "not an estimate of this run's error"
+)
+
+
 def _budget_total(result: PipelineResult) -> UncertaintyBudget:
     # Per-module quadrature budget; values scaled to the chiral drift. The
     # scheme term also carries the error the first-order Gauss–Bonnet terms make

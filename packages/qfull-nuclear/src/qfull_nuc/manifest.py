@@ -40,7 +40,7 @@ class EffectiveHamiltonianParams(BaseModel):
     ``oscillation_frequency`` set the two-state oscillation.
     """
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
     search: HypotheticalSearch
     mixing_angle: float = Field(
         default=0.05,
@@ -63,7 +63,7 @@ class EffectiveHamiltonianParams(BaseModel):
 class ZeroNuBBToyParams(BaseModel):
     """1+1D 0νββ toy parameters (Chernyshev et al. 2026)."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
     L: int = Field(ge=2, le=8, description="Lattice sites (small for ED).")
     g_GT: float = Field(default=1.0, description="Gamow-Teller coupling.")
     g_F: float = Field(default=0.5, description="Fermi coupling.")
@@ -73,7 +73,7 @@ class ZeroNuBBToyParams(BaseModel):
 class NCSMParams(BaseModel):
     """Few-body no-core shell-model matrix-element parameters."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
     N_max: int = Field(ge=2, description="Truncation parameter.")
     bodies: int = Field(default=2, ge=2, le=4)
     operator: Literal["E1", "M1", "E2"] = "E1"
@@ -100,7 +100,7 @@ def model_domain_for_kind(kind: str) -> ModelDomain:
 
 
 class NuclearProblem(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
 
     kind: ProblemKind
     backend_preference: BackendPreference = "auto"

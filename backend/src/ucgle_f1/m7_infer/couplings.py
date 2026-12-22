@@ -195,6 +195,7 @@ from ..domain import Couplings, Potential
 from ..m1_background.background import M_PL_GEV
 from ..m2_scalar import compile_potential
 from ..m2_scalar.natural import KK_N_E, kawai_kim_field, natural_phi_star
+from ..m2_scalar.potentials import RUN_CPU_ALLOWANCE
 from ..m2_scalar.trajectory import Trajectory, solve_trajectory
 from ..m6_gw.primordial import X_START_SPECTRUM
 
@@ -404,7 +405,7 @@ def coupling_profile(
     docstring can be tested; the pipeline always uses ``A_END_H_END``.
     """
     pot = pot.engine()  # M2's units (no-op for a converted potential)
-    model = compile_potential(pot)
+    model = compile_potential(pot, cpu_allowance=RUN_CPU_ALLOWANCE)
     params = dict(pot.params)
     tr = solve_trajectory(model, params, initial_field(pot), N_after_end=0.0, n_out=20001)
     if tr.N_end_inflation is None:

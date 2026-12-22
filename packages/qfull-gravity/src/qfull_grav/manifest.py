@@ -16,10 +16,10 @@ from __future__ import annotations
 
 from importlib import resources
 from pathlib import Path
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
 
 ProblemKind = Literal["syk_dense", "syk_sparse", "jt_matrix"]
 BackendPreference = Literal["classical", "ibm", "ionq", "auto"]
@@ -42,42 +42,48 @@ def model_domain_for_kind(kind: str) -> ModelDomain:
         raise ValueError(msg) from exc
 
 
+def _even(n: int) -> int:
+    if n % 2:
+        raise ValueError("the number of Majorana fermions must be even")
+    return n
+
+
 class SYKParams(BaseModel):
     """Sachdev-Ye-Kitaev model parameters (Majorana, q=4 random couplings)."""
 
-    model_config = ConfigDict(extra="forbid")
-    N: int = Field(ge=4, le=14, description="Number of Majorana fermions.")
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+    N: Annotated[int, AfterValidator(_even)] = Field(ge=4, le=14, description="Number of Majorana fermions.")
     q: int = Field(default=4, ge=2, le=8)
     J: float = Field(default=1.0, gt=0.0, description="Coupling scale.")
-    seed: int = Field(default=0)
+    seed: int = Field(default=0, ge=0)
 
 
 class SparseSYKParams(BaseModel):
     """Sparsified SYK (Xu-Susskind 2020) — keeps O(N) random couplings."""
 
-    model_config = ConfigDict(extra="forbid")
-    N: int = Field(ge=4, le=20)
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+    N: Annotated[int, AfterValidator(_even)] = Field(ge=4, le=20)
     q: int = Field(default=4, ge=2, le=8)
     sparsity: float = Field(
         default=0.3, gt=0.0, le=1.0,
         description="Fraction of dense-SYK couplings retained.",
     )
-    seed: int = Field(default=0)
+    seed: int = Field(default=0, ge=0)
 
 
 class JTParams(BaseModel):
     """Jackiw-Teitelboim gravity matrix-model parameters."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
     matrix_size: int = Field(ge=4, le=64, description="N for the random matrix.")
     ensemble: Literal["GUE", "GOE", "GSE"] = "GUE"
-    seed: int = Field(default=0)
+    seed: int = Field(default=0, ge=0)
 
 
 class GravityProblem(BaseModel):
     """``Manifest.problem`` payload for ``domain='gravity'``."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
 
     kind: ProblemKind
     backend_preference: BackendPreference = "auto"

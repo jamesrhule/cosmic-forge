@@ -16,6 +16,7 @@ import it instead of keeping their own copies (R20).
 
 from __future__ import annotations
 
+import json
 import logging
 import os
 from typing import Any
@@ -30,6 +31,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from sqlalchemy.exc import OperationalError
 
+from .._paths import UnsafePathError
 from ..db.engine import DatabaseNotConfigured
 from ..domain import ServiceError
 from ..m2_scalar.check import CompileCapacityError
@@ -113,6 +115,27 @@ def status_for(code: str) -> int:
     return HTTP_STATUS_FOR_CODE.get(code, 500)
 
 
+# How many problems of one payload an answer names. A 1 MB body can have half a
+# million, and naming them all took 7 s and 60 MB.
+MAX_PROBLEMS_NAMED = 100
+
+
+def named_problems(exc: ValidationError) -> tuple[list[Any], str | None]:
+    """The problems an answer names, and what it says about the rest."""
+    named = exc.errors(include_url=False, include_context=False, include_input=False)[:MAX_PROBLEMS_NAMED]
+    more = exc.error_count() - len(named)
+    return named, f"and {more} more" if more else None
+
+
+def _sentence(named: list[Any], more: str | None) -> str:
+    parts = []
+    for e in named:
+        msg = str(e["msg"]).removeprefix("Value error, ")
+        loc = ".".join(str(x) for x in e["loc"])
+        parts.append(f"{loc}: {msg}" if loc else msg)
+    return "; ".join([*parts, more] if more else parts)
+
+
 def validation_problems(exc: ValidationError) -> str:
     """Each problem of a refused payload as ``loc: msg``, joined by '; '.
 
@@ -121,23 +144,17 @@ def validation_problems(exc: ValidationError) -> str:
     some of these messages reach logs that every tenant member reads
     (agent_tool_calls; round 5, DB3 verifier).
     """
-    errors = exc.errors(include_url=False, include_context=False, include_input=False)
-    parts = []
-    for e in errors:
-        msg = str(e["msg"]).removeprefix("Value error, ")
-        loc = ".".join(str(x) for x in e["loc"])
-        parts.append(f"{loc}: {msg}" if loc else msg)
-    return "; ".join(parts)
+    return _sentence(*named_problems(exc))
 
 
 def invalid_input(exc: Exception, what: str) -> HTTPException:
     """422 INVALID_INPUT for a payload a model refused, naming each problem
     (W1-PARAMS: e.g. ambiguous or missing potential parameters)."""
     if isinstance(exc, ValidationError):
-        errors = exc.errors(include_url=False, include_context=False, include_input=False)
+        named, more = named_problems(exc)
         return HTTPException(422, detail={
-            "code": "INVALID_INPUT", "message": f"invalid {what}: " + validation_problems(exc),
-            "errors": jsonable_encoder(errors),
+            "code": "INVALID_INPUT", "message": f"invalid {what}: " + _sentence(named, more),
+            "errors": jsonable_encoder(named),
         })
     return HTTPException(422, detail={"code": "INVALID_INPUT", "message": f"invalid {what}: {exc}"})
 
@@ -169,6 +186,27 @@ def _from_http_exception(exc: StarletteHTTPException) -> JSONResponse:
     return error_response(exc.status_code, code, str(detail), headers=headers)
 
 
+def unusable_json(body: Any) -> str | None:
+    """Why no store, child process or response can hold ``body``, else None.
+
+    JSON may escape half a surrogate pair, which cannot be encoded again, and
+    may nest further than it can be written again.
+    """
+    try:
+        json.dumps(body, ensure_ascii=False).encode()
+    except UnicodeEncodeError:
+        return "text is not valid Unicode"
+    except RecursionError:
+        return "it is nested too deeply"
+    return None
+
+
+def require_usable_json(body: Any) -> None:
+    """422 for a body that :func:`unusable_json` names a reason for."""
+    if (reason := unusable_json(body)) is not None:
+        raise HTTPException(422, detail={"code": "INVALID_INPUT", "message": f"invalid request: {reason}"})
+
+
 def install_error_handlers(app: FastAPI) -> None:
     """Route every error path through :class:`ErrorEnvelope`."""
 
@@ -180,7 +218,7 @@ def install_error_handlers(app: FastAPI) -> None:
     async def _validation(_req: Request, exc: RequestValidationError) -> JSONResponse:
         # Never the refused input: it may hold a secret, or half a surrogate
         # pair, which no response can encode (g1api-validation-500).
-        errors = [{k: e[k] for k in ("type", "loc", "msg")} for e in exc.errors()]
+        errors = [{k: e[k] for k in ("type", "loc", "msg")} for e in exc.errors()[:MAX_PROBLEMS_NAMED]]
         return error_response(422, "INVALID_INPUT", "request validation failed", errors)
 
     @app.exception_handler(ServiceError)
@@ -195,6 +233,10 @@ def install_error_handlers(app: FastAPI) -> None:
         if exc.code not in HTTP_STATUS_FOR_CODE:
             return await _unexpected(req, exc)
         return error_response(status_for(exc.code), exc.code, str(exc))
+
+    @app.exception_handler(UnsafePathError)
+    async def _unsafe_path(_req: Request, exc: UnsafePathError) -> JSONResponse:
+        return error_response(400, "BAD_REQUEST", str(exc))
 
     @app.exception_handler(CompileCapacityError)
     async def _compile_capacity(_req: Request, exc: CompileCapacityError) -> JSONResponse:
@@ -308,8 +350,12 @@ __all__ = [
     "ErrorDetail",
     "ErrorEnvelope",
     "HTTP_STATUS_FOR_CODE",
+    "MAX_PROBLEMS_NAMED",
     "error_response",
     "install_error_handlers",
     "max_body_bytes",
+    "named_problems",
+    "require_usable_json",
     "status_for",
+    "unusable_json",
 ]

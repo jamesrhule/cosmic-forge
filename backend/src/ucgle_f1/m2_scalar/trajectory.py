@@ -42,6 +42,7 @@ Conformal-time derivatives (′ = d/dτ, dτ = dN/(aH)) for M3/M7:
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 from typing import Any, Callable
 
@@ -88,16 +89,69 @@ class Trajectory:
         return a**2 * self.H**2 * ((1.0 - self.epsilon) * self.dphi_dN + self.d2phi_dN2)
 
 
+# E-folds within which an undefined V is why a solver stopped.
+_SAME_PLACE = 1e-2
+
+
+def _undefined(name: str, phi: float, N: float) -> ValueError:
+    return ValueError(
+        f"the run cannot go on: {name} of the potential is not a finite real number at "
+        f"phi = {phi:.4g} M_Pl, which the field reaches after {N:.3g} e-folds. In float64 "
+        "exp() and cosh() overflow beyond an argument of 709.78, so a narrow step or bump "
+        "written with them is undefined far from its centre (with tanh() it is not); a "
+        "log or a fractional power is undefined below its zero",
+    )
+
+
+class _Potential:
+    """V and V′ at one φ, and where one of them last was no finite real number.
+
+    There the integrator gets NaN and tries a shorter step, so a trial step past
+    an edge does no harm. When it cannot go on, :meth:`stopped` says why; the
+    solver itself only says that its step is too small (W2 caps-nan-later).
+    """
+
+    def __init__(self, model: ScalarModel, args: tuple[float, ...]) -> None:
+        self._functions = {"V": model.V, "V'": model.Vp}
+        self._args = args
+        self.last: tuple[str, float, float] | None = None  # (which, φ, N)
+
+    def __call__(self, name: str, phi: float, N: float) -> float:
+        try:
+            value = self._functions[name](phi, *self._args)
+            # (Python's float power makes a complex number of (-1.0)**1.5, whose
+            # imaginary part numpy's float() would drop.)
+            number = math.nan if isinstance(value, complex) else float(value)
+        except ArithmeticError:  # 1/0 or an overflow among Python's floats
+            number = math.nan
+        if math.isfinite(number):
+            return number
+        if math.isfinite(phi) and math.isfinite(N):
+            self.last = (name, phi, N)
+        return math.nan
+
+    def stopped(self, stage: str, sol: Any) -> Exception:
+        """Why a solver stopped: V or V′ if either was undefined there, or just
+        beyond (the slope of ``log(phi - 3)`` stops it before the edge)."""
+        phi, phi_dot, _, N = (float(v) for v in sol.y[:, -1])
+        for name in self._functions:
+            if self.last is None or abs(self.last[2] - N) > _SAME_PLACE:
+                self(name, phi + math.copysign(1e-6, phi_dot), N)
+        if self.last is not None and abs(self.last[2] - N) <= _SAME_PLACE:
+            return _undefined(*self.last)
+        return RuntimeError(f"{stage} stage failed at phi = {phi:.4g}, N = {N:.4g}: {sol.message}")
+
+
 def _t_rhs(
-    model: ScalarModel, args: tuple[float, ...], Gamma_phi: float,
+    potential: _Potential, Gamma_phi: float,
 ) -> Callable[[float, NDArray[np.float64]], NDArray[np.float64]]:
     """Cosmic-time system for y = (φ, φ̇, ρ_r, N)."""
 
     def rhs(_t: float, y: NDArray[np.float64]) -> NDArray[np.float64]:
         phi, pd, rho_r = float(y[0]), float(y[1]), max(float(y[2]), 0.0)
-        V = float(model.V(phi, *args))
+        V = potential("V", phi, float(y[3]))
         H = np.sqrt(max(0.5 * pd * pd + V + rho_r, 1e-300) / 3.0)
-        dpd = -(3.0 * H + Gamma_phi) * pd - float(model.Vp(phi, *args))
+        dpd = -(3.0 * H + Gamma_phi) * pd - potential("V'", phi, float(y[3]))
         drho = -4.0 * H * rho_r + Gamma_phi * pd * pd
         return np.array([pd, dpd, drho, H])
 
@@ -148,14 +202,18 @@ def solve_trajectory(
     oscillating/reheating phase.
     """
     args = potential_args(model, params)
-    V0 = float(model.V(phi0, *args))
+    potential = _Potential(model, args)
+    V0, Vp0 = potential("V", phi0, 0.0), potential("V'", phi0, 0.0)
+    for name, value in (("V", V0), ("V'", Vp0)):
+        if math.isnan(value):
+            raise _undefined(name, phi0, 0.0)
     if V0 <= 0:
         raise ValueError("V(φ0) must be positive to start inflation")
-    x0 = -float(model.Vp(phi0, *args)) / V0 if dphi_dN0 is None else float(dphi_dN0)
+    x0 = -Vp0 / V0 if dphi_dN0 is None else float(dphi_dN0)
     if 0.5 * x0 * x0 >= 3.0:
         raise ValueError("|dφ/dN| must be below √6")
     H0 = np.sqrt(V0 / (3.0 - 0.5 * x0 * x0))
-    rhs = _t_rhs(model, args, Gamma_phi)
+    rhs = _t_rhs(potential, Gamma_phi)
 
     def end_of_inflation(_t: float, y: NDArray[np.float64]) -> float:
         return _epsilon_t(float(model.V(float(y[0]), *args)), float(y[1]), max(float(y[2]), 0.0)) - 1.0
@@ -173,7 +231,7 @@ def solve_trajectory(
     s1 = solve_ivp(rhs, (0.0, t_big), y0, method="DOP853", rtol=rtol, atol=atol,
                    dense_output=True, events=(end_of_inflation, reached_N_max))
     if not s1.success:
-        raise RuntimeError(f"inflation stage failed: {s1.message}")
+        raise potential.stopped("inflation", s1)
     stages = ["inflation:DOP853"]
     ended = len(s1.t_events[0]) > 0
     N_end = float(s1.y_events[0][0][3]) if ended else None
@@ -190,10 +248,15 @@ def solve_trajectory(
 
         reached_target.terminal = True  # type: ignore[attr-defined]
         t1 = float(s1.t[-1])
-        s2 = solve_ivp(rhs, (t1, t1 + 1e6 * t_big), s1.y[:, -1], method="Radau",
-                       rtol=max(rtol, 1e-10), atol=atol, dense_output=True, events=reached_target)
+        try:
+            s2 = solve_ivp(rhs, (t1, t1 + 1e6 * t_big), s1.y[:, -1], method="Radau",
+                           rtol=max(rtol, 1e-10), atol=atol, dense_output=True, events=reached_target)
+        except ValueError:  # scipy found NaN in the Jacobian
+            if potential.last is None:
+                raise
+            raise _undefined(*potential.last) from None
         if not s2.success:
-            raise RuntimeError(f"reheating stage failed: {s2.message}")
+            raise potential.stopped("reheating", s2)
         stages.append("reheating:Radau")
         pieces.append((s2.sol, t1, float(s2.t[-1]), N_end, float(s2.y[3, -1])))
 
@@ -206,6 +269,9 @@ def solve_trajectory(
     phi, pd, rho_r = Y[0], Y[1], np.maximum(Y[2], 0.0)
     V = np.asarray(model.V(phi, *args), dtype=np.float64)
     Vp = np.asarray(model.Vp(phi, *args), dtype=np.float64)
+    for name, values in (("V", V), ("V'", Vp)):
+        if (bad := np.flatnonzero(~np.isfinite(values))).size:
+            raise _undefined(name, float(phi[bad[0]]), float(N[bad[0]]))
     H = np.sqrt(np.maximum(0.5 * pd**2 + V + rho_r, 1e-300) / 3.0)
     eps = (0.5 * pd**2 + (2.0 / 3.0) * rho_r) / H**2
     x = pd / H

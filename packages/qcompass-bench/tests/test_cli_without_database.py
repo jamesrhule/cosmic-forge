@@ -26,6 +26,15 @@ UNREACHABLE = "postgresql://bench:s3cret-pw@127.0.0.1:9/none?connect_timeout=2"
 # A password whose `@` and `:` were not escaped: SQLAlchemy takes what follows
 # the last `:` for the port, and quotes it in a ValueError.
 UNREADABLE = "postgresql://bench:s3cret@or:s3cret-pw@db.example.invalid:5432/none"
+# ops1-foreign-driver: SQLAlchemy looks for a driver nobody installs, which was
+# a ModuleNotFoundError traceback; the last two make an engine that is no Postgres.
+FOREIGN = [
+    "mysql://bench:s3cret-pw@db.example.invalid/none",
+    "postgresql+asyncpg://bench:s3cret-pw@db.example.invalid/none",
+    "postgresql+psycopg2://bench:s3cret-pw@db.example.invalid/none",
+    "sqlite:///s3cret-pw.db",
+    "sqlite://",
+]
 
 
 @pytest.fixture(autouse=True)
@@ -73,7 +82,8 @@ def test_run_bench_returns_every_row_and_logs_what_it_could_not_record(
 
 
 @pytest.mark.parametrize(
-    ("url", "error"), [(UNREACHABLE, "OperationalError"), (UNREADABLE, "ArgumentError")],
+    ("url", "error"),
+    [(UNREACHABLE, "OperationalError"), (UNREADABLE, "ArgumentError"), *((url, "ArgumentError") for url in FOREIGN)],
 )
 def test_a_database_that_refuses_the_rows_still_leaves_the_table(
     monkeypatch: pytest.MonkeyPatch, url: str, error: str

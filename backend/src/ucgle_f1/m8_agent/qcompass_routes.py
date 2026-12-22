@@ -41,7 +41,7 @@ from fastapi import Depends, FastAPI, Header, HTTPException, Query, WebSocket
 from sse_starlette.sse import EventSourceResponse
 
 from .._paths import UnsafePathError, safe_component, safe_join
-from .api_errors import invalid_input, status_for
+from .api_errors import invalid_input, require_usable_json, status_for
 from .api_models import (
     SSE_RESPONSES,
     CreateScanRequest,
@@ -60,7 +60,7 @@ from ..m2_scalar.check import CompileCapacityError, compile_tenant
 from .auth import get_auth_store
 from .domain_results import generated_numbers, public_payload, result_fields
 from .principal import Principal, authenticate_websocket, require_scope
-from .scans import get_scan_registry
+from .scans import ScanRecord, get_scan_registry
 from .settings import STREAM_TERMINAL_GRACE_SECONDS, StreamBound
 
 # Wire contract shared with the frontend (src/lib/domains/types.ts). The
@@ -271,8 +271,11 @@ def _problem_check(domain: str, manifest: dict) -> Any:
     it in the worker (gate-live-6); None when the plugin isn't installed here.
 
     A plugin's ``validate_problem`` when it has one (cosmology also compiles
-    the potential); otherwise its ``prepare``, which validates the problem
-    model and builds the instance without computing anything.
+    the potential, in a confined child process); otherwise its ``prepare``,
+    which validates the problem model and builds the instance without computing
+    anything. ``prepare`` runs in this process, for anyone with the ``run``
+    scope, before a refused problem counts as a run: it must be cheap for every
+    body the API accepts (``test_no_problem_is_expensive_to_check``).
     """
     sim_cls = _resolve_simulation(domain)
     if sim_cls is None:
@@ -355,6 +358,7 @@ def mount_qcompass_routes(app: FastAPI) -> None:
         job, and progress streams from ``…/runs/{run_id}/stream``.
         """
         domain = short_domain(domain)
+        require_usable_json(body)
         manifest = body.get("manifest") or body
         if not isinstance(manifest, dict):
             raise HTTPException(422, detail={"code": "INVALID_INPUT", "message": "manifest must be an object"})
@@ -584,6 +588,20 @@ def mount_scan_routes(app: FastAPI) -> None:
         _mount_scan_routes_at(app, prefix)
 
 
+def _scan_envelope(record: ScanRecord) -> ScanEnvelope | None:
+    """The record as the API returns it, or None when the API could not return it.
+
+    Checked as a one-row list, the deepest response a scan appears in: JSON
+    nested to the limit of a request is beyond the limit of the list.
+    """
+    try:
+        listed = ScanListResponse.model_validate({"scans": [record.to_envelope()]})
+        listed.model_dump_json()
+    except ValueError:  # pydantic's ValidationError, or its error for what it cannot write
+        return None
+    return listed.scans[0]
+
+
 def _mount_scan_routes_at(app: FastAPI, prefix: str) -> None:
 
     read = require_scope("read")
@@ -596,25 +614,29 @@ def _mount_scan_routes_at(app: FastAPI, prefix: str) -> None:
     ) -> dict:
         registry = get_scan_registry()
         records = registry.list_all(domain=domain, limit=limit, tenant_id=principal.tenant_id)
+        scans = {r.scan_id: _scan_envelope(r) for r in records}
         return {
-            "scans": [r.to_envelope() for r in records],
+            "scans": [scan for scan in scans.values() if scan is not None],
+            "unreadable": [scan_id for scan_id, scan in scans.items() if scan is None],
         }
 
     @app.get(prefix + "/{scan_id}", response_model=ScanEnvelope)
-    def get_scan(scan_id: str, principal: Principal = Depends(read)) -> dict:
+    def get_scan(scan_id: str, principal: Principal = Depends(read)) -> ScanEnvelope:
         record = get_scan_registry().get(scan_id, tenant_id=principal.tenant_id)
         if record is None:
             raise HTTPException(404, f"no scan {scan_id!r}")
-        return record.to_envelope()
+        scan = _scan_envelope(record)
+        if scan is None:
+            raise HTTPException(502, "the stored scan is not in the shape of a scan; it can be deleted")
+        return scan
 
     @app.post(prefix, response_model=ScanEnvelope, status_code=201)
     def create_scan(body: CreateScanRequest, principal: Principal = Depends(run)) -> dict:
+        parts = {"axes": body.axes or {}, "payload": body.payload or {}, "provenance": body.provenance or {}}
+        if _scan_envelope(ScanRecord(scan_id="", domain=body.domain, kind=body.kind, **parts)) is None:
+            raise HTTPException(422, "the scan is nested too deeply to be returned")
         record = get_scan_registry().submit(
-            tenant_id=principal.tenant_id,
-            domain=body.domain, kind=body.kind,
-            axes=body.axes or {},
-            payload=body.payload or {},
-            provenance=body.provenance or {},
+            tenant_id=principal.tenant_id, domain=body.domain, kind=body.kind, **parts,
         )
         return record.to_envelope()
 

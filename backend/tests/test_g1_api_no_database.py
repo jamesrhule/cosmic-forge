@@ -28,6 +28,21 @@ from ucgle_f1.m8_agent.scans import reset_scan_registry
 from ucgle_f1.m8_agent.server import build_app
 
 MARKER = "BLOCKED-ON-JAMES:DATABASE_URL"
+INVALID = f"{MARKER} (it is set, but is not a postgresql:// URL that can be read)"
+# g1api-bad-database-url: what an operator could set by mistake. Each stopped the
+# process at start-up, or (sqlite) let it run on a database that is not Postgres.
+BAD_URLS = {
+    "no URL": "s3cret-pw",
+    "unescaped password": "postgresql://postgres:s3cret@or:s3cret-pw@db.example.invalid:5432/postgres",
+    "port is text": "postgresql://postgres:s3cret-pw@db.example.invalid:54x2/postgres",
+    "https": "https://s3cret-pw.supabase.example",
+    "unknown driver": "foo+bar://s3cret-pw@db.example.invalid/postgres",
+    "driver not installed": "postgresql+asyncpg://postgres:s3cret-pw@db.example.invalid/postgres",
+    "another database": "mysql://postgres:s3cret-pw@db.example.invalid/postgres",
+    "sqlite file": "sqlite:///s3cret-pw.db",
+    "sqlite in memory": "sqlite://",
+    "an option libpq does not have": "postgresql://postgres:s3cret-pw@db.example.invalid/postgres?pgbouncer=true",
+}
 KEY = {"Authorization": "Bearer qcompass-tok_x", "X-QCompass-Tenant": "acme"}
 
 
@@ -95,6 +110,52 @@ def test_the_dev_caller_keeps_the_routes_that_need_no_database(
     assert client.get("/mcp/tools").status_code == 200
     runs = client.get("/api/qcompass/domains/hep/runs")
     assert (runs.status_code, runs.json()["detail"]["message"]) == (503, MARKER)
+
+
+@pytest.mark.parametrize("case", BAD_URLS)
+def test_a_malformed_url_degrades_like_a_missing_one(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture, case: str,
+) -> None:
+    monkeypatch.setenv("DATABASE_URL", BAD_URLS[case])
+    for name in ("QCOMPASS_ENV", "QCOMPASS_DEV_ALLOW_ANONYMOUS"):
+        monkeypatch.delenv(name, raising=False)
+    _reset()
+    try:
+        with TestClient(build_app(), raise_server_exceptions=False) as started:
+            assert started.get("/healthz").status_code == 200
+            ready = started.get("/readyz")
+            assert ready.json()["checks"]["database"] == {"ok": False, "detail": MARKER}
+            refused = started.get("/api/qcompass/domains", headers=KEY)
+            assert (refused.status_code, refused.json()["detail"]["message"]) == (503, INVALID)
+        assert INVALID in caplog.text, "the operator is told at startup"
+        assert "s3cret" not in caplog.text + ready.text + refused.text
+    finally:
+        _reset()
+
+
+def test_the_api_and_the_packages_refuse_the_same_urls(monkeypatch: pytest.MonkeyPatch) -> None:
+    from qcompass_core import db as core_db
+    from sqlalchemy.exc import ArgumentError
+
+    from ucgle_f1.db import DatabaseNotConfigured, get_engine
+
+    for case, url in {**BAD_URLS, "a good one": "postgresql://u:p@db.example.invalid/x?sslmode=require"}.items():
+        monkeypatch.setenv("DATABASE_URL", url)
+        _reset()
+        core_db.dispose_engines()
+        try:
+            if case == "a good one":
+                assert get_engine().url == core_db.engine_from_env().url
+                continue
+            with pytest.raises(DatabaseNotConfigured) as here:
+                get_engine()
+            with pytest.raises(ArgumentError) as there:
+                core_db.engine_from_env()
+            assert "s3cret" not in f"{here.value!r} {there.value!r}", case
+            assert there.value.__suppress_context__ or there.value.__context__ is None, case
+        finally:
+            _reset()
+            core_db.dispose_engines()
 
 
 def test_the_real_server_process_stays_up(tmp_path) -> None:  # type: ignore[no-untyped-def]
