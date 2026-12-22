@@ -27,6 +27,7 @@ kind priors (:data:`KIND_FIDELITY_PRIOR`, :data:`KIND_QUEUE_PRIOR_S`).
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from collections.abc import Mapping
 from dataclasses import asdict, dataclass, field, fields, replace
 from datetime import UTC, datetime
 from typing import Any, ClassVar, Literal
@@ -183,6 +184,8 @@ class ProviderAdapter(ABC, QProvider):
 
     name: ClassVar[str]
     kind: ClassVar[ProviderKind]
+    # Backend of the seed -> why its provider no longer runs it. The router skips it.
+    retired: ClassVar[Mapping[str, str]] = {}
 
     @abstractmethod
     def is_available(self) -> bool:

@@ -4,11 +4,14 @@ from __future__ import annotations
 
 import json
 import os
+from datetime import datetime
 from decimal import Decimal
 from typing import Any, ClassVar
 from urllib.parse import urlsplit
 
 from .. import pricing_stub
+from ..calibration import DeviceCalibration
+from ..calibration_sources import from_braket
 from ..job_protocol import Bill, JobResult, JobState, JobStatus
 from ..spend import DURATION_LIMIT_S, MILLIONTH
 from . import circuits
@@ -67,9 +70,19 @@ class BraketAdapter(CloudAdapter):
     def estimate_cost_stub(self, circuit: object, shots: int) -> float:
         return pricing_stub.estimate(self.name, "ionq_aria_1", shots)
 
-    def _target(self, backend: str) -> str:
-        super()._target(backend)
+    def _target(self, backend: str, avoid: frozenset[str] = frozenset()) -> str:
+        super()._target(backend, avoid)
         return self.arns[backend]
+
+    def calibrated_devices(self) -> tuple[str, ...]:
+        return tuple(name for name in self.arns if name not in self.simulators)
+
+    def read_calibration(self, device: str, when: datetime | None = None) -> DeviceCalibration | None:
+        if when is not None:
+            raise self._unsupported("calibration history")
+        answer = self._session(self.arns[device]).get_device(self.arns[device])
+        return from_braket(json.loads(answer["deviceCapabilities"]), provider=self.name, backend=device,
+                           at=self._now(), origin=self.origin)
 
     def _session(self, arn: str) -> Any:
         """A session in the device's region (a simulator has none: the account's)."""

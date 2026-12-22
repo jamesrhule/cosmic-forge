@@ -9,10 +9,13 @@ from __future__ import annotations
 
 import json
 import warnings
+from datetime import datetime, timedelta
 from decimal import Decimal
 from typing import Any, ClassVar
 
 from .. import pricing_stub
+from ..calibration import DeviceCalibration
+from ..calibration_sources import from_ionq
 from ..job_protocol import Bill, JobResult, JobState, JobStatus
 from ..spend import MILLIONTH, SpendQuote
 from . import circuits
@@ -27,6 +30,9 @@ _HISTOGRAM = "ionq.result.histogram.json.v1"
 # How many of the newest jobs are searched for a lost one. The API has no filter
 # for metadata, and a lost job is looked for minutes after it was sent.
 _RECENT = 100
+_API = "https://api.ionq.co/v0.4"
+# How far back the characterization of an earlier day is looked for.
+_LOOK_BACK, _PAGES = timedelta(days=30), 20
 
 
 class IonQAdapter(CloudAdapter):
@@ -35,6 +41,7 @@ class IonQAdapter(CloudAdapter):
     sdk: ClassVar[tuple[str, ...]] = ("ionq_core",)
     simulators: ClassVar[tuple[str, ...]] = ("simulator",)
     devices: ClassVar[tuple[str, ...]] = ("qpu.forte-1", "qpu.forte-enterprise-1")
+    calibration_history: ClassVar[bool] = True
     retired: ClassVar[dict[str, str]] = {
         "aria": "IonQ's API lists only simulator, qpu.forte-1 and qpu.forte-enterprise-1 "
                 "(v0.4 specification of 2026-10-01)",
@@ -59,6 +66,42 @@ class IonQAdapter(CloudAdapter):
                 api_key=self._keys()["IONQ_API_KEY"], max_retries=retries,
                 extension=ClientExtension(user_agent_token="qcompass-router"), **options,
             )
+
+    # ── calibration ──────────────────────────────────────────────
+
+    def calibrated_devices(self) -> tuple[str, ...]:
+        return self.devices
+
+    def missing_for_calibration(self) -> tuple[str, ...]:
+        """None: IonQ's v0.4 specification asks for no key to read characterizations."""
+        return ()
+
+    def read_calibration(self, device: str, when: datetime | None = None) -> DeviceCalibration | None:
+        from ionq_core import Client
+        from ionq_core.api.backends import get_backend
+        from ionq_core.api.characterizations import (
+            get_characterization,
+            get_characterizations_for_backend,
+        )
+
+        at = when or self._now()
+        between = {"start": (at - _LOOK_BACK).date().isoformat(),
+                   "end": (at + timedelta(days=1)).date().isoformat()}
+        base = f"{self._replica_url}/ionq/v0.4" if self._replica_url else _API
+        with Client(base_url=base, raise_on_unexpected_status=True) as client:
+            found: list[Any] = []
+            for page in range(1, _PAGES + 1):  # ten to a page, in an order IonQ does not state
+                answer = get_characterizations_for_backend.sync(
+                    device, client=client, limit=10, page=page, **between)
+                found += answer.characterizations
+                if not answer.characterizations or not answer.pages:
+                    break
+            if not found and when is None:  # the current one is older than that
+                current = get_backend.sync(device, client=client).characterization_id
+                found = [get_characterization.sync(device, current, client=client)] if current else []
+        read = [from_ionq(c.to_dict(), backend=device, at=at, origin=self.origin) for c in found]
+        dated = [(c.calibrated_at, c) for c in read if c.calibrated_at is not None and c.calibrated_at <= at]
+        return max(dated, key=lambda pair: pair[0])[1] if dated else None
 
     def _translate(self, circuit: object, target: str) -> Any:
         return circuits.gate_program(circuit)

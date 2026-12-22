@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import math
 import os
+from datetime import datetime
 from decimal import Decimal
 from typing import Any, ClassVar
 from urllib.parse import urlsplit
@@ -12,6 +13,8 @@ from urllib.parse import urlsplit
 from qcompass_core.errors import BackendUnavailableError
 
 from .. import pricing_stub
+from ..calibration import DeviceCalibration
+from ..calibration_sources import from_ibm
 from ..job_protocol import Bill, JobResult, JobState, JobStatus, UnsupportedProgram
 from ..spend import MILLIONTH
 from . import circuits
@@ -34,6 +37,7 @@ class IBMAdapter(CloudAdapter):
     name: ClassVar[str] = "ibm"
     kind: ClassVar[ProviderKind] = "cloud-sc"
     sdk: ClassVar[tuple[str, ...]] = ("qiskit_ibm_runtime",)
+    calibration_history: ClassVar[bool] = True
 
     def __init__(self, *, service: Any = None, **options: Any) -> None:
         super().__init__(**options)
@@ -41,6 +45,7 @@ class IBMAdapter(CloudAdapter):
         # fake devices run the same SamplerV2 without a network.
         self._given = service
         self._connected: Any = None
+        self._read: dict[str, Any] = {}
 
     def _note(self, backend: str) -> str:
         return f"IBM {backend} (Open Plan: 10 min/month)."
@@ -82,18 +87,39 @@ class IBMAdapter(CloudAdapter):
                 return f"IBM reports the plan {instance.get('plan')!r} of this instance as free"
         return None
 
-    def _target(self, backend: str) -> str:
+    def _target(self, backend: str, avoid: frozenset[str] = frozenset()) -> str:
         family = _FAMILIES.get(backend)
         if family is None:
             return backend  # any device of the account; the service checks the name
         devices = [
             d for d in self._service().backends(operational=True, simulator=False)
-            if (getattr(d, "processor_type", None) or {}).get("family") == family
+            if (getattr(d, "processor_type", None) or {}).get("family") == family and d.name not in avoid
         ]
         if not devices:
-            msg = f"The account has no operational IBM {family} device."
+            msg = f"The account has no operational IBM {family} device" + (
+                f" besides {', '.join(sorted(avoid))}, whose calibration drifts." if avoid else ".")
             raise BackendUnavailableError(msg)
         return str(min(devices, key=lambda d: d.status().pending_jobs).name)
+
+    def _device_name(self, backend: str, target: str) -> str:
+        return target
+
+    def calibrated_devices(self) -> tuple[str, ...]:
+        return tuple(sorted(d.name for d in self._service().backends(simulator=False)))
+
+    def read_calibration(self, device: str, when: datetime | None = None) -> DeviceCalibration | None:
+        machine = self._read.get(device) or self._device(device)
+        self._read[device] = machine
+        # The SDK takes a time in any other zone than UTC for local time.
+        properties = machine.properties(refresh=when is None, datetime=when)
+        if properties is None:
+            return None
+        family = (getattr(machine, "processor_type", None) or {}).get("family")
+        return from_ibm(
+            properties.to_dict(), backend=device, at=when or self._now(),
+            origin="replica" if self._given is not None else self.origin,
+            family=None if family is None else f"ibm_{family.lower()}",
+        )
 
     def _device(self, target: str) -> Any:
         from qiskit.providers import QiskitBackendNotFoundError
@@ -155,7 +181,11 @@ class IBMAdapter(CloudAdapter):
 
     def _find(self, token: str, target: str) -> tuple[str, dict[str, Any]] | None:
         jobs = self._service().jobs(limit=1, job_tags=[_TAG + token])
-        return (str(jobs[0].job_id()), {}) if jobs else None
+        if not jobs:
+            return None
+        # The device it was sent to; the least busy one may be another by now.
+        device = jobs[0].backend().name
+        return str(jobs[0].job_id()), {"target": device, "device": device}
 
     def _job(self, handle: JobHandle) -> Any:
         return self._service().job(handle.job_id)

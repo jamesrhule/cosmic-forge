@@ -25,9 +25,14 @@ and the router branch). Decision flow:
      - otherwise rank by ``cost * (2 - fidelity_estimate)``.
      - with a calibration cache, stale candidates rank after fresh
        ones (only when a fresh alternative exists).
-  3. calibration gate on the chosen backend: the v1 day-table
-     ``check_drift`` and :func:`assert_no_drift` (two-qubit-error drift
-     above :data:`DRIFT_THRESHOLD` raises :class:`CalibrationDrift`).
+     - backends their provider has retired are never candidates.
+  3. calibration gate (:mod:`qcompass_router.calibration`), with a
+     calibration cache, on every candidate in the order of 2. or of the
+     free tiers in 1.: one that drifts is left out and the next best is
+     taken. :class:`CalibrationDrift` is raised only when no candidate that
+     meets the request is left (plan-author correction 6). The decision's
+     ``calibration`` says how old the figures are, whose they are, and
+     what was left out. Simulators have no calibration to drift.
 
 Backends whose descriptors omit fidelity / queue / kind (PROMPT 6A
 adapters) get the adapter kind's priors. Adapter price overrides
@@ -186,9 +191,6 @@ class Router:
         else:
             decision = self._route_paid(req)
 
-        if self._calibration is not None:
-            self._calibration.check_drift(decision.provider, decision.backend)
-
         if records:
             decision = decision.model_copy(update={"transforms_applied": records})
         return decision
@@ -274,18 +276,19 @@ class Router:
     def _free_tier_hardware(self, req: RouterRequest) -> RoutingDecision | None:
         """budget=0 + real hardware: allowed only on a covering free tier."""
         runtime_s = req.shots * _SECONDS_PER_SHOT
+        covered: list[_Candidate] = []
         for adapter in self._providers:
             # A free tier belongs to an account: without its keys there is none.
             if adapter.kind == "local" or not adapter.can_submit():
                 continue
             for raw in adapter.list_backend_infos():
                 info = raw.with_priors(adapter.kind)
-                if info.simulator:
+                if info.simulator or info.name in adapter.retired:
                     continue
                 if not self._ledger.covers(info.name, runtime_s, req.shots):
                     continue
                 tier = self._ledger.tier_for_backend(info.name)
-                candidate = _Candidate(
+                covered.append(_Candidate(
                     adapter=adapter,
                     info=info,
                     cost=Cost(
@@ -293,12 +296,14 @@ class Router:
                         shots=req.shots, total_usd=0.0, source="seed",
                     ),
                     free_tier=tier,
-                    stale=self._is_stale(adapter.name, info.name),
-                )
-                return self._build_decision(
-                    candidate, reason=f"budget=0 → free tier {tier} covers {info.name}.",
-                )
-        return None
+                    stale=False,
+                ))
+        if not covered:
+            return None
+        chosen, calibration = self._first_without_drift(covered)
+        return self._build_decision(
+            chosen, calibration, reason=f"budget=0 → free tier {chosen.free_tier} covers {chosen.info.name}.",
+        )
 
     # ── budget > 0 ──────────────────────────────────────────────
 
@@ -309,35 +314,40 @@ class Router:
                 "No backend matched the request. Adjust min_fidelity, "
                 "budget_usd or preferred_providers."
             )
+            preferred = {p.lower() for p in req.preferred_providers}
+            gone = [f"{a.name}/{name}" for a in self._providers for name in a.retired
+                    if a.name.lower() in preferred]
+            if gone:
+                msg += f" Retired by their providers: {', '.join(gone)}."
             raise BudgetExceeded(msg, code="NO_CANDIDATE_BACKEND")
 
         any_fresh = any(not c.stale for c in candidates)
-        free = [c for c in candidates if c.free_tier is not None]
-        if free:
-            best = min(
-                free,
-                key=lambda c: (
-                    c.stale and any_fresh,
-                    _free_tier_rank(c.adapter.name),
-                    c.cost.total_usd,
-                    -c.fidelity,
-                ),
-            )
+        free = sorted(
+            (c for c in candidates if c.free_tier is not None),
+            key=lambda c: (
+                c.stale and any_fresh,
+                _free_tier_rank(c.adapter.name),
+                c.cost.total_usd,
+                -c.fidelity,
+            ),
+        )
+        rest = sorted(
+            (c for c in candidates if c.free_tier is None),
+            key=lambda c: (
+                c.stale and any_fresh,
+                c.cost.total_usd * (2.0 - c.fidelity),
+                c.queue_s,
+                -c.fidelity,
+            ),
+        )
+        best, calibration = self._first_without_drift([*free, *rest])
+        if best.free_tier is not None:
             reason = (
                 f"free-tier preference: {best.free_tier} covers "
                 f"{best.adapter.name}/{best.info.name}, fidelity "
                 f"{best.fidelity:.3f}."
             )
         else:
-            best = min(
-                candidates,
-                key=lambda c: (
-                    c.stale and any_fresh,
-                    c.cost.total_usd * (2.0 - c.fidelity),
-                    c.queue_s,
-                    -c.fidelity,
-                ),
-            )
             reason = (
                 f"{best.adapter.name}/{best.info.name} cost "
                 f"${best.cost.total_usd:.4f} ({best.cost.pricing_basis}, "
@@ -348,7 +358,7 @@ class Router:
             reason += f" Price: {best.cost.notes}."
         if best.stale and not any_fresh and self._calibration is not None:
             reason += " (calibration stale for every candidate)"
-        return self._build_decision(best, reason=reason)
+        return self._build_decision(best, calibration, reason=reason)
 
     # ── helpers ─────────────────────────────────────────────────
 
@@ -370,6 +380,8 @@ class Router:
                     adapter.kind == "local" or info.simulator
                 ):
                     continue
+                if info.name in adapter.retired:
+                    continue
                 cost = self._cost_for(adapter, info.name, req.shots)
                 if cost.total_usd > req.budget_usd:
                     continue
@@ -382,8 +394,44 @@ class Router:
                     info=info,
                     cost=cost,
                     free_tier=self._free_tier(adapter, info, runtime_s, req.shots),
-                    stale=self._is_stale(adapter.name, info.name),
+                    stale=self._has_calibration(adapter, info) and self._is_stale(adapter.name, info.name),
                 )
+
+    @staticmethod
+    def _has_calibration(adapter: ProviderAdapter, info: BackendInfo) -> bool:
+        return adapter.kind != "local" and not info.simulator
+
+    def _first_without_drift(
+        self, ranked: list[_Candidate],
+    ) -> tuple[_Candidate, dict[str, Any] | None]:
+        """The best candidate whose calibration does not drift, and what is said about it.
+
+        Raises the best candidate's :class:`CalibrationDrift` if every one drifts.
+        """
+        cache = self._calibration
+        if cache is None:
+            return ranked[0], None
+        first: CalibrationDrift | None = None
+        excluded: list[dict[str, Any]] = []
+        for candidate in ranked:
+            provider, backend = candidate.adapter.name, candidate.info.name
+            if not self._has_calibration(candidate.adapter, candidate.info):
+                about: dict[str, Any] = {"provider": provider, "backend": backend, "state": "a simulator"}
+            else:
+                try:
+                    cache.check_drift(provider, backend)
+                    about = assert_no_drift(cache, provider, backend, threshold=DRIFT_THRESHOLD)
+                except CalibrationDrift as drift:
+                    first = first or drift
+                    excluded.append({
+                        "provider": provider, "backend": backend, "metric": drift.metric,
+                        "observed": drift.observed, "median_7d": drift.median_7d,
+                    })
+                    continue
+            return candidate, {**about, **({"excluded_for_drift": excluded} if excluded else {})}
+        assert first is not None
+        first.excluded = tuple(excluded)
+        raise first
 
     def _free_tier(
         self, adapter: ProviderAdapter, info: BackendInfo, runtime_s: float, shots: int,
@@ -437,15 +485,11 @@ class Router:
             total_usd=stub, source="unpriced",
         )
 
-    def _build_decision(self, candidate: _Candidate, *, reason: str) -> RoutingDecision:
-        calibration: dict[str, Any] | None = None
-        if self._calibration is not None:
-            calibration = assert_no_drift(
-                self._calibration,
-                candidate.adapter.name,
-                candidate.info.name,
-                threshold=DRIFT_THRESHOLD,
-            )
+    def _build_decision(
+        self, candidate: _Candidate, calibration: dict[str, Any] | None, *, reason: str,
+    ) -> RoutingDecision:
+        if calibration is not None:
+            reason += _about_calibration(calibration)
         if calibration is not None or candidate.free_tier is not None:
             calibration = {
                 **(calibration or {}),
@@ -473,6 +517,23 @@ def _auto_transform_depth_threshold() -> int | None:
         if k not in _LOCAL_PROVIDERS
     ]
     return min(caps) if caps else None
+
+
+def _about_calibration(calibration: dict[str, Any]) -> str:
+    """How old the figures are, and what was left out, for the decision's reason."""
+    said = ""
+    if calibration.get("age_h") is not None:
+        said = f" Calibration of {calibration['recorded_at'][:10]}, {calibration['age_h']:.0f} h old"
+        said += ", with too few days before it to see drift." if calibration["state"] == "no history" else "."
+    elif calibration["state"] == "no calibration":
+        said = " There is no calibration for it."
+    if left_out := calibration.get("excluded_for_drift"):
+        names = "; ".join(
+            f"{e['provider']}/{e['backend']} ({e['metric']} {e['observed']:.4g}"
+            + ("" if e["median_7d"] is None else f", 7-day median {e['median_7d']:.4g}") + ")"
+            for e in left_out)
+        said += f" Left out because their calibration drifts: {names}."
+    return said
 
 
 def _free_tier_rank(provider: str) -> int:

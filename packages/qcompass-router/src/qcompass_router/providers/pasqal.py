@@ -35,8 +35,8 @@ class PasqalAdapter(CloudAdapter):
     def estimate_cost_stub(self, circuit: object, shots: int) -> float:
         return pricing_stub.estimate(self.name, "fresnel", shots)
 
-    def _target(self, backend: str) -> str:
-        return super()._target(backend).upper()
+    def _target(self, backend: str, avoid: frozenset[str] = frozenset()) -> str:
+        return super()._target(backend, avoid).upper()
 
     def _cloud(self) -> Any:
         from pasqal_cloud import PasqalCloudConnection

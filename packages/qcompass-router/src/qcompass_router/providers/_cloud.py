@@ -2,7 +2,8 @@
 
 ``submit`` is written once, here. In order: the program is translated and
 checked, its price is found and reserved (:mod:`qcompass_router.spend`), and only then
-the provider is called, once. An error is then sorted into "the provider
+the provider is called, once. With a calibration history (``calibration``) a device
+that drifts is refused before any of that. An error is then sorted into "the provider
 refused it" (the reservation is released) and "nobody knows" (it is kept, and
 nothing is sent again).
 
@@ -17,12 +18,14 @@ from __future__ import annotations
 import os
 import uuid
 from abc import abstractmethod
+from datetime import UTC, datetime
 from typing import Any, ClassVar
 from urllib.parse import urlsplit
 
 from qcompass_core.errors import BackendUnavailableError
 
 from .. import pricing_stub, spend
+from ..calibration import CalibrationCache, DeviceCalibration, assert_no_drift
 from ..job_protocol import (
     Bill,
     JobFailed,
@@ -52,16 +55,18 @@ class CloudAdapter(ProviderAdapter):
     # Hardware the seed has no price for. The spend cap refuses it (no published
     # price) until the seed names one or the account is free.
     devices: ClassVar[tuple[str, ...]] = ()
-    # Seed name -> why its provider no longer runs it.
-    retired: ClassVar[dict[str, str]] = {}
     # Sending the same client token again cannot create a second job.
     idempotent: ClassVar[bool] = False
+    # The provider can say what the calibration was at an earlier time.
+    calibration_history: ClassVar[bool] = False
 
     def __init__(
         self, *, replica_url: str | None = None, guard: spend.SpendGuard | None = None,
+        calibration: CalibrationCache | None = None,
     ) -> None:
         self._replica_url = _loopback(replica_url or os.environ.get(REPLICA_ENV, "").strip() or None)
         self._guard = guard if guard is not None else spend.SpendGuard()
+        self._calibration = calibration
 
     # ── quoting ──────────────────────────────────────────────────
 
@@ -124,9 +129,9 @@ class CloudAdapter(ProviderAdapter):
         ``client_token`` names the job for :meth:`find`; one is made if absent.
 
         Raises ``ImportError`` (no SDK), :class:`MissingCredentials`,
-        :class:`UnsupportedProgram`, ``BackendUnavailableError``,
-        :class:`SpendRefused`, :class:`SubmitRejected` or
-        :class:`SubmitUnknown`. Only the last may have created a job.
+        :class:`CalibrationDrift`, :class:`UnsupportedProgram`,
+        ``BackendUnavailableError``, :class:`SpendRefused`, :class:`SubmitRejected`
+        or :class:`SubmitUnknown`. Only the last may have created a job.
         """
         if isinstance(shots, bool) or not isinstance(shots, int) or not 1 <= shots <= MAX_SHOTS:
             msg = f"shots must be a whole number from 1 to {MAX_SHOTS}."
@@ -136,7 +141,7 @@ class CloudAdapter(ProviderAdapter):
             raise ImportError(msg)
         self._keys()  # MissingCredentials before anything else happens
         token = client_token or str(uuid.uuid4())
-        target, program = self._prepare(circuit, backend)
+        target, program = self._prepare(circuit, backend, avoid=self._drifting(backend))
         connection = self._connect(target)
         price = (
             spend.free_quote(self.name, target, account_is_free=self._account_is_free())
@@ -166,11 +171,20 @@ class CloudAdapter(ProviderAdapter):
                      "rates": dict(price.rates), **extra}
         return self._handle(program, shots, backend, target, token, job_id, described)
 
-    def _prepare(self, circuit: object, backend: str) -> tuple[str, Any]:
+    def _drifting(self, backend: str) -> frozenset[str]:
+        """The devices of ``backend``'s family not to use; an error if that is all of them."""
+        if self._calibration is None or backend in (*self.simulators, *self.retired):
+            return frozenset()
+        about = assert_no_drift(self._calibration, self.name, backend)
+        return frozenset(name for name, a in about.get("devices", {}).items() if a["state"] == "drift")
+
+    def _prepare(
+        self, circuit: object, backend: str, *, avoid: frozenset[str] = frozenset(),
+    ) -> tuple[str, Any]:
         if backend in self.retired:
             msg = f"{self.name}/{backend} takes no jobs: {self.retired[backend]}."
             raise BackendUnavailableError(msg)
-        target = self._target(backend)
+        target = self._target(backend, avoid)
         return target, self._translate(circuit, target)
 
     def _handle(
@@ -180,7 +194,8 @@ class CloudAdapter(ProviderAdapter):
         return JobHandle(
             provider=self.name, backend=backend, job_id=job_id, client_token=token,
             origin=self.origin,
-            metadata={"shots": shots, "target": target, **self._describe(program), **extra},
+            metadata={"shots": shots, "target": target, "device": self._device_name(backend, target),
+                      **self._describe(program), **extra},
         )
 
     def find(self, circuit: object, shots: int, backend: str, client_token: str) -> JobHandle | None:
@@ -201,11 +216,15 @@ class CloudAdapter(ProviderAdapter):
         """The status the provider answered a failed submission with, if it did."""
         return http_status(exc)
 
-    def _target(self, backend: str) -> str:
-        """The provider's own name for ``backend``."""
+    def _target(self, backend: str, avoid: frozenset[str] = frozenset()) -> str:
+        """The provider's own name for ``backend``. Of a processor family, a device not in ``avoid``."""
         if backend not in (*self.simulators, *self.devices, *self.list_backends()):
             msg = f"{self.name} has no backend {backend!r}."
             raise BackendUnavailableError(msg)
+        return backend
+
+    def _device_name(self, backend: str, target: str) -> str:
+        """The name under which the calibration of the device that runs the job is kept."""
         return backend
 
     def _account_is_free(self) -> str | None:
@@ -255,6 +274,27 @@ class CloudAdapter(ProviderAdapter):
     def allowance(self) -> tuple[str, float] | None:
         """(free tier, units left) as the provider's API reports it, or None."""
         return None
+
+    # ── calibration ──────────────────────────────────────────────
+
+    def calibrated_devices(self) -> tuple[str, ...]:
+        """The devices whose calibration the provider publishes, by the router's names."""
+        return ()
+
+    def missing_for_calibration(self) -> tuple[str, ...]:
+        """Names of the environment variables that reading a calibration still needs."""
+        return self.missing_credentials()
+
+    def read_calibration(self, device: str, when: datetime | None = None) -> DeviceCalibration | None:
+        """``device``'s calibration now, or as it was at ``when``. Reads; never spends.
+
+        None if the provider has none for that time.
+        """
+        raise self._unsupported("read_calibration")
+
+    @staticmethod
+    def _now() -> datetime:
+        return datetime.now(UTC)
 
     def _finished(self, handle: JobHandle, status: JobStatus) -> None:
         if status.state is JobState.COMPLETED:

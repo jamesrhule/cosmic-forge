@@ -1,7 +1,8 @@
 QCompass
 Copyright (c) 2026 the QCompass authors. MIT licence.
 
-This repository contains the following third-party files, unchanged.
+This repository contains the following third-party files, unchanged unless it says
+otherwise.
 
 Test recordings (packages/qcompass-router/tests/cassettes/upstream). They are
 used by tests only and are in no published package or image.
@@ -21,6 +22,18 @@ used by tests only and are in no published package or image.
 
 Both licences are beside the files, in LICENSE.azure-quantum-python and
 LICENSE.qiskit-ibm-runtime.
+
+- ibm-heron-daily-2026.csv
+- ibm-kingston-2026-08.csv
+    made from "Qiskit Calibration Drift" by phanerozoic (collected by
+    github.com/CharlesCNorton/qiskit-calibration-drift, as its card says),
+    https://huggingface.co/datasets/phanerozoic/qiskit-calibration-drift, revision
+    91e201f4fa4f80a7e15ac0aef693b23ab0d73343, data/train-00000-of-00001.parquet.
+    CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/). Changed: one state a
+    day was put together from its events, T1 and T2 of before 2026-05-08 were
+    converted from seconds, and the first file holds medians only
+    (packages/qcompass-router/tests/import_calibration_history.py). The figures are
+    IBM Quantum's calibration data, read by the dataset's author through IBM's API.
 
 Published prices (packages/qcompass-router/tests/cassettes/published). Used by
 tests only and in no published package or image.

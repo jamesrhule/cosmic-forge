@@ -8,12 +8,15 @@ from __future__ import annotations
 
 import json
 import os
+from datetime import datetime
 from typing import Any, ClassVar
 from uuid import UUID
 
 from qcompass_core.errors import BackendUnavailableError
 
 from .. import pricing_stub
+from ..calibration import DeviceCalibration
+from ..calibration_sources import from_iqm
 from ..job_protocol import JobResult, JobState, JobStatus, UnsupportedProgram
 from . import circuits
 from ._cloud import CloudAdapter, was_free
@@ -41,8 +44,20 @@ class IQMAdapter(CloudAdapter):
     def estimate_cost_stub(self, circuit: object, shots: int) -> float:
         return pricing_stub.estimate(self.name, "iqm_garnet", shots)
 
-    def _target(self, backend: str) -> str:
-        return super()._target(backend).removeprefix("iqm_")
+    def _target(self, backend: str, avoid: frozenset[str] = frozenset()) -> str:
+        return super()._target(backend, avoid).removeprefix("iqm_")
+
+    def calibrated_devices(self) -> tuple[str, ...]:
+        return tuple(dict.fromkeys((*self.list_backends(), *self.devices)))
+
+    def read_calibration(self, device: str, when: datetime | None = None) -> DeviceCalibration | None:
+        if when is not None:  # sets can be read by id, but the API lists no ids by date
+            raise self._unsupported("calibration history")
+        client = self._client(self._target(device))
+        metrics = client.get_quality_metric_set()
+        calibration = client.get_calibration_set(metrics.describes_id)
+        return from_iqm(metrics.model_dump(mode="json"), calibration.model_dump(mode="json"),
+                        backend=device, at=self._now(), origin=self.origin)
 
     def _client(self, target: str) -> Any:
         from iqm.iqm_client import IQMClient

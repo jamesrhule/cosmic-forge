@@ -53,8 +53,8 @@ class AzureAdapter(CloudAdapter):
         # Default Azure target: IonQ Aria via Azure (per-shot model).
         return pricing_stub.estimate(self.name, "ionq_aria", shots)
 
-    def _target(self, backend: str) -> str:
-        super()._target(backend)
+    def _target(self, backend: str, avoid: frozenset[str] = frozenset()) -> str:
+        super()._target(backend, avoid)
         return {"quantinuum_h2": "quantinuum.qpu.h2-1"}.get(backend, backend)
 
     def _workspace(self) -> Any:
