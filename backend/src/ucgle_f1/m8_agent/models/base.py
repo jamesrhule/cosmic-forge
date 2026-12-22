@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import importlib.util
+import os
 from dataclasses import dataclass
 from typing import Any, AsyncIterator, Literal, Protocol
 
@@ -17,7 +19,8 @@ class Message:
 @dataclass
 class ProviderConfig:
     model_id: str
-    provider: Literal["openai", "anthropic", "ollama", "llamacpp", "vllm"]
+    # None: the provider that serves ``model_id`` (registry.provider_for_model).
+    provider: Literal["openai", "anthropic", "ollama", "llamacpp", "vllm"] | None = None
     temperature: float = 0.0
     seed: int | None = 0
     max_tokens: int = 4096
@@ -33,6 +36,27 @@ class ChatEvent:
     error: str | None = None
 
 
+class ProviderUnavailableError(RuntimeError):
+    """The provider cannot answer on this server: a key, a package, a model or a
+    server is missing. The message names it and is shown to the user (R9), so it
+    holds variable and package names only, never a value or a path."""
+
+
+def _installed(package: str) -> bool:
+    return importlib.util.find_spec(package) is not None
+
+
+def require(*, package: str | None = None, extra: str | None = None, key: str | None = None) -> None:
+    """Raise :class:`ProviderUnavailableError` naming everything that is missing."""
+    missing = []
+    if key is not None and not os.environ.get(key, "").strip():
+        missing.append(f"BLOCKED-ON-JAMES:{key}")
+    if package is not None and not _installed(package):
+        missing.append(f"the package {package!r} is not installed on this server (ucgle_f1[{extra or package}])")
+    if missing:
+        raise ProviderUnavailableError("; ".join(missing))
+
+
 class ChatProvider(Protocol):
     """A streaming chat provider.
 
@@ -40,6 +64,7 @@ class ChatProvider(Protocol):
     - stream partial tokens as ``ChatEvent(type='token')``
     - emit ``ChatEvent(type='tool_call')`` when the model calls a tool
     - close with ``ChatEvent(type='finish')`` or ``type='error'``
+    - raise :class:`ProviderUnavailableError` when something they need is missing
     - honour ``config.temperature`` and ``config.seed`` for determinism
     """
 

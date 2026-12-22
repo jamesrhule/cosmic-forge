@@ -208,8 +208,15 @@
             "type": "string"
           },
           "expectedEta_B": {
-            "title": "Expectedeta B",
-            "type": "number"
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expectedeta B"
           },
           "id": {
             "title": "Id",
@@ -225,8 +232,7 @@
           "label",
           "arxivId",
           "description",
-          "config",
-          "expectedEta_B"
+          "config"
         ],
         "title": "BenchmarkEntry",
         "type": "object"
@@ -341,9 +347,16 @@
             "type": "string"
           },
           "provider": {
-            "default": "anthropic",
-            "title": "Provider",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Overrides the provider that serves modelId; normally omitted.",
+            "title": "Provider"
           },
           "runContext": {
             "anyOf": [
@@ -1959,6 +1972,7 @@
         "additionalProperties": false,
         "properties": {
           "id": {
+            "description": "What to send as X-QCompass-Tenant to act in this tenant.",
             "title": "Id",
             "type": "string"
           },
@@ -2323,6 +2337,17 @@
             },
             "title": "Rows",
             "type": "array"
+          },
+          "synthetic": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Synthetic"
           }
         },
         "required": [
@@ -3016,6 +3041,8 @@
             "required": false,
             "schema": {
               "default": 100,
+              "maximum": 500,
+              "minimum": 1,
               "title": "Limit",
               "type": "integer"
             }
@@ -3026,6 +3053,8 @@
             "required": false,
             "schema": {
               "default": 0,
+              "maximum": 2147483647,
+              "minimum": 0,
               "title": "Offset",
               "type": "integer"
             }
@@ -3745,6 +3774,8 @@
             "required": false,
             "schema": {
               "default": 100,
+              "maximum": 1000,
+              "minimum": 1,
               "title": "Limit",
               "type": "integer"
             }
@@ -4101,7 +4132,7 @@
     },
     "/api/qcompass/tenants": {
       "get": {
-        "description": "Tenants the caller can act in (P3-04).\n\nA Supabase user gets every ``tenant_members`` row; an API key or the\ndev principal gets its one tenant.",
+        "description": "Tenants the caller can act in (P3-04); no tenant needs to be named.\n\nA Supabase user gets every ``tenant_members`` row of theirs, from the\nverified token alone; an API key or the dev principal gets its one\ntenant.",
         "operationId": "list_tenants_api_qcompass_tenants_get",
         "parameters": [
           {
@@ -4188,6 +4219,7 @@
     },
     "/api/qcompass/verdict": {
       "get": {
+        "description": "The newest report the verdict pipeline wrote; 404 ``NO_VERDICT_REPORT`` without one.",
         "operationId": "latest_verdict_api_qcompass_verdict_get",
         "parameters": [
           {
@@ -4645,6 +4677,8 @@
             "required": false,
             "schema": {
               "default": 100,
+              "maximum": 1000,
+              "minimum": 1,
               "title": "Limit",
               "type": "integer"
             }
