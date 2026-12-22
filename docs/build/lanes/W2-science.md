@@ -151,8 +151,8 @@ still has to confirm the image change.
    published value. *Pinned by* `test_n2_at_2_118_bohr_gives_the_published_energies`, `test_citations.py`.
 8. **SCIENCE-20. The HDF5 layout is our own, versioned, and refuses what it does not know.** A file of another program is
    still read by its attributes; what the model requires is no longer guessed. *Pinned by* `test_m11_files.py`.
-9. **SCIENCE-21. No test may be only an `importorskip`** (base-hep4-sentinel; the class was there three times). *Pinned by*
-   `backend/tests/test_skip_sentinels.py`.
+9. **SCIENCE-21. No test may be only an `importorskip`** (base-hep4-sentinel; the class was there three times). It counts for
+   `x = pytest.importorskip(...)` too. *Pinned by* `backend/tests/test_skip_sentinels.py`.
 
 ### Corrected tests
 
@@ -167,7 +167,7 @@ still has to confirm the image change.
 | `test_molecule.py` `_COMPUTES` | `{"scf", "cc", "fci"}` | and `"mcscf"`, which takes a computed molecule and reads no text (its source was read) |
 
 `test_s_chem_3.py` keeps its assertion and has a second test, against published values. Skip markers in the repository:
-123, four fewer than the ratchet's 127.
+122, five fewer than the ratchet's 127.
 
 ### Removals with replacement
 
@@ -184,7 +184,8 @@ still has to confirm the image change.
 
 - `docker/Dockerfile.cpu`, `docker/Dockerfile.cuda12`: `--extra tn --extra afqmc` in `uv sync`. No lock change: W2-BASE had
   both extras in `UV_SYNC` and in the root lock.
-- `packages/{qcompass-core,qfull-chemistry,qfull-nuclear}/pyproject.toml`: the comments about block2 only (`uv lock --check`).
+- `packages/{qcompass-core,qfull-chemistry,qfull-nuclear}/pyproject.toml`: the comments about block2; in the last two also
+  the unused marker `needs_block2` and mypy's `block2.*`, `pyblock2.*`. No dependency and no lock changed (`uv lock --check`).
 - `gpl-runners/block2/{pyproject.toml,uv.lock}` are new; the job `gpl runners` picks them up by itself.
 - `backend/tests/data/citations.json`: two papers and three uses at the end of their lists.
 - `backend/src/ucgle_f1/m8_agent/domain_results.py` (`_chemistry_note`), `scripts/gen_domain_results.py` (a DMRG run) and
@@ -204,4 +205,7 @@ still has to confirm the image change.
 ### Remaining
 
 - Nothing here needs James. CI-PENDING: `container images (build · smoke)`.
+- Hosted DMRG (quimb) takes up to 14 orbitals, but not every molecule of that size: H₂O in 6-31G (13 orbitals, 10
+  electrons) was not done after 25 minutes of CPU time. A run that reaches the worker's limit (3600 s) ends without an energy.
+- The two AFQMC tests add 5 to 6 minutes to the CI job `packages` on idle CPUs (it takes 2 to 3 now; its limit is 30).
 - block2 needs about 1.2 GB on disk in the job `gpl runners`.
