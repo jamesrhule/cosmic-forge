@@ -11,6 +11,7 @@ import psycopg
 import pytest
 
 from ucgle_f1.db.migrate import apply_migrations, rollback
+from ucgle_f1.db.pytest_plugin import restate_grants
 from ucgle_f1.m8_agent.auth import AuthStore
 from ucgle_f1.m8_agent.scans import ScanRegistry
 
@@ -105,6 +106,7 @@ def test_backend_migration_is_reversible_without_data_loss() -> None:
         # just recreated; re-apply it so later tests see the current schema.
         rollback("20261031200400", url)
         apply_migrations(url)
+        restate_grants(url)
     assert ScanRegistry().list_all() == []
 
 
@@ -139,6 +141,7 @@ def test_package_stores_migration_is_reversible_without_data_loss() -> None:
         assert priced == [("ibm",)]
     finally:
         assert apply_migrations(url) == ["20261031170000"]
+        restate_grants(url)
         with psycopg.connect(url, autocommit=True) as conn:
             for t in ("router_calibration_daily", "router_calibration_devices",
                       "router_pricing_cache", "router_free_tier_ledger", "bench_runs"):
@@ -162,8 +165,9 @@ def test_worker_queue_migration_is_reversible_without_data_loss() -> None:
             "insert into public.job_events (run_id, tenant_id, type) values ('run_keep', %s, 'status')",
             (tenant,),
         )
-    # 20261031200300 and 20261102105000 replace functions this migration
-    # created (and add overloads of them): roll them back first, newest first.
+    # 20261031200300, 20261102105000 and 20261221100000 replace functions this
+    # migration created (and add overloads of them): roll them back first, newest first.
+    rollback("20261221100000", url)
     rollback("20261102105000", url)
     rollback("20261031200300", url)
     rollback("20261031180000", url)
@@ -175,7 +179,9 @@ def test_worker_queue_migration_is_reversible_without_data_loss() -> None:
             ).fetchall() == [("run_keep",)], "R13: rollback must not drop data"
             assert conn.execute("select to_regproc('public.heartbeat_job')").fetchone()[0] is None
     finally:
-        assert apply_migrations(url) == ["20261031180000", "20261031200300", "20261102105000"]
+        assert apply_migrations(url) == [
+            "20261031180000", "20261031200300", "20261102105000", "20261221100000"]
+        restate_grants(url)
         with psycopg.connect(url, autocommit=True) as conn:
             conn.execute("drop table if exists public._deprecated_job_events_20261031180000 cascade")
     with psycopg.connect(url) as conn:
@@ -203,6 +209,7 @@ def test_run_provenance_migration_is_reversible_without_data_loss() -> None:
             ).fetchall() == [("abc",)], "R13: rollback must not drop data"
     finally:
         assert apply_migrations(url) == ["20261031190000"]
+        restate_grants(url)
         with psycopg.connect(url, autocommit=True) as conn:
             conn.execute("drop table if exists public._deprecated_run_provenance_20261031190000 cascade")
             conn.execute("delete from public.runs where id = 'run_prov'")

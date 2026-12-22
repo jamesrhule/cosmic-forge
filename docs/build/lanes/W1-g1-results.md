@@ -13,7 +13,7 @@ Base `83653b6`. Findings: `gate-live-2` (HIGH, with `r2-capabilities-2`),
   - The gravity guard fails closed. A result with no `is_learned_hamiltonian` anywhere is blocked, and either copy saying "learned" is enough to need the warning. The API never fills in a missing flag.
   - The synthetic timeline of a run carries that run's own `model_domain`, flag and warning (HTTP and WebSocket). A learned run no longer reads "First-principles Hamiltonian".
   - Three things the mapping would have shown as physics are labelled instead (R7): the NCSM kernel is a seeded random matrix, so its runs are `synthetic`; the plugins' quantum paths repeat the classical energy, so no quantum value is given and a note says why; the Hubbard kernel leaves hopping out, so its energy is an "Energy estimate" with that note.
-  - The literature sheet gives no sigma across different units or for a value with no reported uncertainty. Real Schwinger values are dimensionless and the references are in units of g, so it would have scored them "discrepant".
+  - The literature sheet gives no sigma across different units or for a value with no reported uncertainty. Real Schwinger values are dimensionless and the references are in units of g, so it would have given them a distance that means nothing.
 - **gate-live-4**: "Classical unavailable" appears only when the engine's method is `unavailable`. A run that reports no method reads "not reported". A queued, running or failed run says that and nothing about a result.
 - **gate-live-6**:
   - The submit route runs the plugin's own check: `validate_problem` where there is one, otherwise `prepare`, which validates the problem model and computes nothing. Refusals are 422 with field errors, before the run counts towards the plan. A manifest for another domain is a 422 too.
@@ -55,7 +55,7 @@ Base `83653b6`. Findings: `gate-live-2` (HIGH, with `r2-capabilities-2`),
 
 ## Contracts other lanes need
 
-- G1-CITE and this lane both changed `src/components/LiteratureCompareSheet.tsx`, the only conflict with the pushed G1 lanes. Take G1-CITE's file and apply `docs/build/lanes/W1-g1-results-with-g1-cite.patch`; the result was run against this lane's tests (31 passed). Delete the patch after the merge.
+- `build/w1-foundations` with G1-CITE and G1-DB is merged in. Both G1-CITE and this lane changed `LiteratureCompareSheet.tsx`; the merged sheet gives G1-CITE's distance without a verdict, and none at all across different units or without an uncertainty.
 - `DomainRunResult` has new optional fields `energies`, `quantities` and `failure`; `model_domain` is an open string; an observable's `value`, `uncertainty` and `calibration_at` may be absent. Responses omit null fields. OpenAPI and the SDK are regenerated: after a merge that touches `openapi.json`, run `scripts/gen_sdk_types.sh`.
 - `JobQueue.enqueue_run(compute_class=None)` picks the class; pass one only to override it.
 - A plugin's `prepare` must validate and nothing else: the API calls it at submit.

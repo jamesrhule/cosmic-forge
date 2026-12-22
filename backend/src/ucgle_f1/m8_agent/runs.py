@@ -182,8 +182,16 @@ class RunRegistry:
             await asyncio.sleep(_POLL_SECONDS)
 
 
+#: The observed baryon asymmetry η_B = n_B/n_γ: an observation, never a prediction
+#: of a cited model (LEDGER, JAMES DECISION 23). Planck 2018 (arXiv:1807.06209),
+#: Table 2, TT,TE,EE+lowE+lensing: Ω_b h² = 0.02237 ± 0.00015. With
+#: η_B ≈ 273.75e-10 Ω_b h² (Fields et al., arXiv:1912.01132, Eq. A24) that is
+#: (6.12 ± 0.04)e-10; the code keeps two figures.
+OBSERVED_ETA_B = 6.1e-10
+
+
 def validation_benchmarks_for(pr) -> list[ValidationBenchmark]:  # type: ignore[no-untyped-def]
-    """The run's validation rows (static V2 band: observed η_B = 6.1e-10).
+    """The run's validation rows: η_B against the observed value (:data:`OBSERVED_ETA_B`).
 
     A refused η_B (:func:`ucgle_f1.m7_infer.pipeline.eta_B_refusal`, the
     same rule ``RunResult.eta_B`` uses) yields no row: there is no observed
@@ -195,13 +203,13 @@ def validation_benchmarks_for(pr) -> list[ValidationBenchmark]:  # type: ignore[
     if _pipeline.eta_B_refusal(pr) is not None:
         return []
     observed = pr.eta_B
-    target = 6.1e-10
+    target = OBSERVED_ETA_B
     rel = abs(observed - target) / target if target else float("nan")
     status = "match" if rel < 0.1 else ("degraded" if rel < 1.0 else "miss")
     return [ValidationBenchmark(
-        id="V2",
-        label="Kawai-Kim 1702.07689",
-        arxivId="1702.07689",
+        id="OBS",
+        label="Observed η_B (Planck 2018)",
+        arxivId="1807.06209",
         target=target,
         observed=float(observed),
         relativeError=float(rel),

@@ -116,7 +116,8 @@ export interface AuditReport {
 
 export type ValidationStatus = "match" | "degraded" | "miss";
 
-export type ValidationBenchmarkId = "V1" | "V2" | "V3" | "V4" | "V5" | "V6" | "V7" | "V8";
+/** V1–V8 are the benchmark papers; OBS is the observed η_B (Planck 2018). */
+export type ValidationBenchmarkId = "V1" | "V2" | "V3" | "V4" | "V5" | "V6" | "V7" | "V8" | "OBS";
 
 export interface ValidationBenchmark {
   id: ValidationBenchmarkId;
@@ -235,6 +236,10 @@ export interface BenchmarkEntry {
   arxivId: string;
   description: string;
   config: RunConfig;
+  /**
+   * The η_B to compare with: the observed value or a synthetic number, as the
+   * description says. Never a prediction of the cited paper (Decision 23).
+   */
   expectedEta_B: number;
 }
 

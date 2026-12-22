@@ -241,7 +241,7 @@ export function ActionsRail({ config, benchmarks, canRun, onLoadConfig }: Action
                   </div>
                   <div className="mt-2 flex items-center gap-3 text-[11px] text-muted-foreground">
                     <span>
-                      η_B target: <Sci value={b.expectedEta_B} sig={2} />
+                      η_B reference: <Sci value={b.expectedEta_B} sig={2} />
                     </span>
                     <span>·</span>
                     <span className="font-mono">{b.config.potential.kind}</span>
