@@ -485,6 +485,27 @@
             "title": "Domain",
             "type": "string"
           },
+          "energies": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EnergiesWire"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "failure": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunFailureWire"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set when the run failed or was cancelled."
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -498,6 +519,7 @@
                 "type": "null"
               }
             ],
+            "description": "Gravity only. A gravity result without it must not be rendered (fail closed).",
             "title": "Is Learned Hamiltonian"
           },
           "label": {
@@ -507,17 +529,13 @@
           "model_domain": {
             "anyOf": [
               {
-                "enum": [
-                  "1+1D_toy",
-                  "few_body_3d",
-                  "effective_hamiltonian"
-                ],
                 "type": "string"
               },
               {
                 "type": "null"
               }
             ],
+            "description": "The engine's own tag for the model, e.g. '1+1D_toy' or 'SYK_sparse'.",
             "title": "Model Domain"
           },
           "particle_obs": {
@@ -542,6 +560,20 @@
           "provenance": {
             "$ref": "#/components/schemas/ProvenanceRecordExt"
           },
+          "quantities": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ResultQuantityWire"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantities"
+          },
           "status": {
             "enum": [
               "queued",
@@ -561,6 +593,7 @@
                 "type": "null"
               }
             ],
+            "description": "Not a computed result: a bundled fixture, or a kernel that generates its numbers.",
             "title": "Synthetic"
           }
         },
@@ -590,6 +623,84 @@
           "domains"
         ],
         "title": "DomainsResponse",
+        "type": "object"
+      },
+      "EnergiesWire": {
+        "additionalProperties": false,
+        "description": "A run's energy and its classical reference, as the engine reports them.",
+        "properties": {
+          "classical_energy": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Classical Energy"
+          },
+          "classical_method": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "E.g. 'FCI'; 'unavailable' only when the engine has no classical reference.",
+            "title": "Classical Method"
+          },
+          "classical_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The engine's caveat on the classical value.",
+            "title": "Classical Note"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "quantum_energy": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantum Energy"
+          },
+          "quantum_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why there is no quantum value, when there is a reason.",
+            "title": "Quantum Note"
+          },
+          "units": {
+            "title": "Units",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "units"
+        ],
+        "title": "EnergiesWire",
         "type": "object"
       },
       "ErrorDetail": {
@@ -1032,38 +1143,82 @@
             "type": "string"
           },
           "calibration_at": {
-            "title": "Calibration At",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Absent for a result with no device calibration.",
+            "title": "Calibration At"
           },
           "label": {
             "title": "Label",
             "type": "string"
           },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
           "provider": {
             "title": "Provider",
             "type": "string"
           },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The engine's own word: 'ok' or 'unavailable'.",
+            "title": "Status"
+          },
           "uncertainty": {
-            "title": "Uncertainty",
-            "type": "number"
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Absent when the engine reports none; not zero.",
+            "title": "Uncertainty"
           },
           "units": {
             "title": "Units",
             "type": "string"
           },
           "value": {
-            "title": "Value",
-            "type": "number"
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Absent when the engine did not compute it.",
+            "title": "Value"
           }
         },
         "required": [
           "label",
-          "value",
-          "uncertainty",
           "units",
           "provider",
-          "backend",
-          "calibration_at"
+          "backend"
         ],
         "title": "ParticleObservableWire",
         "type": "object"
@@ -1507,6 +1662,47 @@
         "title": "ResourceEstimateWire",
         "type": "object"
       },
+      "ResultQuantityWire": {
+        "additionalProperties": false,
+        "description": "One further number the engine computed, with its units.",
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "uncertainty": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uncertainty"
+          },
+          "units": {
+            "title": "Units",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "name",
+          "label",
+          "value",
+          "units"
+        ],
+        "title": "ResultQuantityWire",
+        "type": "object"
+      },
       "RunConfig": {
         "additionalProperties": false,
         "properties": {
@@ -1546,6 +1742,26 @@
           "precision"
         ],
         "title": "RunConfig",
+        "type": "object"
+      },
+      "RunFailureWire": {
+        "additionalProperties": false,
+        "description": "Why a run failed: a stable code, and text that is safe to show.",
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "RunFailureWire",
         "type": "object"
       },
       "RunProvenance": {

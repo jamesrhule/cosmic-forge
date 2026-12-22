@@ -104,7 +104,10 @@ def test_runs_per_month_at_and_over_the_boundary() -> None:
     assert status_for(exc.value.code) == 429
 
 
-def test_gpu_access_by_tier() -> None:
+def test_gpu_access_by_tier(monkeypatch: pytest.MonkeyPatch) -> None:
+    # A deployment with a GPU worker; without one the class is refused for
+    # every plan (r2-capabilities-7, test_domain_results.py).
+    monkeypatch.setenv("QCOMPASS_SERVED_CLASSES", "cpu,gpu_small")
     q = JobQueue()
     tenant = _tenant("free")
     with pytest.raises(PlanLimitExceeded) as exc:

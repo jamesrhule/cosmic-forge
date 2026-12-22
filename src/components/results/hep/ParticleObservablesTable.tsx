@@ -3,15 +3,14 @@
  *
  * Renders the `particle_obs` dict from a HEP RunResult. Each row has
  * a [Compare to literature] button that opens a side Sheet with the
- * lattice-QCD literature corpus.
+ * lattice-QCD literature corpus, unless the kernel computed no value.
  *
  * @example
  *   <ParticleObservablesTable obs={run.particle_obs} />
  */
 import { useState } from "react";
-import { Button } from "@/components/ui/button";
-import { Sci } from "@/components/sci";
 import { LiteratureCompareSheet } from "@/components/LiteratureCompareSheet";
+import { CompareButton, ObservableName, ObservableValue } from "@/components/results/ObservableRow";
 import type { ParticleObservable } from "@/lib/domains/types";
 
 export interface ParticleObservablesTableProps {
@@ -46,32 +45,20 @@ export function ParticleObservablesTable({ obs }: ParticleObservablesTableProps)
           </thead>
           <tbody>
             {entries.map(([name, o]) => (
-              <tr key={name} className="border-t">
-                <td className="px-3 py-2">
-                  <div className="font-medium">{name}</div>
-                  <code className="text-[11px] text-muted-foreground">{o.label}</code>
-                </td>
-                <td className="px-3 py-2 text-right font-mono">
-                  <Sci value={o.value} /> ± <Sci value={o.uncertainty} />
-                </td>
+              <tr key={name} className="border-t" data-testid={`observable-${name}`}>
+                <ObservableName name={name} o={o} />
+                <ObservableValue o={o} />
                 <td className="px-3 py-2 font-mono text-xs">{o.units}</td>
                 <td className="px-3 py-2 text-xs">
                   {o.provider}
                   <span className="text-muted-foreground"> / {o.backend}</span>
                 </td>
                 <td className="px-3 py-2 text-xs text-muted-foreground">
-                  {new Date(o.calibration_at).toISOString().slice(0, 16).replace("T", " ")}Z
+                  {o.calibration_at
+                    ? `${new Date(o.calibration_at).toISOString().slice(0, 16).replace("T", " ")}Z`
+                    : "—"}
                 </td>
-                <td className="px-3 py-2 text-right">
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => setActive({ name, o })}
-                    data-testid={`compare-literature-${name}`}
-                  >
-                    Compare to literature
-                  </Button>
-                </td>
+                <CompareButton name={name} o={o} onCompare={() => setActive({ name, o })} />
               </tr>
             ))}
           </tbody>
@@ -84,11 +71,7 @@ export function ParticleObservablesTable({ obs }: ParticleObservablesTableProps)
           onOpenChange={(o) => !o && setActive(null)}
           observable={active.name}
           observableLabel={active.o.label}
-          measured={{
-            value: active.o.value,
-            uncertainty: active.o.uncertainty,
-            units: active.o.units,
-          }}
+          measured={active.o}
           corpus="lattice-qcd"
         />
       )}

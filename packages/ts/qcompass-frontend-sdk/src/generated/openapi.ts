@@ -724,14 +724,23 @@ export interface components {
              * @enum {string}
              */
             domain: "cosmology.ucglef1" | "chemistry.molecular" | "condmat.lattice" | "amo.rydberg" | "hep.lattice" | "nuclear.structure" | "gravity.syk" | "statmech.sampling";
+            energies?: components["schemas"]["EnergiesWire"] | null;
+            /** @description Set when the run failed or was cancelled. */
+            failure?: components["schemas"]["RunFailureWire"] | null;
             /** Id */
             id: string;
-            /** Is Learned Hamiltonian */
+            /**
+             * Is Learned Hamiltonian
+             * @description Gravity only. A gravity result without it must not be rendered (fail closed).
+             */
             is_learned_hamiltonian?: boolean | null;
             /** Label */
             label: string;
-            /** Model Domain */
-            model_domain?: ("1+1D_toy" | "few_body_3d" | "effective_hamiltonian") | null;
+            /**
+             * Model Domain
+             * @description The engine's own tag for the model, e.g. '1+1D_toy' or 'SYK_sparse'.
+             */
+            model_domain?: string | null;
             /** Particle Obs */
             particle_obs?: {
                 [key: string]: components["schemas"]["ParticleObservableWire"];
@@ -741,18 +750,52 @@ export interface components {
                 [key: string]: unknown;
             };
             provenance: components["schemas"]["ProvenanceRecordExt"];
+            /** Quantities */
+            quantities?: components["schemas"]["ResultQuantityWire"][] | null;
             /**
              * Status
              * @enum {string}
              */
             status: "queued" | "running" | "completed" | "failed";
-            /** Synthetic */
+            /**
+             * Synthetic
+             * @description Not a computed result: a bundled fixture, or a kernel that generates its numbers.
+             */
             synthetic?: boolean | null;
         };
         /** DomainsResponse */
         DomainsResponse: {
             /** Domains */
             domains: components["schemas"]["DomainEntry"][];
+        };
+        /**
+         * EnergiesWire
+         * @description A run's energy and its classical reference, as the engine reports them.
+         */
+        EnergiesWire: {
+            /** Classical Energy */
+            classical_energy?: number | null;
+            /**
+             * Classical Method
+             * @description E.g. 'FCI'; 'unavailable' only when the engine has no classical reference.
+             */
+            classical_method?: string | null;
+            /**
+             * Classical Note
+             * @description The engine's caveat on the classical value.
+             */
+            classical_note?: string | null;
+            /** Label */
+            label: string;
+            /** Quantum Energy */
+            quantum_energy?: number | null;
+            /**
+             * Quantum Note
+             * @description Why there is no quantum value, when there is a reason.
+             */
+            quantum_note?: string | null;
+            /** Units */
+            units: string;
         };
         /**
          * ErrorDetail
@@ -943,18 +986,34 @@ export interface components {
         ParticleObservableWire: {
             /** Backend */
             backend: string;
-            /** Calibration At */
-            calibration_at: string;
+            /**
+             * Calibration At
+             * @description Absent for a result with no device calibration.
+             */
+            calibration_at?: string | null;
             /** Label */
             label: string;
+            /** Notes */
+            notes?: string | null;
             /** Provider */
             provider: string;
-            /** Uncertainty */
-            uncertainty: number;
+            /**
+             * Status
+             * @description The engine's own word: 'ok' or 'unavailable'.
+             */
+            status?: string | null;
+            /**
+             * Uncertainty
+             * @description Absent when the engine reports none; not zero.
+             */
+            uncertainty?: number | null;
             /** Units */
             units: string;
-            /** Value */
-            value: number;
+            /**
+             * Value
+             * @description Absent when the engine did not compute it.
+             */
+            value?: number | null;
         };
         /**
          * Potential
@@ -1089,6 +1148,22 @@ export interface components {
             /** Wallclock S */
             wallclock_s?: number | null;
         };
+        /**
+         * ResultQuantityWire
+         * @description One further number the engine computed, with its units.
+         */
+        ResultQuantityWire: {
+            /** Label */
+            label: string;
+            /** Name */
+            name: string;
+            /** Uncertainty */
+            uncertainty?: number | null;
+            /** Units */
+            units: string;
+            /** Value */
+            value: number;
+        };
         /** RunConfig */
         RunConfig: {
             agent?: components["schemas"]["AgentTrace"] | null;
@@ -1100,6 +1175,16 @@ export interface components {
              */
             precision: "fast" | "standard" | "high";
             reheating: components["schemas"]["Reheating"];
+        };
+        /**
+         * RunFailureWire
+         * @description Why a run failed: a stable code, and text that is safe to show.
+         */
+        RunFailureWire: {
+            /** Code */
+            code: string;
+            /** Message */
+            message: string;
         };
         /**
          * RunProvenance

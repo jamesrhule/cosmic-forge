@@ -10,10 +10,9 @@
  *   <NuclearObservablesTable obs={run.particle_obs} modelDomain={run.model_domain} />
  */
 import { useState } from "react";
-import { Button } from "@/components/ui/button";
-import { Sci } from "@/components/sci";
 import { LiteratureCompareSheet } from "@/components/LiteratureCompareSheet";
 import { ModelDomainBadge } from "@/components/ModelDomainBadge";
+import { CompareButton, ObservableName, ObservableValue } from "@/components/results/ObservableRow";
 import type { ParticleObservable } from "@/lib/domains/types";
 
 export interface NuclearObservablesTableProps {
@@ -52,29 +51,15 @@ export function NuclearObservablesTable({ obs, modelDomain }: NuclearObservables
             </thead>
             <tbody>
               {entries.map(([name, o]) => (
-                <tr key={name} className="border-t">
-                  <td className="px-3 py-2">
-                    <div className="font-medium">{name}</div>
-                    <code className="text-[11px] text-muted-foreground">{o.label}</code>
-                  </td>
-                  <td className="px-3 py-2 text-right font-mono">
-                    <Sci value={o.value} /> ± <Sci value={o.uncertainty} />
-                  </td>
+                <tr key={name} className="border-t" data-testid={`observable-${name}`}>
+                  <ObservableName name={name} o={o} />
+                  <ObservableValue o={o} />
                   <td className="px-3 py-2 font-mono text-xs">{o.units}</td>
                   <td className="px-3 py-2 text-xs">
                     {o.provider}
                     <span className="text-muted-foreground"> / {o.backend}</span>
                   </td>
-                  <td className="px-3 py-2 text-right">
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => setActive({ name, o })}
-                      data-testid={`compare-literature-${name}`}
-                    >
-                      Compare to literature
-                    </Button>
-                  </td>
+                  <CompareButton name={name} o={o} onCompare={() => setActive({ name, o })} />
                 </tr>
               ))}
             </tbody>
@@ -88,11 +73,7 @@ export function NuclearObservablesTable({ obs, modelDomain }: NuclearObservables
           onOpenChange={(o) => !o && setActive(null)}
           observable={active.name}
           observableLabel={active.o.label}
-          measured={{
-            value: active.o.value,
-            uncertainty: active.o.uncertainty,
-            units: active.o.units,
-          }}
+          measured={active.o}
           corpus="nuclear"
         />
       )}

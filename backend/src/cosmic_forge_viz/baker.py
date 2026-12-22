@@ -219,6 +219,8 @@ def bake_synthetic(
     tau_max: float = 60.0,
     couplings: dict[str, float] | None = None,
     model_domain: str = "1+1D_toy",
+    is_learned_hamiltonian: bool = False,
+    provenance_warning: str | None = None,
     formula_variant: str = "F1",
 ) -> dict[str, Any]:
     """Bake a synthetic timeline: JSON snapshot plus (if zarr>=3) a Zarr store.
@@ -235,6 +237,7 @@ def bake_synthetic(
         domain, run_id,
         n_frames=n_frames, tau_max=tau_max,
         couplings=couplings, model_domain=model_domain,
+        is_learned_hamiltonian=is_learned_hamiltonian, provenance_warning=provenance_warning,
         formula_variant=formula_variant,
     )
 
