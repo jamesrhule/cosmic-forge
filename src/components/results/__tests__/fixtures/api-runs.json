@@ -24,10 +24,22 @@
             "kind": "mis_toy",
             "mis_toy": {
               "edges": [
-                [0, 1],
-                [1, 2],
-                [2, 3],
-                [3, 4]
+                [
+                  0,
+                  1
+                ],
+                [
+                  1,
+                  2
+                ],
+                [
+                  2,
+                  3
+                ],
+                [
+                  3,
+                  4
+                ]
               ],
               "n_nodes": 5
             }
@@ -46,10 +58,22 @@
               "kind": "mis_toy",
               "mis_toy": {
                 "edges": [
-                  [0, 1],
-                  [1, 2],
-                  [2, 3],
-                  [3, 4]
+                  [
+                    0,
+                    1
+                  ],
+                  [
+                    1,
+                    2
+                  ],
+                  [
+                    2,
+                    3
+                  ],
+                  [
+                    3,
+                    4
+                  ]
                 ],
                 "n_nodes": 5
               },
@@ -73,10 +97,22 @@
                 "kind": "mis_toy",
                 "mis_toy": {
                   "edges": [
-                    [0, 1],
-                    [1, 2],
-                    [2, 3],
-                    [3, 4]
+                    [
+                      0,
+                      1
+                    ],
+                    [
+                      1,
+                      2
+                    ],
+                    [
+                      2,
+                      3
+                    ],
+                    [
+                      3,
+                      4
+                    ]
                   ],
                   "n_nodes": 5
                 }
@@ -88,7 +124,11 @@
           "metadata": {
             "classical": {
               "method": "mis_brute_force",
-              "mis_set": [0, 2, 4],
+              "mis_set": [
+                0,
+                2,
+                4
+              ],
               "mis_size": 3,
               "n_edges": 4,
               "n_nodes": 5
@@ -257,7 +297,10 @@
           "classical_warning": "no_classical_reference",
           "instance": {
             "problem": {
-              "active_space": [54, 54],
+              "active_space": [
+                54,
+                54
+              ],
               "backend_preference": "classical",
               "basis": "reiher2017_active_space",
               "charge": 0,
@@ -344,7 +387,10 @@
           "classical_warning": null,
           "instance": {
             "problem": {
-              "active_space": [2, 2],
+              "active_space": [
+                2,
+                2
+              ],
               "backend_preference": "classical",
               "basis": "sto-3g",
               "charge": 0,
@@ -1586,7 +1632,10 @@
               "N_max": 4,
               "antisymmetry_residual": 0.0,
               "bodies": 2,
-              "matrix_shape": [4, 4],
+              "matrix_shape": [
+                4,
+                4
+              ],
               "method": "ncsm_synth",
               "operator": "E1"
             }
