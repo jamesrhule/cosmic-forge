@@ -142,7 +142,7 @@ same, and 196 honest custom potentials keep their symbolic form and values.
 - **phys5-docstrings:** "on the `fast` and `standard` bands the counterterm is under 1e-4 of each bracket" (round 5 verifier). Measured: at most 4.4e-5 on `fast`, but 9.9e-4 at the top of `standard` and 0.095 at the top of `high`. `v4_route.py` said "2e-7 to 4e-5" of "the pipeline's bands", which is `fast` only. The conclusion (S6 measures the band's cut-off there) holds: the integrand still grows as k\*\*2.6 to k\*\*2.9 at the edge.
 - **d23-h2-constant:** four tests, not three.
 - **caps-random-verdict:** it did not need a potential near a limit in any visible sense. `sin((53*P**-33)**A*(1 + (53*Q**-33)**A*(1 + phi)))` with two 30-digit primes has 104 characters; in eight tries it was accepted three times and refused five.
-- **caps-nits:** four statements, not three: 355 widths (twice), "all 8 payloads", the line counts, and in the evidence 6e-153. "Two linter shapes" are three: an indentation split by a backslash was read differently, too.
+- **caps-nits:** of the "three statements in lanes/W1-r5-caps.md", two are there (355 widths, twice, and "8 payloads … with the value of their formula"); the third, 6e-153, is in the evidence file. The notes' line counts were out of date, too. The "two linter shapes" are three: an indentation split by a backslash was also read differently.
 
 ### Decisions by build
 
@@ -176,7 +176,6 @@ same, and 196 honest custom potentials keep their symbolic form and values.
    - New: `_COMPUTED_HA = -109.279123`, `assert abs(energy - _COMPUTED_HA) < 1.6e-3`.
    - Proof: tightened from 2 Ha to 1.6 mHa. The band's credit could not be sourced (W1-g1-cite).
 9. `backend/tests/test_domain_result_labels.py`, `KINDS`: `-1.1373` ("Szabo and Ostlund's full CI") at 1e-4 → `-1.137283834` at 1e-6 for the two chemistry rows. Tightened.
-
 10. `src/lib/__tests__/potentialValidator.test.ts`, "strips in linear time, whatever whitespace is inside the snippet"
     - Old: `const started = performance.now(); … expect(performance.now() - started).toBeLessThan(400)`.
     - New: `const started = process.cpuUsage(); … expect((user + system) / 1000).toBeLessThan(400)`.
@@ -197,4 +196,4 @@ same, and 196 honest custom potentials keep their symbolic form and values.
 ### Remaining
 
 - phys5-budget, for P1-07.
-- **What float64 hides, unchanged:** a number that underflows inside a formula is 0 there. `(53*P**-33)**A` is 0 in the run, though its value is 0.11 at A = 1e-3; `sin` of a number beyond about 1e16 has no correct digit. Parameters could always write both. `W1-r5-caps.md` ("An overflow float64 hides") describes the class.
+- **What float64 hides, unchanged:** a number that underflows inside a formula is 0 there. `(53*P**-33)**A` is 0 in the run, though its value is 0.11 at A = 1e-3; `sin` of a number beyond about 1e16 has no correct digit. Both were accepted before. `W1-r5-caps.md` ("An overflow float64 hides") describes the class.

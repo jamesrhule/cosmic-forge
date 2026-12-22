@@ -43,7 +43,21 @@ The two skipped tests need `pyblock2` and `qiskit_addon_sqd`, as before.
 
 ## The suites it touches
 
-@@SUITES@@
+| Command | Exit | Summary |
+|---|---|---|
+| `(cd backend && uv run --frozen pytest -q -m "not slow")` (CI's command), one run | 0 | 2091 passed, 3 deselected, 1 xfailed (V2 η_B, as before) in 2432.79s |
+| `(cd backend && uv run --frozen pytest -q -m slow)` (CI's command) | 0 | 3 passed, 2092 deselected in 61.68s |
+| `uv run --frozen pytest packages -q --import-mode=importlib` (CI's command) | 0 | 493 passed, 7 skipped, 2 warnings in 301.29s |
+| `bunx vitest run` | 0 | 47 files, 799 tests passed. Two earlier runs at a load of 12 on four CPUs failed one test on wall time; corrected (lane notes, "Corrected tests" 10) |
+| `bunx tsc --noEmit`; eslint and prettier on the changed files | 0 | |
+| `uv run --frozen ruff check packages` | 0 | All checks passed! |
+| `scripts/gen_domain_results.py --check` | 0 | |
+| `scripts/gen_sdk_types.sh --check` | 0 | SDK types match the API's OpenAPI document. |
+| `scripts/loop_invariants.sh plan freeze physics_hash r19 secrets uv_lock`; `python3 scripts/test_ratchet.py` | 0, 0 | loop invariants hold; test ratchet OK (no marker added) |
+
+The first row is also the single full run that `W2-RES-API.md` lacked: that
+ticket's code is on this branch unchanged. After it started, only
+`test_h2_reference.py` (packages) and one TypeScript test changed.
 
 ## Before and after
 
