@@ -75,6 +75,9 @@ def _run(step: dict[str, Any], cwd: Path, bin_dir: Path, **env: str) -> subproce
         "inputs.cutoff_days || '90'": "90",
         "inputs.quantum_advantage": "",
     }
+    if (cwd / "output").exists():  # what the verdict step passed on
+        lines = (cwd / "output").read_text().splitlines()
+        values |= {f"steps.verdict.outputs.{k}": v for k, v in (ln.split("=", 1) for ln in lines)}
 
     def resolve(text: str) -> str:
         return re.sub(r"\$\{\{\s*(.*?)\s*\}\}", lambda m: values.get(m[1], "fake"), text)
