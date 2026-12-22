@@ -13,7 +13,7 @@ backend.
 
 from __future__ import annotations
 
-from .base import ClassicalReference, hash_payload
+from .base import ClassicalReference, hash_payload, require_converged
 from .block2_adapter import Block2Adapter
 from .ipie_adapter import IpieAdapter
 from .pyscf_adapter import PySCFAdapter
@@ -26,4 +26,5 @@ __all__ = [
     "PySCFAdapter",
     "QuimbAdapter",
     "hash_payload",
+    "require_converged",
 ]

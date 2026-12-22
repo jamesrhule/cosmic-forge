@@ -142,9 +142,9 @@ Found by the final Gate 1 reviews of 2026-12-21 (`evidence/gate1-round2/gate1-fi
 | r2-capabilities-1 | HIGH | In an API build, a signed-in Supabase user cannot use the product. Every route returns 400 TENANT_REQUIRED without X-QCompass-Tenant, and that includes GET /api/qcompass/tenants, the only place the UI can learn which tenants … | G1-API | FIXED `78b03db` |
 | db-grants | HIGH | No migration in this PR issues a table-level GRANT; every new public table (api_keys, tenant_budgets, scans, agent_*, run_provenance, job_events, runs/run_results/.. already existed on main but the P3-01 tables are new) relies … | G1-DB | FIXED `d2a25fd` |
 | gate-live-3 | HIGH | On any window 1024 px or wider, the cosmology Configurator form is collapsed to 40 px and the action rail to 32 px, and neither can be widened. | G1-FE | FIXED `78b03db` |
-| gate-live-2 | HIGH | The API drops the fields the honesty guards read, so in an API build the gravity learned-Hamiltonian warning never shows, the model_domain badge is missing, and HEP and nuclear results say no observables were reported (R18). | G1-RESULTS | OPEN |
-| gate-live-4 | HIGH | Every completed chemistry run on the live API says 'Classical (unavailable) — No classical reference is feasible at this scale', even when the engine computed one. | G1-RESULTS | OPEN |
-| r2-capabilities-3 | HIGH | Computed results for the seven non-cosmology domains are not shown in an API build, and the chemistry page makes a false statement about them. The result components read the fixture layout, while the API nests everything under … | G1-RESULTS | OPEN |
+| gate-live-2 | HIGH | The API drops the fields the honesty guards read, so in an API build the gravity learned-Hamiltonian warning never shows, the model_domain badge is missing, and HEP and nuclear results say no observables were reported (R18). | G1-RESULTS | FIXED `0858f1b` |
+| gate-live-4 | HIGH | Every completed chemistry run on the live API says 'Classical (unavailable) — No classical reference is feasible at this scale', even when the engine computed one. | G1-RESULTS | FIXED `0858f1b` |
+| r2-capabilities-3 | HIGH | Computed results for the seven non-cosmology domains are not shown in an API build, and the chemistry page makes a false statement about them. The result components read the fixture layout, while the API nests everything under … | G1-RESULTS | FIXED `0858f1b` |
 | authdb-jwt500 | MEDIUM | verify_supabase_token lets a non-PyJWTError exception escape on a crafted JWT header, so an unauthenticated caller gets a 500 INTERNAL (and the WebSocket handshake raises an uncaught exception) instead of a clean 401 / 1008. … | G1-API | FIXED `aad55b3` |
 | r2-capabilities-4 | MEDIUM | The API process exits at startup when DATABASE_URL is missing. R9 says a missing secret must never crash the app, and the LEDGER says routes answer 503 and /readyz reports not ready. | G1-API | FIXED `aad55b3` |
 | r2-capabilities-5 | MEDIUM | GET /api/qcompass/verdict serves a hand-written sample as the latest verdict, with no sample or synthetic label. The real verdict pipeline's report cannot be served at all. | G1-API | FIXED `aad55b3` |
@@ -160,16 +160,17 @@ Found by the final Gate 1 reviews of 2026-12-21 (`evidence/gate1-round2/gate1-fi
 | physics-1 | MEDIUM | The recorded Kawai-Kim mapping (Decision 11's 'like for like') evaluates xi_KK at the wrong field value. xi_KK'/8 is off by 6 to 11 orders of magnitude, and both couplings have the wrong sign. | G1-PHYS | FIXED `cdfcb38` |
 | physics-3 | MEDIUM | S10 'Ghost bound (V5)' reads only beta_plus. For every theta_grav the UI allows, the helicity that goes unstable is minus, so the check passes while the run diverges. | G1-PHYS | FIXED `cdfcb38` |
 | physics-4 | MEDIUM | Nothing checks that the first-order expansion is valid or that the tensor sector is ghost-free. Runs with k g >> 1 or G_T < 0 publish F_GB as computed, with S5, S9 and S10 passing. | G1-PHYS | FIXED `cdfcb38` |
-| critic-worker-memory | MEDIUM | The worker job child has no memory cap: a Heisenberg L=14 manifest, which the plugin accepts, needs more than 4 GiB. | G1-RESULTS | OPEN |
-| gate-live-6 | MEDIUM | A failed run shows only 'Run X failed: failed', with no reason. Invalid manifests for the seven non-cosmology domains are accepted, fail in the worker, and use up the monthly run allowance. | G1-RESULTS | OPEN |
-| r2-capabilities-7 | MEDIUM | Agent runs with precision 'high' are sent to the gpu_small class, which no worker serves by default. They are refused on the free plan and wait forever on paid plans. The same config sent from the workbench is queued as cpu. | G1-RESULTS | OPEN |
+| critic-worker-memory | MEDIUM | The worker job child has no memory cap: a Heisenberg L=14 manifest, which the plugin accepts, needs more than 4 GiB. | G1-RESULTS | FIXED `0858f1b` |
+| gate-live-6 | MEDIUM | A failed run shows only 'Run X failed: failed', with no reason. Invalid manifests for the seven non-cosmology domains are accepted, fail in the worker, and use up the monthly run allowance. | G1-RESULTS | FIXED `0858f1b` |
+| r2-capabilities-7 | MEDIUM | Agent runs with precision 'high' are sent to the gpu_small class, which no worker serves by default. They are refused on the free plan and wait forever on paid plans. The same config sent from the workbench is queued as cpu. | G1-RESULTS | FIXED `0858f1b` |
 | d23-literature | HIGH | The literature tables (public/fixtures/literature and the API's copies) show numbers as literature values under arXiv ids of unrelated papers (R7). | G1-CITE | FIXED `b167803` |
 | d23-preprint-release | MEDIUM | release-please's publish-docs job would publish docs/qcompass/paper/preprint.md at the next release, without the sign-off Decision 23 requires. | G1-OPS | FIXED `9a7a645` (site excludes it; release question to James in LEDGER) |
 | d23-other-citations | LOW | F4, F5 and F7 in F1-F7.json cite papers that do not obviously match; the H2 manifest's DOI could not be verified. | G1-CITE | FIXED `a06ed09` |
-| g1api-scans-500 | MEDIUM | POST /api/qcompass/scans with non-object axes, payload or provenance answers 500 and stores the row; the tenant's scan list is then 500 until the row is deleted. Diff in lanes/W1-g1-api.md. | G1-RESULTS | OPEN |
-| g1api-submit-500 | LOW | POST of a run with a non-object manifest answers 500 (qcompass_routes.py submit_run). | G1-RESULTS | OPEN |
-| g1api-validation-500 | LOW | A lone surrogate in a validated body answers 500, because the 422 handler echoes the refused input (api_errors.py). | G1-RESULTS | OPEN |
-| g1api-worker-test-timing | LOW | test_l3_hung_handler_is_abandoned_and_the_job_fails_with_job_timeout gives its handler 0.5 s to reach Postgres and fails under load. | G1-RESULTS | OPEN |
+| g1api-scans-500 | MEDIUM | POST /api/qcompass/scans with non-object axes, payload or provenance answers 500 and stores the row; the tenant's scan list is then 500 until the row is deleted. Diff in lanes/W1-g1-api.md. | G1-RESULTS | FIXED `0858f1b` |
+| g1api-submit-500 | LOW | POST of a run with a non-object manifest answers 500 (qcompass_routes.py submit_run). | G1-RESULTS | FIXED `0858f1b` |
+| g1api-validation-500 | LOW | A lone surrogate in a validated body answers 500, because the 422 handler echoes the refused input (api_errors.py). | G1-RESULTS | FIXED `0858f1b` |
+| g1api-worker-test-timing | LOW | test_l3_hung_handler_is_abandoned_and_the_job_fails_with_job_timeout gives its handler 0.5 s to reach Postgres and fails under load. | G1-RESULTS | FIXED `0858f1b` |
+| g1res-unconverged | HIGH | A CCSD(T) run whose solver stopped before it converged was shown as a normal total energy (R7). Every PySCF solver call now needs its convergence check, and a test finds one without it. | coordinator | FIXED `packages/qfull-chemistry/tests/test_convergence.py` |
 | caps-D1 | MEDIUM | The custom-potential checker applies the Float spacing floor to values where a Float cancelled exactly (potentials.py). | R5-CAPS | OPEN |
 | caps-D2 | MEDIUM | The custom-potential checker takes a sum with one Float for a Float when an exact term can cancel it (potentials.py). | R5-CAPS | OPEN |
 | r16-claims-1 | MEDIUM | Five merged W1 lanes changed test assertions and expected values, but LEDGER 'Corrected tests' has no entry for them (R4, R15). Their removals are missing from 'Removals with replacement' too (R2). | coordinator | FIXED `efdf884` |
@@ -193,7 +194,7 @@ Found by the final Gate 1 reviews of 2026-12-21 (`evidence/gate1-round2/gate1-fi
 | physics-6 | LOW | The V2 paper and the pipeline use anomaly coefficients that differ by 24 in size and in sign, and this is not recorded for P1-08. | G1-PHYS | FIXED `cdfcb38` |
 | physics-7 | LOW | T_reh is not checked against the energy available at the end of inflation, so Y_L = n_L T_reh/(4 H_end^2) scales linearly past the physical limit. | G1-PHYS | FIXED `cdfcb38` |
 | r16-claims-2 | LOW | P1-04's 'flag disagreement above 1e-8' between mpmath and scipy is untested, cannot fire in practice, and nothing reads it. | G1-PHYS | FIXED `cdfcb38` |
-| r2-capabilities-16 | LOW | Domain run results sent to clients contain the worker's absolute filesystem path, which SEC-L4 was meant to remove from the API. | G1-RESULTS | OPEN |
+| r2-capabilities-16 | LOW | Domain run results sent to clients contain the worker's absolute filesystem path, which SEC-L4 was meant to remove from the API. | G1-RESULTS | FIXED `0858f1b` |
 | r16-claims-4 | NIT | A few evidence and progress statements are wrong or stale. | G1-OPS | FIXED `cb186e6` |
 | sec-api-4 | NIT | codeql.yml, e2e-baselines.yml, phase3-verdict.yml and ucglef1-drift-alarm.yml pin actions by floating tag (@v4/@v3/@v2) while ci/deploy/release-please/staging-db pin by commit SHA; ucglef1-drift-alarm.yml also has no top-level … | G1-OPS | FIXED `cb186e6` |
 
@@ -257,6 +258,14 @@ LOW and NIT items no review round is started for (LOOP §5.4). The first lane of
 | g1fe-same-user-signin | LOW | After the API refuses a session, signing in again as the same user from a page without API data changes nothing (tenantSession.ts, one-line fix in the evidence). | W2, first lane | OPEN |
 | g1fe-reconnect-queued | NIT | Reconnect after a lost connection shows queued until the API answers. | W2, first lane | OPEN |
 | g1fe-stale-error | NIT | For a user with no tenant, the strip Retry leaves the page below with the old error. | W2, first lane | OPEN |
+| g1res-scan-list-row | LOW | One bad row, or a payload nested 254 levels, still makes a tenant scan list answer 500 (ScanRecord.to_envelope). | W2, first lane | OPEN |
+| g1res-class-rule | LOW | compute_class_for misses the workbench route config; fix before high moves to gpu_small. | W2, P1-13 | OPEN |
+| g1res-model-limits | LOW | Some invalid problems pass the submit check, use a run and fail with an internal error (operator_site, basis, mis_toy edges). | W2, first lane | OPEN |
+| g1res-bench-quantum | LOW | qcompass-bench prints quantum_energy from placeholder paths (runner.py:90, report.py:38). | W2, first lane | OPEN |
+| g1res-literature-note | LOW | The literature sheet shows a run value without the note that stands beside it on the run page. | W2, P4-03 | OPEN |
+| g1res-synthetic-list | NIT | The runs list has no synthetic field for NCSM runs. | W2, P4-03 | OPEN |
+| g1res-sqd-text | NIT | On an SQD run the chemistry page says two things about what ran. | W3, P2-07 | OPEN |
+| g1res-jz-comment | NIT | The Heisenberg manifest documents Jz as a ratio; the kernel uses it as a coupling. | W3, P2-08 | OPEN |
 
 ## Gate 0 status (W0 PR #3, head 5afedb5)
 - [x] MERGE-MAP accounts for every conflicted file (50/50).

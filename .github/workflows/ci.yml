@@ -197,6 +197,21 @@ jobs:
       - name: no dev-server crashes during the run
         if: always()
         run: scripts/check_e2e_restarts.sh
+      # Temporary (Decision-by-build 60): the artifact store is not reachable
+      # from the build session, so CI's own renders of the changed cosmology
+      # pages are printed here once. Removed with the new baselines.
+      - name: print the changed cosmology renders
+        if: failure()
+        run: |
+          find test-results -path '*cosmology-byte-identity*' -name '*-actual.png' | sort | xargs -r sha256sum
+          find test-results -path '*cosmology-byte-identity*' -name '*-actual.png' | sort | while read -r f; do
+            sha="$(sha256sum "$f" | cut -d' ' -f1)"
+            [ -e "/tmp/seen-$sha" ] && continue
+            touch "/tmp/seen-$sha"
+            echo "PNG-BEGIN $sha $f"
+            base64 -w 4000 "$f"
+            echo "PNG-END $sha"
+          done
       - if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:

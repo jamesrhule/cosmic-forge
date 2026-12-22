@@ -23,6 +23,7 @@ from typing import Any, TypedDict
 
 from qcompass_core import PySCFAdapter, hash_payload
 from qcompass_core.errors import ClassicalReferenceError
+from qcompass_core.m13_classical_reference import require_converged
 
 from .manifest import ChemistryProblem
 
@@ -129,9 +130,11 @@ def _ccsd_t(problem: ChemistryProblem, canonical_hash: str) -> ClassicalOutcome:
     mf = scf.RHF(mol)
     mf.verbose = 0
     e_hf = float(mf.kernel())
+    require_converged(mf, "RHF")
     cc_solver = cc.CCSD(mf)
     cc_solver.verbose = 0
     e_corr_ccsd, _, _ = cc_solver.kernel()
+    require_converged(cc_solver, "CCSD")
     e_t = float(cc_solver.ccsd_t())
     energy = e_hf + float(e_corr_ccsd) + e_t
 
@@ -190,6 +193,7 @@ def _dmrg(problem: ChemistryProblem, canonical_hash: str) -> ClassicalOutcome:
     mf = scf.RHF(mol)
     mf.verbose = 0
     mf.kernel()
+    require_converged(mf, "RHF")
 
     n_orb = int(mol.nao)
     n_elec = int(mol.nelectron)

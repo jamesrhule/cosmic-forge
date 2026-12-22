@@ -16,6 +16,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
+from qcompass_core.m13_classical_reference import require_converged
+
 from .classical import compute_reference
 from .manifest import ChemistryProblem
 
@@ -102,9 +104,11 @@ def _run_sqd_kernel(problem: ChemistryProblem) -> tuple[float, dict[str, Any]]:
     mf = scf.RHF(mol)
     mf.verbose = 0
     mf.kernel()
+    require_converged(mf, "RHF")
 
     cisolver = fci.FCI(mol, mf.mo_coeff)
     e_fci, _ = cisolver.kernel()
+    require_converged(cisolver, "FCI")
 
     # No sampler and no shots here: none were used. P2-07 replaces this with
     # a circuit-sampled diagonalisation and names its own kernel.
