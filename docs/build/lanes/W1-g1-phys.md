@@ -13,12 +13,12 @@ After the first round the default run was identical to the base. The further rou
 | MEDIUM `chiral.py:365`: the mpmath escalation returns wrong β | fixed, together with a second defect of the same kind that the verifier did not see (next paragraph) |
 | LOW ×2, NIT ×1 | residuals, below |
 
-**M3 did not resolve weak couplings at `fast` and `standard` either.** It solved for h, so rtol and atol applied to the free wave. The couplings' effect (|β| ≈ 1e-8) was below them, and DOP853 stepped over it: three steps for k = 0.01 at `standard`. The default run at `standard`, the precision the fixtures and the Configurator use, published F_GB = 2.4585e-16 where the first-order integral gives 2.0394e-16: **20.5 % too large, with a stated budget of 0.25 %**. Chirality of the lowest modes was off by a factor of two, and at `high` by a factor of seven at k = 1.39 before the escalation touched it. (The verifier compared DOP853 at `high` only, where it was within 16 % on |β|².)
+**M3 did not resolve weak couplings at `fast` and `standard` either.** It solved for h, so rtol and atol applied to the free wave. The couplings' effect (|β| ≈ 1e-8) was below them, and DOP853 stepped over it: three steps for k = 0.01 at `standard`. The default run at `standard`, the precision the fixtures and the Configurator use, published F_GB = 2.4585e-16 where the first-order integral gives 2.0394e-16: **20.5 % too large, with a stated budget of 0.25 %**. Chirality of the lowest modes was off by a factor of two, and |β₋|² at `high` by a factor of two at k = 0.064, a mode that did not escalate.
 
 What changed (`m3_modes/chiral.py`):
 - M3 solves for the pair (α, β) itself; the tolerances then apply to the couplings' effect. This is the variable W2's scout recommends for P1-07 and P1-13. Same ladder of rtol, atol and unitarity tolerance.
 - `_mpmath_refine` is a leapfrog in 50-digit arithmetic with Richardson extrapolation, adaptive, with the couplings evaluated at every substep. `mpmath.odefun` differentiates over steps far below float64's spacing, where couplings given as functions of a float are constant.
-- `high` took 921–1478 s in M3, 39 of 64 modes escalated. It now takes under a minute; the default couplings escalate nothing, and strong ones still do.
+- `high` took 921–1478 s in M3, 39 of 64 modes escalated and came out up to 99.5 % too small (F_GB 2.2 %). It now takes under a minute; the default couplings escalate nothing, and strong ones still do.
 
 **A small unitarity drift does not show that |β|² is right**: both defects conserved it. S1's docstring says so. S1 now passes at every precision (drift 4e-16; 1.8e-6 at `fast` before), which the ledger had routed to P1-07.
 
@@ -118,6 +118,8 @@ index 2dc08a0..1971e3f 100644
 - `[PH-M fixture couplings / YAML]` (twice) and `lanes/W1-physics-3.md` line 118: "KK's γ/2 = 0.5; ξ_KK′/8 ∈ [−63, −0.2]" should read "−γ/2 = −0.5; +1.98e8 to +3.55e10". `evidence/P1-04.md` line 82 ran θ_grav/f̂_a = +0.5 as "paper-valued"; the paper's sign gives the same number with the opposite sign.
 - Decision-by-build 32 (what the V4 route shares): add "n_L a³ is taken as conserved from τ_end to T_reh".
 - Decision-by-build 22 (Known gap): add the energy bound on T_reh.
+- `[PH-H2]`: the snapshot's F_GB 2.80613e-17 → 2.80588e-17 and `audit_passed` 11 → 12 need a "Corrected tests" entry (table above). `[PH-H2] Routed to P1-07`, both lines (mpmath escalation at `high`; S1 at `fast` and `standard`): done here.
+- LESSONS, class "a check that cannot fail": |α|² − |β|² = 1 held while |β|² was wrong by 20 % to 99 %. What catches it now: `backend/tests/unit/test_m3_convergence.py`.
 
 ## Routed
 

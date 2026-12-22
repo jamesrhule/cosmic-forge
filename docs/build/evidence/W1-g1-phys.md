@@ -40,7 +40,7 @@ the second order is negligible.
 |---|---|---|---|---|---|
 | `fast` | 2.806134e-17 | 2.80587968e-17 | 2.80587960e-17 | 9.1e-5 | 2.7e-7 |
 | `standard` | 2.458463e-16 | 2.03941245e-16 | 2.03941244e-16 | **20.5 %** (28.6 % at k = 0.117) | 3.6e-8 |
-| `high` | @@HIGH@@ | 7.57066111e-15 | 7.57066126e-15 | @@HIGHERR@@ | 5.2e-7 |
+| `high` | 7.401312e-15 | 7.57066111e-15 | 7.57066126e-15 | −2.2 % (single modes −99.5 % to +104 %; 39 were escalated) | 5.2e-7 |
 
 | Mode | Before | Now | First order or direct solution |
 |---|---|---|---|
@@ -52,9 +52,10 @@ the second order is negligible.
 
 At ξ = 1e6 and 1e7, `high`, k from 0.009 to 100: (α, β) at rtol 1e-10, 1e-12 and 1e-13 and the
 extrapolated leapfrog in mpmath agree to 2e-7, and h solved directly at rtol 1e-12 agrees to
-1e-6 (in the test). The unitarity drift of the wrong rows above was below 1e-15.
+1e-6 (in the test). The unitarity drift did not show any of this: before, it was below 1e-12
+for every mode at `high`.
 
-M3's time at `high`: 921 to 1478 s in `evidence/P1-04.md`, 53 s now at a load average of 16
+M3's time at `high`: 1478 s in `evidence/P1-04.md`, 53 s now at a load average of 16
 (34 s of CPU), no mode escalated. At ξ = 1e7, 19 modes escalate (drift < 1e-12 after).
 
 The default run, both trees, same machine:
@@ -189,6 +190,21 @@ Before: the flag is True and the reason is still the UV band.
 What the check covers: both libraries integrate the same piecewise-linear interpolant of the
 run's k-grid and are exact for it, so it catches a failing library. It says nothing about the
 grid's resolution in k. `evidence/P1-04.md` line 13 says "the same piecewise-linear interpolant" already.
+
+## Full suites, further round
+
+Run next to other lanes, load average 15 to 30 on 4 CPUs.
+
+| Command | Result |
+|---|---|
+| `pytest -q -m "not slow" audit tests/unit tests/test_qcompass_adapter.py tests/integration` (frozen audit included) | exit 0: 393 passed, 1 xfailed (V2 η_B, pre-existing), 3 deselected (slow) |
+| `pytest -q -m slow audit tests/unit tests/test_qcompass_adapter.py` (frozen slow audit included) | exit 0: 3 passed |
+| `pytest -q -m "not slow" tests` without the parts above | exit 1: 944 passed, 2 failed at load 28: `test_r4_3_one_tenant_cannot_hold_every_slot` (a 10 s compile limit) and `test_l3_hung_handler_is_abandoned_and_the_job_fails_with_job_timeout` (the handler had not started in time). Neither runs this lane's code. Alone: exit 0, 5 passed (46 s) |
+| `bunx vitest run`; `tsc --noEmit`; `prettier --check` on `domain.ts` and `openapi.json` | exit 0: 34 files, 310 passed; exit 0; exit 0 |
+| `scripts/gen_sdk_types.sh --check` | exit 0 |
+| `scripts/loop_invariants.sh` | exit 0: plan, freeze, physics_hash, r19, secrets, licences, uv_lock, bun_lock, ratchet |
+
+`packages/` was not rerun: no file there but the generated SDK types changed.
 
 ## Full suites, first round (`17c3868`)
 
