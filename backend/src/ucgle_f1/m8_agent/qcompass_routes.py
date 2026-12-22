@@ -280,8 +280,11 @@ def _problem_check(domain: str, manifest: dict) -> Any:
     it in the worker (gate-live-6); None when the plugin isn't installed here.
 
     A plugin's ``validate_problem`` when it has one (cosmology also compiles
-    the potential); otherwise its ``prepare``, which validates the problem
-    model and builds the instance without computing anything.
+    the potential, in a confined child process); otherwise its ``prepare``,
+    which validates the problem model and builds the instance without computing
+    anything. ``prepare`` runs in this process, for anyone with the ``run``
+    scope, before a refused problem counts as a run: it must be cheap for every
+    body the API accepts (``test_no_problem_is_expensive_to_check``).
     """
     sim_cls = _resolve_simulation(domain)
     if sim_cls is None:

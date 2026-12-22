@@ -115,6 +115,27 @@ def status_for(code: str) -> int:
     return HTTP_STATUS_FOR_CODE.get(code, 500)
 
 
+# How many problems of one payload an answer names. A 1 MB body can have half a
+# million, and naming them all took 7 s and 60 MB.
+MAX_PROBLEMS_NAMED = 100
+
+
+def named_problems(exc: ValidationError) -> tuple[list[Any], str | None]:
+    """The problems an answer names, and what it says about the rest."""
+    named = exc.errors(include_url=False, include_context=False, include_input=False)[:MAX_PROBLEMS_NAMED]
+    more = exc.error_count() - len(named)
+    return named, f"and {more} more" if more else None
+
+
+def _sentence(named: list[Any], more: str | None) -> str:
+    parts = []
+    for e in named:
+        msg = str(e["msg"]).removeprefix("Value error, ")
+        loc = ".".join(str(x) for x in e["loc"])
+        parts.append(f"{loc}: {msg}" if loc else msg)
+    return "; ".join([*parts, more] if more else parts)
+
+
 def validation_problems(exc: ValidationError) -> str:
     """Each problem of a refused payload as ``loc: msg``, joined by '; '.
 
@@ -123,23 +144,17 @@ def validation_problems(exc: ValidationError) -> str:
     some of these messages reach logs that every tenant member reads
     (agent_tool_calls; round 5, DB3 verifier).
     """
-    errors = exc.errors(include_url=False, include_context=False, include_input=False)
-    parts = []
-    for e in errors:
-        msg = str(e["msg"]).removeprefix("Value error, ")
-        loc = ".".join(str(x) for x in e["loc"])
-        parts.append(f"{loc}: {msg}" if loc else msg)
-    return "; ".join(parts)
+    return _sentence(*named_problems(exc))
 
 
 def invalid_input(exc: Exception, what: str) -> HTTPException:
     """422 INVALID_INPUT for a payload a model refused, naming each problem
     (W1-PARAMS: e.g. ambiguous or missing potential parameters)."""
     if isinstance(exc, ValidationError):
-        errors = exc.errors(include_url=False, include_context=False, include_input=False)
+        named, more = named_problems(exc)
         return HTTPException(422, detail={
-            "code": "INVALID_INPUT", "message": f"invalid {what}: " + validation_problems(exc),
-            "errors": jsonable_encoder(errors),
+            "code": "INVALID_INPUT", "message": f"invalid {what}: " + _sentence(named, more),
+            "errors": jsonable_encoder(named),
         })
     return HTTPException(422, detail={"code": "INVALID_INPUT", "message": f"invalid {what}: {exc}"})
 
@@ -203,7 +218,7 @@ def install_error_handlers(app: FastAPI) -> None:
     async def _validation(_req: Request, exc: RequestValidationError) -> JSONResponse:
         # Never the refused input: it may hold a secret, or half a surrogate
         # pair, which no response can encode (g1api-validation-500).
-        errors = [{k: e[k] for k in ("type", "loc", "msg")} for e in exc.errors()]
+        errors = [{k: e[k] for k in ("type", "loc", "msg")} for e in exc.errors()[:MAX_PROBLEMS_NAMED]]
         return error_response(422, "INVALID_INPUT", "request validation failed", errors)
 
     @app.exception_handler(ServiceError)
@@ -335,9 +350,11 @@ __all__ = [
     "ErrorDetail",
     "ErrorEnvelope",
     "HTTP_STATUS_FOR_CODE",
+    "MAX_PROBLEMS_NAMED",
     "error_response",
     "install_error_handlers",
     "max_body_bytes",
+    "named_problems",
     "require_usable_json",
     "status_for",
     "unusable_json",

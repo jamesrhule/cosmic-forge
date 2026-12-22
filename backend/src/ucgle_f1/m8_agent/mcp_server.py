@@ -15,7 +15,7 @@ from pydantic import ValidationError
 from sqlalchemy.exc import DataError
 
 from ..domain import ConfigDiagnostic, ConfigDiagnostics, RunConfig, ServiceError, ToolSpec
-from .api_errors import status_for, unusable_json, validation_problems
+from .api_errors import named_problems, status_for, unusable_json, validation_problems
 from .api_models import ToolInvocationResponse
 from .principal import Principal, require_scope
 from .tools import ALL_TOOL_SPECS, TOOL_INPUTS
@@ -170,15 +170,18 @@ def _validate_config(payload: dict[str, Any], *, tenant: str | None = None) -> C
     try:
         cfg = RunConfig.model_validate(payload.get("config"))
     except ValidationError as exc:
-        errors = exc.errors(include_url=False, include_context=False, include_input=False)
-        return ConfigDiagnostics(valid=False, diagnostics=[
+        errors, more = named_problems(exc)
+        diagnostics = [
             ConfigDiagnostic(
                 severity="error",
                 path=".".join(str(x) for x in e["loc"]) or "config",
                 message=str(e["msg"]).removeprefix("Value error, "),
             )
             for e in errors
-        ])
+        ]
+        if more:
+            diagnostics.append(ConfigDiagnostic(severity="error", path="config", message=more))
+        return ConfigDiagnostics(valid=False, diagnostics=diagnostics)
     return _sim.validate_config(cfg, tenant=tenant)
 
 

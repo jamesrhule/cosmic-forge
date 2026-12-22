@@ -262,6 +262,11 @@ IMPOSSIBLE = {
     "unpaired electron": ("chemistry", {"molecule": "H2", "charge": 1}, "spin: 1 electrons"),
     "no electrons": ("chemistry", {"molecule": "H2", "charge": 3}, "charge"),
     "no such element": ("chemistry", {"molecule": "H2", "geometry": "Qq 0 0 0"}, "geometry: an atom is not"),
+    "two atoms almost in one place": (
+        "chemistry", {"molecule": "H2", "geometry": "H 0 0 0; H 0 0 0.000001"}, "almost the same place"),
+    "more elements than are accepted": (
+        "chemistry", {"molecule": "X", "basis": "ano", "geometry": ";".join(
+            f"{e} 0 0 {i}" for i, e in enumerate("H He Li Be B C N O F Ne Na".split()))}, "at most 10"),
     "two atoms in one place": ("chemistry", {"molecule": "H2", "geometry": "H 0 0 0; H 0 0 0"}, "same place"),
     "impossible active space": ("chemistry", {"molecule": "H2", "active_space": [9, 1]}, "active_space"),
 }
@@ -274,6 +279,52 @@ def test_a_problem_its_kernel_cannot_take_is_refused_before_it_uses_a_run(api: A
     assert says in _refused(resp)
     assert resp.json()["detail"]["errors"], "the form shows it at its field"
     assert _sql("select count(*) from public.runs") == [(0,)]
+
+
+def _labelled(symbol: str, n: int) -> str:
+    return "; ".join(f"{symbol}{i} {i % 10} {i // 10 % 10} {i // 100}.5" for i in range(1, n + 1))
+
+
+# Bodies up to the size limit whose check is the most work, and whether the problem is accepted.
+EXPENSIVE = {
+    "500 labels": ("chemistry", {"molecule": "X", "basis": "ano-rcc", "geometry": _labelled("Rn", 500)}, True),
+    "500 labels, impossible charge": (
+        "chemistry", {"molecule": "X", "basis": "ano-rcc", "geometry": _labelled("Rn", 500), "charge": -10_000_000}, False),
+    "a long geometry": ("chemistry", {"molecule": "H2", "geometry": "H 0 0 0; H 0 0 1" + ";" * 1_000_000}, True),
+    "250,000 wrong edges": ("amo", {"kind": "mis_toy", "mis_toy": {"n_nodes": 3, "edges": [[]] * 250_000}}, False),
+    "80,000 unknown fields": ("hep", {"kind": "schwinger", **{f"k{i}": 0 for i in range(80_000)}}, False),
+}
+
+
+@pytest.mark.parametrize("case", EXPENSIVE)
+def test_no_problem_is_expensive_to_check(api: Api, case: str) -> None:
+    """The check runs in the API's process, and a refused problem costs no run: 7.5 kB of labelled
+    atoms took 5 s of CPU, and the answer to 1 MB of wrong edges took 7 s and 60 MB."""
+    domain, problem, accepted = EXPENSIVE[case]
+    path = f"/api/qcompass/domains/{domain}/runs"
+    problem = {**problem, "backend_preference": "classical"}
+    api.post(path, {**problem, "seed": "x"})  # the first check of a domain imports its plugin
+    started = time.process_time()
+    resp = api.post(path, json.dumps(problem, separators=(",", ":")))
+    spent = time.process_time() - started
+    if accepted:
+        assert resp.status_code == 202, resp.text[:300]
+    else:
+        assert "more" in _refused(resp) or "charge" in problem
+        assert _sql("select count(*) from public.runs") == [(0,)]
+    assert spent < 3.0 and len(resp.content) < 100_000, (spent, len(resp.content))
+
+
+def test_an_answer_names_a_hundred_problems_and_counts_the_rest(api: Api) -> None:
+    unknown = {f"k{i}": 0 for i in range(1000)}
+    resp = api.post("/api/qcompass/domains/hep/runs", {"kind": "schwinger", "schwinger": {"L": 4}, **unknown})
+    assert _refused(resp).endswith("; and 900 more") and len(resp.json()["detail"]["errors"]) == 100
+    config = {**RUN["config"], **unknown}
+    diagnostics = api.post("/mcp/tools/validate_config", {"config": config}).json()["output"]["diagnostics"]
+    assert len(diagnostics) == 101 and diagnostics[-1]["message"] == "and 900 more"
+    resp = api.post("/api/runs", {"config": config, "approval_token": "t"})
+    _refused(resp)
+    assert len(resp.json()["detail"]["errors"]) == 100
 
 
 def test_an_expression_in_a_geometry_is_not_run_anywhere(api: Api, tmp_path: Path) -> None:

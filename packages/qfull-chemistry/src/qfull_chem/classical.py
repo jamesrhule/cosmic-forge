@@ -56,8 +56,9 @@ def check_molecule(problem: ChemistryProblem) -> None:
 
     A ``ValidationError`` naming the field, as if the model had refused it.
     ``ChemistrySimulation.prepare`` calls this, so the API answers 422 at submit
-    for what the worker would otherwise fail on. Where PySCF is not installed
-    nothing is checked here; the run builds the same molecule.
+    for what the worker would otherwise fail on. That runs in the API's own
+    process, so ``build_molecule`` keeps every text cheap. Where PySCF is not
+    installed nothing is checked here; the run builds the same molecule.
     """
     if problem.molecule == "FeMoco_toy" or problem.geometry is None:
         return  # no path builds a molecule from these

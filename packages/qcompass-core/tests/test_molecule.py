@@ -22,6 +22,7 @@ from qcompass_core.m13_classical_reference import (
 )
 
 H2 = "H 0 0 0; H 0 0 0.74"
+ELEMENTS = ["H", "He", "Li", "Be", "B", "C", "N", "O", "F", "Ne", "Na"]  # one more than is accepted
 PACKAGES = Path(__file__).resolve().parents[2]
 
 
@@ -80,13 +81,17 @@ def test_the_atoms_are_the_ones_pyscf_reads(text: str) -> None:
     ({"geometry": " ;; \n# only a comment"}, "geometry"),
     ({"geometry": "H 0 0"}, "geometry"),
     ({"geometry": "Qq 0 0 0"}, "geometry"),
+    ({"geometry": "X.e 0 0 0; Xe 0 0 2"}, "geometry"),
     ({"geometry": "H 0 0 0; H 0 0"}, "geometry"),
     ({"geometry": "H 0 0 nan; H 0 0 1"}, "geometry"),
     ({"geometry": "H 0 0 1e999; H 0 0 1"}, "geometry"),
     ({"geometry": "H 0 0 0; H 0 0 0.0"}, "geometry"),
+    ({"geometry": "H 0 0 0; H 0 0 0.000001"}, "geometry"),
+    ({"geometry": "H 0 0 0; X-H 0 0 0"}, "geometry"),
     ({"geometry": "H; H 2 0.74"}, "geometry"),
     ({"geometry": "H; H 1 0.74; H 1 0.74 2 -30"}, "geometry"),
     ({"geometry": ";".join(f"H 0 0 {i}" for i in range(501))}, "geometry"),
+    ({"geometry": ";".join(f"{e} 0 0 {i}" for i, e in enumerate(ELEMENTS))}, "geometry"),
     ({"basis": "nosuchbasis"}, "basis"),
     ({"basis": ""}, "basis"),
     ({"geometry": "U 0 0 0"}, "basis"),
@@ -113,6 +118,39 @@ def test_a_long_number_is_refused_at_once() -> None:
     with pytest.raises(InvalidMoleculeError, match="plain number"):
         parse_geometry("H 0 0 " + "1" * 400_000 + "x")
     assert time.process_time() - started < 2.0
+
+
+def _atoms(symbols: list[str], n: int = 500) -> str:
+    return "; ".join(f"{symbols[i % len(symbols)]}{i + 1} {i % 10} {i // 10 % 10} {i // 100}.5" for i in range(n))
+
+
+@pytest.mark.parametrize(("geometry", "charge", "built"), [
+    (_atoms(["Rn"]), 0, True),
+    (_atoms(["Rn"]), -10_000_000, False),
+    # As many elements as are accepted, heavy ones.
+    (_atoms(["Rn", "At", "Po", "Bi", "Pb", "Tl", "Hg", "Au", "Pt", "Ir"]), 0, True),
+    ("Rn\nRn 1 1.5\nRn 2 1.5 1 100\n" + "\n".join(
+        f"Rn{i} {i - 1} 1.5 {i - 2} 100 {i - 3} 60" for i in range(4, 501)), 0, True),
+], ids=["labels", "labels-and-charge", "ten-elements", "z-matrix"])
+def test_the_most_expensive_molecule_is_cheap_to_build(geometry: str, charge: int, built: bool) -> None:
+    """The API builds it at submit. PySCF read the basis set once for every label: about 5 s."""
+    build_molecule(H2, "ano-rcc")  # imports PySCF
+    started = time.process_time()
+    if built:
+        assert build_molecule(geometry, "ano-rcc", charge=charge).natm == 500
+    else:
+        with pytest.raises(InvalidMoleculeError, match="cannot hold"):
+            build_molecule(geometry, "ano-rcc", charge=charge)
+    assert time.process_time() - started < 1.5
+
+
+def test_a_label_changes_nothing() -> None:
+    plain = build_molecule("O 0 0 0.1; H 0 0.76 -0.47; X-H 0 -0.76 -0.47; Cu 0 0 3", "def2-svp", spin=0)
+    labelled = build_molecule("O1 0 0 0.1; h@2 0 0.76 -0.47; ghost.H_3 0 -0.76 -0.47; 29 0 0 3", "def2-svp", spin=0)
+    assert labelled.atom_charges().tolist() == plain.atom_charges().tolist() == [8, 1, 0, 29]
+    assert labelled.nelec == plain.nelec
+    assert (labelled.intor("int1e_ovlp") == plain.intor("int1e_ovlp")).all()
+    assert labelled.energy_nuc() == plain.energy_nuc()
 
 
 # PySCF modules that take a built molecule and read no text themselves.

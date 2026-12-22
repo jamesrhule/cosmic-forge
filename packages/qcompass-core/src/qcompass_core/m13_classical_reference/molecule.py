@@ -22,14 +22,20 @@ from ..errors import ClassicalReferenceError
 
 Atoms = list[tuple[str, tuple[float, float, float]]]
 
-# Larger than any reference method here can treat; the worst such text takes a few seconds to build.
+# The API builds the molecule at submit, so no text may make that expensive. PySCF reads and
+# parses the basis set's file once for each different symbol, 0.01 to 0.02 s a time in the
+# largest sets, and to PySCF every label is a different symbol: 500 of them took 5 s. Labels
+# are removed first (_without_label), and with these two limits the most expensive text found
+# in any basis set PySCF has takes 0.14 s.
 MAX_ATOMS = 500
+MAX_SYMBOLS = 10
 
 # No two digit runs side by side: "\d+\.?\d*" takes a minute to refuse 40,000 digits.
 _NUMBER = re.compile(r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?")
 _REFERENCE = re.compile(r"\d{1,4}")
 # An element, a nuclear charge, or PySCF's labelled and ghost atoms: H1, H@2, X-H, GHOST.H.
-_SYMBOL = re.compile(r"[A-Za-z0-9][A-Za-z0-9@^_.:-]{0,31}")
+# Not X.e, which PySCF takes for xenon in one place and for a ghost in another.
+_SYMBOL = re.compile(r"(?![Xx][^A-Za-z]+[Ee])[A-Za-z0-9][A-Za-z0-9@^_.:-]{0,31}")
 # A name PySCF ships (6-311++G(d,p), def2-SVP, cc-pVDZ@2s1p): no line break, '/' or '.',
 # so never basis data and never a path.
 _BASIS_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9 +*()@,_-]{0,63}")
@@ -113,6 +119,13 @@ def _from_zmatrix(rows: list[list[str]]) -> Atoms:
     return atoms  # type: ignore[return-value]
 
 
+def _without_label(symbol: str) -> str:
+    """'Rn12' and 'Rn@2' as 'Rn', 'X-H1' as 'X-H'. One basis set is used for every atom, so a
+    label changes nothing except how often PySCF reads that basis set."""
+    prefix = next((p for p in ("X-", "GHOST-") if symbol.startswith(p)), "")
+    return prefix + "".join(filter(str.isalpha, symbol[len(prefix):])).capitalize()
+
+
 def build_molecule(geometry: str, basis: str | None, *, charge: int = 0, spin: int = 0) -> Any:
     """The built ``pyscf.gto.Mole``, or :class:`InvalidMoleculeError`.
 
@@ -125,10 +138,13 @@ def build_molecule(geometry: str, basis: str | None, *, charge: int = 0, spin: i
     if not isinstance(basis, str) or not _BASIS_NAME.fullmatch(basis):
         raise InvalidMoleculeError("basis", "must be the name of a basis set, such as sto-3g or cc-pvdz")
     try:
-        symbols = [symbol for symbol, _ in gto.format_atom(atoms)]
+        symbols = [_without_label(symbol) for symbol, _ in gto.format_atom(atoms)]
         electrons = sum(int(gto.charge(symbol)) for symbol in symbols) - charge
     except Exception:  # noqa: BLE001 - PySCF raises KeyError, IndexError or RuntimeError for these
         raise InvalidMoleculeError("geometry", "an atom is not a chemical element") from None
+    if len(set(symbols)) > MAX_SYMBOLS:
+        msg = f"{len(set(symbols))} different elements or ghost atoms; at most {MAX_SYMBOLS} are accepted"
+        raise InvalidMoleculeError("geometry", msg)
     if len({xyz for _, xyz in atoms}) != len(atoms):
         raise InvalidMoleculeError("geometry", "two atoms are at the same place")
     if electrons < 1:
@@ -137,7 +153,7 @@ def build_molecule(geometry: str, basis: str | None, *, charge: int = 0, spin: i
         raise InvalidMoleculeError("spin", f"{electrons} electrons cannot have spin = 2S = {spin} (charge {charge})")
 
     mol = gto.Mole()
-    mol.atom = atoms
+    mol.atom = [(symbol, xyz) for symbol, (_, xyz) in zip(symbols, atoms, strict=True)]
     mol.basis = basis
     mol.charge = charge
     mol.spin = spin
@@ -151,7 +167,11 @@ def build_molecule(geometry: str, basis: str | None, *, charge: int = 0, spin: i
         raise InvalidMoleculeError("basis", msg) from None
     if max(mol.nelec) > mol.nao:
         raise InvalidMoleculeError("basis", f"{mol.nao} orbitals cannot hold {max(mol.nelec)} electrons of one spin")
+    try:
+        mol.energy_nuc()  # PySCF's own limit for atoms that are too close, which every method meets
+    except RuntimeError:
+        raise InvalidMoleculeError("geometry", "two atoms are at almost the same place") from None
     return mol
 
 
-__all__ = ["MAX_ATOMS", "InvalidMoleculeError", "build_molecule", "parse_geometry"]
+__all__ = ["MAX_ATOMS", "MAX_SYMBOLS", "InvalidMoleculeError", "build_molecule", "parse_geometry"]
