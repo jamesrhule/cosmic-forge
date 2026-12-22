@@ -1,0 +1,113 @@
+# Evidence: W1 Gate 1 lane G1-OPS (`build/w1-g1-ops`)
+
+Base `e050a34`, 2026-12-22. Lane notes: `docs/build/lanes/W1-g1-ops.md`.
+
+Versions: Python 3.13.18 (CI uses 3.12), uv 0.11.32, bun 1.4.4, PostgreSQL
+16.15, pytest 9.2.0, SQLAlchemy 2.1.6, psycopg 3.3.6, typer 0.27.3, PySCF
+2.14.0, PyYAML 6.0.3, ruff 0.17.3, mkdocs 1.6.1, jq 1.7, git 2.43.0,
+actionlint 1.7.7.
+
+**Before** is `git archive e050a34` in its own directory with this branch's
+test files copied in and `PYTHONPATH` on its own sources; **after** is this
+branch. `packages/` tests run as
+`pytest -c pyproject.toml --rootdir . -q <file>` from the root, backend tests
+as `pytest -q <file>` in `backend/`.
+
+| Finding | Test file | Before | After |
+|---|---|---|---|
+| r2-capabilities-9 | `packages/qcompass-bench/tests/test_cli_without_database.py` | exit 1: 6 failed, 1 passed | exit 0: 7 passed |
+| critic-verdict-workflow | `packages/qcompass-bench/tests/test_verdict_workflow.py` | exit 1: 4 failed | exit 0: 4 passed |
+| critic-cuda-build | `backend/tests/test_deploy_gpu_worker.py` | exit 1: 12 failed | exit 0: 12 passed |
+| sec-api-3 | `backend/tests/test_physics_label_gate.py` | exit 1: 11 failed | exit 0: 11 passed |
+| sec-api-4 | `backend/tests/test_ci_actions_pinned.py` | exit 1: 3 failed, 9 passed | exit 0: 12 passed |
+| r2-capabilities-17 | `packages/qcompass/tests/test_readme_claims.py` | exit 1: 2 failed | exit 0: 2 passed |
+| r2-capabilities-15 | `backend/tests/test_agent_demo_notebook.py` | exit 1: 1 failed | exit 0: 1 passed |
+| r16-claims-4 (e) | `backend/tests/test_security_gate1_release_r3b.py` | exit 1: 1 failed, 5 passed | exit 0: 6 passed |
+| critic-worker-memory (manifests) | `backend/tests/test_deploy_config.py` | exit 1: 1 failed, 16 passed | exit 0: 17 passed |
+| d23-preprint-release | `backend/tests/test_docs_site_scripts.py` | see below | exit 0: 5 passed |
+
+The passing test of r2-capabilities-9 on the base is its control: with a
+database, `run` recorded and `leaderboard` read it back.
+
+## r2-capabilities-9
+
+`env -u DATABASE_URL python -m qcompass_bench.cli <command>`:
+
+| Command | Before | After |
+|---|---|---|
+| `run --domain chemistry --instance h2` | exit 1, `DatabaseNotConfigured` traceback, no row | exit 0, the row below, then `BLOCKED-ON-JAMES:DATABASE_URL: 1 of 1 results not recorded` |
+| `report` | exit 1, traceback | exit 0, `BLOCKED-ON-JAMES:DATABASE_URL: there is no leaderboard to read without it` |
+| `leaderboard` | exit 1, traceback | exit 0, the same line |
+
+```
+| chemistry | h2 | 0.1.0 | 4.181 | -1.13728 | — | ✓ | 4f053f06ad44813… |  |
+```
+
+## critic-verdict-workflow
+
+- On GitHub: run 46784948601 (2026-12-02, `main`). Every step passed up to "Open / update FAILED-domain issues", which ended with exit code 1 and no message.
+- `uv sync --package qcompass_bench --dry-run` would install 49 packages, of them `qcompass-bench` and `qcompass-core` from the workspace. The new command installs 97, with all seven `qfull-*` and `ucgle-f1`.
+- `gh api repos/jamesrhule/cosmic-forge/labels` lists none of `phase-3`, `verdict`, `descope-candidate`.
+- The new workflow's own steps, run here in order in a fresh Python 3.12 environment:
+
+```
+[Sync workspace] exit 0                          Installed 97 packages
+[Run verdict pipeline] exit 0                    summary: {'DELIVERED': 0, 'PENDING': 8, 'FAILED': 0}
+[every domain is reported] exit 0                8 domains reported
+[Open / update FAILED-domain issues] exit 0      no FAILED domain
+```
+
+The tests also give the count step a report with seven domains, with none (the
+report of 2 December) and no report at all: it fails each time.
+
+## critic-cuda-build
+
+The tests run each job's own scripts in order with a fake `docker` and
+`gcloud`. Before, with a CUDA build that fails: `the API deploy stopped at:
+docker build -f docker/Dockerfile.cuda12`, and no `services replace` call.
+After: `qcompass-api` and `qcompass-worker-cpu` are deployed and `gcp-gpu`
+fails alone. The image itself has not been built (CI-PENDING, `P3-07.md`).
+
+## sec-api-3
+
+`gh api .../pulls/5` returns `changed_files` as a number, so
+`contains(changed_files, 'backend/audit/golden.lock')` is false for every PR.
+Before, no step of `ci.yml` read the label. The tests run the new step on real
+merge commits: golden.lock changed or deleted without the label, with
+`physics-reviewed-later`, or with unreadable labels fails; with the label, or
+with golden.lock unchanged by this PR, passes.
+
+## sec-api-4
+
+`git ls-remote --tags` on 2026-12-22: `actions/checkout` v4 = `11d5960a` (v4.4.0),
+`actions/upload-artifact` v4 = `ea165f8d` (v4.6.2), `oven-sh/setup-bun` v2 =
+`0c5077e5` (v2.2.0), `github/codeql-action` v3 = `107d1bed` (v3.39.7, peeled).
+`phase3-verdict.yml` moves from setup-uv v3 to the v6.8.0 commit `ci.yml` uses.
+`actionlint .github/workflows/*.yml` reports no error in any workflow; its
+shellcheck notes (info) are on quoting in lines this lane did not write, and on
+the `envsubst` argument, which is meant to stay literal.
+
+## r2-capabilities-17 and r2-capabilities-15
+
+- `qcompass-bench verdict run` on this branch: `{'DELIVERED': 0, 'PENDING': 8, 'FAILED': 0}`. Before: `assert 'DELIVERED' not in 'QCompass me...l-* plugins.'`.
+- `uv sync --frozen --package qcompass --dry-run` installs the seven `qfull-*` and not `ucgle-f1`.
+- The notebook's first code cell in a clean environment: `TypeError: string indices must be integers, not 'str'`, because `/mcp/tools` answers 401.
+
+## r16-claims-4
+
+| Statement | Checked with | Result |
+|---|---|---|
+| (a) `planErrors.test.ts` 14 passed | `bunx vitest run src/lib/__tests__/planErrors.test.ts` | exit 0, `Tests 12 passed (12)`; the file has one commit |
+| (b) 14 annotations | `grep -rn @endpoint src/services` | 24; 14 at `4fd1356`, when P4-01.md was written |
+| (c) `<run>/provenance.json` | `worker.py:728`, `test_worker_queue.py:328` | `provenance-<job>-<attempt>.json` |
+| (d) `P1-04.md` first Status line | its 2026-11-30 section, PROGRESS | DONE |
+| (e) cuda12 "until James decides" | LEDGER Decision-by-build 5 | never published |
+
+## d23-preprint-release
+
+Fixed by `9a7a645`, before this lane. Checked on this branch:
+
+- `mkdocs build` with `docs/requirements.txt` installed by hash: exit 0. The site has five pages and a search index; `grep -rliE 'preprint|references\.bib|1702\.07689|Kawai'` finds nothing in it.
+- `test_docs_site_scripts.py` with `mkdocs.yml` as it was before `9a7a645`: exit 1, `test_the_preprint_and_its_bibliography_stay_out_of_the_site` fails.
+- With a reference-style link to `paper/preprint.md` added to `index.md`: exit 1 with this branch's test. The earlier test passed it.
+

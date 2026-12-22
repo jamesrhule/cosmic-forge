@@ -96,5 +96,6 @@ number). `ci.yml` now enforces the label. The rest, if he wants it:
 ## Remaining
 
 - The CUDA image has still never been built. The first deploy with `GPU_MIN_INSTANCES` above 0 is the first build; whether it fits a hosted runner's disk is unknown.
+- While that job builds, the next deploy to the same environment waits for it (one deploy at a time, 60 minutes at most). It cannot fail the next one.
 - `gcp-gpu`, like the rest of `deploy.yml`, has run only against a fake `docker` and `gcloud`. `phase3-verdict.yml` next runs on 1 January, from `main`.
 - `phase3_verdict._discover_domains` falls back to a fixed list of eight names if reading the installed plugins raises. The new count cannot tell that list from eight plugins. I did not see it happen and did not change it (LOW).
