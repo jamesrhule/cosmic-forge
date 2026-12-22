@@ -58,6 +58,13 @@ def served_compute_classes() -> frozenset[str]:
     raw = os.environ.get("QCOMPASS_SERVED_CLASSES", "")
     return frozenset(c.strip() for c in raw.split(",") if c.strip()) or frozenset({"cpu"})
 
+# Live frames of a run (P4-05): what a row may be, as public.viz_live_frames checks it.
+# ``cosmic_forge_viz.live`` has the same numbers; they are here too because importing it
+# takes the worker and the API half a second, and the first frames would wait for that.
+LIVE_HEADER, LIVE_END = -1, -2
+LIVE_MAX_FRAMES = 4096
+LIVE_MAX_BYTES = 256 * 1024
+
 _SERVICE_CLAIMS = json.dumps({"role": "service_role"})
 
 
@@ -551,7 +558,7 @@ class JobQueue:
         """Store ``(slot, seq, message)`` rows of this attempt; False when the lease is lost.
 
         A newer message of a slot replaces the older one, and an attempt what an
-        earlier one left. A header (slot -1) also takes away what is older than
+        earlier one left. A header also takes away what is older than
         :attr:`LIVE_KEPT`, of any run.
         """
         _, lease = self._lease_clause(run_id, job_id, worker_id, attempt)
@@ -563,7 +570,7 @@ class JobQueue:
                 text("delete from public.viz_live_frames where run_id = :r and attempt < :a"),
                 {"r": run_id, "a": attempt},
             )
-            if -1 in newest:
+            if LIVE_HEADER in newest:
                 conn.execute(text(
                     f"delete from public.viz_live_frames where created_at < now() - interval '{self.LIVE_KEPT}'"
                 ))
@@ -798,6 +805,10 @@ def reset_queue() -> None:
 __all__ = [
     "COMPUTE_CLASSES",
     "JOB_KINDS",
+    "LIVE_END",
+    "LIVE_HEADER",
+    "LIVE_MAX_BYTES",
+    "LIVE_MAX_FRAMES",
     "TERMINAL_RUN_STATUSES",
     "Job",
     "JobEvent",

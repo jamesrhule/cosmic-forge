@@ -30,10 +30,12 @@ import logging
 import time
 from typing import Any
 
+from cosmic_forge_viz import protocol
+from cosmic_forge_viz.stream import Entry, FrameLog
 from fastapi import Depends, FastAPI, HTTPException, Query, Response, WebSocket
 
 from ..artifacts import ArtifactStore
-from ..jobs import RunRecord, get_queue
+from ..jobs import LIVE_END, RunRecord, get_queue
 from .api_models import VisualizationResponse
 from .observability import get_metrics_registry
 from .principal import Principal, accept_websocket, authenticate_websocket, require_scope
@@ -212,8 +214,6 @@ async def _until_gone(websocket: WebSocket, window: _Window) -> None:
 
 
 async def _send(websocket: WebSocket, type_: Any, payload: dict[str, Any], *, seq: int = 0, tau: float = 0.0) -> None:
-    from cosmic_forge_viz import protocol
-
     await websocket.send_bytes(protocol.encode(protocol.envelope(type_, seq=seq, tau=tau, payload=payload)))
 
 
@@ -251,8 +251,6 @@ class _Feed:
     _open: dict[tuple[int, str], "_Feed"] = {}
 
     def __init__(self, rec: RunRecord) -> None:
-        from cosmic_forge_viz.stream import FrameLog
-
         self.rec, self.log = rec, FrameLog()
         self.read = asyncio.Event()   # the first look at the database is done
         self.ended = False            # the run said that it has sent everything
@@ -304,16 +302,13 @@ class _Feed:
             self.read.set()
 
     def _take(self, rows: list[tuple[int, int, int, bytes]]) -> None:
-        from cosmic_forge_viz.live import END
-        from cosmic_forge_viz.stream import Entry
-
         for attempt, slot, seq, data in rows:
             if attempt > self._after[0]:
                 if self._after[0]:
                     self.log.restart()
                 self.ended = False
             self._after = (attempt, seq)
-            if slot == END:
+            if slot == LIVE_END:
                 self.ended = True
             else:
                 self.log.add([Entry(slot, seq, data)])

@@ -11,6 +11,8 @@
 from __future__ import annotations
 
 import os
+import subprocess
+import sys
 import threading
 import time
 from collections.abc import Iterator
@@ -22,8 +24,10 @@ import pytest
 from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
+from cosmic_forge_viz import live
 from cosmic_forge_viz.live import END, HEADER
 from cosmic_forge_viz.protocol import decode, encode, envelope
+from ucgle_f1 import jobs
 from ucgle_f1.jobs import Job, JobQueue
 from ucgle_f1.m8_agent import viz_routes
 from ucgle_f1.m8_agent.auth import get_auth_store
@@ -293,6 +297,19 @@ def test_frames_nobody_took_away_go_with_the_next_run_s_header(client: TestClien
 def test_a_job_s_process_can_t_store_more_than_a_timeline(bad: list[tuple[int, int, bytes]]) -> None:
     with pytest.raises(ValueError, match="live message"):
         _live_messages(bad)
+
+
+def test_the_worker_and_the_reader_know_the_limits_without_the_visualizer_s_package() -> None:
+    """Importing it took half a second, in which the first run's frames waited."""
+    assert (jobs.LIVE_HEADER, jobs.LIVE_END) == (live.HEADER, live.END)
+    assert (jobs.LIVE_MAX_FRAMES, jobs.LIVE_MAX_BYTES) == (live.MAX_FRAMES, live.MAX_MESSAGE_BYTES)
+    code = (
+        "import sys; from ucgle_f1.worker import _live_messages; _live_messages([(0, 1, b'x')]); "
+        "from ucgle_f1.m8_agent import viz_routes; "
+        "print(sorted(m for m in ('cosmic_forge_viz.live', 'cosmic_forge_viz.real', 'zarr') if m in sys.modules))"
+    )
+    done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True)
+    assert done.stdout.strip() == "[]"
 
 
 def test_a_live_view_that_breaks_leaves_the_run_and_its_timeline_as_they_are(

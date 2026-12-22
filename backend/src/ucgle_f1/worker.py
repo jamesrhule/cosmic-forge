@@ -53,7 +53,17 @@ from multiprocessing.connection import Connection
 from multiprocessing.connection import wait as wait_for
 from typing import Any
 
-from .jobs import COMPUTE_CLASSES, JOB_KINDS, TERMINAL_RUN_STATUSES, Job, JobQueue, RunFailure
+from .jobs import (
+    COMPUTE_CLASSES,
+    JOB_KINDS,
+    LIVE_END,
+    LIVE_MAX_BYTES,
+    LIVE_MAX_FRAMES,
+    TERMINAL_RUN_STATUSES,
+    Job,
+    JobQueue,
+    RunFailure,
+)
 from .proc_limits import cap_address_space, memory_limit_bytes, resident_bytes
 from .proc_limits import confine_child as _confine_child
 from .proc_limits import cpu_count as _cpu_count
@@ -703,13 +713,11 @@ class _Attempt:
 
 def _live_messages(messages: Any) -> list[tuple[int, int, bytes]]:
     """What a job's process may store as live frames: at most one timeline, of bounded messages."""
-    from cosmic_forge_viz.live import END, MAX_FRAMES, MAX_MESSAGE_BYTES
-
     out = [(int(slot), int(seq), bytes(data)) for slot, seq, data in messages]
-    if len(out) > MAX_FRAMES + 2:
+    if len(out) > LIVE_MAX_FRAMES + 2:
         raise ValueError(f"{len(out)} live messages at once")
     for slot, seq, data in out:
-        if not (END <= slot < MAX_FRAMES and seq > 0 and 0 < len(data) <= MAX_MESSAGE_BYTES):
+        if not (LIVE_END <= slot < LIVE_MAX_FRAMES and seq > 0 and 0 < len(data) <= LIVE_MAX_BYTES):
             raise ValueError(f"a live message of {len(data)} bytes for slot {slot}")
     return out
 
