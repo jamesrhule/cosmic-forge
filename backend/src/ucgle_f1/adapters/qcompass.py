@@ -33,6 +33,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from ..domain import RunConfig, RunResult
+from ..m2_scalar.check import check_potential
 from ..m7_infer.audit import run_audit
 from ..m7_infer.pipeline import RunPipeline, build_run_result
 from .cosmology_manifest import CosmologyManifest, to_run_config
@@ -76,7 +77,7 @@ class CosmologyResult:
     instance: CosmologyInstance
     run_result: RunResult
     eta_B: float
-    F_GB: float
+    F_GB: float | None  # NaN when refused (run_result.F_GB_refusal)
     provenance: "ProvenanceRecord"
     sidecar_path: Path
     backend_name: str
@@ -155,8 +156,8 @@ class LeptogenesisSimulation:
     ) -> dict[str, Any]:
         """Compare against a literature ``η_B`` value (or skip if ``None``).
 
-        The reference is the *target* literature value (e.g. V2's
-        6.1×10⁻¹⁰); the audit details are already captured in
+        The reference is the value to compare with (e.g. the observed
+        6.1×10⁻¹⁰, Planck 2018); the audit details are already captured in
         ``result.run_result.audit``. We surface a compact summary
         the caller can record in their bench harness.
         """
@@ -180,6 +181,28 @@ class LeptogenesisSimulation:
     def manifest_schema(cls) -> dict[str, Any]:
         """JSON Schema for the ``Manifest.problem`` payload."""
         return CosmologyManifest.model_json_schema()
+
+    @classmethod
+    def validate_problem(cls, problem: Any) -> None:
+        """Submit-time check of a ``Manifest.problem`` (W1-PARAMS, W1 API3).
+
+        The problem must parse as a :class:`CosmologyManifest` (one form of
+        potential parameters, positive, complete) and its potential must
+        pass :func:`ucgle_f1.m2_scalar.check.check_potential`: it compiles
+        in M2's units with every parameter bound and has a starting field
+        value, a custom potential in a time- and CPU-limited child process.
+        Every refusal is a ``ValueError`` (pydantic's ``ValidationError`` is
+        one, and any other exception is mapped to one); the run route answers
+        422 INVALID_INPUT instead of queueing a run that would fail.
+        """
+        try:
+            cfg = to_run_config(CosmologyManifest.model_validate(problem))
+            check_potential(cfg.potential)
+        except ValueError:
+            raise
+        except Exception as exc:  # noqa: BLE001 - a refused problem is the caller's 422
+            msg = f"cosmology problem refused ({type(exc).__name__}: {exc})"
+            raise ValueError(msg) from exc
 
     # ── Private helpers ───────────────────────────────────────────
 

@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from ..errors import ClassicalReferenceError
-from .base import ClassicalReferenceResult, hash_payload
+from .base import ClassicalReferenceResult, hash_payload, require_converged
 
 
 class PySCFAdapter:
@@ -49,6 +49,7 @@ class PySCFAdapter:
         e_hf = float(mf.kernel())
 
         if method == "hf":
+            require_converged(mf, "RHF")
             energy = e_hf
             metadata: dict[str, Any] = {
                 "method": "RHF",
@@ -59,13 +60,15 @@ class PySCFAdapter:
         elif method == "fci":
             cisolver = fci.FCI(mol, mf.mo_coeff)
             e_fci, _ = cisolver.kernel()
+            require_converged(cisolver, "FCI")
             energy = float(e_fci)
             metadata = {
                 "method": "FCI",
                 "basis": basis,
                 "n_electron": int(mol.nelectron),
                 "n_orbital": int(mol.nao),
-                "e_hf": e_hf,
+                # FCI does not depend on the orbitals; an RHF energy does.
+                "e_hf": e_hf if mf.converged else None,
             }
         else:
             msg = f"Unsupported PySCF method '{method}'."

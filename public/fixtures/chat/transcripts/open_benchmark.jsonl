@@ -49,7 +49,7 @@
 {"type": "token", "delta": "\n"}
 {"type": "token", "delta": "\n"}
 {"type": "tool_call", "call": {"id": "call_open_benchmark_1", "name": "open_benchmark", "arguments": {"benchmarkId": "bench-kawai-kim"}}}
-{"type": "tool_result", "result": {"id": "call_open_benchmark_1", "ok": true, "output": {"benchmarkId": "bench-kawai-kim", "arxivId": "1702.07689"}}}
+{"type": "tool_result", "result": {"synthetic": true, "id": "call_open_benchmark_1", "ok": true, "output": {"benchmarkId": "bench-kawai-kim", "arxivId": "1702.07689"}}}
 {"type": "token", "delta": "\n"}
 {"type": "token", "delta": "\n"}
 {"type": "token", "delta": "*"}
@@ -104,4 +104,4 @@
 {"type": "token", "delta": ")"}
 {"type": "token", "delta": "."}
 {"type": "token", "delta": "\n"}
-{"type": "message_complete", "message": {"id": "msg_open_benchmark", "role": "assistant", "content": "I'll use the **open_benchmark** tool to do that.\n\n\n\n**Done.** Opened the V2 benchmark (Kawai-Kim 2017).\n", "toolCalls": [{"id": "call_open_benchmark_1", "name": "open_benchmark", "arguments": {"benchmarkId": "bench-kawai-kim"}}], "toolResults": [{"id": "call_open_benchmark_1", "ok": true, "output": {"benchmarkId": "bench-kawai-kim", "arxivId": "1702.07689"}}], "createdAt": "2025-04-22T10:00:00Z", "modelId": "llama-3.1-8b-instruct-q4"}}
+{"type": "message_complete", "message": {"synthetic": true, "id": "msg_open_benchmark", "role": "assistant", "content": "I'll use the **open_benchmark** tool to do that.\n\n\n\n**Done.** Opened the V2 benchmark (Kawai-Kim 2017).\n", "toolCalls": [{"id": "call_open_benchmark_1", "name": "open_benchmark", "arguments": {"benchmarkId": "bench-kawai-kim"}}], "toolResults": [{"id": "call_open_benchmark_1", "ok": true, "output": {"benchmarkId": "bench-kawai-kim", "arxivId": "1702.07689"}}], "createdAt": "2025-04-22T10:00:00Z", "modelId": "llama-3.1-8b-instruct-q4"}}

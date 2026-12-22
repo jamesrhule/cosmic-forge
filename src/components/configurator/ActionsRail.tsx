@@ -15,22 +15,86 @@ import { ArxivLink } from "@/components/arxiv-link";
 import { Sci } from "@/components/sci";
 import { configToYaml } from "@/lib/configYaml";
 import { kawaiKimDefaults } from "@/lib/configDefaults";
+import { etaBNotPublished, readEtaB, type EtaBReading } from "@/lib/etaB";
 import { startRun } from "@/services/simulator";
+import { streamRun as streamDomainRun } from "@/services/qcompass/runs";
+import { usesApi } from "@/lib/sdk";
+import { notifyServiceError } from "@/lib/serviceErrors";
 import { track, trackError } from "@/lib/telemetry";
+import { ServiceErrorPanel } from "@/components/service-error";
+import type { ServiceData } from "@/hooks/use-service-data";
+import { useReconnecting } from "@/store/run-connection";
 import { useChat } from "@/store/ui";
 import { useAuth } from "@/lib/auth";
 import { FEATURES } from "@/config/features";
-import type { BenchmarkEntry, RunConfig } from "@/types/domain";
+import type { BenchmarkIndex, RunConfig } from "@/types/domain";
 
 export interface ActionsRailProps {
   config: RunConfig;
-  benchmarks: BenchmarkEntry[];
+  benchmarks: ServiceData<BenchmarkIndex>;
   canRun: boolean;
   onLoadConfig: (next: RunConfig) => void;
 }
 
+/**
+ * A run started against the compute API, as its stream reports it (P4-02).
+ * `lost`: this page can't follow the run any more. That is not `failed`, which
+ * only the API can say (gate-live-5).
+ */
+interface LiveRun {
+  runId: string;
+  status: "queued" | "running" | "completed" | "failed" | "lost";
+  progress: number;
+  /**
+   * η_B as the Python engine reports it (display only): a published value,
+   * or the engine's refusal and its reason (`@/lib/etaB`).
+   */
+  etaB?: EtaBReading;
+  message?: string;
+}
+
+function etaBOf(payload: Record<string, unknown> | undefined): EtaBReading | undefined {
+  const result = payload?.result as
+    | { eta_B?: unknown; run_result?: { eta_B?: unknown } }
+    | undefined;
+  // The RunResult's eta_B object carries the refusal reason; the adapter's
+  // bare summary number is the fallback when no RunResult is stored.
+  const reading =
+    readEtaB(result?.run_result?.eta_B) ??
+    (result?.eta_B === undefined ? null : readEtaB({ value: result.eta_B }));
+  return reading ?? undefined;
+}
+
 export function ActionsRail({ config, benchmarks, canRun, onLoadConfig }: ActionsRailProps) {
   const [submitting, setSubmitting] = useState(false);
+  const [liveRun, setLiveRun] = useState<LiveRun | null>(null);
+  const reconnecting = useReconnecting(liveRun?.runId);
+
+  // Follow an API run until it ends: the worker's events arrive over SSE.
+  const followRun = async (runId: string) => {
+    setLiveRun({ runId, status: "queued", progress: 0 });
+    try {
+      for await (const ev of streamDomainRun("cosmology.ucglef1", runId)) {
+        if (ev.type === "running") {
+          setLiveRun({ runId, status: "running", progress: ev.progress });
+        } else if (ev.type === "result") {
+          setLiveRun({
+            runId,
+            status: "completed",
+            progress: 1,
+            etaB: etaBOf(ev.payload.payload),
+          });
+          toast.success("Run completed", { description: runId });
+        } else if (ev.type === "error") {
+          setLiveRun({ runId, status: "failed", progress: 0, message: ev.message });
+          toast.error("Run failed", { description: ev.message });
+        }
+      }
+    } catch (err) {
+      const { description } = notifyServiceError(err, "run-stream", { extra: { runId } });
+      setLiveRun({ runId, status: "lost", progress: 0, message: description });
+    }
+  };
   const [sheetOpen, setSheetOpen] = useState(false);
   const addContext = useChat((s) => s.addContext);
   const openChat = useChat((s) => s.setOpen);
@@ -57,6 +121,7 @@ export function ActionsRail({ config, benchmarks, canRun, onLoadConfig }: Action
           description: `Streaming events for ${runId}…`,
         });
       }
+      if (usesApi()) void followRun(runId);
     } catch (err) {
       const message = err instanceof Error ? err.message : "Unknown error";
       trackError("run_failed", {
@@ -64,7 +129,7 @@ export function ActionsRail({ config, benchmarks, canRun, onLoadConfig }: Action
         potential: config.potential.kind,
         precision: config.precision,
       });
-      toast.error("Failed to enqueue run", { description: message });
+      notifyServiceError(err, "submit-run");
     } finally {
       setSubmitting(false);
     }
@@ -111,6 +176,52 @@ export function ActionsRail({ config, benchmarks, canRun, onLoadConfig }: Action
         <PlayCircle className="h-4 w-4" />
         {submitting ? "Queueing…" : "Run simulation"}
       </Button>
+      {liveRun && (
+        <div
+          data-testid="workbench-run-status"
+          data-status={liveRun.status}
+          className="rounded-md border bg-card px-2 py-1.5 text-[11px] leading-snug"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <code className="truncate font-mono">{liveRun.runId}</code>
+            <span className="font-medium">
+              {liveRun.status === "running"
+                ? `running ${Math.round(liveRun.progress * 100)}%`
+                : liveRun.status === "lost"
+                  ? "connection lost"
+                  : liveRun.status}
+            </span>
+          </div>
+          {liveRun.etaB !== undefined && (
+            <div className="mt-0.5 text-muted-foreground" data-testid="workbench-run-eta-b">
+              {liveRun.etaB.kind === "published" ? (
+                <>
+                  η_B = <Sci value={liveRun.etaB.value} sig={3} />
+                </>
+              ) : (
+                etaBNotPublished(liveRun.etaB.reason)
+              )}
+            </div>
+          )}
+          {reconnecting && (
+            <div className="mt-0.5 text-muted-foreground" data-testid="workbench-run-reconnecting">
+              Reconnecting to the run…
+            </div>
+          )}
+          {liveRun.message && <div className="mt-0.5 text-destructive">{liveRun.message}</div>}
+          {liveRun.status === "lost" && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="mt-1 h-6 px-2 text-[11px]"
+              onClick={() => void followRun(liveRun.runId)}
+            >
+              Reconnect
+            </Button>
+          )}
+        </div>
+      )}
       {willShowDemoFallback && (
         <p className="px-1 text-[11px] leading-snug text-muted-foreground">
           Anonymous submissions replay the demo run.{" "}
@@ -135,36 +246,54 @@ export function ActionsRail({ config, benchmarks, canRun, onLoadConfig }: Action
               Click a benchmark to populate the form with its canonical configuration.
             </SheetDescription>
           </SheetHeader>
-          <ul className="mt-4 space-y-2 overflow-y-auto pr-1">
-            {benchmarks.map((b) => (
-              <li key={b.id}>
-                <button
-                  type="button"
-                  onClick={() => {
-                    onLoadConfig(b.config);
-                    setSheetOpen(false);
-                    toast.success(`Loaded ${b.label}`);
-                  }}
-                  className="w-full rounded-md border bg-card p-3 text-left text-sm transition hover:border-primary hover:bg-accent/50"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <div className="font-medium">{b.label}</div>
-                      <div className="mt-0.5 text-xs text-muted-foreground">{b.description}</div>
+          {benchmarks.state === "loading" && (
+            <p className="mt-4 text-xs text-muted-foreground">Loading benchmarks…</p>
+          )}
+          {benchmarks.state === "error" && (
+            <div className="mt-4">
+              <ServiceErrorPanel error={benchmarks.error} onRetry={benchmarks.retry} />
+            </div>
+          )}
+          {benchmarks.state === "ready" && benchmarks.data.benchmarks.length === 0 && (
+            <p className="mt-4 text-xs text-muted-foreground">This server offers no benchmarks.</p>
+          )}
+          {benchmarks.state === "ready" && (
+            <ul className="mt-4 space-y-2 overflow-y-auto pr-1">
+              {benchmarks.data.benchmarks.map((b) => (
+                <li key={b.id}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onLoadConfig(b.config);
+                      setSheetOpen(false);
+                      toast.success(`Loaded ${b.label}`);
+                    }}
+                    className="w-full rounded-md border bg-card p-3 text-left text-sm transition hover:border-primary hover:bg-accent/50"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <div className="font-medium">{b.label}</div>
+                        <div className="mt-0.5 text-xs text-muted-foreground">{b.description}</div>
+                      </div>
+                      <ArxivLink id={b.arxivId} />
                     </div>
-                    <ArxivLink id={b.arxivId} />
-                  </div>
-                  <div className="mt-2 flex items-center gap-3 text-[11px] text-muted-foreground">
-                    <span>
-                      η_B target: <Sci value={b.expectedEta_B} sig={2} />
-                    </span>
-                    <span>·</span>
-                    <span className="font-mono">{b.config.potential.kind}</span>
-                  </div>
-                </button>
-              </li>
-            ))}
-          </ul>
+                    <div className="mt-2 flex items-center gap-3 text-[11px] text-muted-foreground">
+                      {typeof b.expectedEta_B === "number" && (
+                        <>
+                          <span>
+                            η_B reference: <Sci value={b.expectedEta_B} sig={2} />
+                            {b.synthetic && " (synthetic)"}
+                          </span>
+                          <span>·</span>
+                        </>
+                      )}
+                      <span className="font-mono">{b.config.potential.kind}</span>
+                    </div>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
         </SheetContent>
       </Sheet>
 

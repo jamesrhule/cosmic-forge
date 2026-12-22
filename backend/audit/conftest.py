@@ -11,7 +11,7 @@ from ucgle_f1.m7_infer.pipeline import RunPipeline
 
 @pytest.fixture(scope="session")
 def kawai_kim_config() -> RunConfig:
-    """V2 (Kawai-Kim 1702.07689) baseline configuration."""
+    """Natural-inflation smoke configuration (f_a = 1, Λ = 1e-3; not Kawai & Kim's f_a = 8.7)."""
     return RunConfig(
         potential=Potential(kind="natural", params={"f_a": 1.0, "Lambda": 1.0e-3}),
         couplings=Couplings(

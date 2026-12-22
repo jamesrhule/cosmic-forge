@@ -10,6 +10,7 @@ from __future__ import annotations
 import hashlib
 import json
 import shutil
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import AsyncIterator
@@ -47,11 +48,30 @@ def register_provider(name: str, cls: type[ChatProvider]) -> None:
     _PROVIDERS[name] = cls
 
 
+# Hosted model ids by vendor prefix; local ones follow their file format.
+_HOSTED_PREFIXES = {"claude-": "anthropic", "gpt-": "openai"}
+_LOCAL_FORMATS = {"gguf": "llamacpp", "safetensors": "vllm"}
+
+
+def provider_for_model(model_id: str) -> str:
+    """The provider that serves ``model_id``; ValueError for a model nobody here knows."""
+    listed = next((m for m in list_models() if m.id == model_id), None)
+    if listed is not None and listed.format in _LOCAL_FORMATS:
+        return _LOCAL_FORMATS[listed.format]
+    for prefix, name in _HOSTED_PREFIXES.items():
+        if model_id.startswith(prefix):
+            return name
+    msg = f"unknown model {model_id!r}: choose one from GET /api/models, or name its provider"
+    raise ValueError(msg)
+
+
 def get_provider(config: ProviderConfig) -> ChatProvider:
-    cls = _PROVIDERS.get(config.provider)
+    """The configured provider, or the model's own; ValueError if there is none."""
+    name = config.provider or provider_for_model(config.model_id)
+    cls = _PROVIDERS.get(name)
     if cls is None:
-        raise ValueError(f"no provider: {config.provider}")
-    return cls(config)  # type: ignore[call-arg]
+        raise ValueError(f"unknown provider {name!r}: one of {sorted(_PROVIDERS)}")
+    return cls(replace(config, provider=name))  # type: ignore[call-arg, arg-type]
 
 
 # ── Local model management ─────────────────────────────────────────────

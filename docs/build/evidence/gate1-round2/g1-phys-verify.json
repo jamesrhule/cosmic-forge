@@ -1,0 +1,388 @@
+[
+ {
+  "branch": "build/w1-g1-phys",
+  "headSha": "17c3868aea06f4510e14d2b0ac37b72e25b87168",
+  "items": [
+   {
+    "id": "physics-1",
+    "status": "fixed",
+    "fix": "Re-derived the map: phi_KK = pi*f_a - phi and dphi_KK = -dphi. The docstrings of natural.py and couplings.py now say that xi stands for -xi_KK'(phi_KK)/8: +1.98e8 at tau=-5, +3.42e8 at tau=-1 and +3.55e10 at epsilon=1. They also say theta_grav/f_a = -gamma/2. The recorded map had -64 to -0.23 and +gamma/2. I checked that the paper's '+' helicity is our lambda=+1, so the sign change comes only from the field. The arXiv-unreachable sentence is gone. kawai_kim_field() and kawai_kim_equivalents() hold the record in code; no run path uses them.",
+    "test": "backend/tests/unit/test_kk_mapping.py (own mpmath evaluation of xi_KK on M2's trajectory). On the base with the recorded map written as code it fails on the numbers: H*xidot/2 = 1.1e-11 against 1.72, and xi = -0.233 against +3.55e10.",
+    "failsBefore": "yes"
+   },
+   {
+    "id": "physics-2",
+    "status": "fixed",
+    "fix": "Text only, as briefed. physical.py, v4_route.py, S5's docstring and the EtaB schema description say that n_L a^3 is taken as conserved from the end of inflation to T_reh, that the V4 route shares this step, and that about 4e-7 of the default run's charge is left at T_reh. Nothing is rescaled. Settling this is recorded as a condition before the UV refusal may lift (P1-07/P1-08).",
+    "test": "test_reheating_assumptions.py::test_the_bands_charge_has_decayed_by_reheating measures 3.8e-7, and under 1e-6 at any phase. test_run_result_wire_flags.py::test_f_gb_and_eta_b_state_their_assumptions_on_the_wire is the test that fails before.",
+    "failsBefore": "yes"
+   },
+   {
+    "id": "physics-3",
+    "status": "fixed",
+    "fix": "S10 takes the larger |beta|^2 of both helicities. A mode that passes about 1e99 stops integrating and sets ChiralModeResult.diverged. The run then completes with S10 FAIL and eta_B and F_GB refused, and every other number on the wire is finite. f_a = 1e3 GeV now ends in about 12 s; the base ended in an OverflowError.",
+    "test": "test_tensor_validity.py: test_s10_takes_the_helicity_that_goes_unstable, test_the_beta_proxy_alone_fails_s10_for_either_helicity, test_a_diverging_run_is_refused_not_an_overflow_error, test_a_mode_that_outgrows_float64_is_reported_by_the_solver",
+    "failsBefore": "yes"
+   },
+   {
+    "id": "physics-4",
+    "status": "partial",
+    "fix": "couplings.TensorValidity holds the smallest G_T, F_T, G_T -+ kg and F_T -+ kg and the largest first-order parameters over everything a run evaluates. A ghost, a gradient instability, a parameter reaching 1, or a Gauss-Bonnet truncation above 1 % of F_GB does three things: S10 fails, eta_B_refusal gives that reason first, and RunResult.F_GB is null with F_GB_refusal. S3 no longer shows a refused F_GB either. The truncation estimate also enters the uncertainty budget. PARTIAL because scan cells still publish the raw F_GB until the simulator.py patch below is applied; that file belongs to another lane.",
+    "test": "test_tensor_validity.py: four invalid configs (f_a = 1e8 and 1e10 GeV, xi = -1e10 and +3e9), the default run, a brute-force check of the extrema, and the limits against exact two-helicity solutions. New cases in test_m4_units_and_refusal.py::test_eta_b_refusal_rule.",
+    "failsBefore": "yes"
+   },
+   {
+    "id": "physics-5",
+    "status": "fixed",
+    "fix": "The docstrings of chiral.py and couplings.py and the F_GB schema description say that F_GB depends on M3's plane-wave basis, is not Kawai & Kim's amplification, and is Chern-Simons mixing only on the default couplings. They give the measured sizes. The basis change itself stays with P1-07.",
+    "test": "test_m3_basis.py measures 9.1e-7 against 9.3e-15 at k=10, and an equal F_GB at xi = 0.0085 and 0; these measurements also pass on the base. The wire-description test fails before.",
+    "failsBefore": "yes"
+   },
+   {
+    "id": "physics-6",
+    "status": "fixed",
+    "fix": "physical.py and the EtaB description give both anomaly coefficients, the ratio -24 as a difference in normalisation between the papers, and how a V2 comparison converts. The mode functions are also normalised differently, so the printed cut-off results differ by -12. The pipeline's coefficient is unchanged.",
+    "test": "test_kk_mapping.py::test_the_two_papers_anomaly_coefficients_differ_by_minus_24",
+    "failsBefore": "yes"
+   },
+   {
+    "id": "physics-7",
+    "status": "fixed",
+    "fix": "check_reheating_temperature refuses T_reh above (90 H_end^2/(pi^2 g*))^(1/4) before M4 solves anything. The limit is in the message: 2.25e15 GeV on the fixture.",
+    "test": "test_reheating_assumptions.py: 1e17 GeV is refused with the limit in the reason; 0.99 of the limit still runs.",
+    "failsBefore": "yes"
+   },
+   {
+    "id": "r16-claims-2",
+    "status": "fixed",
+    "fix": "eta_B_refusal refuses on quad_flag, ahead of the UV rule. A missing flag refuses too, and the field's default is now True. The docstring and the evidence say that the check covers a failing library, not the resolution of the k-grid.",
+    "test": "test_m4_quad_cross_check.py::test_a_quadrature_library_that_is_wrong_is_flagged_and_refuses_eta_b (scipy_quad made wrong by 1e-6)",
+    "failsBefore": "yes"
+   }
+  ],
+  "correctedTests": [
+   "test_m4_units_and_refusal.py::_fake (used by test_eta_b_refusal_rule). Old: the PipelineResult stub had no quad_flag and no tensor validity. New: quad_flag=False and a coupling-free TensorValidity. Why: both rules fail closed on a missing value. Every old assertion is unchanged and ten new ones are added.",
+   "test_m4_v4_route.py::test_uv_share_refuses_a_sign_changing_integrand. Old: a stub without quad_flag. New: quad_flag=False. Its assertion is unchanged.",
+   "test_gb_signal.py: docstring only. It now says the signal is |beta|^2 in M3's basis, not mode production.",
+   "No snapshot value changed. The default run's F_GB (2.806134139836033e-17), Delta N_L, budget and all 15 verdicts are identical to the base, compared on the same machine."
+  ],
+  "removals": [],
+  "decisionsByBuild": [
+   "A refused F_GB is null with a reason (F_GB_refusal), not a number with a flag beside it: the same shape as eta_B (R6, R7).",
+   "The limits are a ghost or gradient instability anywhere a run evaluates, any first-order parameter reaching 1, or a Gauss-Bonnet truncation above S9's own 1 %. They come from measured errors: 0.50 % at xi=1e7, 5.2 % at xi=1e8, and below 1e-4 for the Chern-Simons part at |kg|=0.96.",
+   "One range serves F_GB and eta_B. M3's window alone would let F_GB through at f_a=1e10 GeV (|kg|=0.58) while the V4 route starts the same modes as ghosts (4.4).",
+   "S10 is renamed 'Ghost check (G_T, F_T, k g and the worst |beta|^2)' and also cites arXiv:2007.08029 (Eqs. 2.9-2.10). P1-08 still owns the 2403.09373 reference.",
+   "A diverging run completes and is refused; it does not fail. The stopped mode's |beta|^2 is a lower bound.",
+   "No new eta_B refusal condition for physics-2, following the refuting verifier. It is recorded as a condition for lifting the UV refusal."
+  ],
+  "handedToOtherLane": [
+   "G1-API, owner of m8_agent/tools/simulator.py, REQUIRED to close physics-4: _scan_cell must publish NaN when pipeline.F_GB_refusal(pr) is not None. The exact diff is in docs/build/lanes/W1-g1-phys.md. It includes a new test and one monkeypatch line in tests/unit/test_eta_b_gating.py, S10's refs in m8_agent/bibliography.json and one text in tools/research.py. git apply --check passes on this branch and on build/w1-g1-api.",
+   "Merge owner: I changed files outside my list. domain.py has F_GB nullable, F_GB_refusal, and the EtaB and F_GB descriptions. src/types/domain.ts and adapters/qcompass.py have type lines, and openapi.json and generated/openapi.ts are regenerated. After merging any other API change, run scripts/gen_sdk_types.sh.",
+   "Coordinator, LEDGER: correct '[P1-03] Mapping to Kawai & Kim', '[P1-03] Natural benchmark' and both '[PH-M fixture couplings / YAML]' entries, which record the old values and sign. Add 'n_L a^3 is taken as conserved to T_reh' to Decision-by-build 32 and the T_reh energy bound to Decision-by-build 22. Exact text is in the lane notes.",
+   "Frontend, with the next authorised rebaseline: src/lib/validity.ts line 40 calls f_a = 1e8 GeV 'physically admissible', which the engine now refuses. Suggested text is in the lane notes.",
+   "P1-07: M3's adiabatic basis; evaluate the lepton-number bracket at T_reh, or show it is fixed earlier, before the UV refusal can lift.",
+   "P1-08: corrected values for kawai_kim_v2.yaml; the paper's Eq. 7 back-reaction in M2; a window past epsilon=1; exact Q and P coefficients. The paper's instability is F_T < 0, which S10 and F_GB_refusal now refuse, so that condition needs a new form there. The conversion factors are -24 and -12.",
+   "P1-12: the frozen test_s_checks.py docstring says that passing all 15 checks needs precision='high'; no precision reaches past epsilon=1."
+  ],
+  "suites": [
+   "BEFORE (git archive d3f422f plus this branch's test files): the six new or extended test files: exit 1, 25 failed, 13 passed",
+   "AFTER: the same command: exit 0, 38 passed",
+   "pytest -m 'not slow' audit tests/unit tests/test_qcompass_adapter.py tests/integration: exit 0, 356 passed, 1 xfailed (V2 eta_B, pre-existing)",
+   "pytest -m slow (frozen slow audit included): exit 0, 3 passed",
+   "pytest -m 'not slow' for the rest of backend/tests: exit 1, 945 passed, 1 failed. test_fifty_concurrent_runs_complete_with_two_worker_processes (50 chemistry jobs) hit its 300 s limit at load 22. Run alone: exit 0, 1 passed in 254 s",
+   "pytest packages/qcompass-bench packages/qcompass-core: exit 0, 87 passed, 1 skipped",
+   "vitest run: exit 0, 310 passed; tsc --noEmit, eslint and prettier on the changed files: exit 0",
+   "scripts/gen_sdk_types.sh --check: exit 0; physics dirhash equals golden.lock; every check of scripts/loop_invariants.sh ok (secrets run separately with gitleaks on PATH)",
+   "gitleaks git .: exit 0 before each push"
+  ],
+  "remaining": "physics-4 stays open for scan cells until the simulator.py patch in docs/build/lanes/W1-g1-phys.md is applied. S5 and S9 can still pass on a Chern-Simons ghost, because both routes are linear in g; S10, eta_B and F_GB refuse such a run. The Gauss-Bonnet truncation estimate was measured on the benchmark potential only. A very large negative xi (-1e14) did not finish within 90 s; I did not find out why or compare it with the base, and only the job time limit bounds it. After the full suites I only reordered paragraphs in the couplings.py docstring; test_kk_mapping.py and the SDK check were rerun after that. Nothing is BLOCKED-ON-JAMES."
+ },
+ {
+  "items": [
+   {
+    "id": "physics-1",
+    "verdict": "closed",
+    "evidence": "Re-ran tests/unit/test_kk_mapping.py: all pass on 17c3868a. On d3f422f plus the new tests all 7 fail: the docstring test for the finding's reason, the others for want of the new helpers. To see them fail on numbers I wrote the recorded map into a copy of the new code (phi_KK = phi, xi = +xi_KK'/8, theta/f = +gamma/2): 5 mapping tests fail. Independent check with my own mpmath theta series for eta(it) and a central difference: phi_KK = 21.1 gives xi = +1.90788502e8 and phi_KK = 26.3 gives +3.45846596e10, equal to kawai_kim_equivalents to about 1e-14. Checked against the arXiv PDF: Eq. 4 (A and B signs), Eq. 5 (1 + cos), Eq. 6, and the dyad line eps^{ijk} q_i e_j ebar_k = -iq, i.e. q x e = -iq e, the same helicity as lambda = +1 in 2007.08029 Eq. 2.6. So theta_grav/f_a = -gamma/2 comes from the field alone. The 'arXiv is unreachable' sentence is gone. The LEDGER entries that hold the old numbers still need the coordinator's correction (exact text is in the lane notes)."
+   },
+   {
+    "id": "physics-2",
+    "verdict": "closed",
+    "evidence": "The assumption, its size and the test are now stated in physical.py, v4_route.py, S5's docstring, eta_B_refusal and the EtaB schema description. The wire test fails on the base because the description is empty. Independent check: I integrated each mode numerically through w = 0 (h'' + 4h'/tau + k^2 h = 0) from tau_end to T_reh = 1.5e9 GeV. aH shrinks by 7.6256e-5, k/(aH) at T_reh is 1.31 to 131, per mode 0.116 down to 1.9e-9 is left, and the band share is 3.829e-7, the quoted value. Nothing is rescaled. The addition to Decision-by-build 32 is still the coordinator's."
+   },
+   {
+    "id": "physics-3",
+    "verdict": "closed",
+    "evidence": "On the base test_s10_takes_the_helicity_that_goes_unstable fails with 'S10 = PASS_S at max|b-|^2 = 1.27e+07', the diverging run with 'OverflowError: (34, Numerical result out of range)', and the solver-level test with an invalid-divide warning. All pass on the branch. Reading beta_plus twice in S10 makes the minus-helicity tests fail again. My own end-to-end runs: f_a = 1e7 GeV gives S10 FAIL with F_GB null; f_a = 1e6 completes (104 s, base 97 s) and is refused; xi = +1e12 and +1e14 complete and are refused, where the base did not finish +1e12 in 150 s. xi = -1e14 hits my 150 s limit on both trees, so it is not a regression."
+   },
+   {
+    "id": "physics-4",
+    "verdict": "partial",
+    "evidence": "The run path is fixed. Base: 'S10 = PASS_S with F_GB = 0.342 published' (f_a = 1e8), 0.233 (xi = -1e10), 0.246 (xi = 3e9), 2.81e-05 (f_a = 1e10). Branch: S10 FAIL, F_GB null, and the same reason in F_GB_refusal and eta_B.refusal. I checked the limits with my own exact two-helicity solver. For the CS part at |kg| = 0.9 to 0.99 on fast, and up to 0.9 on standard and high, F_GB is within 1.3e-5. The GB truncation estimate matches the measured error on Kawai-Kim, Starobinsky and natural f = 3 at fast and standard; one exception is under findings. Open: (1) scan cells. At f_a = 1e8 _scan_cell returns F_GB = 0.3418114124866723 while F_GB_refusal names a ghost. The lane's patch closes it (cell F_GB null; 37 tests pass in a patched copy) and applies to this branch and to origin/build/w1-g1-api, but it is not in 17c3868a nor in g1-api at 8663df4. (2) The same refused |beta|^2 still leaves as spectra and chirality, see findings. S5 and S9 stay PASS_P on a CS ghost, as the lane says."
+   },
+   {
+    "id": "physics-5",
+    "verdict": "closed",
+    "evidence": "chiral.py, couplings.py and the F_GB schema description state the basis dependence, that F_GB is not the paper's amplification, and that the default value is Chern-Simons mixing only, with sizes and the test's name. The wire test fails on the base. test_m3_basis.py passes on both trees, since it only measures. Kawai & Kim Eq. 13 in the PDF is e^{-i omega eta}/(2 sqrt(omega)), as the test says. A regenerated openapi.json and openapi.ts are byte-equal to the committed files."
+   },
+   {
+    "id": "physics-6",
+    "verdict": "closed",
+    "evidence": "The docstring and the EtaB description give both coefficients and the ratio -24, worded as a difference in normalisation (Decision 23). The test fails on the base. Checked in the PDFs: Eq. 1 with Eqs. 16-17 give 3/(32 pi^4) = 3/(16 pi^2) x 1/(2 pi^2), and 2007.08029 Eq. 2.29 has N/(384 pi^2) with N = -3. The -12 also holds: Eq. 19 is -3/(128 pi^4) H^2 theta_dot mu^4, Eq. 2.30 is -Theta H mu^4/(2048 pi^4), and Eqs. 10 and 13 give |h|^2 = 1/(a^2 k) against 2/(a^2 k). The pipeline's coefficient is unchanged."
+   },
+   {
+    "id": "physics-7",
+    "verdict": "closed",
+    "evidence": "On the base T_reh = 1e17 GeV gives 'dN_L = -4.199e-36 published'. On the branch it is refused with the limit 2.25e+15 GeV in the message, eta_B carries the reason and the run completes. Independent limit from rho_end = 3 H_end^2: 2.25257e15 GeV. 0.999 of it is accepted; 1.001 of it, 1e17 and NaN are refused."
+   },
+   {
+    "id": "r16-claims-2",
+    "verdict": "closed",
+    "evidence": "The new test fails on the base because eta_B is refused for the UV band, not for the flag; it passes on the branch. Repeating the review's mutation (quad_cross_check returns (rel, False)) now fails test_a_quadrature_library_that_is_wrong_is_flagged_and_refuses_eta_b. eta_B_refusal refuses on True and on a missing flag, ahead of the UV rule, and the docstring says what the check covers. One hole remains, a library that returns NaN, see findings."
+   }
+  ],
+  "findings": [
+   {
+    "severity": "MEDIUM",
+    "kind": "pre-existing",
+    "file": "backend/src/ucgle_f1/m7_infer/pipeline.py",
+    "line": 438,
+    "summary": "A run whose F_GB is refused still publishes the same |beta|^2 as spectra and chirality, with a note that says the chirality ratio is meaningful, and S13 passes. This part of physics-4 is not covered by the fix.",
+    "scenario": "Input: the kawai-kim-natural config at 'fast' with f_a = 1e8 GeV, on 17c3868a. Output: F_GB null, F_GB_refusal = 'the tensor sector has a ghost: G_T -+ k g falls to -441'. The same RunResult has spectra.sgwb.chirality = [-0.248, -0.464, -0.794, -0.781, -0.789, -0.177, -0.449, -0.482], Omega_gw up to 1.82e3, and spectra.modes h_plus and h_minus, whose half mean square is 0.341811, the refused F_GB. sgwb.note reads '... only the chirality ratio is meaningful', and src/components/sgwb-plot.tsx prints that note under the chart. S13 is PASS_R with value 0.794. At f_a = 1e7 the chirality is -1 in most bins, again with S13 PASS_R. S3 was changed to hide a refused F_GB; S13 and the spectra were not.",
+    "fix": "In build_run_result, when F_GB_refusal(pr) is not None, put the refusal into sgwb.note in place of 'only the chirality ratio is meaningful', and give ModeSpectrum the same flag or publish neither array. Make S13 refuse without a value, as S3 now does. Test with f_a = 1e8."
+   },
+   {
+    "severity": "MEDIUM",
+    "kind": "pre-existing",
+    "file": "backend/src/ucgle_f1/m3_modes/chiral.py",
+    "line": 365,
+    "summary": "_mpmath_refine, the 'high-precision fallback', returns wrong beta. It samples the couplings at about 11 values of tau over the whole window, and its tiny unitarity drift hides this. At precision='high' it replaces 39 of the default run's 64 modes.",
+    "scenario": "rhs casts tau to float. mp.odefun takes its Taylor derivatives with steps far below float64 spacing, so A, B and C stay frozen over each step of 0.5 in tau. Input: grid mode k = 1.116 of 'high', xi = 1e6 (validity.problem() is None). Output: 858 rhs calls at 11 distinct tau; |b+|^2 = 7.37e-9 with drift 3.3e-16. DOP853 at rtol 1e-12 gives 1.712e-3. With xi = 1e7 at 'high' settings: k = 0.464 gives 1.64e-6 against 0.986, k = 10 gives 1.8e-7 against 2.1e-3. Default couplings at 'high': k = 0.464 gives 6.9e-17 against 7.9e-16, k = 4.16 gives 3.8e-18 against 3.1e-16. DOP853 without the escalation agrees with the converged value in every case. The escalated modes start at k = 0.24 and carry 2.3 % of the default run's F_GB, against a stated budget of 0.245 %; their h+-, Omega and chirality are off by orders of magnitude. 'High' is offered in the Configurator. The ledger records only the cost of the escalation (PH-H2, routed to P1-07), not that it is wrong. The code is unchanged from main.",
+    "fix": "Do not overwrite a converged DOP853 solution with this result. Either tighten rtol and atol and keep DOP853, or integrate in mpmath with a fixed-step method that evaluates the couplings along the step. Add a test that compares a refined mode with DOP853 at rtol 1e-12 for a tau-dependent coupling; it fails today. Until then, run 'high' without the escalation or refuse its F_GB."
+   },
+   {
+    "severity": "LOW",
+    "kind": "new",
+    "file": "backend/src/ucgle_f1/m7_infer/pipeline.py",
+    "line": 380,
+    "summary": "The new quadrature refusal does not fail closed on NaN, although eta_B_refusal's docstring says every condition does.",
+    "scenario": "With scipy_quad patched to return (nan, 0.0), quad_cross_check returns (nan, False), because nan > 1e-8 is False. eta_B_refusal, given quad_flag = False, quad_rel_disagreement = nan and every other condition passing, returns None, so eta_B would be published. A library that returns NaN is the failure this check is documented to catch. No run is affected today, because the UV rule refuses every one.",
+    "fix": "In quad_cross_check return `not rel <= QUAD_FLAG_THRESHOLD`. In eta_B_refusal also refuse when quad_rel_disagreement is not <= the threshold. Add the NaN case to the new test."
+   },
+   {
+    "severity": "LOW",
+    "kind": "new",
+    "file": "backend/src/ucgle_f1/m7_infer/couplings.py",
+    "line": 309,
+    "summary": "The truncation estimate can be below the real error, so an F_GB that is wrong by more than the accepted 1 % passes S10.",
+    "scenario": "Input: starobinsky M = 1e-5, xi = 1.38e8, theta_grav = 0, precision 'high' (10 k points over the run's band, no mpmath escalation). TensorValidity gives truncation = 0.0095 and problem() = None. The first-order F_GB is 4167.67 and my exact mode solution gives 4115.5, an error of 1.27 %. At xi = 5.81e7 the estimate is 0.40 % and the error 0.53 %. On the Kawai-Kim potential, and at fast and standard on every potential I tried, the estimate matches or is above the error. The lane says the estimate was measured on the benchmark potential only.",
+    "fix": "Take the maximum over the whole evaluated range, not only the points of M3's window, or add a safety factor derived from the exact solution on Starobinsky at 'high'. Add that case to test_the_truncation_estimate_is_the_measured_error_of_f_gb."
+   },
+   {
+    "severity": "NIT",
+    "kind": "new",
+    "file": "backend/src/ucgle_f1/m4_anomaly/physical.py",
+    "line": 416,
+    "summary": "Just above the limit, the T_reh refusal prints the same number twice.",
+    "scenario": "T_reh = 2.2548e15 GeV gives 'T_reh = 2.25e+15 GeV is above 2.25e+15 GeV, the highest reheating temperature ...'.",
+    "fix": "Print both values with five significant digits."
+   }
+  ],
+  "rules": "R2: nothing is dropped. The beta_plus-only S10 is replaced by a check that still includes it. No route, fixture, audit or test is deleted. F_GB becomes nullable with a reason; no page in src reads F_GB, and a result stored without the new field still validates.\n\nR4: no assertion is loosened. The two PipelineResult stubs only gained the fields that now fail closed, and their old assertions are unchanged. The coordinator still has to write the ledger's 'Corrected tests' entry from the lane notes. My runs of the six new or extended test files: base 25 failed and 13 passed (exit 1), branch 38 passed (exit 0), the same counts as the lane reports. The frozen physics audit plus test_couplings, test_gb_signal and test_chiral_bogoliubov: 109 passed, 1 deselected (the slow test), exit 0. The diff touches nothing under backend/audit, golden.lock, the workflows, e2e, PLAN or the coordinator's files. I did not rerun the full backend, vitest or tsc suites.\n\nR6: no fitted factor. The 1 % limit is S9's own bound and the truncation formula is compared with exact solutions. kawai_kim_equivalents is used by no run path. The pipeline keeps 2007.08029's coefficient (Decision 23). On the same machine F_GB, Delta N_L, budget and all 15 verdicts equal the base for the default config at fast and standard and for the Starobinsky fixture at fast. S10's value differs at fast, because it now takes the larger helicity.\n\nR7: no synthetic or invented number in the diff. The first finding is the remaining place where a refused quantity is still shown.\n\nR9: gitleaks on the diff finds nothing. Diverging and over-energy runs now complete and are refused instead of crashing.\n\nDecision 23 wording: the new docstrings and notes describe our own results and differences in normalisation; none says that a published equation is wrong. All four commits end with the two required lines.\n\nI removed my scratch directory. The lane's worktree is clean at 17c3868a."
+ },
+ {
+  "branch": "build/w1-g1-phys",
+  "headSha": "b398b4c1203846c56c55115912caa3006c891881",
+  "items": [
+   {
+    "id": "physics-4",
+    "status": "fixed",
+    "fix": "The scan cells were the open part. They are closed in files this lane owns: RunPipeline sets ChiralModeResult.refusal from F_GB_refusal, and F_GB_per_mode() is then NaN for every caller. simulator._scan_cell therefore gives null without a change to simulator.py. The simulator patch I handed over earlier is withdrawn.",
+    "test": "test_tensor_validity.py::test_a_scan_cell_does_not_publish_a_refused_f_gb. On 17c3868: 'F_GB = 0.3418114124866723 in a scan cell, refused in the run'.",
+    "failsBefore": "yes"
+   },
+   {
+    "id": "verifier-MEDIUM pipeline.py:438 (refused |beta|^2 published as spectra and chirality)",
+    "status": "fixed",
+    "fix": "When F_GB_refusal gives a reason, all arrays of spectra.sgwb and spectra.modes are empty. spectra.sgwb.note, which the page prints under the chart, carries the reason and no longer says the chirality is meaningful. S13 fails without a value. S2 published the same |beta|^2 (PASS_R, 1.036) and now does the same as S13. S10 keeps its value, because that number is what the check fails on. The schema description of F_GB_refusal says all this, and the SDK is regenerated.",
+    "test": "test_tensor_validity.py::test_an_invalid_tensor_sector_fails_s10_and_publishes_nothing, four configs. On 17c3868 all four fail at S2 (PASS_R with a value), so the later assertions (S13, empty arrays, note) are not reached there.",
+    "failsBefore": "yes"
+   },
+   {
+    "id": "verifier-MEDIUM chiral.py:365 (mpmath escalation returns wrong beta)",
+    "status": "fixed",
+    "fix": "_mpmath_refine is now an adaptive leapfrog with Richardson extrapolation in 50-digit arithmetic. It evaluates the couplings at every substep. mpmath escalation stays available (Part 7). For xi = 1e6, k = 1.116 it gives 1.7115e-3; before it gave 7.36e-9.",
+    "test": "test_m3_convergence.py: test_the_escalation_matches_the_closed_form (Hankel functions), test_a_strongly_coupled_mode_and_its_escalation_match_a_direct_solution, test_a_mode_above_the_drift_tolerance_is_escalated",
+    "failsBefore": "yes"
+   },
+   {
+    "id": "new, found while fixing chiral.py:365: M3's main solver stepped over weak couplings",
+    "status": "fixed",
+    "fix": "M3 solved for h, so its tolerances applied to the free wave, and DOP853 took three steps for k = 0.01 at 'standard'. At 'standard', which the Configurator and the kawai-kim fixture use, the default run published F_GB = 2.4585e-16. The first-order integral gives 2.0394e-16, so it was 20.5 % too large against a stated budget of 0.25 %. The chirality of the lowest modes was off by a factor of two. M3 now solves for (alpha, beta) itself, with the same rtol and atol ladder. The default run agrees with the first-order integral to 5.2e-7 or better on every mode at all three precisions. M3 at 'high' took 1478 s in P1-04's evidence and takes 53 s now; no default mode escalates.",
+    "test": "test_m3_convergence.py: test_the_default_couplings_spectrum_is_converged (fast, standard, high), test_m3_matches_the_closed_form (27 cases, 10 of which fail before)",
+    "failsBefore": "yes"
+   },
+   {
+    "id": "physics-1",
+    "status": "fixed",
+    "fix": "Closed by the verifier; not changed in this round.",
+    "test": "test_kk_mapping.py",
+    "failsBefore": "yes"
+   },
+   {
+    "id": "physics-2",
+    "status": "fixed",
+    "fix": "Closed by the verifier; not changed in this round.",
+    "test": "test_reheating_assumptions.py, test_run_result_wire_flags.py",
+    "failsBefore": "yes"
+   },
+   {
+    "id": "physics-3",
+    "status": "fixed",
+    "fix": "Closed by the verifier. The divergence stop now acts on alpha and beta. f_a = 1e6 GeV completes and is refused in 18 s; the verifier measured 104 s.",
+    "test": "test_tensor_validity.py",
+    "failsBefore": "yes"
+   },
+   {
+    "id": "physics-5",
+    "status": "fixed",
+    "fix": "Closed by the verifier. The quoted default F_GB in the docstrings and the schema is now 2.80588e-17. The basis numbers (9.1e-7 against 9.3e-15) are unchanged.",
+    "test": "test_m3_basis.py, test_run_result_wire_flags.py",
+    "failsBefore": "yes"
+   },
+   {
+    "id": "physics-6",
+    "status": "fixed",
+    "fix": "Closed by the verifier; not changed in this round.",
+    "test": "test_kk_mapping.py",
+    "failsBefore": "yes"
+   },
+   {
+    "id": "physics-7",
+    "status": "fixed",
+    "fix": "Closed by the verifier; not changed in this round.",
+    "test": "test_reheating_assumptions.py",
+    "failsBefore": "yes"
+   },
+   {
+    "id": "r16-claims-2",
+    "status": "fixed",
+    "fix": "Closed by the verifier; not changed in this round. The NaN case it found (LOW) is a residual.",
+    "test": "test_m4_quad_cross_check.py",
+    "failsBefore": "yes"
+   }
+  ],
+  "correctedTests": [
+   "backend/tests/test_qcompass_adapter/test_adapter_matches_direct_pipeline_eta_b.yml (snapshot). Old: F_GB 2.80613e-17, audit_passed 11. New: F_GB 2.80588e-17, audit_passed 12. Why: M3 at 'fast' was 9.1e-5 off. The independent check is the first-order integral, which uses no ODE solver and gives 2.8058796e-17; M3 now gives 2.8058797e-17. The twelfth pass is S1: its drift is 4.4e-16, was 1.8e-6. The comment in test_qcompass_adapter.py about the last digits is updated.",
+   "test_m3_basis.py::test_f_gb_on_the_default_couplings_is_chern_simons_mixing and test_tensor_validity.py::test_the_default_run_is_inside_the_valid_range (both new on this branch). Old: approx(2.80613e-17, rel=1e-5). New: approx(2.80588e-17, rel=1e-5). Same reason, same tolerance.",
+   "test_tensor_validity.py, two reads of F_GB_per_mode() on refused runs. They now compute the raw mean from beta_plus and beta_minus, because the accessor is NaN for a refused run. The assertions are unchanged."
+  ],
+  "removals": [
+   "No capability, route, fixture, audit or test. Private helpers only: chiral._omega_sq is replaced by _delta_omega_sq; chiral._initial_bunch_davies by the zero start vector of (alpha - 1, beta); audit._refused_eta by audit._refused, used by all five checks that refuse."
+  ],
+  "decisionsByBuild": [
+   "Everything computed from a refused |beta|^2 is refused with it. The spectra become empty arrays, not nulls inside number[], so the wire types stay true and a chart draws nothing. Pinned by the two test_tensor_validity.py tests named above.",
+   "M3 solves for the Bogoliubov pair (alpha, beta) instead of h. W2's scout recommends the same variable for P1-07 and P1-13. The precision ladder's numbers are unchanged; rtol and atol now apply to what the couplings do.",
+   "S1 now passes at every precision, which the user sees as 12 of 15 audit checks instead of 11. Its docstring says that a small drift is necessary, not sufficient: the drift stayed below 1e-12 at 'high' while single modes were up to 99.5 % off."
+  ],
+  "handedToOtherLane": [
+   "Coordinator, LEDGER: a 'Corrected tests' entry for the snapshot (table in docs/build/lanes/W1-g1-phys.md). Mark both '[PH-H2] Routed to P1-07' lines (mpmath escalation at 'high'; S1 at 'fast' and 'standard') as done here. The ledger corrections from the first round still stand.",
+   "Coordinator, LESSONS, class 'a check that cannot fail': the unitarity drift held while |beta|^2 was wrong by 20 % to 99 %. test_m3_convergence.py catches it now.",
+   "G1-FE, LOW, src/components/sgwb-plot.tsx: with two spectra the plot takes its length from the first, so if that run is refused the second is not drawn. Nothing wrong is shown. The exact diff is in the lane notes. A single refused spectrum renders with its note and no curve (tried in jsdom).",
+   "G1-API, wording only: S10's refs in m8_agent/bibliography.json and one text in tools/research.py. The diff is in the lane notes. The simulator.py patch is withdrawn; applying it does no harm.",
+   "P1-07: M3's adiabatic basis is still open, and the budget has no term for M3's own tolerance. P1-13: the diffrax path still integrates h; give it (alpha, beta).",
+   "Merge owner: domain.py (one description), src/types/domain.ts (one comment), openapi.json and generated/openapi.ts changed. git merge-tree reports no conflict with build/w1-foundations or build/w1-g1-api."
+  ],
+  "suites": [
+   "BEFORE (git archive 17c3868 plus this branch's two test files): pytest tests/unit/test_m3_convergence.py tests/unit/test_tensor_validity.py: exit 1, 25 failed, 27 passed",
+   "AFTER: the same command: exit 0, 52 passed",
+   "pytest -m 'not slow' audit tests/unit tests/test_qcompass_adapter.py tests/integration (frozen audit included): exit 0, 393 passed, 1 xfailed (V2 eta_B, pre-existing)",
+   "pytest -m slow on audit, tests/unit and the adapter tests (frozen slow audit included): exit 0, 3 passed",
+   "pytest -m 'not slow' for the rest of backend/tests: exit 1, 944 passed, 2 failed at load 28: test_r4_3_one_tenant_cannot_hold_every_slot (its 10 s compile limit) and test_l3_hung_handler_is_abandoned_and_the_job_fails_with_job_timeout (the handler had not started in time). Neither runs this lane's code. Run alone: exit 0, 5 passed",
+   "vitest run: exit 0, 310 passed; tsc --noEmit and prettier on domain.ts and openapi.json: exit 0",
+   "scripts/gen_sdk_types.sh --check: exit 0; scripts/loop_invariants.sh: exit 0, all nine checks ok",
+   "gitleaks git .: no leaks before each push",
+   "packages/ was not rerun: nothing there changed except the generated SDK types"
+  ],
+  "remaining": "No HIGH, MEDIUM or open item is left from the verifier's report. Its LOW and NIT findings are residuals, because they are not in lines this round touched (fixes for the NaN and T_reh ones are in the lane notes):\n- LOW, anomaly.py:203 and eta_B_refusal: a quadrature library that returns NaN is not flagged. No run is affected today.\n- LOW, couplings.py:309: the Gauss-Bonnet truncation estimate can be below the real error (Starobinsky, xi = 1.38e8, 'high': 0.95 % against 1.27 %).\n- NIT, physical.py:416: just above the limit, the T_reh refusal prints the same number twice.\n\nNew LOW: sgwb-plot.tsx with a refused first spectrum (handed to G1-FE).\n\nStill true from before:\n- S5 and S9 can pass on a Chern-Simons ghost; S10, eta_B and F_GB refuse such a run.\n- xi = -1e14 did not finish 'fast' within 60 s, so only the job time limit bounds it.\n- A strongly coupled run at 'high' is slow: M3 took 624 s at load 16 for xi = 1e7, with 19 modes escalated.\n\nResults stored before this change keep their old F_GB. The gb-off-control fixture's config cannot be run by the engine ('trajectory covers tau >= -0.0013 only'); the error is raised in couplings.py code this round did not change, and I did not investigate it further. Nothing is BLOCKED-ON-JAMES."
+ },
+ {
+  "items": [
+   {
+    "id": "physics-4",
+    "verdict": "closed",
+    "evidence": "The open part was the scan cells. test_a_scan_cell_does_not_publish_a_refused_f_gb fails on 17c3868a with 'F_GB = 0.3418114124866723 in a scan cell, refused in the run' and passes on b398b4c. Checked another way: my own script ran RunPipeline and _scan_cell for f_a = 1e8, 1e7, 1e6 and 1 GeV, xi = 1e14 and xi = -1e12 at 'fast', f_a = 1e8 at 'standard' and f_a = 1e8 at 'high'. Every cell gives F_GB null, the run gives the reason, S10 fails. The default cell equals RunResult.F_GB. Mutation: without the line 'modes.refusal = F_GB_refusal(pr)' the test fails again with F_GB = 0.342. F_GB_refusal gives the same answer when it is called again after refusal is set, because the validity reason is checked before the finite check. F_GB_per_mode() is read only in simulator.py, audit.py and pipeline.py, so there is no other route out. The withdrawn simulator.py patch is not needed."
+   },
+   {
+    "id": "verifier-MEDIUM pipeline.py:438 (refused |beta|^2 published as spectra and chirality)",
+    "verdict": "closed",
+    "evidence": "On 17c3868a the four parametrised cases fail at S2 (PASS_R with a value, for example 1.036), so S13, the arrays and the note are never reached there. I therefore mutated b398b4c one line at a time, and each mutation fails the test. published() always publishing gives 'still published in [modes.h_minus, modes.h_plus, modes.k, sgwb.Omega_gw, sgwb.chirality, sgwb.f_Hz]'; the old note fails; S13 without the refusal fails at 'S13'. For f_a = 1e8 I also stored the result with the queue's own _dumps and read it back: all six arrays are empty, the note gives the ghost reason, and S2, S3, S8, S13 and S14 are FAIL without a value. compare_runs and MetricEvent accept the stored result. In jsdom SGWBPlot with empty arrays draws no curve, has no NaN and shows the note."
+   },
+   {
+    "id": "verifier-MEDIUM chiral.py:365 (mpmath escalation returns wrong beta)",
+    "verdict": "closed",
+    "evidence": "The escalation tests fail on 17c3868a. I compared the new code with my own solver, a fourth-order Magnus propagator on a fixed grid that ignores the couplings. That solver agrees with Bessel-function closed forms to 1.5e-11 or better in 9 cases. For xi = 1e7 (valid, published) and for f_a = 1e8 and xi = 3e9 (refused) at 'high', six modes from k = 0.001 to 1000 agree to the printed digits (4e-5 at worst, for |b|^2 = 4.4e9). At f_a = 1e8, k = 1.116 the old escalation gave |b-|^2 = 1.292; the new one and Magnus give 47.70. The escalation is still wired: turning it off, or freezing the couplings inside it, fails test_m3_convergence.py (1 and 9 failures). f_a = 1e8 at 'high' completes and is refused in 992 s at load 14, inside the 3600 s job limit."
+   },
+   {
+    "id": "new, found while fixing chiral.py:365: M3's main solver stepped over weak couplings",
+    "verdict": "closed",
+    "evidence": "The claim is true and the fix holds. Against my Magnus solver, the default run on 17c3868a is off by +9.1e-5 at 'fast' and +20.5 % at 'standard' (worst mode 28.6 % at k = 0.117). On b398b4c it is off by 2.9e-8, 4.9e-9 and 1.9e-8 at fast, standard and high, worst mode 5.2e-7; M3 at 'high' took 54 s. xi = 1e6, xi = 1e7, f_a = 4.6e10 and Starobinsky xi = 5.8e7 agree to 1.6e-6 per mode or better. I looked for a new weakness, since the new variables let the step grow where the couplings are quiet: 16 runs with a custom step potential m^2 phi^2/2 (1 + c tanh((phi-b)/d)), d from 0.05 down to 0.002. F_GB is within 8.4e-5 everywhere and the worst single mode is 0.5 % off; the old code was wrong by up to 6900 times on the same inputs. Removing the atol scaling fails 9 of the 36 tests. The new snapshot value is right: my solver gives 2.805880e-17 against 2.80588e-17."
+   },
+   {
+    "id": "physics-1",
+    "verdict": "closed",
+    "evidence": "Not changed in this round. test_kk_mapping.py passes on b398b4c. The failure on the old code was shown in the first verification; I did not repeat it. The coordinator still has to correct the LEDGER lines with the old numbers."
+   },
+   {
+    "id": "physics-2",
+    "verdict": "closed",
+    "evidence": "Not changed in this round. test_reheating_assumptions.py and test_run_result_wire_flags.py pass on b398b4c. The addition to Decision-by-build 32 is still the coordinator's."
+   },
+   {
+    "id": "physics-3",
+    "verdict": "closed",
+    "evidence": "The solver under this fix was replaced, so I checked it again. f_a = 1e7 at 'fast' gives S10 FAIL with 1.27e7, the larger helicity. f_a = 1e6 and f_a = 1 GeV and xi = 1e14 complete in 1 to 9 s and are refused, with no OverflowError. At 'high', xi = 1e11 stops k = 37.3 and k = 1000 with the 'M3 diverged' reason. The tests for the minus helicity and the diverging run pass."
+   },
+   {
+    "id": "physics-5",
+    "verdict": "closed",
+    "evidence": "The quoted default value is now 2.80588e-17 in chiral.py, couplings.py, the schema, openapi.json and openapi.ts, and I confirmed it independently. gen_sdk_types.sh --check exits 0. test_m3_basis.py and test_run_result_wire_flags.py pass, including the unchanged basis numbers 9.1e-7 and 9.3e-15. The old value remains only in records of earlier rounds."
+   },
+   {
+    "id": "physics-6",
+    "verdict": "closed",
+    "evidence": "Not changed in this round. test_the_two_papers_anomaly_coefficients_differ_by_minus_24 passes on b398b4c."
+   },
+   {
+    "id": "physics-7",
+    "verdict": "closed",
+    "evidence": "Not changed in this round. The T_reh limit tests in test_reheating_assumptions.py pass on b398b4c. The NIT about the message printing the same number twice stays a residual."
+   },
+   {
+    "id": "r16-claims-2",
+    "verdict": "closed",
+    "evidence": "Not changed in this round. test_m4_quad_cross_check.py passes. eta_B_refusal with quad_flag = True gives 'quadrature cross-check failed ...'. The NaN case is still open as a LOW residual, see findings."
+   }
+  ],
+  "findings": [
+   {
+    "severity": "LOW",
+    "kind": "new",
+    "file": "backend/src/ucgle_f1/m7_infer/pipeline.py",
+    "line": 380,
+    "summary": "Known residual, still open: the quadrature refusal does not fail closed on NaN, although eta_B_refusal's docstring says every condition does.",
+    "scenario": "On b398b4c I took the default 'fast' run with quad_flag = False, quad_rel_disagreement = nan and uv_band_sensitivity = 1e-9. eta_B_refusal returns None, so eta_B would be published. quad_cross_check returns (nan, False) when a library returns NaN. No run is affected today, because the UV rule refuses every one. The lane notes list it with the fix.",
+    "fix": "As in the lane notes: return `not rel <= QUAD_FLAG_THRESHOLD` in quad_cross_check, refuse in eta_B_refusal when quad_rel_disagreement is not <= the threshold, and add the NaN case to test_m4_quad_cross_check.py."
+   },
+   {
+    "severity": "NIT",
+    "kind": "new",
+    "file": "src/components/sgwb-plot.tsx",
+    "line": 23,
+    "summary": "With a valid run first and a refused run second, the plot shows the first run's note only, so the refusal reason is missing. The diff handed to G1-FE does not cover this case.",
+    "scenario": "In jsdom I rendered SGWBPlot with spectra = [valid run, refused run with empty arrays]. The text is 'Frequency axis: placeholder frequencies, not physical Hz. only the chirality ratio is meaningful.', without the refused run's reason. The text is the same after applying the lane's handed diff. It cannot happen today: the only page that uses the component, /qa, loads two fixed fixtures.",
+    "fix": "When G1-FE applies the handed diff, also print the note of every spectrum whose arrays are empty, with its label."
+   }
+  ],
+  "rules": "R2: nothing is dropped. The mpmath escalation still exists and still runs. The removed private helpers have named replacements in the lane notes, and no route, fixture, audit or test is gone.\n\nR4: no assertion or tolerance is loosened. The changed values (F_GB 2.80613e-17 to 2.80588e-17, audit_passed 11 to 12) are right: my own solver gives 2.805880e-17, and the twelfth pass is S1 with a drift of 4.4e-16. S1 still fails when unitarity is lost (3.0e-7 at f_a = 1e8), and its docstring now says that a small drift is not sufficient. The coordinator still owes the ledger's 'Corrected tests' entry.\n\nMy runs of test_m3_convergence.py and test_tensor_validity.py: 17c3868a with the new tests gives 25 failed and 27 passed; b398b4c passes both files. The other runs on b398b4c all exit 0:\n- the frozen audit with test_couplings, test_gb_signal and test_chiral_bogoliubov: 110 passed\n- slow tests: 3 passed\n- lane and adapter tests: 92 passed, 1 xfailed (V2 eta_B, pre-existing)\n- mapping, wire, quadrature, reheating, basis and V4 tests: 46 passed\n- worker, frontend-contract and wire tests, including the two that failed for the lane under load: 61 passed\nI did not rerun the full backend, vitest or tsc suites.\n\nR5: nothing changed under backend/audit, golden.lock, the workflows, e2e, public, PLAN or the coordinator's files. loop_invariants.sh plan, freeze, physics_hash, r19 and ratchet are ok.\n\nR6: no fitted factor. The atol scaling uses the first-order bound computed from the couplings and changes only the step control. The precision ladder's numbers are unchanged.\n\nR7: no synthetic or invented number in the diff, and a refused |beta|^2 now leaves only as S10's value, which is what that check fails on. S5 and S9 still pass on a Chern-Simons ghost, as the lane states.\n\nR9: gitleaks over d3f422f..b398b4c finds nothing. Extreme couplings are refused instead of crashing.\n\nAll seven commits carry the two required lines. git merge-tree shows no conflict with w1-foundations, g1-api, g1-results, g1-fe or g1-ops.\n\nThe first round's two other residuals are not in lines this round changed and are listed in the lane notes: the truncation estimate at couplings.py:309 (LOW) and the T_reh message at physical.py:416 (NIT). gb-off-control and failing-run fail as engine inputs ('trajectory covers tau >= -0.0013 only', 'V(phi0) must be positive'). Both errors come from code this round did not change.\n\nAn interrupted earlier attempt had left scratch copies. I checked them against the three commits before using its logs. My scratch directory is removed; the lane's worktree is clean at b398b4c."
+ }
+]

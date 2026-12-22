@@ -39,7 +39,8 @@ Workflow for a novel question:
   (b) validate_config  (iterate until valid)
   (c) start_run        (requires approval)
   (d) stream_run
-  (e) get_audit + get_validation; interpret against V1–V8
+  (e) get_audit + get_validation; interpret OBS as the observed η_B
+      (Planck 2018), not a prediction of V1–V8. No row means η_B was refused
   (f) if audit fails → propose_experiments or propose_patch
 """
 

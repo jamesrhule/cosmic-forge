@@ -7,11 +7,12 @@
  * the other way around.
  *
  * Behaviour MUST be byte-identical to invoking `services/simulator.ts`
- * directly. The S1–S15 audit and η_B = 6.1×10⁻¹⁰ (Planck 2018) target
- * remain the acceptance test for this domain.
+ * directly. The S1–S15 audit remains the acceptance test for this domain.
+ * η_B = 6.1×10⁻¹⁰ is the observed value (Planck 2018, arXiv:1807.06209) that
+ * results are compared with, not a prediction of any model here.
  */
 
-import { startRun, getRun } from "@/services/simulator";
+import { awaitRun, startRun } from "@/services/simulator";
 import type {
   CosmologyProblem,
   CosmologyResult,
@@ -34,8 +35,9 @@ const cosmologySimulation: Simulation<CosmologyProblem, CosmologyResult> = {
 
   async run(instance: PreparedInstance<CosmologyProblem>): Promise<CosmologyResult> {
     const { runId } = await startRun(instance.manifest.problem);
-    const result = await getRun(runId);
-    return result;
+    // SF5: with the API, wait for the run's terminal status, then read it
+    // from the same platform route it was submitted to.
+    return awaitRun(runId);
   },
 
   async validate(result: CosmologyResult): Promise<ValidationOutcome> {

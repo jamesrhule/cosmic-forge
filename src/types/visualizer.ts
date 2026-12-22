@@ -140,6 +140,8 @@ export interface VisualizationTimelineMeta {
 export interface VisualizationTimeline {
   runId: string;
   formulaVariant: FormulaVariant;
+  /** R7: the frames were not computed by the engine; every view labels them. */
+  synthetic?: boolean;
   /** Typically 200–500 frames. */
   frames: VisualizationFrame[];
   meta: VisualizationTimelineMeta;

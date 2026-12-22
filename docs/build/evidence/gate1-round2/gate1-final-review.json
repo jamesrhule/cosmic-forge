@@ -1,0 +1,1812 @@
+{
+ "reviews": [
+  {
+   "lens": "r16-claims",
+   "covered": "Reviewed at worktree HEAD 49c22ab against origin/main 5da2546.\n\n1. Ticket claims. For all 13 W1 tickets I compared the PLAN done-when with the evidence file and the code, then ran the decisive tests myself. The 13 done-when checks hold. P1-04 holds under Decision-by-build 30 (V4 Eqs. 1, 7, 8, 12 and 14 only) and Decision-by-build 22 (M2's a(tau), not M1's), both already ledgered. I also rendered 41 routes of the API-mode workbench and recorded any /fixtures/ request.\n\n2. Test integrity. I read the full diff of every pre-existing test, conftest, snapshot, workflow and config file that this PR modifies.\n- For all 138 non-merge commits I listed every removed test name and every removed assertion line.\n- No existing test was deleted, skipped, xfailed or given a looser tolerance, apart from corrections whose proof is recorded.\n- The new skip/importorskip guards are only in new tests. CI reports 1202 passed, 3 deselected, 1 xfailed (the permitted V2 eta_B xfail) and 0 skipped in the backend job.\n- The known-gap job and the --deselect are really gone.\n- backend/audit/physics, golden.lock and the drift-alarm workflow are byte-identical to main.\n- The nine R19 old and new hashes match the evidence file.\n\n3. Suppressions.\n- .gitleaksignore gains 2 entries and both are true: a fabricated JWT with payload role=service_role and a 19-character dummy signature, and the bench test's dummy token. Both are ledgered.\n- The licence allowlist, licence gate and audit gate are unchanged. No new eslint-disable, nosec, ts-ignore or gitleaks:allow.\n- The npm advisory failure on 49c22ab was fixed by upgrades in 12dcddf, not by an allowlist.\n\n4. Every test named in the LEDGER and in the P1/P3/P4 evidence exists at HEAD, except three names inside \"old name to new name\" removal entries and one test that was later renamed (finding r16-claims-1).",
+   "notCovered": "- The custom-potential caps and linter were out of scope. I read none of that code, though its tests ran inside CI.\n- I did not build the container images or run the three-browser Playwright suite locally. I relied on the CI job logs for 66e1430 (\"container smoke: OK\", 186 passed).\n- The PR head moved to 12dcddf while I was reviewing. I read only that commit's file list, package.json and LEDGER hunks; its CI was still running, so 16/16 green is confirmed only for 66e1430.\n- CodeQL alert state, including dismissals, is not readable with this token (403).\n- My first attempt at the whole fast backend suite broke at about 53% because its local Postgres received a shutdown from outside the suite. I re-ran every remaining file and they passed, but I do not have one uninterrupted local full run. CI has one.\n- I did not recheck historical pass counts in evidence files against their own commits, except P3-05's planErrors count.",
+   "checks": [
+    {
+     "check": "P1-01, P1-02, P1-03, P1-04 done-when (round trip < 1e-10, slow-roll 1e-6, strict GB/parity tests, V4 cross-check within budget)",
+     "command": "cd backend && pytest -q tests/unit/{test_m1_conformal,test_m2_trajectory,test_couplings,test_gb_signal,test_coupling_coefficients,test_natural_benchmark,test_m4_v4_route,test_m4_v4,test_m4_physical,test_m4_adiabatic,test_m4_quad_cross_check,test_m4_units_and_refusal,test_m2}.py",
+     "result": "129 passed, exit 0",
+     "verdict": "pass"
+    },
+    {
+     "check": "P1-04 number in the evidence reproduces from the committed script",
+     "command": "cd backend && python scripts/p104_measure.py fast",
+     "result": "v4_rel_disagreement 5.42873e-07, budget_total 2.4515e-3, delta_N_L -6.2992328055e-44; matches the evidence table",
+     "verdict": "pass"
+    },
+    {
+     "check": "Slow tests with no --deselect, including the frozen test_gb_to_zero_decoupling",
+     "command": "cd backend && pytest -q -m slow",
+     "result": "3 passed, 1203 deselected, exit 0",
+     "verdict": "pass"
+    },
+    {
+     "check": "P3-01, P3-02, P3-03, P3-05, P3-06, P3-07 config, P4-01, P4-02 SDK contract, A1-A9",
+     "command": "cd backend && pytest -q tests/test_{postgres_stores,worker_queue,plan_limits,api_hardening,deploy_config,frontend_contract,verdict_api,sdk_contract}.py audit/agent",
+     "result": "186 passed, exit 0; covers restart then byte-identical reload, 50 runs on 2 worker processes, and cross-tenant 404",
+     "verdict": "pass"
+    },
+    {
+     "check": "Remaining fast backend files (security worker, staging, JWKS, viz, frozen physics audits), recording any external network connection",
+     "command": "cd backend && pytest -q -m 'not slow' <30 files> with a socket-recording plugin",
+     "result": "429 passed, 2 deselected; no external connection attempted (R8)",
+     "verdict": "pass"
+    },
+    {
+     "check": "Router and bench package tests make no external calls (R8)",
+     "command": "pytest packages/qcompass-router packages/qcompass-bench with the socket-recording plugin",
+     "result": "184 passed, no external DNS or connect recorded",
+     "verdict": "pass"
+    },
+    {
+     "check": "P4-02 done-when: live workbench completes cosmology and chemistry runs with zero fixture reads",
+     "command": "scripts/live_stack.py + scripts/e2e_live_serve.sh on private ports, then playwright test -c playwright.live.config.ts",
+     "result": "4 passed (21.7s)",
+     "verdict": "pass"
+    },
+    {
+     "check": "Gate 1: workbench on a local stack reads no fixtures, wider crawl",
+     "command": "Playwright script over 41 routes of the API-mode build, recording /fixtures/ requests and statuses",
+     "result": "No /fixtures/ request on any route and 0 in the workerd log. /qa answers 500 (finding r16-claims-3)",
+     "verdict": "pass"
+    },
+    {
+     "check": "Drift alarm freeze",
+     "command": "dirhash of backend/audit/physics; git diff origin/main...HEAD over backend/audit/physics, golden.lock and ucglef1-drift-alarm.yml",
+     "result": "42805c73538df5eb0f9eb109ead9a541253d5371d71eac5ea04be0ffaf8e92dd, same as golden.lock; diff empty",
+     "verdict": "pass"
+    },
+    {
+     "check": "R19 baselines and authorisation",
+     "command": "scripts/check_r19.sh; compare main and HEAD R19.sha256 with r19-rebaseline-a.md",
+     "result": "9 PNGs match; all nine old and new hashes are listed in the evidence; one commit (6aaee08) changed them",
+     "verdict": "pass"
+    },
+    {
+     "check": "CI claim in PROGRESS: 16/16 green on 66e1430",
+     "command": "gh api repos/jamesrhule/cosmic-forge/commits/66e1430/check-runs plus job logs",
+     "result": "16 of 16 success; backend 1202 passed, 3 deselected, 1 xfailed; packages 404 passed, 7 skipped; playwright 186 passed; live 4 passed; container smoke OK. On 49c22ab the frontend job failed on newly published npm advisories; 12dcddf upgrades them",
+     "verdict": "pass"
+    },
+    {
+     "check": "New or changed skips, xfails and filters versus main",
+     "command": "git grep for skip, xfail, importorskip, filterwarnings, .only, .todo on both trees, then diff",
+     "result": "Only additions in new tests; none on an existing test; filterwarnings unchanged",
+     "verdict": "pass"
+    },
+    {
+     "check": "Every changed or removed assertion has a true Corrected tests entry in LEDGER.md",
+     "command": "Scan of removed test names and removed assertion lines per commit, then grep of LEDGER.md for each",
+     "result": "Lanes P1-04, API3, DB3, FE3 and OPS2 have no Corrected tests or Removals entries in the LEDGER; their text exists only in lane notes (finding r16-claims-1)",
+     "verdict": "fail"
+    },
+    {
+     "check": ".gitleaksignore additions are what they claim",
+     "command": "decode the JWT at 2c67b1a:backend/tests/test_staging_db.py:32; read test_report.py:12 at e6afe48",
+     "result": "alg HS256, role service_role, 19-character dummy signature, no project ref; and the bench redaction test's dummy token",
+     "verdict": "pass"
+    },
+    {
+     "check": "Mutation: is P1-04's quadrature flag tested?",
+     "command": "In a scratch worktree make quad_cross_check return (rel, False); run test_m4_quad_cross_check, test_m4_units_and_refusal, test_run_result_wire_flags",
+     "result": "14 passed with the flag disabled, so no test pins it (finding r16-claims-2)",
+     "verdict": "fail"
+    }
+   ]
+  },
+  {
+   "lens": "r2-capabilities: dropped capabilities and honesty (R2, R7, R9, R18, R20)",
+   "covered": "I compared origin/main (5da2546), the agent branch and the router branch against head 49c22ab. The comparison covered file lists, every top-level Python symbol and class member, every TS export, every pytest function with its asserts, raises, decorators and skips, and every vitest/Playwright title. It also covered the FastAPI route tables (built from the live apps), the 24 MCP tool specs, console scripts, CI/release/verdict workflow jobs and steps, Dockerfiles, fixtures, and dropped or replaced SQL policies and functions.\n\nResult of the diff: every file and route from main and the agent branch either exists on head or has a replacement in the LEDGER or MERGE-MAP. The one export missing from the LEDGER is QCOMPASS_ONLY_DOMAINS; its replacement, QCOMPASS_DOMAIN_IDS, is named only in lanes/W1-fe3.md. The five files deleted since main all have ledger entries. No test function was removed. The physics audit directory, golden.lock and the drift-alarm workflow are byte-identical to main.\n\nI then walked PLAN Part 7 for what W1 touches, by running the code rather than reading it:\n- the API with no DATABASE_URL, no Supabase and no model keys;\n- the API plus worker on a throwaway Postgres, for the gravity (learned), HEP, nuclear, chemistry, condensed-matter, AMO and statistical-mechanics domains;\n- the real API JSON rendered through DomainResult in vitest;\n- the SDK and services as a signed-in Supabase user in an API build;\n- the bench and verdict CLIs, the agent demo notebook, chat over real uvicorn, approvals and start_run at high precision, and the verdict endpoints.\n\nMost serious findings are in API mode, the only mode W1's deploy workflow ships. The live e2e test uses the anonymous dev principal and mostly checks hashes, so it misses them.",
+   "notCovered": "- The custom-potential caps and linter (out of scope).\n- Physics correctness of M1-M6, beyond checking that refusals and placeholder flags reach the API.\n- RLS and auth security (other lenses).\n- Whole test suites, image builds and any deployed environment.\n- Router branch internals, beyond the symbol and test diff (W0 scope).\n- Provider submit() stubs, simulated model installs, scan/viz.bake/qpu job kinds, API-mode six-panel timelines, artefact download and the synthetic bake endpoint: already recorded in PLAN Part 3 or the LEDGER with owning tickets, so not re-reported.\n- The provider behaviour with the anthropic/openai packages installed but no key: the packages are not in the venv, so that part is from reading the code.\n- How long a high-precision run took on main: I stopped it before it finished. Head's own evidence (P1-04.md) gives M3 1478 s on CPU.",
+   "checks": [
+    {
+     "check": "Files on main or the agent branch that are missing on head",
+     "command": "git ls-tree -r for main, agent and head, compared with comm",
+     "result": "5 missing from main and 17 from the agent branch; each has a named replacement in LEDGER Removals or MERGE-MAP.",
+     "verdict": "pass"
+    },
+    {
+     "check": "HTTP/WS routes",
+     "command": "build_app() on the main, agent and head trees, route lists compared",
+     "result": "28 routes on main, 41 on head, none removed.",
+     "verdict": "pass"
+    },
+    {
+     "check": "MCP tool specs",
+     "command": "ALL_TOOL_SPECS on main and head",
+     "result": "24 = 24 with identical names and inputs. 4 of them cannot be dispatched (finding 14).",
+     "verdict": "pass"
+    },
+    {
+     "check": "Python tests and assertions vs main",
+     "command": "AST diff of test functions, asserts, raises, decorators and skips",
+     "result": "921 on head vs 467 on main, 0 removed. The 4 changed tests keep or add assertions (run-id shape, sidecar path, file name).",
+     "verdict": "pass"
+    },
+    {
+     "check": "Frozen physics audits, golden.lock and drift-alarm workflow",
+     "command": "diff -r main head",
+     "result": "Identical.",
+     "verdict": "pass"
+    },
+    {
+     "check": "R9: API with no DATABASE_URL",
+     "command": "env -u DATABASE_URL python -c 'uvicorn.run(build_app())'; curl /healthz",
+     "result": "DatabaseNotConfigured in the lifespan, 'Application startup failed. Exiting.', exit 3; /healthz unreachable.",
+     "verdict": "fail"
+    },
+    {
+     "check": "R9: chat with no provider key or package",
+     "command": "POST /v1/chat over real uvicorn, 3 model ids",
+     "result": "HTTP 200, no events, curl error 18 (stream cut); RuntimeError in the server log.",
+     "verdict": "fail"
+    },
+    {
+     "check": "R18: learned-Hamiltonian guard on a real API run",
+     "command": "POST /api/qcompass/domains/gravity/runs (is_learned_hamiltonian true), Worker.run_once, GET run, render DomainResult",
+     "result": "The wire fields is_learned_hamiltonian and provenance_warning are absent. The page renders the plain 'Gravity · SYK / JT' card with no banner.",
+     "verdict": "fail"
+    },
+    {
+     "check": "Domain results render from real API runs",
+     "command": "Same harness for hep, nuclear, chemistry, condmat, amo, statmech",
+     "result": "'No particle observables reported', 'No nuclear observables reported', 'Classical (unavailable) ... No classical reference is feasible at this scale' (FCI -1.13728 was computed). The other domains show only a status and a hash.",
+     "verdict": "fail"
+    },
+    {
+     "check": "Signed-in Supabase user can use the API build",
+     "command": "ten.py (token signature check stubbed, everything after it real) and a vitest on listTenants, listRuns and startRun",
+     "result": "All three get 400 TENANT_REQUIRED, including the tenant list needed to choose a tenant.",
+     "verdict": "fail"
+    },
+    {
+     "check": "The verdict endpoint serves a real verdict",
+     "command": "GET /api/qcompass/verdict with the admin dependency overridden; then QCOMPASS_VERDICT_DIR set to the CLI's own output",
+     "result": "Serves the hand-written sample.yaml, unlabelled. With the pipeline's real report it returns 500.",
+     "verdict": "fail"
+    },
+    {
+     "check": "qcompass-bench CLI without a database",
+     "command": "python -m qcompass_bench.cli run --domain chemistry --instance h2 on main and head",
+     "result": "main prints the H2 row (rc 0). head raises a DatabaseNotConfigured traceback (rc 1) and computes nothing.",
+     "verdict": "fail"
+    },
+    {
+     "check": "Agent high-precision run",
+     "command": "POST /api/runs precision=high on free and pro tenants, then Worker(('cpu',)).run_once()",
+     "result": "free: 402 PLAN_GPU_REQUIRED. pro: queued as gpu_small and never claimed. The same config on the workbench route is queued as cpu.",
+     "verdict": "fail"
+    },
+    {
+     "check": "Phase-3 verdict pipeline without a database",
+     "command": "python -m qcompass_bench.cli verdict run",
+     "result": "Works: DELIVERED 0, PENDING 8, FAILED 0.",
+     "verdict": "pass"
+    },
+    {
+     "check": "Missing SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY",
+     "command": "GET /api/qcompass/tenants with a JWT; worker runs without the service key",
+     "result": "503 BLOCKED-ON-JAMES:SUPABASE_URL. Worker runs still complete.",
+     "verdict": "pass"
+    },
+    {
+     "check": "CI, release and verdict workflow jobs vs main",
+     "command": "YAML job and step diff",
+     "result": "Only the known-gap job is gone (ledgered; the test now runs as a required slow audit). cuda12 image publishing is excluded under Decision-by-build 5.",
+     "verdict": "pass"
+    }
+   ]
+  },
+  {
+   "lens": "security-authdb",
+   "covered": "Verified on a local Postgres (all 27 migrations applied) + the real FastAPI app (TestClient, JWKS endpoint replaced by generated ES256/RS256 keys). (1) JWT/JWKS verification: ES256/RS256 only, HS256/none/nOnE rejected, wrong-key/expired/bad-iss/bad-aud/no-exp/no-kid/forged-sig all 401, unknown kid → one rate-limited refetch, JWKS single-flight/stale-if-error/retry backoff, kid/alg/payload type abuse, clock-skew, odd bearer spacing. (2) Tenant resolution from X-QCompass-Tenant: cross-tenant header (404, no existence oracle), slug vs UUID vs case variants, dev-slug reservation. (3) Hashed API keys, scopes, dev-anonymous gating, verdict API admin gate, WS handshake. (4) Full RLS/grant/policy matrix as the DB enforces it: read/insert/update/delete counts for anon/attacker/viewer/member/admin/owner across every public + storage.objects table; SECURITY DEFINER functions and their anon/auth/svc EXECUTE and the NULL-role guard; tenant write-guard (tier/created_by/dev-slug immutability), runs_origin_guard, status-transition guard, per-attempt lease. (5) Adversarial attempts to read/write/forge/enumerate/bill another tenant, escalate viewer/member/admin→owner, spoof run origin/alias, plant into a service tenant via a slug-rename race, conscript a victim user. (6) Staging runner + admin seed: secret masking/redaction, DATABASE_URL ambiguity refusal, forged-row gate, and a faithful simulation of the Supabase 2026-10-30 \"no default grants on new public objects\" project.",
+   "notCovered": "Did not reach production/staging Supabase (host blocked; simulated the grants change on a local cluster). Did not exhaustively re-run the merged R5-OPS/R5-DB regression suites (trusted their verifiers) — only re-derived behaviour relevant to my lens. The custom-potential size caps / linter / check.py compile child are out of scope per the task (a separate lane); I touched them only where tenant identity flows into them. Did not test real PostgREST (pg_graphql/PostgREST) binary — used role+claims SET as PostgREST does, which the repo's own shim and tests also rely on. supabase.com and the Supabase changelog could not be fetched to quote the exact ALTER DEFAULT PRIVILEGES statements; the grants finding is based on the documented behaviour plus a faithful local reproduction.",
+   "checks": [
+    {
+     "check": "Apply all 27 migrations to a fresh local Postgres via the P3-01 runner",
+     "command": "ucgle_f1.db.local.start_local_postgres + db.migrate.apply_migrations",
+     "result": "27 applied; every public table has RLS enabled; 0 tables without RLS; no views",
+     "verdict": "pass"
+    },
+    {
+     "check": "RLS tenant isolation: attacker (non-member) read/write of every tenant table",
+     "command": "isolation.py + attacks.py as role authenticated/anon with request.jwt.claims",
+     "result": "attacker sees only their own tenant/profiles rows; all 15 cross-tenant inserts rejected 42501; no cross-tenant update/delete",
+     "verdict": "pass"
+    },
+    {
+     "check": "Role escalation viewer/member/tenant-admin -> owner; raise own tier; clear created_by",
+     "command": "attacks.py update tenant_members/tenants as each role",
+     "result": "tier and created_by immutable (tenants_write_guard); viewer cannot write runs/scans; admin can promote within own tenant only (by design)",
+     "verdict": "pass"
+    },
+    {
+     "check": "Spoof run provenance: set origin='api', client_run_id, null author, move tenant",
+     "command": "attacks.py updates/inserts on public.runs as authenticated",
+     "result": "runs_origin_guard and RLS reject every client attempt; only API (owner role) writes origin='api'",
+     "verdict": "pass"
+    },
+    {
+     "check": "JWT: alg none/HS256/wrong-key/expired/bad-iss/bad-aud; kid rotation; flood",
+     "command": "jwt_attack.py (37 crafted tokens) against /api/qcompass/*",
+     "result": "all forged/garbage tokens 401 EXCEPT two crafted-header cases that 500 (see authdb-jwt500)",
+     "verdict": "fail"
+    },
+    {
+     "check": "Tenant existence oracle via X-QCompass-Tenant",
+     "command": "jwt_attack.py non-member + nonexistent UUID",
+     "result": "both 404 'no tenant X' — no oracle",
+     "verdict": "pass"
+    },
+    {
+     "check": "Verdict API + WS handshake auth",
+     "command": "jwt_attack.py viewer->/verdict, ws none/mismatch/good",
+     "result": "verdict 403 for non-admin; WS closes 1008 on bad auth EXCEPT alg/key mismatch raises (see authdb-jwt500)",
+     "verdict": "fail"
+    },
+    {
+     "check": "Staging admin seed + Data API on a Supabase project created after 2026-05-30 (no default grants)",
+     "command": "staging_grants.py: sim_old (defaults) vs sim_new (defaults revoked), then ucgle_f1.db.staging migrate/seed-admin",
+     "result": "sim_old: seed ok, API reads ok. sim_new: seed-admin rc1 '42501 permission denied for table user_roles'; every anon/authenticated/service_role query 42501 (see db-grants)",
+     "verdict": "fail"
+    },
+    {
+     "check": "Per-tenant compile fairness cap under UUID case-variation",
+     "command": "share.py: 24 header spellings of one tenant + one other-tenant request",
+     "result": "one tenant occupies all 4 global compile slots; the other tenant's request 503 after 5.6s — MAX_COMPILES_PER_TENANT=2 bypassed (see authdb-tenantkey)",
+     "verdict": "fail"
+    },
+    {
+     "check": "SECURITY DEFINER job functions reject non-service callers",
+     "command": "attacks.py claim_next_job/reap/complete as anon with and without claims",
+     "result": "reap/heartbeat/complete revoked from anon; claim_next_job guarded for role='anon' but NOT for a NULL role (see authdb-null-role)",
+     "verdict": "fail"
+    },
+    {
+     "check": "Staging secret masking / DATABASE_URL ambiguity / forged-row gate",
+     "command": "re-read staging.py+seed_admin.py+staging-db.yml; trusted merged R5-OPS verifier",
+     "result": "redaction, ::add-mask::, ambiguous-URL refusal, forged-row gate all present as ledgered",
+     "verdict": "pass"
+    }
+   ]
+  },
+  {
+   "lens": "security-api",
+   "covered": "Reviewed the FastAPI compute API, worker, sandbox, queue, and delivery/CI surface of PR #5, and reproduced the key controls against a locally-started API+worker on a throwaway Postgres (dev mode) plus direct store calls.\n\nVerified working: (1) Auth/tenancy — API-key bearer bound to tenant; cross-tenant run read returns 404 (no existence leak), header/key mismatch 403 TENANT_MISMATCH, invalid bearer 401, cross-tenant SSE 404, cross-tenant list []. Supabase JWT path restricts algs to RS256/ES256 (no HS256/none), checks aud/iss/exp/sub, single-flight JWKS with stale-if-error and keys-gone(401/403/404) eviction. (2) Approval tokens — issue ttl bounded (0<ttl<=3600 → 422), unknown/`*`/empty scopes rejected (422), one-shot (second consume False), scope mismatch rejected, cross-tenant rejected; R2-START-ORDER (run existence checked before token spend) confirmed. (3) Request hardening — body limit 413 for declared Content-Length over 1 MiB AND for chunked/no-length bodies (bypass test → 413); CORS does not reflect a disallowed Origin, reflects an allowed one; one error envelope; path traversal in run_id/domain/verdict_id → 400/404, no internals leaked. (4) Queue lease integrity — per-(job,worker,attempt,status=running) lease in heartbeat_job/complete_job SQL; old attempt-less forms raise; runs_status_transition trigger; service-role-only enqueue (client jobs insert dropped); runs_origin_guard forces origin='client'/client_run_id=null for non-privileged writers, judged by DB role via qcompass_privileged_writer (not a JWT claim). (5) Plan limits enforced in-txn with FOR UPDATE on the tenant row; GPU/runs-per-month/concurrent/timeline codes map to 429/402; start_run via POST /api/runs goes through enforce_at_enqueue; scan_parameters/start_run/save_plan are NOT dispatchable via /mcp/tools or /v1/chat. (6) Secret redaction (agent_tool_calls) scrubs secret-named keys, token-shaped values (appr_, qcompass-tok_, JWT, sk-, sb_secret_) in free text, and _raw whole. (7) Worker process confinement (spawn, PR_SET_PDEATHSIG, RLIMIT_CPU, wall-clock kill, abandoned-process health gating) and patch dry-run (docker network none / subprocess proxy-clear). (8) Delivery/CI — deploy.yml splits build (no secrets/env) from deploy; the wrangler-config allowlist (scripts/check_wrangler_deploy_config.mjs) requires byte-equality to the checkout-generated config with only `main` free, no symlinks, closing SEC-M2; secrets passed step-level only; refs pinned by SHA in ci/deploy/release-please/staging-db; no pull_request_target anywhere; no fork secret exposure (pull_request only); Dockerfile.cpu and Dockerfile.cuda12 run non-root (uid 10001); Cloud Run API YAML carries no SUPABASE_SERVICE_ROLE_KEY, worker ingress internal.",
+   "notCovered": "Did not exercise the production auth path live (API ran in QCOMPASS_ENV=dev with anonymous allowed), so prod-mode denial was inferred from code, not reproduced end-to-end. Did not run the full deploy.yml against a live GCP/Cloudflare (BLOCKED-ON-JAMES secrets). Frontend CSP/SSR-worker headers and the signed-URL/Supabase-Storage RLS read path were only skimmed (frontend lane). The custom-potential size caps/linter (potentials.py, check.py compile child, potentialValidator.ts/potentialEvaluator.ts) were explicitly out of scope. Did not fuzz the SSE/WebSocket streams for threadpool/connection exhaustion beyond noting the StreamBound idle(900s)/max(7200s) caps and the absence of a per-tenant concurrent-stream cap.",
+   "checks": [
+    {
+     "check": "Cross-tenant isolation: tenant B cannot read/list/stream tenant A's run",
+     "command": "POST a cosmology run as acme; GET the run id as globex (bearer+header)",
+     "result": "acme own=200; globex cross-read=404 NOT_FOUND; globex header=acme=403 TENANT_MISMATCH; invalid bearer=401; globex SSE of acme run=404; globex list cosmology=[]",
+     "verdict": "pass"
+    },
+    {
+     "check": "Approval tokens: ttl bounds, unknown/empty scope, one-shot, scope+tenant scoping",
+     "command": "POST /api/approvals with ttl 99999/0, scopes ['*']/[]; store.consume_approval twice / wrong scope / cross-tenant",
+     "result": "ttl 99999 and 0 → 422; '*' and [] → 422; consume #1=True #2=False; wrong scope=False; cross-tenant=False",
+     "verdict": "pass"
+    },
+    {
+     "check": "Request body size limit incl. chunked (no Content-Length) bypass",
+     "command": "curl declared CL=2MB; raw chunked ~2MB POST",
+     "result": "declared→413; chunked→413 PAYLOAD_TOO_LARGE",
+     "verdict": "pass"
+    },
+    {
+     "check": "CORS allowlist does not reflect disallowed Origin",
+     "command": "curl -H 'Origin: https://evil.example' and allowed origin to /api/qcompass/domains",
+     "result": "evil → no access-control-allow-origin header; allowed → reflected",
+     "verdict": "pass"
+    },
+    {
+     "check": "Path traversal in run_id / domain / verdict_id",
+     "command": "GET runs/..%2f..%2fetc%2fpasswd, /runs/.., domains/__proto__/runs, /api/verdict/..%2f..%2fsecret",
+     "result": "404/404/404; verdict/.. → 404; safe_component + single-segment routing hold",
+     "verdict": "pass"
+    },
+    {
+     "check": "Secret redaction in tool-call log",
+     "command": "redact_secrets() over nested secret keys, token-shaped free text, _raw",
+     "result": "appr_/qcompass-tok_/JWT/sk- and secret-named keys and _raw all → [redacted]",
+     "verdict": "pass"
+    },
+    {
+     "check": "Queue lease theft / status integrity (migrations)",
+     "command": "read 20261102105000 + 20261031180000 + runs_status_transition/origin/service-enqueue",
+     "result": "heartbeat_job/complete_job match (job,worker,attempt,status=running); attempt-less forms raise; client job insert dropped; origin forced by DB role",
+     "verdict": "pass"
+    },
+    {
+     "check": "model install path traversal via {mid}",
+     "command": "POST /api/models/<..%2f..%2ftmp%2fPWNED>/install",
+     "result": "%2F decoded breaks single-segment route → 404; no file written outside models dir (not exploitable)",
+     "verdict": "pass"
+    },
+    {
+     "check": "Workflows: pull_request_target / fork secret exposure / action pinning / Cloud Run YAML",
+     "command": "grep workflows; read deploy.yml, ci.yml, check_wrangler_deploy_config.mjs; diff vs origin/main",
+     "result": "no pull_request_target; ci triggers on pull_request (no fork secrets); deploy build/deploy split + wrangler allowlist solid; new workflows SHA-pinned; non-root images; API YAML has no service-role key",
+     "verdict": "pass"
+    },
+    {
+     "check": "Unauthenticated /api/qcompass/* routes",
+     "command": "inspect contract_routes.py deps; GET literature w/o auth",
+     "result": "literature/lattice-qcd and /nuclear have no require_scope (200 w/o auth); contrasts with list_tenants (read) and verdict (admin)",
+     "verdict": "fail"
+    }
+   ]
+  },
+  {
+   "lens": "physics",
+   "covered": "I read these in full: m1_background/background.py, m2_scalar/trajectory.py and natural.py, m3_modes/chiral.py, m4_anomaly/{anomaly,adiabatic,physical,v4_route}.py, m5_boltzmann/ulysses_bridge.py, m6_gw/{primordial,sgwb}.py, m7_infer/{couplings,pipeline,audit}.py and the Potential/EtaB/Sgwb parts of domain.py. For the papers I read 1702.07689 in full, 2007.08029 Secs. 2-5 and 2412.09490 Eqs. 1-23.\n\nBy hand I re-derived:\n- phi'' and the epsilon chain\n- the operator O[y]\n- A_lambda, B and C from z_lambda and P/Q\n- G_T and F_T against Kawai-Kim Eq. 4\n- V3 Eqs. 2.4/2.7/2.25/2.28 sign and factor consistency\n- the prefactor N/(24(4pi)^2)\n- Y_L = n_L T/(4H_end^2)\n- V3's fourth-order counterterm, S_ad = 2k(g'' - 2gH')/a^2, which reproduces the Lambda^4 term of Eq. 3.21\n\nI also checked the ledger decisions on the lens (Decision 11, Decision-by-build 22-37, the PHYS3 and R5-PHYS residuals), the eta_B refusal paths, the validation rows and scan cells, and the physics freeze. I wrote an independent mode solver with no ucgle_f1 import and ran it at all three precisions. I ran 218 targeted tests and coupling scans over xi and f_a on the default pipeline.",
+   "notCovered": "- The custom-potential caps and linter, which are out of scope.\n- M3 at precision 'high' through the pipeline (about 15 minutes, and recorded as unconverged). I checked only M4's 'high' number, with my own solver, against the evidence file's value.\n- The slow tests, and the diffrax and mpmath paths.\n- The Dedekind/heterotic origin of xi_KK; I took it from the paper as written.\n- arXiv:2403.09373 (V5) and Stewart-Lyth, which I did not read.\n- The physical sign relation between 1702.07689's and 2007.08029's anomaly conventions. The two papers' printed coefficients differ in sign and by a factor of 24, and I did not decide which is right.\n- UI rendering of physics values, beyond confirming that the M6 placeholder flag is consumed.",
+   "checks": [
+    {
+     "check": "backend/audit/physics, golden.lock and the drift-alarm workflow are byte-identical to origin/main",
+     "command": "git diff origin/main --quiet -- backend/audit/physics backend/audit/golden.lock .github/workflows/ucglef1-drift-alarm.yml; git rev-parse origin/main:backend/audit/physics HEAD:backend/audit/physics; git status --short",
+     "result": "The diff exits 0. Both trees are 767379ef5e9765f1d0c6c1b8b059779e574e411e. The worktree is clean, before and after my runs.",
+     "verdict": "pass"
+    },
+    {
+     "check": "Drift dirhash",
+     "command": ".venv/bin/dirhash -i '*.pyc' '__pycache__' '.pytest_cache' --algorithm sha256 backend/audit/physics",
+     "result": "42805c73538df5eb0f9eb109ead9a541253d5371d71eac5ea04be0ffaf8e92dd, equal to golden.lock and to the expected value.",
+     "verdict": "pass"
+    },
+    {
+     "check": "Headline number 1: Lambda and m of the Kawai-Kim benchmark, recomputed with my own root finds and quadrature",
+     "command": "python -I scratchpad/gate1-final/physics/indep.py public/fixtures/runs/kawai-kim-natural.json",
+     "result": "phi_end 1.41111, phi_* 14.54355, Lambda 7.1154324599829784e-3, m 5.819468861e-6. All are identical to natural.py and the fixture.",
+     "verdict": "pass"
+    },
+    {
+     "check": "Headline number 2: M4's Delta N_L at fast, standard and high, recomputed with an independent solver (analytic background derivatives, k/(aH) = 100 second-order WKB start, my own fourth-order counterterm)",
+     "command": "python -I scratchpad/gate1-final/physics/conv2.py high",
+     "result": "fast -6.2992340e-44 (relative difference 2.0e-7), standard -2.8483275e-41 (-2.8e-7), high -4.1470550e-39 (-3.3e-6), against the pipeline/evidence values. M4's number is correct for the prescription it implements at tau_end. My solver also derives g, delta_T and Delta itself, so it covers the CouplingArrays inputs that M4 and the V4 route share.",
+     "verdict": "pass"
+    },
+    {
+     "check": "Evidence table reproduces on the default pipeline",
+     "command": "python scratchpad/gate1-final/physics/pipe.py",
+     "result": "fast: Delta N_L -6.29923e-44, V4 disagreement 5.43e-7, UV share 5.04, F_GB 2.806134e-17. standard: -2.84833e-41, 1.81e-7, 3.58. eta_B is refused in both, matching docs/build/evidence/P1-04.md.",
+     "verdict": "pass"
+    },
+    {
+     "check": "M1 against exact solutions I derived (matter+radiation tau(a), decay law)",
+     "command": "python scratchpad/gate1-final/physics/m1m2.py",
+     "result": "tau 3.7e-9, a(tau) 2.4e-12, H(tau) 2.0e-9, rho_phi(tau) 1.7e-8, N->tau->N 2.2e-16, decay law 1.8e-9.",
+     "verdict": "pass"
+    },
+    {
+     "check": "M2 phi' and phi'' identities on the exact trajectory",
+     "command": "python scratchpad/gate1-final/physics/m1m2.py",
+     "result": "phi' 2.2e-8 and phi'' 4.3e-7 against numerical conformal-time derivatives.",
+     "verdict": "pass"
+    },
+    {
+     "check": "M3/M7 coefficients A, B, C and the G_T/F_T conventions against 1702.07689 Eqs. 3-4 and 12",
+     "command": "hand derivation",
+     "result": "A_lambda = lambda(g''/2 + H g'), B = -(delta_T''/2 + H delta_T'), C = F_T - G_T, G_T = 1 - H xidot_KK/2, F_T = 1 - xiddot_KK/2 and Q's CS term k thetadot/(2a) all match the paper's tensor action. The mapping of coupling values is wrong (physics-1).",
+     "verdict": "pass"
+    },
+    {
+     "check": "Couplings docstring's Kawai-Kim value mapping (Decision 11's 'like for like')",
+     "command": "python -I scratchpad/gate1-final/physics/kkmap.py",
+     "result": "xi_KK'/8 over the window is -2.0e8 to -3.5e10 at the paper's field value. The ledger records [-63, -0.2], and M2's coordinate also flips the CS sign. See physics-1.",
+     "verdict": "fail"
+    },
+    {
+     "check": "'n_L a^3 is conserved' from the end of inflation to T_reh, assumed by both M4 and the V4 route",
+     "command": "python -I scratchpad/gate1-final/physics/after.py",
+     "result": "The band's charge at T_reh is at most 4.2e-7 of its tau_end value, because the modes re-enter first. See physics-2.",
+     "verdict": "fail"
+    },
+    {
+     "check": "S10 'Ghost bound (V5)' catches an unstable or ghost helicity",
+     "command": "python scratchpad/gate1-final/physics/{s10,fa,gb}.py",
+     "result": "PASS_S with F_GB = 3.4e63 (f_a = 1e6 GeV) and with G_T = -1.56 (xi = -1e10). See physics-3 and physics-4.",
+     "verdict": "fail"
+    },
+    {
+     "check": "Physics unit tests plus the frozen audit/physics",
+     "command": "pytest -q -m 'not slow' tests/unit/test_{m1_conformal,m2_trajectory,couplings,coupling_coefficients,natural_benchmark,m4_adiabatic,chiral_bogoliubov,m4_v4,m4_quad_cross_check,m4_physical,m4_v4_route,gb_signal,eta_b_gating,m4_units_and_refusal}.py audit/physics",
+     "result": "218 passed, 1 deselected, exit 0, 459 s.",
+     "verdict": "pass"
+    },
+    {
+     "check": "eta_B refusal: no finite refused eta_B reaches RunResult, S8/S14, validation rows or scan cells",
+     "command": "read pipeline.py, runs.py:184-215, simulator.py:341-351, worker.py; ran 17 configs (xi, f_a scans)",
+     "result": "eta_B was None or NaN with a reason in every run. The UV share never fell below 1.8 at fast, so nothing is published.",
+     "verdict": "pass"
+    },
+    {
+     "check": "R6: fudge factors or fitted constants on the default path",
+     "command": "read all M1-M7 files",
+     "result": "I found no fitted constant in the physics. _K_TO_HZ is still a placeholder, but it is flagged on the wire and in the UI. _budget_total's fixed constants and M5's 1/7.04 are recorded and routed (P1-07, P1-05).",
+     "verdict": "pass"
+    }
+   ]
+  },
+  {
+   "lens": "gate-live: Gate 1's live conditions, run on a local Postgres + API + worker + workerd stack, plus user-style clicking and CI on the PR head. Verdict: the literal gate conditions pass, but I found 4 HIGH and 6 MEDIUM defects in the live workbench that should be fixed or explicitly ledgered before Gate 1 closes.",
+   "covered": "Code under test was 49c22ab. The PR head moved to 12dcddf while I worked; that commit changes only package.json, bun.lock and the ledger, so the findings still apply.\n\n- **Live stack:** a private Postgres 16, the API, 1-2 workers and the workbench built with VITE_API_URL and served on workerd.\n- **Restarts:** API SIGKILL and SIGTERM mid-run on both run paths (/api/runs and /api/qcompass). Worker SIGKILL mid-run, a frozen worker (SIGSTOP past its lease, then resumed), and a simulated crash between \"run completed\" and \"job completed\". Byte comparison of 5 finished runs after API and Postgres restarts.\n- **Browser:** the live Playwright spec, then a crawl of 62 URLs (every domain route plus home, visualizer, pricing, status, qa, login, reset, admin/verdict, 404s) with the API up and 11 of them with it down. Forms were submitted by clicking on all seven non-cosmology domains. Real 429, mocked 402/429/500/502/503 and network failure. Assistant drawer. Desktop, tablet and phone widths.\n- **Sign-in:** a second build with deploy/web/staging.env flags, against a mock Supabase (password sign-in, ES256 JWKS, roles) and an API with QCOMPASS_ENV=staging: signed out, bad password, signed in, admin.\n- **Suites:** A1-A9, frozen physics audit and hash, frontend contract test, P1-01 to P1-04 tests, packages suite.\n- **CI:** check-runs and job logs for 49c22ab and 12dcddf.\n\nEverything I started is stopped and my copies are deleted. The shared worktree is clean. Logs, scripts and screenshots are in /tmp/claude-0/-home-user-cosmic-forge/5afabb9f-3102-53a6-a878-7c900a9ffbae/scratchpad/gate1-final/gate-live.",
+   "notCovered": "- **Real services:** no real Supabase project, Google OAuth, sign-up email, password-reset link, Stripe, or model provider was used. Sign-in was tested against a mock only.\n- **402 end to end:** no HTTP route enqueues a GPU or QPU job, so I could only show the UI's handling with mocked 402 responses.\n- **Browsers:** Chromium only. Firefox and WebKit are covered by CI, not by me.\n- **`high` precision:** I started one run; it was still going after about 10 minutes when I stopped the stack. Its evidence file already records about 25 minutes.\n- **Worker drain on Cloud Run:** I did not test a SIGTERM to a worker mid-job; SIGKILL and SIGSTOP were tested.\n- **Python version:** my local runs used Python 3.13 (the shared venv). CI uses 3.12.\n- **Packages suite locally:** 22 release-build tests failed only because my copy had no .git directory; CI has them all green.\n- **Branch protection settings** and which checks are required on main were not read.\n- **Out of scope as instructed:** the custom-potential caps and linter.",
+   "checks": [
+    {
+     "check": "(1) API killed mid-run and restarted: run completes and streams its events",
+     "command": "t1_restart.py ucgle 1; t1_restart.py qc 3 (SIGKILL the API after progress events, restart, reopen the SSE stream)",
+     "result": "Both runs completed. After the restart the stream replayed the same event ids as before the kill (6 of 12 and 3 of 5 events), then the rest, with no duplicates. The UCGLE-F1 stream showed M1 to M6, metrics and the result. The browser side does not cope: see gate-live-5.",
+     "verdict": "pass"
+    },
+    {
+     "check": "(2) Worker SIGKILLed mid-run: lease recovered, no duplicate results",
+     "command": "t2_worker.py kill",
+     "result": "The orphaned job process died with its worker. A second worker reclaimed the job at 57.8 s (60 s lease), attempt 2, completed at 73.2 s. One run_results row, one run_provenance row, one job, no incident.",
+     "verdict": "pass"
+    },
+    {
+     "check": "(2) Frozen worker resumes after its lease was taken over",
+     "command": "t2_worker.py stop (SIGSTOP, wait for takeover, SIGCONT)",
+     "result": "The old attempt's write was refused (JOB_LEASE_LOST), nothing was duplicated, and the stored result was unchanged.",
+     "verdict": "pass"
+    },
+    {
+     "check": "(2) Crash between run completed and job completed",
+     "command": "UPDATE jobs SET status='running', locked_until=now()-5s on a finished run in the throwaway database",
+     "result": "The stored result's SHA-256 was unchanged. The job row ends as 'failed' with JOB_LEASE_LOST although the run is completed, and an error log event follows the terminal event. Cosmetic only.",
+     "verdict": "pass"
+    },
+    {
+     "check": "(3) Workbench completes a cosmology and a chemistry run with no /fixtures/ request",
+     "command": "LIVE_API_PORT=18791 LIVE_WEB_PORT=14312 PW_CHROMIUM_PATH=/opt/pw-browsers/chromium bunx playwright test -c playwright.live.config.ts --trace off",
+     "result": "Chemistry, visualizer and readiness tests passed both times. The committed cosmology test failed 5 of 6 runs here on a keypress race in the spec (gate-live-11), not in the product. With a one-line wait added in my scratch copy it passed 3 of 3 with zero fixture reads. The 62-URL crawl also made no /fixtures/ request.",
+     "verdict": "pass"
+    },
+    {
+     "check": "(4) A1-A9, frontend contract, P1-01 to P1-04, frozen physics audit",
+     "command": "pytest -q audit/agent audit/physics tests/test_frontend_contract.py tests/unit/test_{m1_conformal,m2_trajectory,couplings,coupling_coefficients,m4_*,natural_benchmark}.py",
+     "result": "264 passed in 347 s, no skips or xfails.",
+     "verdict": "pass"
+    },
+    {
+     "check": "(4) Physics freeze unchanged",
+     "command": "dirhash --algorithm sha256 backend/audit/physics; git diff origin/main HEAD -- backend/audit/physics backend/audit/golden.lock .github/workflows/ucglef1-drift-alarm.yml",
+     "result": "42805c73538df5eb0f9eb109ead9a541253d5371d71eac5ea04be0ffaf8e92dd, equal to golden.lock. The diff against main is empty.",
+     "verdict": "pass"
+    },
+    {
+     "check": "(5) Finished runs reload byte-identical after a restart",
+     "command": "SHA-256 of 5 GET responses before and after a kill -9 of the API plus a Postgres restart",
+     "result": "All 5 identical.",
+     "verdict": "pass"
+    },
+    {
+     "check": "CI on 49c22ab (the head when I started)",
+     "command": "gh api repos/jamesrhule/cosmic-forge/commits/49c22ab.../check-runs",
+     "result": "Red. The frontend job failed at the dependency audit: 6 high/critical npm advisories (vite, cross-spawn, dompurify, ws). The backend job was cancelled by the next push. Superseded by 12dcddf.",
+     "verdict": "fail"
+    },
+    {
+     "check": "CI on 12dcddf (the current head)",
+     "command": "gh api repos/jamesrhule/cosmic-forge/commits/12dcddf.../check-runs",
+     "result": "16 of 16 successful. The audit gate reports 0 high/critical.",
+     "verdict": "pass"
+    },
+    {
+     "check": "CI jobs run what their names say",
+     "command": "job logs for 12dcddf",
+     "result": "backend 1202 passed, 1 xfailed; slow 3 passed; packages 404 passed, 7 skipped (optional libraries absent: pyblock2, qiskit_addon_sqd, azure.quantum, bloqade, netket, quimb); vitest 310; Playwright 186 on three browsers with the R19 check before and after; live 4 passed; the container smoke test ran a real job; verify-freeze reports 'freeze intact'; gitleaks scanned 580 commits. The SSR job checks HTTP status only.",
+     "verdict": "pass"
+    },
+    {
+     "check": "Signed-in Supabase user can use the workbench",
+     "command": "signin.mjs against the staging-flag build",
+     "result": "Fails. Every tenant-scoped call returns 400 TENANT_REQUIRED and the tenant picker is empty (gate-live-1).",
+     "verdict": "fail"
+    },
+    {
+     "check": "Workbench when the API is down",
+     "command": "crawl.mjs ... down",
+     "result": "Home returns 500, the runs list says 'No runs yet.', and the domain form says 'Loading manifest schema…' forever (gate-live-7).",
+     "verdict": "fail"
+    },
+    {
+     "check": "429 and 402 messages",
+     "command": "ui429.mjs (real 429 after 25 runs), ui402.mjs (mocked)",
+     "result": "Domain pages show clear plan text. The home page shows only the raw API message, without the upgrade hint. No crash.",
+     "verdict": "pass"
+    },
+    {
+     "check": "Refused run",
+     "command": "cosmology runs from the Configurator",
+     "result": "The run status says 'η_B not published' with the engine's reason and shows no number (the live spec asserts this text). On desktop it sits in an 18 px wide box (gate-live-3).",
+     "verdict": "pass"
+    }
+   ]
+  }
+ ],
+ "findings": [
+  {
+   "id": "r16-claims-1",
+   "severity": "MEDIUM",
+   "file": "docs/build/LEDGER.md",
+   "line": 1300,
+   "summary": "Five merged W1 lanes changed test assertions and expected values, but LEDGER 'Corrected tests' has no entry for them (R4, R15). Their removals are missing from 'Removals with replacement' too (R2).",
+   "scenario": "R4 allows a changed assertion only with a ledger entry quoting old, new and why. The LEDGER section goes from round 3 (PHYS3, OPS) straight to R5-PHYS and R5-OPS. Round 3B (API3, DB3, FE3, OPS2) and the P1-04 lane were never folded in, so their entries exist only in docs/build/lanes/W1-{api3,db3,fe3,ops2,p104}.md.\n\nExamples with no old/new entry in the LEDGER:\n- src/lib/visualizer/__tests__/domainFrames.test.ts, a test that exists on main. Its expected value changed from '/api/runs/chemistry/r/visualization' to '/api/qcompass/domains/chemistry.molecular/runs/r/visualization'. The LEDGER's only mention is '(+2)' new tests at line 1448, which reads as if no expectation changed.\n- test_m4_units_and_refusal.py::test_normalisation_residual_matches_a_full_rescaled_run: 'resid == approx(c - 1, rel=1e-9)' became 'resid <= 1e-6'.\n- test_run_result_refuses_eta_b_on_the_normalisation and test_m4_reports_that_it_has_not_applied_the_adiabatic_subtraction were renamed and their assertions replaced.\n- test_frontend_potential_configs.py::test_configurator_custom_snippet_is_refused_with_a_clear_422_message was replaced by an acceptance test.\n- Nine DB3 corrections, including test_runs_per_month_at_and_over_the_boundary and test_provenance_is_a_row_and_a_run_artifacts_object.\n- The OPS2 _CLEAN deploy-config fixture.\n- The e2e-live eta_B assertion.\n\nThe same gap leaves LEDGER lines 1112-1122 and 1236-1248 saying 'Carried into round 3B' with no closure. Line 1248 still says polyfill.io in mkdocs.yml is unfixed, although mkdocs.yml:66-70 no longer loads it. James reviews the LEDGER at each gate (Decision 22), so he would see none of these test changes. I read the lane-note proofs and found no correction that weakens a test; the defect is the missing record.",
+   "fix": "Fold the 'Corrected tests' sections of W1-p104, W1-api3, W1-db3, W1-fe3 and W1-ops2, and the 'Removals' sections of W1-api3, W1-db3, W1-fe3, W1-ops2, W1-r4-api and W1-r4-feops, into docs/build/LEDGER.md. Add one line closing the round-3B carried items, citing evidence/gate1-round2/round3b-fix-verify.txt, and correct the polyfill line.",
+   "preExistingOnMain": false,
+   "alreadyInLedger": "Not recorded. LEDGER:1241 records the same class of defect for lane PHYS3 only ('the lane's corrected-test entries existed only in the lane notes') and marks it addressed for PHYS3. LEDGER:136 and :292 do cover the adapter snapshot's audit_passed 10 to 12, and Decision-by-build 1 covers the phi0 part of one FE3 test.",
+   "confidence": "confirmed",
+   "lens": "r16-claims",
+   "verdict": {
+    "id": "r16-claims-1",
+    "verdict": "real",
+    "severity": "MEDIUM",
+    "evidence": "The LEDGER 'Corrected tests' section goes round 3 PHYS3 (line ~1565), round 3 OPS, then R5-PHYS and R5-OPS (lines 1619-1656). It has no sub-section for API3, DB3, FE3, OPS2 or P1-04.\n\nThese terms have 0 hits as old/new entries in LEDGER.md: runs_per_month_at_and_over, _CLEAN, normalisation_residual_matches, domainFrames path change.\n\nThe entries exist only in docs/build/lanes/W1-{db3:45-79, fe3:45-72, ops2:193-229, api3:69-82, p104:52-84}.md. I confirmed the domainFrames change against origin/main: '/api/runs/chemistry/r/visualization' became '/api/qcompass/domains/chemistry.molecular/runs/r/visualization'.\n\nLEDGER:1248 still reports polyfill.io, although mkdocs.yml:66-70 has removed it. The 'Removals' sections of the same lanes, plus r4-api and r4-feops, are also absent.",
+    "fixBeforeGate": true,
+    "reason": "R4 and R15 require the old/new/why entry in the ledger, and Decision 22 makes the ledger what James reviews at each gate. The lane notes hold the proofs, and I found no weakened assertion among those I read. The defect is the missing record. It is a docs-only fold-in, cheap and safe.\n\nIf physics wording about V2-V4 is copied over, follow Decision 23's wording rule (ledger at 80ddc50)."
+   }
+  },
+  {
+   "id": "r16-claims-2",
+   "severity": "LOW",
+   "file": "backend/src/ucgle_f1/m4_anomaly/anomaly.py",
+   "line": 194,
+   "summary": "P1-04's 'flag disagreement above 1e-8' between mpmath and scipy is untested, cannot fire in practice, and nothing reads it.",
+   "scenario": "quad_cross_check integrates one piecewise-linear interpolant with both libraries, split at every node, so both are exact by construction. Over 300 random integrands spanning 60 decades the worst disagreement was 3.7e-14, five orders below the threshold. With the return changed to (rel, False), test_m4_quad_cross_check.py, test_m4_units_and_refusal.py and test_run_result_wire_flags.py still pass (14 passed). quad_flag and quad_rel_disagreement are never read outside anomaly.py: eta_B_refusal, the S-audits and the RunResult do not use them. If P1-07 replaces the interpolant and the two libraries then disagree, eta_B would not be refused and nobody would see the flag. PROGRESS and the P1-04 evidence present the check as a working cross-check.",
+   "fix": "Add a test that forces the flag to True (for example by monkeypatching scipy_quad to return a value off by 1e-6). Make eta_B_refusal refuse, or the audit fail, when quad_flag is True. State in the evidence that today both libraries integrate the same interpolant, so the check covers library failure, not k-resolution.",
+   "preExistingOnMain": false,
+   "alreadyInLedger": "",
+   "confidence": "confirmed",
+   "lens": "r16-claims",
+   "verdict": {
+    "id": "r16-claims-2",
+    "verdict": "real",
+    "severity": "LOW",
+    "evidence": "backend/src/ucgle_f1/m4_anomaly/anomaly.py:165-194: both quadratures integrate the same np.interp interpolant, split at the nodes. In a scratch worktree I changed the return to (float(rel), False); tests/unit/test_m4_quad_cross_check.py, test_m4_units_and_refusal.py and tests/unit/test_run_result_wire_flags.py still gave 14 passed. eta_B_refusal (m7_infer/pipeline.py) never reads quad_flag. The only readers outside anomaly.py are scripts/p104_measure.py and tests. Partly refuted: evidence/P1-04.md:13 already says both integrate 'the same piecewise-linear interpolant', and the ticket's literal wording ('flag disagreement above 1e-8') is met.",
+    "fixBeforeGate": true,
+    "reason": "A real test gap and an inert flag, with no wrong output today because eta_B is refused for other reasons. Cheap and fail-closed: add a monkeypatched test that forces the flag True, and one line in eta_B_refusal that refuses when quad_flag is True."
+   }
+  },
+  {
+   "id": "r16-claims-3",
+   "severity": "LOW",
+   "file": "src/routes/qa.tsx",
+   "line": 29,
+   "summary": "In every build with VITE_API_URL (staging and production) GET /qa answers 500 instead of the intended 404 page.",
+   "scenario": "I built with scripts/e2e_live_serve.sh and requested /qa. It returned HTTP 500 with 'QA harness failed to load: no run kawai-kim-natural under cosmology', plus React error #520 in the console. The route is dev-only and is meant to show a 404 page in production, but its loader first calls getRun('kawai-kim-natural'), getRun('starobinsky-standard') and getScan(...). Since P4-02 removed the fixture fallback in API mode, those calls fail for any tenant and the error page is served before the component's DEV check. On main the same calls fell back to fixtures, so the 404 page rendered. deploy.yml:395 sets VITE_API_URL for every deploy, so the first staging deploy shows this. scripts/ssr_smoke.sh and the e2e-live job do not request /qa.",
+   "fix": "In the /qa loader, throw notFound() when !import.meta.env.DEV before any service call. Add /qa to the 404 checks in scripts/ssr_smoke.sh or to the live spec.",
+   "preExistingOnMain": false,
+   "alreadyInLedger": "",
+   "confidence": "confirmed",
+   "lens": "r16-claims",
+   "verdict": {
+    "id": "r16-claims-3",
+    "verdict": "real",
+    "severity": "LOW",
+    "evidence": "I built 49c22ab with VITE_API_URL and served it on workerd with a live API and worker. GET /qa returned 307, then 500, with 'QA harness failed'.\n\nCause: the loader in src/routes/qa.tsx:28-41 calls getRun('kawai-kim-natural') and others before the component's import.meta.env.DEV check at line 81. On main, getRun fell back to fixtures, so the 404 page rendered.",
+    "fixBeforeGate": true,
+    "reason": "The regression is confirmed and is a few-line fix: throw notFound() in the loader when not DEV. Nothing is exposed; the page just returns the wrong status. Same defect as gate-live-14 in the other batch; fix once."
+   }
+  },
+  {
+   "id": "r16-claims-4",
+   "severity": "NIT",
+   "file": "docs/build/evidence/P3-05.md",
+   "line": 30,
+   "summary": "A few evidence and progress statements are wrong or stale.",
+   "scenario": "(a) P3-05.md:30 records 'planErrors.test.ts 14 passed'. The file has had one commit (96b557c) and contains 12 tests; it runs as 'Tests 12 passed' locally and in CI. (b) PROGRESS's P4-01 row says the contract test covers 14 @endpoint annotations; there are 24 at HEAD, all covered. (c) P3-03.md:7 and :17 give the object path as run-artifacts/<run>/provenance.json; worker.py:728 has written provenance-<job>-<attempt>.json since round 3B. (d) P1-04.md opens with 'Status: OPEN-WITH-GAP' while PROGRESS says DONE; the DONE status appears only in the later sections of that file. (e) release-please.yml still says the cuda12 image waits on 'BLOCKED-ON-JAMES:cuda-image-r11 ... until James decides', which Decision-by-build 5 settled. A gate reviewer who takes these at face value gets the wrong count, path or status.",
+   "fix": "Correct the planErrors count, the annotation count and the provenance path. Put the current status on the first Status line of P1-04.md. Point the release-please.yml comment at Decision-by-build 5; test_security_gate1_release_r3b.py:152 pins the marker string, so change both together.",
+   "preExistingOnMain": false,
+   "alreadyInLedger": "",
+   "confidence": "confirmed",
+   "lens": "r16-claims",
+   "verdict": {
+    "id": "r16-claims-4",
+    "verdict": "real",
+    "severity": "NIT",
+    "evidence": "All five items checked. (a) planErrors.test.ts runs 12 tests; P3-05.md:30 says 14; the file has one commit (96b557c). (b) grep finds 24 @endpoint annotations in src; PROGRESS P4-01 and P4-01.md:25 say 14. (c) worker.py:728 writes provenance-<job>-<attempt>.json; P3-03.md:7 and :17 say <run>/provenance.json. (d) P1-04.md's first Status line is OPEN-WITH-GAP while PROGRESS says DONE. (e) release-please.yml lines 6, 26, 114, 123 and 124 still say cuda12 waits for James; Decision-by-build 5 settled it as never published. test_security_gate1_release_r3b.py:152 pins the marker string.",
+    "fixBeforeGate": true,
+    "reason": "Wrong or stale records only, no product effect. R16 asks for claimed-but-untrue statements to be corrected before merge, and these are text edits. For (e), change the workflow text and the pinned test string together, with a Corrected-tests entry."
+   }
+  },
+  {
+   "id": "r2-capabilities-1",
+   "severity": "HIGH",
+   "file": "backend/src/ucgle_f1/m8_agent/principal.py",
+   "line": 87,
+   "summary": "In an API build, a signed-in Supabase user cannot use the product. Every route returns 400 TENANT_REQUIRED without X-QCompass-Tenant, and that includes GET /api/qcompass/tenants, the only place the UI can learn which tenants exist.",
+   "scenario": "The staging build sets VITE_API_URL and VITE_QCOMPASS_AUTH=true. A user signs in with Supabase, and the signup trigger gives them a personal tenant. src/store/auth.ts starts with tenantId null and is filled only by TenantPicker, which calls listTenants(). contract_routes.py:83 uses require_scope('read'), which reaches authenticate() and raises 400 when the header is missing.\n\nReproduced on Postgres (only the token signature check stubbed): membership 'personal-e01d7b2ff3d8' exists, yet /tenants, /domains and /domains/cosmology.ucglef1/runs all return 400 'X-QCompass-Tenant header missing'. Reproduced through the real services in vitest: listTenants, listRuns and startRun all throw INVALID_INPUT with that message.\n\nTenantPicker.tsx:24 turns the error into an empty dropdown, so the user has no way forward except pasting an API key, which no UI or route issues. The live e2e misses this because it runs as the anonymous dev principal. A8 misses it because its tenants call already sends the header.",
+   "fix": "Let GET /api/qcompass/tenants verify the JWT without requiring a tenant, and return that user's memberships. In src/lib/sdk.ts authHeaders, default the tenant to the user's first membership (getDefaultTenantId in src/lib/tenants.ts exists and is unused), and send it whenever a Supabase session is used. Add a test that calls /tenants with a JWT and no header, and a live e2e as a signed-in user.",
+   "preExistingOnMain": false,
+   "alreadyInLedger": "",
+   "confidence": "confirmed",
+   "lens": "r2-capabilities: dropped capabilities and honesty (R2, R7, R9, R18, R20)",
+   "verdict": {
+    "id": "r2-capabilities-1",
+    "verdict": "real",
+    "severity": "HIGH",
+    "evidence": "I used a real ES256-signed token (JWKS stubbed only at the fetch) for a user whose signup trigger had created tenant 'personal-7fc54d067179'. Without the header, /tenants, /domains, /domains/cosmology.ucglef1/runs and /domains/hep/schema all returned 400 TENANT_REQUIRED. With the header, /tenants returned the tenant.\n\nprincipal.py:87 raises before any membership lookup. contract_routes.py:83 uses that dependency. src/lib/sdk.ts:44-48 sends the header only from the in-memory store. TenantPicker.tsx:21-25 is the only setter, and it swallows the error. deploy/web/staging.env sets VITE_QCOMPASS_AUTH=true. getDefaultTenantId (src/lib/tenants.ts:56) has no caller.",
+    "fixBeforeGate": true,
+    "reason": "I could not refute it. The /tenants contract (P4-01, P3-04) is a W1 deliverable and cannot be reached by the users it serves, so an API build is unusable to every signed-in user.\n\nMitigation: PLAN P4-06 (W3) owns the full tenant-picker page, and nothing is deployed yet. That does not cover the API contract or a default tenant. Treat this as the canonical entry for gate-live-1, and also take that finding's points: refetch on session change, auto-select a single tenant, persist the choice."
+   }
+  },
+  {
+   "id": "r2-capabilities-2",
+   "severity": "HIGH",
+   "file": "backend/src/ucgle_f1/m8_agent/qcompass_routes.py",
+   "line": 246,
+   "summary": "The gravity learned-Hamiltonian guard (R18) does nothing for API runs. _domain_run_result never fills is_learned_hamiltonian, provenance_warning or model_domain, so the page shows a learned-Hamiltonian result with no warning.",
+   "scenario": "Submit a gravity run with is_learned_hamiltonian true and a provenance_warning, and let the worker finish it. GET /api/qcompass/domains/gravity/runs/{id} returns only created_at, domain, id, label, payload, provenance and status. The flag and warning exist only inside provenance.error_mitigation_config and payload.result.\n\nDomainResult.tsx:33 tests run.is_learned_hamiltonian, which is undefined. Rendering the real JSON gave gravity-guard-blocked=false, gravity-result-with-warning=false and the plain 'Gravity · SYK / JT' card, with no banner and no model_domain badge. If a warning were ever missing from a stored result, the block would not fire either.\n\ndeploy/web/staging.env turns the gravity domain on. The wire model already has these fields, and the e2e guard spec covers fixtures only.",
+   "fix": "In _domain_run_result, copy is_learned_hamiltonian and model_domain to the top level, and provenance_warning, model_domain and is_learned_hamiltonian to provenance, from payload.result. Treat a gravity result that lacks the flag as blocked. Add a backend test that runs a learned SYK job through the worker, and a frontend test that feeds that JSON to DomainResult.",
+   "preExistingOnMain": false,
+   "alreadyInLedger": "",
+   "confidence": "confirmed",
+   "lens": "r2-capabilities: dropped capabilities and honesty (R2, R7, R9, R18, R20)",
+   "verdict": {
+    "id": "r2-capabilities-2",
+    "verdict": "duplicate",
+    "severity": "HIGH",
+    "evidence": "Reproduced on my own Postgres, API and worker. A syk_sparse run with is_learned_hamiltonian=true and a warning completed. Its GET response has no top-level is_learned_hamiltonian or model_domain, and no provenance.provenance_warning; they appear only in error_mitigation_config and payload.result. Rendering that JSON through DomainResult gave gravity-guard-blocked=false, gravity-result-with-warning=false and the plain gravity-result card.",
+    "fixBeforeGate": true,
+    "reason": "Real, but the same defect as gate-live-2, which also covers HEP, nuclear and the visualizer line. Count once, under gate-live-2. One mitigation: the worker refuses a learned run with no warning ('MUST set provenance_warning'), so only the display half of the guard is broken."
+   }
+  },
+  {
+   "id": "r2-capabilities-3",
+   "severity": "HIGH",
+   "file": "backend/src/ucgle_f1/m8_agent/qcompass_routes.py",
+   "line": 233,
+   "summary": "Computed results for the seven non-cosmology domains are not shown in an API build, and the chemistry page makes a false statement about them. The result components read the fixture layout, while the API nests everything under payload.result.",
+   "scenario": "I ran one real job per domain through the API and worker and rendered the returned JSON in DomainResult:\n- HEP: 'No particle observables reported.', although payload.result.particle_obs holds chiral_condensate -0.0638 and two more.\n- Nuclear: 'No nuclear observables reported.' and no model_domain badge, although the engine returned energy_gap 1.005, mixing_amplitude 0.9975 and model_domain 'effective_hamiltonian'.\n- Chemistry H2/STO-3G: 'Classical (unavailable) — No classical reference is feasible at this scale.', although the worker computed FCI = -1.13728 Ha. ChemistryResult.tsx:21 reads payload.classical_energy, but the value is at payload.result.classical_energy.\n- Condensed matter, AMO and statistical mechanics: only 'status_detail completed' and a hash.\n\nThe observables tables, energy comparison, literature compare and model-domain badges are PLAN Part 7 items that worked on main from fixtures. The live chemistry e2e passes because it checks only that the hash is visible.",
+   "fix": "Map the worker's result to the wire contract in _domain_run_result: particle_obs (converting unit to units and filling label, provider and backend), model_domain, and the energies at the level the UI reads. Alternatively, have the components read payload.result. Test it with real worker output for each domain, not fixtures, and make the live e2e assert the H2 energy.",
+   "preExistingOnMain": false,
+   "alreadyInLedger": "",
+   "confidence": "confirmed",
+   "lens": "r2-capabilities: dropped capabilities and honesty (R2, R7, R9, R18, R20)",
+   "verdict": {
+    "id": "r2-capabilities-3",
+    "verdict": "real",
+    "severity": "HIGH",
+    "evidence": "I ran chemistry, hep and nuclear jobs through the API and worker, then rendered the returned JSON with the real DomainResult component.\n- Chemistry: 'Classical (unavailable) - No classical reference is feasible at this scale.' although payload.result.classical_energy = -1.13728.\n- HEP: 'No particle observables reported.' although payload.result.particle_obs is populated.\n- Nuclear: 'No nuclear observables reported.' although energy_gap = 1.005 and model_domain = 'effective_hamiltonian'.\n\n_domain_run_result (qcompass_routes.py:~215-250) fills only id, domain, label, status, payload, provenance and created_at.",
+    "fixBeforeGate": true,
+    "reason": "Not refuted and not in the ledger. In an API build the UI makes false statements about computed results, which breaks R7 and R18 and loses Part 7 items. It overlaps gate-live-2, gate-live-4 and r2-capabilities-2 in the other batch. One mapping fix in _domain_run_result, tested with real worker output for every domain, covers all of them."
+   }
+  },
+  {
+   "id": "r2-capabilities-4",
+   "severity": "MEDIUM",
+   "file": "backend/src/ucgle_f1/m8_agent/server.py",
+   "line": 66,
+   "summary": "The API process exits at startup when DATABASE_URL is missing. R9 says a missing secret must never crash the app, and the LEDGER says routes answer 503 and /readyz reports not ready.",
+   "scenario": "env -u DATABASE_URL, then start uvicorn on build_app(). _lifespan calls get_store(), which raises DatabaseNotConfigured: 'ERROR: Application startup failed. Exiting.', exit code 3, and /healthz never answers. The same start works on main.\n\n'task serve-backend' and 'ucgle-f1-agent' therefore no longer start without Postgres. test_missing_database_url_is_503_blocked_on_james passes only because it creates TestClient without entering the lifespan, so it does not test the real server.",
+   "fix": "In _lifespan, catch DatabaseNotConfigured around get_store(), log the BLOCKED-ON-JAMES marker and carry on, or drop the eager call. Change the test to 'with TestClient(build_app()) as client'.",
+   "preExistingOnMain": false,
+   "alreadyInLedger": "The LEDGER [P3-01] BLOCKED-ON-JAMES:DATABASE_URL entry claims the opposite: 'If it is missing, routes return 503 ... and /readyz reports not ready.'",
+   "confidence": "confirmed",
+   "lens": "r2-capabilities: dropped capabilities and honesty (R2, R7, R9, R18, R20)",
+   "verdict": {
+    "id": "r2-capabilities-4",
+    "verdict": "real",
+    "severity": "MEDIUM",
+    "evidence": "Ran uvicorn on build_app with DATABASE_URL unset: 'DatabaseNotConfigured: BLOCKED-ON-JAMES:DATABASE_URL ... Application startup failed. Exiting.', exit code 3. Cause: get_store() in _lifespan (server.py:66). test_postgres_stores.py:221-241 builds TestClient without entering the lifespan, so it does not exercise startup. LEDGER.md:765 and evidence/P3-01.md:37 claim routes answer 503 and /readyz reports not ready, which is false for the real server.",
+    "fixBeforeGate": true,
+    "reason": "Breaks R9 ('never crashes the app') and contradicts the ledger. The fix is small: catch DatabaseNotConfigured in _lifespan, or drop the eager call, and enter the lifespan in the test."
+   }
+  },
+  {
+   "id": "r2-capabilities-5",
+   "severity": "MEDIUM",
+   "file": "backend/src/ucgle_f1/m8_agent/contract_routes.py",
+   "line": 102,
+   "summary": "GET /api/qcompass/verdict serves a hand-written sample as the latest verdict, with no sample or synthetic label. The real verdict pipeline's report cannot be served at all.",
+   "scenario": "On a production API with QCOMPASS_VERDICT_DIR unset, latest_verdict picks data/verdicts/sample.yaml. It says reviewer 'qcompass-verdict-bot', cosmology and HEP 'DELIVERED', 'MIS=18 reproduced on 49-atom array' and example.org archive links. The admin page would show this under 'QCompass · Phase-3 verdict' with no label.\n\nRunning the real pipeline (qcompass_bench.cli verdict run) on this head gives DELIVERED 0, PENDING 8. Pointing QCOMPASS_VERDICT_DIR at that output returns 500, because the report's shape (verdicts/criteria) is not VerdictSample. So the only verdict this endpoint can serve is the invented one (R7, R18).",
+   "fix": "Never serve sample.yaml as 'latest' outside dev; return 404 'no verdict report' instead. Add a synthetic field to the wire model and a badge on the page for the sample. Convert the pipeline's verdict_report.yaml to the wire shape, with a test that loads real CLI output.",
+   "preExistingOnMain": false,
+   "alreadyInLedger": "The LEDGER records the file move (correction 9), not that the sample is served unlabelled as the live report.",
+   "confidence": "confirmed",
+   "lens": "r2-capabilities: dropped capabilities and honesty (R2, R7, R9, R18, R20)",
+   "verdict": {
+    "id": "r2-capabilities-5",
+    "verdict": "real",
+    "severity": "MEDIUM",
+    "evidence": "With the admin dependency satisfied and QCOMPASS_VERDICT_DIR unset, GET /api/qcompass/verdict returned 200 with reviewer 'qcompass-verdict-bot', cosmology and hep DELIVERED, and example.org archive URLs. The body contains no 'synthetic' field.\n\nLoading the CLI's real verdict_report.yaml through contract_routes._load_verdict raised a ValidationError ('reviewer' and 'rows' missing), which would be a 500. That real report has 8 PENDING and 0 DELIVERED.",
+    "fixBeforeGate": true,
+    "reason": "P4-01 asked for the sample file's shape, not for serving the sample as the latest verdict. The LEDGER records only the file move. The route is admin-only, which limits exposure, so MEDIUM is right. Canonical entry for gate-live-9.\n\nMinimum fix: return 404 when no pipeline report exists, and accept the pipeline's own format."
+   }
+  },
+  {
+   "id": "r2-capabilities-6",
+   "severity": "MEDIUM",
+   "file": "src/routes/admin.verdict.tsx",
+   "line": 28,
+   "summary": "The verdict admin page (a PLAN Part 7 item) cannot show a report in any build.",
+   "scenario": "The page requires tenantId === 'tenant-admin', an id that exists only in public/fixtures/auth/tenants.json.\n- Fixture build: the id can be selected, but getVerdictReport() always throws because VITE_API_URL is unset.\n- API build: the picker is filled with real tenant slugs from the API (once finding 1 is fixed). No migration or seed creates a 'tenant-admin' tenant, so a real admin always sees 'Admin only'.\n\nOn main, an admin in a fixture build could see the report. The e2e spec tests only that non-admins are blocked.",
+   "fix": "Gate the page on the verified Supabase admin role alone, which is what the API checks. Drop the hard-coded tenant id. Add a test where an admin session in an API build sees the table.",
+   "preExistingOnMain": false,
+   "alreadyInLedger": "",
+   "confidence": "confirmed",
+   "lens": "r2-capabilities: dropped capabilities and honesty (R2, R7, R9, R18, R20)",
+   "verdict": {
+    "id": "r2-capabilities-6",
+    "verdict": "real",
+    "severity": "MEDIUM",
+    "evidence": "src/routes/admin.verdict.tsx:10 and :28 require tenantId === 'tenant-admin'. A repo-wide grep finds that id only in public/fixtures/auth/tenants.json. In API builds listTenants() returns database tenants, and no migration or seed creates that one, so the API's admin-role route cannot be reached from the page. The fixture-build half is not a defect: correction 9 removed the static verdict on purpose, and verdict.ts says why it is unavailable.",
+    "fixBeforeGate": true,
+    "reason": "A Part 7 item that no real admin can open in any shipped build. The fix is trivial: gate on hasRole('admin') and let the API decide. gate-live-10 is the same defect; keep this id."
+   }
+  },
+  {
+   "id": "r2-capabilities-7",
+   "severity": "MEDIUM",
+   "file": "backend/src/ucgle_f1/m8_agent/runs.py",
+   "line": 98,
+   "summary": "Agent runs with precision 'high' are sent to the gpu_small class, which no worker serves by default. They are refused on the free plan and wait forever on paid plans. The same config sent from the workbench is queued as cpu.",
+   "scenario": "Reproduced on Postgres:\n- POST /api/runs with precision=high on a free tenant returns 402 PLAN_GPU_REQUIRED.\n- On a pro tenant it returns 200, the job is queued as gpu_small, and a cpu worker claims nothing.\n- The same config on /api/qcompass/domains/cosmology.ucglef1/runs is queued as cpu with no GPU check.\n\nThe deploy workflow defaults GPU_MIN_INSTANCES to 0, and nothing scales that worker up. Queued jobs count against maxConcurrentJobs, so four of these fill a pro tenant's quota until someone cancels them. A GPU would not help yet either: the pipeline hard-codes use_diffrax=False, and the GPU path is P1-13 (W2). On main this route accepted the run and computed it in process on CPU.",
+   "fix": "Until P1-13 lands, enqueue high-precision runs as cpu on both routes, or decide the class in one shared function used by both. If gpu_small is kept, refuse at submit with a clear code when no GPU worker is available.",
+   "preExistingOnMain": false,
+   "alreadyInLedger": "Partly. PROGRESS lists GPU_MIN_INSTANCES >= 1 as a paid resource and the deploy YAML comment says gpu jobs wait. Not recorded: a CPU-only run being routed there, and the two routes disagreeing.",
+   "confidence": "confirmed",
+   "lens": "r2-capabilities: dropped capabilities and honesty (R2, R7, R9, R18, R20)",
+   "verdict": {
+    "id": "r2-capabilities-7",
+    "verdict": "real",
+    "severity": "MEDIUM",
+    "evidence": "Reproduced on Postgres. POST /api/runs with precision=high returned 402 PLAN_GPU_REQUIRED on free. On pro, four runs were accepted as gpu_small, the fifth returned 429 PLAN_CONCURRENT_JOBS_EXCEEDED, and Worker(cpu).run_once() claimed nothing. A later workbench submission by the same tenant was then also refused with 429.\n\nruns.py:98 chooses gpu_small. The platform route never does. deploy.yml:228 defaults GPU_MIN_INSTANCES to 0. pipeline.py:181 hard-codes use_diffrax=False.",
+    "fixBeforeGate": true,
+    "reason": "Partly recorded. evidence/P3-05.md and P3-07.md say high-precision runs are gpu_small and wait for GPU_MIN_INSTANCES, which matches P1-13. Not recorded: the two submit routes disagree, no GPU code path exists yet, and four such runs block all of a paying tenant's work.\n\nFix: choose the class in one shared function, cpu until P1-13. The existing plan-limit tests call the queue directly with cls='gpu_small', so they are unaffected."
+   }
+  },
+  {
+   "id": "r2-capabilities-8",
+   "severity": "MEDIUM",
+   "file": "backend/src/ucgle_f1/m8_agent/server.py",
+   "line": 288,
+   "summary": "The assistant chat breaks mid-stream instead of reporting a missing key, and an API build has no other path. Every model choice also goes to the Anthropic provider.",
+   "scenario": "POST /v1/chat over real uvicorn returned HTTP 200, no events and a cut connection (curl error 18). The server log shows 'RuntimeError: install backend[anthropic]'. The Dockerfiles install only the qcompass and viz extras, and deploy/qcompass-api.yaml passes no model key, so this is what the deployed image does. No BLOCKED-ON-JAMES:ANTHROPIC_API_KEY appears anywhere.\n\nThe UI will show 'Compute API unreachable', which is wrong. Main fell back to a transcript with a notice; W1 removed that. Two related defects:\n- src/services/assistant.ts never sends provider, so choosing the local Llama model or gpt-4o-mini still calls Anthropic.\n- The server's own error event is {\"message\": ...} with no 'type', so chat-drawer.tsx's evt.type === 'error' branch can never fire.",
+   "fix": "Wrap provider.stream in the event generator. On a missing package or key, yield an error event with type 'error', code UNAVAILABLE and the BLOCKED-ON-JAMES name. Add 'type':'error' to all chat error events. Derive the provider from the model id. Record in the LEDGER that live chat waits for P5-01.",
+   "preExistingOnMain": false,
+   "alreadyInLedger": "",
+   "confidence": "confirmed",
+   "lens": "r2-capabilities: dropped capabilities and honesty (R2, R7, R9, R18, R20)",
+   "verdict": {
+    "id": "r2-capabilities-8",
+    "verdict": "real",
+    "severity": "MEDIUM",
+    "evidence": "POST /v1/chat on my stack returned HTTP 200 and then curl error 18 with no events. The server log shows 'RuntimeError: install backend[anthropic] to use AnthropicProvider' from server.py:288. docker/Dockerfile.cpu:45 installs only the qcompass and viz extras. assistant.ts sends no provider, so ChatRequest.provider defaults to 'anthropic' for every model; the UI default is llama-3.1-8b-instruct-q4 (store/ui.ts:131). The server's error payload is {\"message\": ...} with no type, so chat-drawer.tsx's evt.type === 'error' branch cannot fire. ANTHROPIC_API_KEY appears nowhere in code as a BLOCKED-ON-JAMES marker.",
+    "fixBeforeGate": true,
+    "reason": "R9 requires a named BLOCKED-ON-JAMES degradation, not a cut stream. Live chat itself is P5-01. For Gate 1 it is enough to catch provider errors in event_stream, emit a typed error event that names the cause, and record the P5-01 dependency in the ledger. gate-live-8 is the same defect."
+   }
+  },
+  {
+   "id": "r2-capabilities-9",
+   "severity": "MEDIUM",
+   "file": "packages/qcompass-bench/src/qcompass_bench/runner.py",
+   "line": 36,
+   "summary": "'qcompass-bench run', the published CLI's main command, now fails with a traceback and computes nothing unless DATABASE_URL points at a migrated Postgres.",
+   "scenario": "With no DATABASE_URL, 'python -m qcompass_bench.cli run --domain chemistry --instance h2' prints the H2 row (-1.13728) on main. On head it raises DatabaseNotConfigured before running any fixture, rc 1. 'report' and 'leaderboard' fail the same way.\n\nThe benchmark itself needs no database; only recording does. Anyone who installs the PyPI package would need a Supabase database with service-role write access just to see a result. R9 asks for graceful degradation, and R2 asks that the replacement do everything the old one did.",
+   "fix": "In run_bench, compute and return the rows first. If the store cannot be built, print 'BLOCKED-ON-JAMES:DATABASE_URL: results not recorded' and still print the table with rc 0. For 'report' and 'leaderboard', print the marker and exit cleanly without a traceback.",
+   "preExistingOnMain": false,
+   "alreadyInLedger": "Partly. LEDGER [P3-01] says 'Calibration and the leaderboard have no non-DB mode any more'. It does not say that 'run' stops producing results or crashes.",
+   "confidence": "confirmed",
+   "lens": "r2-capabilities: dropped capabilities and honesty (R2, R7, R9, R18, R20)",
+   "verdict": {
+    "id": "r2-capabilities-9",
+    "verdict": "real",
+    "severity": "MEDIUM",
+    "evidence": "With DATABASE_URL unset, 'python -m qcompass_bench.cli run --domain chemistry --instance h2' exited 1 with a DatabaseNotConfigured traceback before running any fixture. 'leaderboard' failed the same way. runner.py:36 builds LeaderboardStore() before the loop. packages/qcompass-bench/README.md:20-22 documents these commands with no database step.",
+    "fixBeforeGate": true,
+    "reason": "LEDGER:772 records only that the leaderboard has no non-DB mode, not that 'run' stops computing. This is worse than recorded: it is a regression of a published CLI's main command (R2, R9). The fix is small: compute first, print the marker when results cannot be recorded, and exit cleanly for 'report' and 'leaderboard'."
+   }
+  },
+  {
+   "id": "r2-capabilities-10",
+   "severity": "MEDIUM",
+   "file": "backend/src/ucgle_f1/m8_agent/tools/simulator.py",
+   "line": 91,
+   "summary": "The benchmark catalogue is hard-coded empty in the API, so an API build's workbench shows '0 benchmarks available' and an empty 'Benchmark catalog' sheet.",
+   "scenario": "GET /api/benchmarks and the list_benchmarks tool (described as 'Return the canonical benchmark catalog (V1–V8)') always return {\"benchmarks\": []}. Fixture builds show 4 entries. W1's deploy workflow never ships a build without VITE_API_URL, so loading a benchmark configuration is lost in the shipped product.\n\nThe live e2e does not catch this. It waits for /benchmarks available/, which '0 benchmarks available' also matches.",
+   "fix": "Serve the catalogue from the backend, as was done for the literature references, with a test that it matches the frontend copy. Change the live e2e to require at least one entry.",
+   "preExistingOnMain": true,
+   "alreadyInLedger": "Not in the LEDGER. lanes/W1-fe3.md mentions in passing, under [D15], that GET /api/benchmarks 'serves an empty list'.",
+   "confidence": "confirmed",
+   "lens": "r2-capabilities: dropped capabilities and honesty (R2, R7, R9, R18, R20)",
+   "verdict": {
+    "id": "r2-capabilities-10",
+    "verdict": "real",
+    "severity": "LOW",
+    "evidence": "GET /api/benchmarks returns {\"benchmarks\":[]}; list_benchmarks() is a stub that is identical on main (git show origin/main). lanes/W1-fe3.md [D15] already notes the empty API list and routes the catalogue rework to P4-03 and P1-08; the LEDGER does not. The proposed fix is unsafe as written: two of the four frontend entries (bench-kawai-kim, bench-gb-off) still carry {f: 7e16, Lambda4: 2.5e-7}. validate_config accepts them, but coupling_profile refuses them ('trajectory covers tau >= -0.0013 only; M3 needs tau >= -5.0'), so serving the copy would ship configs that fail in the worker.",
+    "fixBeforeGate": false,
+    "reason": "Pre-existing, and the UI states the true count ('0 benchmarks available'), so nothing false is shown. Downgraded from MEDIUM. Add a ledger entry routing it to P4-03/P1-08 with the stale-parameter warning, and make the live e2e regex stop accepting 0. Same item as gate-live-15; count once."
+   }
+  },
+  {
+   "id": "r2-capabilities-11",
+   "severity": "MEDIUM",
+   "file": "src/routes/domains/$domain/runs.index.tsx",
+   "line": 29,
+   "summary": "In an API build, any API error on a domain's run list is shown as 'No runs yet.'",
+   "scenario": "A signed-in user hits the 400 from finding 1, or the API answers 401 or 503. listRuns rejects, '.catch(() => setRuns([]))' runs, and the page says 'No runs yet.' although the tenant has runs. visualizer.index.tsx:32 swallows the error the same way and shows an empty list. Round 2 fixed exactly this for /visualizer (ApiRunIndex has an error state) but not for these generic domain pages. On main, a list failure fell back to fixtures.",
+   "fix": "Give both pages loading, error and empty states, as ApiRunIndex has. Do the same for TenantPicker and for QcompassManifestForm's schema load.",
+   "preExistingOnMain": true,
+   "alreadyInLedger": "",
+   "confidence": "confirmed",
+   "lens": "r2-capabilities: dropped capabilities and honesty (R2, R7, R9, R18, R20)",
+   "verdict": {
+    "id": "r2-capabilities-11",
+    "verdict": "duplicate",
+    "severity": "MEDIUM",
+    "evidence": "runs.index.tsx:27-30 and visualizer.index.tsx:32-34 both use '.catch(() => setRuns([]))'. With the API killed, /domains/chemistry.molecular/runs showed 'No runs yet.'. gate-live-7 reports the same lines and the same behaviour, plus the form and home page.",
+    "fixBeforeGate": false,
+    "reason": "Duplicate of gate-live-7, which is the superset and is marked fix-before-gate."
+   }
+  },
+  {
+   "id": "r2-capabilities-12",
+   "severity": "MEDIUM",
+   "file": "public/fixtures/benchmarks/particle-suite.json",
+   "summary": "The HEP and nuclear Research pages show invented 'Measured' values with uncertainties and sigma scores as a leaderboard, with no synthetic label.",
+   "scenario": "In a fixture build, /domains/hep.lattice/research renders 'Particle suite — cross-domain leaderboard, Generated 2 May 2026' with rows such as chiral_condensate -0.187 ± 0.012 (0.33σ) and a literature heatmap. The file has no \"synthetic\": true, and particle-suite.tsx renders no badge.\n\nThe rows repeat numbers from schwinger-1plus1d.json, which is labelled synthetic on its own run page. The engine's classical value on its bundled L=10 instance is -0.064. The label test covers only the runs/ folders (R7).",
+   "fix": "Add \"synthetic\": true to the file and to SuitePayload, show SyntheticBadge in the header, and extend syntheticFixtures.test.ts to every fixture that carries result values.",
+   "preExistingOnMain": true,
+   "alreadyInLedger": "",
+   "confidence": "confirmed",
+   "lens": "r2-capabilities: dropped capabilities and honesty (R2, R7, R9, R18, R20)",
+   "verdict": {
+    "id": "r2-capabilities-12",
+    "verdict": "real",
+    "severity": "LOW",
+    "evidence": "public/fixtures/benchmarks/particle-suite.json has no 'synthetic' key. src/components/research/particle-suite.tsx renders 'Measured' value ± uncertainty, sigma and a heatmap with no badge. Not reachable in the shipped product: getParticleSuite() throws NOT_IMPLEMENTED when usesApi(), and deploy.yml:395 always builds with VITE_API_URL. It shows only in fixture or demo builds with the multi-domain flag on. Pre-existing on main. Correction 8 covered only the seven runs/ folders, and the ledger does not list this file.",
+    "fixBeforeGate": true,
+    "reason": "A plain R7 violation ('synthetic fixtures carry synthetic: true and the UI labels them'). LOW rather than MEDIUM because no deployed build shows it. Cheap: the flag, the badge and an extended fixture test. No R19 page is touched."
+   }
+  },
+  {
+   "id": "r2-capabilities-13",
+   "severity": "LOW",
+   "file": "src/routes/visualizer.tsx",
+   "line": 65,
+   "summary": "Four of the seven demo runs on /visualizer have no synthetic badge, while the other three do.",
+   "scenario": "f2-nieh-yan-demo, f3-large-N-demo, f5-resonance-demo and f7-stacked-demo have bundled timelines but no run fixture. syntheticRunIds therefore never includes them, on the index cards or on their own pages. Next to three badged cards, the missing badge suggests these four were computed. The page's metadata says it replays 'completed gravitational-leptogenesis runs'.",
+   "fix": "Put \"synthetic\": true in the timeline fixtures and drive the badge from that. Decision 22 lets the build decide this as a Decision-by-build with diff images, so it need not wait for James or P4-03. At minimum, move the residual from the lane note into the LEDGER.",
+   "preExistingOnMain": true,
+   "alreadyInLedger": "Not in the LEDGER; recorded only in docs/build/lanes/W1-fe3.md, 'Routed to later tickets': '[D16] The four demo timelines ... stay unbadged on /visualizer'.",
+   "confidence": "confirmed",
+   "lens": "r2-capabilities: dropped capabilities and honesty (R2, R7, R9, R18, R20)",
+   "verdict": {
+    "id": "r2-capabilities-13",
+    "verdict": "real",
+    "severity": "LOW",
+    "evidence": "src/routes/visualizer.tsx:63-68 derives badges from run fixtures only. The four f2/f3/f5/f7 demo timelines have no run fixture and no synthetic flag in public/fixtures/visualizations/*.json, while the page metadata says 'completed gravitational-leptogenesis runs'.\n\nIt is recorded in docs/build/lanes/W1-fe3.md:77, round3b-fix-verify.txt:199 and r19-rebaseline-a.md:18, routed to P4-03. It is not in the LEDGER.",
+    "fixBeforeGate": true,
+    "reason": "R7 requires a label on synthetic fixtures, and Decision 22 lets the build do this as a Decision-by-build. The code change is a few lines. It needs a /visualizer baseline, which is cheap if taken in the same CI render as the '/' baseline that gate-live-3 needs. If that rebaseline is deferred to the W2 one in Decision 23, the minimum before merging is a LEDGER entry."
+   }
+  },
+  {
+   "id": "r2-capabilities-14",
+   "severity": "LOW",
+   "file": "backend/src/ucgle_f1/m8_agent/mcp_server.py",
+   "line": 126,
+   "summary": "start_run, stream_run, scan_parameters and save_plan are advertised as tools but answer NOT_FOUND through both MCP and chat.",
+   "scenario": "Calling _dispatch for each of the 24 advertised tools returns \"no tool 'start_run'\" (and the same for the other three). They are listed by /mcp/tools and in the system prompt, so a model with a valid approval token cannot start a run, run a scan or save a plan. W1 added cancel_run to the dispatcher and _run_coroutine for async tools, so the missing ones are now simple to add. PLAN Part 7 promises 24 tools on one code path.",
+   "fix": "Dispatch start_run, scan_parameters and save_plan with the caller's tenant, and answer NOT_IMPLEMENTED with a pointer to the SSE route for stream_run. Add a test that no advertised tool answers 'no tool'. Otherwise record the gap against P5-01/P5-06.",
+   "preExistingOnMain": true,
+   "alreadyInLedger": "",
+   "confidence": "confirmed",
+   "lens": "r2-capabilities: dropped capabilities and honesty (R2, R7, R9, R18, R20)",
+   "verdict": {
+    "id": "r2-capabilities-14",
+    "verdict": "real",
+    "severity": "LOW",
+    "evidence": "I called all 24 advertised tools through POST /mcp/tools/{name}. Exactly start_run, stream_run, scan_parameters and save_plan answered 404 \"no tool '...'\". The dispatch list in mcp_server.py is missing these four on main too. The lane notes (W1-r4-api.md:126, W1-api3.md:89) already say scan_parameters is not dispatched; the LEDGER does not.",
+    "fixBeforeGate": false,
+    "reason": "Pre-existing and fails closed. Runs can still be started through POST /api/runs. Starting runs and streaming from the agent is P5-01, P5-06 and P5-07 work, and a new write path for agents needs its own approval and tenancy tests. Record the four names in the ledger against those tickets."
+   }
+  },
+  {
+   "id": "r2-capabilities-15",
+   "severity": "LOW",
+   "file": "backend/docs/agent_demo.ipynb",
+   "summary": "The agent demo notebook, which the backend README offers as the end-to-end walkthrough, now fails in its first cell.",
+   "scenario": "The notebook is unchanged since main, but the API it drives is not. On head with no setup, cell 0 fails with a TypeError because /mcp/tools returns a 401 error body. With a dev Postgres and anonymous access it reaches cell 6, then loops forever on 'while True', because runs now need a separate worker and the notebook starts none. On main, cells 0-5 ran and the same loop did not finish in 90 s.",
+   "fix": "Add a setup cell (local Postgres, dev principal) and run one worker step in process before polling, with a time limit. Or record the notebook as broken until P1-11 and say so in the README.",
+   "preExistingOnMain": true,
+   "alreadyInLedger": "",
+   "confidence": "confirmed",
+   "lens": "r2-capabilities: dropped capabilities and honesty (R2, R7, R9, R18, R20)",
+   "verdict": {
+    "id": "r2-capabilities-15",
+    "verdict": "real",
+    "severity": "LOW",
+    "evidence": "I ran the first code cell on head with no setup. /mcp/tools returned 401, then 'TypeError: string indices must be integers'. The run-polling cell loops 'while True' with no limit and nothing starts a worker. backend/README.md:102 offers the notebook as the end-to-end walkthrough. The notebook is unchanged since main.",
+    "fixBeforeGate": false,
+    "reason": "Real, but by the reviewer's own run it did not complete on main either, and PLAN P1-11 (W2) owns the notebook: its done-when is that the book, including this notebook, builds in CI from a clean environment. Add one LEDGER line routing it to P1-11 and a one-line note in backend/README.md. The notebook rewrite need not hold W1."
+   }
+  },
+  {
+   "id": "r2-capabilities-16",
+   "severity": "LOW",
+   "file": "backend/src/ucgle_f1/worker.py",
+   "line": 290,
+   "summary": "Domain run results sent to clients contain the worker's absolute filesystem path, which SEC-L4 was meant to remove from the API.",
+   "scenario": "For all seven domain runs I completed, GET run returned payload.result.sidecar_path = \"PosixPath('/…/.qcompass/artifacts/qcchem_….provenance.json')\". The value is Python's repr of the path, from _jsonable's fallback, and points at a file inside the worker's container that the client cannot use. SEC-L4 fixed only the submit response's provenanceSidecar.",
+   "fix": "Drop sidecar_path in handle_qcompass_run before saving, or replace it with the run-artifacts reference. Make _jsonable omit Path values instead of returning their repr. Add an assertion that stored payloads contain no absolute path.",
+   "preExistingOnMain": false,
+   "alreadyInLedger": "SEC-L4 covers provenanceSidecar only; this field is not mentioned.",
+   "confidence": "confirmed",
+   "lens": "r2-capabilities: dropped capabilities and honesty (R2, R7, R9, R18, R20)",
+   "verdict": {
+    "id": "r2-capabilities-16",
+    "verdict": "real",
+    "severity": "LOW",
+    "evidence": "Every completed domain run I made (gravity, nuclear, hep, chemistry) returned payload.result.sidecar_path = \"PosixPath('/tmp/.../qcompass/qcgrav_….provenance.json')\". Cause: the repr() fallback in worker._jsonable (worker.py:246), stored by handle_qcompass_run at :307. The ledger's SEC-L4 covers provenanceSidecar only.",
+    "fixBeforeGate": true,
+    "reason": "Minor information disclosure and a value useless to clients, but it breaks what SEC-L4 claims. Cheap and safe: drop sidecar_path or have _jsonable omit Path values, plus one assertion. Same item as gate-live-13; count once."
+   }
+  },
+  {
+   "id": "r2-capabilities-17",
+   "severity": "LOW",
+   "file": "packages/qcompass/README.md",
+   "line": 47,
+   "summary": "The meta-package README lists all eight domains under 'DELIVERED domains (Phase-3 verdict cut)', but the verdict pipeline marks none as delivered.",
+   "scenario": "The README says the list is updated by the monthly verdict workflow. Running the pipeline on this head gives DELIVERED 0, PENDING 8. If this README is the package's PyPI description, the claim is public. R18 allows 'delivered' only after the verdict says so.",
+   "fix": "Rename the section to 'Included domains', and state that each is pending its Phase-3 verdict.",
+   "preExistingOnMain": true,
+   "alreadyInLedger": "",
+   "confidence": "confirmed",
+   "lens": "r2-capabilities: dropped capabilities and honesty (R2, R7, R9, R18, R20)",
+   "verdict": {
+    "id": "r2-capabilities-17",
+    "verdict": "real",
+    "severity": "LOW",
+    "evidence": "packages/qcompass/README.md:47-53 lists all eight domains under 'DELIVERED domains (Phase-3 verdict cut)' and says the verdict workflow maintains the list. pyproject.toml:16 makes this file the package description. The verdict pipeline's report for this head has 8 PENDING and 0 DELIVERED.",
+    "fixBeforeGate": true,
+    "reason": "A plain R18 violation, already on main. It is a heading and wording change in one README, and it should land before the next release publishes the text."
+   }
+  },
+  {
+   "id": "db-grants",
+   "severity": "BLOCKER",
+   "file": "supabase/migrations/20261031160000_qcompass_backend_stores.sql",
+   "line": 1,
+   "summary": "No migration in this PR issues a table-level GRANT; every new public table (api_keys, tenant_budgets, scans, agent_*, run_provenance, job_events, runs/run_results/.. already existed on main but the P3-01 tables are new) relies entirely on Supabase's platform default privileges to reach anon/authenticated/service_role. The product database qcompass-staging was created 2026-11-02 (LEDGER Decision 20) — after the 2026-05-30 flip where new projects no longer auto-grant default privileges on new public objects (enforced for all projects 2026-10-30). On that project the tables have RLS but zero grants, so PostgREST returns 42501 for every client and, critically, `ucgle_f1.db.seed_admin.grant_admin_role` does `set local role service_role` and then INSERTs into public.user_roles as service_role (which also lost its default grant) -> 42501, so staging-db.yml exits 1 and the admin is never seeded and deploy.yml deploys nothing. The local test harness/CI never sees this because supabase_shim.sql runs `alter default privileges in schema public grant all ... to anon, authenticated, service_role` before the migrations, over-granting and hiding the break.",
+   "scenario": "Reproduced: created a DB, ran supabase_shim.sql, then revoked postgres's default privileges on public tables/sequences/functions from anon+authenticated+service_role (the 2026-05-30 default), then ran the 27 migrations and `python -m ucgle_f1.db.staging migrate|seed-admin`. migrate succeeds (owner role) but seed-admin -> rc1 'admin seed failed: InsufficientPrivilege: permission denied for table user_roles'; and as authenticated/anon/service_role every select/insert on runs/tenants/user_roles -> 42501. The identical flow with default grants in place (sim_old) seeds the admin and serves clients. The whole frontend Data API layer (src/lib/*.ts, listTenants, persistence) is dead on the real project.",
+   "fix": "Each migration that creates a client/service-reachable table must end with an explicit `grant select,insert,update,delete on public.<table> to anon, authenticated, service_role` (matching the role each RLS policy targets; service_role for API/worker tables), and `grant usage,select on all sequences`. Do not depend on the project's 'Automatically expose new tables' toggle. Verify once by running the migrations against a project created after 2026-05-30 (or with postgres default privileges revoked as the repro does) and confirming seed-admin and a PostgREST read succeed. (Internal bookkeeping tables `_qcompass_*` and the service-only functions should stay ungranted, as they already are.)",
+   "preExistingOnMain": false,
+   "alreadyInLedger": "",
+   "confidence": "confirmed",
+   "lens": "security-authdb",
+   "verdict": {
+    "id": "db-grants",
+    "verdict": "real",
+    "severity": "HIGH",
+    "evidence": "Reproduced on two fresh databases with all 27 migrations. With the shim's default privileges, seed-admin exits 0 and clients read. With postgres's defaults for public revoked from anon, authenticated and service_role, migrate exits 0, then seed-admin exits 1 with 'InsufficientPrivilege: permission denied for table user_roles'; anon, authenticated and service_role all get 42501 on runs, tenants and user_roles. pg_class.relacl shows only 'Dxt' (no select, insert, update or delete) for those roles on every product table. No migration grants table access beyond the profiles columns and the _qcompass_* tables; 20260425015026 says it relies on 'Supabase defaults'. Web search results for Supabase changelog 45329 give the dates as default for new projects 2026-05-30 and enforced on all projects 2026-10-30; I could not fetch the page itself (host blocked). LEDGER.md:76 says qcompass-staging was created 2026-11-02 and is empty.",
+    "fixBeforeGate": true,
+    "reason": "The only deploy target would fail to seed the admin and would refuse every client. HIGH rather than BLOCKER: it fails closed with no data exposure, Gate 1's literal conditions are local, and the project's exposure setting is unconfirmed. Still fix before merge, because merging to main triggers the staging deploy. Do not use the reviewer's blanket GRANT. It would undo the column-level lockdown of public.profiles for anon (20260425015026:53) and would hand client roles privileges on service-only tables such as agent_approval_tokens and api_keys. Grant per table and per role to match the policies, and make the test shim revoke the defaults so CI proves it."
+   }
+  },
+  {
+   "id": "authdb-jwt500",
+   "severity": "MEDIUM",
+   "file": "backend/src/ucgle_f1/m8_agent/supabase_auth.py",
+   "line": 283,
+   "summary": "verify_supabase_token lets a non-PyJWTError exception escape on a crafted JWT header, so an unauthenticated caller gets a 500 INTERNAL (and the WebSocket handshake raises an uncaught exception) instead of a clean 401 / 1008. Two triggers: (a) `alg = header.get('alg')` then `if alg not in {'RS256','ES256'}` raises `TypeError: unhashable type: 'list'` when alg is a JSON array; (b) when the token's `alg` names a family different from the JWKS key matched by `kid` (e.g. alg=RS256 with an EC kid), `jwt.PyJWK(match).key`/`jwt.decode(..., algorithms=[alg])` raises `TypeError: Expecting a PEM-formatted key`, which the surrounding `except jwt.PyJWTError` does not catch. In authenticate_websocket the `except HTTPException` likewise misses TypeError, so the handshake crashes.",
+   "scenario": "Reproduced against the live app: GET /api/qcompass/domains with a token header {alg:['ES256'],kid:'ec1'} -> 500 {code:INTERNAL}; with alg=RS256 over a kid that is an EC key in the JWKS -> 500 {code:INTERNAL} and an 'unhandled error' traceback logged; the WS /ws/.../events with the same mismatch raises TypeError out of the handler rather than closing 1008. No valid signature is needed, so any unauthenticated client can force 500s / error-log spam cheaply.",
+   "fix": "Guard the alg type before the set test (`if not isinstance(alg,str) or alg not in {'RS256','ES256'}: raise _unauthorized(...)`), and wrap the `jwt.PyJWK(match).key` + `jwt.decode` block to also catch TypeError/ValueError/InvalidKeyError and raise `_unauthorized('invalid token')`; alternatively verify the matched JWK's `kty`/`alg` matches the header alg before decoding. Ensure verify_supabase_token only ever raises HTTPException so authenticate_websocket's `except HTTPException` closes 1008.",
+   "preExistingOnMain": false,
+   "alreadyInLedger": "",
+   "confidence": "confirmed",
+   "lens": "security-authdb",
+   "verdict": {
+    "id": "authdb-jwt500",
+    "verdict": "real",
+    "severity": "MEDIUM",
+    "evidence": "Reproduced against the app with an EC key in the JWKS and unsigned tokens. Header {alg:['ES256'],kid:'ec1'} returned 500 INTERNAL. Header {alg:'RS256',kid:'ec1'} returned 500 INTERNAL with a logged traceback ending in 'TypeError: Expecting a PEM-formatted key'. HS256 correctly returned 401.\n\nsupabase_auth.py's 'alg not in {...}' and the 'except jwt.PyJWTError' block do not cover TypeError. authenticate_websocket catches only HTTPException.",
+    "fixBeforeGate": true,
+    "reason": "Not refuted. It fails closed, so there is no auth bypass. The impact is unauthenticated 500s and traceback log spam, which puts it at the low end of MEDIUM. Decision 14 makes medium and low security findings Gate 1 conditions, and the fix is a type check plus a wider except."
+   }
+  },
+  {
+   "id": "authdb-tenantkey",
+   "severity": "LOW",
+   "file": "backend/src/ucgle_f1/m8_agent/principal.py",
+   "line": 80,
+   "summary": "Principal.tenant_id for a Supabase caller is the raw X-QCompass-Tenant header, not the canonical tenant. A tenant's UUID matches case-insensitively in resolve_tenant/membership, so one user can authenticate as the same tenant under many spellings of its UUID, each of which becomes a distinct key in check.py's per-tenant compile-fairness map (compile_tenant(principal.tenant_id) -> _TENANT_ACTIVE[raw]). This bypasses MAX_COMPILES_PER_TENANT=2 (Decision-by-build / R4-API: 'no tenant can hold every slot'), letting a single tenant occupy all 4 global custom-potential compile slots and starve other tenants. The same unnormalized value is also the artifact-path component (_tenant_root/_viz_dir), so the same tenant's sidecars land in different directories depending on header case.",
+   "scenario": "Reproduced: a Supabase user submits 24 concurrent custom-potential runs under 24 distinct upper/lower spellings of its own tenant UUID; all authenticate, 4 compiles run and the rest 503, and a second tenant's single submit returns 503 UNAVAILABLE after a 5.6s wait — exactly what the per-tenant cap of 2 was meant to prevent.",
+   "fix": "Canonicalize the tenant before it leaves authenticate(): resolve X-QCompass-Tenant to the tenant's slug (or lowercased UUID) and set that as Principal.tenant_id, so the compile-fairness key and artifact paths are per real tenant. Note: check.py's compile child is owned by the active caps lane, but the root cause (unnormalized principal identity) is tenancy; coordinate so the fairness key is the canonical tenant.",
+   "preExistingOnMain": false,
+   "alreadyInLedger": "",
+   "confidence": "confirmed",
+   "lens": "security-authdb",
+   "verdict": {
+    "id": "authdb-tenantkey",
+    "verdict": "real",
+    "severity": "LOW",
+    "evidence": "principal.py's authenticate() returns the raw X-QCompass-Tenant header as Principal.tenant_id. With one real tenant and member, the header as lowercase UUID, uppercase UUID, mixed-case UUID and slug all authenticated and produced 4 distinct tenant_id values. submit_run passes that value to compile_tenant(), whose _TENANT_ACTIVE map is keyed on the raw string with a cap of 2 (check.py:60, :83, :119-125). Unhyphenated and braced forms were refused with 404. I did not re-run the 24-request starvation test.",
+    "fixBeforeGate": true,
+    "reason": "The per-tenant compile cap can be bypassed, but the global cap still holds and refusals are retryable 503s, so LOW. A small fix in principal.py, outside the caps lane. Canonicalise to the lowercase tenant UUID, not the slug: a user-owned tenant with slug 'dev' resolves to None by slug (auth.resolve_tenant). A user can still own several tenants, so this narrows the gap rather than closing it."
+   }
+  },
+  {
+   "id": "authdb-null-role",
+   "severity": "LOW",
+   "file": "supabase/migrations/20260427001133_95960952-918b-44fc-9590-1e3027620c93.sql",
+   "line": 180,
+   "summary": "The SECURITY DEFINER guard `if auth.role() not in ('service_role') then raise` fails open when the session has no role claim: `NULL not in ('service_role')` is NULL (not TRUE), so the raise is skipped and the body runs. claim_next_job still carries EXECUTE for anon/authenticated (unlike reap/heartbeat/complete, which this PR revokes from anon in 20261031180000/200300/105000). Not reachable through the Data API (PostgREST always sets role=anon/authenticated, so auth.role() is a non-null string and the guard fires), so this is a defense-in-depth gap, not a live bypass.",
+   "scenario": "Reproduced on a direct connection as a role with no request.jwt.claims set: `select * from public.claim_next_job('evil','{cpu}',60)` claimed and locked a queued job ('running','evil') instead of raising 'requires service role'. Via PostgREST with the anon key (role='anon') the same call correctly raises.",
+   "fix": "Make the guard NULL-safe, e.g. `if coalesce(auth.role(),'') <> 'service_role' then raise` (or `auth.role() is distinct from 'service_role'`), in claim_next_job/complete_job/heartbeat_job/reap_expired_jobs/prune_old_audit_rows. Optionally also `revoke execute on function claim_next_job from anon, authenticated` as the other job functions already do.",
+   "preExistingOnMain": true,
+   "alreadyInLedger": "",
+   "confidence": "confirmed",
+   "lens": "security-authdb",
+   "verdict": {
+    "id": "authdb-null-role",
+    "verdict": "real",
+    "severity": "LOW",
+    "evidence": "As anon and as authenticated with no request.jwt.claims, claim_next_job('evil', ...) returned a row in status 'running'. With role claims set, as PostgREST always sends them, it raised 'claim_next_job requires service role'. The same NULL-unsafe guard is repeated in this PR's 20261031180000, 20261031200300 and 20261102105000 migrations.",
+    "fixBeforeGate": true,
+    "reason": "Not reachable through the Data API, so this is defence in depth only, and claim_next_job itself is already on main. Decision 14 still counts low security findings as Gate 1 conditions. A new migration that revokes EXECUTE on claim_next_job from anon and authenticated, with a down migration, is enough and safe: no test or client calls it in those roles. Null-safe guards are optional."
+   }
+  },
+  {
+   "id": "authdb-conscript",
+   "severity": "LOW",
+   "file": "supabase/migrations/20260427001133_95960952-918b-44fc-9590-1e3027620c93.sql",
+   "line": 252,
+   "summary": "main's 'admins manage members' policy (WITH CHECK tenant_role(tenant_id,auth.uid()) in owner/admin) lets a tenant owner/admin INSERT any user_id into their own tenant's membership, and every authenticated user can read every user's auth UUID from public.profiles (the 20260425015026 column grant only REVOKEs id from anon, not authenticated). So an attacker can enumerate user ids and add a victim as a 'member' of the attacker's tenant without consent. This does not expose the victim's data to the attacker (the victim gains read access to the attacker's tenant, not vice versa), so impact is nuisance/spoofing (victim's tenant list and any per-tenant audit now shows the attacker's tenant); flagged because this PR's RLS leans entirely on tenant_members integrity.",
+   "scenario": "Reproduced: as authenticated attacker, `insert into tenant_members(tenant_id=<attacker tenant>, user_id=<victim uuid from profiles>, role='member')` succeeds (rowcount 1). The victim uuid is obtained from `select id from profiles` (7/7 rows visible to any authenticated user).",
+   "fix": "Product decision rather than a Gate-1 blocker: require an invite/accept flow for cross-user membership, or restrict the members INSERT WITH CHECK to self-join or to users the admin already shares a tenant with; and reconsider exposing profiles.id to authenticated (the frontend reads only display_name/handle/bio/avatar). If accepted as-is, record it as a known residual.",
+   "preExistingOnMain": true,
+   "alreadyInLedger": "",
+   "confidence": "confirmed",
+   "lens": "security-authdb",
+   "verdict": {
+    "id": "authdb-conscript",
+    "verdict": "real",
+    "severity": "LOW",
+    "evidence": "Reproduced: as role authenticated with the attacker's claims, an insert into tenant_members (attacker's tenant, victim's id, 'member') affected 1 row, and every profile id was visible. The policy is 'admins manage members' (20260427001133:256), unchanged by this PR. The side remark that the frontend does not need profiles.id is wrong: src/lib/profiles.ts filters by id and maps results by id for author badges.",
+    "fixBeforeGate": false,
+    "reason": "Pre-existing design on main (owners manage members). It gives the attacker no access to the victim's data; the victim gains read access to the attacker's tenant. An invite-and-accept flow is a product feature that belongs with P4-06. Record it as an accepted residual."
+   }
+  },
+  {
+   "id": "sec-api-1",
+   "severity": "LOW",
+   "category": "authorization",
+   "file": "backend/src/ucgle_f1/m8_agent/contract_routes.py",
+   "line": 130,
+   "short_summary": "literature /api/qcompass/* routes have no auth",
+   "summary": "GET /api/qcompass/literature/lattice-qcd and /nuclear declare no require_scope dependency, unlike every other /api/qcompass/* route (list_tenants needs read; verdict needs admin), so they are fully unauthenticated.",
+   "scenario": "In production (QCOMPASS_ENV=production, Cloud Run ingress:all per deploy/qcompass-api.yaml) an unauthenticated internet client GETs /api/qcompass/literature/lattice-qcd (and /nuclear) and receives the response. Confirmed live: lattice-qcd returns 200 with no bearer. The P3-04 / correction-9 model is that /api/qcompass/* requires at least the read scope; these two routes break that contract. Impact is informational only — the payload is published literature reference values (lattice-QCD / nuclear observables from cited papers), not tenant data or secrets.",
+   "fix": "Add dependencies=[Depends(require_scope(\"read\"))] to lattice_qcd_references and nuclear_references, matching list_tenants.",
+   "preExistingOnMain": false,
+   "alreadyInLedger": "",
+   "confidence": "confirmed",
+   "lens": "security-api",
+   "verdict": {
+    "id": "sec-api-1",
+    "verdict": "refuted",
+    "severity": "NIT",
+    "evidence": "docs/build/evidence/P3-04.md:22, under 'Scopes and routes', lists the public routes explicitly: '/healthz, /readyz, /metrics, /api/benchmarks (catalog; A8 pins it unauthenticated) and the literature references'. The endpoints return only published reference values, and the same JSON ships as a static file in public/fixtures/literature/. The unauthenticated 200 reproduces and is what the evidence says.",
+    "fixBeforeGate": false,
+    "reason": "The behaviour is documented as intended in the P3-04 evidence, and no tenant data or secret is exposed. The premise that every /api/qcompass/* route must require read is not what P3-04 decided."
+   }
+  },
+  {
+   "id": "sec-api-2",
+   "severity": "NIT",
+   "category": "info-disclosure",
+   "file": "deploy/qcompass-api.yaml",
+   "line": 16,
+   "short_summary": "/metrics publicly scrapeable (ingress all)",
+   "summary": "The API Cloud Run service sets run.googleapis.com/ingress: all and GET /metrics (observability.mount_metrics_route) has no auth dependency, so Prometheus metrics are publicly scrapeable in production.",
+   "scenario": "An unauthenticated client GETs https://<api>/metrics and reads qcompass_run_wallclock_seconds (per-domain run counts/latency), qcompass_audit_pass_count, qcompass_calibration_drift_total and qcompass_router_decisions_total labelled by provider name. No tenant identifiers or secrets are exposed, but operational volume and provider usage leak to anyone. The /metrics route predates this PR; the public exposure is created by the new ingress:all deploy YAML.",
+   "fix": "Gate /metrics behind require_scope (read/admin) or restrict it to an internal ingress / scrape network, as the worker uses ingress: internal.",
+   "preExistingOnMain": false,
+   "alreadyInLedger": "",
+   "confidence": "confirmed",
+   "lens": "security-api",
+   "verdict": {
+    "id": "sec-api-2",
+    "verdict": "refuted",
+    "severity": "NIT",
+    "evidence": "The route is unauthenticated, but the scenario's leak does not exist. No deployed code calls observe_run_wallclock, observe_audit_pass_count, increment_calibration_drift or increment_router_decision; the only caller is the traced() decorator, which nothing outside the A9 audit test uses. After running several jobs, GET /metrics had no line without the '_init' placeholder label. evidence/P3-04.md:22 also lists /metrics as a deliberately public route.",
+    "fixBeforeGate": false,
+    "reason": "No run counts, latencies or provider names can be read today. Add one line to the P3-09 (observability) routing: restrict or authenticate /metrics when real metrics are wired."
+   }
+  },
+  {
+   "id": "sec-api-3",
+   "severity": "LOW",
+   "category": "ci-gate",
+   "file": ".github/workflows/ucglef1-drift-alarm.yml",
+   "line": 72,
+   "short_summary": "physics-reviewed label check never fires",
+   "summary": "The 'Enforce physics-reviewed label on golden.lock change' step's if uses contains(github.event.pull_request.changed_files, 'backend/audit/golden.lock'). pull_request.changed_files is an integer (file count) in the webhook payload, so contains() is always false and the step never runs.",
+   "scenario": "A PR edits backend/audit/golden.lock to move the physics freeze. The label-enforcement step is skipped (condition always false), so the only remaining gate is the dirhash compare — which is satisfied simply by updating golden.lock to the new hash. The intended requirement that golden.lock changes carry the physics-reviewed label (PLAN R5/P1-12) is not enforced by this workflow, so the freeze can be moved without the label. Pre-existing on origin/main and unchanged by PR #5; PLAN R5 forbids editing this workflow, so the fix belongs to the P1-12 freeze process.",
+   "fix": "Determine changed files via the PR files API (or a pull_request labeled/synchronize event plus an explicit path check) rather than contains() over the integer changed_files; make the change only through the P1-12 freeze PR.",
+   "preExistingOnMain": true,
+   "alreadyInLedger": "",
+   "confidence": "confirmed",
+   "lens": "security-api",
+   "verdict": {
+    "id": "sec-api-3",
+    "verdict": "real",
+    "severity": "LOW",
+    "evidence": ".github/workflows/ucglef1-drift-alarm.yml:70-74 uses contains(github.event.pull_request.changed_files, 'backend/audit/golden.lock'). That payload field is an integer count, so the condition is never true. The file is unchanged from origin/main. .github/PULL_REQUEST_TEMPLATE/physics-reviewed.md:66 says 'CI blocks otherwise'. Not in the LEDGER.",
+    "fixBeforeGate": false,
+    "reason": "Real, but already on main and untouched by this PR. The dirhash comparison still works, and R5 allows golden.lock to change only in P1-12, so nothing in W1 exercises the label check. Record it in the LEDGER as a precondition for the P1-12 PR. It can be enforced by a separate check in ci.yml, which avoids editing the drift-alarm workflow."
+   }
+  },
+  {
+   "id": "sec-api-4",
+   "severity": "NIT",
+   "category": "supply-chain",
+   "file": ".github/workflows/ucglef1-drift-alarm.yml",
+   "line": 31,
+   "short_summary": "some workflows use floating action tags + no permissions block",
+   "summary": "codeql.yml, e2e-baselines.yml, phase3-verdict.yml and ucglef1-drift-alarm.yml pin actions by floating tag (@v4/@v3/@v2) while ci/deploy/release-please/staging-db pin by commit SHA; ucglef1-drift-alarm.yml also has no top-level permissions: block, so it runs with the repo-default token scope.",
+   "scenario": "A compromised upstream tag (e.g. astral-sh/setup-uv@v3 or actions/checkout@v4 in drift-alarm, which runs on pull_request) would execute in CI; with no top-level permissions block the drift-alarm job gets the repository's default GITHUB_TOKEN scope rather than a minimal read-only one. Fork PRs still receive a read-only token, limiting blast radius. All four files are unchanged by PR #5 (pre-existing on main).",
+   "fix": "Pin these actions to commit SHAs like the newer workflows, and add permissions: { contents: read } at the top of ucglef1-drift-alarm.yml (subject to R5 for the drift-alarm file).",
+   "preExistingOnMain": true,
+   "alreadyInLedger": "",
+   "confidence": "confirmed",
+   "lens": "security-api",
+   "verdict": {
+    "id": "sec-api-4",
+    "verdict": "real",
+    "severity": "NIT",
+    "evidence": "Confirmed: codeql.yml, e2e-baselines.yml, phase3-verdict.yml and ucglef1-drift-alarm.yml use @v4, @v3 or @v2 tags, and only the drift-alarm file has no permissions block. git diff origin/main shows this PR touches none of the four.",
+    "fixBeforeGate": false,
+    "reason": "Pre-existing hardening with no failure in this PR. The drift-alarm file may not be edited freely (R5; correction 10 authorised exactly two lines). LEDGER.md:906 already records the same tag-pinning residual for release-please.yml. Route all of it to P3-08."
+   }
+  },
+  {
+   "id": "sec-api-5",
+   "severity": "NIT",
+   "category": "defense-in-depth",
+   "file": "backend/src/ucgle_f1/m8_agent/models/registry.py",
+   "line": 116,
+   "short_summary": "model {mid} unvalidated into filesystem path",
+   "summary": "install_model/uninstall_model/model_status interpolate the route param mid into _MODELS_DIR / f\"{mid}.gguf\" and f\"{mid}.manifest.json\" with no safe_component/safe_join guard.",
+   "scenario": "POST /api/models/{mid}/install (admin scope) with a traversing mid would write/delete files outside the models dir. Tested: %2F-encoded traversal is decoded by Starlette and fails single-segment route matching (→ 404), and a plain mid without '/' cannot escape the directory, so it is not exploitable today. It remains unvalidated attacker-influenced input flowing into a filesystem path (admin-scoped), one routing change away from a traversal. registry.py is unchanged vs origin/main.",
+   "fix": "Apply safe_component(mid, 'model id') in _manifest_path and install/uninstall before building the path.",
+   "preExistingOnMain": true,
+   "alreadyInLedger": "",
+   "confidence": "plausible",
+   "lens": "security-api",
+   "verdict": {
+    "id": "sec-api-5",
+    "verdict": "refuted",
+    "severity": "NIT",
+    "evidence": "I sent POST /api/models/{mid}/install as admin. '..%2F..%2Fpwn', '%2e%2e%2f...', '..%252Fpwn' and '..' all returned 404 and wrote nothing. '..%5Cpwn' created a file literally named '..\\\\pwn.gguf' inside the models directory. No file was written outside it. Only the three server.py routes call these functions; no tool passes a JSON-supplied id.",
+    "fixBeforeGate": false,
+    "reason": "There is no working failure scenario, as the finding itself says. The route parameter cannot contain '/', and the route needs admin scope. Adding safe_component is optional hardening."
+   }
+  },
+  {
+   "id": "physics-1",
+   "severity": "MEDIUM",
+   "file": "backend/src/ucgle_f1/m7_infer/couplings.py",
+   "line": 59,
+   "summary": "The recorded Kawai-Kim mapping (Decision 11's 'like for like') evaluates xi_KK at the wrong field value. xi_KK'/8 is off by 6 to 11 orders of magnitude, and both couplings have the wrong sign.",
+   "scenario": "In 1702.07689 the field rolls from 0 to a minimum at phi = pi f (27.3 M_Pl). M2 puts the minimum at phi = 0, so phi_KK = pi f - phi_M2. V is unchanged by this shift, but xi_KK(phi) is not. natural.py:11-13 says 'M2's minus sign loses nothing', and couplings.py:59-65 says xi stands for xi_KK'/8 and that gamma = 1 means theta_grav/f_a = +1/2.\n\nReproduced with kkmap.py for delta = -1:\n- At M2's phi, xi_KK'/8 runs from -64 to -0.23. That is exactly the ledger's [-63, -0.2].\n- At the paper's phi_KK = 21.1 to 26.3, it runs from -2.0e8 to -3.5e10.\n- With the correct values |H xidot/2| = 1.7 and |xiddot/2| = 2.1 at epsilon = 1, which matches the paper's Fig. 1 (order-1 B/A).\n- With the recorded values the GB term is about 1e-10, so the paper's instability never occurs.\n- Because phi_M2 decreases, the equivalents are xi > 0 and theta_grav/f_a = -gamma/2. The CS sign, and so the lepton-number sign, is flipped.\n\nP1-08's kawai_kim_v2.yaml is routed with the wrong numbers (LEDGER lines 1144 and 1182, lanes/W1-physics-3.md line 118), so V2 recovery would fail for a bookkeeping reason and look like a physics gap.\n\nTwo more things P1-08 needs are recorded nowhere:\n- At these couplings M2 must include the paper's Eq. 7 GB back-reaction. M2 ignores xi.\n- The paper's amplification happens after epsilon = 1. M3 and M4 stop at epsilon = 1 at every precision (N_after_end = 0), although pipeline.py says V2 recovery needs only precision='high'.\n\nThe docstring also still says arXiv is unreachable, but the P1-04 lane has since fetched the paper.",
+   "fix": "Correct the docstrings in couplings.py and natural.py: phi_KK = pi f - phi_M2, xi equivalent +2e8 to +3.5e10 over the window, theta_grav/f_a = -gamma/2. Correct the P1-08 routing entries by a new ledger entry. Route the GB back-reaction and the post-inflation window to P1-08. Add a small test that evaluates xi_KK' at phi_KK and checks |H xidot_KK/2| is of order 1 at the end of inflation. Remove the stale 'arXiv unreachable' sentence.",
+   "preExistingOnMain": false,
+   "alreadyInLedger": "LEDGER lines 919-921, 1144 and 1182 record the wrong values as correct ('xi_KK'/8 in [-63, -0.2] over the window', 'theta_grav/f_a = gamma/2 = 0.5'). The error itself is not recorded.",
+   "confidence": "confirmed",
+   "lens": "physics",
+   "verdict": {
+    "id": "physics-1",
+    "verdict": "real",
+    "severity": "MEDIUM",
+    "evidence": "Checked against the paper text. Eq. 5 is V = Λ⁴(1 + cos φ/f), and the field rolls through 0 < φ < πf to the minimum at φ = πf; M2's minimum is at φ = 0, so φ_KK = πf − φ_M2. Re-ran the mapping at f = 8.7: ξ_KK'/8 at M2's φ is −63.9 to −0.23, which is exactly the ledger's [−63, −0.2]. At φ_KK = 21.1 to 26.3 it is −1.99e8 to −3.5e10. An independent asymptotic check, (1 − (π/3)e^φ)/8, gives −1.985e8 at 21.14. The correct values give |H ξ̇/2| = 1.72 and |ξ̈/2| = 2.10 at ε = 1, i.e. order-1 B/A as in the paper's Fig. 1. ϑ = γφ_KK also flips the sign of the CS map to −γ/2. The wrong statements are in couplings.py:59-65, natural.py:11-13 and LEDGER 919-921, 1144 and 1182. couplings.py also still says arXiv is unreachable.",
+    "fixBeforeGate": true,
+    "reason": "No run result changes today, because UCGLE-F1's own xi and theta_grav are used. But this mapping is a P1-03 deliverable under Decision 11 and is wrong by 6 to 11 orders of magnitude and in sign. P1-08 is routed to use it and would record a false physics gap. The fix is docstrings, a new correcting ledger entry and a small test. Note the GB back-reaction (Eq. 7) and the post-inflation window for P1-08 at the same time."
+   }
+  },
+  {
+   "id": "physics-2",
+   "severity": "MEDIUM",
+   "file": "backend/src/ucgle_f1/m4_anomaly/physical.py",
+   "line": 64,
+   "summary": "Delta N_L is labelled n_L/s at reheating on the claim that n_L a^3 is conserved after inflation. By M4's own anomaly formula it is not: the band's charge falls by at least 2e6 before T_reh. The V4 route makes the same assumption, so the cross-check cannot see it.",
+   "scenario": "V3 Eq. 2.24/2.28 gives a^3 n_L(tau) proportional to the integral of Sum lambda k(|h'|^2 - k^2|h|^2) at every time, not only at tau_end. That bracket is constant only while a mode is superhorizon. After re-entry it decays as the wave becomes free.\n\nOn the fixture (T_reh = 1.5e9 GeV, w = 0) the horizon shrinks by 7.6e-5 before reheating, so every fast-band mode is inside it at T_reh, with k/(aH) from 1.5 to 147.\n\nI evolved the modes through epsilon = 1 and w = 0 to T_reh (after.py). |S(T_reh)|/S(tau_end) runs from 5.8e-2 at the lowest k to 1.4e-9 at the top of the band. The band-integrated ratio is at most 4.2e-7. The reported Y_L is therefore the tau_end charge diluted, not the yield at reheating.\n\nv4_route.py:31-33 uses the same 'n_L/rho is conserved' step, so S5 = PASS_P at 5.4e-7 while both are wrong by the same factor. Decision-by-build 32's list of shared inputs omits this, and v4_route.py's docstring counts the dilution as independent.\n\nNo user sees the number, because eta_B is refused on the UV band. But the P1-07/P1-08 plan for lifting that refusal does not mention it, so a UV-converged run would publish an overestimate.",
+   "fix": "State the assumption in physical.py, v4_route.py and S5's docstring, and add it to the shared-input list in the ledger. Route to P1-07/P1-08: evaluate the bracket at T_reh, or show the contributing modes are frozen until the lepton number is fixed. Until then either add an eta_B_refusal condition for bands that re-enter before T_reh, or rename the quantity to the end-of-inflation charge.",
+   "preExistingOnMain": false,
+   "alreadyInLedger": "Decision-by-build 22 records 'matched to reheating with w = 0, so Delta N_L = n_L T_reh/(4H_end^2)' as a decision. It does not record that n_L a^3 is not conserved for these modes, and Decision-by-build 32 does not list it as shared.",
+   "confidence": "confirmed",
+   "lens": "physics",
+   "verdict": {
+    "id": "physics-2",
+    "verdict": "real",
+    "severity": "LOW",
+    "evidence": "Checked independently with the exact matter-era solution h proportional to 3 j1(x)/x. With rho_end = 2.57e-11 and T_reh = 1.5e9 GeV, aH shrinks by 7.63e-5. The peak bracket relative to its value at the end of inflation is 0.12 at k/(aH) = 1.3, 1.3e-5 at 13 and 2.0e-9 at 131. That matches the reviewer's per-mode numbers, and the band integral is dominated by the top of the band.\n\nphysical.py's 'Reheating' paragraph and v4_route.py:31-33 both state conservation. Decision-by-build 32 does not list it as shared.\n\nThe conversion Y = n_L(tau_end) T_reh/(4 H_end^2) is exactly the w = 0 case of 2007.08029 Eq. 4.8, the paper the ticket cites. delta_N_L and n_L_end never enter RunResult.",
+    "fixBeforeGate": true,
+    "reason": "The physics holds, but I lower the severity. The code follows the cited paper's conversion (R6), eta_B is refused, and no user sees the number, so nothing wrong is published today.\n\nThe risk is that P1-07/P1-08 lift the refusal without knowing this. The gate fix is text only: state the assumption in both docstrings and in Decision-by-build 32's shared list, and route it to P1-07/P1-08 as a condition for lifting the refusal. Do not rescale the value, and use Decision 23's wording rule."
+   }
+  },
+  {
+   "id": "physics-3",
+   "severity": "MEDIUM",
+   "file": "backend/src/ucgle_f1/m7_infer/audit.py",
+   "line": 185,
+   "summary": "S10 'Ghost bound (V5)' reads only beta_plus. For every theta_grav the UI allows, the helicity that goes unstable is minus, so the check passes while the run diverges.",
+   "scenario": "On this potential, and for all theta_grav in [0, 2 pi] with f_a > 0, A_+ is positive and A_- is negative. Fixture config at 'fast', changing only f_a (GeV, free-form in the UI):\n- f_a = 1e7: max|b+|^2 = 3.2, max|b-|^2 = 1.27e7, F_GB = 1.28e6, S10 = PASS_S with value 3.2 (the threshold is 1e6), S9 = PASS_P.\n- f_a = 3e6: F_GB = 1.9e22, S10 = PASS_S.\n- f_a = 1e6: F_GB = 3.4e63, S10 = PASS_S.\n- f_a = 1e3: the minus helicity overflows at chiral.py:189 and the run fails with a bare OverflowError after 132 s.\n\nThe audit report a user reads therefore certifies the ghost bound on runs that violate it. The line is unchanged from main, but the P1-03 physical default is what makes the regime reachable.",
+   "fix": "Take the maximum over both helicities. audit.py is outside the frozen directory. Add a test at f_a = 1e7 GeV that expects FAIL. In chiral.py, turn a non-finite or overflowing |alpha|^2 into the existing refusal path instead of an OverflowError.",
+   "preExistingOnMain": true,
+   "alreadyInLedger": "",
+   "confidence": "confirmed",
+   "lens": "physics",
+   "verdict": {
+    "id": "physics-3",
+    "verdict": "real",
+    "severity": "MEDIUM",
+    "evidence": "audit.py run_s10_ghost_bound reads only modes.beta_plus. Re-ran on the fixture at 'fast' with f_a = 1e7 GeV: max|b+|² = 3.21, max|b−|² = 1.27e7, F_GB = 1.28e6, and S10 = PASS_S with value 3.21 against a 1e6 threshold. At 1e8 and above the two helicities are comparable, so nothing is hidden there. The reviewer's saved outputs show S10 PASS_S at F_GB = 1.9e22 and 3.4e63, and an OverflowError at chiral.py:189 for f_a = 1e3; I read those but did not re-run them.",
+    "fixBeforeGate": true,
+    "reason": "The audit certifies the ghost bound on runs that violate it by orders of magnitude, and f_a is a free-form UI field. The line predates the PR, but P1-03's physical default makes the regime reachable. One-line fix (maximum over both helicities) plus a test; audit.py is not in the frozen directory."
+   }
+  },
+  {
+   "id": "physics-4",
+   "severity": "MEDIUM",
+   "file": "backend/src/ucgle_f1/m7_infer/couplings.py",
+   "line": 81,
+   "summary": "Nothing checks that the first-order expansion is valid or that the tensor sector is ghost-free. Runs with k g >> 1 or G_T < 0 publish F_GB as computed, with S5, S9 and S10 passing.",
+   "scenario": "The A/B/C coefficients (M3 and the V4 route), and M4's linear response in g, need delta_T, Delta and k g << 1. No code tests this. 2007.08029 Eq. 2.10 states the ghost bound explicitly.\n\nReproduced at 'fast' with the fixture config:\n- f_a = 1e8 GeV, theta 0.78: k g = 57 on M3's grid and 125 at M4's start, so one helicity has Q = 1 - lambda k g < 0. The run reports F_GB = 0.34, V4 disagreement 5.5e-7 (S5 PASS_P), S9 PASS_P, S10 PASS_S. Both routes are linear in g, so they agree on an invalid number. k g reaches 1 at M4's start near f_a = 1e10 GeV, inside the usual axion range the field label suggests.\n- xi = -1e10 (accepted by the API, agent and scans): G_T = -1.56 inside M3's window, a graviton ghost. F_GB = 0.233, S9 PASS_P, S10 PASS_S.\n- xi = +3e9: G_T reaches 1.7. F_GB = 0.246 with S9 and S10 passing.\n\neta_B stays refused in every case, but F_GB has no refusal, and the paper-valued xi (physics-1) lies in this regime.",
+   "fix": "Compute the minimum of G_T and F_T, and the maximum of |delta_T|, |Delta| and |k g|, from CouplingArrays over the window and band. When G_T <= 0 or |k g| >= 1, fail S10, add the reason to eta_B_refusal, and mark F_GB not valid. Flag loss of first-order validity below that. This gives S10 the real ghost condition instead of a proxy.",
+   "preExistingOnMain": false,
+   "alreadyInLedger": "Decision-by-build 24 and 32 record 'first order in the CS coupling' as a shared choice, with k g about 1e-12 on the fixture. No entry records a missing validity or ghost check.",
+   "confidence": "confirmed",
+   "lens": "physics",
+   "verdict": {
+    "id": "physics-4",
+    "verdict": "real",
+    "severity": "MEDIUM",
+    "evidence": "I ran the fixture config at 'fast'.\n- f_a = 1e8 GeV: max |k g| = 57.6 in M3's window, F_GB = 0.342, S5 PASS_P, S9 PASS_P, S10 PASS_S.\n- xi = -1e10: G_T between -1.56 and -1.37 in the window, F_GB = 0.233, S9 PASS_P, S10 PASS_S. S5 does fail here.\n- xi = 3e9: G_T up to 1.77, F_GB = 0.246, S9 and S10 pass.\n- f_a = 1e10: |k g| = 0.58 with every check passing.\n\nNo code computes min G_T, min F_T or max |k g|. src/lib/validity.ts checks no f_a range, so the f_a = 1e8 config shows 'physically admissible'.",
+    "fixBeforeGate": true,
+    "reason": "Not refuted. The summary slightly overstates S5: it passes for the large-f_a-coupling case, not for the G_T < 0 case. A ghost-ridden run gets a published F_GB and a passing 'Ghost bound' audit, and f_a = 1e8 GeV is an ordinary axion value.\n\nThe arrays needed are already in CouplingArrays, and audit.py is outside the frozen directory. Fix together with physics-3, since both change S10."
+   }
+  },
+  {
+   "id": "physics-5",
+   "severity": "MEDIUM",
+   "file": "backend/src/ucgle_f1/m3_modes/chiral.py",
+   "line": 136,
+   "summary": "F_GB is mostly a basis mismatch, not Gauss-Bonnet amplification. M3 starts and projects modes with k instead of omega = k sqrt(1+C), so a constant sound-speed shift alone gives |beta|^2 of about (C/4)^2. On the default config the published value is entirely the Chern-Simons part.",
+   "scenario": "1702.07689 Eq. 13 starts modes as exp(-i omega eta)/sqrt(2 omega). M3 uses exp(-ik tau)/sqrt(2k) and _bogoliubov projects on k. Since P1-03 added C, which does not fall off at large k, every sub-horizon mode gets |beta|^2 of order (C/4)^2.\n\nReproduced with fgb.py at xi = 1e7, theta = 0, window [-5, -1], solving the same mode equation:\n- k = 10: M3 gives 9.1e-7. Adiabatic start and projection give 9.3e-15.\n- k = 5.2: 1.4e-6 against 1.9e-13.\n- k = 1.4: 6.8e-7 against 2.8e-10.\n- (C/4)^2 is 4.0e-7 at the start and 3.5e-7 at the end.\n\nSo the reported 'transient GB amplification factor' overstates real mode production by 3 to 8 orders for sub-horizon modes. test_gb_signal.py certifies the artefact as 'a resolvable Gauss-Bonnet signal'.\n\nSeparately, with the UI's default couplings F_GB is 2.80613414e-17 at xi = 0.0085 and 2.80613400e-17 at xi = 0, so the headline F_GB is CS mixing. F_GB is published in RunResult, metrics, scans and the adapter with no caveat.",
+   "fix": "Start and project in the adiabatic basis (omega_lambda and its derivative at each end), or subtract the end-point dressing. If the M3 basis change stays with P1-07, say now in the F_GB docstring, RunResult schema and ledger that the value is basis-dependent, contains the CS part and is not the paper's amplification. Extend the P1-07 routing with these numbers.",
+   "preExistingOnMain": false,
+   "alreadyInLedger": "Partly. The ledger routes 'the -a''/a term is outside B (M3 Minkowski/WKB basis)' to P1-04/P1-07, and couplings.py says the same. Neither says that the sound-speed term makes F_GB a basis artefact, nor that the default F_GB is CS-only. This is worse than recorded, because the PHYS3 entry presents the value as the resolvable GB signal.",
+   "confidence": "confirmed",
+   "lens": "physics",
+   "verdict": {
+    "id": "physics-5",
+    "verdict": "real",
+    "severity": "LOW",
+    "evidence": "Re-ran at xi = 1e7, theta = 0: k = 10 gives M3 9.1e-7 against 9.3e-15 in the adiabatic basis; k = 5.18 gives 1.4e-6 against 1.9e-13; (C/4)² is 3.5e-7 to 4.1e-7. On the default config F_GB is 2.806134139836e-17 at xi = 0.0085 and 2.806134000606e-17 at xi = 0, so it is CS mixing. Against the claim: for k = 0.1 and 0.19, which start with k|τ| < 1, the adiabatic value is larger (2.9e-3 against 9.8e-8), so 'overstates' holds only for sub-horizon modes. couplings.py already says M3 uses a Minkowski/WKB basis and that F_GB 'measures coupling-induced mixing', with the basis change routed to P1-07. No UI component renders F_GB.",
+    "fixBeforeGate": true,
+    "reason": "The basis choice is recorded; the new parts are the sound-speed artefact and that the default value is CS-only. Downgraded because F_GB reaches users only through the API, metric events and scans, not a rendered headline. Do the wording part now: the chiral.py and couplings.py docstrings, and a ledger line in the P1-07 routing with these numbers. Leave the solver basis change to P1-07."
+   }
+  },
+  {
+   "id": "physics-6",
+   "severity": "LOW",
+   "file": "docs/build/LEDGER.md",
+   "line": 1182,
+   "summary": "The V2 paper and the pipeline use anomaly coefficients that differ by 24 in size and in sign, and this is not recorded for P1-08.",
+   "scenario": "1702.07689 Eq. 1 has div J = +3/(16 pi^2) RR~. M4 uses 2007.08029 Eq. 2.24, N_{R-L}/(24(4 pi)^2) = -3/(384 pi^2), with the same RR~ = (1/2) eps R R. For identical modes the paper's n_L (Eq. 17) is 24 times larger in magnitude. A V2 'within 10%' test against the paper's n_L/s would miss by 24 from normalisation alone, on top of M5's recorded -7.04^2. P1-08 could then read it as an unexplained gap, or be tempted to rescale, which R6 forbids.",
+   "fix": "Add a line to the P1-08 routing. State both coefficients, that the factor 24 is a literature normalisation difference (the pipeline follows V3 and V4 Eq. 1), and how the V2 comparison will convert.",
+   "preExistingOnMain": false,
+   "alreadyInLedger": "",
+   "confidence": "confirmed",
+   "lens": "physics",
+   "verdict": {
+    "id": "physics-6",
+    "verdict": "real",
+    "severity": "LOW",
+    "evidence": "1702.07689 Eq. 1 has 3/(16 pi^2). ANOMALY_PREFACTOR in physical.py is -3/(24 (4 pi)^2) = -3/(384 pi^2). The ratio is -24. Eqs. 16-17 of the paper are consistent with its Eq. 1.\n\nNo W1 LEDGER, lane-note or evidence entry states this. It is noted on another branch (origin/build/w2-scout, scout.json: 'V3 and V4 have 1/24 of it'), and Decision 23 (80ddc50) forbids using the paper's coefficient inside the pipeline.",
+    "fixBeforeGate": true,
+    "reason": "Real but minor. Decision 23 already blocks the harmful outcome, so what is missing is one line in the P1-08 routing giving both coefficients and the ratio. Cheap and safe. Word it as a difference in normalisation between papers, per Decision 23."
+   }
+  },
+  {
+   "id": "physics-7",
+   "severity": "LOW",
+   "file": "backend/src/ucgle_f1/m4_anomaly/physical.py",
+   "line": 70,
+   "summary": "T_reh is not checked against the energy available at the end of inflation, so Y_L = n_L T_reh/(4 H_end^2) scales linearly past the physical limit.",
+   "scenario": "On the fixture rho_end = 3 H_end^2 = 2.57e-11 M_Pl^4, so with g* = 106.75 the hottest possible reheating is T of about 2.3e15 GeV. RunConfig, the API and the UI accept any positive T_reh. At T_reh = 1e17 GeV the radiation density would exceed the inflaton's by about 4e6, and M4 would still return a finite Delta N_L with normalisation and V4 checks passing. By reading, no refusal or audit check mentions T_reh. eta_B is refused today only because of the UV band.",
+   "fix": "Refuse (physical_error) when (pi^2/30) g* T_reh^4 > 3 H_end^2, with the limit in the message.",
+   "preExistingOnMain": false,
+   "alreadyInLedger": "Decision-by-build 22's 'Known gap' records that Gamma_phi and T_reh are not mutually consistent on the fixture. It does not record the missing upper bound.",
+   "confidence": "plausible",
+   "lens": "physics",
+   "verdict": {
+    "id": "physics-7",
+    "verdict": "real",
+    "severity": "LOW",
+    "evidence": "Ran the fixture at T_reh = 1e17 GeV. M4 returned ΔN_L = −4.199e-36 with physical_error None, normalisation residual 2.0e-10 and V4 disagreement 5.4e-7. S5, S7 and S9 pass. The only refusal reason is the UV band; nothing mentions T_reh. validity.ts and the API check only that it is positive.",
+    "fixBeforeGate": false,
+    "reason": "A real missing bound, but no number is published from it: eta_B is refused on every run by the UV-band rule until P1-07/P1-08. It belongs with Decision-by-build 22's known gap (Γ_φ and T_reh not mutually consistent), already routed to P1-05/P1-07. Add the energy bound to that entry."
+   }
+  },
+  {
+   "id": "gate-live-1",
+   "severity": "HIGH",
+   "file": "backend/src/ucgle_f1/m8_agent/contract_routes.py",
+   "line": 83,
+   "summary": "A user signed in through Supabase cannot do anything in the workbench. GET /api/qcompass/tenants, which lists the tenants you can choose, itself requires the X-QCompass-Tenant header, and the tenant picker is the only place that sets it.",
+   "scenario": "Reproduced in a browser with the deploy/web/staging.env flags. Sign in as a user who has a personal tenant. TenantPicker calls /api/qcompass/tenants without a tenant and gets 400 TENANT_REQUIRED, which it swallows (TenantPicker.tsx:22-24), so the option list is empty. 'Run simulation' then fails with 'X-QCompass-Tenant header missing', the runs page says 'No runs yet.', and the domain forms load forever. The same call with the header returns the tenant. Two related problems: the picker fetches once on mount, before sign-in; and the chosen tenant is held in memory only, so a reload loses it (src/store/auth.ts). The only existing test uses an API key, which does not need the header.",
+   "fix": "Authenticate /api/qcompass/tenants from the verified JWT alone. In the workbench, refetch tenants when the session changes, auto-select when there is one tenant, and persist the choice. Add an A8 test for a Supabase user without the header and a browser test of sign-in followed by a run.",
+   "preExistingOnMain": false,
+   "alreadyInLedger": "",
+   "confidence": "confirmed",
+   "lens": "gate-live: Gate 1's live conditions, run on a local Postgres + API + worker + workerd stack, plus user-style clicking and CI on the PR head. Verdict: the literal gate conditions pass, but I found 4 HIGH and 6 MEDIUM defects in the live workbench that should be fixed or explicitly ledgered before Gate 1 closes.",
+   "verdict": {
+    "id": "gate-live-1",
+    "verdict": "duplicate",
+    "severity": "HIGH",
+    "evidence": "Same root cause and same lines as r2-capabilities-1: contract_routes.py:83, principal.py:87 and TenantPicker.tsx:21-25. I reproduced the 400 on /api/qcompass/tenants with a validly signed JWT and no tenant header.",
+    "fixBeforeGate": false,
+    "reason": "Duplicate of r2-capabilities-1, which is marked fix-before-gate. Carry over this finding's extra points into that fix: the picker fetches once on mount, before sign-in; the tenant choice is lost on reload; and there is no browser test of sign-in followed by a run."
+   }
+  },
+  {
+   "id": "gate-live-2",
+   "severity": "HIGH",
+   "file": "backend/src/ucgle_f1/m8_agent/qcompass_routes.py",
+   "line": 233,
+   "summary": "The API drops the fields the honesty guards read, so in an API build the gravity learned-Hamiltonian warning never shows, the model_domain badge is missing, and HEP and nuclear results say no observables were reported (R18).",
+   "scenario": "_domain_run_result fills only the reference hash, calibration hash and error_mitigation_config. It never sets is_learned_hamiltonian, model_domain, particle_obs or provenance.provenance_warning, although the wire model has all of them and the worker stored them. Reproduced: a gravity syk_sparse run with is_learned_hamiltonian=true and a warning completes. Its run page shows the plain 'gravity-result' with no warning banner, and its visualizer page states 'First-principles Hamiltonian (model_domain: toy_SYK_1+1D)', which is false for that run. A completed zero_nu_bb_toy run has two observables in its payload, but the page says 'No nuclear observables reported.' A Schwinger run has three, but the page says 'No particle observables reported.' (The worker still refuses a learned run that has no warning.)",
+   "fix": "Map the plugin result's particle_obs, model_domain, is_learned_hamiltonian and provenance_warning into DomainRunResult, converting the observable shape. Make the synthetic gravity bake take the run's learned flag and warning, or suppress the 'First-principles' line for synthetic frames. Add a live test per domain, including the gravity banner.",
+   "preExistingOnMain": false,
+   "alreadyInLedger": "",
+   "confidence": "confirmed",
+   "lens": "gate-live: Gate 1's live conditions, run on a local Postgres + API + worker + workerd stack, plus user-style clicking and CI on the PR head. Verdict: the literal gate conditions pass, but I found 4 HIGH and 6 MEDIUM defects in the live workbench that should be fixed or explicitly ledgered before Gate 1 closes.",
+   "verdict": {
+    "id": "gate-live-2",
+    "verdict": "real",
+    "severity": "HIGH",
+    "evidence": "qcompass_routes.py:211-245 fills only the two hashes and error_mitigation_config. On my stack a zero_nu_bb_toy run stored two observables and model_domain '1+1D_toy', and a Schwinger run stored three observables, yet neither GET response has particle_obs or model_domain. Rendering those responses gave 'No nuclear observables reported.' and 'No particle observables reported.'; the learned gravity run rendered as a plain card with no warning. The reviewer's screenshot of the learned run's visualizer page shows 'First-principles Hamiltonian (model_domain: toy_SYK_1+1D).'",
+    "fixBeforeGate": true,
+    "reason": "R18 names the gravity guard and the model_domain badges as things that must keep working, and deploy/web/staging.env turns these domains on. The API build makes false statements about computed results. Covers r2-capabilities-2 and overlaps r2-capabilities-3; fix once in _domain_run_result, with a worker-to-UI test per domain."
+   }
+  },
+  {
+   "id": "gate-live-3",
+   "severity": "HIGH",
+   "file": "src/routes/index.tsx",
+   "line": 365,
+   "summary": "On any window 1024 px or wider, the cosmology Configurator form is collapsed to 40 px and the action rail to 32 px, and neither can be widened.",
+   "scenario": "react-resizable-panels v4 reads numeric sizes as pixels, so maxSize={40} and maxSize={32} mean 40 px and 32 px. Measured panel widths: 40/950/32 at 1024, 40/1366/32 at 1440, 40/1846/32 at 1920. Dragging the handle to x=500 left them unchanged. A desktop user cannot see or edit a potential, coupling or precision setting. The Run button and the run status (18 px wide) are cut off at the screen edge. The gate's live test passes only because it drives a hidden radio button with the keyboard. Below 1024 px the stacked layout works.",
+   "fix": "Use percentage strings (\"28%\", \"22%\", \"40%\" and so on). This changes the locked '/' screenshots, so it needs an R19 rebaseline as a Decision-by-build under Decision 22, with diff images. Add a test that the form panel is at least 250 px wide at 1440.",
+   "preExistingOnMain": true,
+   "alreadyInLedger": "Not in LEDGER.md or PROGRESS.md as a defect. It appears only as an observation: docs/build/evidence/r19-rebaseline-a.md:7 and docs/build/evidence/W1-fe3.md:64 ('The form column renders collapsed at 1440×900').",
+   "confidence": "confirmed",
+   "lens": "gate-live: Gate 1's live conditions, run on a local Postgres + API + worker + workerd stack, plus user-style clicking and CI on the PR head. Verdict: the literal gate conditions pass, but I found 4 HIGH and 6 MEDIUM defects in the live workbench that should be fixed or explicitly ledgered before Gate 1 closes.",
+   "verdict": {
+    "id": "gate-live-3",
+    "verdict": "real",
+    "severity": "HIGH",
+    "evidence": "On a live API build I measured panel widths of 28/971/23 px at 1024, 40/1366/32 at 1440 and 40/1846/32 at 1920. Dragging the handle to x = 500 gave 30/1384/24.\n\nreact-resizable-panels 4.10.0's own types say 'Numeric values are assumed to be pixels'. src/routes/index.tsx:365-380 passes 28/22/40 and similar. The committed baseline e2e/__screenshots__/chromium/.../cosmology-default.png shows the collapsed form and rail.\n\nIt is mentioned as an observation in r19-rebaseline-a.md, W1-fe3.md and W1-r4-feops.md, never as a defect in LEDGER or PROGRESS.",
+    "fixBeforeGate": true,
+    "reason": "Not refuted. No desktop user can see or edit the cosmology configuration, which is the main workbench screen and a Part 7 item. It predates this PR, so W1 does not make it worse.\n\nThe fix is percentage strings, but it changes the locked '/' baseline. That needs a Decision-by-build with diff images under R19 and Decision 22, on all three browsers. If the coordinator prefers to fold it into Decision 23's single W2 rebaseline, it must be written into the LEDGER as an open HIGH first."
+   }
+  },
+  {
+   "id": "gate-live-4",
+   "severity": "HIGH",
+   "file": "src/components/results/chemistry/ChemistryResult.tsx",
+   "line": 22,
+   "summary": "Every completed chemistry run on the live API says 'Classical (unavailable) — No classical reference is feasible at this scale', even when the engine computed one.",
+   "scenario": "Reproduced with H2, the exact run named in P4-02's done-when. The stored payload has result.classical_energy = -1.1372838344885028 and classical_method = FCI. toChemistryEnergies reads payload.classical_energy, the fixture shape, but the API nests it under payload.result, so the card shows dashes and a false scientific statement above the raw JSON that contradicts it. The live spec checks only the provenance hash, so it does not notice.",
+   "fix": "Read payload.result.* when present, with the fixture shape as the alternative. Show 'unavailable' only when the engine reported it (classical_warning). Assert the H2 energy in e2e/live/workbench-live.spec.ts.",
+   "preExistingOnMain": false,
+   "alreadyInLedger": "",
+   "confidence": "confirmed",
+   "lens": "gate-live: Gate 1's live conditions, run on a local Postgres + API + worker + workerd stack, plus user-style clicking and CI on the PR head. Verdict: the literal gate conditions pass, but I found 4 HIGH and 6 MEDIUM defects in the live workbench that should be fixed or explicitly ledgered before Gate 1 closes.",
+   "verdict": {
+    "id": "gate-live-4",
+    "verdict": "real",
+    "severity": "HIGH",
+    "evidence": "Reproduced with H2/sto-3g. The API returned payload.result.classical_energy = -1.1372838344885028 with classical_method FCI. Rendering that JSON through ChemistryResult showed 'Classical (unavailable) — No classical reference is feasible at this scale.' and a dash. toChemistryEnergies (ChemistryResult.tsx:20-35) reads only top-level payload keys. The live e2e spec asserts the reference hash, not the energy.",
+    "fixBeforeGate": true,
+    "reason": "A false scientific statement on every completed live chemistry run, including the one named in P4-02's done-when. The fix is small. Same root cause as r2-capabilities-3's chemistry part; count once."
+   }
+  },
+  {
+   "id": "gate-live-5",
+   "severity": "MEDIUM",
+   "file": "src/lib/sdk.ts",
+   "line": 123,
+   "summary": "When the API restarts, the workbench reports a healthy run as failed and never corrects itself.",
+   "scenario": "Reproduced with both SIGKILL and SIGTERM of the API mid-run. runEventStream reconnects only on an explicit STREAM_ABORTED event; a dropped connection throws. The Configurator then shows 'failed — Compute API unreachable: network error' for good, while the run goes on to complete in the worker. The run detail page stays on 'running' with a red error after the API already says completed. Every deploy of the API would do this to each open page.",
+   "fix": "Treat a dropped or prematurely closed stream like STREAM_ABORTED: retry with backoff while the run is not terminal, using the existing event-id de-duplication. Show 'reconnecting', not 'failed'. Add a test that kills the API mid-stream.",
+   "preExistingOnMain": false,
+   "alreadyInLedger": "",
+   "confidence": "confirmed",
+   "lens": "gate-live: Gate 1's live conditions, run on a local Postgres + API + worker + workerd stack, plus user-style clicking and CI on the PR head. Verdict: the literal gate conditions pass, but I found 4 HIGH and 6 MEDIUM defects in the live workbench that should be fixed or explicitly ledgered before Gate 1 closes.",
+   "verdict": {
+    "id": "gate-live-5",
+    "verdict": "real",
+    "severity": "MEDIUM",
+    "evidence": "Reproduced live. I started a run, waited for 'running 50%', and killed uvicorn. The status element changed to data-status 'failed' with 'Compute API unreachable: network error'. In a service-level test, a dropped stream made streamRun throw after one connection attempt.\n\nrunEventStream (src/lib/sdk.ts:~140) reconnects only on an explicit STREAM_ABORTED event. ActionsRail.tsx's catch sets status 'failed'.",
+    "fixBeforeGate": true,
+    "reason": "Not refuted and not in the ledger. Gate 1's first condition is that a run survives an API restart. The run does survive, but the page reports it as failed for good, which is a false statement about a run (R7). The de-duplication needed for a retry already exists."
+   }
+  },
+  {
+   "id": "gate-live-6",
+   "severity": "MEDIUM",
+   "file": "src/services/qcompass/runs.ts",
+   "line": 168,
+   "summary": "A failed run shows only 'Run X failed: failed', with no reason. Invalid manifests for the seven non-cosmology domains are accepted, fail in the worker, and use up the monthly run allowance.",
+   "scenario": "On any of the six domains with a 'kind' field, choose only the kind and press Submit. The API answers 202, the worker rejects the problem, and the page says 'Run qc_hep_… failed: failed'. The real reason ('kind=schwinger requires the matching schwinger payload') exists only in jobs.error and a log event that the page ignores. A Hubbard run submitted through the form with its lattice size left blank fails the same way, and so does a learned-gravity run without its warning. These failures counted toward the free plan's 25 runs a month and helped lock the tenant out with 429s during this review. qcompass_routes.py:352 validates at submit only for plugins that define validate_problem, and only cosmology does.",
+   "fix": "Validate each plugin's problem model at submit and return 422 with the field errors. Return the failure reason in GET …/runs/{id} and show it on the run page.",
+   "preExistingOnMain": false,
+   "alreadyInLedger": "",
+   "confidence": "confirmed",
+   "lens": "gate-live: Gate 1's live conditions, run on a local Postgres + API + worker + workerd stack, plus user-style clicking and CI on the PR head. Verdict: the literal gate conditions pass, but I found 4 HIGH and 6 MEDIUM defects in the live workbench that should be fixed or explicitly ledgered before Gate 1 closes.",
+   "verdict": {
+    "id": "gate-live-6",
+    "verdict": "real",
+    "severity": "MEDIUM",
+    "evidence": "POST of {\"kind\":\"schwinger\"} was accepted (202) and the run then failed. jobs.error holds \"kind='schwinger' requires the matching 'schwinger' payload\", but GET returns only status 'failed' and status_detail 'failed'. runs.ts streamLive therefore yields 'Run X failed: failed'; runs.$id.tsx ignores 'log' events and shows no reason at all when the page is opened after the failure. A learned-gravity run without a warning behaves the same. Only plugins with validate_problem are checked at submit. plans.py:11 counts every run the API created that month, whatever its outcome.",
+    "fixBeforeGate": true,
+    "reason": "A user cannot learn why a run failed, and correctable input uses up quota. At minimum return and show the failure reason; validating the plugin's problem model at submit is a small addition beside the existing validate_problem hook. Keep the returned reason to validation text, not raw internal exceptions."
+   }
+  },
+  {
+   "id": "gate-live-7",
+   "severity": "MEDIUM",
+   "file": "src/routes/domains/$domain/runs.index.tsx",
+   "line": 29,
+   "summary": "When the API is unreachable or answers 401/400, the workbench hides the error or says something false.",
+   "scenario": "With the API stopped: the runs page says 'No runs yet.', so the user thinks their runs are gone (also when signed out); the visualizer index lists nothing; the domain form says 'Loading manifest schema…' forever (QcompassManifestForm.tsx:27); the home page returns HTTP 500 'An unexpected error occurred', only because its loader needs /api/benchmarks, which always returns an empty list; and a failed submit says \"You're seeing sample data instead.\" (serviceErrors.ts:111). That sentence was true on main, which fell back to fixtures; P4-02 removed the fallback. The API-mode 404 text also blames a missing 'bundled fixture'.",
+   "fix": "Keep and show the error on the runs list, visualizer index and manifest form, with a retry. Let the home page render without the benchmark list. Give the API build its own wording for UPSTREAM_FAILURE and NOT_FOUND. Prompt for sign-in on 401.",
+   "preExistingOnMain": false,
+   "alreadyInLedger": "",
+   "confidence": "confirmed",
+   "lens": "gate-live: Gate 1's live conditions, run on a local Postgres + API + worker + workerd stack, plus user-style clicking and CI on the PR head. Verdict: the literal gate conditions pass, but I found 4 HIGH and 6 MEDIUM defects in the live workbench that should be fixed or explicitly ledgered before Gate 1 closes.",
+   "verdict": {
+    "id": "gate-live-7",
+    "verdict": "real",
+    "severity": "MEDIUM",
+    "evidence": "With the API killed on the live build:\n- '/' returned HTTP 500 'Something went wrong. An unexpected error occurred'.\n- /domains/chemistry.molecular/runs showed 'No runs yet.'\n- The configurator stayed on 'Loading manifest schema...'.\n\nserviceErrors.ts maps UPSTREAM_FAILURE to 'You're seeing sample data instead.', and NOT_FOUND to 'The bundled fixture for this surface is missing', neither of which is true in an API build. /visualizer already shows a proper error.",
+    "fixBeforeGate": true,
+    "reason": "Not refuted. Main fell back to fixtures, and P4-02 removed that without updating these pages, so the UI hides errors or says something false. Canonical entry for r2-capabilities-11."
+   }
+  },
+  {
+   "id": "gate-live-8",
+   "severity": "MEDIUM",
+   "file": "backend/src/ucgle_f1/m8_agent/server.py",
+   "line": 288,
+   "summary": "The assistant breaks mid-response instead of reporting what is missing, and the drawer describes the build wrongly (R9).",
+   "scenario": "Send any message in the chat drawer on the live stack. POST /v1/chat returns 200 and then the connection is cut (curl exit 18) with an unhandled 'install backend[anthropic] to use AnthropicProvider' in the server log. The user sees \"The backend is unreachable… You're seeing sample data instead.\" docker/Dockerfile.cpu:45 does not install the anthropic extra, so the deployed image would fail the same way even with a key. The drawer's default model is llama-3.1-8b-instruct-q4, sent with no provider, so the API routes it to Anthropic. Its footer says 'Fixture mode (no live backend)' in an API build (chat-drawer.tsx:312).",
+   "fix": "Catch provider errors in event_stream and send an error event naming the cause (BLOCKED-ON-JAMES:ANTHROPIC_API_KEY, or the missing package). Install the default provider's SDK in the image. Send the model's provider from the UI and default to a hosted model. Make the footer follow the data source. If this belongs to P5-01, record it and disable the drawer in API builds until then.",
+   "preExistingOnMain": false,
+   "alreadyInLedger": "",
+   "confidence": "confirmed",
+   "lens": "gate-live: Gate 1's live conditions, run on a local Postgres + API + worker + workerd stack, plus user-style clicking and CI on the PR head. Verdict: the literal gate conditions pass, but I found 4 HIGH and 6 MEDIUM defects in the live workbench that should be fixed or explicitly ledgered before Gate 1 closes.",
+   "verdict": {
+    "id": "gate-live-8",
+    "verdict": "duplicate",
+    "severity": "MEDIUM",
+    "evidence": "Same reproduction as r2-capabilities-8: HTTP 200, then a cut stream, with the missing anthropic package in the server log. The extra points are also true: chat-drawer.tsx:312 hard-codes 'Fixture mode (no live backend)', and serviceErrors.ts:111 says \"You're seeing sample data instead.\"",
+    "fixBeforeGate": true,
+    "reason": "Duplicate of r2-capabilities-8. Carry its two extra items into that fix: make the drawer footer follow usesApi(), and stop promising sample data in API builds."
+   }
+  },
+  {
+   "id": "gate-live-9",
+   "severity": "MEDIUM",
+   "file": "backend/src/ucgle_f1/m8_agent/contract_routes.py",
+   "line": 103,
+   "summary": "GET /api/qcompass/verdict serves a hand-written sample as the latest real verdict, and it says cosmology and HEP are DELIVERED (R7, R18).",
+   "scenario": "With no QCOMPASS_VERDICT_DIR set, the route returns the packaged data/verdicts/sample.yaml with no sample or synthetic marker: 'reviewer: qcompass-verdict-bot', 'cosmology.ucglef1 DELIVERED — S1–S15 audit pass on kawai-kim-natural', and example.org archive links. A real standard-precision run on the same default benchmark config in this review scored 11 of 15, with S1, S6, S8 and S14 FAIL and blocking = true. An admin calling the API is told a domain is delivered that the pipeline has not delivered.",
+   "fix": "Return 404 'no verdict report' unless a report from the verdict pipeline exists. Keep the sample as test data only, or add a synthetic flag to the response and show it.",
+   "preExistingOnMain": false,
+   "alreadyInLedger": "LEDGER.md:1384 and :1715 record moving the sample file (correction 9), not that it is served as a genuine report.",
+   "confidence": "confirmed",
+   "lens": "gate-live: Gate 1's live conditions, run on a local Postgres + API + worker + workerd stack, plus user-style clicking and CI on the PR head. Verdict: the literal gate conditions pass, but I found 4 HIGH and 6 MEDIUM defects in the live workbench that should be fixed or explicitly ledgered before Gate 1 closes.",
+   "verdict": {
+    "id": "gate-live-9",
+    "verdict": "duplicate",
+    "severity": "MEDIUM",
+    "evidence": "Same route and same file as r2-capabilities-5: contract_routes.py:96-105 serves data/verdicts/sample.yaml. I reproduced the unlabelled 200 with cosmology DELIVERED.",
+    "fixBeforeGate": false,
+    "reason": "Duplicate of r2-capabilities-5, which also covers the pipeline-format 500 and is marked fix-before-gate."
+   }
+  },
+  {
+   "id": "gate-live-10",
+   "severity": "MEDIUM",
+   "file": "src/routes/admin.verdict.tsx",
+   "line": 28,
+   "summary": "A real admin can never open the Phase-3 verdict page in an API build.",
+   "scenario": "The page requires tenantId === 'tenant-admin', an id that exists only in public/fixtures/auth/tenants.json; nothing in the backend or migrations creates it. I signed in with the Supabase admin role, patched the tenant list to work around gate-live-1, and selected the only tenant offered. The page still said 'Admin only', while the same token got 200 from GET /api/qcompass/verdict.",
+   "fix": "In API builds, gate the page on the verified admin role and let the API's 401/403 decide. Drop the fixture tenant check there.",
+   "preExistingOnMain": true,
+   "alreadyInLedger": "LEDGER.md:694 covers adding the admin-role requirement, not that the tenant id cannot exist outside fixtures.",
+   "confidence": "confirmed",
+   "lens": "gate-live: Gate 1's live conditions, run on a local Postgres + API + worker + workerd stack, plus user-style clicking and CI on the PR head. Verdict: the literal gate conditions pass, but I found 4 HIGH and 6 MEDIUM defects in the live workbench that should be fixed or explicitly ledgered before Gate 1 closes.",
+   "verdict": {
+    "id": "gate-live-10",
+    "verdict": "duplicate",
+    "severity": "MEDIUM",
+    "evidence": "Same code as r2-capabilities-6: admin.verdict.tsx:28 requires the fixture-only id 'tenant-admin'. LEDGER.md:694 records adding the role check, not that the tenant id cannot exist in an API build.",
+    "fixBeforeGate": true,
+    "reason": "Duplicate of r2-capabilities-6; one fix closes both."
+   }
+  },
+  {
+   "id": "gate-live-11",
+   "severity": "LOW",
+   "file": "e2e/live/workbench-live.spec.ts",
+   "line": 56,
+   "summary": "The gate's own cosmology live test races page hydration and can fail for no product reason.",
+   "scenario": "The server renders the narrow layout; hydration then remounts the form as three panels. The spec focuses #prec-fast and presses Space as soon as the benchmark text appears, so the key can land before the remount and just scroll the page. The committed test failed 5 of 6 runs on this loaded machine and passed in CI, where retries: 1 could hide it. A user who types before hydration loses that input too.",
+   "fix": "Wait for [data-panel] to be visible before interacting; with that line it passed 3 of 3. Better still, render the same tree on the server and client and switch the layout with CSS.",
+   "preExistingOnMain": false,
+   "alreadyInLedger": "",
+   "confidence": "confirmed",
+   "lens": "gate-live: Gate 1's live conditions, run on a local Postgres + API + worker + workerd stack, plus user-style clicking and CI on the PR head. Verdict: the literal gate conditions pass, but I found 4 HIGH and 6 MEDIUM defects in the live workbench that should be fixed or explicitly ledgered before Gate 1 closes.",
+   "verdict": {
+    "id": "gate-live-11",
+    "verdict": "real",
+    "severity": "LOW",
+    "evidence": "useMediaQuery returns false until mounted, so the server renders the narrow layout and the form is remounted after hydration. Running the spec's exact steps (wait for 'benchmarks available', focus #prec-fast, press Space) passed 5 of 5 on an unloaded machine. With CPU throttled 4x and 8x it failed 8 of 8, with 0 panels present when the text appeared. playwright.live.config.ts:18 sets retries to 1 in CI, which can hide this.",
+    "fixBeforeGate": true,
+    "reason": "Confirmed. This is the gate's own evidence test, so a load-dependent failure matters. Waiting for [data-panel] before interacting is a one-line change that weakens nothing."
+   }
+  },
+  {
+   "id": "gate-live-12",
+   "severity": "LOW",
+   "file": "backend/src/ucgle_f1/m8_agent/server.py",
+   "line": 157,
+   "summary": "Several client mistakes return 500 INTERNAL instead of 422.",
+   "scenario": "POST /api/runs with {} gives a KeyError and 500, and so do POST /mcp/tools/{get_run, cite_paper, propose_patch, record_hypothesis} with a missing argument (mcp_server._dispatch indexes the payload directly). GET …/runs?offset=99999999999999999999 is also 500. An agent that omits an argument learns only 'internal server error', and error monitoring counts it as a server fault. Separately, POST /api/runs answers 200, where PLAN Part 4 says 202 for an enqueued run.",
+   "fix": "Validate MCP payloads against each tool's input schema and return INVALID_INPUT. Read cfg.get('config') in /api/runs. Bound limit and offset with Query(ge=, le=). Return 202 from /api/runs.",
+   "preExistingOnMain": true,
+   "alreadyInLedger": "LEDGER.md:970 says a refused RunConfig is 422 instead of 500; a missing config was not covered.",
+   "confidence": "confirmed",
+   "lens": "gate-live: Gate 1's live conditions, run on a local Postgres + API + worker + workerd stack, plus user-style clicking and CI on the PR head. Verdict: the literal gate conditions pass, but I found 4 HIGH and 6 MEDIUM defects in the live workbench that should be fixed or explicitly ledgered before Gate 1 closes.",
+   "verdict": {
+    "id": "gate-live-12",
+    "verdict": "real",
+    "severity": "LOW",
+    "evidence": "On my stack each of these returned 500 INTERNAL: POST /api/runs with {}, POST /mcp/tools/{get_run, cite_paper, propose_patch, record_hypothesis} with {}, and GET /api/qcompass/domains/hep.lattice/runs?offset=99999999999999999999. Causes: cfg['config'] in server.py, payload[...] indexing in mcp_server._dispatch, and an unbounded offset in list_runs. POST /api/runs declares no status code, so it answers 200 on success.",
+    "fixBeforeGate": true,
+    "reason": "Client errors reported as server faults, with no data exposed. Cheap and safe: read cfg.get('config'), turn a missing tool argument into INVALID_INPUT, and bound offset. Treat the 200-to-202 change separately, because it alters a documented contract and the generated SDK."
+   }
+  },
+  {
+   "id": "gate-live-13",
+   "severity": "LOW",
+   "file": "backend/src/ucgle_f1/worker.py",
+   "line": 246,
+   "summary": "Domain run results expose the worker's absolute file path to clients.",
+   "scenario": "Every completed run I inspected on chemistry, HEP, nuclear, gravity and statmech stores payload.result.sidecar_path as \"PosixPath('/…/qcompass/qcchem_….provenance.json')\". The API returns it, and the chemistry page prints it. SEC-L4 removed the same leak from the submit response.",
+   "fix": "Drop sidecar_path from the stored result, or store the logical reference. Encode Path values explicitly in _jsonable instead of falling back to repr().",
+   "preExistingOnMain": false,
+   "alreadyInLedger": "SEC-L4 (LEDGER.md:1419) fixed the submit response only; the result payload is not mentioned.",
+   "confidence": "confirmed",
+   "lens": "gate-live: Gate 1's live conditions, run on a local Postgres + API + worker + workerd stack, plus user-style clicking and CI on the PR head. Verdict: the literal gate conditions pass, but I found 4 HIGH and 6 MEDIUM defects in the live workbench that should be fixed or explicitly ledgered before Gate 1 closes.",
+   "verdict": {
+    "id": "gate-live-13",
+    "verdict": "real",
+    "severity": "LOW",
+    "evidence": "Completed chemistry, hep and nuclear runs returned payload.result.sidecar_path = \"PosixPath('/tmp/.../.qcompass/artifacts/qcchem_....provenance.json')\". worker.py:_jsonable falls through to repr(obj) for Path. ChemistryResult.tsx prints the whole payload.",
+    "fixBeforeGate": true,
+    "reason": "Not refuted. LEDGER's SEC-L4 covers only the submit response, so this is the same leak left open on the result route. Decision 14 counts low security findings as gate conditions, and dropping the field in _jsonable or before saving is trivial. Same defect as r2-capabilities-16 in the other batch; fix once."
+   }
+  },
+  {
+   "id": "gate-live-14",
+   "severity": "LOW",
+   "file": "src/routes/qa.tsx",
+   "line": 28,
+   "summary": "In an API build, /qa returns HTTP 500 'QA harness failed to load' instead of the intended 404, on all three tabs.",
+   "scenario": "The loader asks the API for fixture run ids (kawai-kim-natural, starobinsky-standard) before the component's production 404 check runs, and the API answers 404. A development build pointed at a real API fails the same way, so the Control and Research views, the parameter heatmap and the SGWB plot (PLAN Part 7) cannot be opened in any API-connected build.",
+   "fix": "Throw notFound() in beforeLoad for production builds. In API mode, load the tenant's own runs, or say that the views need fixture data. Record which ticket makes Control and Research live.",
+   "preExistingOnMain": false,
+   "alreadyInLedger": "LEDGER.md:631 mentions the production 404 in qa.tsx, not the loader failing first.",
+   "confidence": "confirmed",
+   "lens": "gate-live: Gate 1's live conditions, run on a local Postgres + API + worker + workerd stack, plus user-style clicking and CI on the PR head. Verdict: the literal gate conditions pass, but I found 4 HIGH and 6 MEDIUM defects in the live workbench that should be fixed or explicitly ledgered before Gate 1 closes.",
+   "verdict": {
+    "id": "gate-live-14",
+    "verdict": "real",
+    "severity": "LOW",
+    "evidence": "I built the workbench with VITE_API_URL and served it on workerd. /qa, /qa?tab=control and /qa?tab=research each returned HTTP 500, while /nope returned 404. qa.tsx's loader fetches fixture run ids before the component's import.meta.env.DEV check can run. The page is an internal developer tool that production builds are meant to hide.",
+    "fixBeforeGate": true,
+    "reason": "A wrong status on a hidden, noindex page, so LOW. Cheap and safe: throw notFound() in beforeLoad when the build is not DEV. Same defect as r16-claims-3; count once. Making Control and Research work on live runs belongs to later tickets (P4-03, P4-07); record that."
+   }
+  },
+  {
+   "id": "gate-live-15",
+   "severity": "LOW",
+   "file": "backend/src/ucgle_f1/m8_agent/tools/simulator.py",
+   "line": 88,
+   "summary": "The API's benchmark catalogue is a stub that always returns an empty list, so 'Load from benchmark' is empty in API builds.",
+   "scenario": "The home page shows '0 benchmarks available' where the fixture build shows 4, the benchmark sheet opens with nothing in it, and the agent's list_benchmarks tool returns nothing. The live test accepts any count (/benchmarks available/), so it cannot catch this. The same stub call takes the home page down when the API is unreachable (gate-live-7).",
+   "fix": "Serve the paper benchmarks from the backend with the corrected Decision 15 values, and assert a non-zero count in the live test.",
+   "preExistingOnMain": true,
+   "alreadyInLedger": "docs/build/lanes/W1-fe3.md:78 notes that GET /api/benchmarks 'serves an empty list' and routes the catalogue values to P4-03. It is not in LEDGER.md or PROGRESS.md.",
+   "confidence": "confirmed",
+   "lens": "gate-live: Gate 1's live conditions, run on a local Postgres + API + worker + workerd stack, plus user-style clicking and CI on the PR head. Verdict: the literal gate conditions pass, but I found 4 HIGH and 6 MEDIUM defects in the live workbench that should be fixed or explicitly ledgered before Gate 1 closes.",
+   "verdict": {
+    "id": "gate-live-15",
+    "verdict": "real",
+    "severity": "LOW",
+    "evidence": "GET /api/benchmarks returned {\"benchmarks\":[]} and the live page showed '0 benchmarks available'. simulator.py:88-91 is a stub, unchanged from main. W1-fe3.md:78 routes the catalogue to P4-03; the LEDGER does not mention it.\n\npublic/fixtures/benchmarks.json, the only catalogue available, still has the pre-Decision-15 potential (f = 7e16) and hand-written expectedEta_B values such as 6.1e-10 and 5.85e-10.",
+    "fixBeforeGate": false,
+    "reason": "Real and already on main, but not safe to fix quickly. Serving the existing catalogue would publish wrong configs and invented expected eta_B values as paper benchmarks, which R7 and Decision 23 (relabel 6.1e-10 as the observed value) rule out. An empty list is the more honest interim state.\n\nAdd a LEDGER line routing it to P4-03/P1-08. The home page's 500 when this call fails is covered by gate-live-7. Same defect as r2-capabilities-10 in the other batch."
+   }
+  }
+ ],
+ "critic": {
+  "gateConditions": [
+   {
+    "condition": "Gate 1: a run survives an API restart",
+    "met": "yes",
+    "evidence": "gate-live killed the API (SIGKILL and SIGTERM) mid-run on both run paths. The runs completed, the event stream replayed with no duplicates, and 5 finished runs reloaded byte-identical.\n\nI added the case nobody had run: SIGTERM to a worker mid-job (critic/sigterm.py). The job finished, the worker exited 0, and there was one result row on attempt 1.\n\nCaveat: the browser shows the surviving run as failed (gate-live-5)."
+   },
+   {
+    "condition": "Gate 1: the workbench on a local stack reads no fixtures",
+    "met": "yes",
+    "evidence": "The live Playwright job is green on 80ddc50. r16-claims crawled 41 routes and gate-live 62 URLs, with no /fixtures/ request. gate-live-11 is a race in the spec itself, not in the product."
+   },
+   {
+    "condition": "Gate 1: A1-A9 green",
+    "met": "yes",
+    "evidence": "I re-ran backend/audit/agent, test_frontend_contract.py, test_deploy_config.py and the router's test_pricing_stub.py: 134 passed. CI's backend job is green on 12dcddf (1202 passed, 1 permitted xfail) and on 80ddc50."
+   },
+   {
+    "condition": "Gate 1: contract test green",
+    "met": "yes",
+    "evidence": "test_frontend_contract.py passed in my run above and in CI. It checks annotations and fixtures only. It does not check that real worker output fills the response fields (gate-live-2, r2-capabilities-3)."
+   },
+   {
+    "condition": "Gate 1: P1-01 to P1-04 tests green",
+    "met": "yes",
+    "evidence": "r16-claims: 129 passed. physics: 218 passed, plus an independent mode solver matching M4 at all three precisions. CI's slow audits are green, including test_gb_to_zero_decoupling with no --deselect. The P1-03 Kawai-Kim mapping text is wrong (physics-1), but the tests hold."
+   },
+   {
+    "condition": "Gate 1 and R5: drift alarm green, freeze unchanged",
+    "met": "yes",
+    "evidence": "I recomputed the dirhash of backend/audit/physics: 42805c73538df5eb0f9eb109ead9a541253d5371d71eac5ea04be0ffaf8e92dd. verify-freeze is green on 80ddc50. The physics lens found the diff against main empty for the directory, golden.lock and the workflow."
+   },
+   {
+    "condition": "Gate 1 and R16: the independent review is clean",
+    "met": "no",
+    "evidence": "The review ran, but open findings remain: db-grants, r2-capabilities-1, r2-capabilities-3, gate-live-2, gate-live-3 and gate-live-4 are HIGH, plus the MEDIUM and LOW items marked fix-before-gate. R16 says every finding is fixed before merging."
+   },
+   {
+    "condition": "Gate 1 and R16: the security review over auth, the API and the sandbox is clean",
+    "met": "no",
+    "evidence": "Auth and API were reviewed and have open findings (db-grants, authdb-jwt500, authdb-tenantkey, authdb-null-role). The sandbox is only partly reviewed: the custom-potential compile child was out of scope while R5-CAPS changes it. security-api only skimmed the frontend headers and the Storage read path."
+   },
+   {
+    "condition": "Decision 14: both HIGH security findings closed, and every medium and low one closed unless it needs a missing secret",
+    "met": "no",
+    "evidence": "The original findings are closed per the ledger. New security findings are open. The verifier marked authdb-conscript and sec-api-3 (both LOW) as not needing a fix, but Decision 14's only exemption is a missing secret. The carried R5-OPS residual 'an existing unconfirmed admin user is granted the role unchanged (LOW 3)' is also still open."
+   },
+   {
+    "condition": "Decision 14 and R13: DB changes are new migrations, idempotent, with downs that restore main's version; no existing migration edited",
+    "met": "yes",
+    "evidence": "I ran it on a throwaway Postgres (critic/mig.py) with 7 main and 20 new migrations. Re-applying the 20 leaves the schema identical. After all downs, every main object and policy is back. The only differences are the kept _deprecated_ tables and their sequences, the runs table definition, and two extra compute_class enum values. Re-applying after the downs succeeds. No existing migration file is modified.\n\nNot covered: the project's real default privileges (db-grants)."
+   },
+   {
+    "condition": "R14: unmet checks are recorded as BLOCKED-ON-JAMES",
+    "met": "no",
+    "evidence": "PROGRESS lists the secrets and most settings. One is missing: release-please failed on main twice on 2026-11-02 with 'GitHub Actions is not permitted to create or approve pull requests'. That is a repository setting and appears nowhere in LEDGER or PROGRESS."
+   },
+   {
+    "condition": "R12: every required CI check green on the PR head",
+    "met": "yes",
+    "evidence": "16 of 16 checks succeeded on 80ddc50, the current PR head. The merged head with R5-CAPS and the fixes still needs its own green run. PR #5 is still a draft."
+   },
+   {
+    "condition": "R4 and R15: no weakened test, and every corrected test ledgered",
+    "met": "no",
+    "evidence": "No weakened test was found. Five lanes' corrected-test entries exist only in lane notes (r16-claims-1)."
+   },
+   {
+    "condition": "R3 and R17: evidence files hold command, exit code and package versions",
+    "met": "no",
+    "evidence": "I grepped the 13 W1 ticket evidence files. P1-01, P1-02, P3-03, P3-04, P3-05, P3-06, P3-07 and P4-01 record no package versions. P1-01, P1-02, P3-03, P3-04, P3-06 and P4-01 record no exit code. No lens checked this."
+   },
+   {
+    "condition": "R19: cosmology baselines unchanged except by authorised rebaseline",
+    "met": "yes",
+    "evidence": "The 9 PNGs match R19.sha256 (r16-claims) and the 3-browser job is green on 80ddc50. Fixing gate-live-3 and r2-capabilities-13 will need another ledgered rebaseline."
+   },
+   {
+    "condition": "PLAN Part 7: capabilities exist and work (verified at every gate)",
+    "met": "no",
+    "evidence": "Existence was diffed by r2-capabilities and nothing was dropped. Some items do not work: signed-in use of the API build, domain results, the verdict page and chat errors (existing findings), plus the monthly verdict workflow and release-please, which I found failing on main."
+   },
+   {
+    "condition": "R5-CAPS merged with no regression and nothing MEDIUM or above",
+    "met": "no",
+    "evidence": "origin/build/w1-r5caps is still at 12f8b50. Round 3 is in progress locally on 1cdb9f9, with two MEDIUMs open per PROGRESS. git merge-tree of 12f8b50 into 80ddc50 is conflict-free."
+   }
+  ],
+  "gaps": [
+   {
+    "gap": "Nobody has reviewed what will actually merge. All six lenses reviewed 49c22ab. Still to land are roughly 30 fixes (new grant migration, tenant resolution, result mapping, S10 audit, Configurator layout), R5-CAPS (about 3,500 lines) and build/w1-decision23. The last is local at 78a3249 with 20+ uncommitted files, including m7_infer/audit.py and pipeline.py, which physics-3 and physics-4 also change.",
+    "severity": "HIGH",
+    "action": "Once every lane is merged and CI is green, run a second R16 review and a security review on the diff from 49c22ab to the final head. Include the compile sandbox, the grants, the tenant flow and the S10 change. Decide the merge order of the Decision 23 lane and the physics fixes first."
+   },
+   {
+    "gap": "The Phase-3 verdict monthly workflow (Part 7) is broken, and no lens looked at runs on main. The scheduled run of 2026-12-02 failed, and this PR does not touch the file. I reproduced both causes on the PR head:\n- `uv sync --package qcompass_bench` installs no domain plugin, so the report has 0 domains.\n- The 'Open / update FAILED-domain issues' step runs grep under `set -euo pipefail`, so it exits 1 whenever no domain is FAILED. It also exits 1 with the correct result of 8 PENDING.",
+    "severity": "MEDIUM",
+    "action": "Install all packages with the qcompass extra, tolerate an empty grep, and fail the job if fewer than 8 domains are reported. Add a test that runs the step's script. The next scheduled run is 1 January."
+   },
+   {
+    "gap": "release-please has failed on both pushes to main (2026-11-02): 'GitHub Actions is not permitted to create or approve pull requests'. It leaves 11 release-please--branches--* branches behind. No release, PyPI, docs or production deploy can happen, and merging PR #5 will fail the same way. It is not recorded anywhere.",
+    "severity": "MEDIUM",
+    "action": "Add a BLOCKED-ON-JAMES item: Settings → Actions → General → allow GitHub Actions to create and approve pull requests. Expect this non-required job to be red after the merge."
+   },
+   {
+    "gap": "In an API build, /visualizer/{id} shows a timeline any signed-in user uploaded, as if it were a computed run, with no synthetic or unverified label (R7). getVisualization reads the viz-timelines bucket first for every id except the bundled demos. No API or worker code writes that bucket until P4-04, so every timeline shown there is client-made. Reproduced in vitest: a forged timeline came back with synthetic undefined. No lens read this path.",
+    "severity": "MEDIUM",
+    "action": "With VITE_API_URL set, skip Storage in src/services/visualizer.ts until P4-04 writes engine timelines, and test it with a non-bundled id."
+   },
+   {
+    "gap": "Residuals the ledger marks 'carried to the Gate 1 final review' (R5-PHYS and R5-OPS lists) were not dispositioned by any lens. One is a security LOW: seed-admin grants admin to an existing unconfirmed account with James's email, so someone who pre-registers it with their own password could later hold admin. authdb-conscript and sec-api-3 are also marked as no fix, which Decision 14 does not allow for.",
+    "severity": "MEDIUM",
+    "action": "Go through both lists and write fixed, routed or accepted for each. Make seed-admin refuse or recreate an unconfirmed existing user. Fix authdb-conscript and sec-api-3 (a golden.lock label check in ci.yml), or put them to James as an exception to Decision 14."
+   },
+   {
+    "gap": "The worker's job child has no memory cap. An accepted Heisenberg L=14 manifest, the plugin's own documented limit, needs more than 4 GiB. It raised MemoryError with 4 GiB of headroom, and the deployed worker has 4Gi. On Cloud Run this would probably kill the instance, retry until max_attempts and dead-letter the job (inferred, not run).",
+    "severity": "MEDIUM",
+    "action": "Call the existing cap_address_space in the job child so the job fails once with a clear message, and either raise worker memory or lower the L limit to match. Test it with L=14."
+   },
+   {
+    "gap": "The CUDA image has never been built anywhere, although P3-07 is marked DONE. deploy.yml builds the API, CPU worker and CUDA images in one step before pushing any of them, so a CUDA build failure would block the first staging deploy of the API. I confirmed only that its locked dependencies resolve.",
+    "severity": "MEDIUM",
+    "action": "Build and deploy the GPU worker in a separate step or job that cannot block the API, or skip it while GPU_MIN_INSTANCES is 0. Mark P3-07's image build CI-PENDING until it has built once."
+   },
+   {
+    "gap": "Nothing has run against a real Supabase project; every lens used a local shim or a mock. Unverified:\n- the table grants a new project gives (db-grants);\n- claim_admin, which reads a top-level email_verified JWT claim that real tokens, as far as I know, carry under user_metadata, so the first-admin claim may always return false;\n- the connection budget: two SQLAlchemy engines at 5+10 each per process against the session pooler.",
+    "severity": "MEDIUM",
+    "action": "For the gate, make the test shim revoke default privileges so CI proves the new grants. Record the other two as checks to run on the first staging deploy."
+   },
+   {
+    "gap": "A dead-lettered job writes a system_incidents row that anyone can read, with the tenant's job id and run id. Nothing ever closes it, so /api/public/status stays at 503 until an admin resolves it by hand. I confirmed as role anon that the title and body are visible.",
+    "severity": "LOW",
+    "action": "Keep ids out of public incident text, and resolve the incident automatically or exclude single-job incidents from the overall status."
+   },
+   {
+    "gap": "No CI job checks Python dependencies already in the lock for advisories; only npm has an audit gate. pip-audit on uv.lock found one affected package: orjson 3.13.0, with 4 advisories including heap overflows, and no fixed version listed. It is a direct backend dependency that ships in the image, but no backend, package or worker source imports it, so I found no reachable path.",
+    "severity": "LOW",
+    "action": "Remove orjson from backend/pyproject.toml and add a pip-audit step to CI beside the npm gate."
+   },
+   {
+    "gap": "The PR #5 description is out of date and untrue. It says P1-03 is opt-in and blocked on James, P1-04 has only the quadrature check, and six tickets are still in progress. The PR is also still a draft.",
+    "severity": "LOW",
+    "action": "Rewrite the description from PROGRESS.md and mark the PR ready before merging."
+   },
+   {
+    "gap": "Ticket evidence files miss required fields: 8 of 13 have no package versions (R17) and 6 have no exit code (R3).",
+    "severity": "LOW",
+    "action": "Re-run each ticket's done-when command on the final head once, and append command, exit code, summary and versions to each file."
+   },
+   {
+    "gap": "No CI job builds the docs site. I built it from the hash lock: it builds, but the nav points at 15 pages that do not exist, the index page has 3 broken links, and --strict fails with 18 warnings. This was already the case on main and is not in the ledger.",
+    "severity": "LOW",
+    "action": "Add a ledger entry routing it to the docs ticket. Add a non-strict mkdocs build to CI now, and make it strict when the pages exist."
+   }
+  ],
+  "passable": "Yes, conditionally, but not on today's head. The literal Gate 1 conditions hold now (restart survival, zero fixture reads, A1-A9, contract test, P1-01 to P1-04, drift alarm), and CI is 16 of 16 green on 80ddc50. What fails is \"review and security-review clean\", together with R16 and Decision 14.\n\nGate 1 can close when all of these are true:\n\n1. **Judged findings:** every finding marked fix-before-gate is fixed, db-grants and the five other HIGHs first. gate-live-3 and r2-capabilities-13 change locked screenshots, so they need one ledgered rebaseline under Decision 22. The alternative is an explicit open entry in the LEDGER.\n2. **My MEDIUMs:** fix the verdict workflow, the forged-timeline read, the worker memory cap and the CUDA build that can block the API deploy. Record the release-please repository setting as BLOCKED-ON-JAMES. Make the CI database shim prove the new grants.\n3. **Decision 14:** give each carried residual a written outcome. Fix the two security LOWs marked as no fix and the unconfirmed-admin seed, or get James's exception.\n4. **Lanes:** R5-CAPS is merged with both of its verifiers reporting nothing MEDIUM or above. The unfinished Decision 23 lane is reviewed and merged, or explicitly moved to W2.\n5. **Second review:** a short R16 and security review of everything merged after 49c22ab, sandbox included, with CI green on that exact head.\n6. **PR #5:** correct the description and take it out of draft.\n\nThe LOW items can be ledgered instead of holding the merge, apart from the security ones covered in point 3. Nothing I found needs a redesign or a new decision about the physics.\n\nMerging to main starts the first staging deploy run, so db-grants must land before the merge. If James has already set DATABASE_URL, that run applies the migrations to qcompass-staging, and as the code stands the admin seed would then probably fail."
+ }
+}

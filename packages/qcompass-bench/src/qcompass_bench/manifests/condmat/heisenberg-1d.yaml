@@ -3,8 +3,9 @@ name: Heisenberg 1D L=10 ED band
 domain: condmat
 kind: bundled_manifest
 description: |
-  Open-boundary Heisenberg L=10 chain. Bethe-ansatz limit
-  energy/site ≈ -0.4438 (PBC); finite open chain shifts slightly.
+  Open-boundary Heisenberg L=10 chain. Bethe-ansatz limit of the
+  infinite periodic chain: energy/site 1/4 - ln 2 ≈ -0.4431
+  (cond-mat/9809163, Eq. 13); a finite open chain shifts slightly.
 qcompass_simulation: condmat
 payload_inline:
   kind: heisenberg
@@ -22,4 +23,5 @@ budget:
   tolerance: 0.05
   relative: false
   notes: Open-boundary band; -0.50 < eps < -0.40.
-references: []
+references:
+  - "cond-mat/9809163"

@@ -44,7 +44,7 @@
 {"type": "token", "delta": "\n"}
 {"type": "token", "delta": "\n"}
 {"type": "tool_call", "call": {"id": "call_start_run_1", "name": "start_run", "arguments": {"config_summary": "Kawai-Kim natural, precision=high"}}}
-{"type": "tool_result", "result": {"id": "call_start_run_1", "ok": true, "output": {"runId": "kawai-kim-natural"}}}
+{"type": "tool_result", "result": {"synthetic": true, "id": "call_start_run_1", "ok": true, "output": {"runId": "kawai-kim-natural"}}}
 {"type": "token", "delta": "\n"}
 {"type": "token", "delta": "\n"}
 {"type": "token", "delta": "*"}
@@ -124,4 +124,4 @@
 {"type": "token", "delta": "`"}
 {"type": "token", "delta": "."}
 {"type": "token", "delta": "\n"}
-{"type": "message_complete", "message": {"id": "msg_start_run", "role": "assistant", "content": "I'll use the **start_run** tool to do that.\n\n\n\n**Done.** Queued a high-precision Kawai-Kim run; new id `kawai-kim-natural`.\n", "toolCalls": [{"id": "call_start_run_1", "name": "start_run", "arguments": {"config_summary": "Kawai-Kim natural, precision=high"}}], "toolResults": [{"id": "call_start_run_1", "ok": true, "output": {"runId": "kawai-kim-natural"}}], "createdAt": "2025-04-22T10:00:00Z", "modelId": "llama-3.1-8b-instruct-q4"}}
+{"type": "message_complete", "message": {"synthetic": true, "id": "msg_start_run", "role": "assistant", "content": "I'll use the **start_run** tool to do that.\n\n\n\n**Done.** Queued a high-precision Kawai-Kim run; new id `kawai-kim-natural`.\n", "toolCalls": [{"id": "call_start_run_1", "name": "start_run", "arguments": {"config_summary": "Kawai-Kim natural, precision=high"}}], "toolResults": [{"id": "call_start_run_1", "ok": true, "output": {"runId": "kawai-kim-natural"}}], "createdAt": "2025-04-22T10:00:00Z", "modelId": "llama-3.1-8b-instruct-q4"}}

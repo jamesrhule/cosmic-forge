@@ -116,7 +116,8 @@ export interface AuditReport {
 
 export type ValidationStatus = "match" | "degraded" | "miss";
 
-export type ValidationBenchmarkId = "V1" | "V2" | "V3" | "V4" | "V5" | "V6" | "V7" | "V8";
+/** V1–V8 are the benchmark papers; OBS is the observed η_B (Planck 2018). */
+export type ValidationBenchmarkId = "V1" | "V2" | "V3" | "V4" | "V5" | "V6" | "V7" | "V8" | "OBS";
 
 export interface ValidationBenchmark {
   id: ValidationBenchmarkId;
@@ -136,6 +137,14 @@ export interface SgwbSpectrum {
   f_Hz: number[];
   Omega_gw: number[];
   chirality: number[];
+  /**
+   * M6's placeholder flag: `true` while `f_Hz` is the placeholder
+   * `1e-19 · k` conversion, not a physical frequency (R6). Absent on bundled
+   * fixtures and on results stored before the API carried it.
+   */
+  f_Hz_is_placeholder?: boolean | null;
+  /** M6's explanation of the placeholder. */
+  note?: string | null;
 }
 
 export interface ModeSpectrum {
@@ -172,8 +181,22 @@ export interface RunResult {
   id: string;
   config: RunConfig;
   status: RunStatus;
-  eta_B: { value: number; uncertainty: number; budget: UncertaintyBudget };
-  F_GB: number;
+  eta_B: {
+    /**
+     * Finite when published. When the engine refuses η_B it is NaN, which
+     * arrives as `null` (or the stored marker "NaN"); `refusal` says why.
+     * Display through `readEtaB` (`@/lib/etaB`).
+     */
+    value: number | null;
+    uncertainty: number | null;
+    budget: UncertaintyBudget;
+    /** Why η_B is not published (`pipeline.eta_B_refusal`); absent on fixtures. */
+    refusal?: string | null;
+  };
+  /** |β|² in M3's plane-wave basis; `null` (or "NaN") when the engine refuses it. */
+  F_GB: number | null;
+  /** Why F_GB and `spectra` (then empty arrays) are not published; absent on fixtures. */
+  F_GB_refusal?: string | null;
   audit: AuditReport;
   spectra: {
     sgwb: SgwbSpectrum;
@@ -187,6 +210,8 @@ export interface RunResult {
   createdAt: string;
   /** QCompass Phase 2+; `null` / omitted for cosmology. */
   provenance?: RunProvenance | null;
+  /** R7 / Decision 13a: a bundled fixture whose results were never computed. */
+  synthetic?: boolean;
 }
 
 /* ─────────────────────────────────────────────────────────────────────
@@ -202,6 +227,8 @@ export interface ScanResult {
   /** [y][x] grid of η_B values. */
   eta_B_grid: number[][];
   planckBand: { low: number; high: number };
+  /** R7: a bundled grid that no run computed. */
+  synthetic?: boolean;
 }
 
 /* ─────────────────────────────────────────────────────────────────────
@@ -214,7 +241,14 @@ export interface BenchmarkEntry {
   arxivId: string;
   description: string;
   config: RunConfig;
-  expectedEta_B: number;
+  /**
+   * The η_B to compare with: the observed value or a synthetic number, as the
+   * description says. Never a prediction of the cited paper (Decision 23).
+   * `null` or absent: there is no value to compare with.
+   */
+  expectedEta_B?: number | null;
+  /** R7: `expectedEta_B` is a made-up number of a bundled fixture. */
+  synthetic?: boolean;
 }
 
 export interface BenchmarkIndex {
@@ -269,6 +303,10 @@ export interface ChatMessage {
   toolResults?: ToolResult[];
   createdAt: string;
   modelId?: string;
+  /** R7: a scripted demo transcript, not an answer. Never sent to the API. */
+  synthetic?: boolean;
+  /** Why there is no complete answer. Never sent to the API. */
+  error?: { title: string; message: string };
 }
 
 export type AssistantEvent =
@@ -276,7 +314,8 @@ export type AssistantEvent =
   | { type: "tool_call"; call: ToolCall }
   | { type: "tool_result"; result: ToolResult }
   | { type: "message_complete"; message: ChatMessage }
-  | { type: "error"; message: string };
+  /** The last event of an answer that failed; `code` is the compute API's. */
+  | { type: "error"; code?: string; message: string };
 
 /* ─────────────────────────────────────────────────────────────────────
  * Models
@@ -326,13 +365,36 @@ export type ServiceErrorCode =
   | "INVALID_INPUT"
   | "UPSTREAM_FAILURE"
   | "STREAM_ABORTED"
-  | "NOT_IMPLEMENTED";
+  | "NOT_IMPLEMENTED"
+  // The compute API's answer by status: 401, 403, 429 without a plan code, 5xx.
+  | "UNAUTHORIZED"
+  | "FORBIDDEN"
+  | "RATE_LIMITED"
+  | "SERVER_ERROR"
+  // Plan limits and budgets (P3-05): the compute API's machine-readable codes.
+  | "PLAN_RUNS_PER_MONTH_EXCEEDED"
+  | "PLAN_CONCURRENT_JOBS_EXCEEDED"
+  | "PLAN_GPU_REQUIRED"
+  | "PLAN_TIMELINE_BYTES_EXCEEDED"
+  | "BUDGET_EXCEEDED";
+
+/** Limit/budget codes the API returns with 429 or 402 (P3-05). */
+export const PLAN_ERROR_CODES = [
+  "PLAN_RUNS_PER_MONTH_EXCEEDED",
+  "PLAN_CONCURRENT_JOBS_EXCEEDED",
+  "PLAN_GPU_REQUIRED",
+  "PLAN_TIMELINE_BYTES_EXCEEDED",
+  "BUDGET_EXCEEDED",
+] as const satisfies readonly ServiceErrorCode[];
 
 export class ServiceError extends Error {
   readonly code: ServiceErrorCode;
-  constructor(code: ServiceErrorCode, message: string) {
+  /** The compute API's own `detail.code`, e.g. `TENANT_REQUIRED` (its envelope, P3-06). */
+  readonly apiCode?: string;
+  constructor(code: ServiceErrorCode, message: string, apiCode?: string) {
     super(message);
     this.code = code;
+    this.apiCode = apiCode;
     this.name = "ServiceError";
   }
 }

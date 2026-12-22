@@ -41,3 +41,16 @@ def require(condition: bool, message: str) -> None:
     """Helper that raises :class:`ClassicalReferenceError` on failure."""
     if not condition:
         raise ClassicalReferenceError(message)
+
+
+def require_converged(solver: Any, name: str) -> None:
+    """Refuse the result of an iterative solver that stopped before it converged.
+
+    ``solver`` is a PySCF-style object with a ``converged`` flag. Where it
+    stopped is not the energy of the method it is named after.
+    """
+    require(
+        bool(solver.converged),
+        f"{name} did not converge for this problem, so there is no {name} energy to report. "
+        "Try a geometry closer to equilibrium, a smaller basis, or reference FCI.",
+    )

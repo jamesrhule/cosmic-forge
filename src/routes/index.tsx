@@ -17,6 +17,8 @@ import {
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useMediaQuery } from "@/hooks/use-media-query";
+import { useServiceData, type ServiceData } from "@/hooks/use-service-data";
+import { usesApi } from "@/lib/sdk";
 import { EquationBlock } from "@/components/equation-block";
 import { ValidityLight } from "@/components/validity-light";
 import { CostBadge } from "@/components/cost-badge";
@@ -30,9 +32,40 @@ import { kawaiKimDefaults } from "@/lib/configDefaults";
 import { RunConfigSchema } from "@/lib/configSchema";
 import { renderF1WithValues } from "@/lib/equationFormatter";
 import { checkConfigValidity } from "@/lib/validity";
-import { getBenchmarks } from "@/services/simulator";
+import {
+  getBenchmarks,
+  listRunFixtureSummaries,
+  type RunFixtureSummary,
+} from "@/services/simulator";
+import { SyntheticBadge } from "@/components/qcompass/synthetic-badge";
 import type { BenchmarkIndex, RunConfig } from "@/types/domain";
 import { ConfiguratorSkeleton } from "@/components/loading/route-skeletons";
+
+/**
+ * The badge follows data provenance (R7; Decisions 13a, 16; c5): numbers whose
+ * source is a synthetic fixture carry it, input defaults alone never do.
+ *
+ * - Fixture mode: the bundled cosmology run fixtures are the build's data (a
+ *   Run replays `kawai-kim-natural`), so while the F1 summary holds the
+ *   couplings of a bundled run whose own fixture says `synthetic`, it shows
+ *   that run's numbers and carries the badge (the V2 defaults are
+ *   `kawai-kim-natural`'s couplings). A bundled fixture that fails to load
+ *   counts as synthetic with unknown couplings (fail closed).
+ * - API mode: no bundled fixture is a data source (`listRunFixtureSummaries`
+ *   is empty); the same values are inputs to a real run, so no badge.
+ */
+function sameCouplings(a: RunConfig["couplings"], b: RunConfig["couplings"]): boolean {
+  return (Object.keys(b) as Array<keyof RunConfig["couplings"]>).every((k) => a[k] === b[k]);
+}
+
+function showsSyntheticRun(
+  couplings: RunConfig["couplings"],
+  fixtures: RunFixtureSummary[],
+): boolean {
+  return fixtures.some(
+    (f) => f.synthetic && (f.couplings === null || sameCouplings(couplings, f.couplings)),
+  );
+}
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -63,17 +96,19 @@ export const Route = createFileRoute("/")({
       { name: "twitter:image", content: "/og/default.jpg" },
     ],
   }),
-  loader: async (): Promise<{ benchmarks: BenchmarkIndex }> => {
-    try {
-      const benchmarks = await getBenchmarks();
-      return { benchmarks };
-    } catch (err) {
-      // Toast is best-effort — on SSR sonner becomes a no-op, which is
-      // fine; the route's errorComponent still renders.
-      const { notifyServiceError } = await import("@/lib/serviceErrors");
-      notifyServiceError(err, "benchmarks");
-      throw err;
-    }
+  loader: async (): Promise<{
+    benchmarks: BenchmarkIndex | null;
+    runFixtures: RunFixtureSummary[];
+  }> => {
+    // The catalogue is one optional list on this page, so it never takes the
+    // page down (gate-live-7). With VITE_API_URL it loads in the browser, where
+    // it has its own error state and the user's session; a bundled catalogue
+    // that can't be read here is tried again there.
+    const [benchmarks, runFixtures] = await Promise.all([
+      usesApi() ? null : getBenchmarks().catch(() => null),
+      listRunFixtureSummaries(),
+    ]);
+    return { benchmarks, runFixtures };
   },
   component: ConfiguratorRoute,
   pendingComponent: ConfiguratorSkeleton,
@@ -81,7 +116,8 @@ export const Route = createFileRoute("/")({
 });
 
 function ConfiguratorRoute() {
-  const { benchmarks } = useLoaderData({ from: "/" });
+  const { benchmarks: loaded, runFixtures } = useLoaderData({ from: "/" });
+  const benchmarks = useServiceData(getBenchmarks, "benchmarks", [], loaded);
 
   return (
     <div className="flex min-h-screen flex-col bg-background text-foreground">
@@ -131,7 +167,7 @@ function ConfiguratorRoute() {
       </header>
 
       <main className="flex-1">
-        <Configurator benchmarks={benchmarks.benchmarks} />
+        <Configurator benchmarks={benchmarks} runFixtures={runFixtures} />
       </main>
 
       <footer className="border-t px-6 py-3 text-[11px] text-muted-foreground">
@@ -187,7 +223,13 @@ function NavTab({ to, exact, search, children }: NavTabProps) {
   );
 }
 
-function Configurator({ benchmarks }: { benchmarks: BenchmarkIndex["benchmarks"] }) {
+function Configurator({
+  benchmarks,
+  runFixtures,
+}: {
+  benchmarks: ServiceData<BenchmarkIndex>;
+  runFixtures: RunFixtureSummary[];
+}) {
   const isWide = useMediaQuery("(min-width: 1024px)");
   const form = useForm<RunConfig>({
     resolver: zodResolver(RunConfigSchema),
@@ -201,6 +243,7 @@ function Configurator({ benchmarks }: { benchmarks: BenchmarkIndex["benchmarks"]
 
   const validity = useMemo(() => checkConfigValidity(deferred), [deferred]);
   const f1Latex = useMemo(() => renderF1WithValues(deferred), [deferred]);
+  const showsSyntheticNumbers = showsSyntheticRun(deferred.couplings, runFixtures);
 
   const canRun = formState.isValid && validity.level !== "error";
 
@@ -251,8 +294,9 @@ function Configurator({ benchmarks }: { benchmarks: BenchmarkIndex["benchmarks"]
       </div>
 
       <Card>
-        <CardHeader className="pb-2">
+        <CardHeader className="pb-2" data-testid="f1-summary-header">
           <CardTitle className="text-sm font-medium">F1 — primary mechanism</CardTitle>
+          {showsSyntheticNumbers && <SyntheticBadge className="w-fit" />}
         </CardHeader>
         <CardContent>
           <EquationBlock copyable latex={f1Latex} />
@@ -270,7 +314,16 @@ function Configurator({ benchmarks }: { benchmarks: BenchmarkIndex["benchmarks"]
         </CardHeader>
         <CardContent className="flex flex-wrap gap-2">
           <ContextChip kind="config" label={`${deferred.potential.kind} · ${deferred.precision}`} />
-          <ContextChip kind="benchmark" label={`${benchmarks.length} benchmarks available`} />
+          <ContextChip
+            kind="benchmark"
+            label={
+              benchmarks.state === "ready"
+                ? `${benchmarks.data.benchmarks.length} benchmarks available`
+                : benchmarks.state === "loading"
+                  ? "Loading benchmarks…"
+                  : "Benchmarks unavailable"
+            }
+          />
         </CardContent>
       </Card>
 
@@ -320,21 +373,21 @@ function Configurator({ benchmarks }: { benchmarks: BenchmarkIndex["benchmarks"]
   return (
     <ResizablePanelGroup orientation="horizontal" className="min-h-[calc(100vh-3.5rem-2.5rem)]">
       {/* LEFT: form cards */}
-      <ResizablePanel defaultSize={28} minSize={22} maxSize={40}>
+      <ResizablePanel defaultSize="28%" minSize="22%" maxSize="40%">
         <div className="h-full overflow-y-auto border-r bg-muted/30 p-4">{formCards}</div>
       </ResizablePanel>
 
       <ResizableHandle withHandle />
 
       {/* CENTER: previews */}
-      <ResizablePanel defaultSize={50} minSize={36}>
+      <ResizablePanel defaultSize="50%" minSize="36%">
         <div className="h-full overflow-y-auto px-6 py-5">{previews}</div>
       </ResizablePanel>
 
       <ResizableHandle withHandle />
 
       {/* RIGHT: actions */}
-      <ResizablePanel defaultSize={22} minSize={18} maxSize={32}>
+      <ResizablePanel defaultSize="22%" minSize="18%" maxSize="32%">
         <div className="h-full overflow-y-auto p-4">{actions}</div>
       </ResizablePanel>
     </ResizablePanelGroup>

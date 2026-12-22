@@ -1,0 +1,461 @@
+[
+ {
+  "branch": "build/w1-g1-results",
+  "headSha": "93e524560695417f1c4583bfb36f925217b49f39",
+  "items": [
+   {
+    "id": "gate-live-2 (with r2-capabilities-2)",
+    "status": "fixed",
+    "fix": "One mapping, backend/src/ucgle_f1/m8_agent/domain_results.py, turns the worker's stored plugin result into the wire contract. GET run now fills particle_obs (units, labels, provider, backend, status, notes), energies, quantities, model_domain, is_learned_hamiltonian and provenance_warning, on the run and in its provenance. The gravity guard fails closed: a result without the learned flag is blocked. A run's synthetic visualizer frames (HTTP and WebSocket) carry that run's own flag, warning and model_domain, so a learned run no longer reads 'First-principles Hamiltonian'.",
+    "test": "backend/tests/test_domain_results.py (wire shape, visualizer flags, missing flag); src/components/results/__tests__/apiRuns.test.tsx 'gravity guard (R18)'; e2e/live/workbench-live.spec.ts gravity test",
+    "failsBefore": "yes"
+   },
+   {
+    "id": "r2-capabilities-3",
+    "status": "fixed",
+    "fix": "Same mapping. All seven domains show their computed values with units. scripts/gen_domain_results.py (with --check) runs 16 real jobs through the API and worker and writes the exact responses to src/components/results/__tests__/fixtures/api-runs.json; the backend test re-runs and compares them, the vitest renders them. NCSM runs (a seeded random matrix) are labelled synthetic, placeholder quantum energies are not shown as quantum results, and the literature sheet gives no distance across different units or without an uncertainty.",
+    "test": "backend/tests/test_domain_results.py::test_real_worker_output_reaches_the_api_in_the_wire_shape; apiRuns.test.tsx 'every domain shows what the engine computed'",
+    "failsBefore": "yes"
+   },
+   {
+    "id": "gate-live-4",
+    "status": "fixed",
+    "fix": "The chemistry page reads run.energies. 'Classical (unavailable)' appears only when the engine's method is 'unavailable', with the engine's reason; a run that reports no method reads 'not reported'. Queued, running and failed runs show their state and make no claim about a result. The live Playwright spec asserts the H2 energy on the page.",
+    "test": "apiRuns.test.tsx 'chemistry (gate-live-4)'; e2e/live/workbench-live.spec.ts chemistry test (6 of 6 live tests passed)",
+    "failsBefore": "yes"
+   },
+   {
+    "id": "gate-live-6",
+    "status": "fixed",
+    "fix": "The submit route runs the plugin's own check (validate_problem, otherwise prepare): 422 INVALID_INPUT with field errors before anything is queued or counted. A manifest for another domain is also 422. A failed or cancelled run returns failure {code, message} and its page shows it, also when opened later. The text is validation text our own code wrote, or a stable code; raw exceptions go only to the worker's log.",
+    "test": "test_domain_results.py: seven invalid problems, wrong-domain manifest, nine failing jobs, dead-lettered/cancelled/ending runs; apiRuns.test.tsx 'runs with no result'; streamReconnect.test.ts; live 'a failed run's page says why it failed'",
+    "failsBefore": "yes"
+   },
+   {
+    "id": "r2-capabilities-7",
+    "status": "fixed",
+    "fix": "jobs.compute_class_for picks the class for both submit routes; every precision runs on cpu until P1-13. JobQueue.enqueue_run refuses a class no worker serves (QCOMPASS_SERVED_CLASSES, default cpu) with 501 NOT_IMPLEMENTED before writing anything.",
+    "test": "test_domain_results.py::test_high_precision_runs_on_cpu_from_both_routes_and_every_plan (before: 402 PLAN_GPU_REQUIRED on /api/runs); ::test_a_class_no_worker_serves_is_refused_at_submit",
+    "failsBefore": "yes"
+   },
+   {
+    "id": "r2-capabilities-16 (with gate-live-13)",
+    "status": "fixed",
+    "fix": "The worker leaves Path values out of stored results, and the API drops sidecar_path from results stored earlier. Failure texts are checked for paths too.",
+    "test": "test_domain_results.py asserts no absolute path in the responses or in run_results, run_provenance, job_events and jobs over all seven domains; ::test_paths_are_dropped_from_any_handler_result",
+    "failsBefore": "yes"
+   },
+   {
+    "id": "critic-worker-memory",
+    "status": "fixed",
+    "fix": "Each job's process is capped with the existing RLIMIT_AS helper at what the container has left after the worker and a 256 MiB reserve; an oversized job fails once with JOB_OUT_OF_MEMORY and the worker goes on. The Heisenberg and Rydberg kernels peaked at about 6 GiB at L=14 (Rydberg was not in the finding); they are now built and diagonalised in place, 2.07 GiB peak RSS, so L=14 stays accepted on the 4Gi worker with no change to the deployed memory. The J1-J2 chain had no size limit and now has the Heisenberg one. GPU classes are not capped.",
+    "test": "backend/tests/test_worker_memory.py (10 tests); packages/qfull-condmat/tests/test_dense_ed.py and packages/qfull-amo/tests/test_dense_ed.py. Both L=14 kernels were also run once by hand under a 3.5 GiB cap (859 s and 1329 s).",
+    "failsBefore": "yes"
+   }
+  ],
+  "correctedTests": [
+   "backend/audit/agent/test_a7_qcompass_routes.py::test_sse_stream_replays_history_then_status. Old: submits {\"problem\": {\"molecule\": ...}} as the problem and asserts \"status\" in text. New: submits the problem itself and asserts '\"status\": \"completed\"'. Proof: the plugin refuses the old problem, so the run it streamed had failed and the test could not tell (stricter now).",
+   "backend/audit/agent/test_a7_qcompass_routes.py::test_visualization_endpoint_returns_typed_timeline. Old: submits {\"problem\": {}} for hep and expects a run. New: submits a Schwinger problem; assertions unchanged. Proof: an invalid problem is now a 422, which is finding gate-live-6.",
+   "backend/tests/test_plan_limits.py::test_gpu_access_by_tier. Old: a pro tenant's gpu_small job is accepted. New: the same assertions with QCOMPASS_SERVED_CLASSES=cpu,gpu_small set. Proof: the test is about plans and needs a deployment with a GPU worker; without one the class is refused for every plan (test_a_class_no_worker_serves_is_refused_at_submit).",
+   "src/lib/__tests__/streamReconnect.test.ts 'a domain run that ended while the stream was down is not streamed again'. Old: mocked run has payload {error: 'JOB_TIMEOUT'} and the message is 'Run qc_gone failed: JOB_TIMEOUT'. New: mocked run has failure {code, message} and the message ends with that text. Proof: the API never returned payload.error; the real response gave 'failed: failed'.",
+   "backend/tests/test_security_gate1.py::test_l3_hung_handler_is_abandoned_and_the_job_fails_with_job_timeout. Old: job limit 0.5 s, handler sleeps 2 s. New: limit 2 s, handler sleeps 4 s; every assertion unchanged. Proof: the limit includes starting the job's process, and on the base commit 1 of 3 runs failed at load 14 because the handler had not started."
+  ],
+  "removals": [
+   "Dense kron_chain in qfull_cm._heisenberg_ed and qfull_amo._rydberg_hamiltonian: replaced by adding each term's non-zero entries; np.linalg.eigvalsh there replaced by scipy.linalg.eigvalsh with overwrite_a. Compared with an independent dense build in packages/qfull-{condmat,amo}/tests/test_dense_ed.py.",
+   "streamLive's reading of payload.error and payload.status_detail (src/services/qcompass/runs.ts): replaced by run.failure.",
+   "Raw exception text in jobs.error and in the run's error log event: replaced by the public 'CODE: message'; the traceback is in the worker's log under the job id.",
+   "The gpu_small choice for high precision in m8_agent/runs.py: replaced by jobs.compute_class_for (cpu until P1-13)."
+  ],
+  "decisionsByBuild": [
+   "A gravity result that does not say whether its Hamiltonian was learned is blocked, not shown as first-principles. Pinned by apiRuns.test.tsx 'a run without the learned flag' and test_a_gravity_result_without_the_learned_flag_stays_unflagged.",
+   "What a client may read about a failure: pydantic problems without the input; a ValueError, NotImplementedError or ClassicalReferenceError raised by our own packages that wraps nothing and names no file; otherwise a stable code. Pinned by test_a_failed_run_returns_its_reason_and_never_internals (nine cases).",
+   "jobs.error holds the public text, because tenant members can read that column through the Data API; operators find the traceback in the worker's log.",
+   "A kernel that generates its numbers makes the run synthetic (NCSM today); P2-10 replaces the kernel and drops the entry. Pinned by test_real_worker_output_reaches_the_api_in_the_wire_shape.",
+   "QCOMPASS_SERVED_CLASSES on the API names the compute classes with a worker, default cpu. P1-13 moves 'high' to gpu_small in jobs._CLASS_FOR_PRECISION and the deploy sets the variable when it runs a GPU worker.",
+   "GPU-class jobs have no address-space cap, because CUDA reserves address space for the whole device (not measured here; no GPU job exists yet). P1-13 decides how to bound them. Pinned by test_gpu_jobs_are_not_capped_by_address_space.",
+   "L=14 stays accepted and the CPU worker stays at 4 GiB: the kernels were made to fit rather than dropping a size (R2) or paying for a larger instance. Pinned by test_the_largest_accepted_size_fits_the_deployed_worker."
+  ],
+  "handedToOtherLane": [
+   "G1-OPS, deploy/qcompass-worker-cpu.yaml: in the container's env, after the QCOMPASS_ENV entry, add:\n+            # The job memory cap (ucgle_f1.proc_limits); equals limits.memory below.\n+            - name: QCOMPASS_WORKER_MEMORY\n+              value: 4Gi\nSame in deploy/qcompass-worker-gpu.yaml with value 16Gi. Without it the cap comes from the cgroup or the machine's memory, which could not be checked on Cloud Run.",
+   "G1-OPS, backend/tests/test_deploy_config.py: add\n@pytest.mark.parametrize(\"name\", [\"qcompass-worker-cpu\", \"qcompass-worker-gpu\"])\ndef test_the_job_memory_cap_is_the_containers_limit(name):\n    spec = yaml.safe_load((REPO / \"deploy\" / f\"{name}.yaml\").read_text())\n    c = spec[\"spec\"][\"template\"][\"spec\"][\"containers\"][0]\n    env = {e[\"name\"]: e.get(\"value\") for e in c[\"env\"]}\n    assert env[\"QCOMPASS_WORKER_MEMORY\"] == c[\"resources\"][\"limits\"][\"memory\"]\n(adapt the path constant to the file's own).",
+   "G1-OPS, deploy/qcompass-worker-gpu.yaml header comment: 'gpu jobs wait in the queue' is no longer true; with no GPU worker they are refused at submit. docs/qcompass/deployment.md should list QCOMPASS_WORKER_MEMORY (worker) and QCOMPASS_SERVED_CLASSES (API, default cpu).",
+   "G1-FE, src/lib/serviceErrors.ts line 69:\n-  PLAN_GPU_REQUIRED: \"GPU runs (high precision) need a Pro plan or higher.\",\n+  PLAN_GPU_REQUIRED: \"GPU runs need a Pro plan or higher.\",\n(high precision now runs on cpu for every plan).",
+   "G1-FE, src/services/simulator.ts, end of liveRunEvents (optional): the cosmology workbench still throws `run ${runId} ${terminal}` with no reason. The API now returns run.failure?.message for these runs too; append it to that message.",
+   "Coordinator, docs/build/LESSONS.md: the row pending G1-RESULTS (tests that use fixture-shaped data) is now caught by backend/tests/test_domain_results.py and src/components/results/__tests__/apiRuns.test.tsx on real worker output.",
+   "All lanes: after merging anything that touches openapi.json, run scripts/gen_sdk_types.sh; after a plugin's output changes, run uv run python scripts/gen_domain_results.py. A plugin's prepare() must only validate, because the API calls it at submit."
+  ],
+  "suites": [
+   "Backend, pytest -q -m 'not slow' tests audit/agent --ignore=tests/unit: exit 1, 1000 passed, 1 failed, 1 deselected, 1 xfailed. The failure (test_l3_hung_handler...) was then fixed; the full command was not re-run.",
+   "Backend, the worker and queue files again after that fix: exit 0, 219 passed.",
+   "Backend, pytest -q -m 'not slow' audit tests/unit: exit 0, 314 passed, 2 deselected (run just before the last worker.py changes).",
+   "Packages, pytest packages -q --import-mode=importlib: exit 0, 412 passed, 7 skipped (same timing).",
+   "Merged tree (build/w1-foundations merged in at de5ad7a), backend subset of domain results, contracts, DB privileges, plan limits, worker queue, SDK, memory and audit/agent: exit 0, 237 passed.",
+   "Merged tree, npx vitest run: exit 0, 36 files, 346 passed. tsc --noEmit clean, prettier check on src, e2e and packages/ts clean; before the merge eslint 0 errors and ruff check packages clean.",
+   "Live Playwright (API, worker, workerd, Chromium), before the merge: exit 0, 6 passed.",
+   "Fixture-build Playwright on Chromium, the 7 specs that render domain results, before the merge: exit 0, 42 passed.",
+   "scripts/gen_sdk_types.sh --check: exit 0 before the merge, no change after it. scripts/gen_domain_results.py --check: exit 0. scripts/test_ratchet.py: exit 0 before the merge, no new skip markers. gitleaks before every push: no leaks."
+  ],
+  "remaining": "After the merge of build/w1-foundations I re-ran only the subset listed under suites: the browser suites, the packages suite, the ratchet and the rest of the backend suite have not run on the merged head, and the slow audits were not run at all. CI should cover these.\n\nThe memory cap relies on detecting the container's limit until G1-OPS adds QCOMPASS_WORKER_MEMORY; I could not check what Cloud Run exposes.\n\nProblems a plugin's model accepts but its kernel refuses (Hubbard above 8 sites, Schwinger above 10, Heisenberg above 14, or a backend_preference whose SDK the worker lacks) still use a run and then fail with their reason, because those limits live in the kernels and not in the problem models.\n\nFor P2-10 and P2-11: the Hubbard kernel reports method_used 'exact_diag' although it leaves hopping out, and the NCSM kernel is a random matrix tagged few_body_3d. Both are now labelled in the UI, but the plugins still report them that way.\n\nAn L=14 run took 14 to 22 minutes on this busy machine, inside the 3600 s job limit; it was not timed on a 2-CPU Cloud Run instance.\n\nNo PLAN, LOOP, LEDGER, PROGRESS, physics audit, golden.lock, drift-alarm or screenshot file was changed by this lane; LEDGER and PROGRESS differ from the base only through the merge."
+ },
+ {
+  "items": [
+   {
+    "id": "gate-live-2 (with r2-capabilities-2)",
+    "verdict": "closed",
+    "evidence": "New head: test_domain_results.py + test_worker_memory.py + test_plan_limits.py exit 0, 43 passed. On the base source the same test_domain_results.py gives 25 failed, 1 passed. The new vitest on the base components gives 26 failed, 13 passed, including both new gravity-guard cases and the observables rows.\n\nIndependent run through API and worker: a syk_sparse job with is_learned_hamiltonian=true and a warning returned model_domain SYK_sparse, is_learned_hamiltonian true and the warning at provenance.provenance_warning. Its visualizer frames carry the same flag and warning while queued and when done; a non-learned run gives false. A learned submit without a warning is refused with 422. Live Playwright gravity test passed (6 of 6)."
+   },
+   {
+    "id": "r2-capabilities-3",
+    "verdict": "closed",
+    "evidence": "I submitted one job per domain by hand and read it back. All seven returned computed energies with units; hep has string_tension, anomaly_density and chiral_condensate, nuclear has lnv_signature and occupancy_imbalance. apiRuns.test.tsx passes on the new components; on the base components the per-domain rows fail because the values are absent. The stored defect is closed, but some of the numbers now shown are wrong or lack a caveat: see the Schwinger and SQD findings."
+   },
+   {
+    "id": "gate-live-4",
+    "verdict": "closed",
+    "evidence": "H2/STO-3G through the worker returned classical_energy -1.1372838344885028, method FCI, and the page shows '-1.137284 Ha' and 'Classical (FCI)'. The base component given the same JSON shows 'Classical (unavailable) - No classical reference is feasible at this scale'. FeMoco still says unavailable, with the engine's own reason. The live spec asserts the energy on the page and passed."
+   },
+   {
+    "id": "gate-live-6",
+    "verdict": "closed",
+    "evidence": "kind only, Hubbard without L, and learned gravity without a warning are all 422 with field text, and public.runs stayed at 7 before and after those refusals. On base these tests fail with 202. A failed Schwinger L=12 run returns failure {INVALID_INPUT, 'Schwinger ED only supported up to L=10...'}, and the live test sees it on the page opened afterwards. Out of 260 malformed submits over seven domains, none gave a 500 through the problem itself. Two residuals are listed as LOW findings."
+   },
+   {
+    "id": "r2-capabilities-7",
+    "verdict": "closed",
+    "evidence": "The /api/runs case fails on base with 402 PLAN_GPU_REQUIRED and passes now. On the free plan, a high-precision cosmology run submitted through the workbench route was queued as cpu and completed under a 4Gi cap (2213 s on a busy machine, 2529 MiB peak). enqueue_run with gpu_small is refused with NOT_IMPLEMENTED, while base accepted it. The shared function does not yet cover the workbench route for P1-13: see the LOW finding."
+   },
+   {
+    "id": "r2-capabilities-16 (with gate-live-13)",
+    "verdict": "closed",
+    "evidence": "After one completed run in each of the seven domains, I searched the API responses and every row of run_results, run_provenance, job_events, jobs and runs for PosixPath, sidecar_path and absolute paths: none found. test_paths_are_dropped_from_any_handler_result fails on base."
+   },
+   {
+    "id": "critic-worker-memory",
+    "verdict": "closed",
+    "evidence": "My own handler, with QCOMPASS_WORKER_MEMORY=2Gi. Base: RLIMIT_AS is unlimited and a 3 GiB allocation succeeds. New: RLIMIT_AS is 2239627264, and the job fails once (attempts 1) with 'JOB_OUT_OF_MEMORY: The run needs more memory than a job may use here (1.6 GiB). Choose a smaller problem.'\n\nHeisenberg L=14 under a 4Gi cap completed in 1707 s with 2138 MiB peak and status succeeded. L=13 took 353 s on the new code and 377 s on base with the same energy, so the in-place solver is not slower. Job start-up is also unchanged (about 1 s on both). build/w1-g1-ops already sets QCOMPASS_WORKER_MEMORY in both worker manifests and tests that it equals the limit. What Cloud Run itself exposes was not checked."
+   }
+  ],
+  "findings": [
+   {
+    "severity": "HIGH",
+    "kind": "new",
+    "file": "backend/src/ucgle_f1/m8_agent/domain_results.py",
+    "line": 39,
+    "summary": "The HEP page now shows a 'Ground-state energy' for the Schwinger model that is wrong, with no caveat. The kernel leaves out the electric-field term, and the mapping's note for this kind is None. The gravity GSE case has the same problem.",
+    "scenario": "Input: hep run {kind: schwinger, schwinger: {L: 8, m: 0.1, g: 1.0, theta: 3.14159}} with the default backend. HEP is enabled in deploy/web/staging.env and 'auto' resolves to classical on the shipped worker. Page output: 'Method: schwinger_ed. Ground-state energy 3.47x10^1 lattice units'.\n\nqfull_hep/classical.py line 137 replaces (g^2/2) sum L_n^2 with the constant theta^2*L/2. I rebuilt the kernel's Hamiltonian independently and got its numbers exactly (34.6946; -4.7838 at theta=0). With the electric term from the kernel's own docstring the energies are -3.3142 and -4.0083, and the condensate at theta=0 is -0.1931 instead of the displayed -0.0618.\n\nSecond case: gravity jt_matrix with ensemble GSE. The kernel samples a complex Hermitian (GUE-type) matrix with sqrt(2) times the width; its spectrum is not doubly degenerate as a GSE's must be. The page shows its lowest eigenvalue with 'Method: jt_matrix_ensemble' and no caveat.\n\nThe kernel defects are older than this lane, but the base page showed none of these numbers. The lane added such notes for Hubbard and NCSM and states in the module docstring that labels say what the kernel computes, so these two were missed. They are not in the LEDGER, PROGRESS or the lane notes.",
+    "fix": "Give the two kinds a note in _ENERGY, as Hubbard has: for schwinger, 'Hopping and mass terms only, plus a constant theta^2 L/2: this kernel leaves the electric-field energy out', labelled 'Energy estimate'; for jt_matrix with ensemble GSE, 'Drawn from a complex Hermitian surrogate, not a GSE'. Put the Schwinger caveat on chiral_condensate and string_tension too. Add both cases to scripts/gen_domain_results.py and assert the note is on the page. Record the kernel repair for P2-09."
+   },
+   {
+    "severity": "MEDIUM",
+    "kind": "new",
+    "file": "backend/src/ucgle_f1/m8_agent/domain_results.py",
+    "line": 137,
+    "summary": "The chemistry SQD path's stand-in is shown as a real quantum result. The placeholder check looks only for metadata.kernel = 'phase1_placeholder*', which the SQD kernel does not set, so the classical FCI energy appears as the quantum energy with a 'chemical accuracy' badge.",
+    "scenario": "Input: {molecule: H2} with default settings on a worker where qiskit_addon_sqd and qiskit_aer can be imported (I used empty stub modules, which is enough because the kernel only imports them). 'auto' then picks SQD.\n\nAPI output: energies.classical_energy = energies.quantum_energy = -1.1372838344885028, with no quantum_note. Page: 'chemical accuracy ... Quantum -1.137284 Ha, delta (Q - C) 0.000e+0 Ha', and the payload claims sampler aer_noise_free with 10000 shots. No circuit runs: qfull_chem/quantum_sqd.py line 111 says 'we pretend the AerSimulator returns the FCI ground-state support exactly' and returns e_fci.\n\nThis breaks R7 and contradicts the lane's statement that placeholder quantum energies are not shown as quantum results. It is MEDIUM rather than HIGH because the shipped image does not install the qfull-chemistry[sqd] extra; any install that does will hit it by default.",
+    "fix": "Treat metadata.sqd from this kernel as a placeholder: have _run_sqd_kernel set kernel: 'phase1_placeholder_sqd' (P2-07 removes it) and drop the invented sampler and shots claim, so the existing check applies. Test with stub SDK modules that quantum_energy is absent and quantum_note is present."
+   },
+   {
+    "severity": "LOW",
+    "kind": "new",
+    "file": "backend/src/ucgle_f1/jobs.py",
+    "line": 49,
+    "summary": "compute_class_for is described as the one rule for every submit route, but the workbench route passes a config without 'precision'. When P1-13 makes the one-line change the comment asks for, the two routes will disagree again, which is the original r2-capabilities-7 defect.",
+    "scenario": "With _CLASS_FOR_PRECISION['high'] set to 'gpu_small', as the comment instructs: the /api/runs config {domain, kind, precision: 'high'} gives gpu_small, while the workbench config {domain, kind, manifest: {problem: {precision: 'high'}}} gives cpu. Nothing is wrong today because every value is cpu, and the current test cannot notice.",
+    "fix": "Read the precision from config['manifest']['problem'] when it is not at the top level, and add a test that patches the map to gpu_small and asserts both routes' configs give the same class."
+   },
+   {
+    "severity": "LOW",
+    "kind": "pre-existing",
+    "file": "packages/qfull-condmat/src/qfull_cm/manifest.py",
+    "line": 59,
+    "summary": "Some invalid problems still pass the submit check, use a run and fail with 'The run stopped on an internal error', or give a result that ignores part of the input. The lane's 'remaining' list does not mention these.",
+    "scenario": "condmat otoc {L: 4, operator_site: 9}: 202, then RUN_FAILED 'The run stopped on an internal error.' (IndexError). Chemistry with a mistyped basis {molecule: X, basis: nobasis, geometry: 'H 0 0 0; H 0 0 1'}: 202, then the same message, so the user is not told that the basis is unknown. AMO mis_toy {n_nodes: 5, edges: [[0, 99]]}: completes and reports 'Largest independent set 5 nodes', silently ignoring the edge.",
+    "fix": "Validate in the plugin models: operator_site < L, and edge endpoints in 0..n_nodes-1. Map PySCF's BasisNotFoundError to INVALID_INPUT with 'unknown basis set'."
+   },
+   {
+    "severity": "LOW",
+    "kind": "pre-existing",
+    "file": "backend/src/ucgle_f1/m8_agent/qcompass_routes.py",
+    "line": 389,
+    "summary": "Two malformed request bodies still return 500. One of them is stored and then breaks the scans list for the whole tenant. Both behave the same on the base commit.",
+    "scenario": "POST /api/qcompass/domains/hep/runs with {manifest: 5} gives 500 (TypeError: argument of type 'int' is not iterable). POST /api/qcompass/scans with {domain: hep, kind: schwinger, axes: 5} gives 500 but the row is saved, and every later GET /api/qcompass/scans for that tenant also returns 500 (ResponseValidationError).",
+    "fix": "Refuse a manifest that is not an object with 422 before the 'domain' test. In the scans route, check that axes, payload and provenance are objects before saving."
+   },
+   {
+    "severity": "LOW",
+    "kind": "pre-existing",
+    "file": "packages/qfull-condmat/src/qfull_cm/classical.py",
+    "summary": "The displayed 'OTOC magnitude at the last step' is 6.25x10^-2 for every input, so it carries no information about the dynamics it is labelled with.",
+    "scenario": "Six inputs with L 4 or 6, 1 to 200 steps, two time steps and operator site 0 or 3 all return 0.0625. The kernel starts from |0...0>, which is an eigenstate of the Heisenberg Hamiltonian, so the value is always 1/16. It is correct for that state. The infinite-temperature OTOC for the same inputs ranges from 0.0082 to 0.0625.",
+    "fix": "Until P2-08 delivers the real OTOC, either leave otoc_magnitude out of _QUANTITIES or give it a note saying it is evaluated in the fully polarised eigenstate and does not depend on time."
+   },
+   {
+    "severity": "NIT",
+    "kind": "new",
+    "file": "packages/qcompass-core/src/qcompass_core/wire.py",
+    "line": 128,
+    "summary": "An NCSM run is marked synthetic on its own page but not in the runs list, although the list page has a badge for it.",
+    "scenario": "After an ncsm_matrix_element run completes, GET the run returns synthetic: true, but GET /api/qcompass/domains/nuclear/runs returns no synthetic field for it. RunSummary has no such field, and runs.index.tsx line 50 renders the badge from r.synthetic. The list shows no numbers, only the label and status.",
+    "fix": "Add an optional synthetic field to RunSummary and fill it for completed runs from a synthetic kernel."
+   },
+   {
+    "severity": "NIT",
+    "kind": "pre-existing",
+    "file": "backend/tests/test_security_gate1.py",
+    "line": 526,
+    "summary": "test_l3_hung_handler_is_abandoned_and_the_job_fails_with_job_timeout is much more reliable after the lane's change but still depends on timing.",
+    "scenario": "Under load of about 14 the base version failed 5 of 6 runs because the handler had not started when the limit hit. The new version failed 1 of 27 runs on this head ('1 failed, 43 deselected in 24.27s'). I did not capture that failing assertion and could not reproduce it in 23 further runs, so the cause is not confirmed; a job process that takes over 2 s to start would explain it. Every assertion of the old test is kept.",
+    "fix": "Make it independent of start-up time: use a larger limit and a much longer handler sleep, or start timing only once the handler's 'started' file exists."
+   }
+  ],
+  "rules": "R2: holds. No file, route, panel or test was deleted. All four removals the lane lists have a working replacement: streamLive now reads run.failure, exception text moved to the worker's log, the dense kernels give the same energies, and the class choice moved to compute_class_for. The coordinator still owes their ledger entries.\n\nR4: holds. All five corrected tests keep or tighten their assertions, and I agree with each reason. No new skip, xfail or filterwarnings marker. scripts/test_ratchet.py reports OK, with 1767 Python and 538 TypeScript tests. The test_security_gate1.py change is a real correction (base fails 5 of 6 runs under load) but some timing dependence is left. These five also need 'Corrected tests' ledger entries.\n\nR6: no fudge factor or fitted constant was added, and the browser only formats values. The Schwinger and GSE numbers come from the Python engine but are not what their labels say (HIGH finding).\n\nR7: broken in two places. The Schwinger and GSE values are shown as valid with no caveat, and the SQD stand-in is shown as a quantum result where that extra is installed. Otherwise good: NCSM runs are marked synthetic, the other placeholder kernels are withheld with a note, and missing uncertainties are stated.\n\nR9: holds. gitleaks found nothing in the lane's commits. Failure text shown to clients is validation text or a stable code, and I found no code of ours that raises a ValueError containing a connection string.\n\nAlso checked: no file under audit/physics, golden.lock, the drift-alarm workflow, the screenshots or the coordinator's documents is in the diff.\n\nSuites I ran on 93e5245:\n- Full vitest: exit 0, 346 passed. tsc is clean and gen_sdk_types.sh --check passes.\n- backend audit/agent plus test_security_gate1.py: 104 passed.\n- Packages: the combined run hit my 580 s limit with no failures shown; chemistry and statmech were then rerun alone, 36 passed, 2 skipped.\n- A wider backend set of 290 tests: 289 passed, 1 failed. test_fifty_concurrent_runs timed out at its 300 s limit on a loaded machine and passed when run alone; job start-up time matches base, so I put it down to load.\n- Live Playwright: 6 of 6 passed.\n\nNot run: the slow audits, the fixture-build browser suites on the merged head, and the whole backend suite in one command. CI needs to cover these."
+ },
+ {
+  "branch": "build/w1-g1-results",
+  "headSha": "80851ddf0c518c72f7e31b66811b972881072602",
+  "items": [
+   {
+    "id": "verifier HIGH: Schwinger and GSE numbers shown with no caveat (gate-live-2, r2-capabilities-3)",
+    "status": "fixed",
+    "fix": "I checked every problem kind of the seven plugins against an independent calculation of what its name says, not only the two reported cases. The Schwinger, Rydberg and J1-J2 numbers are not the named model's energy. They are now labelled 'Energy estimate', as Hubbard already was, and each has a note saying what the kernel leaves out. The GSE run says it is not a GSE matrix. The Schwinger condensate, string tension and anomaly density each carry a note, as do sparse SYK, the 0-nu-beta-beta toy, TFD, QAE, an unused chemistry active space and DMRG. A quantity can now carry a note (ResultQuantityWire.note), and the pages show it on the same card as the number. The kernels themselves are not repaired; that belongs to P2-06 to P2-12.",
+    "test": "backend/tests/test_domain_result_labels.py: fails for an unknown kind, for a number that differs from its reference with no note, and for a corrected kernel that still carries its caveat. Also apiRuns.test.tsx 'a number that is not what the problem's name says' and a new live Playwright test on the Schwinger page.",
+    "failsBefore": "yes"
+   },
+   {
+    "id": "verifier MEDIUM: SQD stand-in shown as a quantum result",
+    "status": "fixed",
+    "fix": "The SQD kernel names itself phase1_placeholder_sqd and no longer claims a sampler or shots. The mapping fails closed: a quantum energy is passed on only when the path's metadata names a kernel that is not a placeholder. The same test found that HEP and nuclear observables named 'ibm' or 'ionq' as provider when only the classical kernel had run; they now say 'classical'.",
+    "test": "test_domain_result_labels.py::test_a_placeholder_quantum_path_never_reports_a_quantum_result (every quantum path of every plugin, with stand-ins for its SDKs) and ::test_a_quantum_path_that_names_no_kernel_is_not_believed",
+    "failsBefore": "yes"
+   },
+   {
+    "id": "g1api-scans-500 (MEDIUM, assigned to this lane in PROGRESS)",
+    "status": "fixed",
+    "fix": "The scan body is typed (CreateScanRequest). Non-object axes, payload or provenance is a 422 and nothing is stored, so the tenant's scan list keeps working.",
+    "test": "test_domain_results.py::test_a_malformed_scan_is_refused_and_never_breaks_the_scan_list",
+    "failsBefore": "yes"
+   },
+   {
+    "id": "g1api-submit-500 (LOW, assigned to this lane in PROGRESS)",
+    "status": "fixed",
+    "fix": "A manifest that is not an object is a 422 and uses no quota.",
+    "test": "test_domain_results.py::test_a_manifest_that_is_not_an_object_is_a_422 (four cases)",
+    "failsBefore": "yes"
+   },
+   {
+    "id": "g1api-validation-500 (LOW, assigned to this lane in PROGRESS)",
+    "status": "fixed",
+    "fix": "The request-validation 422 returns type, loc and msg for each problem and never the refused input.",
+    "test": "test_domain_results.py::test_a_refused_body_is_never_repeated_in_the_422",
+    "failsBefore": "yes"
+   },
+   {
+    "id": "g1api-worker-test-timing (LOW, and the verifier's NIT on the same test)",
+    "status": "fixed",
+    "fix": "The job limit is 6 s and the handler sleeps 10 s, so a job's process has 6 s to start. The final checks wait from the handler's own start time.",
+    "test": "test_security_gate1.py::test_l3_hung_handler_is_abandoned_and_the_job_fails_with_job_timeout: 5 of 5 passed at load 8 to 14. I did not re-measure the old version this round; the verifier saw 1 of 27 fail.",
+    "failsBefore": "n/a"
+   },
+   {
+    "id": "verifier LOW: the OTOC value is constant",
+    "status": "fixed",
+    "fix": "The quantity now carries a note that it is 1/16 at every time and says nothing about scrambling. It was in the lines I touched.",
+    "test": "test_domain_result_labels.py::test_a_quantity_that_carries_no_information_says_so; apiRuns.test.tsx 'the OTOC says that it is constant'",
+    "failsBefore": "yes"
+   },
+   {
+    "id": "verifier LOW: compute_class_for does not cover the workbench route's config",
+    "status": "not-done",
+    "fix": "Residual, per the LOW rule: not in the lines I touched and harmless while every class is cpu. The suggested fix is in the lane notes as g1results-class-rule. It must land before P1-13.",
+    "test": "none",
+    "failsBefore": "n/a"
+   },
+   {
+    "id": "verifier LOW: invalid operator_site, unknown basis, mis_toy edges to missing nodes",
+    "status": "not-done",
+    "fix": "Residual g1results-model-limits, with the suggested fix in the lane notes.",
+    "test": "none",
+    "failsBefore": "n/a"
+   },
+   {
+    "id": "verifier NIT: no synthetic field in the runs list",
+    "status": "not-done",
+    "fix": "Residual g1results-synthetic-list, with the suggested fix in the lane notes.",
+    "test": "none",
+    "failsBefore": "n/a"
+   }
+  ],
+  "correctedTests": [
+   "backend/tests/test_security_gate1.py::test_l3_hung_handler_is_abandoned_and_the_job_fails_with_job_timeout (replaces this lane's earlier entry for it). Old on the original base: job limit 0.5 s, handler sleeps 2 s, time.sleep(3) before the last checks. New: limit 6 s, handler sleeps 10 s, last checks wait until 11 s after the handler began. Every assertion is unchanged and one is added (the handler had begun when the job was failed). Why the old one was wrong: the limit includes starting the job's process, so on a busy machine the handler was sometimes stopped before it began.",
+   "The lane's other four corrected tests from the first round stand as listed in docs/build/lanes/W1-g1-results.md and still need LEDGER entries."
+  ],
+  "removals": [
+   "sampler, shots and civec_norm in the SQD path's metadata: replaced by kernel 'phase1_placeholder_sqd'. No sampling had happened and nothing read them.",
+   "The hand-written CreateScanRequest in packages/ts/qcompass-frontend-sdk/src/types.ts: replaced by the type generated from OpenAPI, under the same name.",
+   "The 'input' field in request-validation 422 bodies: dropped on purpose; type, loc and msg remain."
+  ],
+  "decisionsByBuild": [
+   "8. A number whose kernel does not compute the problem as named is shown with a note, not withheld, and is called 'Energy estimate'. The kernels are repaired by P2-06 to P2-12. Users will see this change. Pinned by test_an_energy_that_is_not_the_problem_s_says_so.",
+   "9. A quantum result needs a quantum kernel that names itself in the path's metadata. P2-07 to P2-11 set that name when they replace a placeholder. Pinned by test_a_quantum_path_that_names_no_kernel_is_not_believed.",
+   "Addition to 4: a random-matrix or SYK draw is not marked synthetic, because the random draw is what the problem asks for.",
+   "Decisions 1 to 7 from the first round are unchanged."
+  ],
+  "handedToOtherLane": [
+   "Coordinator, LEDGER and PROGRESS: fold decisions 1 to 9, the five corrected tests and the removals from docs/build/lanes/W1-g1-results.md. g1api-scans-500, g1api-submit-500 plus g1api-validation-500 and g1api-worker-test-timing are fixed here, so the api_errors.py hand-over from G1-API is already applied; don't apply it again.",
+   "Coordinator, .gitleaksignore: one line added for commit 3113e66. The scan read a comment listing finding ids as an API key; no secret was exposed. I pushed that commit before noticing, because I had piped the scan's output and lost its exit code. The fingerprint names that commit, so keep it in the history: merge with a merge commit, never a squash.",
+   "G1-OPS or P2-14, packages/qcompass-bench/src/qcompass_bench/runner.py line 90 and report.py line 38 (LOW, g1results-bench-quantum): the bench stores and prints quantum_energy from placeholder paths when an SDK is installed. Apply decision 9 there.",
+   "Kernel repairs, with details in the lane notes: P2-06 DMRG integrals; P2-07 SQD (audit S-chem-4 compares FCI with FCI, so it cannot fail; SCF convergence is never checked); P2-08 Hubbard, J1-J2 and OTOC; P2-09 Schwinger electric field, hopping scale and string tension; P2-10 0-nu-beta-beta toy and NCSM; P2-11 Rydberg blockade penalty; P2-12 GSE, sparse SYK scale, TFD and QAE.",
+   "P1-13: fix compute_class_for (g1results-class-rule) before moving 'high' to gpu_small, or the two submit routes will disagree again.",
+   "Still open from the first round: G1-FE's two texts in src/lib/serviceErrors.ts and src/services/simulator.ts. The verifier says QCOMPASS_WORKER_MEMORY is done on build/w1-g1-ops."
+  ],
+  "suites": [
+   "All on this branch with build/w1-foundations at d125ed4 merged in.",
+   "Backend, pytest -q -m 'not slow' tests audit/agent --ignore=tests/unit: exit 0, 1299 passed, 1 deselected, 1 xfailed (V2 eta_B).",
+   "Backend, pytest -q -m 'not slow' audit tests/unit: exit 0, 385 passed, 2 deselected.",
+   "Packages, pytest packages -q --import-mode=importlib: exit 0, 412 passed, 7 skipped.",
+   "npx vitest run: exit 0, 36 files, 356 passed. tsc, prettier and ruff check packages: exit 0.",
+   "Live Playwright on its own ports: exit 0, 7 passed. Three earlier attempts failed on set-up (another lane's server on the same port, a missing LIVE_WEB_ORIGIN, my own leftover servers) and none of their results is used.",
+   "Fixture-build Playwright on Chromium, the 7 specs that render domain results: exit 0, 42 passed.",
+   "Before (6c8380a with the new tests): test_domain_result_labels.py 21 failed, 30 passed; the malformed-body tests 8 failed; vitest src/components/results 6 failed, 31 passed. After: 51, 8 and 41 passed.",
+   "scripts/gen_sdk_types.sh --check, scripts/gen_domain_results.py --check and scripts/test_ratchet.py (python 2043, typescript 549, no new skip marker): exit 0. gitleaks on the final head: exit 0."
+  ],
+  "remaining": "No HIGH or MEDIUM finding is open in this lane.\n\nResiduals, with suggested ids and fixes in docs/build/lanes/W1-g1-results.md:\n- g1results-class-rule (LOW): the job-class rule misses the workbench route's config.\n- g1results-model-limits (LOW): some invalid problems still pass the submit check.\n- g1results-bench-quantum (LOW): qcompass-bench prints placeholder quantum energies.\n- g1results-synthetic-list (NIT): the runs list has no synthetic field.\n\nThe wrong kernels are labelled, not repaired. Until P2-06 to P2-12, a Schwinger, Rydberg, J1-J2 or Hubbard run still shows a number that is not the named model's energy, with a note saying so.\n\nThe DMRG note rests on PySCF's FCI fed the same atomic-orbital integrals (-1.5916 Ha for H2 instead of -1.1373). I did not run pyblock2, which is GPL and in no extra.\n\nProblems a plugin's model accepts but its kernel refuses (for example Schwinger above 10 sites) still use a run and then fail with their reason.\n\nNot run: the slow audits, and Firefox and WebKit. CI should cover these. What memory limit Cloud Run exposes to the worker is still unchecked.\n\nOne commit (1a26dde, LESSONS only) reached build/w1-foundations after my merge; it is not merged here.\n\nNo PLAN, LOOP, LEDGER, PROGRESS, test-ratchet, physics audit, golden.lock, drift-alarm or screenshot file was changed by this lane."
+ },
+ {
+  "items": [
+   {
+    "id": "verifier HIGH: Schwinger and GSE numbers shown with no caveat (gate-live-2, r2-capabilities-3)",
+    "verdict": "closed",
+    "evidence": "test_domain_result_labels.py: 51 passed on the head. On an archive of 6c8380a it gives 21 failed, 30 passed; the failures include hep.schwinger, the Schwinger numbers test and the jt_matrix tests.\n\nSame inputs through API and worker, rendered by the components. Schwinger L=8, m=0.1, g=1, theta=pi: old page 'Ground-state energy 3.47x10^1' with no caveat; new API and page 'Energy estimate' 34.6946 with 'this kernel leaves the electric-field energy out', and a caveat on all three observables. GSE: new page says 'Not a GSE matrix', old page says nothing.\n\nI also compared random inputs with independent calculations for Heisenberg, two-state, 0vbb toy, Ising, TFD, SYK (q 2 to 8) and MIS. None differed without a note. The chemistry CCSD(T) path does have the same defect class: see the HIGH finding."
+   },
+   {
+    "id": "verifier MEDIUM: SQD stand-in shown as a quantum result",
+    "verdict": "closed",
+    "evidence": "With empty stub SDK modules on the path and {molecule: H2}, the old code returns quantum_energy -1.1372838 and the page shows a 'chemical accuracy' badge with delta 0. The head returns no quantum_energy and a note that nothing ran on a quantum backend, and the badge is gone. The same holds for preferences sqd and dice, and for HEP ibm and nuclear ionq, whose observables now name 'classical' as provider. The fail-closed test fails on the old code."
+   },
+   {
+    "id": "g1api-scans-500",
+    "verdict": "partial",
+    "evidence": "Non-object axes, payload and provenance are now 422 and nothing is stored. The three new tests fail on the old code with 500. NaN, Infinity, NUL, half surrogates and list bodies are also 422 and leave the list working.\n\nThe original symptom is still reproducible in two other ways. A payload nested 254 levels gives 500, is saved, and then every list is 500 (253 levels gives 201, 255 gives 422). Any stored row with a non-object part also breaks the list, for example one a tenant member inserts through the Data API. See the LOW finding."
+   },
+   {
+    "id": "g1api-submit-500",
+    "verdict": "closed",
+    "evidence": "{manifest: 5} was 500 and is now 422 'manifest must be an object'. 14 other malformed bodies (0, false, empty string, list, null, a list as domain, a null problem and similar) gave 422 or 400, never 500, and none stored a run."
+   },
+   {
+    "id": "g1api-validation-500",
+    "verdict": "closed",
+    "evidence": "The test fails on the old code. On the head the 422 body has only type, loc and msg; {domain: {password: ...}} and limit=abcSECRET are not repeated. No frontend or SDK code reads the dropped 'input' field."
+   },
+   {
+    "id": "g1api-worker-test-timing",
+    "verdict": "closed",
+    "evidence": "8 of 8 runs passed, starting at load 15 and falling to 7. Every old assertion is kept and one is added (the handler had started)."
+   },
+   {
+    "id": "verifier LOW: the OTOC value is constant",
+    "verdict": "closed",
+    "evidence": "The API returns 0.0625 with the note '1/16 at every time and says nothing about scrambling', and the page shows it. The test fails on the old code."
+   },
+   {
+    "id": "gate-live-2 (with r2-capabilities-2)",
+    "verdict": "closed",
+    "evidence": "Still closed after the repair: test_domain_results.py 34 passed, which also re-runs every case and compares it with the committed fixture. The live Playwright gravity test passed."
+   },
+   {
+    "id": "gate-live-4",
+    "verdict": "closed",
+    "evidence": "Still closed: the H2 page shows -1.137284 Ha and 'Classical (FCI)', and the live spec passed. FCI energies for 11 molecules (spin 0 to 2, one charged, stretched bonds) equal an independent FCI in orthogonalised atomic orbitals."
+   },
+   {
+    "id": "gate-live-6",
+    "verdict": "closed",
+    "evidence": "Still closed: test_domain_results.py passed, and the live test sees a failed run's reason on its page."
+   },
+   {
+    "id": "r2-capabilities-7",
+    "verdict": "closed",
+    "evidence": "Still closed: test_plan_limits.py and test_domain_results.py passed. jobs.py is unchanged since the first verification, so its LOW residual stands (next item)."
+   },
+   {
+    "id": "r2-capabilities-16 (with gate-live-13)",
+    "verdict": "closed",
+    "evidence": "Still closed: the path assertions over every run and the stored tables passed in test_domain_results.py."
+   },
+   {
+    "id": "critic-worker-memory",
+    "verdict": "closed",
+    "evidence": "Still closed: test_worker_memory.py passed. worker.py and proc_limits.py are unchanged since the first verification."
+   },
+   {
+    "id": "g1results-class-rule (LOW)",
+    "verdict": "open",
+    "evidence": "Not done, as the lane says. With 'high' mapped to gpu_small, the /api/runs config gives gpu_small and the workbench config gives cpu. Harmless today; it needs an owner before P1-13."
+   },
+   {
+    "id": "g1results-model-limits (LOW)",
+    "verdict": "open",
+    "evidence": "Not done, as the lane says; recorded in the lane notes with a fix. I did not re-run these cases."
+   },
+   {
+    "id": "g1results-bench-quantum (LOW)",
+    "verdict": "open",
+    "evidence": "Not done, as the lane says. runner.py line 90 still copies quantum_energy from placeholder paths and report.py line 38 prints it. I read the code and did not run it."
+   },
+   {
+    "id": "g1results-synthetic-list (NIT)",
+    "verdict": "open",
+    "evidence": "Not done, as the lane says; recorded in the lane notes."
+   }
+  ],
+  "findings": [
+   {
+    "severity": "HIGH",
+    "kind": "new",
+    "file": "packages/qfull-chemistry/src/qfull_chem/classical.py",
+    "line": 172,
+    "summary": "A CCSD(T) run whose solver did not converge is shown as a normal 'Total energy', with no caveat. The number is wrong and changes between identical runs. This is the same class as the Schwinger finding, and the repair's chemistry note does not cover it.",
+    "scenario": "Input, submitted twice on default settings: {molecule: 'N2', geometry: 'N 0 0 0; N 0 0 2.5'}. The registry default for N2 is cc-pVDZ with CCSD(T), and PySCF is in the shipped worker.\n\nBoth runs end 'completed' with no note, no warning and no failure. The first page says 'Classical (CCSD(T)) -108.667172 Ha', the second '-108.760571 Ha', under the same classical reference hash 5e1b9acb...4252. PySCF reports cc.converged = False for this input. With more iterations it converges to -109.311956 Ha, so the pages are wrong by 0.64 and 0.55 Ha.\n\nSecond case: N2 at 2.2 angstrom, STO-3G, CCSD(T), submitted four times: -107.0958, -107.1104, -107.2459 and -107.2178 Ha. FCI through the same API gives -107.4449 Ha.\n\nThe code never reads mf.converged or cc_solver.converged. The kernel is older than this lane, but before it the page showed 'Classical unavailable', so these numbers reach users through this lane. The lane knew: its notes say under P2-07 that non-convergence 'is not reported'. It is missing from the residual table, and the report says no HIGH or MEDIUM is open.",
+    "fix": "In _ccsd_t, read mf.converged and cc_solver.converged. If either is False, raise ClassicalReferenceError ('CCSD did not converge for this geometry; ...') so the run fails with its reason. Alternatively return the energy as NaN with a warning that _chemistry_note shows. Do the same for the SCF in the FCI adapter, because e_hf is displayed. Add the 2.5 angstrom N2 case to test_domain_result_labels.py and assert that no energy is shown without that statement."
+   },
+   {
+    "severity": "LOW",
+    "kind": "pre-existing",
+    "file": "backend/src/ucgle_f1/m8_agent/qcompass_routes.py",
+    "line": 722,
+    "summary": "One bad row still makes the whole tenant's scan list answer 500. The repair guards the POST body but not the list, and one nesting depth still gets through the POST.",
+    "scenario": "1) POST /api/qcompass/scans with payload {m: [[...1...]]} nested 254 levels: 500, the row is saved, and every later GET /api/qcompass/scans is 500 until the row is deleted. 253 levels gives 201 and a working list; 255 gives 422.\n\n2) A tenant member (role 'authenticated' with their own claims) inserts a scan with axes = '5'::jsonb. The grants and the row policy allow it. GET /api/qcompass/scans is then 500 for that tenant (ResponseValidationError at scans[0].axes).\n\n3) A row stored by the previous version does the same.\n\nIt is LOW because only the caller's own tenant is affected and the inputs are unusual.",
+    "fix": "Make reading tolerant: in ScanRecord.to_envelope, or in list_scans, replace a part that is not an object with {} or skip and log the row, so one row can't break the list. Limit the nesting depth of a scan body well below 250. A check constraint such as jsonb_typeof(axes) = 'object' on public.scans would cover direct inserts."
+   },
+   {
+    "severity": "LOW",
+    "kind": "new",
+    "file": "src/components/LiteratureCompareSheet.tsx",
+    "line": 124,
+    "summary": "The literature sheet shows the Schwinger condensate as 'Measured' beside published Schwinger values without the new caveat, although the lane notes say the pages show every note beside its number.",
+    "scenario": "HEP run schwinger L=8, m=0.1, g=1, theta=0; click 'Compare to literature' on chiral_condensate. The sheet says 'Measured -6.18x10^-2 +/- 3.54x10^-1 dimensionless' above 'Buyens et al. 2014, m/g = 0, -1.59928x10^-1'. It says the units differ. It does not say that the value comes from a Hamiltonian without the electric field, or that the +/- is 1/sqrt(L) and not an error. Only the table row behind the sheet says so.",
+    "fix": "The sheet already receives the whole observable (measured={active.o}). Add notes to its 'measured' type, show it under the value, and assert it in apiRuns.test.tsx."
+   },
+   {
+    "severity": "NIT",
+    "kind": "pre-existing",
+    "file": "src/components/results/chemistry/ChemistryResult.tsx",
+    "line": 65,
+    "summary": "On an SQD run the chemistry page contradicts itself about what ran.",
+    "scenario": "With SDK stubs and {molecule: H2}, the Quantum tile says 'Run executed on the classical path; no quantum result'. The line below says 'The quantum path is a placeholder', and the raw 'Run payload' card still prints \"path_taken\": \"sqd\" and \"quantum_energy\": -1.1372838344885028.",
+    "fix": "Use quantum_note as the tile's hint when there is one. P2-07 removes the placeholder value from the stored payload."
+   },
+   {
+    "severity": "NIT",
+    "kind": "pre-existing",
+    "file": "packages/qfull-condmat/src/qfull_cm/manifest.py",
+    "line": 40,
+    "summary": "The manifest documents Jz as the ratio 'Jz / J anisotropy', but the kernel uses it as an absolute coupling. The new label test passes Jz = 0.7 * 1.3, so it follows the kernel's reading and cannot notice.",
+    "scenario": "Heisenberg L=4 with J=2, Jz=1: the page gives 'Ground-state energy' -2.7122. Read as the ratio the manifest describes, this is the isotropic J=2 chain, whose energy is -3.2321. The comment is in the source only; the JSON schema has no description for the field.",
+    "fix": "Correct the comment, and give the field a description saying Jz is the ZZ coupling in the same units as J."
+   }
+  ],
+  "rules": "R2: holds. The repair deleted no route, panel, file or test. Its three removals are as the lane lists them: the SQD sampler and shots fields, the hand-written CreateScanRequest (replaced by the generated type) and the echoed input in 422 bodies. The coordinator still owes ledger entries for these and for the five corrected tests.\n\nR4: holds. scripts/test_ratchet.py exits 0 with 2043 Python and 549 TypeScript tests and no new skip, xfail or filterwarnings marker. The hung-handler test keeps every assertion and adds one.\n\nR6: no fudge factor or fitted constant was added, and the browser only formats values. The unconverged CCSD(T) energies come from the engine but are not the CCSD(T) energy (HIGH finding).\n\nR7: the Schwinger, GSE and SQD breaches are closed. One case of the same class remains: an unconverged CCSD(T) energy is presented as a result.\n\nR9: holds. gitleaks finds nothing over 707 commits. The new .gitleaksignore line names one comment in 3113e66 that lists finding ids; it is not a secret. The lane was right that this commit must stay in history. 422 bodies no longer repeat the refused input.\n\nNo file under audit/physics, golden.lock, the drift-alarm workflow, the screenshots or the coordinator's documents is in the diff.\n\nRun on 80851dd:\n- test_domain_result_labels.py: 51 passed.\n- test_domain_results.py: 34 passed.\n- audit/agent plus nine backend test files, including worker memory, plan limits, API hardening and Postgres stores: 317 passed.\n- Seven packages, including chemistry, HEP, nuclear, gravity and bench: 178 passed, 5 skipped.\n- Full vitest: 356 passed.\n- tsc: exit 0. The regenerated OpenAPI and SDK types are identical to the committed ones.\n- Live Playwright on my own ports: 7 of 7 passed.\n\nNot run: the slow audits, the fixture-build browser suites, Firefox and WebKit, and the whole backend suite. CI needs to cover these.\n\nMy scratch copies and servers are removed, and the worktree is unchanged."
+ }
+]

@@ -1,5 +1,6 @@
 {
   "run_id": "rydberg-mis",
+  "synthetic": true,
   "domain": "amo",
   "schema_version": 1,
   "frames": [

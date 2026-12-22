@@ -10,6 +10,8 @@
  */
 import { toast } from "sonner";
 import { ZodError } from "zod";
+import { DATA_SOURCE } from "@/config/features";
+import { useAuth } from "@/store/auth";
 import { ServiceError, type ServiceErrorCode } from "@/types/domain";
 import { trackError } from "@/lib/telemetry";
 
@@ -31,7 +33,14 @@ export type ServiceScope =
   | "artifacts"
   | "artifact-download"
   | "formulas"
-  | "assistant";
+  | "assistant"
+  | "submit-run"
+  | "run-stream"
+  | "manifest-schema"
+  | "leaderboard"
+  | "literature"
+  | "tenants"
+  | "verdict";
 
 export interface UserError {
   /** Toast title — short, action-led. */
@@ -40,6 +49,8 @@ export interface UserError {
   description: string;
   /** Stable code for telemetry / DataErrorPanel styling. */
   code: ServiceErrorCode | "FIXTURE_INVALID" | "UNKNOWN";
+  /** What the user has to do before a retry can help. */
+  action?: "sign-in";
 }
 
 const SCOPE_TITLES: Record<ServiceScope, string> = {
@@ -56,7 +67,73 @@ const SCOPE_TITLES: Record<ServiceScope, string> = {
   "artifact-download": "Artifact download failed",
   formulas: "Couldn't load the formula reference",
   assistant: "Assistant failed",
+  "submit-run": "Couldn't start the run",
+  "run-stream": "Lost the connection to the run",
+  "manifest-schema": "Couldn't load this domain's form",
+  leaderboard: "Couldn't load the leaderboard",
+  literature: "Couldn't load the literature references",
+  tenants: "Couldn't load your tenants",
+  verdict: "Couldn't load the verdict report",
 };
+
+/** What each plan-limit / budget code (P3-05) means for the user. */
+const PLAN_ERROR_TEXT: Record<string, string> = {
+  PLAN_RUNS_PER_MONTH_EXCEEDED:
+    "Your plan's monthly run allowance is used up. Upgrade on the pricing page or wait for next month.",
+  PLAN_CONCURRENT_JOBS_EXCEEDED:
+    "Your plan's concurrent-job limit is reached. Wait for a running job to finish, or upgrade.",
+  PLAN_GPU_REQUIRED: "GPU runs need a Pro plan or higher.",
+  PLAN_TIMELINE_BYTES_EXCEEDED: "This timeline is larger than your plan allows.",
+  BUDGET_EXCEEDED: "This job would exceed your tenant's QPU spend budget.",
+};
+
+/** Shown wherever a signed-in user turns out to belong to no tenant. */
+export const NO_TENANT_HELP =
+  "Your account doesn't belong to a tenant, and runs belong to tenants. Ask whoever runs this QCompass server, or the admin of a tenant, to add your account. Then reload this page.";
+
+/**
+ * What an error means in a build that talks to the compute API. Such a build
+ * has no sample data and no fixtures, so none of these may mention them
+ * (gate-live-7).
+ */
+function describeApiError(err: ServiceError): Pick<UserError, "description" | "action"> | null {
+  if (err.apiCode === "TENANT_REQUIRED") return { description: NO_TENANT_HELP };
+  switch (err.code) {
+    case "UNAUTHORIZED":
+      if (useAuth.getState().token) {
+        return {
+          description: `The compute API doesn't accept the token you set (${err.message}). Change it, or sign out to drop it.`,
+        };
+      }
+      return {
+        description: "You're not signed in, or your session has ended. Sign in to continue.",
+        action: "sign-in",
+      };
+    case "FORBIDDEN":
+      return { description: `Your account isn't allowed to do this (${err.message}).` };
+    case "NOT_FOUND":
+      return {
+        description: `The compute API doesn't have it, or it belongs to another tenant (${err.message}).`,
+      };
+    case "INVALID_INPUT":
+      return { description: err.message || "The compute API refused the request." };
+    case "UPSTREAM_FAILURE":
+      return {
+        description: `The compute API can't be reached. Check your connection and try again in a moment. (${err.message})`,
+      };
+    case "SERVER_ERROR":
+      return {
+        description: `The compute API answered with an error. Try again in a moment. (${err.message})`,
+      };
+    case "RATE_LIMITED":
+      return { description: "Too many requests. Wait a moment and try again." };
+    case "NOT_IMPLEMENTED":
+    case "STREAM_ABORTED":
+      return { description: err.message };
+    default:
+      return null;
+  }
+}
 
 /**
  * Translate any thrown value into a friendly user-facing message.
@@ -77,6 +154,8 @@ export function toUserError(err: unknown, scope: ServiceScope): UserError {
   }
 
   if (err instanceof ServiceError) {
+    const fromApi = DATA_SOURCE === "api" ? describeApiError(err) : null;
+    if (fromApi) return { title, code: err.code, ...fromApi };
     switch (err.code) {
       case "NOT_FOUND":
         return {
@@ -107,7 +186,17 @@ export function toUserError(err: unknown, scope: ServiceScope): UserError {
       case "NOT_IMPLEMENTED":
         return {
           title,
-          description: "This action isn't wired up in the current build.",
+          description: err.message || "This action isn't wired up in the current build.",
+          code: err.code,
+        };
+      case "PLAN_RUNS_PER_MONTH_EXCEEDED":
+      case "PLAN_CONCURRENT_JOBS_EXCEEDED":
+      case "PLAN_GPU_REQUIRED":
+      case "PLAN_TIMELINE_BYTES_EXCEEDED":
+      case "BUDGET_EXCEEDED":
+        return {
+          title,
+          description: `${PLAN_ERROR_TEXT[err.code]} (${err.message})`,
           code: err.code,
         };
     }
@@ -160,6 +249,9 @@ export function notifyServiceError(
       toast.error(ue.title, {
         id: `svc:${scope}`,
         description: ue.description,
+        ...(ue.action === "sign-in" && typeof window !== "undefined"
+          ? { action: { label: "Sign in", onClick: () => window.location.assign(signInHref()) } }
+          : {}),
       });
     } catch {
       /* SSR or no-op sonner */
@@ -167,6 +259,17 @@ export function notifyServiceError(
   }
 
   return ue;
+}
+
+/**
+ * The sign-in page, returning to the page the user is on. `again` when the API
+ * refuses the session the user has: without it /login sends a signed-in user
+ * straight back.
+ */
+export function signInHref(): string {
+  const here = typeof window === "undefined" ? "/" : window.location.pathname;
+  const again = useAuth.getState().caller?.startsWith("user:") ? "&again=1" : "";
+  return `/login?redirect=${encodeURIComponent(here)}${again}`;
 }
 
 /** Clear the toast for a scope (e.g. on Retry). */

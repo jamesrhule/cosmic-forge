@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   buildCsp,
@@ -5,8 +7,10 @@ import {
   createCspNonce,
   cspSources,
   posthogOrigins,
+  productionHeaders,
   rjsfFormReachable,
   securityHeaders,
+  withSecurityHeaders,
   type RjsfFormFlags,
 } from "./csp";
 
@@ -324,5 +328,63 @@ describe("cspSources", () => {
       "wss://api.example.org",
       "https://eu.i.posthog.com",
     ]);
+  });
+});
+
+// Gate 1 round 5 (W0-FIX3 verifier): a 404 got none of the headers, because
+// h3 copies headers set through the event into 2xx responses only; and the
+// dev/production choice followed NODE_ENV, so a bundle built with
+// NODE_ENV=development was frameable wherever it was deployed.
+describe("every response carries the headers (withSecurityHeaders)", () => {
+  const headers = securityHeaders({ production: true, nonce: "n", supabaseHost: "", https: true });
+
+  it("sets them on a 404 page, in place", () => {
+    const notFound = new Response("<!doctype html><title>Not found</title>", {
+      status: 404,
+      headers: { "Content-Type": "text/html; charset=utf-8" },
+    });
+    const out = withSecurityHeaders(notFound, headers);
+    expect(out).toBe(notFound);
+    expect(out.status).toBe(404);
+    for (const [name, value] of Object.entries(headers)) expect(out.headers.get(name)).toBe(value);
+    expect(out.headers.get("Content-Type")).toBe("text/html; charset=utf-8");
+  });
+
+  it("copies a response whose headers are immutable, keeping status, body and headers", async () => {
+    const redirect = Response.redirect("https://example.test/elsewhere", 307);
+    expect(() => redirect.headers.set("X-Probe", "1")).toThrow();
+    const out = withSecurityHeaders(redirect, headers);
+    expect(out).not.toBe(redirect);
+    expect(out.status).toBe(307);
+    expect(out.headers.get("Location")).toBe("https://example.test/elsewhere");
+    expect(out.headers.get("X-Frame-Options")).toBe("DENY");
+    expect(out.headers.get("Content-Security-Policy")).toContain("frame-ancestors 'none'");
+    expect(await out.text()).toBe("");
+  });
+
+  it("overrides a weaker value already on the response", () => {
+    const res = new Response(null, { status: 500, headers: { "X-Frame-Options": "SAMEORIGIN" } });
+    expect(withSecurityHeaders(res, headers).headers.get("X-Frame-Options")).toBe("DENY");
+  });
+});
+
+describe("productionHeaders: the dev set only on the Vite dev server", () => {
+  it("is false only when TanStack Start says this is `vite dev`", () => {
+    expect(productionHeaders("true")).toBe(false);
+    // Every `vite build`, any --mode (build:dev included), defines "false".
+    expect(productionHeaders("false")).toBe(true);
+    expect(productionHeaders(undefined)).toBe(true);
+    expect(productionHeaders("")).toBe(true);
+  });
+
+  it("src/start.ts takes the mode from TSS_DEV_SERVER, never NODE_ENV, and covers every status", () => {
+    const start = readFileSync(resolve(process.cwd(), "src/start.ts"), "utf8");
+    const code = start.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
+    expect(code).toContain("const PRODUCTION = productionHeaders(process.env.TSS_DEV_SERVER);");
+    expect(code).not.toContain("NODE_ENV");
+    expect(code).toContain("production: PRODUCTION");
+    // On the response itself (any status), and through the event (2xx).
+    expect(code).toContain("withSecurityHeaders(result.response, headers)");
+    expect(code).toContain("setResponseHeaders(new Headers(headers))");
   });
 });

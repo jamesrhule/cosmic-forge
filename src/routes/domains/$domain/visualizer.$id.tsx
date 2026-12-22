@@ -1,14 +1,18 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { DomainShell, resolveDomain } from "@/components/domain-shell";
 import { getDomainVisualization, getVisualization } from "@/services/qcompass/visualizer";
 import { openDomainStream } from "@/services/visualizerStream";
 import { FEATURES } from "@/config/features";
+import { usesApi } from "@/lib/sdk";
 import { DomainVisualizerSurface } from "@/components/visualizer/domain-layouts/surface";
-import type { VisualizationTimeline } from "@/lib/domains/types";
+import { ServiceErrorPanel } from "@/components/service-error";
+import { useServiceData } from "@/hooks/use-service-data";
+import type { UserError } from "@/lib/serviceErrors";
 import type { DomainTimelineResponse } from "@/types/manifest";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { SyntheticFramesLabel } from "@/components/visualizer/synthetic-frames-label";
 
 /**
  * `/domains/$domain/visualizer/$id` — the one domain visualizer route.
@@ -16,15 +20,21 @@ import { Badge } from "@/components/ui/badge";
  * P0-02 folded the router-branch `/visualizer/$domain/$id` route in
  * here: every non-cosmology domain renders its panel layout
  * (`DomainVisualizerSurface`); with `FEATURES.liveDomainStream` on,
- * frames from `openDomainStream` are appended live. Cosmology keeps the
- * existing behaviour unchanged (its full surface lives at
- * `/visualizer/$runId`).
+ * frames from `openDomainStream` are appended live. Cosmology's full surface
+ * lives at `/visualizer/$runId`: bundled runs are sent there, and API builds
+ * keep this route's summary card.
  */
 export const Route = createFileRoute("/domains/$domain/visualizer/$id")({
   // The loader returns only the (serialisable) domain id: the plugin
   // object carries functions, which SSR dehydration cannot serialise.
   loader: ({ params }) => {
     const plugin = resolveDomain(params.domain);
+    // A bundled cosmology run has one visualizer, `/visualizer/$runId`. This
+    // route has no fixture of its own for it and used to end on "No visualizer
+    // timeline is available" for every run.
+    if (plugin.id === "cosmology.ucglef1" && !usesApi()) {
+      throw redirect({ to: "/visualizer/$runId", params: { runId: params.id } });
+    }
     return { domainId: plugin.id, label: plugin.label };
   },
   component: VisualizerDetail,
@@ -48,21 +58,29 @@ function VisualizerDetail() {
   return <DomainPanelsDetail />;
 }
 
+function NoTimeline() {
+  return (
+    <p className="text-xs text-muted-foreground" data-testid="visualizer-unavailable">
+      No visualizer timeline is available for this run.
+    </p>
+  );
+}
+
+/** "There is none" and "it could not be loaded" are different answers. */
+function TimelineError({ error, retry }: { error: UserError; retry: () => void }) {
+  if (error.code === "NOT_FOUND") return <NoTimeline />;
+  return <ServiceErrorPanel error={error} onRetry={retry} />;
+}
+
 function DomainPanelsDetail() {
   const domain = useDomain();
   const { id } = Route.useParams();
+  const loaded = useServiceData(() => getDomainVisualization(domain.id, id), "visualization", [
+    domain.id,
+    id,
+  ]);
   const [tl, setTl] = useState<DomainTimelineResponse | null | undefined>(undefined);
-
-  useEffect(() => {
-    let cancelled = false;
-    setTl(undefined);
-    getDomainVisualization(domain.id, id)
-      .then((r) => !cancelled && setTl(r))
-      .catch(() => !cancelled && setTl(null));
-    return () => {
-      cancelled = true;
-    };
-  }, [domain.id, id]);
+  useEffect(() => setTl(loaded.state === "ready" ? loaded.data : undefined), [loaded]);
 
   // Live stream only for backend-sourced runs (never for fixtures).
   const vizDomain = tl && tl.manifest.metadata.synthetic !== true ? tl.manifest.domain : null;
@@ -100,12 +118,12 @@ function DomainPanelsDetail() {
 
   return (
     <DomainShell domain={domain} active="visualizer">
-      {tl === undefined ? (
+      {loaded.state === "error" ? (
+        <TimelineError {...loaded} />
+      ) : tl === undefined ? (
         <p className="text-xs text-muted-foreground">Loading timeline…</p>
       ) : tl === null ? (
-        <p className="text-xs text-muted-foreground" data-testid="visualizer-unavailable">
-          No visualizer timeline is available for this run.
-        </p>
+        <NoTimeline />
       ) : (
         <div
           className="flex min-h-[640px] flex-col rounded-md border"
@@ -138,17 +156,17 @@ function DomainPanelsDetail() {
 function CosmologyVisualizerDetail() {
   const domain = useDomain();
   const { id } = Route.useParams();
-  const [tl, setTl] = useState<VisualizationTimeline | null>(null);
-
-  useEffect(() => {
-    getVisualization(domain.id, id)
-      .then(setTl)
-      .catch(() => setTl(null));
-  }, [domain.id, id]);
+  const loaded = useServiceData(() => getVisualization(domain.id, id), "visualization", [
+    domain.id,
+    id,
+  ]);
+  const tl = loaded.state === "ready" ? loaded.data : null;
 
   return (
     <DomainShell domain={domain} active="visualizer">
-      {!tl ? (
+      {loaded.state === "error" ? (
+        <TimelineError {...loaded} />
+      ) : tl === null ? (
         <p className="text-xs text-muted-foreground">Loading timeline…</p>
       ) : (
         <Card className="space-y-3 p-4" data-testid="visualizer-coming-online">
@@ -158,6 +176,7 @@ function CosmologyVisualizerDetail() {
               {tl.panelGroupId}
             </Badge>
           </header>
+          {tl.synthetic === true && <SyntheticFramesLabel source={tl.source} />}
           <dl className="grid grid-cols-2 gap-2 text-sm">
             <div>
               <dt className="text-[10px] uppercase text-muted-foreground">Frames</dt>
@@ -166,7 +185,7 @@ function CosmologyVisualizerDetail() {
             <div>
               <dt className="text-[10px] uppercase text-muted-foreground">τ range</dt>
               <dd className="font-mono">
-                [{tl.tau_range[0]}, {tl.tau_range[1]}]
+                {tl.tau_range ? `[${tl.tau_range[0]}, ${tl.tau_range[1]}]` : "—"}
               </dd>
             </div>
           </dl>

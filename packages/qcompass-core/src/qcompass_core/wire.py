@@ -2,8 +2,9 @@
 
 Mirrors the TypeScript types in ``src/lib/domains/types.ts``
 (``DomainRunResult``, ``ProvenanceRecordExt``, ``ParticleObservable``,
-``RunSummary``) and the verdict sample in
-``public/fixtures/verdict/sample-verdict.yaml``. The FastAPI compute API
+``RunSummary``) and the verdict report (served, admin-only, by
+``GET /api/qcompass/verdict`` and ``GET /api/verdict/{id}``; sample:
+``backend/tests/data/verdicts/sample.yaml``). The FastAPI compute API
 uses these as response models; the frontend fixtures validate against
 them (``backend/tests/test_lovable_contract.py``).
 """
@@ -27,6 +28,8 @@ DomainId = Literal[
 ]
 
 RunStatus = Literal["queued", "running", "completed", "failed"]
+# The nuclear plugin's tags. DomainRunResult.model_domain is open: gravity and
+# statmech have their own.
 ModelDomain = Literal["1+1D_toy", "few_body_3d", "effective_hamiltonian"]
 
 
@@ -55,12 +58,50 @@ class ProvenanceRecordExt(_Wire):
 
 class ParticleObservableWire(_Wire):
     label: str
-    value: float
-    uncertainty: float
+    # Responses omit None fields, so an absent value or uncertainty is "not
+    # computed" or "not reported", never zero.
+    value: float | None = Field(default=None, description="Absent when the engine did not compute it.")
+    uncertainty: float | None = Field(default=None, description="Absent when the engine reports none; not zero.")
     units: str
     provider: str
     backend: str
-    calibration_at: str
+    calibration_at: str | None = Field(default=None, description="Absent for a result with no device calibration.")
+    status: str | None = Field(default=None, description="The engine's own word: 'ok' or 'unavailable'.")
+    notes: str | None = None
+
+
+class EnergiesWire(_Wire):
+    """A run's energy and its classical reference, as the engine reports them."""
+
+    label: str
+    units: str
+    classical_energy: float | None = None
+    classical_method: str | None = Field(
+        default=None, description="E.g. 'FCI'; 'unavailable' only when the engine has no classical reference.",
+    )
+    classical_note: str | None = Field(
+        default=None, description="Why there is no classical value, or what the value given leaves out.",
+    )
+    quantum_energy: float | None = None
+    quantum_note: str | None = Field(default=None, description="Why there is no quantum value, when there is a reason.")
+
+
+class ResultQuantityWire(_Wire):
+    """One further number the engine computed, with its units."""
+
+    name: str
+    label: str
+    value: float
+    uncertainty: float | None = None
+    units: str
+    note: str | None = Field(default=None, description="What the number stands for, where its label could mislead.")
+
+
+class RunFailureWire(_Wire):
+    """Why a run failed: a stable code, and text that is safe to show."""
+
+    code: str
+    message: str
 
 
 class DomainRunResult(_Wire):
@@ -72,9 +113,19 @@ class DomainRunResult(_Wire):
     provenance: ProvenanceRecordExt
     created_at: str
     particle_obs: dict[str, ParticleObservableWire] | None = None
-    model_domain: ModelDomain | None = None
-    is_learned_hamiltonian: bool | None = None
-    synthetic: bool | None = None
+    energies: EnergiesWire | None = None
+    quantities: list[ResultQuantityWire] | None = None
+    model_domain: str | None = Field(
+        default=None, description="The engine's own tag for the model, e.g. '1+1D_toy' or 'SYK_sparse'.",
+    )
+    is_learned_hamiltonian: bool | None = Field(
+        default=None,
+        description="Gravity only. A gravity result without it must not be rendered (fail closed).",
+    )
+    synthetic: bool | None = Field(
+        default=None, description="Not a computed result: a bundled fixture, or a kernel that generates its numbers.",
+    )
+    failure: RunFailureWire | None = Field(default=None, description="Set when the run failed or was cancelled.")
 
 
 class RunSummary(_Wire):
@@ -98,15 +149,19 @@ class VerdictSample(_Wire):
     generated_at: datetime
     reviewer: str
     rows: list[VerdictRow]
+    synthetic: bool | None = None  # true: hand-written data, not a pipeline report (R7)
 
 
 __all__ = [
     "DomainId",
     "DomainRunResult",
+    "EnergiesWire",
     "ModelDomain",
     "ParticleObservableWire",
     "ProvenanceRecordExt",
     "ResourceEstimateWire",
+    "ResultQuantityWire",
+    "RunFailureWire",
     "RunStatus",
     "RunSummary",
     "VerdictRow",

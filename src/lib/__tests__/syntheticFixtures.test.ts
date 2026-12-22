@@ -1,10 +1,10 @@
 import { readdirSync, readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { basename, relative, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { RunResultShape } from "@/lib/fixtureSchemas";
 
 // PLAN.md correction 8 (R7): every bundled domain run fixture is synthetic
-// and must say so. Cosmology fixtures (public/fixtures/runs etc.) are out of
-// scope here (R19).
+// and must say so. The cosmology V2 fixture is covered below (Decision 13a).
 const DOMAIN_DIRS = ["amo", "chemistry", "condmat", "gravity", "hep", "nuclear", "statmech"];
 const root = resolve(__dirname, "../../../public/fixtures");
 
@@ -20,4 +20,186 @@ describe("synthetic run fixtures (R7)", () => {
       expect(missing, `${dir} fixtures without "synthetic": true`).toEqual([]);
     });
   }
+});
+
+// Decision 16 (R7): every bundled cosmology run fixture that carries
+// hand-written results (η_B, audit, validation rows or spectra) says so.
+describe("cosmology run fixtures with hand-written results (Decision 16)", () => {
+  const RESULT_KEYS = ["eta_B", "F_GB", "audit", "validation", "spectra"];
+  const files = readdirSync(resolve(root, "runs")).filter((f) => f.endsWith(".json"));
+
+  it("public/fixtures/runs/ holds the four bundled cosmology runs", () => {
+    expect(files.sort()).toEqual([
+      "failing-run.json",
+      "gb-off-control.json",
+      "kawai-kim-natural.json",
+      "starobinsky-standard.json",
+    ]);
+  });
+
+  for (const f of files) {
+    it(`runs/${f}: hand-written results carry "synthetic": true through the run schema`, () => {
+      const blob = JSON.parse(readFileSync(resolve(root, "runs", f), "utf8"));
+      const results = RESULT_KEYS.filter((k) => k in blob);
+      expect(results.length, `${f} carries no result field`).toBeGreaterThan(0);
+      expect(blob.synthetic, `${f} carries ${results.join(", ")}`).toBe(true);
+      expect(RunResultShape.parse(blob).synthetic).toBe(true);
+    });
+  }
+});
+
+// Decision 13a (R7): the cosmology V2 fixture's η_B and validation rows were
+// never computed by the pipeline, so it is flagged and the views badge it.
+describe("cosmology V2 fixture (Decision 13a)", () => {
+  const blob = JSON.parse(readFileSync(resolve(root, "runs", "kawai-kim-natural.json"), "utf8"));
+
+  it('public/fixtures/runs/kawai-kim-natural.json carries "synthetic": true', () => {
+    expect(blob.synthetic).toBe(true);
+  });
+
+  it("the flag survives the run-fixture schema the cosmology loaders use", () => {
+    expect(RunResultShape.parse(blob).synthetic).toBe(true);
+  });
+
+  it("is parameterised with M2's natural-potential keys (Decision 11)", () => {
+    expect(blob.config.potential.kind).toBe("natural");
+    expect(Object.keys(blob.config.potential.params).sort()).toEqual(["Lambda", "f_a"]);
+    expect(blob.config.potential.params.f_a).toBe(8.7);
+  });
+});
+
+// r2-capabilities-12 (R7): the checks above name folders, and the particle
+// suite sat outside them. This one reads every file under public/fixtures/ and
+// goes by content: a number, or a verdict, is a result unless it is one of the
+// listed other things. A new fixture with results is therefore missed only if
+// it says `synthetic` or is added here with a reason.
+type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
+type Obj = { [key: string]: Json };
+
+/** Numbers that are not results, by key, and what they are instead. */
+const NOT_A_RESULT: Record<string, string> = {
+  sizeBytes: "size of a model file (models.json)",
+  contextWindow: "property of a model (models.json)",
+  downloadedBytes: "download progress",
+  totalBytes: "download progress",
+  fraction: "progress of a run or a download",
+  cleanness: "the authors' rating of a formula (formulas/F1-F7.json)",
+};
+/** Everything below these keys is what was asked for, not what came out. */
+const INPUT_KEYS = ["config", "arguments"];
+const OBSERVED_ETA_B = 6.1e-10; // Planck 2018, arXiv:1807.06209
+
+function isOtherThanAResult(key: string, value: number, parent: Obj): boolean {
+  if (key in NOT_A_RESULT) return true;
+  // A published number, with the paper it is from.
+  if (key === "value" || key === "uncertainty") {
+    return typeof parent.arxiv_id === "string" && typeof parent.source_label === "string";
+  }
+  return (
+    key === "expectedEta_B" &&
+    value === OBSERVED_ETA_B &&
+    String(parent.description).includes("the reference is the observed one")
+  );
+}
+
+/** Paths of the results in `node` that no enclosing object calls synthetic. */
+function unlabelled(node: Json, path = "", key = "", parent: Obj = {}): string[] {
+  if (typeof node === "number") return isOtherThanAResult(key, node, parent) ? [] : [path];
+  if (typeof node === "string") return key === "verdict" ? [path] : [];
+  if (Array.isArray(node))
+    return node.flatMap((v, i) => unlabelled(v, `${path}[${i}]`, key, parent));
+  if (node === null || typeof node !== "object") return [];
+  if (node.synthetic === true) return [];
+  if ("$schema" in node) return []; // a form's JSON Schema
+  return Object.entries(node)
+    .filter(([k]) => !INPUT_KEYS.includes(k))
+    .flatMap(([k, v]) => unlabelled(v, path ? `${path}.${k}` : k, k, node));
+}
+
+/** Top-level keys of the two kinds of YAML that ship: run configs and problem instances. */
+const YAML_INPUT_KEYS = new Set([
+  ...["potential", "couplings", "reheating", "precision"],
+  ...["domain", "problem", "backendRequest"],
+  // chemistry/instances/femoco_toy.yaml: a problem without the envelope
+  ...["molecule", "basis", "active_space", "reference", "backend_preference"],
+  ...["shots", "seed", "fcidump_path", "charge", "spin"],
+]);
+
+function unlabelledIn(name: string, text: string): string[] {
+  if (name.endsWith(".json")) return unlabelled(JSON.parse(text));
+  if (name.endsWith(".jsonl")) {
+    const events = text.trim().split("\n");
+    return events.flatMap((line, i) => unlabelled(JSON.parse(line), `line ${i + 1}`));
+  }
+  if (name.endsWith(".csv")) return text.startsWith("# synthetic: true") ? [] : ["the whole table"];
+  if (name.endsWith(".yaml")) {
+    const keys = [...text.matchAll(/^(\w+):/gm)].map((m) => m[1]);
+    return keys.filter((k) => !YAML_INPUT_KEYS.has(k));
+  }
+  return basename(name) === "README.md" ? [] : [`don't know how to read ${name}`];
+}
+
+const ALL_FIXTURES = readdirSync(root, { recursive: true, withFileTypes: true })
+  .filter((f) => f.isFile())
+  .map((f) => relative(root, resolve(f.parentPath, f.name)))
+  .sort();
+
+describe("every fixture with result values says it is synthetic (r2-capabilities-12)", () => {
+  it.each(ALL_FIXTURES)("%s", (name) => {
+    expect(unlabelledIn(name, readFileSync(resolve(root, name), "utf8")).slice(0, 5)).toEqual([]);
+  });
+
+  it("every scripted assistant answer is flagged, numbers or not", () => {
+    const transcripts = ALL_FIXTURES.filter((f) => f.startsWith("chat/transcripts/"));
+    expect(transcripts.length).toBeGreaterThan(0);
+    for (const name of transcripts) {
+      const events = readFileSync(resolve(root, name), "utf8").trim().split("\n");
+      const last = JSON.parse(events.at(-1)!);
+      expect([name, last.type, last.message.synthetic]).toEqual([name, "message_complete", true]);
+    }
+  });
+
+  // The check itself, on fixtures it must refuse.
+  it.each([
+    ["the particle suite as it was", "a.json", { suite: "particle", rows: [{ value: -0.187 }] }],
+    ["a shape nobody has seen yet", "b.json", { summary: { ground_state: [1.5, 2] } }],
+    ["one unflagged row among flagged ones", "c.json", [{ synthetic: true, e: 1 }, { e: 2 }]],
+    ["a verdict without a number", "d.json", { checks: [{ verdict: "PASS_R" }] }],
+    ["synthetic that is not true", "e.json", { synthetic: "yes", energy: 1 }],
+    ["a number called published without its paper", "f.json", [{ value: 1, source_label: "?" }]],
+    ["a benchmark's made-up reference", "g.json", { expectedEta_B: 5.85e-10, description: "?" }],
+  ])("refuses %s", (_what, name, blob) => {
+    expect(unlabelledIn(name, JSON.stringify(blob))).not.toEqual([]);
+  });
+
+  it("refuses an unflagged event, table or YAML result", () => {
+    expect(unlabelledIn("a.jsonl", '{"type":"progress","fraction":1}\n{"eta_B":1e-9}')).toEqual([
+      "line 2.eta_B",
+    ]);
+    expect(unlabelledIn("a.csv", "f_Hz,Omega_gw\n1,2\n")).not.toEqual([]);
+    expect(unlabelledIn("a.yaml", "results:\n  eta_B: 1e-9\n")).toEqual(["results"]);
+  });
+});
+
+// The `/visualizer` cards read this index, so their badges follow the data.
+describe("visualizations/index.json is what the timelines say (r2-capabilities-13)", () => {
+  const read = (f: string) => JSON.parse(readFileSync(resolve(root, "visualizations", f), "utf8"));
+
+  it("lists every cosmology timeline with its own flag, frames and modes", () => {
+    const timelines = readdirSync(resolve(root, "visualizations"))
+      .filter((f) => f.endsWith(".json") && f !== "index.json")
+      .map(read)
+      .filter((t) => "runId" in t); // the domains' timelines have `run_id`
+    const byId = (a: { runId: string }, b: { runId: string }) => a.runId.localeCompare(b.runId);
+    expect([...read("index.json")].sort(byId)).toEqual(
+      timelines
+        .map((t) => ({
+          runId: t.runId,
+          synthetic: t.synthetic,
+          frameCount: t.frames.length,
+          kModes: t.frames[0].modes.length,
+        }))
+        .sort(byId),
+    );
+  });
 });

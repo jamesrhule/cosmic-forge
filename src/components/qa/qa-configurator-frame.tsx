@@ -47,7 +47,7 @@ export function QaConfiguratorFrame() {
 
   return (
     <ResizablePanelGroup orientation="horizontal" className="h-full">
-      <ResizablePanel defaultSize={28} minSize={22} maxSize={40}>
+      <ResizablePanel defaultSize="28%" minSize="22%" maxSize="40%">
         <div className="h-full overflow-y-auto border-r bg-muted/30 p-4">
           <Accordion
             type="multiple"
@@ -77,7 +77,7 @@ export function QaConfiguratorFrame() {
 
       <ResizableHandle withHandle />
 
-      <ResizablePanel defaultSize={50} minSize={36}>
+      <ResizablePanel defaultSize="50%" minSize="36%">
         <div className="h-full overflow-y-auto px-6 py-5">
           <div className="mx-auto max-w-3xl space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -107,7 +107,7 @@ export function QaConfiguratorFrame() {
 
       <ResizableHandle withHandle />
 
-      <ResizablePanel defaultSize={22} minSize={18} maxSize={32}>
+      <ResizablePanel defaultSize="22%" minSize="18%" maxSize="32%">
         <div className="h-full overflow-y-auto p-4 text-xs text-muted-foreground">
           <p>
             Actions rail intentionally stubbed in QA mode — drag the handles and watch the V(ψ)

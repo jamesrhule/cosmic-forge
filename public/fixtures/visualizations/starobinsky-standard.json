@@ -1,5 +1,6 @@
 {
   "runId": "starobinsky-standard",
+  "synthetic": true,
   "formulaVariant": "F1",
   "frames": [
     {

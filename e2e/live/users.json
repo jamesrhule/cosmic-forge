@@ -1,0 +1,26 @@
+[
+  {
+    "name": "ana",
+    "id": "a11a0000-0000-4000-8000-000000000001",
+    "email": "ana@example.test",
+    "password": "live-stack-only",
+    "roles": ["researcher"],
+    "tenant": true
+  },
+  {
+    "name": "admin",
+    "id": "ad000000-0000-4000-8000-000000000002",
+    "email": "admin@example.test",
+    "password": "live-stack-only",
+    "roles": ["admin"],
+    "tenant": true
+  },
+  {
+    "name": "nobody",
+    "id": "0b0d0000-0000-4000-8000-000000000003",
+    "email": "nobody@example.test",
+    "password": "live-stack-only",
+    "roles": [],
+    "tenant": false
+  }
+]

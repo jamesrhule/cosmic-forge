@@ -4,14 +4,55 @@ Conventions
 -----------
 τ              conformal time (units: M_Pl⁻¹)
 h_σ(τ, k)      canonically-normalised helicity mode, σ ∈ {+1, −1}
-ω²_σ(τ, k) ≡  k² + A_σ(τ) k + B_σ(τ)
+ω²_σ(τ, k) ≡  k² (1 + C_σ(τ)) + A_σ(τ) k + B_σ(τ)
+
+``C`` (optional, default 0) carries the tensor sound-speed shift
+c_T² − 1 that a Gauss–Bonnet coupling induces (P1-03,
+m7_infer/couplings.py); with C ≡ 0 this is the original
+k² + A k + B form.
 
 The CS (Chern-Simons) contribution enters linearly in k and flips
 sign with helicity; the GB (Gauss-Bonnet) contribution enters as a
 helicity-independent correction to the ``B`` term.
 
-The transient GB amplification factor F_GB is defined as
-F_GB(k) = |β_k|² after the horizon exit, averaged across helicities.
+F_GB(k) = |β_k|² at the end of the τ-grid, averaged across helicities. It
+is a coupling-induced mixing measure, and three things limit what it says
+(numbers: ``tests/unit/test_m3_basis.py``, Kawai–Kim benchmark potential,
+τ ∈ [−5, −1]):
+
+* It depends on the basis. The modes start as e^{−ikτ}/√(2k) and are
+  projected on e^{∓ikτ}, but C shifts their frequency to k√(1 + C) at every
+  k. A sub-horizon mode that nothing has excited therefore reads
+  |β|² ≈ (C/4)² per end point. At ξ = 1e7 and k = 10 M3 gives 9.1e-7 where
+  the same equation, started and projected in the basis of its own
+  frequency, gives 9.3e-15 (k = 5.2: 1.4e-6 against 1.9e-13). For the lowest
+  modes, which start outside the horizon, it can also be the smaller one
+  (k = 0.1: 9.8e-8 against 2.9e-3).
+* It is not Kawai & Kim's amplification factor: arXiv:1702.07689 starts
+  its modes in the basis of ω (Eq. 13), at the end of inflation, and the
+  growth it reports happens after that. M3 stops at or before it.
+* It contains the Chern–Simons part. With the default couplings it is only
+  that: 2.80588e-17 at ξ = 0.0085 and at ξ = 0.
+
+A start and projection in the adiabatic basis is P1-07 work.
+
+How it is solved
+----------------
+In the slowly varying pair (α, β) of h = (α e^{-iks} + β e^{+iks})/√(2k),
+s = τ − τ_start, with h′ taken as if α and β were constant:
+
+    α′ = −i (δω²/2k) (α + β e^{+2iks}),   β′ = +i (δω²/2k) (β + α e^{-2iks}),
+    δω² = ω² − k² = C k² + A k + B,       α = 1, β = 0 at τ_start.
+
+The tolerances then apply to what the couplings do. Applied to h itself, whose
+size is that of the free wave, the step control does not see couplings below
+the tolerance and steps over them: at ``standard`` that took three steps for
+k = 0.01 and gave a |β|² 26 % too large.
+
+The unitarity drift does not show such an error. Any solver that misses part
+of δω² still keeps |α|² − |β|² = 1, so a small drift is necessary and not
+sufficient. ``tests/unit/test_m3_convergence.py`` compares |β|² with closed
+forms and with the first-order integral instead.
 """
 
 from __future__ import annotations
@@ -29,6 +70,11 @@ from scipy.integrate import solve_ivp
 # mpmath escalation on every oscillatory solve.
 _UNITARITY_TOL = 1e-12
 
+# A mode whose |α|² or |β|² passes this has left linear perturbation theory by
+# any measure (S10 fails at 1e6). The integration of that k stops there, well
+# before the squares overflow float64.
+DIVERGED_ABS2 = 1e100
+
 
 @dataclass
 class ChiralSpectrumInputs:
@@ -40,6 +86,10 @@ class ChiralSpectrumInputs:
     A: Callable[[float], NDArray[np.float64]]
     B: Callable[[float], NDArray[np.float64]]
     k_modes: NDArray[np.float64]
+    # Optional C_σ(τ) = c_T² − 1 per helicity (P1-03); None ⇒ 0.
+    C: Callable[[float], NDArray[np.float64]] | None = None
+    # Tolerances on α − 1 and β, i.e. on what the couplings do to the free wave;
+    # ``atol`` is in units of the first-order bound ∫|δω²|/(2k) dτ on |β|, up to 1.
     rtol: float = 1e-10
     atol: float = 1e-12
     use_diffrax: bool = True
@@ -57,50 +107,55 @@ class ChiralModeResult:
     alpha_minus: NDArray[np.complex128]
     beta_minus: NDArray[np.complex128]
     unitarity_drift: NDArray[np.float64]  # per-mode max |α|²−|β|²−1|
+    # Why this result must not be used, when a mode grew past DIVERGED_ABS2:
+    # its α, β and drift are then the values where the integration stopped (a
+    # lower bound). ``pipeline.eta_B_refusal`` and ``F_GB_refusal`` refuse on
+    # it, and S10 fails.
+    diverged: str | None = None
+    # Why |β|² is not a result, or None. ``RunPipeline`` sets it from
+    # ``pipeline.F_GB_refusal``; F_GB is then NaN for every caller, scan cells
+    # included. β itself stays readable, for S10.
+    refusal: str | None = None
 
     def F_GB_per_mode(self) -> NDArray[np.float64]:
-        """Helicity-averaged |β|² — the transient amplification factor."""
+        """Helicity-averaged |β|² in M3's plane-wave basis (module docstring); NaN if refused."""
+        if self.refusal is not None:
+            return np.full(len(self.k), np.nan)
         return 0.5 * (np.abs(self.beta_plus) ** 2 + np.abs(self.beta_minus) ** 2)
 
     def F_GB_integrated(self) -> float:
-        """Log-k integrated F_GB — the summary scalar F_GB used by M4."""
+        """Log-k integrated F_GB(k). ``RunResult.F_GB`` is the plain mean over the k-grid."""
         per_mode = self.F_GB_per_mode()
         lk = np.log(self.k)
         return float(np.trapezoid(per_mode, lk))
 
 
-def _omega_sq(
+def _delta_omega_sq(
     tau: float,
     k: float,
     A: Callable[[float], NDArray[np.float64]],
     B: Callable[[float], NDArray[np.float64]],
+    C: Callable[[float], NDArray[np.float64]] | None = None,
 ) -> NDArray[np.float64]:
-    """Return ω²_σ for σ = (+, -)."""
-    Av = A(tau)
-    Bv = B(tau)
-    return k * k + Av * k + Bv
+    """δω²_σ = ω²_σ − k² for σ = (+, -): what the couplings add."""
+    d = A(tau) * k + B(tau)
+    return d if C is None else d + k * k * C(tau)
 
 
 def _ode_rhs(
     tau: float,
     y: NDArray[np.complex128],
     k: float,
+    tau_start: float,
     A: Callable[[float], NDArray[np.float64]],
     B: Callable[[float], NDArray[np.float64]],
+    C: Callable[[float], NDArray[np.float64]] | None = None,
 ) -> NDArray[np.complex128]:
-    """Second-order → first-order: y = [h_+, h_+', h_-, h_-']."""
-    omg2 = _omega_sq(tau, k, A, B)
-    return np.array(
-        [y[1], -omg2[0] * y[0], y[3], -omg2[1] * y[2]],
-        dtype=np.complex128,
-    )
-
-
-def _initial_bunch_davies(k: float) -> NDArray[np.complex128]:
-    """Standard Bunch-Davies vacuum at large |k τ|."""
-    h0 = 1.0 / np.sqrt(2.0 * k)
-    hp0 = -1j * np.sqrt(k / 2.0)
-    return np.array([h0, hp0, h0, hp0], dtype=np.complex128)
+    """d/dτ of y = [α_+ − 1, β_+, α_- − 1, β_-] (module docstring)."""
+    g = _delta_omega_sq(tau, k, A, B, C) / (2.0 * k)
+    e = np.exp(2j * k * (tau - tau_start))
+    m = 1j * g * (1.0 + y[0::2] + y[1::2] * e)
+    return np.array([-m[0], m[0] / e, -m[1], m[1] / e], dtype=np.complex128)
 
 
 def _bogoliubov(
@@ -108,13 +163,49 @@ def _bogoliubov(
     hp: complex,
     k: float,
 ) -> tuple[complex, complex]:
-    """Extract (α, β) from (h, h') assuming a WKB-like basis."""
-    # h = (α e^{-ikτ} + β e^{+ikτ}) / sqrt(2k)
-    # h' = -ik (α e^{-ikτ} - β e^{+ikτ}) / sqrt(2k)
+    """Extract (α, β) from (h, h') in the Minkowski/WKB basis.
+
+    With h = (α e^{-ikτ} + β e^{+ikτ}) / √(2k) and
+    h′ = −ik (α e^{-ikτ} − β e^{+ikτ}) / √(2k):
+
+        √(2k) h       = α e^{-ikτ} + β e^{+ikτ}
+        i √(2/k) h′   = α e^{-ikτ} − β e^{+ikτ}
+
+    so α e^{-ikτ} = ½(√(2k) h + i√(2/k) h′) and
+    β e^{+ikτ} = ½(√(2k) h − i√(2/k) h′). The returned values carry
+    those phases (τ is not passed in); |α| and |β|, which is all that
+    F_GB, the unitarity drift and M4/M6 use, are phase-independent.
+    A free wave h = e^{-ikτ}/√(2k) gives |α| = 1, β = 0 exactly
+    (``tests/unit/test_chiral_bogoliubov.py``).
+    """
     sk = np.sqrt(2.0 * k)
-    alpha = 0.5 * (sk * h + 1j / np.sqrt(2.0 / k) * hp)
-    beta = 0.5 * (sk * h - 1j / np.sqrt(2.0 / k) * hp)
+    ik = 1j * np.sqrt(2.0 / k)
+    alpha = 0.5 * (sk * h + ik * hp)
+    beta = 0.5 * (sk * h - ik * hp)
     return complex(alpha), complex(beta)
+
+
+def _abs2(z: complex) -> float:
+    """|z|² as a float: inf past float64's range, where ``abs(z) ** 2`` raises."""
+    return z.real * z.real + z.imag * z.imag
+
+
+def _drift(a_p: complex, b_p: complex, a_m: complex, b_m: complex) -> float:
+    """max over helicities of ||α|² − |β|² − 1|; NaN when both parts overflow."""
+    d_p = abs(_abs2(a_p) - _abs2(b_p) - 1.0)
+    d_m = abs(_abs2(a_m) - _abs2(b_m) - 1.0)
+    return float(np.max([d_p, d_m]))
+
+
+def _divergence(k: float, a_p: complex, b_p: complex, a_m: complex, b_m: complex,
+                tau: float) -> str | None:
+    """The message for :attr:`ChiralModeResult.diverged`, or None within range."""
+    worst = {"plus": max(_abs2(a_p), _abs2(b_p)), "minus": max(_abs2(a_m), _abs2(b_m))}
+    bad = [name for name, v in worst.items() if not v < 0.1 * DIVERGED_ABS2]
+    if not bad:
+        return None
+    return (f"M3 diverged: the {' and '.join(bad)} helicity of mode k = {k:.3g} grew past "
+            f"|β|² = {0.1 * DIVERGED_ABS2:.0e} by τ = {tau:.3g}")
 
 
 def solve_chiral_modes(inp: ChiralSpectrumInputs) -> ChiralModeResult:
@@ -125,6 +216,7 @@ def solve_chiral_modes(inp: ChiralSpectrumInputs) -> ChiralModeResult:
     alphas_m = np.empty_like(inp.k_modes, dtype=np.complex128)
     betas_m = np.empty_like(inp.k_modes, dtype=np.complex128)
     drifts = np.empty_like(inp.k_modes, dtype=np.float64)
+    diverged: str | None = None
 
     if inp.use_diffrax:
         try:
@@ -132,49 +224,55 @@ def solve_chiral_modes(inp: ChiralSpectrumInputs) -> ChiralModeResult:
         except ImportError:
             pass  # fall through to scipy
 
+    # The couplings on the τ grid, for the size of their effect on each mode.
+    A_g, B_g, C_g = (np.array([f(float(t)) for t in inp.tau_grid]) if f is not None else 0.0
+                     for f in (inp.A, inp.B, inp.C))
+
+    def grown(_tau: float, y: NDArray[np.complex128], *_args: object) -> float:
+        return float(np.max(np.abs(y)) - np.sqrt(DIVERGED_ABS2))
+
+    grown.terminal = True  # type: ignore[attr-defined]
+
     for i, k in enumerate(inp.k_modes):
-        y0 = _initial_bunch_davies(float(k))
+        # Bunch–Davies start: α = 1, β = 0. ``bound`` is the first-order bound on |β|.
+        dw2 = np.max(np.abs(A_g * k + B_g + C_g * k**2), axis=1)
+        bound = float(np.trapezoid(dw2, inp.tau_grid) / (2.0 * k))
         # scipy's LSODA / Radau do not accept complex y0; we use DOP853,
-        # which supports complex states natively.
+        # which supports complex states natively. The event only stops a mode
+        # that diverges; it does not change the steps of one that does not.
         sol = solve_ivp(
             _ode_rhs,
             tau_span,
-            y0,
+            np.zeros(4, dtype=np.complex128),
             method="DOP853",
-            t_eval=inp.tau_grid,
-            args=(float(k), inp.A, inp.B),
+            args=(float(k), tau_span[0], inp.A, inp.B, inp.C),
             rtol=inp.rtol,
-            atol=inp.atol,
+            atol=max(inp.atol * min(1.0, bound), float(np.finfo(float).tiny)),
+            events=grown,
         )
         if not sol.success:
             raise RuntimeError(f"Chiral ODE failed at k={k}: {sol.message}")
 
-        h_plus_final = complex(sol.y[0, -1])
-        hp_plus_final = complex(sol.y[1, -1])
-        h_minus_final = complex(sol.y[2, -1])
-        hp_minus_final = complex(sol.y[3, -1])
+        stopped = sol.status == 1
+        y_end = sol.y_events[0][0] if stopped else sol.y[:, -1]
+        tau_stop = float(sol.t_events[0][0]) if stopped else tau_span[1]
+        # The phases _bogoliubov returns: α e^{-iks} and β e^{+iks}.
+        phase = np.exp(-1j * k * (tau_stop - tau_span[0]))
+        a_p, a_m = (complex((1.0 + y_end[j]) * phase) for j in (0, 2))
+        b_p, b_m = (complex(y_end[j] / phase) for j in (1, 3))
+        drift = _drift(a_p, b_p, a_m, b_m)
+        why = _divergence(float(k), a_p, b_p, a_m, b_m, tau_stop)
+        diverged = diverged or why
 
-        a_p, b_p = _bogoliubov(h_plus_final, hp_plus_final, float(k))
-        a_m, b_m = _bogoliubov(h_minus_final, hp_minus_final, float(k))
+        if why is None and drift > inp.unitarity_tol:
+            # Escalate to mpmath on this mode only.
+            a_p, b_p, a_m, b_m, drift = _mpmath_refine(inp, float(k))
 
         alphas_p[i] = a_p
         betas_p[i] = b_p
         alphas_m[i] = a_m
         betas_m[i] = b_m
-
-        drift_p = abs(abs(a_p) ** 2 - abs(b_p) ** 2 - 1.0)
-        drift_m = abs(abs(a_m) ** 2 - abs(b_m) ** 2 - 1.0)
-        drift = max(drift_p, drift_m)
         drifts[i] = drift
-
-        if drift > inp.unitarity_tol:
-            # Escalate to mpmath (dps=50) on this mode only.
-            a_p, b_p, a_m, b_m, drift = _mpmath_refine(inp, float(k))
-            alphas_p[i] = a_p
-            betas_p[i] = b_p
-            alphas_m[i] = a_m
-            betas_m[i] = b_m
-            drifts[i] = drift
 
     return ChiralModeResult(
         k=inp.k_modes,
@@ -183,11 +281,14 @@ def solve_chiral_modes(inp: ChiralSpectrumInputs) -> ChiralModeResult:
         alpha_minus=alphas_m,
         beta_minus=betas_m,
         unitarity_drift=drifts,
+        diverged=diverged,
     )
 
 
 def _solve_with_diffrax(inp: ChiralSpectrumInputs) -> ChiralModeResult:
-    """Preferred JAX path with Kvaerno5 + PIDController."""
+    """JAX path with Kvaerno5 + PIDController. P1-13: ``float(t)`` fails on a traced
+    value, and it integrates h rather than (α, β), so its tolerances do not see weak
+    couplings (module docstring)."""
     import diffrax  # noqa: F401
     import jax
     import jax.numpy as jnp
@@ -201,7 +302,8 @@ def _solve_with_diffrax(inp: ChiralSpectrumInputs) -> ChiralModeResult:
         k = args[0]
         Av = jnp.asarray(inp.A(float(t)))
         Bv = jnp.asarray(inp.B(float(t)))
-        omg2 = k * k + Av * k + Bv
+        Cv = jnp.asarray(inp.C(float(t))) if inp.C is not None else 0.0
+        omg2 = k * k * (1.0 + Cv) + Av * k + Bv
         # y = [Re h+, Im h+, Re h+', Im h+', Re h-, Im h-, Re h-', Im h-']
         return jnp.array([
             y[2],
@@ -243,11 +345,7 @@ def _solve_with_diffrax(inp: ChiralSpectrumInputs) -> ChiralModeResult:
 
         ap, bp = _bogoliubov(h_plus, hp_plus, k)
         am, bm = _bogoliubov(h_minus, hp_minus, k)
-        drift = max(
-            abs(abs(ap) ** 2 - abs(bp) ** 2 - 1.0),
-            abs(abs(am) ** 2 - abs(bm) ** 2 - 1.0),
-        )
-        return ap, bp, am, bm, drift
+        return ap, bp, am, bm, _drift(ap, bp, am, bm)
 
     _ = jax  # silence unused-import lint
     alphas_p = np.empty_like(inp.k_modes, dtype=np.complex128)
@@ -255,6 +353,7 @@ def _solve_with_diffrax(inp: ChiralSpectrumInputs) -> ChiralModeResult:
     alphas_m = np.empty_like(inp.k_modes, dtype=np.complex128)
     betas_m = np.empty_like(inp.k_modes, dtype=np.complex128)
     drifts = np.empty_like(inp.k_modes, dtype=np.float64)
+    diverged: str | None = None
     for i, k in enumerate(inp.k_modes):
         ap, bp, am, bm, dr = _run_one(float(k))
         alphas_p[i] = ap
@@ -262,6 +361,7 @@ def _solve_with_diffrax(inp: ChiralSpectrumInputs) -> ChiralModeResult:
         alphas_m[i] = am
         betas_m[i] = bm
         drifts[i] = dr
+        diverged = diverged or _divergence(float(k), ap, bp, am, bm, float(inp.tau_grid[-1]))
 
     return ChiralModeResult(
         k=inp.k_modes,
@@ -270,47 +370,88 @@ def _solve_with_diffrax(inp: ChiralSpectrumInputs) -> ChiralModeResult:
         alpha_minus=alphas_m,
         beta_minus=betas_m,
         unitarity_drift=drifts,
+        diverged=diverged,
     )
 
 
 def _mpmath_refine(
     inp: ChiralSpectrumInputs,
     k: float,
+    dps: int = 50,
+    columns: int = 10,
 ) -> tuple[complex, complex, complex, complex, float]:
-    """High-precision fallback when unitarity drifts above tolerance."""
+    """h″ = −ω²h in ``dps``-digit arithmetic, for a mode whose drift is above tolerance.
+
+    Each step H is taken with the leapfrog rule in j = 1, 2, … substeps and
+    extrapolated in (H/j)² (Hairer, Nørsett & Wanner, Solving ODEs I, II.14),
+    with the couplings evaluated at every substep, until two columns agree to
+    1 % of ``unitarity_tol`` of the mode's amplitude; H is halved when
+    ``columns`` do not reach that. The extrapolated step does not conserve
+    |α|² − |β|², so the drift still measures its error; it is evaluated before
+    rounding to float64.
+
+    ``mpmath.odefun`` cannot be used: it differentiates the right-hand side
+    over steps far below float64's spacing, where couplings given as functions
+    of a float are constant. It then took steps of 0.5 in τ with the couplings
+    frozen, conserved |α|² − |β|² to 1e-16, and at xi = 1e6, k = 1.12 returned
+    |β|² = 7.4e-9 where the solution has 1.71e-3.
+    """
     import mpmath as mp
 
-    mp.mp.dps = 50
+    # The couplings carry float64's rounding, so nothing below 1e-16 can converge.
+    tol = max(1e-2 * inp.unitarity_tol, 1e-16)
+    with mp.workdps(dps):
+        kk = mp.mpf(k)
+        weight = (mp.sqrt(2 * kk), mp.sqrt(2 / kk))   # √(2k)|h| and √(2/k)|h′| are O(|α|, |β|)
 
-    def rhs(tau: object, y: list[mp.mpc]) -> list[mp.mpc]:
-        # mpmath hands us an mpf; cast to float for the numpy-backed
-        # coupling callables A, B.
-        omg2 = _omega_sq(float(tau), k, inp.A, inp.B)
-        return [
-            y[1],
-            -mp.mpc(float(omg2[0])) * y[0],
-            y[3],
-            -mp.mpc(float(omg2[1])) * y[2],
-        ]
+        def omega2(tau: mp.mpf) -> list[mp.mpf]:
+            # The couplings are float64 functions; k² is added at full precision.
+            dw2 = _delta_omega_sq(float(tau), k, inp.A, inp.B, inp.C)
+            return [kk**2 + mp.mpf(float(v)) for v in dw2]
 
-    h0 = mp.mpf(1) / mp.sqrt(mp.mpf(2) * k)
-    hp0 = -1j * mp.sqrt(mp.mpf(k) / 2)
-    y0 = [h0, hp0, h0, hp0]
-    ys = mp.odefun(rhs, float(inp.tau_grid[0]), y0)  # type: ignore[attr-defined]
-    y_final = ys(float(inp.tau_grid[-1]))
-    h_plus = complex(y_final[0])
-    hp_plus = complex(y_final[1])
-    h_minus = complex(y_final[2])
-    hp_minus = complex(y_final[3])
-    ap, bp = _bogoliubov(h_plus, hp_plus, k)
-    am, bm = _bogoliubov(h_minus, hp_minus, k)
-    drift = max(
-        abs(abs(ap) ** 2 - abs(bp) ** 2 - 1.0),
-        abs(abs(am) ** 2 - abs(bm) ** 2 - 1.0),
-    )
-    return ap, bp, am, bm, drift
+        def leapfrog(tau: mp.mpf, y: list[mp.mpc], w: list[mp.mpf], H: mp.mpf, j: int,
+                     ) -> tuple[list[mp.mpc], list[mp.mpf]]:
+            z, h = list(y), H / j
+            for i in range(1, j + 1):
+                for s in (0, 1):
+                    z[2 * s + 1] -= h / 2 * w[s] * z[2 * s]
+                    z[2 * s] += h * z[2 * s + 1]
+                w = omega2(tau + i * h)
+                for s in (0, 1):
+                    z[2 * s + 1] -= h / 2 * w[s] * z[2 * s]
+            return z, w
+
+        tau, tau_end = mp.mpf(float(inp.tau_grid[0])), mp.mpf(float(inp.tau_grid[-1]))
+        # Bunch–Davies: h = 1/√(2k), h′ = −i√(k/2).
+        y = [mp.mpc(1 / weight[0]), -1j * mp.sqrt(kk / 2)] * 2
+        w, H = omega2(tau), mp.mpf(min(tau_end - tau, 4 / kk))
+        while tau < tau_end:
+            H = min(H, tau_end - tau)
+            above: list[list[mp.mpc]] = []
+            for j in range(1, columns + 1):
+                z, w_end = leapfrog(tau, y, w, H, j)
+                row = [z]
+                for m, older in enumerate(above, start=1):
+                    q = 1 / ((mp.mpf(j) / (j - m)) ** 2 - 1)
+                    row.append([a + (a - b) * q for a, b in zip(row[-1], older, strict=True)])
+                change = [abs(a - b) for a, b in zip(row[-1], above[-1], strict=True)] if above else []
+                size = max(weight[n % 2] * abs(v) for n, v in enumerate(row[-1]))
+                above = row
+                if change and max(weight[n % 2] * v for n, v in enumerate(change)) <= tol * size:
+                    tau, y, w = tau + H, row[-1], w_end
+                    H = 1.5 * H if j <= columns - 2 else H
+                    break
+            else:
+                H /= 2
+                if H < 1e-12 * (tau_end - tau):
+                    raise RuntimeError(f"mpmath escalation did not converge at k={k}, τ={float(tau):.3g}")
+        # |α|² − |β|² = −2 Im(h̄ h′)
+        drift = max(abs(-2 * mp.im(mp.conj(y[n]) * y[n + 1]) - 1) for n in (0, 2))
+        ap, bp = _bogoliubov(complex(y[0]), complex(y[1]), k)
+        am, bm = _bogoliubov(complex(y[2]), complex(y[3]), k)
+        return ap, bp, am, bm, float(drift)
 
 
 def F_GB(result: ChiralModeResult) -> float:
-    """Scalar GB amplification factor used as input to M4."""
+    """Log-k integral of F_GB(k) (module docstring: what it measures). M4 does not use it."""
     return result.F_GB_integrated()

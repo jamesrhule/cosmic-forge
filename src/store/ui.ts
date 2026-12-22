@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
+import { DATA_SOURCE } from "@/config/features";
 import type { ChatMessage, ModelDescriptor, RunConfig, RunResult } from "@/types/domain";
 
 /* ─────────────────────────── Theme ─────────────────────────── */
@@ -93,6 +94,8 @@ interface ChatState {
   newConversation: () => void;
   appendMessage: (m: ChatMessage) => void;
   patchLastAssistant: (delta: string) => void;
+  /** Mark the answer in progress as failed, or as a scripted demo. */
+  markLastAssistant: (mark: Pick<ChatMessage, "error" | "synthetic">) => void;
   setSelectedModel: (id: string) => void;
   setDraft: (s: string) => void;
   setStreaming: (b: boolean) => void;
@@ -106,6 +109,22 @@ const newId = () =>
   typeof crypto !== "undefined" && "randomUUID" in crypto
     ? crypto.randomUUID()
     : Math.random().toString(36).slice(2);
+
+/**
+ * With the compute API, a hosted model: the local ones need a runtime that no
+ * deployed image has. A fixture build answers from transcripts whatever it is.
+ */
+export const DEFAULT_MODEL_ID =
+  DATA_SOURCE === "api" ? "claude-sonnet-4-6" : "llama-3.1-8b-instruct-q4";
+
+/** `messages` with the last assistant message replaced by `change(it)`. */
+function changeLastAssistant(
+  messages: ChatMessage[],
+  change: (m: ChatMessage) => ChatMessage,
+): ChatMessage[] {
+  const at = messages.map((m) => m.role).lastIndexOf("assistant");
+  return messages.map((m, i) => (i === at ? change(m) : m));
+}
 
 /** SSR-safe storage stub used when `window.localStorage` is unavailable. */
 const noopStorage: Storage = {
@@ -128,7 +147,7 @@ export const useChat = create<ChatState>()(
       // scope, and this store is created when the module loads during SSR.
       conversationId: "",
       messages: [],
-      selectedModelId: "llama-3.1-8b-instruct-q4",
+      selectedModelId: DEFAULT_MODEL_ID,
       draft: "",
       isStreaming: false,
       modelManagerOpen: false,
@@ -165,16 +184,11 @@ export const useChat = create<ChatState>()(
         }),
       appendMessage: (m) => set((s) => ({ messages: [...s.messages, m] })),
       patchLastAssistant: (delta) =>
-        set((s) => {
-          const msgs = [...s.messages];
-          for (let i = msgs.length - 1; i >= 0; i--) {
-            if (msgs[i].role === "assistant") {
-              msgs[i] = { ...msgs[i], content: msgs[i].content + delta };
-              break;
-            }
-          }
-          return { messages: msgs };
-        }),
+        set((s) => ({
+          messages: changeLastAssistant(s.messages, (m) => ({ ...m, content: m.content + delta })),
+        })),
+      markLastAssistant: (mark) =>
+        set((s) => ({ messages: changeLastAssistant(s.messages, (m) => ({ ...m, ...mark })) })),
       setSelectedModel: (id) => set({ selectedModelId: id }),
       setDraft: (s) => set({ draft: s }),
       setStreaming: (b) => set({ isStreaming: b }),
@@ -198,7 +212,10 @@ export const useChat = create<ChatState>()(
         messages: s.messages,
         selectedModelId: s.selectedModelId,
       }),
-      version: 1,
+      // v2: v1 stored the llama id every build then started with; there has been
+      // no way to choose a model, so nothing a user picked is lost.
+      version: 2,
+      migrate: (stored) => ({ ...(stored as ChatState), selectedModelId: DEFAULT_MODEL_ID }),
     },
   ),
 );

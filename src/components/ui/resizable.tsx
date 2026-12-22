@@ -10,7 +10,24 @@ const ResizablePanelGroup = ({ className, ...props }: React.ComponentProps<typeo
   />
 );
 
-const ResizablePanel = Panel;
+type Percentage = `${number}%`;
+
+/**
+ * Sizes are percentages of the group, as strings. react-resizable-panels v4
+ * reads a bare number as pixels, so `maxSize={40}` made the Configurator's
+ * form 40 px wide (gate-live-3); the type refuses numbers.
+ */
+const ResizablePanel: (
+  props: Omit<
+    React.ComponentProps<typeof Panel>,
+    "defaultSize" | "minSize" | "maxSize" | "collapsedSize"
+  > & {
+    defaultSize?: Percentage;
+    minSize?: Percentage;
+    maxSize?: Percentage;
+    collapsedSize?: Percentage;
+  },
+) => React.ReactNode = Panel;
 
 const ResizableHandle = ({
   withHandle,

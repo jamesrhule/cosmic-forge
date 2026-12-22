@@ -1,6 +1,6 @@
 """Research tools: hypothesis/plan management + literature lookups.
 
-Write scope: artifacts/agent-sandbox/{conversation_id}/. The
+Write scope: artifacts/agent-sandbox/{tenant id}/{conversation_id}/. The
 filesystem paths resolve via UCGLE_F1_ARTIFACTS (default
 ~/.ucgle_f1/artifacts).
 """
@@ -13,6 +13,7 @@ from typing import Any
 
 from pydantic import BaseModel
 
+from ..._paths import UnsafePathError, safe_component
 from ...domain import (
     AuditCheckId,
     AuditExplanation,
@@ -28,6 +29,7 @@ from ...domain import (
 )
 from ..memory import get_store
 from ..runs import get_registry
+from .inputs import RunIdInput
 
 _BIB_PATH = Path(__file__).resolve().parents[1] / "bibliography.json"
 
@@ -53,6 +55,10 @@ class SavePlanInput(BaseModel):
     conversation_id: str
 
 
+class CitePaperInput(BaseModel):
+    arxiv_id: str
+
+
 class ExplainAuditInput(BaseModel):
     run_id: str
     check_id: AuditCheckId
@@ -73,8 +79,8 @@ def propose_experiments(
     steps = [
         "scan couplings.xi over [1e-4, 1e-2] at fixed θ_grav",
         "cross-check F_GB stability with precision='high'",
-        "compare η_B against V2 (Kawai-Kim) at matched T_reh",
-        "check S10 ghost bound along the scan diagonal",
+        "compare η_B with the observed value (Planck 2018) at matched T_reh",
+        "check S10 (ghosts, first-order validity, worst |β|²) along the scan diagonal",
         "integrate ΔQ_A from Ω_gw^±(q,τ) for the V4 cross-check",
     ]
     citations = [b["arxivId"] for b in _bib()["benchmarks"]]
@@ -86,8 +92,8 @@ def propose_experiments(
     )
 
 
-def record_hypothesis(conversation_id: str, text: str) -> HypothesisRef:
-    row = get_store().record_hypothesis(conversation_id=conversation_id, text=text)
+def record_hypothesis(conversation_id: str, text: str, *, tenant: str | None = None) -> HypothesisRef:
+    row = get_store().record_hypothesis(conversation_id=conversation_id, text=text, tenant=tenant)
     return HypothesisRef(
         conversationId=row.conversationId,
         hypothesisId=row.hypothesisId,
@@ -100,11 +106,17 @@ def save_plan(
     plan: ExperimentPlan,
     approval_token: str,
     conversation_id: str,
+    *,
+    tenant: str | None = None,
 ) -> PlanRef:
-    if not get_store().consume_approval(approval_token, "save_plan"):
+    try:  # validate before the approval is spent (round 2, c4)
+        safe_component(conversation_id, "conversation id")
+    except UnsafePathError as exc:
+        raise ServiceError("INVALID_INPUT", str(exc)) from exc
+    if not get_store().consume_approval(approval_token, "save_plan", tenant=tenant):
         raise ServiceError("APPROVAL_REQUIRED",
                            "approval required for save_plan (scope 'save_plan')")
-    row = get_store().save_plan(conversation_id, plan.model_dump())
+    row = get_store().save_plan(conversation_id, plan.model_dump(), tenant=tenant)
     return PlanRef(
         conversationId=row.conversationId,
         planId=row.planId,
@@ -125,8 +137,8 @@ def cite_paper(arxiv_id: str) -> CitationRecord:
     raise ServiceError("NOT_FOUND", f"arXiv:{arxiv_id} is not in the shipped bibliography")
 
 
-def explain_audit(run_id: str, check_id: AuditCheckId) -> AuditExplanation:
-    r = get_registry().result(run_id)
+def explain_audit(run_id: str, check_id: AuditCheckId, *, tenant: str | None = None) -> AuditExplanation:
+    r = get_registry().result(run_id, tenant=tenant)
     if r is None:
         raise ServiceError("NOT_FOUND", f"run {run_id} not found")
     check = next((c for c in r.audit.checks if c.id == check_id), None)
@@ -159,13 +171,14 @@ def summarize_literature(topic: str, k: int = 5) -> LiteratureSummary:
     ]
     summary = (
         f"{len(entries)} references covering {topic}. "
-        "Primary benchmark V2 (Kawai-Kim 1702.07689) sets the η_B target."
+        "V2 (Kawai-Kim, arXiv:1702.07689) is the mechanism benchmark and gives no η_B "
+        "value; the η_B reference is the observed one (Planck 2018, arXiv:1807.06209)."
     )
     return LiteratureSummary(topic=topic, entries=entries, summary=summary)
 
 
-def suggest_next_parameter_scan(run_id: str) -> ScanSpec:
-    r = get_registry().result(run_id)
+def suggest_next_parameter_scan(run_id: str, *, tenant: str | None = None) -> ScanSpec:
+    r = get_registry().result(run_id, tenant=tenant)
     if r is None:
         raise ServiceError("NOT_FOUND", f"run {run_id} not found")
     # Heuristic: scan xi and theta_grav around the current values.
@@ -188,6 +201,16 @@ def suggest_next_parameter_scan(run_id: str) -> ScanSpec:
 def _schema(m: type[BaseModel]) -> dict:
     return m.model_json_schema()
 
+
+TOOL_INPUTS: dict[str, type[BaseModel]] = {
+    "propose_experiments": ProposeExperimentsInput,
+    "record_hypothesis": RecordHypothesisInput,
+    "save_plan": SavePlanInput,
+    "cite_paper": CitePaperInput,
+    "explain_audit": ExplainAuditInput,
+    "summarize_literature": SummarizeLiteratureInput,
+    "suggest_next_parameter_scan": RunIdInput,
+}
 
 TOOL_SPECS: list[ToolSpec] = [
     ToolSpec(
@@ -215,8 +238,7 @@ TOOL_SPECS: list[ToolSpec] = [
         name="cite_paper", family="research",
         description="Resolve an arXiv ID against the shipped bibliography.",
         approvalRequired=False,
-        inputSchema={"properties": {"arxiv_id": {"type": "string"}},
-                     "required": ["arxiv_id"]},
+        inputSchema=_schema(CitePaperInput),
         outputSchema=_schema(CitationRecord),
     ),
     ToolSpec(
@@ -237,8 +259,7 @@ TOOL_SPECS: list[ToolSpec] = [
         name="suggest_next_parameter_scan", family="research",
         description="Propose a follow-up ScanSpec anchored on a completed run.",
         approvalRequired=False,
-        inputSchema={"properties": {"run_id": {"type": "string"}},
-                     "required": ["run_id"]},
+        inputSchema=_schema(RunIdInput),
         outputSchema=_schema(ScanSpec),
     ),
 ]

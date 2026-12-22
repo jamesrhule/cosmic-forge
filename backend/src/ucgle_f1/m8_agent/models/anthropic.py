@@ -1,13 +1,13 @@
 """Anthropic ChatProvider — streams Messages API events.
 
-Requires the ``anthropic`` extra (``pip install backend[anthropic]``).
+Requires the ``anthropic`` extra (``ucgle_f1[anthropic]``) and ``ANTHROPIC_API_KEY``.
 """
 
 from __future__ import annotations
 
 from typing import AsyncIterator
 
-from .base import ChatEvent, Message, ProviderConfig
+from .base import ChatEvent, Message, ProviderConfig, require
 
 
 class AnthropicProvider:
@@ -19,10 +19,8 @@ class AnthropicProvider:
         messages: list[Message],
         tools: list[dict],
     ) -> AsyncIterator[ChatEvent]:
-        try:
-            import anthropic
-        except ImportError as exc:  # pragma: no cover
-            raise RuntimeError("install backend[anthropic] to use AnthropicProvider") from exc
+        require(package="anthropic", key="ANTHROPIC_API_KEY")
+        import anthropic
 
         client = anthropic.AsyncAnthropic()
         system_parts = [m.content for m in messages if m.role == "system"]

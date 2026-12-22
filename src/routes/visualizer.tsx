@@ -6,6 +6,7 @@ import {
   type ErrorComponentProps,
 } from "@tanstack/react-router";
 import { listVisualizationSummaries, type VisualizationSummary } from "@/services/visualizer";
+import { listRunFixtureSummaries } from "@/services/simulator";
 import { visualizerSearchSchema } from "@/lib/visualizerSearch";
 import { ErrorPage } from "@/components/error-page";
 import { Button } from "@/components/ui/button";
@@ -27,27 +28,46 @@ export const Route = createFileRoute("/visualizer")({
       {
         name: "description",
         content:
-          "Particle, GB window, SGWB, anomaly, lepton flow, and formula panels for completed UCGLE-F1 runs.",
+          "Particle, GB window, SGWB, anomaly, lepton flow, and formula panels for UCGLE-F1 runs.",
       },
       { property: "og:title", content: "Visualizer — UCGLE-F1 Workbench" },
       {
         property: "og:description",
         content:
-          "Replay and compare completed gravitational-leptogenesis runs across six synchronized panels.",
+          "Replay and compare gravitational-leptogenesis runs across six synchronized panels.",
       },
       { property: "og:url", content: "/visualizer" },
       { name: "twitter:title", content: "Visualizer — UCGLE-F1 Workbench" },
       {
         name: "twitter:description",
         content:
-          "Replay and compare completed gravitational-leptogenesis runs across six synchronized panels.",
+          "Replay and compare gravitational-leptogenesis runs across six synchronized panels.",
       },
     ],
   }),
   validateSearch: visualizerSearchSchema,
-  loader: async (): Promise<{ summaries: VisualizationSummary[]; runIds: string[] }> => {
-    const summaries = listVisualizationSummaries();
-    return { summaries, runIds: summaries.map((s) => s.runId) };
+  loader: async (): Promise<{
+    summaries: VisualizationSummary[];
+    runIds: string[];
+    /**
+     * Runs whose timeline or bundled result fixture is flagged `synthetic`
+     * (R7; Decisions 13a and 16; r2-capabilities-13), or whose result fixture
+     * failed to load (fail closed).
+     */
+    syntheticRunIds: string[];
+  }> => {
+    // With VITE_API_URL both are empty: the bundled catalogue is never listed
+    // and the tenant's runs load in the browser (useCosmologyRuns, c5).
+    const [summaries, runFixtures] = await Promise.all([
+      listVisualizationSummaries(),
+      listRunFixtureSummaries(),
+    ]);
+    const runIds = summaries.map((s) => s.runId);
+    const synthetic = new Set([
+      ...summaries.filter((s) => s.synthetic).map((s) => s.runId),
+      ...runFixtures.filter((f) => f.synthetic).map((f) => f.id),
+    ]);
+    return { summaries, runIds, syntheticRunIds: runIds.filter((id) => synthetic.has(id)) };
   },
   component: VisualizerLayoutRoute,
   errorComponent: VisualizerErrorComponent,

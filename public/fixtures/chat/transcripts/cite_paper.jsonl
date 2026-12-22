@@ -45,7 +45,7 @@
 {"type": "token", "delta": "\n"}
 {"type": "token", "delta": "\n"}
 {"type": "tool_call", "call": {"id": "call_cite_paper_1", "name": "cite_paper", "arguments": {"arxivId": "1702.07689"}}}
-{"type": "tool_result", "result": {"id": "call_cite_paper_1", "ok": true, "output": {"bibtex": "@article{KawaiKim2017,\n  title={Gauss-Bonnet leptogenesis},\n  author={Kawai, S. and Kim, J.},\n  journal={arXiv:1702.07689},\n  year={2017}\n}"}}}
+{"type": "tool_result", "result": {"synthetic": true, "id": "call_cite_paper_1", "ok": true, "output": {"bibtex": "@article{KawaiKim2019,\n  title={Gauss-Bonnet Chern-Simons gravitational wave leptogenesis},\n  author={Kawai, Shinsuke and Kim, Jinsu},\n  journal={Phys. Lett. B},\n  volume={789},\n  pages={145},\n  year={2019},\n  eprint={1702.07689},\n  archivePrefix={arXiv}\n}"}}}
 {"type": "token", "delta": "\n"}
 {"type": "token", "delta": "\n"}
 {"type": "token", "delta": "*"}
@@ -104,4 +104,4 @@
 {"type": "token", "delta": "9"}
 {"type": "token", "delta": "."}
 {"type": "token", "delta": "\n"}
-{"type": "message_complete", "message": {"id": "msg_cite_paper", "role": "assistant", "content": "I'll use the **cite_paper** tool to do that.\n\n\n\n**Done.** Here's the BibTeX entry for arXiv:1702.07689.\n", "toolCalls": [{"id": "call_cite_paper_1", "name": "cite_paper", "arguments": {"arxivId": "1702.07689"}}], "toolResults": [{"id": "call_cite_paper_1", "ok": true, "output": {"bibtex": "@article{KawaiKim2017,\n  title={Gauss-Bonnet leptogenesis},\n  author={Kawai, S. and Kim, J.},\n  journal={arXiv:1702.07689},\n  year={2017}\n}"}}], "createdAt": "2025-04-22T10:00:00Z", "modelId": "llama-3.1-8b-instruct-q4"}}
+{"type": "message_complete", "message": {"synthetic": true, "id": "msg_cite_paper", "role": "assistant", "content": "I'll use the **cite_paper** tool to do that.\n\n\n\n**Done.** Here's the BibTeX entry for arXiv:1702.07689.\n", "toolCalls": [{"id": "call_cite_paper_1", "name": "cite_paper", "arguments": {"arxivId": "1702.07689"}}], "toolResults": [{"id": "call_cite_paper_1", "ok": true, "output": {"bibtex": "@article{KawaiKim2019,\n  title={Gauss-Bonnet Chern-Simons gravitational wave leptogenesis},\n  author={Kawai, Shinsuke and Kim, Jinsu},\n  journal={Phys. Lett. B},\n  volume={789},\n  pages={145},\n  year={2019},\n  eprint={1702.07689},\n  archivePrefix={arXiv}\n}"}}], "createdAt": "2025-04-22T10:00:00Z", "modelId": "llama-3.1-8b-instruct-q4"}}

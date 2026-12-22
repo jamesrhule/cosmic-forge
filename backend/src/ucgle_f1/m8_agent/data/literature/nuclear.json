@@ -1,0 +1,11 @@
+[
+  {
+    "observable": "lnv_rate",
+    "value": 9e-27,
+    "uncertainty": 1.4e-26,
+    "units": "yr^{-1}",
+    "source_label": "CUORE 2022, ¹³⁰Te",
+    "arxiv_id": "2104.06906",
+    "notes": "Best fit of the 0νββ decay rate of ¹³⁰Te, printed as (0.9 ± 1.4) · 10⁻²⁶ yr⁻¹. No evidence for the decay was found. A 1+1D toy model does not predict this rate."
+  }
+]

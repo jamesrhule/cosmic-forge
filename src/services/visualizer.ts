@@ -1,6 +1,7 @@
 import { FEATURES } from "@/config/features";
 import { loadFixture, loadJsonlFixture } from "@/lib/fixtures";
-import { VisualizationTimelineShape } from "@/lib/fixtureSchemas";
+import { usesApi } from "@/lib/sdk";
+import { VisualizationIndexShape, VisualizationTimelineShape } from "@/lib/fixtureSchemas";
 import { ServiceError } from "@/types/domain";
 import { bakeTimelineBuffers } from "@/lib/visualizerBake";
 import { supabase } from "@/integrations/supabase/client";
@@ -28,29 +29,14 @@ const VISUALIZATION_FIXTURES: Record<string, string> = {
   "f7-stacked-demo": "visualizations/f7-stacked-demo.json",
 };
 
-/**
- * Static, hand-maintained summary of each shipped fixture. Used by the
- * `/visualizer` index card grid so the loader doesn't have to fetch and
- * parse every timeline JSON just to render a one-line subtitle.
- *
- * Keep this in lockstep with `VISUALIZATION_FIXTURES`. If the numbers
- * drift the index just shows a slightly stale summary — never throws.
- */
+/** One `/visualizer` card (`public/fixtures/visualizations/index.json`). */
 export interface VisualizationSummary {
   runId: string;
   frameCount: number;
   kModes: number;
+  /** The timeline's own `synthetic` flag. */
+  synthetic: boolean;
 }
-
-const VISUALIZATION_SUMMARIES: Record<string, Omit<VisualizationSummary, "runId">> = {
-  "kawai-kim-natural": { frameCount: 240, kModes: 24 },
-  "starobinsky-standard": { frameCount: 240, kModes: 24 },
-  "gb-off-control": { frameCount: 240, kModes: 24 },
-  "f2-nieh-yan-demo": { frameCount: 240, kModes: 24 },
-  "f3-large-N-demo": { frameCount: 240, kModes: 24 },
-  "f5-resonance-demo": { frameCount: 240, kModes: 24 },
-  "f7-stacked-demo": { frameCount: 240, kModes: 24 },
-};
 
 /**
  * Static stream-fixture line count used by `getStreamFrameCount` so the
@@ -74,7 +60,13 @@ const TIMELINE_TTL_DAYS = 30;
 /**
  * Fetch a pre-rendered visualization timeline for a completed run.
  *
- * Resolution order:
+ * With `VITE_API_URL` there is none yet: NOT_FOUND until the worker writes the
+ * timelines it computed (P4-04). The `viz-timelines` bucket is not read there,
+ * because only browsers write to it: whatever it holds for a run was uploaded
+ * by a user, and showing it would pass it off as computed (R7,
+ * critic-forged-timeline).
+ *
+ * Fixture build:
  *   1. Storage signed URL (`viz_timelines` row + `viz-timelines` bucket)
  *   2. Bundled fixture (canonical demo runs only)
  *   3. NOT_FOUND
@@ -88,16 +80,24 @@ const TIMELINE_TTL_DAYS = 30;
 export async function getVisualization(runId: string): Promise<BakedVisualizationTimeline> {
   void FEATURES.liveVisualization;
 
-  // 1. Storage first.
+  if (usesApi()) {
+    throw new ServiceError(
+      "NOT_FOUND",
+      `No computed visualization timeline for run ${runId}; real-run timelines arrive with P4-04.`,
+    );
+  }
+
+  // 1. Storage first. No engine writes there, so what it returns is synthetic
+  //    whether or not the copy still says so.
   if (FEATURES.persistRuns) {
     const stored = await loadTimelineFromStorage(runId);
     if (stored) {
       guardSize(stored);
-      return safeBake(stored);
+      return safeBake({ ...stored, synthetic: true });
     }
   }
 
-  // 2. Bundled fixture fallback.
+  // 2. Bundled fixture.
   const path = VISUALIZATION_FIXTURES[runId];
   if (!path) {
     throw new ServiceError("NOT_FOUND", `No visualization timeline available for run ${runId}.`);
@@ -149,15 +149,21 @@ export async function renderVisualization(
  * Stream visualization frames from a still-running job.
  *
  * Fixture mode: yields frames from a pre-recorded JSONL file with a
- * 50ms delay between frames. (Live WS path lands with the next backend
- * cutover step.)
+ * 50ms delay between frames. With `VITE_API_URL` there is no live
+ * cosmology frame stream yet (P4-04): NOT_IMPLEMENTED, never the bundled
+ * demo stream (the workbench hides its toggle in that build).
  */
 export async function* streamVisualization(
   runId: string,
   opts: { signal?: AbortSignal; delayMs?: number } = {},
 ): AsyncIterable<VisualizationFrame> {
   void FEATURES.liveVisualization;
-  void runId;
+  if (usesApi()) {
+    throw new ServiceError(
+      "NOT_IMPLEMENTED",
+      `No live visualization stream for run ${runId}; computed-run frames arrive with P4-04.`,
+    );
+  }
   // Per-frame guard: a malformed line should be skipped (and tracked)
   // rather than tearing down the whole stream — the live consumer can
   // keep advancing on whatever frames did parse cleanly. The optional
@@ -207,6 +213,9 @@ export async function getStreamFrameCount(runId: string): Promise<number | null>
   if (!FEATURES.liveVisualization) {
     return DEMO_STREAM_FRAME_COUNT;
   }
+  // With the API the total is unknown until the live stream reports it, and
+  // the bundled JSONL is not read (P4-02).
+  if (usesApi()) return null;
   if (streamFrameCountCache.has(runId)) {
     return streamFrameCountCache.get(runId) ?? null;
   }
@@ -226,30 +235,35 @@ export async function getStreamFrameCount(runId: string): Promise<number | null>
   }
 }
 
-/** True when a fixture is registered for the given run id. */
-export function hasVisualization(runId: string): boolean {
-  return runId in VISUALIZATION_FIXTURES;
+/** True for a bundled demo timeline id (its fixture ships with the app). */
+function isBundledVisualization(runId: string): boolean {
+  return Object.prototype.hasOwnProperty.call(VISUALIZATION_FIXTURES, runId);
 }
 
-/** Stable list of run ids that ship visualizations. */
+/** True when a fixture is registered for the given run id (fixture mode only). */
+export function hasVisualization(runId: string): boolean {
+  return !usesApi() && isBundledVisualization(runId);
+}
+
+/** Stable list of run ids that ship visualizations; empty with `VITE_API_URL`. */
 export function listVisualizationRunIds(): string[] {
-  return Object.keys(VISUALIZATION_FIXTURES);
+  return usesApi() ? [] : Object.keys(VISUALIZATION_FIXTURES);
 }
 
 /**
- * Loader-friendly catalog of available visualization runs with the
- * per-run summary inlined. Lets the `/visualizer` index render
- * accurate subtitles ("240 frames · 24 k-modes") without fetching
- * every timeline JSON up front.
+ * Loader-friendly catalog of available visualization runs: the bundled index,
+ * which holds each timeline's frame count, mode count and `synthetic` flag, so
+ * the `/visualizer` cards need not fetch every timeline.
+ * `syntheticFixtures.test.ts` holds it equal to the timelines.
+ *
+ * Fixture mode only. With `VITE_API_URL` it is empty: the bundled demo
+ * catalogue is never presented as runs (R7, c5); the index lists the tenant's
+ * cosmology runs from the API instead (`useCosmologyRuns`).
  */
-export function listVisualizationSummaries(): VisualizationSummary[] {
-  return Object.keys(VISUALIZATION_FIXTURES).map((runId) => {
-    const summary = VISUALIZATION_SUMMARIES[runId];
-    return {
-      runId,
-      frameCount: summary?.frameCount ?? 0,
-      kModes: summary?.kModes ?? 0,
-    };
+export async function listVisualizationSummaries(): Promise<VisualizationSummary[]> {
+  if (usesApi()) return [];
+  return loadFixture<VisualizationSummary[]>("visualizations/index.json", {
+    validate: (raw) => VisualizationIndexShape.parse(raw),
   });
 }
 

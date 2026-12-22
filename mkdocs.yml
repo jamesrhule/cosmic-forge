@@ -30,6 +30,15 @@ theme:
 
 docs_dir: docs/qcompass
 
+# JAMES DECISION 23 (docs/build/LEDGER.md): nothing about the V2-V5 papers
+# leaves the repository without James's sign-off. release-please deploys this
+# site on every release, so the preprint draft and its bibliography stay out of
+# it: no nav entry, no link, not copied. backend/tests/test_docs_site_scripts.py
+# checks that. They come back only with his sign-off.
+exclude_docs: |
+  /paper/
+  /references.bib
+
 nav:
   - Home: index.md
   - Architecture:
@@ -49,8 +58,7 @@ nav:
       - Gravity (SYK / JT): domains/gravity.md
       - StatMech (QAE / Metropolis / TFD): domains/statmech.md
   - Audits: audits.md
-  - Paper:
-      - arXiv preprint: paper/preprint.md
+  - Deployment: deployment.md
 
 markdown_extensions:
   - admonition
@@ -61,6 +69,9 @@ markdown_extensions:
   - toc:
       permalink: true
 
+# MathJax renders pymdownx.arithmatex's output. Gate 1 round 3B: exactly
+# mathjax 3.2.2 (npm, Apache-2.0; the newest 3.x), never a moving `@3` tag.
+# The polyfill.io script is gone: that domain was taken over in the 2024
+# supply-chain attack, and MathJax 3's es5 build needs no polyfill.
 extra_javascript:
-  - https://polyfill.io/v3/polyfill.min.js?features=es6
-  - https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js
+  - https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-mml-chtml.js

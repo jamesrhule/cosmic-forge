@@ -47,6 +47,7 @@ export const BenchmarkIndexShape = z.object({
         description: z.string(),
         config: RunConfigShape,
         expectedEta_B: finiteNumber,
+        synthetic: z.boolean().optional(),
       }),
     )
     .min(1, "benchmarks list is empty"),
@@ -71,15 +72,39 @@ const AuditReportShape = z.object({
   }),
 });
 
+/**
+ * η_B is a finite value and uncertainty, unless it is refused: a refused η_B
+ * (NaN in the engine) has no number, so its value and uncertainty may be null
+ * or absent, but only next to a non-empty `refusal` reason. A fixture that
+ * lost its number without a reason is a malformed fixture, not a refusal.
+ */
+const EtaBShape = z
+  .object({
+    value: finiteNumber.nullable().optional(),
+    uncertainty: finiteNumber.nullable().optional(),
+    refusal: z.string().nullable().optional(),
+  })
+  .superRefine((eta, ctx) => {
+    if (typeof eta.refusal === "string" && eta.refusal.trim() !== "") return;
+    for (const key of ["value", "uncertainty"] as const) {
+      if (eta[key] === null || eta[key] === undefined) {
+        ctx.addIssue({
+          code: "custom",
+          path: [key],
+          message: `η_B ${key} must be a finite number unless a non-empty refusal says why`,
+        });
+      }
+    }
+  });
+
 export const RunResultShape = z
   .object({
     id: z.string().min(1),
     status: z.string(),
     audit: AuditReportShape,
-    eta_B: z.object({
-      value: finiteNumber,
-      uncertainty: finiteNumber,
-    }),
+    eta_B: EtaBShape,
+    /** R7 / Decision 13a: bundled results the pipeline never computed. */
+    synthetic: z.boolean().optional(),
   })
   // Allow the rest of RunResult through untouched — we don't want to
   // re-encode the whole domain here.
@@ -132,6 +157,7 @@ export const ScanResultShape = z
       log: z.boolean(),
     }),
     eta_B_grid: z.array(z.array(finiteNumber).min(1)).min(1),
+    synthetic: z.boolean().optional(),
   })
   .superRefine((scan, ctx) => {
     const ny = scan.yAxis.values.length;
@@ -205,7 +231,21 @@ export const VisualizationTimelineShape = z
   .object({
     runId: z.string().min(1),
     formulaVariant: z.enum(FORMULA_VARIANTS),
+    /** R7: frames the engine never computed. */
+    synthetic: z.boolean().optional(),
     frames: z.array(VisualizationFrameShape).min(1, "timeline has no frames"),
     meta: VisualizationTimelineMetaShape,
   })
   .passthrough();
+
+/** `visualizations/index.json`: what the `/visualizer` cards show, read off the timelines. */
+export const VisualizationIndexShape = z
+  .array(
+    z.object({
+      runId: z.string().min(1),
+      synthetic: z.boolean(),
+      frameCount: z.number().int().positive(),
+      kModes: z.number().int().positive(),
+    }),
+  )
+  .min(1, "no visualization is listed");

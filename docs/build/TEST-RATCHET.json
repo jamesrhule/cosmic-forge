@@ -1,0 +1,20 @@
+{
+  "commit": "39f7e7dcb6434e758460208c1571488e694dc1c3",
+  "tests": {
+    "python": {
+      "backend": 1952,
+      "packages": 435
+    },
+    "typescript": {
+      "vitest": 787,
+      "playwright": 207,
+      "playwright-live": 20
+    }
+  },
+  "markers": {
+    "py-skip": 127,
+    "py-xfail": 1,
+    "deselect": 0,
+    "ts-skip": 0
+  }
+}

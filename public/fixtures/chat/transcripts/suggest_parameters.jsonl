@@ -53,7 +53,7 @@
 {"type": "token", "delta": "\n"}
 {"type": "token", "delta": "\n"}
 {"type": "tool_call", "call": {"id": "call_suggest_parameters_1", "name": "suggest_parameters", "arguments": {"runId": "kawai-kim-natural"}}}
-{"type": "tool_result", "result": {"id": "call_suggest_parameters_1", "ok": true, "output": {"suggestions": [{"field": "xi", "value": 0.01}, {"field": "theta_grav", "value": 0.6}]}}}
+{"type": "tool_result", "result": {"synthetic": true, "id": "call_suggest_parameters_1", "ok": true, "output": {"suggestions": [{"field": "xi", "value": 0.01}, {"field": "theta_grav", "value": 0.6}]}}}
 {"type": "token", "delta": "\n"}
 {"type": "token", "delta": "\n"}
 {"type": "token", "delta": "*"}
@@ -155,4 +155,4 @@
 {"type": "token", "delta": "6"}
 {"type": "token", "delta": "."}
 {"type": "token", "delta": "\n"}
-{"type": "message_complete", "message": {"id": "msg_suggest_parameters", "role": "assistant", "content": "I'll use the **suggest_parameters** tool to do that.\n\n\n\n**Done.** Try increasing \u03be to 1.0\u00d710\u207b\u00b2 and lowering \u03b8_grav to 0.6 to widen the audit margin on S6.\n", "toolCalls": [{"id": "call_suggest_parameters_1", "name": "suggest_parameters", "arguments": {"runId": "kawai-kim-natural"}}], "toolResults": [{"id": "call_suggest_parameters_1", "ok": true, "output": {"suggestions": [{"field": "xi", "value": 0.01}, {"field": "theta_grav", "value": 0.6}]}}], "createdAt": "2025-04-22T10:00:00Z", "modelId": "llama-3.1-8b-instruct-q4"}}
+{"type": "message_complete", "message": {"synthetic": true, "id": "msg_suggest_parameters", "role": "assistant", "content": "I'll use the **suggest_parameters** tool to do that.\n\n\n\n**Done.** Try increasing \u03be to 1.0\u00d710\u207b\u00b2 and lowering \u03b8_grav to 0.6 to widen the audit margin on S6.\n", "toolCalls": [{"id": "call_suggest_parameters_1", "name": "suggest_parameters", "arguments": {"runId": "kawai-kim-natural"}}], "toolResults": [{"id": "call_suggest_parameters_1", "ok": true, "output": {"suggestions": [{"field": "xi", "value": 0.01}, {"field": "theta_grav", "value": 0.6}]}}], "createdAt": "2025-04-22T10:00:00Z", "modelId": "llama-3.1-8b-instruct-q4"}}

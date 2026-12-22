@@ -6,7 +6,7 @@ import json
 import os
 from typing import AsyncIterator
 
-from .base import ChatEvent, Message, ProviderConfig
+from .base import ChatEvent, Message, ProviderConfig, ProviderUnavailableError
 
 
 class VLLMProvider:
@@ -34,10 +34,11 @@ class VLLMProvider:
             "seed": self.config.seed,
             "tools": tools or None,
         }
-        async with httpx.AsyncClient(timeout=None) as client:
-            async with client.stream(
+        try:
+            async with httpx.AsyncClient(timeout=None) as client, client.stream(
                 "POST", f"{self.base_url}/chat/completions", json=payload,
             ) as resp:
+                resp.raise_for_status()  # an error body has no "data:" line to report
                 async for line in resp.aiter_lines():
                     line = line.strip()
                     if not line or not line.startswith("data:"):
@@ -61,3 +62,5 @@ class VLLMProvider:
                             "name": tc["function"]["name"],
                             "arguments": args,
                         })
+        except httpx.ConnectError as exc:
+            raise ProviderUnavailableError("the vLLM server (VLLM_URL) is not reachable") from exc

@@ -9,8 +9,9 @@ Condensed-matter domain plugin for QCompass. Module: `qfull_cm`.
 - Heisenberg model (XXZ, frustrated; tenpy; netket NQS planned as a separate
   process, P2-11).
 - Out-of-time-order correlator (OTOC) — **Quantum-Echoes / Willow
-  pattern** (Loschmidt-echo OTOC on 65-qubit IBM Heron, Mi et al.
-  *Nature* 2024 / Andersen et al. arXiv:2310.06813). Classical
+  pattern** (Google Quantum AI and collaborators, "Observation of
+  constructive interference at the edge of quantum ergodicity",
+  *Nature* 2025, doi:10.1038/s41586-025-09526-6, arXiv:2506.10191). Classical
   reference: scipy time-evolution for short chains; netket NQS
   for >20 sites (planned as a separate process, P2-11).
 

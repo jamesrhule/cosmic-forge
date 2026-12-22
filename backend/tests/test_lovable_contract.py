@@ -16,7 +16,8 @@ wire models in ``qcompass_core.wire`` (mirrors of
      recognises, and it agrees with the provenance copy.
   5. Learned-Hamiltonian gravity fixtures carry a non-empty
      ``provenance_warning`` in their provenance block.
-  6. The verdict sample validates as ``VerdictSample``.
+  6. The verdict sample (test data, marked synthetic) validates as
+     ``VerdictSample``.
 
 Since P0-01 main's fixtures (``DomainRunResult`` shape) are the contract;
 this file was corrected from the agent branch's manifest/energies envelope
@@ -157,16 +158,19 @@ def test_gravity_learned_fixtures_carry_provenance_warning(fixture_path: Path) -
 # ── Verdict samples ──────────────────────────────────────────────
 
 
-VERDICT_DIR = _FIXTURES_ROOT / "verdict"
+# Correction 9: verdict reports are served by the backend (admin-only API),
+# not under the frontend's public static files. The sample is test data: it
+# ships in no package, so no API can serve it (r2-capabilities-5).
+VERDICT_DIR = _REPO_ROOT / "backend" / "tests" / "data" / "verdicts"
 
 
 def test_verdict_sample_yaml_round_trips_when_present() -> None:
-    yaml_path = VERDICT_DIR / "sample-verdict.yaml"
-    if not yaml_path.exists():
-        pytest.skip("No verdict sample fixture present")
+    yaml_path = VERDICT_DIR / "sample.yaml"
+    assert yaml_path.exists(), "the verdict sample is missing"
     wire = pytest.importorskip("qcompass_core.wire")
     yaml = pytest.importorskip("yaml")
     sample = wire.VerdictSample.model_validate(yaml.safe_load(yaml_path.read_text(encoding="utf-8")))
-    assert sample.rows, "sample-verdict.yaml has no rows"
+    assert sample.rows, "sample.yaml has no rows"
+    assert sample.synthetic is True, "the sample must say it is one (R7)"
     domains = [r.domain for r in sample.rows]
     assert len(domains) == len(set(domains)), "duplicate domain rows in verdict sample"

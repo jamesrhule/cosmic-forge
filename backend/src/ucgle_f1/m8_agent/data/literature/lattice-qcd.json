@@ -1,0 +1,29 @@
+[
+  {
+    "observable": "chiral_condensate",
+    "value": -0.159928,
+    "uncertainty": 0.000001,
+    "units": "g",
+    "source_label": "Buyens et al. 2014, m/g = 0",
+    "arxiv_id": "1411.0020",
+    "notes": "Table 2. One-flavour Schwinger model at m/g = 0: ground state, continuum limit, free condensate subtracted."
+  },
+  {
+    "observable": "chiral_condensate",
+    "value": -0.092019,
+    "uncertainty": 0.000002,
+    "units": "g",
+    "source_label": "Buyens et al. 2014, m/g = 0.125",
+    "arxiv_id": "1411.0020",
+    "notes": "Table 2. One-flavour Schwinger model at m/g = 0.125: ground state, continuum limit, free condensate subtracted."
+  },
+  {
+    "observable": "chiral_condensate",
+    "value": -0.042349,
+    "uncertainty": 0.000002,
+    "units": "g",
+    "source_label": "Buyens et al. 2014, m/g = 0.5",
+    "arxiv_id": "1411.0020",
+    "notes": "Table 2. One-flavour Schwinger model at m/g = 0.5: ground state, continuum limit, free condensate subtracted."
+  }
+]

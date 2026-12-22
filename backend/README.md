@@ -58,7 +58,7 @@ Heavy optional backends (`ulysses`, `camb`, …) are pulled in by extras — see
   assert that the audit harness is structurally well-formed (verdicts
   are valid literals, references resolve against the shipped
   bibliography); a `FAIL` verdict is the harness telling the agent
-  its coupling / precision / grid is not yet tuned to V2 — it is
+  that its run does not meet that check — it is
   part of normal operation, not a bug.
 - **A1–A6** live under `backend/audit/agent/` — agent-orchestrator
   invariants (schema validity, citation integrity, sandbox
@@ -80,11 +80,13 @@ pytest backend/audit -q                     # includes hypothesis stress tests
 | `standard`   | 16 | [1e-2, 1e+2] | 1e-8 / 1e-10  | 1e-4 (skip mpmath)   |
 | `high`       | 64 | [1e-3, 1e+3] | 1e-10 / 1e-12 | 1e-12 (mpmath dps=50)|
 
-Recovering the V2 (Kawai-Kim, 1702.07689) η_B target to within 10%
-requires `precision='high'` and a coupling profile tuned to the V2
-parameters. The smoke-test configurations in `backend/configs/` use
-`precision='fast'` so tests complete in CI budget; promote to
-`high` for publication-quality runs.
+η_B is not published today. The pipeline refuses it and gives the reason in
+`RunResult.eta_B.refusal`: at every precision, n_L is not converged at the UV
+end of the k band (P1-04). The value it is compared with, 6.1×10⁻¹⁰, is the observed
+baryon asymmetry (Planck 2018, [1807.06209](https://arxiv.org/abs/1807.06209)),
+not a Kawai–Kim prediction: V2 gives no η_B value. The smoke-test
+configurations in `backend/configs/` use `precision='fast'` so tests
+complete in CI budget; use `high` for the widest k band.
 
 ## Agent orchestrator (M8)
 
@@ -99,4 +101,7 @@ Exposes:
 - `POST /v1/chat`                        – streaming chat (SSE)
 - All tools at `/tools/{family}/{name}`  – one-shot invocations
 
-See `backend/docs/agent_demo.ipynb` for an end-to-end walkthrough.
+`backend/docs/agent_demo.ipynb` is the written walkthrough of these tools. It
+does not run as it stands: its cells send no credentials, so the first one
+gets a 401, and nothing in it starts the worker that now computes runs, so its
+polling loop would never end. PLAN P1-11 rebuilds it and runs it in CI.

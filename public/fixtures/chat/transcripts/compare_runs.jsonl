@@ -47,7 +47,7 @@
 {"type": "token", "delta": "\n"}
 {"type": "token", "delta": "\n"}
 {"type": "tool_call", "call": {"id": "call_compare_runs_1", "name": "compare_runs", "arguments": {"runIds": ["kawai-kim-natural", "gb-off-control"]}}}
-{"type": "tool_result", "result": {"id": "call_compare_runs_1", "ok": true, "output": {"delta": {"eta_B": -6.099e-10, "F_GB": -0.42, "audit_passed": -2}}}}
+{"type": "tool_result", "result": {"synthetic": true, "id": "call_compare_runs_1", "ok": true, "output": {"delta": {"eta_B": -6.099e-10, "F_GB": -0.42, "audit_passed": -2}}}}
 {"type": "token", "delta": "\n"}
 {"type": "token", "delta": "\n"}
 {"type": "token", "delta": "*"}
@@ -143,4 +143,4 @@
 {"type": "token", "delta": "e"}
 {"type": "token", "delta": "."}
 {"type": "token", "delta": "\n"}
-{"type": "message_complete", "message": {"id": "msg_compare_runs", "role": "assistant", "content": "I'll use the **compare_runs** tool to do that.\n\n\n\n**Done.** F_GB drops from 0.42 \u2192 0.00 when \u03be is zeroed; \u03b7_B falls by ~5 orders of magnitude.\n", "toolCalls": [{"id": "call_compare_runs_1", "name": "compare_runs", "arguments": {"runIds": ["kawai-kim-natural", "gb-off-control"]}}], "toolResults": [{"id": "call_compare_runs_1", "ok": true, "output": {"delta": {"eta_B": -6.099e-10, "F_GB": -0.42, "audit_passed": -2}}}], "createdAt": "2025-04-22T10:00:00Z", "modelId": "llama-3.1-8b-instruct-q4"}}
+{"type": "message_complete", "message": {"synthetic": true, "id": "msg_compare_runs", "role": "assistant", "content": "I'll use the **compare_runs** tool to do that.\n\n\n\n**Done.** F_GB drops from 0.42 \u2192 0.00 when \u03be is zeroed; \u03b7_B falls by ~5 orders of magnitude.\n", "toolCalls": [{"id": "call_compare_runs_1", "name": "compare_runs", "arguments": {"runIds": ["kawai-kim-natural", "gb-off-control"]}}], "toolResults": [{"id": "call_compare_runs_1", "ok": true, "output": {"delta": {"eta_B": -6.099e-10, "F_GB": -0.42, "audit_passed": -2}}}], "createdAt": "2025-04-22T10:00:00Z", "modelId": "llama-3.1-8b-instruct-q4"}}

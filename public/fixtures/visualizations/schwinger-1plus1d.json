@@ -1,5 +1,6 @@
 {
   "run_id": "schwinger-1plus1d",
+  "synthetic": true,
   "domain": "hep",
   "schema_version": 1,
   "frames": [
