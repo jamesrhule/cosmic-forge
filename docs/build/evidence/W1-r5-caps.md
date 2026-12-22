@@ -320,6 +320,58 @@ changed after it. Later commits change only docs.
 | never-edit paths | against the merge base: no change under `backend/audit`, `.github`, `e2e`, `supabase`, PLAN, LEDGER, PROGRESS or `R19.sha256` |
 | secrets | `gitleaks git . --redact --no-banner --exit-code 1`: no leaks found, before each push |
 
+## Round 4: the verifiers' findings on `4b4fcc3` (E1–E10)
+
+Base for "before": `4b4fcc3`, by `git archive` and `PYTHONPATH`. Each payload of
+both reports was reproduced there through `check_potential`; `12f8b50` and
+`c4ddffc` were run beside it.
+
+| ID | Payload or shape | Before (`4b4fcc3`) | After | Tests (`backend/tests/test_r5_caps_round4.py`) |
+|---|---|---|---|---|
+| E1 | `exp(log(60)*20/89 + log(84)*20/97 + log(132)*20/101 + log(156)*13/103)`, `V0*phi**2 + V0*exp(…)`, `mu**((…)/log(mu))` | "did not finish within 10 s", 11.0 to 11.2 s each (`12f8b50`, `c4ddffc`: refused at once) | accepted; V equals the formula at rel 1e-12 | `::test_e1_e4_powers_whose_denominators_multiply_compile_to_their_value` (9) |
+| E1 | An integer power with no small form: `exp(2*sin(10**30*log(3)))` | refused, by the prediction | refused where sympy would compute it | `::test_e1_an_integer_power_too_long_to_compute_is_refused` (3) |
+| E2, E6 | `(phi/2)**Rational(16667, 10000)`, `(phi/10)**(967/1000)`, `10**(-phi/7 - phi**2/300)`, … (12) | refused, "may exceed 1000 digits" (older commits: accepted) | accepted, rel 1e-12 | `::test_e2_e6_exact_powers_of_any_denominator_compile_to_their_formula` (21, D8's seven payloads among them) |
+| E3 | `10**20*phi**2/2`, `18446744073709551616*phi**2` | "it does not compile (TypeError: ufunc 'isfinite' …)" | accepted | `::test_e3_large_exact_integers_are_floats_to_the_physics` (6) |
+| E3 | The same class, found here: `V0*sqrt(10**25 + 1)*phi`, `V0*log(10**25 + 7)*phi` | "TypeError: loop of ufunc does not support argument 0 of type int"; V itself raised it | accepted | same |
+| E4 | `60**Rational(15,89)*(84**Rational(15,97)*(132**Rational(15,101)*(156**Rational(13,103)*phi + 1) + 1) + 1)` and the nested-function form | hung in-process (> 20 s); 11.1 s through `check_potential` (`12f8b50`, `c4ddffc` too) | accepted in 1.3 s, child start-up included | E1's test |
+| E5 | The two bumps and the Fermi step | "V'' is not a finite real number … (it is nan)" | accepted; `solve_trajectory`, called as the pipeline calls it, ends inflation after more than 30 e-folds with every array finite | `::test_e5_a_narrow_feature_far_from_the_start_is_accepted_and_runs` (3), `::test_e5_a_second_derivative_infinite_itself_is_still_refused` (3, guards) |
+| E7 | Gaussians of literal width 0.15, 0.1, 0.01 and 0.002, `exp(-1000*phi)`, `1/cosh((phi - 4.0)/0.004)**2`, a Fermi step | refused, "exp() of argument up to 10\*\*3.23" (older commits too) | accepted, rel 1e-12 | `::test_e7_a_narrow_feature_with_literal_numbers_is_accepted` (9); `::test_e7_the_number_cancelling_symbols_leave_is_still_judged_as_a_number` |
+| E8 | The message of a long power | "a constant subexpression may exceed 1000 digits" | "sympy would compute a power of an exact number with more than 30103 digits; write the number or its exponent as a decimal" | `::test_e8_*` |
+| E9 | `phi\r+ m`, `phi + 1  # \0`, … (10) | 4 of 10 wrong | as the backend | 10 vectors; "reads a bare carriage return as a newline and refuses a NUL, as Python does" |
+
+On `4b4fcc3`, OLDFAIL of the new backend tests fail. Five are the E1 and E4
+payloads, which do not finish in 20 s; one fails only because it reads the new
+module. The OLDPASS that pass are guards. 5 linter tests fail there.
+
+**Payloads of every round.** 782 expressions, read from the caps test files,
+this file, the lane notes, both reports and the corpora, went through
+`compile_potential`: 576 accepted, 206 refused, none over 12 s of CPU, no exception
+but ValueError; the slowest took 4.9 s of CPU (a D5 payload, at the limit).
+
+**Unchanged forms.** For the 199-potential corpus and the built-in kinds, sympy's
+expression and the generated code of V, V' and V'' are identical to `4b4fcc3`'s,
+character for character.
+
+**Fuzz** (at most two or three processes; 14 s of CPU is a timeout). `fuzz4.py` is new. Its
+references are independent of the code under test: python-flint 0.9.0 (arb balls, 4000
+bits) for every number built, and mpmath evaluating the *source* for the
+compiled V (and V' in `bump`). `fuzz3.py` is round 3's.
+
+FUZZTABLE
+
+**JAX.** With jax 0.12.2 in a scratch directory (not a dependency of this
+branch), 7 potentials of the table compile with the JAX backend to the same
+values and pass `check_potential` in 4 to 5 s, and `V0/(phi - 5.5)` is refused.
+
+**R19.** Only `src/lib/potentialValidator.ts` changed under `src` (besides
+tests). Production builds of `4b4fcc3` and of this branch were compared
+file by file with the chunk hashes in names and references masked: of 309 files, only
+`potential-editor` (client and server) and the server manifest differ. That
+chunk is the custom-snippet editor, which none of the three pages loads by default. The
+pages were not rendered again.
+
+SUITES4
+
 ## Suites (this branch)
 
 Commands are as in CI (`.github/workflows/ci.yml`). They ran once at the end,

@@ -21,8 +21,6 @@ from __future__ import annotations
 import ast
 import math
 import random
-import subprocess
-import sys
 import threading
 import time
 from pathlib import Path
@@ -31,6 +29,7 @@ import mpmath
 import pytest
 import sympy as sp
 
+from potential_child import run_child
 from ucgle_f1.domain import Potential
 from ucgle_f1.m2_scalar import compile_potential, potentials
 from ucgle_f1.m2_scalar.check import check_potential
@@ -40,7 +39,7 @@ _SYMBOLS = {n: sp.Symbol(n, real=True) for n in ("phi", "mu", "alpha")}
 
 
 def _in_a_child(
-    source: str, *, derivatives: bool = False, limit: float = 20.0
+    source: str, *, derivatives: bool = False, limit: int = 20
 ) -> tuple[str, float]:
     code = (
         "import sys\n"
@@ -58,18 +57,7 @@ def _in_a_child(
         "else:\n"
         "    print('accepted')\n"
     )
-    started = time.monotonic()
-    try:
-        out = subprocess.run(
-            [sys.executable, "-c", code, source],
-            capture_output=True,
-            text=True,
-            timeout=limit,
-            check=True,
-        ).stdout
-    except subprocess.TimeoutExpired:
-        pytest.fail(f"{source!r} did not finish within {limit:g} s: sympy hung")
-    return out, time.monotonic() - started
+    return run_child(code, source, limit)
 
 
 # ── D1, D2: the payloads, refused before sympy evaluates them ────────
@@ -109,7 +97,7 @@ _REFUSED = [
 def test_d1_d2_numbers_no_cap_allows_are_refused_quickly(source: str) -> None:
     out, seconds = _in_a_child(source)
     assert out.startswith("rejected: custom potential:"), f"{source!r}: {out}"
-    assert seconds < 10.0, (source, seconds)
+    assert seconds < 5.0, (source, seconds)
 
 
 # ── Every number built is measured correctly ─────────────────────────
@@ -508,10 +496,10 @@ _SLOW = [
 
 @pytest.mark.parametrize("source", _SLOW)
 def test_d5_what_sympy_cannot_do_in_time_is_refused_with_a_clear_message(source: str) -> None:
-    out, seconds = _in_a_child(source, derivatives=True, limit=30.0)
+    out, seconds = _in_a_child(source, derivatives=True, limit=30)
     assert out.startswith("rejected: custom potential: "), f"{source!r}: {out}"
     assert "it takes sympy more than" in out and "simplify the expression" in out, out
-    assert seconds < 15.0, (source, seconds)
+    assert seconds < 9.0, (source, seconds)
 
 
 def test_d5_the_submit_check_says_so_too_instead_of_a_memory_error() -> None:

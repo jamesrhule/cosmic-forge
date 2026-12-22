@@ -193,9 +193,10 @@ No assertion merged at `c4ddffc` was changed. In the lane's own
 
 Round 4, in round 3's own `test_r5_caps_round3.py`:
 
-- `test_d1_d2_numbers_no_cap_allows_are_refused_quickly`: 8 of its 25 payloads "refused" → accepted within 15 s with the value of their formula at rel 1e-12 (`test_r5_caps_round4.py::test_e2_e6_*`, `::test_e6_*`). These are D8's seven and `exp(phi*sin(10**30*log(3)))`.
+- `test_d1_d2_numbers_no_cap_allows_are_refused_quickly`: 8 of its 25 payloads "refused" → accepted, in under 6 s of CPU, with the value of their formula at rel 1e-12 (`test_r5_caps_round4.py::test_e2_e6_*`, `::test_e6_*`). These are D8's seven and `exp(phi*sin(10**30*log(3)))`.
   - **Why the old assertion was wrong.** Its title says "numbers no cap allows", and these hold none: `(12*phi)**Rational(p, q)` with p/q = pi/2 is 74.84 at phi = 1.3. They were refused because the step that hung could only be avoided by refusing; the finding was the hang, which the new test covers with the same time limit.
   - **The sin payload.** Sympy never forms `3**(10**30)` for it: phi comes first, and `logcombine` is not reached. `exp(2*sin(10**30*log(3)))`, where it is, is refused (`::test_e1_an_integer_power_too_long_to_compute_is_refused`).
+- `_in_a_child` measured wall time (< 10 s for D1/D2, < 15 s for D5) → CPU time (< 5 s, < 9 s), and `RLIMIT_CPU` stops the child instead of a 20 or 30 s wall timeout (`backend/tests/potential_child.py`). Three D5 cases failed at 15 s of wall time with a load average of 23 on 4 CPUs, having used about 5 s of CPU. The limits in the code are CPU limits, so CPU is what they promise.
 - The `_D3_MORE` comment: its fifth shape was accepted on `12f8b50` and `c4ddffc` (E10). No assertion changed.
 
 In `potentialValidator.test.ts` one title changed ("NFKC, then XID_Start and

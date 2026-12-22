@@ -16,8 +16,6 @@ Item IDs match ``docs/build/lanes/W1-r5-caps.md`` ("Round 4"):
 from __future__ import annotations
 
 import math
-import subprocess
-import sys
 import threading
 import time
 
@@ -26,6 +24,7 @@ import numpy as np
 import pytest
 import sympy as sp
 
+from potential_child import run_child
 from ucgle_f1.domain import Potential
 from ucgle_f1.m2_scalar import compile_potential
 from ucgle_f1.m2_scalar.check import check_potential
@@ -48,7 +47,7 @@ def _formula(source: str, phi: float) -> float:
     return float(eval(source, {"__builtins__": {}}, {**_MATH, **_PARAMS, "phi": phi}))
 
 
-def _compiled_in_a_child(source: str, limit: float = 20.0) -> tuple[str, float]:
+def _compiled_in_a_child(source: str, limit: int = 20) -> tuple[str, float]:
     """What compile_potential says of ``source`` (V at phi = 1.3, or its refusal),
     in-process there: only the limits in the code can stop it."""
     code = (
@@ -63,13 +62,8 @@ def _compiled_in_a_child(source: str, limit: float = 20.0) -> tuple[str, float]:
         "else:\n"
         "    print(repr(float(m.V(1.3, *[p[n] for n in m.param_names]))))\n"
     )
-    started = time.monotonic()
-    try:
-        out = subprocess.run([sys.executable, "-c", code, source], capture_output=True, text=True,
-                             timeout=limit, check=True).stdout
-    except subprocess.TimeoutExpired:
-        pytest.fail(f"{source!r} did not finish within {limit:g} s: sympy hung")
-    return out.strip(), time.monotonic() - started
+    out, seconds = run_child(code, source, limit)
+    return out.strip(), seconds
 
 
 # ── E1, E4: no route leads to a huge exact power ─────────────────────
@@ -99,7 +93,7 @@ def test_e1_e4_powers_whose_denominators_multiply_compile_to_their_value(source:
     out, seconds = _compiled_in_a_child(source)
     assert not out.startswith("rejected"), (source, out)
     assert math.isclose(float(out), _formula(source, 1.3), rel_tol=1e-12), (source, out)
-    assert seconds < 15.0, (source, seconds)
+    assert seconds < 6.0, (source, seconds)
 
 
 @pytest.mark.parametrize("source", [
@@ -112,7 +106,7 @@ def test_e1_an_integer_power_too_long_to_compute_is_refused(source: str) -> None
     out, seconds = _compiled_in_a_child(source)
     assert out.startswith("rejected: custom potential:"), (source, out)
     assert "digits" in out, out
-    assert seconds < 15.0, (source, seconds)
+    assert seconds < 6.0, (source, seconds)
 
 
 def test_e1_the_limit_holds_where_sympy_computes_the_power_and_only_there() -> None:
@@ -195,7 +189,7 @@ def test_e2_e6_exact_powers_of_any_denominator_compile_to_their_formula(source: 
     out, seconds = _compiled_in_a_child(source)
     assert not out.startswith("rejected"), (source, out)
     assert math.isclose(float(out), _formula(source, 1.3), rel_tol=1e-12), (source, out)
-    assert seconds < 15.0, (source, seconds)
+    assert seconds < 6.0, (source, seconds)
 
 
 # ── E3: integers a float64 does not hold ─────────────────────────────
@@ -283,22 +277,17 @@ def test_e7_a_narrow_feature_with_literal_numbers_is_accepted(source: str) -> No
 
 def test_e7_the_number_cancelling_symbols_leave_is_still_judged_as_a_number() -> None:
     phi = {"phi": sp.Symbol("phi", real=True)}
-    for source in (
-        "exp(1000*phi)*exp(1000 - 1000*phi)",
-        "exp(1000.0*phi)*exp(1000.0 - 1000.0*phi)",
-        "exp(1000*phi)**(1/phi)",
-        "exp(1000.0*phi)**(1/phi)",
-        "sin(exp(2e7*phi)**(1/phi))",
-        "sin(exp(2e7*phi)*exp(2e7 - 2e7*phi))",
-        "sin(exp(1e5*phi)**(1/phi))",
-        "exp(-1e5*phi)**(1/phi)",
+    for source, why in (
+        ("exp(1000*phi)**(1/phi)", "exceed 1.798e"),
+        ("exp(1000.0*phi)**(1/phi)", "exceed 1.798e"),
+        ("sin(exp(2e7*phi)**(1/phi))", "exceed 1.798e"),
+        ("exp(phi*sin(exp(2e7*phi)**(1/phi)))", "exceed 1.798e"),
+        ("sin(pi*exp(-2e7*phi)**(1/phi))", "below 1e-100000"),
     ):
-        try:
-            value = _custom_expr(source, phi)
-        except ValueError as exc:
-            assert "exceed" in str(exc) or "argument up to" in str(exc), (source, exc)
-        else:  # tiny, or symbolic still
-            assert value.free_symbols or abs(sp.N(value)) < 1, (source, value)
+        started = time.thread_time()
+        with pytest.raises(ValueError, match=why):
+            _custom_expr(source, phi)
+        assert time.thread_time() - started < 2.0, source
     for source in ("exp(1e30*phi)", "exp(exp(exp(10*phi)))", "V0*cosh(phi/1e-8)"):
         with pytest.raises(ValueError, match="each symbol counting as 1; put large numbers in"):
             _custom_expr(source, phi)
