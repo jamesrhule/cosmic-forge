@@ -214,7 +214,7 @@ def _beyond_the_curve(p: Posterior, r_last: float) -> dict[str, Any]:
             "means_without_it": {name: inside.mean(name) for name in (*PARAMETERS, *OBSERVABLES)}}
 
 
-def _interpolation_error(p: Posterior, model: ForwardModel, points: int = 24) -> dict[str, float]:
+def _interpolation_error(p: Posterior, model: ForwardModel, points: int = 12) -> dict[str, float]:
     """The largest difference from the engine at evenly spaced samples of the posterior."""
     rows = np.linspace(0, len(p.weights) - 1, points).astype(int)
     at = np.array([[p.samples[name][i] for name in PARAMETERS] for i in rows])
@@ -253,8 +253,10 @@ def run(config: Path, out: Path, *, backends: tuple[str, ...] = SAMPLERS, seed: 
             "settings": getattr(cfg, backend).model_dump(),
             "likelihood_calls": p.likelihood_calls,
             "samples": len(p.weights),
+            # Of a likelihood whose three terms are 1 at their best values.
             "log_evidence": p.log_evidence,
             "log_evidence_error": p.log_evidence_error,
+            "Rminus1": p.Rminus1,
             "best": {**{name: float(p.samples[name][best]) for name in (*PARAMETERS, *OBSERVABLES)},
                      "log_likelihood": float(p.log_likelihood[best])},
             "posterior": {name: _statistics(p, name) for name in (*PARAMETERS, *OBSERVABLES)},

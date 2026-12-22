@@ -107,9 +107,8 @@ cosmo = [
 gw = []
 # Inference backends. bilby + dynesty (MIT) run in-process. Cobaya
 # (LGPL-3.0) hard-requires py-bobyqa (GPL-3.0-or-later), so no extra
-# installs it (R11); the separate-process Cobaya run is delivered by P1-09.
-# Until then, if you install cobaya yourself, backend='cobaya' imports it
-# into your own process.
+# installs it (R11); m7_infer/inference.py runs it from gpl-runners/cobaya
+# as a separate process and never imports it (P1-09).
 infer = [
   "bilby>=2.3",
   "dynesty>=2.1",

@@ -103,9 +103,10 @@ def _v2(scale: float = 1.0) -> tuple[object, dict[str, float], Trajectory]:
 def test_the_scale_of_the_potential_moves_the_amplitude_alone() -> None:
     """A_s ∝ Λ⁴, which the posterior's forward model uses."""
     one, two = (primordial_observables(*_v2(scale), [50.0, 60.0]) for scale in (1.0, 2.0))
-    assert two.A_s == pytest.approx(16.0 * one.A_s, rel=1e-9)
-    assert two.n_s == pytest.approx(one.n_s, abs=1e-10)
-    assert two.r == pytest.approx(one.r, rel=1e-9)
+    # To the solver's tolerance (1e-14 absolute in φ̇, which is 3e-6 here).
+    assert two.A_s == pytest.approx(16.0 * one.A_s, rel=1e-7)
+    assert two.n_s == pytest.approx(one.n_s, abs=1e-8)
+    assert two.r == pytest.approx(one.r, rel=1e-7)
 
 
 def test_v2_s_first_order_amplitude_is_1_4_percent_from_the_trajectory_s() -> None:

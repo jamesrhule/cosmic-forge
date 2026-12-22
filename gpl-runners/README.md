@@ -4,9 +4,11 @@ QCompass distributes only permissive and weak-copyleft code (PLAN R11). A GPL to
 its own process, from its own environment, and exchanges JSON with QCompass. Nothing in this directory is in
 a package, an extra, the root lock or an image. This is the only pattern for it (R20).
 
-| Runner   | Strong-copyleft package | Used by                                                                                                    |
-| -------- | ----------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `healpy` | healpy (GPL-2.0-only)   | The example. PTAfast and GWBird need healpy, so P1-06's runner is built the same way and may replace this. |
+| Runner   | Strong-copyleft package                                                                                             | Used by                                                                                                    |
+| -------- | ------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `healpy` | healpy (GPL-2.0-only)                                                                                               | The example. PTAfast and GWBird need healpy, so P1-06's runner is built the same way and may replace this. |
+| `cobaya` | Py-BOBYQA (GPL-3.0-or-later), required by Cobaya (LGPL-3.0-or-later)                                                | `ucgle_f1.m7_infer.inference`, the second sampler of P1-09's posterior                                     |
+| `dvc`    | pygit2 (GPL-2.0-only with a linking exception) and grandalf (GPL-2.0-only or EPL-1.0), required by DVC (Apache-2.0) | `backend/posterior/README.md`. A command line, not a JSON tool: `run.py` takes DVC's own arguments         |
 
 ## Use one
 

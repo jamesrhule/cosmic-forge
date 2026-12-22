@@ -63,6 +63,7 @@ class Posterior:
     likelihood_calls: int
     seed: int
     computed_by: str
+    Rminus1: float | None = None      # of the chain when it stopped; Cobaya only
 
     def mean(self, name: str) -> float:
         return float(np.average(self.samples[name], weights=self.weights))
@@ -160,6 +161,7 @@ def _cobaya(request: PosteriorRequest) -> Posterior:
         log_likelihood=np.array(chain["log_likelihood"], dtype=np.float64),
         log_evidence=None, log_evidence_error=None,
         likelihood_calls=likelihood.calls, seed=request.seed, computed_by=answer.computed_by,
+        Rminus1=float(chain["Rminus1"]),
     )
 
 
