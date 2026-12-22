@@ -153,3 +153,83 @@ Numbers are proposals; the coordinator numbers them in the ledger.
 - η_B is refused everywhere, and nothing in this ticket brings it closer. What would: P1-08's two conditions above, a k band past the horizon scale, and neutrino masses in the configuration.
 - A mode at `high` with a visible Gauss–Bonnet coupling (ξ = 1.38e8, Starobinsky) still escalates to 50 digits at 20 s a mode, about 21 minutes a run. As before this ticket. That case is now refused before it escalates; ξ a little smaller is not.
 - `f_a` = 1e-20 GeV still ends in "Chiral ODE failed", a failed run and not a refused one. As before.
+
+## P1-08: V2 recovery and strict audits
+
+Evidence: `docs/build/evidence/P1-08.md`. Base: `40ec9a6` (P1-07), which holds `build/w2-integration` up to one PROGRESS line. Status: **OPEN-WITH-GAP**.
+
+### What exists now
+
+| PLAN asks for | Where |
+|---|---|
+| `kawai_kim_v2.yaml` with parameters from the paper, each with its equation | `backend/tests/data/` until P1-12 moves it to `backend/audit/physics/fixtures/` |
+| `test_v2_eta_B_within_10_percent` at `high` | `tests/unit/test_v2_known_gap.py`; fails truthfully in its own job |
+| V2, as far as the paper can be compared | `m7_infer/benchmarks/kawai_kim.py`, `test_kawai_kim_benchmark.py`, `scripts/p108_measure.py`, `scripts/kk_figures.py` |
+| V3 and V5 tests | `test_v3_benchmark.py` (the finite part, from M4's own modes), `test_v5_benchmark.py` |
+| S1 to S15 in their physics form | `m7_infer/audit.py`, `test_strict_checks.py` |
+| The changes to the frozen suite | prepared, not applied: `docs/build/evidence/P1-12-prepared/` |
+
+### Decisions
+
+Numbers are proposals; the coordinator numbers them in the ledger.
+
+1. **P108-1. The paper's model lives in a module of its own that no run imports.** Its ξ(φ) grows by 180 over the engine's window and is of order 1 at the end of inflation. The engine's ξ is linear and first order (Decision 11 stands), and no `RunConfig` can hold it. *Pinned by* `test_no_run_imports_the_benchmark`, `test_the_paper_s_couplings_are_refused`.
+2. **P108-2. Λ comes from V/(24π²ε_V) at 60 e-folds before the end of the solution with the Gauss–Bonnet term.** The paper prints no formula. This is the one `natural.py` has used since Decision 11, so it was fixed before the comparison. The other usual choice gives a mass 0.3 % smaller. *Pinned by* `test_the_mass_scale`, `test_fig_1`.
+3. **P108-3. The figures are read from the arXiv source's vector files, not by eye.** The script checks their SHA-256 and prints the block the YAML holds. *Pinned by* the comparison itself: Fig. 1 to 0.1 %.
+4. **P108-4. The modes keep Eq. 13's normalisation, 1/(2√ω), in that module.** M4 uses the Wronskian's, 1/√(2ω). This is why the probe found −2 where Eq. 18 prints −1.
+5. **P108-5. One mismatch is left, a factor of 2 in the amplitude after the instability.** It is pinned as a mismatch, with a text that says it has to be edited when it is understood. The upper limit of δ is no mismatch any more. *Pinned by* `test_a_mismatch_the_amplitude_after_the_instability`, `test_the_range_of_delta`.
+6. **P108-6. A check's `value` is the quantity its `tolerance` is for.** The assistant's `explain_audit` prints the two side by side. S2 and S3 now give a relative difference; the size of the asymmetry and F_GB moved to the notes. *Pinned by* `test_a_value_is_what_its_tolerance_is_for`.
+7. **P108-7. S2 and S3 compare M3 with first-order integrals over M2's trajectory** (`couplings.first_order_beta`). They share the background and the coupling functions with M3, not its solver. The tolerance is M3's own plus the size of the second order. *Pinned by* `test_s2_fails_without_the_right_asymmetry`, `test_s3_sees_a_gauss_bonnet_part_that_does_not_belong`.
+8. **P108-8. S2 passes for θ_grav = 0, where it failed.** No asymmetry is the right answer there, and any asymmetry now fails. *Pinned by* `test_s2_without_a_chern_simons_term`.
+9. **P108-9. S11 fails on every shipped configuration.** M3 starts all modes at one conformal time, and 2 of 8, 5 of 16 and 25 of 64 are outside the horizon there. The code said so in a comment while the check passed. M3 itself is not changed: outside the horizon a mode has ω² < 0, so the paper's basis has no β for most of M3's band, and with −a″/a F_GB would measure the expansion. M3's basis, which P1-07 handed over (its decision 11), therefore stays. *Pinned by* `test_s11_and_s12_are_about_every_mode`.
+10. **P108-10. S10 also wants no ghost at any momentum below the Planck mass**, with arXiv:1911.02657 as its second reference. θ_grav/f̂_a has to be under about 2.2e5 for the benchmark potential; the shipped one is 190. F_GB is not refused on it, because the run's own band is far below the ghost. *Pinned by* `test_s10_wants_no_ghost_below_the_planck_mass`.
+11. **P108-11. S8 is the conversion and S14 the 10 % comparison.** Both had a band seven or eight decades wide. A refused η_B still fails both. `OBSERVED_ETA_B` moved from `m8_agent/runs.py` to `m7_infer/audit.py`, which runs.py imports. *Pinned by* `test_s8_checks_the_conversion`, `test_s14_is_ten_per_cent`.
+12. **P108-12. S13 compares M6's χ(f) with −πΘ/16 at horizon crossing**, the first order of 2007.08029 Eq. 2.20, to 10 %. It needs P1-06's physical spectrum: until that is merged S13 keeps the old |χ| ≤ 1. With it: 1.1 % off. *Pinned by* `test_s13_checks_sign_and_size_of_the_chirality`.
+13. **P108-13. The xfail of `test_qcompass_adapter.py` is strict now.** It stays (R4); if it ever passes, the suite says so.
+14. **P108-14. A locked reference value has to be in its own printed text.** Four values of 0 or 1 that the paper gives in words have a `reading`. Locked files changed: `0907.5424`, `1702.07689`, `2007.08029`, `2112.02444` (one line each, no value), and `SHA256SUMS`. *Pinned by* `test_a_locked_value_must_be_what_the_paper_prints`.
+
+### Corrected tests
+
+| Test | Old | New | Why the old one was wrong |
+|---|---|---|---|
+| `test_pipeline.py::test_build_run_result_and_audit` | `summary.passed >= 7` | the failing checks are exactly S6, S8, S9, S11 and S14, and 10 pass | it accepted any eight failures |
+| `test_m4_units_and_refusal.py::test_s8_s14_do_not_publish_a_refused_eta_b` | both cite `["1807.06209"]` | S14 does; S8 cites `["1702.07689", "2007.08029"]` | S8 no longer has a band around the observed value; it checks the conversion those two print |
+| `test_adapter_matches_direct_pipeline_eta_b.yml` | `audit_passed: 11` | `audit_passed: 10` | S11 fails (decision 9) |
+| `test_citations.py::test_an_unverified_id_on_an_audit_check_fails` | looks for S10's `["2007.08029", "2403.09373"]` | `["2007.08029", "1911.02657"]` | it quotes the source line, which changed |
+| `test_physics_verify.py::test_a_changed_locked_value_fails_until_it_is_relocked` | relocked, the derivation disagrees | relocked, the printed text disagrees; with that changed too, the derivation does | the slip is caught one step earlier; the old assertion is kept as a third step |
+| `test_physics_verify.py`: `FLOORS`, `test_the_list_of_checks_is_the_registry` | 51 engine checks, INV-080 151, INV-083 58; 46 + 22 | 58, 158, 65; 53 + 22 | seven checks were added |
+| `test_qcompass_adapter.py::test_v2_eta_b_matches_fixture_byte_for_byte` | `xfail(strict=False)` | `strict=True`, and a reason that says what P1-08 did | tightened |
+| `test_known_gap_job.py::test_only_the_recorded_failure_is_green` | six cases | eight, and an `engine.py` beside the test | base-known-gap-frame |
+
+`src/lib/__tests__/fixtures/potential-preview.m2.json` is regenerated: the natural potential with f = 7e16 GeV is no bundled configuration any more, so it is one of the script's extra cases and no vector is lost.
+
+### Removals with replacement
+
+| Removed | Replaced by |
+|---|---|
+| E₂ written out in `couplings.kawai_kim_equivalents` | `benchmarks.kawai_kim.coupling_derivatives`, imported inside the function |
+| `memo._eta_b_is_refused` | `_eta_b_refusal`, for the memo's own configuration and with the reason |
+| S14's name `_S14_NAME` and band | the 10 % comparison |
+
+### Shared files
+
+None of the shared-file owner's changed: no lock, workflow, Dockerfile, OpenAPI or migration.
+
+Files of other lanes, all for residuals that PROGRESS gives to this ticket: `physics/**` (P1-10), `scripts/known_gap.py` and `backend/tests/test_known_gap_job.py` (W2-base), `public/fixtures/{benchmarks.json,runs/gb-off-control.json,artifacts/{gb-off,kawai-kim}/config.yaml}`, `scripts/gen_potential_vectors.py` and `backend/tests/test_frontend_potential_configs.py` (frontend).
+
+### What others need
+
+- **Coordinator, at the merge with P1-06.** `audit.py`'s S13 conflicts with P1-06's two added lines. Keep this branch's function: it has the same rule for an empty spectrum. The other conflicts between the branches are P1-05's and P1-07's (imports of `pipeline.py`, `trajectory.py`'s `field_taylor` beside the PyTransport section, the Dockerfiles' extras, `UNFILLED`). After the merge S13 reads PASS_P and nothing else here changes; `test_the_shipped_configuration` expects that.
+- **Coordinator, LEDGER.** Decision 23 says "the two mismatches (upper δ limit, 20m amplitude) are published as mismatches". The first is none; see decision 5. `P1-08-equations.md` is for the independent verifier.
+- **P1-12.** `P1-12-prepared/README.md`: the patch, how to apply it, the new hash, and the rationale per check. It needs P1-06 merged.
+- **P1-11.** `scripts/p108_measure.py` prints the mechanism table; `benchmarks.kawai_kim.background()` and `tensor_modes()` give the curves of Figs. 1 and 2 in about 4 s.
+- **P4-03, P4-04 (rebaseline (b)).** The mechanism quantities are in the same table. A run's `audit` has new names for S2, S7, S8, S13 and S14.
+- **P1-09.** An inference over the benchmark can vary A_s and N_e only. δ and γ are no parameters of a run.
+
+### Remaining
+
+- **V2's η_B: open.** 29.2 decades at `high`, and refused. What would close it is in the evidence; no tolerance does.
+- **The factor of 2** in Fig. 2's amplitude. We were unable to find where it comes from.
+- **The Configurator's hilltop default cannot run either** ("trajectory covers τ ≥ −0.0247 only"). Not in this residual, and new values for it need a source. `test_a_bundled_config_inflates_long_enough_to_run` lists it by name.
+- **S11 and M3's grid.** A start inside the horizon for every mode of M3 needs a start per mode, and a reason to publish F_GB in that form. No ticket asks for it.
+

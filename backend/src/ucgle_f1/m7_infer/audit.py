@@ -401,8 +401,9 @@ def primordial_chirality(ar: CouplingArrays, k: NDArray[np.float64]) -> NDArray[
     """χ(k) = −πΘ/16 where the mode leaves the horizon, k = aH; Θ = −8Hf′/a.
 
     The late-time power of 2007.08029's de Sitter modes (Eq. 2.20) is
-    |u_λ|² ∝ e^{−πλΘ/16}/|Γ(2 − iλΘ/16)|², whose first order in Θ this is. On a slow-roll
-    trajectory it is off by about a quarter of χ's change in an e-fold.
+    |u_λ|² ∝ e^{−πλΘ/16}/|Γ(2 − iλΘ/16)|², whose first order in Θ this is. It is off by about a
+    quarter of χ's change in an e-fold: up to 6 % on the shipped potentials, and more where a
+    custom potential has a step.
     """
     aH = ar.a * ar.H
     return np.asarray(np.interp(np.log(k), np.log(aH), 0.5 * np.pi * ar.g * ar.a * ar.H))
