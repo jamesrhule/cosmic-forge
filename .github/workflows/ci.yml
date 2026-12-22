@@ -555,12 +555,7 @@ jobs:
       - run: uv python install ${{ env.PYTHON_VERSION }}
       - run: ${{ env.UV_SYNC }}
       - name: derivations, limits, engine and memo
-        run: |
-          if [ ! -d physics/sympy_harness ]; then
-            echo "::notice::physics/sympy_harness is not on this branch yet (P1-10): nothing was verified"
-            exit 0
-          fi
-          uv run --frozen python -m physics.sympy_harness verify
+        run: uv run --frozen python -m physics.sympy_harness verify
 
   # GPL tools run only as separate processes, each from its own lock
   # (gpl-runners/README.md). A runner that cannot be installed fails here.

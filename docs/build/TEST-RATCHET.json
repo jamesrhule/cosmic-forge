@@ -1,20 +1,20 @@
 {
-  "commit": "ae2b4285f1154eb3918a306364860166ca2daa54",
+  "commit": "79b8a90c2b81753f55c535143066ff304c31cda1",
   "tests": {
     "python": {
-      "backend": 1954,
-      "packages": 477
+      "backend": 2084,
+      "packages": 492
     },
     "typescript": {
-      "vitest": 787,
+      "vitest": 826,
       "playwright": 207,
-      "playwright-live": 20
+      "playwright-live": 24
     }
   },
   "markers": {
     "py-skip": 127,
     "py-xfail": 1,
-    "deselect": 0,
+    "deselect": 1,
     "ts-skip": 0
   }
 }
