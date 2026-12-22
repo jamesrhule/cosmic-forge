@@ -52,10 +52,4 @@ jobs:
           no-cache: true
       - run: bun install --frozen-lockfile
       - run: bunx playwright install --with-deps chromium
-      - run: |
-          mkdir -p /tmp/on /tmp/off
-          DIAG_TRACE=retain-on-failure DIAG_OUT=/tmp/on bunx playwright test -c playwright.soak.config.ts diag | grep DIAG
-          node --max-old-space-size=6000 e2e/soak/diff.mjs /tmp/on/lo1.heapsnapshot /tmp/on/hi1.heapsnapshot | cut -c1-900
-          rm -f /tmp/qcompass-live-stack-*
-          DIAG_TRACE=off DIAG_OUT=/tmp/off bunx playwright test -c playwright.soak.config.ts diag | grep DIAG
-
+      - run: bunx playwright test -c playwright.soak.config.ts diag | grep DIAG
