@@ -6,7 +6,8 @@ are re-executed from ``audit/physics`` as pytest parametrized
 tests — the logic is owned here and the tests just assert verdicts.
 
 Every check compares the run with something it was not computed from, and can fail
-(P1-08; ``tests/unit/test_strict_checks.py`` makes each one fail). PASS_P is a
+(P1-08; ``tests/unit/test_strict_checks.py`` makes each one fail). The exception is S13 on
+M6's placeholder spectrum, where only |χ| ≤ 1 can be said. PASS_P is a
 comparison within its tolerance, PASS_R a condition that holds or does not, PASS_S a
 necessary condition. S6, S8, S9, S11 and S14 fail on every shipped configuration; each
 says why in its notes.
