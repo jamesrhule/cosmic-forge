@@ -300,6 +300,167 @@
   - **The hole** (HIGH, g1-geometry-eval, older than Wave 1): PySCF hands a coordinate it cannot read as a number to Python's `eval`, and opens a geometry or basis string that names a file. A chemistry run's geometry and basis are a tenant's text, so anyone who could submit a run could run code in the worker. Found by Wave 2's residual lane on 2026-12-22, after Gate 1 had passed; nothing was deployed.
   - **The fix.** `qcompass_core.m13_classical_reference.molecule` reads that text itself and gives PySCF only element symbols, numbers and a basis set's name. The atoms are the ones PySCF reads, bit for bit.
   - **Pinned by** `packages/qcompass-core/tests/test_molecule.py`, with a guard that no other module builds a PySCF molecule, and `packages/qfull-chemistry/tests/test_geometry_text.py`.
+- **[Decision-by-build 107] A conversation belongs to one caller and ends when the caller changes.** (lane W2-RES-FE, decision 1 of `docs/build/lanes/W2-res-frontend.md`)
+  - **The decision.** Whoever the two callers are (a user, a visitor who is signed out, a pasted API key), the conversation ends with the change: messages, id, draft, pinned context and the answer in progress, whose request is aborted. A visitor who signs in starts a new one. Nothing is stored before the owner is known. "Sign out" also forgets an API key the user had set.
+  - **Why.** The browser can't tell whether the next caller is the same person, and the stored messages go out with the next question under the new caller's tenant. An API key set beside a session would outlive it, for the next user too. The cost is small: signed out, an API build answers only that one must sign in.
+  - **Pinned by.** `src/lib/__tests__/chatOwner.test.tsx`: "another user's session on this page ends it, a visitor's conversation too", "an API key is a caller too: dropping or changing it ends the conversation" and "signing out forgets an API key the user had set as well".
+- **[Decision-by-build 108] Conversations stored by earlier builds (versions 1 and 2) are dropped.** (lane W2-RES-FE, decision 2 of `docs/build/lanes/W2-res-frontend.md`)
+  - **The decision.** A stored conversation of version 1 or 2 is neither shown nor sent. The alternative in the residual was to mark every version 1 answer synthetic.
+  - **Why.** Neither version says whose the conversation is, so it could not be shown to anyone under Decision-by-build 107. No deployed build has had a model behind the assistant, so no real answer is lost.
+  - **Pinned by.** `src/lib/__tests__/chatOwner.test.tsx` "version %i: it is neither shown nor sent to the model" (run for 1 and 2).
+- **[Decision-by-build 109] A role lookup that fails takes nothing away.** (lane W2-RES-FE, decision 3 of `docs/build/lanes/W2-res-frontend.md`)
+  - **The decision.** Roles already read for this user stand; without any, the verdict page says it could not check.
+  - **Why.** The API decides on every request, so a role that was revoked meanwhile opens nothing.
+  - **Pinned by.** `src/lib/__tests__/verdictPage.test.tsx` "a later lookup that fails (a tab focus) takes nothing away from an admin" and "an admin whose roles can't be read (%s) is not told they are no admin".
+- **[Decision-by-build 110] The Worker's entry is `src/server.ts`.** (lane W2-RES-FE, decision 4 of `docs/build/lanes/W2-res-frontend.md`; amends Decision-by-build 45, which kept Start's own)
+  - **The decision.** It adds the security headers only to an answer that has none, which means the request middleware never saw it. The middleware stays the one place that makes the nonce. The deploy allowlist accepts the build unchanged: `main` in the built config is still `index.js`.
+  - **Why.** Start's own 400 for a malformed path and its 308 for a double slash carried no security headers (ops5-start-headers).
+  - **Pinned by.** `src/lib/__tests__/serverEntry.test.ts` and `scripts/ssr_smoke.sh` (400 and 308).
+- **[Decision-by-build 111] What INV-080 to INV-084 mean.** (lane W2-HARNESS, HARNESS-1 of `docs/build/lanes/W2-harness.md`)
+  - **The decision.** PLAN names them and no text defines them. INV-080: both sides of every step, every replacement, every recovered value and every engine check have the declared mass dimension; M_Pl stays a symbol, and a number in GeV has dimension 0. INV-081: `simplify(lhs − rhs) == 0`, and both sides agree at three random points in 40-digit arithmetic. INV-082: every declared limit equals a locked published value, exactly, or within half of the last printed digit where the paper rounds. INV-083: the constants and signs are those of `physics/conventions.md`, and the engine's own functions, called at random points, give the derived result. INV-084: a memo covers all three experiments; each has a prediction with units restored and a result that would exclude it, or a stated reason for no prediction; the citations are recorded, and the file is what the engine computes now.
+  - **Why.** The engine comparison is what ties the algebra to the code, so it is part of an invariant and not an extra. The definitions are the scouting plan's proposal, made precise.
+  - **Pinned by.** `backend/tests/unit/test_physics_verify.py`: every `WRONG` case names its invariant.
+- **[Decision-by-build 112] A check that cannot fail is a failure.** (lane W2-HARNESS, HARNESS-2 of `docs/build/lanes/W2-harness.md`)
+  - **The decision.** Refused: a step whose sides are already the same expression, a term that is zero at every point, a limit in a variable that does not occur, a derivation without a limit, an empty registry, and an engine value that cannot be compared. One class is not refused: a step whose `given` is its own conclusion passes with a wrong sign (an open LOW; the review found no such step in the registry).
+  - **Why.** It is the first class in `LESSONS.md`. It refused more than ten of the lane's own steps while they were being written.
+  - **Pinned by.** `backend/tests/unit/test_physics_verify.py`: `test_a_check_that_cannot_fail_is_refused`, `test_an_empty_registry_fails` and `test_flipping_any_step_of_the_real_registry_fails_it` (all 66 steps, sign flipped, are caught).
+- **[Decision-by-build 113] A known disagreement is strict.** (lane W2-HARNESS, HARNESS-3 of `docs/build/lanes/W2-harness.md`)
+  - **The decision.** The run prints it with the measured ratio and its owner, and passes. It fails when the ratio changes, and also when the engine becomes right, until the entry is deleted.
+  - **Why.** A stale entry would let the old error back in.
+  - **Pinned by.** `backend/tests/unit/test_physics_verify.py` `test_the_known_disagreement_must_be_removed_when_it_is_fixed`.
+- **[Decision-by-build 114] The sign of ε.** (lane W2-HARNESS, HARNESS-4 of `docs/build/lanes/W2-harness.md`)
+  - **The decision.** `physics/conventions.md` sets ε_{0123} = +√−g. With it the covariant action gives the sign that arXiv:1702.07689 Eq. 4 prints and that `couplings.py` uses (Q_λ = G_T − λkg). arXiv:2007.08029 prints ε^{0123} = 1; with that sign our derivation gives the opposite sign for both the Chern–Simons term and ⟨RR̃⟩. n_L needs one of each, so it does not change.
+  - **Why.** The harness needs one convention, and this is the one under which the derivation from the action agrees with the engine's couplings.
+  - **Pinned by.** `backend/tests/unit/test_physics_verify.py`: the `epsilon_lower_0123` case of `test_another_sign_convention_does_not_give_the_engine`.
+- **[Decision-by-build 115] M_PL_GEV keeps its value, with a stated tolerance.** (lane W2-HARNESS, HARNESS-5 of `docs/build/lanes/W2-harness.md`)
+  - **The decision.** It is 2.4352e18; √(ℏc/8πG) with CODATA 2022 is 2.43532e18, so the engine is low by 5.1e-5. The conventions allow 1e-4 and the harness prints the deviation on every run.
+  - **Why.** The effect is far below the 2.45e-3 budget. Changing it moves the GeV values of the fixtures and defaults, so it belongs in a ticket that regenerates them (P1-07 is the natural owner).
+  - **Pinned by.** the constant check of `python -m physics.sympy_harness verify`; `backend/tests/unit/test_physics_verify.py` `test_a_constant_the_engine_does_not_use_fails`.
+- **[Decision-by-build 116] The memo's benchmark is the one without the Gauss–Bonnet term.** (lane W2-HARNESS, HARNESS-6 of `docs/build/lanes/W2-harness.md`)
+  - **The decision.** Its r = 0.0864 (N_e = 60) to 0.111 (N_e = 50) is above the published limit r < 0.036 (arXiv:2110.00483), so the memo says that today's data already exclude it.
+  - **Why.** The engine does not compute the Gauss–Bonnet term's effect on the background (P1-08). The scouting plan did not have this.
+  - **Pinned by.** `backend/tests/unit/test_physics_verify.py`: `test_the_memo_must_be_what_the_engine_computes` and `test_the_memo_says_what_the_model_does_not_predict`.
+- **[Decision-by-build 117] LEGEND-1000 has "No prediction".** (lane W2-HARNESS, HARNESS-7 of `docs/build/lanes/W2-harness.md`)
+  - **The decision.** The memo gives the reason and restores the units of the experiment's half-life instead.
+  - **Why.** The engine has no neutrino sector, and `couplings.M1` is read by nothing in M1 to M7.
+  - **Pinned by.** `backend/tests/unit/test_physics_verify.py` `test_the_memo_says_what_the_model_does_not_predict`.
+- **[Decision-by-build 118] CMB-S4 is a published forecast of a cancelled project.** (lane W2-HARNESS, HARNESS-8 of `docs/build/lanes/W2-harness.md`)
+  - **The decision.** LiteBIRD's row uses 5 δr; the CMB-S4 row uses the forecast 95% limit, and the memo says which source is missing.
+  - **Why.** The agencies' own statement could not be read: `cmb-s4.org` is outside this session's network. Two papers read on arXiv say it (2511.01814 p. 3, 2607.15666 p. 28).
+  - **Pinned by.** `backend/tests/unit/test_physics_verify.py` `test_the_memo_says_what_the_model_does_not_predict` ("cancelled" and "published forecast"); the memo is `physics/memos/kawai-kim-natural.md`.
+- **[Decision-by-build 119] `physics/` is in `.prettierignore`.** (lane W2-HARNESS, HARNESS-9 of `docs/build/lanes/W2-harness.md`)
+  - **The decision.** The formatter does not touch the folder.
+  - **Why.** The locked files are hashed and the memo is generated, as for the other generated files there.
+  - **Pinned by.** no test is named for the ignore entry itself; `verify` checks the locked files against `physics/reference_values/locked/SHA256SUMS`.
+- **[Decision-by-build 120] A check that disappears is a failure.** (lane W2-HARNESS, HARNESS-10 of `docs/build/lanes/W2-harness.md`)
+  - **The decision.** `physics/checks.txt` names every step, recovery, engine check and constant, and what each recovery and constant is compared with. `verify` compares it with the registry before it checks anything; a new check that is not listed fails too, with the line to add. No command writes the file, so that nobody accepts a loss by regenerating it. Dropping a check takes a removed line, a named replacement and a ledger entry (R2, R4). The names are pinned, not the content: an engine check that keeps its name and gets a wider `rtol` shows only in the diff. The test's floors, one per count, are a third place.
+  - **Why.** The review showed that 45 engine checks could go while everything stayed green, and P1-05, P1-06 and P1-08 edit this registry next.
+  - **Pinned by.** `backend/tests/unit/test_physics_verify.py`: `test_a_check_that_disappears_fails_the_ci_command`, `test_the_list_of_checks_is_the_registry`, `test_the_whole_run_reads_the_list` and `test_each_count_has_its_own_floor`.
+- **[Decision-by-build 121] The operator names the first admin by address, in a table only the database's owner can write.** (lane W2-BASE, decision 1 of `docs/build/lanes/W2-base.md`)
+  - **The decision.** `public.first_admin_nominees(email, named_at)`: RLS on, no policy, no grant to any API role, `service_role` included. `claim_admin(_email)` keeps its signature and every condition it had (own confirmed address, no admin yet) and also needs the name. A claim deletes the name. Nobody is named by the migration.
+  - **Why.** An address can be named before the person signs up, and it is what the page asks for. The name is used up so that an admin who loses the role does not take it back when no other admin is left. The seed names nobody: when it refuses an account that already has the admin's address, naming that address would hand the role to whoever registered it, which is what the refusal prevents (Decision-by-build 65); `docs/audit.md` says so.
+  - **Pinned by.** `backend/tests/test_db_w2_residuals.py`: `test_a_confirmed_user_nobody_named_does_not_become_the_first_admin`, `test_the_person_the_operator_named_claims_admin_from_the_page`, `test_a_name_gives_nothing_while_there_is_an_admin_or_without_a_confirmed_email`, `test_only_the_databases_owner_names_or_reads_a_name`, `test_the_runbook_names_the_first_admin_the_way_the_database_does`; `src/lib/__tests__/claimAdmin.test.tsx`.
+- **[Decision-by-build 122] An invitation never outlives a membership, and a member is not invited.** (lane W2-BASE, decision 2 of `docs/build/lanes/W2-base.md`)
+  - **The decision.** A trigger on `tenant_members` (insert and delete, `SECURITY DEFINER`) deletes that user's pending invitation to that tenant. The policy "admins invite members" also refuses someone who already is a member.
+  - **Why.** A trigger covers every writer: the page, `AuthStore.add_member`, a cascade, SQL by hand. Inviting a member did nothing (accepting said true and left the role as it was); owners and admins change a role on the membership.
+  - **Pinned by.** `backend/tests/test_db_w2_residuals.py`: `test_a_removed_member_does_not_come_back_through_an_old_invitation`, `test_an_invitation_made_while_someone_was_a_member_ends_with_their_membership`, `test_the_service_adds_a_member_without_rights_on_the_invitations`, `test_a_member_is_not_invited_and_a_removed_one_can_be_invited_again`.
+- **[Decision-by-build 123] `20261130100000` is edited in place, and it judges by the enqueue event once.** (lane W2-BASE, decision 3 of `docs/build/lanes/W2-base.md`)
+  - **The decision.** With its bookkeeping tables in place, running the file again does nothing. Its down lists the ids of the 'api' runs and the queued or running jobs it had left standing, in `public._qcompass_origin_verified_20261130100000` (RLS on, no grant). Applying it again skips those, judges every other row by its event as before, and drops the list. The first application is unchanged.
+  - **Why.** A later migration cannot change what this file does when it is run again. As with Decision-by-build 54, it has never been applied anywhere: `qcompass-staging`'s `DATABASE_URL` has no value yet. After its guards no client can create an 'api' run or a job, so what stands when it is rolled back is the API's. Rows planted while older migrations are rolled back too are still caught, because they are not on the list.
+  - **Pinned by.** `backend/tests/test_db_w2_residuals.py`: `test_running_the_origin_fix_again_changes_nothing`, `test_rolling_the_origin_fix_back_and_forth_keeps_api_runs_and_catches_planted_ones`, `test_what_the_down_hands_over_is_closed_to_every_api_role`, and the unchanged assertions of `backend/tests/test_security_gate1_round5_ops.py`.
+- **[Decision-by-build 124] hydra-core is an extra of its own; the backend, the worker and every provider SDK share one environment.** (lane W2-BASE, decision 4 of `docs/build/lanes/W2-base.md`)
+  - **The decision.** `ucgle_f1` keeps `omegaconf>=2.3` and loses `hydra-core`, which is now `ucgle_f1[hydra]`. The lock's conflicts are between that extra and the extras that pull Braket; the conflicts of `ucgle-f1` and `qcompass-worker` themselves are gone. `qcompass-worker[qpu]` pulls every provider SDK.
+  - **Why.** Nothing imports hydra-core. Its latest stable release pins antlr4 4.9.*, Braket pins 4.13.2. OmegaConf 2.4.0 needs no antlr4. Correction 3 says "the qpu worker image without Hydra/omegaconf": the image has no Hydra and keeps OmegaConf, which no longer stands in Braket's way. The purpose, Braket in production, is met.
+  - **Pinned by.** `backend/tests/test_shared_environment.py`: one export with all of it holds one antlr4 (4.13.2) and no hydra-core; `hydra` with `braket` is refused.
+- **[Decision-by-build 125] `cotengra<0.8` in the lock, instead of a patch in the quimb adapter or a conflict between `tn` and `lightning`.** (lane W2-BASE, decision 5 of `docs/build/lanes/W2-base.md`)
+  - **The decision.** The root `pyproject.toml` holds `cotengra<0.8`; the line goes when pennylane accepts a newer autoray.
+  - **Why.** pennylane pins autoray 0.8.4. With it, quimb's DMRG for LiH is not done after 90 s on cotengra 0.8.0, 0.8.2 and 0.8.3 (the scouting probe also saw a crash), and takes 6 s on 0.7.5, within 1e-10 Ha of FCI. P2-06 needs neither the patch nor the conflict the scouting pass proposed.
+  - **Pinned by.** `backend/tests/test_shared_environment.py` `test_quimb_gets_a_cotengra_that_works_with_pennylanes_autoray`.
+- **[Decision-by-build 126] The book is built with Sphinx, MyST-NB and the book theme, without Jupyter Book's wrapper (R10 substitution).** (lane W2-BASE, decision 6 of `docs/build/lanes/W2-base.md`)
+  - **The decision.** Root group `book`: sphinx 9.1.1, myst-nb 1.4.0, sphinx-book-theme 1.4.0. P1-11's `docs/book/conf.py` takes `extensions = ["myst_nb"]`, `html_theme = "sphinx_book_theme"` and `nb_execution_raise_on_error = True`; the command is `sphinx-build -W -b html`.
+  - **Why.** jupyter-book 1.0.4.post1, the last release that runs MyST-NB, needs Sphinx 7 and docutils 0.21, which has GHSA-c3cf-rq9c-2hg9 (high), and the required dependency review refuses that release as an addition (checked on the branch's real dependency graph at `4c17f29`). This is not a cure for the advisory: the docutils 0.22.4 that Sphinx 9.1 needs has it too; it passes because `main` already locks it, and it is a reviewed exception (only the book's own source reaches docutils). Version 2 of jupyter-book is a rewrite on Node without MyST-NB.
+  - **Pinned by.** no test is named for it; the lane built a book page with an executed cell that imports the engine with `-W`.
+- **[Decision-by-build 127] One client for GPL tools, in `qcompass_core.gpl_runner`.** (lane W2-BASE, decision 7 of `docs/build/lanes/W2-base.md`)
+  - **The decision.** The runner says its versions first and the client compares them before any work. The process gets no variable but `PATH`, the locale and the thread counts, and its group is killed at the time limit. The fallback answers only for a tool that is missing; a tool that is there and fails is an error. Callbacks are in the protocol.
+  - **Why.** `qcompass-core` is the lowest layer, so the engine and every plugin can use it. A broken installation is not hidden behind a label. P1-09's sampler needs the engine's likelihood.
+  - **Pinned by.** `test_gpl_runner.py` and `test_gpl_boundary.py`.
+- **[Decision-by-build 128] The known-gap job is green while the gap is open as recorded, and red when anything else happens.** (lane W2-BASE, decision 8 of `docs/build/lanes/W2-base.md`)
+  - **The decision.** The test fails, and the job reports that failure as a warning, in its summary and as a JUnit artifact, and passes. It fails when the test passes (the deselection must go), breaks before its assertion, is skipped or is not found.
+  - **Why.** JAMES DECISION 23 says the test fails truthfully and runs every time; LOOP §5.1 wants CI green at a gate.
+  - **Pinned by.** `backend/tests/test_known_gap_job.py`, which also fails if anything else is deselected.
+- **[Decision-by-build 129] The advisory audit reads every lock from PyPI, not one environment.** (lane W2-BASE, decision 9 of `docs/build/lanes/W2-base.md`)
+  - **The decision.** `scripts/python_audit.py`. Every advisory fails unless `python_audit_exceptions.toml` names it with a reason that starts with GitHub's severity. Eight are named: one is critical and two are high (orjson, no fixed release), one is high (docutils). Only pillow (moderate) is in an image. An exception fails when PyPI lists another fixed release or the package leaves the locks.
+  - **Why.** uv's own `uv audit` is experimental and asks osv.dev, which this machine cannot reach. PyPI's record has no severity.
+  - **Pinned by.** `backend/tests/test_python_audit.py`.
+- **[Decision-by-build 130] The site's nav lists only pages that exist.** (lane W2-BASE, decision 10 of `docs/build/lanes/W2-base.md`)
+  - **The decision.** Fifteen pages were promised and none was written; P6-02 owns them and their list is a comment in `mkdocs.yml`. Package READMEs were not pulled in.
+  - **Why.** A nav entry without a page is a broken link; the backend's README names the papers JAMES DECISION 23 keeps off the site.
+  - **Pinned by.** `backend/tests/test_docs_site_scripts.py` `test_every_nav_target_and_every_relative_link_exists`.
+- **[Decision-by-build 131] The optional wire fields, null until computed.** (lane W2-BASE, decision 11 of `docs/build/lanes/W2-base.md`)
+  - **The decision.** `EtaB.budget_components` is a list of `{id, term, value, note}`, beside `budget`, not in it. `EtaB.path`, `path_version`, `washout_factor` and `z_i` are P1-05's; `RunSpectra.detectors`, `pta` and `cmb`, and `SgwbSpectrum.P_T`, `f_reh_Hz` and `f_end_Hz` are P1-06's; `VisualizationResponse.status` and `manifest` are P4-04's. A ticket that fills one takes it out of `UNFILLED` in `test_run_result_optional_fields.py`.
+  - **Why.** A component that could not be computed (value null) and an input taken as exact (note) are both visible. Every value of `eta_B.budget` is a number, which `test_a_diverging_run_is_refused_not_an_overflow_error` pins.
+  - **Pinned by.** `test_run_result_optional_fields.py`.
+- **[Decision-by-build 132] CI's environment is what the CPU image ships, plus extras that change nothing until a ticket uses them.** (lane W2-BASE, decision 12 of `docs/build/lanes/W2-base.md`)
+  - **The decision.** `infer`, `cosmo`, `tn`, `afqmc` and `ft` are in `UV_SYNC` now, so P1-06, P1-09, P2-05 and P2-06 need no edit there. `boltzmann`, `transforms` and `jax` are not. The ticket that uses an extra adds it to `docker/Dockerfile.cpu`. Today the CPU image only loses hydra-core, antlr4 and orjson, moves from OmegaConf 2.3.1 to 2.4.0 and sets the telemetry variable.
+  - **Why.** `boltzmann`, `transforms` and `jax` each switch a code path by being importable.
+  - **Pinned by.** `backend/tests/test_shared_environment.py` `test_ci_tests_with_every_extra_the_image_ships`.
+- **[Decision-by-build 133] A dead-lettered job is a public incident for as long as jobs keep being dead-lettered, and names nobody.** (lane W2-RES, decision 1 of `docs/build/lanes/W2-res-backend.md`)
+  - **The decision.** One open incident for the queue, with no ids in it, resolved by the janitor once no job has been dead-lettered for 15 minutes. An admin who changes its status takes it over.
+  - **Why.** PLAN P3-02 asks for the `system_incidents` row and P3-09 for "incidents feed /status", so the row stays. A dead letter means that a worker died on a job as often as the job may be tried, which is a fault of the service.
+  - **Cost.** `/api/public/status` is still 503 while it is open.
+  - **Pinned by.** `backend/tests/test_w2_res_api.py`: `test_the_incident_closes_itself_once_no_job_is_interrupted`, `test_an_incident_an_admin_took_over_or_wrote_is_left_alone`.
+- **[Decision-by-build 134] `/metrics` takes an API key with the scope `metrics`; no new secret name.** (lane W2-RES, decision 2 of `docs/build/lanes/W2-res-backend.md`)
+  - **The decision.** `GET /metrics` needs an API key with the new scope `metrics`.
+  - **Why.** R9 allows only the secret names of PLAN Part 6, and R20 one auth system. The counters are the whole deployment's, so no tenant role has the scope, `admin` included; only an operator issues keys, and this one opens nothing else.
+  - **Cost.** A scrape needs the database, so without it the answer is 503. P3-09's collector needs a key.
+  - **Pinned by.** `backend/tests/test_w2_res_api.py` `test_metrics_need_a_key_only_an_operator_can_issue`; A9 is unchanged.
+- **[Decision-by-build 135] The verdict's seal is a checksum, not a signature.** (lane W2-RES, decision 3 of `docs/build/lanes/W2-res-backend.md`)
+  - **The decision.** The pipeline ends its YAML with the SHA-256 of the text above; a file in its shape without the seal is synthetic, one changed after sealing is 502. Extends Decision-by-build 69; reports written before it have no seal and none has been published.
+  - **Why.** It shows that nobody typed or edited the file. Whoever can write to that directory can run the pipeline there, so a key would add a secret and prove no more.
+  - **Pinned by.** `backend/tests/test_verdict_api.py`: `test_a_hand_written_report_in_the_pipeline_s_shape_is_synthetic_and_never_the_latest`, `test_a_report_edited_after_the_pipeline_wrote_it_is_refused`.
+- **[Decision-by-build 136] An unreadable scan is reported by its id, not dropped and not shown as empty.** (lane W2-RES, decision 4 of `docs/build/lanes/W2-res-backend.md`)
+  - **The decision.** The list returns the readable scans and the ids of the others in `unreadable`; `GET` of such a scan is 502, `DELETE` works.
+  - **Why.** An empty payload would be a changed result, and a silent gap hides data. With the id the tenant can delete it.
+  - **Pinned by.** `backend/tests/test_w2_res_api.py` `test_one_unreadable_scan_does_not_hide_the_others`.
+- **[Decision-by-build 137] Coordinates are plain numbers.** (lane W2-RES, decision 5 of `docs/build/lanes/W2-res-backend.md`)
+  - **The decision.** A geometry's coordinates are numbers; expressions (`1.4*0.529`) and a file's name are refused.
+  - **Why.** PySCF also took expressions and a file's name. Nothing in the repository used either.
+  - **Pinned by.** `packages/qcompass-core/tests/test_molecule.py`, which also shows that Cartesian and Z-matrix text gives bit for bit the atoms PySCF reads.
+- **[Decision-by-build 138] Sympy's assumption queries have a fixed order inside a custom potential's build and compile: alphabetical, with "composite" and "prime" last.** (lane W2-RES, decision 6 of `docs/build/lanes/W2-res-backend.md`)
+  - **The decision.** The order replaces `sympy.core.assumptions.shuffle`, on the compiling thread and inside the block only. It adds to the limits of Decision-by-build 101.
+  - **Why.** Sympy shuffles the queries. Whether the query that needs a primality test of a merged base came up was chance, so a potential could pass at submit and be refused in the worker (Decision-by-build 101, F3). With those two last, most are decided before the test is needed: every potential tried that was accepted in some random order is accepted now.
+  - **Cost.** If a sympy release drops `shuffle`, the import fails and the test says so.
+  - **Pinned by.** `backend/tests/test_w2_res_science.py`: `test_a_potential_near_a_limit_has_one_verdict`, `test_the_order_of_the_queries_is_sympys_own_outside_a_potential`.
+- **[Decision-by-build 139] A run's own compile has five times the submit check's CPU limits (10 s and 20 s).** (lane W2-RES, decision 7 of `docs/build/lanes/W2-res-backend.md`)
+  - **The decision.** The submit check keeps 2 s to build and 4 s to compile (Decision-by-build 101, item 19); the run's compile has 10 s and 20 s.
+  - **Why.** The check has already held the same work to 2 s and 4 s; a slower worker must not refuse it. The limit still ends a hang.
+  - **Pinned by.** `backend/tests/test_w2_res_science.py` `test_a_run_s_own_compile_has_five_times_the_cpu_time_of_the_submit_check`.
+- **[Decision-by-build 140] A Float term from ±1 on stays inside exp.** (lane W2-RES, decision 8 of `docs/build/lanes/W2-res-backend.md`)
+  - **The decision.** Extends decision 24 of `docs/build/lanes/W1-r5-caps.md` (in Decision-by-build 101), which kept it from ±300 on.
+  - **Why.** Below 1 the split moves the overflow by less than one unit of the argument, and an exact term could need more digits than a constant may have.
+  - **Pinned by.** `backend/tests/test_w2_res_science.py`: `test_a_step_written_with_numbers_is_the_step_with_parameters`, `test_v_prime_is_a_number_up_to_709_widths_from_the_feature`.
+- **[Decision-by-build 141] A potential that is undefined only where the run arrives later is still accepted, and the run ends with the cause.** (lane W2-RES, decision 9 of `docs/build/lanes/W2-res-backend.md`)
+  - **The decision.** `solve_trajectory` says which of V and V' is undefined, at which phi and after how many e-folds; the run fails with that text as `INVALID_INPUT`.
+  - **Why.** Where the field goes is known only by running it. A trial step of the solver past an edge does no harm, so V is not checked beyond the path the field takes.
+  - **Pinned by.** `backend/tests/test_w2_res_science.py`: `test_a_run_that_meets_an_undefined_potential_says_where`, `test_a_potential_undefined_only_below_the_end_of_inflation_runs`.
+- **[Decision-by-build 142] `b**x` with a positive number b and a large exponent x that has symbols is `exp(x*log(b))`.** (lane W2-RES, decision 10 of `docs/build/lanes/W2-res-backend.md`)
+  - **The decision.** It has exp's limits instead of the cap of 64. For any other base the cap stays, and the message says how the size is counted. It changes the limits of Decision-by-build 101.
+  - **Why.** It is the `exp` it is written as.
+  - **Pinned by.** `backend/tests/test_w2_res_science.py`: `test_a_large_exponent_with_symbols_is_the_exp_it_is`, `test_an_exponent_within_the_cap_and_a_number_s_exponent_are_as_before`.
+- **[Decision-by-build 143] A geometry may have at most ten different elements or ghost atoms, and labels are dropped.** (lane W2-RES, decision 11 of `docs/build/lanes/W2-res-backend.md`)
+  - **The decision.** `build_molecule` removes the labels first and accepts at most ten different elements or ghost atoms.
+  - **Why.** The API builds the molecule at submit, and the time that takes is the number of different symbols times the time to read a basis set (up to 0.02 s). One basis set is used for all atoms, so a label changes nothing: of 2,500 random geometries, 1,497 give the same charges, coordinates, overlap and kinetic integrals and nuclear repulsion as before, bit for bit, and 1,003 are refused with the same words as before.
+  - **Cost.** A molecule with eleven or more elements is refused at submit, with a message that says so. `X.e` is refused as well: PySCF gives it xenon's basis set and no charge.
+  - **Pinned by.** `packages/qcompass-core/tests/test_molecule.py`: `test_the_most_expensive_molecule_is_cheap_to_build`, `test_a_label_changes_nothing`; `backend/tests/test_w2_res_api.py` `test_no_problem_is_expensive_to_check`.
+- **[Decision-by-build 144] An answer names at most 100 problems of one payload and says how many more there are.** (lane W2-RES, decision 12 of `docs/build/lanes/W2-res-backend.md`)
+  - **The decision.** The answer lists 100 and counts the rest.
+  - **Why.** A body of 1 MB can have half a million, and a refused request costs the caller nothing.
+  - **Pinned by.** `backend/tests/test_w2_res_api.py` `test_an_answer_names_a_hundred_problems_and_counts_the_rest`.
+- **[Decision-by-build 145] A basis set without core functions gets its core potential, or is refused.** (lane coordinator, `docs/build/evidence/g2-ecp.md`)
+  - **The decision.** `build_molecule` asks PySCF for the core potential that belongs to the basis set; where PySCF has none under that name and the set cannot describe the element's innermost electrons, the problem is refused with the reason. Cores are detected by the energy of one electron at a bare nucleus in the set's s functions (-Z²/2 exactly): sets for all electrons reach at least 0.93 of it, sets made for a core potential 0.8 at most, over all 316 sets PySCF 2.14.0 ships for H, C, O, Si, Ti, Fe, Br, I and Au (1835 pairs); the limit is 0.9. Three relativistic families for gold (`ano`, `ano-rcc`, `cc-p(wc)vtz-dk`: 0.68 to 0.70) are refused as well, which is right for the non-relativistic methods used here. The page says: "The basis set's core potential stands for the 28 core electrons of I: this energy cannot be compared with one for all electrons."
+  - **Why.** HI at 1.609 Å with `def2-svp` ran as 54 electrons in valence functions and was shown as valid at -1996.90 Ha (RHF); with the potential that belongs to the set (28 core electrons of I), PySCF gives -297.231531663 Ha. Carbon and oxygen with `ccecp-cc-pvdz` or `bfd-vtz` had the same fault, and PySCF knows no potential under those names. Older than Wave 1.
+  - **Cost.** 0.1 to 0.2 s of CPU for each molecule.
+  - **Pinned by.** `packages/qfull-chemistry/tests/test_core_potentials.py` (before 6 failed, 18 passed; after 24 passed) and `backend/tests/test_domain_result_labels.py` `test_a_core_potential_is_named_beside_the_energy`.
 - **[Decision 23 applied, 2026-12-21] Labels, citations and wording** (branch `build/w1-decision23`, from `80ddc50`).
   - **What 6.1e-10 is.** Planck 2018 (arXiv:1807.06209), Table 2, TT,TE,EE+lowE+lensing: Ω_b h² = 0.02237 ± 0.00015. That paper prints no η_B. With η₁₀ = 273.754 Ω_b h² (Fields et al., arXiv:1912.01132, Eq. A24) it gives (6.12 ± 0.04)e-10, and the code keeps two figures (`m8_agent/runs.py::OBSERVED_ETA_B`).
   - **The validation row.** The worker's row was `{id: "V2", label: "Kawai-Kim 1702.07689", arxivId: "1702.07689"}`. It is now `{id: "OBS", label: "Observed η_B (Planck 2018)", arxivId: "1807.06209"}`.
@@ -1524,6 +1685,9 @@ CLI: `bake` (JSON + Zarr, `--formula-variant`), `demo`, `serve`, `check` (now 8 
 
 - None yet.
 
+- **[W2-BASE, R10]** The book (P1-11): Jupyter Book → Sphinx 9.1.1 with MyST-NB 1.4.0 and sphinx-book-theme 1.4.0 (root group `book`), without Jupyter Book's wrapper. jupyter-book 1.0.4.post1 needs Sphinx 7 and docutils 0.21 (GHSA-c3cf-rq9c-2hg9, high), which the required dependency review refuses as an addition, and version 2 is a rewrite on Node without MyST-NB. The engine and the page format are the same. Reason and limits: Decision-by-build 126.
+- **[W2-BASE, R11]** Licence gate allowlist (`scripts/licence_allowlist.toml`): `python:dynesty` 3.1.0 (`ucgle_f1[infer]`, P1-09) has no License-Expression, licence classifier or License field in its METADATA; its wheel's `licenses/LICENSE` is MIT. Read by hand.
+
 ## Conflicts
 
 - **[Gate 0] BLOCKED-ON-JAMES:drift-alarm-workflow.** `ucglef1-drift-alarm.yml` failed on its first-ever run (PR #3, run 41210014497) before it checked anything. Step "Install dirhash" runs `uv pip install --system dirhash>=0.5`, which (a) writes to the runner's system Python 3.10 (`/usr/local/lib/python3.10/dist-packages`, permission denied), and (b) unquoted, the `>` is a shell redirect: it installs unpinned `dirhash` and writes stdout to a file named `=0.5`. The freeze itself is intact: the same dirhash computed locally gives `42805c73…92dd`, and the frozen files are byte-identical to the agent branch. R5 forbids me to edit this workflow, and Gate 0 requires it green, so Gate 0 is blocked on this one item. The minimal patch, which leaves what is checked unchanged:
@@ -2186,6 +2350,93 @@ and the M8 `/ws/qcompass/...` route already use.
   - Proof: the vectors record the backend's own verdict and had been written on Python 3.13. CI and the images run 3.12, whose parser answers "invalid non-printable character U+200D"; the linter told the user the potential was fine and the API then refused it.
   - 12 vectors change in the text of the refusal only: "call to 'exp(phi)' not allowed" instead of the syntax tree's dump, whose format differs between Python versions.
 - **[W2-BASE-SHARED, 2026-12-22] `test_v2_eta_B_within_10_percent` is new and is deselected in the required slow-audit job (JAMES DECISION 23).** Not a corrected assertion: nothing that ran before is switched off. The test (`backend/tests/unit/test_v2_known_gap.py`) is PLAN P1-08's, fails truthfully (the engine refuses η_B: the UV end of the band carries 0.427 of n_L at `high`), and runs every time in the non-required job `known gap (V2 eta_B)`. `backend/tests/test_known_gap_job.py` fails if anything else is deselected or if the two ids differ. The deselection goes when P1-08 closes the gap.
+- **[W2-HARNESS] One assertion of the lane's own new test, tightened** (lane notes `docs/build/lanes/W2-harness.md` → "Corrected tests"; evidence `docs/build/evidence/P1-10.md`). No other existing test was changed.
+  - `backend/tests/unit/test_physics_verify.py::test_the_real_registry_passes_and_reports_the_known_disagreement`, new on the branch.
+    - Old: `assert [int(n) for n in counts.groups()] >= [12, 65, 33, 50]`
+    - New: `assert _below_floor(run.stdout) == {}`, with one floor per count: 12 derivations, 66 steps, 33 recoveries, 50 engine checks, and 149, 66, 33, 57 and 1 checks for INV-080 to INV-084.
+    - Why the old one was wrong: Python orders lists by their first difference, so `[12, 66, 0, 1] >= [12, 65, 33, 50]` is `True`. The new one is stricter for every count.
+- **[W2-BASE] Coverage is kept or raised in each; no test was removed** (lane notes `docs/build/lanes/W2-base.md` → "Corrected tests"; evidence `docs/build/evidence/W2-BASE-DB.md` and `W2-BASE-SHARED.md`). The new `test_v2_eta_B_within_10_percent` has its own entry above.
+  - `backend/tests/test_security_gate1_g1db.py::test_the_first_confirmed_user_claims_admin_with_a_real_token`, now `::test_a_named_confirmed_user_claims_admin_with_a_real_token`.
+    - Old: `assert _claim(db, ada, "ada@example.test", "ada@example.TEST") is True` for a user nobody named.
+    - New: the same call `is False` first; after the operator names her, `is True`.
+    - Why the old one was wrong: it asserted db1-claim-admin as correct.
+  - `backend/tests/test_security_gate1_g1db.py::test_an_unconfirmed_user_never_claims_admin_whatever_the_token_says`.
+    - Old: nobody is named.
+    - New: all three addresses are named; the assertions are unchanged.
+    - Why the old one was wrong: without names the refusal would no longer show that confirmation is what decides.
+  - `backend/tests/test_security_gate1_g1db.py::test_the_email_source_migration_is_reversible`.
+    - Old: the claim after re-applying: `is True` for a user nobody named.
+    - New: the same, after naming her.
+    - Why the old one was wrong: it asserted db1-claim-admin as correct.
+  - `backend/tests/test_security_gate1_round5_ops.py::test_r5_origin_fix_down_restores_20261102120000s_outcome`.
+    - Old: a run `qc_marked` without an event, inserted while the fix was applied: after a down and an up, `origin == "client"`.
+    - New: that run (now `qc_since`): `origin == "api"`. `qc_marked` is inserted after the down, where 20261102120000's backfill leaves its rows, with every old assertion.
+    - Why the old one was wrong: a run written after the fix is the API's. The old fixture is exactly ops5-backfill-reapply's case, and the test asserted the defect.
+  - `backend/tests/test_security_gate1_round5_ops.py::test_r5_only_the_enqueue_event_is_api_evidence`.
+    - Old: the eight runs are inserted before the down.
+    - New: after the down; the assertions are unchanged.
+    - Why the old one was wrong: a run written after the fix is the API's (as for the previous one).
+  - `backend/tests/test_db_privileges.py::test_the_migrations_are_idempotent` (tightened).
+    - Old: re-runs `202612211*.sql`.
+    - New: re-runs every file from 2026-12-21 on.
+    - Why the old one was wrong: later migrations were not covered.
+  - `backend/tests/test_staging_db.py::test_seed_refuses_a_job_filed_under_another_tenant_at_any_time`.
+    - Old: docstring "is forgery-only".
+    - New: docstring only: no routine operation makes such a row.
+    - Why the old one was wrong: ops5-forged-wording (Decision-by-build 52's caveat).
+  - `backend/tests/test_ci_actions_pinned.py::test_jobs_and_dependency_review_settings_are_unchanged`.
+    - Old: 12 jobs; no `allow-dependencies-licenses`.
+    - New: the same 12 jobs and the five new ones; the exact list of six packages (`pkg:pypi/healpy`, `cosmogw`, `py-bobyqa`, `pygit2`, `grandalf`, `block2`). Still an exact comparison.
+    - Why the old one was wrong: the lane adds both.
+  - `backend/tests/test_plan_limits.py::test_api_returns_machine_readable_429`.
+    - Old: `from tests.test_worker_queue import H2`
+    - New: `from test_worker_queue import H2`; assertions unchanged.
+    - Why the old one was wrong: pytket-qiskit and pennylane install a package named `tests`, which hides ours.
+- **[W2-RES] API, science and repair corrections, and one made by the coordinator at the g2-ecp merge** (lane notes `docs/build/lanes/W2-res-backend.md` → "Corrected tests"; evidence `docs/build/evidence/W2-RES-API.md` and `W2-RES-SCIENCE.md`). The repair after the verification corrected none; it added cases to `IMPOSSIBLE` and to `test_redaction_takes_linear_time`.
+  - `backend/audit/agent/test_a8_auth_tenancy.py`, `_TENANT_FREE`, read by `test_every_other_route_still_requires_a_tenant`.
+    - Old: `/metrics` and both literature routes listed as answering without a tenant.
+    - New: the three lines are gone, so the test requires a tenant for them.
+    - Proof: tightened. With the new list the test fails on the base.
+  - `backend/tests/domain_result_handlers.py::_engine_value_error` (a helper of `test_a_failed_run_returns_its_reason_and_never_internals`).
+    - Old: `compute_reference(GravityProblem.model_validate({..., "syk_dense": {"N": 5}}))`.
+    - New: `qfull_grav.classical._majoranas(5)`.
+    - Proof: the model refuses N = 5 now, before the kernel. The case is for a `ValueError` the kernel raises; it raises the same one, and the test's assertion is unchanged.
+  - `backend/tests/test_worker_queue.py::test_heartbeat_janitor_requeue_and_dead_letter`.
+    - Old: an incident whose title holds the job's id: `… where title like %s", (f"%{job.id}%",)`, `assert error.startswith("dead-letter")`, `assert len(incidents) == 1 and "max_attempts=2" in incidents[0][1]`.
+    - New: `assert error == "dead-letter: lease expired after 2 attempt(s)"`, one incident in the whole table, with a body, holding neither the job's id nor the run's.
+    - Proof: the old assertion is critic-incidents itself, since anyone can read that table. The attempts are still asserted, on the job, where the tenant and the operator read them. The new assertion fails on the base.
+  - `packages/qcompass-bench/tests/test_cli_without_database.py::test_a_database_that_refuses_the_rows_still_leaves_the_table`.
+    - Old: its parametrization had the unreachable and the unreadable URL.
+    - New: five URLs added to it.
+    - Proof: cases added only; nothing changed.
+  - `backend/tests/test_verdict_api.py::test_a_broken_report_says_so_and_is_never_skipped`.
+    - Old: six broken contents.
+    - New: nine contents added.
+    - Proof: cases added only; nothing changed.
+  - `packages/qcompass-core/tests/test_m13_pyscf.py::test_h2_sto3g_fci_matches_reference` and `packages/qfull-chemistry/src/qfull_chem/audit/test_s_chem_1.py::test_h2_sto3g_fci_within_1e_minus_8`.
+    - Old: `_H2_FCI_HARTREE = -1.1372744`, `assert abs(energy - _H2_FCI_HARTREE) < 1e-3`.
+    - New: `_H2_FCI_HARTREE = -1.137283834`, `… < 1e-8`.
+    - Proof: at R = 0.74 Å, which both use, the independent calculation gives -1.1372838345 and PySCF agrees to 1e-9. At R = 0.741 Å it gives -1.1372744055, the old number. The old tolerance hid the difference of 9.4e-6 Ha; the second test's name promised 1e-8.
+  - `packages/qfull-chemistry/tests/test_sim_protocol.py::test_validate_returns_summary`.
+    - Old: `reference=-1.1372744`, `assert summary["relative_error"] is not None`.
+    - New: `reference=-1.137283834`, `assert summary["relative_error"] < 1e-8`.
+    - Proof: as for the two above; tightened.
+  - `packages/qfull-chemistry/src/qfull_chem/audit/test_s_chem_3.py::test_n2_ccpvdz_ccsd_t_in_band`.
+    - Old: `_LITERATURE_BAND_HA = (-110.0, -108.0)`, `assert lo <= energy <= hi`.
+    - New: `_COMPUTED_HA = -109.279123`, `assert abs(energy - _COMPUTED_HA) < 1.6e-3`.
+    - Proof: tightened from 2 Ha to 1.6 mHa. The band's credit could not be sourced (W1-g1-cite). The new number is what PySCF 2.14.0 gave here: it shows the value has not moved, not that it is right.
+  - `backend/tests/test_domain_result_labels.py`, `KINDS`, read by `test_an_energy_that_is_not_the_problem_s_says_so`.
+    - Old: `-1.1373` ("Szabo and Ostlund's full CI") at 1e-4.
+    - New: `-1.137283834` at 1e-6 for the two chemistry rows.
+    - Proof: tightened.
+  - `src/lib/__tests__/potentialValidator.test.ts`, "strips in linear time, whatever whitespace is inside the snippet".
+    - Old: `const started = performance.now(); … expect(performance.now() - started).toBeLessThan(400)`.
+    - New: `const started = process.cpuUsage(); … expect((user + system) / 1000).toBeLessThan(400)`.
+    - Proof: the wall time of the same work was 448 ms in a full run at a load of 12 on four CPUs, and 137 ms on its own. The limit is unchanged. The quadratic version it was written against (`12f8b50`) takes 1,959 ms of CPU and fails.
+  - (coordinator, merge `9bca9cd`) `packages/qcompass-core/tests/test_molecule.py::test_the_most_expensive_molecule_is_cheap_to_build` and `backend/tests/test_w2_res_api.py::test_no_problem_is_expensive_to_check`, the lane's cost tests.
+    - Old: radon with `ano-rcc`: `_atoms(["Rn"])` (with charge 0 and -10_000_000), ten elements `Rn` to `Ir`, a Z-matrix of `Rn`; `_labelled("Rn", 500)` in the two "500 labels" cases.
+    - New: xenon with `ano-rcc` in the same places (ten elements `Xe`, `I`, `Te`, `Sb`, `Sn`, `In`, `Cd`, `Ag`, `Pd`, `Rh`), and a fifth case, the ten elements `Rn` to `Ir` with a core potential each (`def2-qzvpp`). The time limits and the other assertions are unchanged.
+    - Proof: since g2-ecp, `ano-rcc` needs a relativistic method for radon, so the set is refused for it; xenon is the heaviest atom it is right for without one.
 
 ## Removals with replacement
 
@@ -2401,3 +2652,25 @@ and the M8 `/ws/qcompass/...` route already use.
   - `m2_scalar/potentials.py`: `_Bound`, `_Checker`, `_build` and every predicted floor (Float gap, trig, log, tanh, expm1, cos, quadratic, sum) → `_Builder`, which measures each constant as sympy built it, with `number_size.Sizes` and `exact_powers.limited_powers`.
   - `src/lib/potentialValidator.ts`: the regex rules (`LEGACY_DEF`, `RETURN_LINE`, `STATEMENT`, `KEYWORD`, `COMPARISON`, `OPERATOR`, `ATTRIBUTE`, `UNCALLED`) → a tokenizer, `legacyDef` and `lintExpression`. The exported API and the pinned messages are the same.
   - `sp.lambdify(..., modules=backend)` for a custom potential → `float64_function`, the same code except for integers a float64 cannot hold.
+- **[W2-RES-FE]** (lane notes `docs/build/lanes/W2-res-frontend.md` → "Removals with replacement")
+  - `@tanstack/react-start/server-entry` as `main` in `wrangler.jsonc` → `src/server.ts`, which calls it for every request.
+  - `ActionsRail`'s run status `"lost"` → the flag `lost` beside the last known status. The page's `data-status` is still `lost`.
+  - The chat store's version 2 migration → version 3, which also resets the model id as version 2 did.
+- **[W2-BASE]** (lane notes `docs/build/lanes/W2-base.md` → "Removals with replacement")
+  - The open first-admin claim ("any confirmed user while there is no admin") → the named claim. The down restores it.
+  - Inviting someone who already is a member (it had no effect) → "admins change member roles", which exists.
+  - `hydra-core` in `ucgle_f1`'s core dependencies → the extra `ucgle_f1[hydra]`.
+  - `orjson` in `ucgle_f1`'s core dependencies → nothing: no code imports it, and it has four advisories without a fixed release.
+  - `jupyter-book` and `myst-nb` in `ucgle_f1[dev]` → the root group `book` (Decision-by-build 126). The locked pair (jupyter-book 2 with MyST-NB) did not work together and nothing used it.
+  - `quimb[tensor]` in three packages → `quimb`: 1.15.0 has no such extra (uv warned about it on every lock).
+  - 15 nav entries of `mkdocs.yml` and three links in `docs/qcompass/index.md` → links to pages that exist; the list for P6-02 is in `mkdocs.yml`.
+- **[W2-RES]** (lane notes `docs/build/lanes/W2-res-backend.md` → "Removals with replacement")
+  - `domain_results._quantum_path`'s rule and `_PLACEHOLDER_KERNEL` → `qcompass_core.quantum_path`.
+  - `LeaderboardStore`'s own `ValueError` handling → `qcompass_core.db._is_readable`.
+  - `gto.Mole()` in `pyscf_adapter.py`, `qfull_chem/classical.py` (twice) and `quantum_sqd.py` → `build_molecule`.
+  - `models.registry._MODELS_DIR` → `models.base._MODELS_DIR`.
+  - `contract_routes._criterion` → `_PipelineCriterion` and `_from_pipeline`.
+  - `potentials._keep_large_term` and `_LARGE_EXP_TERM` → `_keep_terms` and `_KEPT_EXP_TERM`.
+  - `potentials._POWER_TOO_LONG` → `_too_long`, which names the limit that was hit.
+  - `x.db`, an empty file a test run had left and `69a82e0` committed by mistake → nothing: it was deleted, nothing used it.
+  - `store._redact_jwt` → `_redact_jwts`.

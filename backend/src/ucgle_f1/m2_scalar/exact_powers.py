@@ -25,8 +25,12 @@ the integer about to be computed is known.
 
 * The primality test itself refuses an integer that long, too. Sympy also asks
   it about the base of a power with a symbolic exponent (``n**a``, whose equal
-  exponents merge the bases just as well), through assumption queries made in a
-  random order.
+  exponents merge the bases just as well), through assumption queries.
+* Sympy makes those queries in a random order, so whether one of them reached
+  the primality test, and how long they all took, was a matter of chance: a
+  potential could pass at submit and be refused in the worker (W2
+  caps-random-verdict). Within the block their order is fixed, alphabetical with
+  the two about primes last, so both do the same work.
 
 All of it applies only within :func:`limited_powers`, on the thread that entered
 it: the functions are sympy's own everywhere else.
@@ -35,6 +39,7 @@ it: the functions are sympy's own everywhere else.
 from __future__ import annotations
 
 import functools
+import importlib
 import math
 import sys
 import threading
@@ -54,7 +59,12 @@ MAX_ROOT_BASE_BITS = 4096
 
 
 class TooManyDigits(ValueError):
-    """An exact power sympy was about to compute, or take the root of, is too long."""
+    """An exact power sympy was about to compute, or take the root of, is longer
+    than ``bits``."""
+
+    def __init__(self, bits: int = MAX_POWER_BITS) -> None:
+        super().__init__(f"more than {bits} bits")
+        self.bits = bits
 
 
 class _Thread(threading.local):
@@ -103,7 +113,7 @@ def _limit(cls: type[sp.Rational]) -> None:
                 raise TooManyDigits
             if (cls is sp.Integer and expt.q > 1
                     and abs(self.p).bit_length() > MAX_ROOT_BASE_BITS):
-                raise TooManyDigits
+                raise TooManyDigits(MAX_ROOT_BASE_BITS)
             # (A negative power is turned round first and comes back here.)
             if (cls is sp.Integer and expt.q > 1 and expt.p > 0
                     and _root_bits(abs(self.p), expt) > MAX_ROOT_BITS):
@@ -125,7 +135,7 @@ def _limit_primality_test() -> None:
         # (Raised, not answered "unknown": is_prime and is_composite would then
         # ask each other without end.)
         if _THREAD.limited and int(n).bit_length() > MAX_ROOT_BASE_BITS:
-            raise TooManyDigits
+            raise TooManyDigits(MAX_ROOT_BASE_BITS)
         return original(n)
 
     primetest.isprime = isprime  # Integer._eval_is_prime imports it at each call
@@ -133,3 +143,22 @@ def _limit_primality_test() -> None:
 
 
 _limit_primality_test()
+
+
+def _order_the_queries() -> None:
+    # (The package has a function of the module's name, so an import statement
+    # finds that.)
+    assumptions = importlib.import_module("sympy.core.assumptions")
+    original: Callable[[list[str]], None] = assumptions.shuffle
+
+    @functools.wraps(original)
+    def shuffle(facts: list[str]) -> None:
+        if _THREAD.limited:
+            facts.sort(key=lambda fact: (fact in ("composite", "prime"), fact))
+        else:
+            original(facts)
+
+    assumptions.shuffle = shuffle  # type: ignore[attr-defined]
+
+
+_order_the_queries()

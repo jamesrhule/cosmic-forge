@@ -29,6 +29,7 @@ from typing import Any
 
 import yaml
 from qcompass_core import BackendRequest, Manifest
+from qcompass_core.quantum_path import quantum_kernel
 from qcompass_core.registry import get_simulation
 
 from .schemas import FixtureManifest, NumericalBudget, SuiteDomain
@@ -350,6 +351,10 @@ def _resolve_payload(manifest: FixtureManifest) -> dict[str, Any] | None:
 
 
 def _extract_primary_metric(result: Any, metric: str) -> float | None:
+    if metric == "quantum_energy" and quantum_kernel(
+        getattr(result, "path_taken", None), getattr(result, "metadata", None),
+    ) is None:
+        return None  # a stand-in's number is the classical energy (R7)
     direct = getattr(result, metric, None)
     if direct is not None:
         try:

@@ -476,6 +476,7 @@
           },
           "seed": {
             "default": 0,
+            "minimum": 0,
             "title": "Seed",
             "type": "integer"
           }
@@ -511,6 +512,7 @@
           },
           "seed": {
             "default": 0,
+            "minimum": 0,
             "title": "Seed",
             "type": "integer"
           }
@@ -546,6 +548,7 @@
           },
           "seed": {
             "default": 0,
+            "minimum": 0,
             "title": "Seed",
             "type": "integer"
           }
@@ -1053,6 +1056,7 @@
       },
       "seed": {
         "default": 0,
+        "minimum": 0,
         "title": "Seed",
         "type": "integer"
       },

@@ -276,6 +276,30 @@
       "checked": "2026-12-22"
     },
     {
+      "file": "packages/qfull-condmat/README.md",
+      "entry": "",
+      "id": "cond-mat/9809163",
+      "where": "Eq. (13) and Table I",
+      "says": "Ground-state energy per site of the infinite periodic spin-1/2 chain: (E_A - E_F)/JN = -ln 2 with E_F/JN = 1/4.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "packages/qfull-condmat/src/qfull_cm/audit/test_s_cm_2.py",
+      "entry": "",
+      "id": "cond-mat/9809163",
+      "where": "Eq. (13) and Table I",
+      "says": "Ground-state energy per site of the infinite periodic spin-1/2 chain: (E_A - E_F)/JN = -ln 2 with E_F/JN = 1/4.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "packages/qfull-condmat/src/qfull_cm/instances/heisenberg_chain_10.yaml",
+      "entry": "",
+      "id": "cond-mat/9809163",
+      "where": "Eq. (13) and Table I",
+      "says": "Ground-state energy per site of the infinite periodic spin-1/2 chain: (E_A - E_F)/JN = -ln 2 with E_F/JN = 1/4.",
+      "checked": "2026-12-22"
+    },
+    {
       "file": "packages/qcompass-bench/src/qcompass_bench/manifests/condmat/otoc-loschmidt.yaml",
       "entry": "",
       "id": "2506.10191",
@@ -521,6 +545,142 @@
       "id": "1807.06209",
       "where": "Table 2, column TT,TE,EE+lowE+lensing",
       "says": "Ω_b h² = 0.02237 ± 0.00015, from which η_B ≈ 6.1e-10 follows. The paper prints no η_B.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "backend/src/ucgle_f1/m7_infer/audit.py",
+      "entry": "S1",
+      "id": "1702.07689",
+      "where": "Eqs. (10), (11) and (13)",
+      "says": "The normalised mode functions and their positive-frequency Bunch-Davies start, from which |α|² − |β|² = 1 follows. The paper prints no Bogoliubov coefficients.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "backend/src/ucgle_f1/m7_infer/audit.py",
+      "entry": "S1",
+      "id": "2007.08029",
+      "where": "Eqs. (2.12) to (2.18)",
+      "says": "The canonically quantised graviton modes and their vacuum. The paper prints no Bogoliubov coefficients.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "backend/src/ucgle_f1/m7_infer/audit.py",
+      "entry": "S2",
+      "id": "1702.07689",
+      "where": "Eq. (9) and the text after it",
+      "says": "With the gravitational Chern-Simons term the two helicities evolve differently.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "backend/src/ucgle_f1/m7_infer/audit.py",
+      "entry": "S3",
+      "id": "2403.09373",
+      "where": "text after Eqs. (19) and (64)",
+      "says": "In four dimensions the Gauss-Bonnet density changes the field equations only through a scalar coupled to it, and without the corrections the propagation is that of general relativity.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "backend/src/ucgle_f1/m7_infer/audit.py",
+      "entry": "S4",
+      "id": "2007.08029",
+      "where": "Eq. (4.8)",
+      "says": "The asymmetry for an effective equation of state w until reheating completes. The paper does not state this check, that H falls monotonically.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "backend/src/ucgle_f1/m7_infer/audit.py",
+      "entry": "S5",
+      "id": "2412.09490",
+      "where": "Eqs. (1), (7), (8), (12) and (14)",
+      "says": "The equations the V4 cross-check uses.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "backend/src/ucgle_f1/m7_infer/audit.py",
+      "entry": "S6",
+      "id": "2007.08029",
+      "where": "Eqs. (3.15) to (3.21)",
+      "says": "The adiabatic subtraction of <RR̃> whose remainder the check measures.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "backend/src/ucgle_f1/m7_infer/audit.py",
+      "entry": "S8",
+      "id": "1807.06209",
+      "where": "Table 2, column TT,TE,EE+lowE+lensing",
+      "says": "Ω_b h² = 0.02237 ± 0.00015, from which the observed η_B ≈ 6.1e-10 follows. The band around it is our own.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "backend/src/ucgle_f1/m7_infer/audit.py",
+      "entry": "S10",
+      "id": "2007.08029",
+      "where": "Eqs. (2.9) and (2.10)",
+      "says": "The kinetic term of one helicity becomes ghost-like above k_phys = 8H/Θ.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "backend/src/ucgle_f1/m7_infer/audit.py",
+      "entry": "S10",
+      "id": "2403.09373",
+      "where": "abstract",
+      "says": "Propagation of gravitational waves in CS-GB gravity. We did not find a ghost bound in it (LEDGER, Decision 23); P1-08 sets this reference.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "backend/src/ucgle_f1/m7_infer/audit.py",
+      "entry": "S13",
+      "id": "2403.09373",
+      "where": "Eqs. (39) to (43)",
+      "says": "The propagation equations of the right- and left-circular polarisations differ. The bound |χ| ≤ 1 is from the definition of χ, not from the paper.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "backend/src/ucgle_f1/m7_infer/audit.py",
+      "entry": "S14",
+      "id": "1807.06209",
+      "where": "Table 2, column TT,TE,EE+lowE+lensing",
+      "says": "Ω_b h² = 0.02237 ± 0.00015, from which the observed η_B ≈ 6.1e-10 follows. The band around it is our own.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "backend/src/ucgle_f1/m7_infer/audit.py",
+      "entry": "S15",
+      "id": "1702.07689",
+      "where": "title page",
+      "says": "One of the five papers the other checks cite, which S15 lists.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "backend/src/ucgle_f1/m7_infer/audit.py",
+      "entry": "S15",
+      "id": "2007.08029",
+      "where": "title page",
+      "says": "One of the five papers the other checks cite, which S15 lists.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "backend/src/ucgle_f1/m7_infer/audit.py",
+      "entry": "S15",
+      "id": "2412.09490",
+      "where": "title page",
+      "says": "One of the five papers the other checks cite, which S15 lists.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "backend/src/ucgle_f1/m7_infer/audit.py",
+      "entry": "S15",
+      "id": "2403.09373",
+      "where": "title page",
+      "says": "One of the five papers the other checks cite, which S15 lists.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "backend/src/ucgle_f1/m7_infer/audit.py",
+      "entry": "S15",
+      "id": "1807.06209",
+      "where": "title page",
+      "says": "One of the five papers the other checks cite, which S15 lists.",
       "checked": "2026-12-22"
     },
     {

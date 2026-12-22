@@ -381,7 +381,7 @@ builder or `compile_potential`. What the second run flagged, each checked by han
 
 - *Five values.*
   - Two are the reference's error: 60 digits lose `phi` beside 1e300. At 1600 digits it agrees with V.
-  - Three are float64's own range at phi = 1.3. In two, `(0.5e-300)**phi` and the like underflow to 0. In the third, `exp(1000*phi**(1/3))**(1 - phi)` is `inf**-0.3`, so V is 0 where the value is 6e-153 (lane notes, Remaining).
+  - Three are float64's own range at phi = 1.3. In two, `(0.5e-300)**phi` and the like underflow to 0. In the third, `exp(1000*phi**(1/3))**(1 - phi)` is `inf**-0.3`, so V is 0 where the value is 6.4e-143 (corrected 2026-12-22, W2 caps-nits, from 6e-153) (lane notes, Remaining).
 - *Six exceptions*, all after the compile. In five, V itself divides by 0 or overflows at those parameters, and the submit check refuses them. One is a MemoryError of the reference's `tanh` of a complex 1e14; the compile takes 0.5 s and 119 MB.
 
 *Linter:* 11,997 new grammar, mutation, depth and size snippets, no disagreement

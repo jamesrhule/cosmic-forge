@@ -28,8 +28,11 @@ arXiv:2007.08029, Sec. 3.2, to ``ADIABATIC_ORDER``):
 
     n_A(k) = N_χ/(24(4π)²) · a_end⁻³ · k³/(2π²) · [Σ_s s k(|h_s′|² − k²|h_s|²) − Σ_s B_s^ad],
 
-and the lepton number of left-handed leptons is n_L = −Q_A
-(γ⁵ ψ_L = −ψ_L, so J_L = −J_A). Y_L = n_L/s at T_reh after w = 0
+and the lepton number of left-handed leptons is n_L = −Q_A. This is V3's
+sign, which M4 uses: V4 Eq. 1 counts N_L − N_R and V3 Eq. 2.24 N_R − N_L, and
+both are read here with one convention for RR̃. V4 itself prints
+n_L,reh = ΔQ_A. The sign is matched to M4's, so the comparison does not test
+it. Y_L = n_L/s at T_reh after w = 0
 reheating: n_L/ρ is taken as conserved and s = (4/3) ρ/T at T_reh, so
 Y_L = n_L(τ_end) · 3 T_reh / (4 ρ_end), ρ_end = 3 H_end² (M_Pl = 1).
 
@@ -44,9 +47,10 @@ fixture about 4e-7 of the band's charge is left at T_reh
 Both routes would be wrong by the same factor, so their agreement says
 nothing about it. Also shared: M2's background, V3's quantisation and the adiabatic expansion (``adiabatic.AdiabaticJ``,
 pinned to V3 Eq. 3.21 order by order by ``tests/unit/test_m4_adiabatic.py``)
-evaluated on this route's own background derivatives. On the pipeline's
-bands the fourth-order counterterm is 2e-7 to 4e-5 of each mode's bracket,
-so no n_L comparison at the run's budget can see an error in its scale;
+evaluated on this route's own background derivatives. On the ``fast`` band
+the fourth-order counterterm is 2e-7 to 4e-5 of each mode's bracket, so no
+n_L comparison at the run's budget can see an error in its scale there (its
+share is 1e-3 at the top of ``standard`` and 0.09 at the top of ``high``);
 using the wrong adiabatic order does show (``tests/unit/test_m4_v4_route.py``).
 """
 

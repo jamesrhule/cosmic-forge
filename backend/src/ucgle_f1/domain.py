@@ -390,6 +390,9 @@ class BudgetComponent(_Frozen):
 
 
 class UncertaintyBudget(_Frozen):
+    """Relative and nominal: fixed figures per module and the tensor sector's
+    truncation, not an estimate of this run's error (PLAN P1-07 computes one)."""
+
     statistical: float
     gridSystematic: float
     schemeSystematic: float

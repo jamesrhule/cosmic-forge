@@ -35,7 +35,7 @@ def render_markdown(entries: Iterable[BenchEntry]) -> str:
         lines.append(
             f"| {r.domain} | {r.fixture} | {r.package_version} | "
             f"{r.wall_seconds:.3f} | {_fmt(r.classical_energy)} | "
-            f"{_fmt(r.quantum_energy)} | {'✓' if r.ok else '✗'} | "
+            f"{_fmt(r.quantum_result)} | {'✓' if r.ok else '✗'} | "
             f"{_truncate(r.provenance_hash, 16)} | "
             f"{_truncate(r.notes, 80)} |"
         )

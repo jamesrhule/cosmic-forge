@@ -8,7 +8,10 @@ which owns the connection pool). A store built without one falls back to
 the same variable and URL rules as the compute API's ``ucgle_f1.db``.
 
 A missing URL raises :class:`DatabaseNotConfigured` whose message is
-``BLOCKED-ON-JAMES:DATABASE_URL``; there is no fallback database (R9).
+``BLOCKED-ON-JAMES:DATABASE_URL``; there is no fallback database (R9). A value
+that is not a Postgres URL raises SQLAlchemy's ``ArgumentError`` with a fixed
+text, whatever SQLAlchemy itself would raise: its own can quote the end of an
+unescaped password, and a missing driver is an ``ImportError``.
 
 SQLAlchemy and psycopg are imported lazily so ``qcompass-core`` itself does
 not depend on them; ``qcompass-router`` and ``qcompass-bench`` do.
@@ -54,6 +57,24 @@ def sqlalchemy_url(url: str) -> str:
     return url
 
 
+def _is_readable(url: str) -> bool:
+    """Whether SQLAlchemy can read ``url`` and it names Postgres through psycopg 3.
+
+    Kept equal to ``ucgle_f1.db.engine._is_readable`` (a test compares them).
+    """
+    import psycopg
+    from psycopg.conninfo import make_conninfo
+    from sqlalchemy import make_url
+    from sqlalchemy.exc import ArgumentError
+
+    try:
+        parsed = make_url(url)
+        make_conninfo(**{k: str(v) for k, v in parsed.query.items()})
+    except (ArgumentError, ValueError, psycopg.ProgrammingError):
+        return False
+    return parsed.drivername == "postgresql+psycopg"
+
+
 def engine_from_env() -> Engine:
     """A pooled engine for the current ``DATABASE_URL`` (one per URL)."""
     raw = os.environ.get("DATABASE_URL", "").strip()
@@ -64,7 +85,10 @@ def engine_from_env() -> Engine:
         engine = _ENGINES.get(url)
         if engine is None:
             from sqlalchemy import create_engine
+            from sqlalchemy.exc import ArgumentError
 
+            if not _is_readable(url):
+                raise ArgumentError("DATABASE_URL is set, but is not a postgresql:// URL that can be read")
             engine = create_engine(url, **ENGINE_KWARGS)
             _ENGINES[url] = engine
         return engine

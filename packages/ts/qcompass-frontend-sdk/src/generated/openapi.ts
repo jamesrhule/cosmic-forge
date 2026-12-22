@@ -1467,6 +1467,11 @@ export interface components {
         ScanListResponse: {
             /** Scans */
             scans: components["schemas"]["ScanEnvelope"][];
+            /**
+             * Unreadable
+             * @description Ids of stored scans that are not in this shape, so they are left out of `scans`.
+             */
+            unreadable?: string[];
         };
         /** SgwbSpectrum */
         SgwbSpectrum: {
@@ -1602,7 +1607,11 @@ export interface components {
                 [key: string]: unknown;
             };
         };
-        /** UncertaintyBudget */
+        /**
+         * UncertaintyBudget
+         * @description Relative and nominal: fixed figures per module and the tensor sector's
+         *     truncation, not an estimate of this run's error (PLAN P1-07 computes one).
+         */
         UncertaintyBudget: {
             /** Gridsystematic */
             gridSystematic: number;
@@ -2408,7 +2417,10 @@ export interface operations {
     lattice_qcd_references_api_qcompass_literature_lattice_qcd_get: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                authorization?: string | null;
+                "x-qcompass-tenant"?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -2455,7 +2467,10 @@ export interface operations {
     nuclear_references_api_qcompass_literature_nuclear_get: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                authorization?: string | null;
+                "x-qcompass-tenant"?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -3441,7 +3456,10 @@ export interface operations {
     metrics_metrics_get: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                authorization?: string | null;
+                "x-qcompass-tenant"?: string | null;
+            };
             path?: never;
             cookie?: never;
         };

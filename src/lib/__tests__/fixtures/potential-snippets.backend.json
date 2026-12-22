@@ -1161,6 +1161,61 @@
       "snippet": "phi\u0000",
       "backend_verdict": "refuse",
       "backend_reason": "custom potential: customPython must be one expression in phi, the canonical form (e.g. 'm**2*phi**2/2' or 'Lambda**4*(1 - cos(phi/f_a))'); 'def V(<name>): return <expression>' is also accepted; it does not parse (source code string cannot contain null bytes)"
+    },
+    {
+      "snippet": "def V(x):\r\n    'a \\\r\nb'\r\n    return x**2",
+      "backend_verdict": "accept",
+      "backend_reason": ""
+    },
+    {
+      "snippet": "def V(x):\r\n    'a\r\nb'\r\n    return x**2",
+      "backend_verdict": "refuse",
+      "backend_reason": "custom potential: customPython must be one expression in phi, the canonical form (e.g. 'm**2*phi**2/2' or 'Lambda**4*(1 - cos(phi/f_a))'); 'def V(<name>): return <expression>' is also accepted; it does not parse (unterminated string literal (detected at line 2), line 2)"
+    },
+    {
+      "snippet": "phi + \\\r\n    1",
+      "backend_verdict": "accept",
+      "backend_reason": ""
+    },
+    {
+      "snippet": "def V(x):\n        'doc'\n\treturn x**2",
+      "backend_verdict": "refuse",
+      "backend_reason": "custom potential: customPython must be one expression in phi, the canonical form (e.g. 'm**2*phi**2/2' or 'Lambda**4*(1 - cos(phi/f_a))'); 'def V(<name>): return <expression>' is also accepted; it does not parse (inconsistent use of tabs and spaces in indentation, line 3)"
+    },
+    {
+      "snippet": "def V(x):\n \t'doc'\n\treturn x**2",
+      "backend_verdict": "refuse",
+      "backend_reason": "custom potential: customPython must be one expression in phi, the canonical form (e.g. 'm**2*phi**2/2' or 'Lambda**4*(1 - cos(phi/f_a))'); 'def V(<name>): return <expression>' is also accepted; it does not parse (inconsistent use of tabs and spaces in indentation, line 3)"
+    },
+    {
+      "snippet": "def V(x):\n\t'doc'\n        return x**2",
+      "backend_verdict": "refuse",
+      "backend_reason": "custom potential: customPython must be one expression in phi, the canonical form (e.g. 'm**2*phi**2/2' or 'Lambda**4*(1 - cos(phi/f_a))'); 'def V(<name>): return <expression>' is also accepted; it does not parse (inconsistent use of tabs and spaces in indentation, line 3)"
+    },
+    {
+      "snippet": "def V(x):\n\t'doc'\n\treturn x**2",
+      "backend_verdict": "accept",
+      "backend_reason": ""
+    },
+    {
+      "snippet": "def V(x):\n \t'doc'\n \treturn x**2",
+      "backend_verdict": "accept",
+      "backend_reason": ""
+    },
+    {
+      "snippet": "def V(x):\n    'doc'\n    \\\n  return x**2",
+      "backend_verdict": "accept",
+      "backend_reason": ""
+    },
+    {
+      "snippet": "def V(x):\n    'doc'\n  \\\n    return x**2",
+      "backend_verdict": "refuse",
+      "backend_reason": "custom potential: customPython must be one expression in phi, the canonical form (e.g. 'm**2*phi**2/2' or 'Lambda**4*(1 - cos(phi/f_a))'); 'def V(<name>): return <expression>' is also accepted; it does not parse (unindent does not match any outer indentation level, line 4)"
+    },
+    {
+      "snippet": "def V(x):\n\t'doc'\n\t\\\n  return x**2",
+      "backend_verdict": "refuse",
+      "backend_reason": "custom potential: customPython must be one expression in phi, the canonical form (e.g. 'm**2*phi**2/2' or 'Lambda**4*(1 - cos(phi/f_a))'); 'def V(<name>): return <expression>' is also accepted; it does not parse (inconsistent use of tabs and spaces in indentation, line 4)"
     }
   ]
 }

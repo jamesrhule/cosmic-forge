@@ -41,6 +41,7 @@ from ..domain import (
     ToolResult,
     ToolResultEvent,
 )
+from .._paths import safe_component
 from ..db.engine import DatabaseNotConfigured
 from . import mcp_server
 from .api_errors import (
@@ -49,6 +50,7 @@ from .api_errors import (
     error_response,
     install_error_handlers,
     invalid_input,
+    require_usable_json,
     status_for,
     validation_problems,
 )
@@ -164,10 +166,9 @@ def _mount_rest(app: FastAPI) -> None:
 
     @app.get("/api/runs/{run_id}", response_model=RunResult)
     def runs(run_id: str, principal: Principal = read) -> dict:
-        try:
-            return _dispatch("get_run", {"run_id": run_id}, tenant=principal.tenant_id)
-        except ServiceError as e:
-            raise HTTPException(404, detail=e.to_dict()) from e
+        # A ServiceError's code sets the status (api_errors): 404 for a run that
+        # is not there, 422 for an id the database refuses, as on /audit.
+        return _dispatch("get_run", {"run_id": run_id}, tenant=principal.tenant_id)
 
     @app.get("/api/runs/{run_id}/audit", response_model=AuditReport)
     def audit(run_id: str, principal: Principal = read) -> dict:
@@ -178,6 +179,7 @@ def _mount_rest(app: FastAPI) -> None:
         # Delegate to start_run with the approval_token extracted from
         # a header-populated field; the frontend passes it in the body.
         from .tools.simulator import StartRunInput, start_run
+        require_usable_json(cfg)
         try:
             req = StartRunInput.model_validate({"approval_token": "", **cfg})
         except ValidationError as e:  # W1-PARAMS: a refused or missing config is 422, not 500
@@ -248,6 +250,8 @@ def _mount_models(app: FastAPI) -> None:
         dependencies=[admin],
     )
     async def _install(mid: str) -> EventSourceResponse:
+        safe_component(mid, "model id")  # before the response starts: 400, not a cut stream
+
         async def gen() -> AsyncIterator[dict]:
             async for ev in install_model(mid):
                 yield {"event": ev.type, "data": ev.model_dump_json()}
