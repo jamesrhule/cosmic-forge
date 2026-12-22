@@ -34,6 +34,7 @@ import types
 from pathlib import Path
 from types import SimpleNamespace
 
+import mpmath
 import numpy as np
 import pytest
 
@@ -48,6 +49,7 @@ from ucgle_f1.m4_anomaly.v4_route import (
     relative_disagreement,
     spectral_lepton_number,
 )
+from ucgle_f1.m6_gw import primordial
 from ucgle_f1.m6_gw.primordial import X_START_SPECTRUM, chiral_tensor_spectrum
 from ucgle_f1.m7_infer.audit import run_s5_anomaly_cross_check, run_s6_adiabatic_residual
 from ucgle_f1.m7_infer.couplings import M3_TAU_START, CouplingArrays, coupling_profile
@@ -278,6 +280,49 @@ def test_spectrum_does_not_depend_on_the_wkb_start(arrays: CouplingArrays) -> No
     b = spectral_lepton_number(
         chiral_tensor_spectrum(arrays, K_FAST, x_start=2.0 * X_START_SPECTRUM), T_REH)
     assert b.Y_L == pytest.approx(a.Y_L, rel=1e-6, abs=0)
+
+
+def test_the_numbers_in_the_docstrings_are_the_ones_measured(arrays: CouplingArrays) -> None:
+    """``primordial.py`` (shared items, WKB start), S6 and ``v4_route.py`` quote these
+    (W2 phys5-docstrings; "k g ~ 1e-12" held at the end of inflation only)."""
+    chain = primordial._M3Chain(arrays)
+
+    def kg(x: float | None) -> list[float]:
+        return [abs(k * float(chain._g(chain.N_end if x is None else chain.N_at(k, x))))
+                for k in K_FAST]
+
+    for x, lo, hi in ((X_START_SPECTRUM, 3.9e-6, 4.5e-6), (1.0, 0.9e-8, 1.3e-8), (None, 2e-13, 2.4e-11)):
+        assert all(lo < v < hi for v in kg(x)), (x, kg(x))
+    spec = chiral_tensor_spectrum(arrays, K_FAST)
+    assert np.all((spec.chi < -1.5e-8) & (spec.chi > -2.0e-8))
+    # The top of each precision's band, and how the integrand grows below it.
+    for top, share, growth in ((1e1, 4.4e-5, 2.76), (1e2, 9.9e-4, 2.5), (1e3, 0.095, None)):
+        k = np.array([top / 1.9, top])
+        s = chiral_tensor_spectrum(arrays, k)
+        ct = AdiabaticJ(4).integrand(k, s.end_background)
+        assert abs(ct[-1] / s.helicity_bracket()[-1]) == pytest.approx(share, rel=0.02)
+        n_A = np.abs(spectral_lepton_number(s, T_REH).n_A)
+        if growth is not None:
+            assert math.log(n_A[1] / n_A[0]) / math.log(1.9) == pytest.approx(growth, abs=0.06)
+
+
+@pytest.mark.parametrize("x", [300.0, 600.0])
+def test_the_wkb_start_admixture_in_de_sitter_is_three_quarters_of_x_to_the_minus_four(x: float) -> None:
+    """|β| of the start's vacuum (u, u′ with ω₀² = 1 − 2/τ², k = 1) in exact modes."""
+    with mpmath.workdps(40):
+        t = mpmath.mpf(-x)
+        w = mpmath.sqrt(1 - 2 / t**2)
+        u = 1 / mpmath.sqrt(w)
+        up = (-1j * w - 0.5 * (2 / t**3) / w**2) * u
+
+        def mode(s: int) -> tuple[mpmath.mpc, mpmath.mpc]:
+            f = lambda y: mpmath.exp(-s * 1j * y) * (1 - s * 1j / y)  # noqa: E731
+            return f(t), mpmath.diff(f, t)
+
+        (f, fp), (e, ep) = mode(+1), mode(-1)
+        beta = (f * up - fp * u) / (f * ep - fp * e)
+        assert abs(beta) == pytest.approx(0.75 * x**-4, rel=1e-3)
+    assert primordial.X_START_SPECTRUM == 300.0
 
 
 def test_v4_route_parity_flip_and_zero_cs_coupling() -> None:

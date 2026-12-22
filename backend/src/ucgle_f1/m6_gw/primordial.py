@@ -23,8 +23,11 @@ Shared: the raw background (M2's trajectory and the coupling functions
 δ_T, Δ, g on it, ``CouplingArrays``), V3's quantisation (u → e^{−ikτ}/√k,
 z² = a² Q/2, V3 Eqs. 2.14/2.18/3.20; the absolute normalisation is pinned
 by the GR tensor spectrum P_T → 2H²/π², tested) and the first-order
-treatment of the CS coupling (k g ~ 1e-12 on the fixture, so the two
-helicities cannot be differenced numerically).
+treatment of the CS coupling. On the fixture's ``fast`` band |k g| is 4e-6
+where the modes start (k/(aH) = 300), 1e-8 at horizon crossing and 2e-13 to
+2e-11 at τ_end, so the terms left out are smaller by that factor. The two
+helicities are not differenced numerically: χ ≈ −2e-8, so the difference of
+two solutions good to 1e-10 would be off by about 1 %.
 
 Not shared:
 
@@ -78,9 +81,9 @@ if TYPE_CHECKING:
     from ..m4_anomaly.adiabatic import Background
     from ..m7_infer.couplings import CouplingArrays
 
-# WKB start of each mode, k/(aH) (sub-horizon). The first-order WKB vacuum in
-# ω₀ leaves a negative-frequency admixture O((aH/k)³) ≈ 4e-8 here; the
-# result's dependence on it is tested (300 vs 600).
+# WKB start of each mode, k/(aH) (sub-horizon). In de Sitter the first-order WKB
+# vacuum in ω₀ has the negative-frequency admixture |β| = 0.75 (aH/k)⁴, 9.3e-11
+# here; the result's dependence on the start is tested (300 vs 600).
 X_START_SPECTRUM = 300.0
 SPECTRUM_RTOL = 1e-10
 

@@ -143,14 +143,24 @@ def run_s5_anomaly_cross_check(pr: PipelineResult) -> AuditCheck:
 
 
 def run_s6_adiabatic_residual(pr: PipelineResult) -> AuditCheck:
-    """What V3's adiabatic subtraction leaves unconverged in the result.
+    """How much of the regularised n_L sits at the UV end of the run's k band.
 
-    The fourth-order subtraction (arXiv:2007.08029 Sec. 3.2) removes Eq.
-    3.21's Λ⁴ term only. On the physical path ``adiabatic_residual`` is the
-    share of the regularised n_L that sits at the UV end of the run's k band
+    On the physical path ``adiabatic_residual`` is that share
     (``uv_band_sensitivity``, ``physical.uv_share``): 0 for a UV-converged
     integral, O(1) while the subtracted integrand still grows at the band's
-    edge. PASS_P below 1e-6, PASS_S below 1e-3, FAIL otherwise (and on NaN).
+    edge. Two things make it large:
+
+    * on the ``fast`` and ``standard`` bands every mode is outside the horizon
+      at τ_end and the counterterm is at most 1e-3 of its bracket. There the
+      share mostly measures where the band cuts off the chiral spectrum, which
+      still grows nearly as k³ (as k**2.6 to k**2.9 on the Kawai-Kim
+      configuration), not what the subtraction leaves;
+    * on a band that reaches the horizon scale, what the fourth-order
+      subtraction leaves (arXiv:2007.08029 Sec. 3.2: it removes Eq. 3.21's Λ⁴
+      term only).
+
+    Either way n_L depends on the band. PASS_P below 1e-6, PASS_S below 1e-3,
+    FAIL otherwise (and on NaN).
     On the legacy path it is that path's trapezoid-vs-quad residual.
     """
     res = float(pr.anomaly.adiabatic_residual)  # type: ignore[attr-defined]
