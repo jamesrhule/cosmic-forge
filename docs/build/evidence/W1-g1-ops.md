@@ -157,13 +157,19 @@ lane notes.
 | `.venv/bin/python -m pytest packages -q --import-mode=importlib` | exit 0: 418 passed, 7 skipped |
 | `cd backend && ../.venv/bin/python -m pytest -q -m "not slow"` | exit 1: 1 failed, 1561 passed, 3 deselected, 1 xfailed |
 | that one failure alone, three times | exit 0 each time: 1 passed, 43 deselected |
-| `scripts/loop_invariants.sh` | exit 0: all nine checks |
+| `scripts/loop_invariants.sh` | exit 1: eight checks pass, `secrets` fails on another branch's commit, see below |
+| `gitleaks git . --redact --no-banner --exit-code 1 --log-opts=HEAD` | exit 0: 638 commits, no leaks |
 | `.venv/bin/ruff check packages` | exit 0 |
 | `actionlint -shellcheck= .github/workflows/*.yml` | exit 0 |
 | `bunx prettier --check docs/qcompass/deployment.md deploy .github/workflows` | exit 0 |
 
 The one failure is again `g1api-worker-test-timing`, and `8af5ef4` is on
 `build/w1-g1-results` only.
+
+`secrets` scans every fetched branch. Its one finding is `generic-api-key` at
+`backend/tests/test_domain_results.py:311` in `3113e66`, a commit of
+`build/w1-g1-results`. The line is a comment that lists finding ids, not a
+secret, and no commit of this branch has it.
 
 The "before" figures in the first table were run a second time, on a fresh
 copy of `e050a34`, for the nine test files that have one: the same counts.

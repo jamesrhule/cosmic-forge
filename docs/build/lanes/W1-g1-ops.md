@@ -85,6 +85,18 @@ three LOWs and one NIT were on lines this lane wrote, so they are fixed too:
 +| W1 | P4-01 | DONE | evidence/P4-01.md | contract test: every @endpoint annotation (24 at Gate 1), 22 fixtures; correction 9 verdict API behind admin role; static verdict 404 |
 ```
 
+`.gitleaksignore`, coordinator or G1-RESULTS. gitleaks takes a comment in
+`3113e66` (`build/w1-g1-results`) for an API key: it lists the finding ids
+`g1api-submit-500, g1api-scans-500, ...`. The commit stays in the history, so
+rewording the comment is not enough. Until this line is on a branch, the
+`secrets` job and `loop_invariants.sh` fail there, because both scan every
+fetched branch:
+
+```diff
++# A comment that lists finding ids (lane G1-RESULTS), not a key.
++3113e6654037c8d917b37d4517393cd6b65bcdd1:backend/tests/test_domain_results.py:generic-api-key:311
+```
+
 `packages/qcompass-core/src/qcompass_core/db.py`, for the lane that takes the
 residual `g1api-bad-database-url`: the router's `CalibrationCache()` gets the
 same `ValueError` from `engine_from_env()`, with the end of the password in
