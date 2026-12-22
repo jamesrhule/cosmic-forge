@@ -2467,6 +2467,7 @@
       },
       "UncertaintyBudget": {
         "additionalProperties": false,
+        "description": "Relative and nominal: fixed figures per module and the tensor sector's\ntruncation, not an estimate of this run's error (PLAN P1-07 computes one).",
         "properties": {
           "gridSystematic": {
             "title": "Gridsystematic",

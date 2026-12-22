@@ -1455,7 +1455,11 @@ export interface components {
                 [key: string]: unknown;
             };
         };
-        /** UncertaintyBudget */
+        /**
+         * UncertaintyBudget
+         * @description Relative and nominal: fixed figures per module and the tensor sector's
+         *     truncation, not an estimate of this run's error (PLAN P1-07 computes one).
+         */
         UncertaintyBudget: {
             /** Gridsystematic */
             gridSystematic: number;

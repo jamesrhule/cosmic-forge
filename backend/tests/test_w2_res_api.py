@@ -1,7 +1,7 @@
 """W2-RES-API: the API and service residuals of Gate 1, one test each or more.
 
-Every test here fails on 3accb5a (``docs/build/evidence/W2-RES-API.md`` has
-the run). Residuals whose code is in a package have their tests there:
+Each residual's tests fail on 3accb5a (``docs/build/evidence/W2-RES-API.md``
+has the run). Residuals whose code is in a package have their tests there:
 ``qcompass-core/tests/test_molecule.py`` (g1res-model-limits),
 ``qcompass-bench/tests/test_quantum_results.py`` (g1res-bench-quantum),
 ``test_cli_without_database.py`` (ops1-foreign-driver) and
@@ -457,3 +457,25 @@ def test_only_these_routes_answer_without_a_credential(api: Api) -> None:
             if resp.status_code != 401:
                 answered.add(f"{method.upper()} {path}")
     assert answered == public
+
+
+# ── phys5-budget: the number is called nominal wherever it is shown ─────────
+
+
+def test_the_uncertainty_budget_is_called_nominal_where_it_is_shown(api: Api) -> None:
+    """P1-07 computes a budget; until then S9's value, S5's tolerance and the API's
+    ``eta_B.budget`` are fixed figures, and each place says so."""
+    from types import SimpleNamespace
+
+    from ucgle_f1.m7_infer.audit import run_s5_anomaly_cross_check, run_s9_precision_budget
+
+    pr: Any = SimpleNamespace(
+        modes=SimpleNamespace(unitarity_drift=[1e-13]), tensor_validity=None,
+        anomaly=SimpleNamespace(delta_Q_A_V4=1.0, delta_N_L=1.0, v4_rel_disagreement=1e-6),
+    )
+    s9, s5 = run_s9_precision_budget(pr), run_s5_anomaly_cross_check(pr)
+    assert s9.value == s5.tolerance == pytest.approx(2.45e-3, rel=1e-2)
+    for shown in (s9.notes, s5.notes):
+        assert "nominal" in shown and "not an estimate of this run's error" in shown
+    schema = api.client.app.openapi()["components"]["schemas"]["UncertaintyBudget"]  # type: ignore[attr-defined]
+    assert "nominal" in schema["description"]

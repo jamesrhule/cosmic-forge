@@ -119,7 +119,7 @@ def run_s5_anomaly_cross_check(pr: PipelineResult) -> AuditCheck:
     Until round 5 this compared two evaluations of one ODE solution (ratio 1
     by construction), and before P1-04 two unnormalised proxies.
     """
-    from .pipeline import ETA_B_MAX_REL_UNCERTAINTY, _budget_total
+    from .pipeline import BUDGET_IS_NOMINAL, ETA_B_MAX_REL_UNCERTAINTY, _budget_total
 
     dQ = pr.anomaly.delta_Q_A_V4  # type: ignore[attr-defined]
     dN = pr.anomaly.delta_N_L  # type: ignore[attr-defined]
@@ -133,7 +133,7 @@ def run_s5_anomaly_cross_check(pr: PipelineResult) -> AuditCheck:
         verdict = "PASS_S"
     else:
         verdict = "FAIL"
-    notes = "" if np.isfinite(rel) else (
+    notes = f"The tolerance is {BUDGET_IS_NOMINAL}." if np.isfinite(rel) else (
         getattr(pr.anomaly, "v4_error", None) or "no independent V4 comparison on this path")
     return _mk(
         "S5", "V4 anomaly cross-check (independent spectral route)", verdict,
@@ -182,13 +182,13 @@ def run_s8_sphaleron_decoupling(pr: PipelineResult) -> AuditCheck:
 
 
 def run_s9_precision_budget(pr: PipelineResult) -> AuditCheck:
-    from .pipeline import _budget_total
+    from .pipeline import BUDGET_IS_NOMINAL, _budget_total
 
     b = _budget_total(pr)
     return _mk(
         "S9", "Uncertainty budget ≤ 1%",
         "PASS_P" if b.total < 1e-2 else "FAIL",
-        value=b.total, tolerance=1e-2,
+        value=b.total, tolerance=1e-2, notes=f"The value is {BUDGET_IS_NOMINAL}.",
     )
 
 
