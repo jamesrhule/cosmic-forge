@@ -40,16 +40,40 @@ JOB_KINDS = (
 COMPUTE_CLASSES = ("cpu", "gpu_small", "gpu_large", "qpu", "edge")
 TERMINAL_RUN_STATUSES = frozenset({"completed", "failed", "canceled"})
 
-# The compute class of a run, by its precision. The one rule for every submit
-# route (r2-capabilities-7). High precision runs on cpu too: the pipeline has
-# no GPU path until P1-13, which moves "high" to gpu_small here.
-_CLASS_FOR_PRECISION = {"fast": "cpu", "standard": "cpu", "high": "cpu"}
+# The compute classes a cosmology run may be queued in, by its precision, best first.
+# The one rule for every submit route (r2-capabilities-7). "high" is M3's GPU path
+# (P1-13); a cpu worker computes the same with scipy, more slowly. Everything else,
+# and every other domain, is cpu work.
+_CLASSES_FOR_PRECISION = {"high": ("gpu_small", "cpu")}
 
 
-def compute_class_for(config: dict[str, Any]) -> str:
-    """The compute class a run with this ``config`` is queued in."""
-    precision = config.get("precision")
-    return _CLASS_FOR_PRECISION.get(precision, "cpu") if isinstance(precision, str) else "cpu"
+def run_precision(config: dict[str, Any]) -> str | None:
+    """The precision of a cosmology run's ``config``, else None.
+
+    ``/api/runs`` stores the run's fields in the config itself, the workbench's
+    ``/api/qcompass/domains/cosmology.ucglef1/runs`` as the problem of its manifest.
+    """
+    if config.get("domain") != "cosmology":
+        return None
+    manifest = config.get("manifest")
+    fields = manifest.get("problem") if isinstance(manifest, dict) else config
+    precision = fields.get("precision") if isinstance(fields, dict) else None
+    return precision if isinstance(precision, str) else None
+
+
+def compute_class_for(config: dict[str, Any], *, gpu_access: bool = True) -> str:
+    """The compute class a run with this ``config`` is queued in.
+
+    The first of its classes that a worker serves and, without ``gpu_access`` (a plan
+    that has none), is no GPU class. When no worker serves any of them it is the last
+    one, which :meth:`JobQueue.enqueue_run` refuses.
+    """
+    from .plans import GPU_CLASSES
+
+    classes = _CLASSES_FOR_PRECISION.get(run_precision(config) or "", ("cpu",))
+    served = served_compute_classes()
+    usable = (c for c in classes if c in served and (gpu_access or c not in GPU_CLASSES))
+    return next(usable, classes[-1])
 
 
 def served_compute_classes() -> frozenset[str]:
@@ -175,25 +199,27 @@ class JobQueue:
         ``run_id`` is the server-generated primary key; ``client_run_id`` is
         the caller's own name for the run, unique within its tenant.
 
-        The class is :func:`compute_class_for` the config unless the caller
-        names one. A class no worker serves is refused here (NOT_IMPLEMENTED):
-        its job would wait for ever and hold one of the tenant's concurrent
-        slots.
+        The class is :func:`compute_class_for` the config and the tenant's plan
+        unless the caller names one. A class no worker serves is refused here
+        (NOT_IMPLEMENTED): its job would wait for ever and hold one of the
+        tenant's concurrent slots.
         """
         if kind not in JOB_KINDS:
             raise ValueError(f"unknown job kind {kind!r}")
-        compute_class = compute_class or compute_class_for(config)
-        if compute_class not in COMPUTE_CLASSES:
+        if compute_class is not None and compute_class not in COMPUTE_CLASSES:
             raise ValueError(f"unknown compute class {compute_class!r}")
-        if compute_class not in served_compute_classes():
-            from .domain import ServiceError
-
-            raise ServiceError(
-                "NOT_IMPLEMENTED", f"no worker serves compute class {compute_class} in this deployment",
-            )
-        from .plans import enforce_at_enqueue
+        from .plans import enforce_at_enqueue, has_gpu_access
 
         with self._engine.begin() as conn:
+            if compute_class is None:
+                gpu_access = not enforce_limits or has_gpu_access(conn, tenant_uuid)
+                compute_class = compute_class_for(config, gpu_access=gpu_access)
+            if compute_class not in served_compute_classes():
+                from .domain import ServiceError
+
+                raise ServiceError(
+                    "NOT_IMPLEMENTED", f"no worker serves compute class {compute_class} in this deployment",
+                )
             if enforce_limits:
                 enforce_at_enqueue(
                     conn, tenant_uuid, compute_class,
@@ -208,7 +234,7 @@ class JobQueue:
                 {
                     "id": run_id, "tenant": tenant_uuid, "label": label, "alias": client_run_id,
                     "config": _dumps(config),
-                    "precision": config.get("precision") if isinstance(config.get("precision"), str) else None,
+                    "precision": run_precision(config),
                 },
             )
             job_id = conn.execute(
@@ -665,5 +691,6 @@ __all__ = [
     "compute_class_for",
     "get_queue",
     "reset_queue",
+    "run_precision",
     "served_compute_classes",
 ]

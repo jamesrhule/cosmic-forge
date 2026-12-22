@@ -15,7 +15,8 @@ lease (job, worker id, attempt) and stops answering once the attempt is
 abandoned. The heartbeat thread and ``/healthz`` stay in this process.
 The child's address space is capped to what the container has left, so a job
 too large for this worker fails once with JOB_OUT_OF_MEMORY and the instance
-lives on (critic-worker-memory).
+lives on (critic-worker-memory). A GPU job is watched instead: this process
+stops it when the memory it holds passes the same bound (P1-13).
 
 A failed run records why in words a client may read (:func:`_failure_of`):
 validation text, or a stable code. The exception itself goes to this
@@ -49,7 +50,7 @@ from multiprocessing.connection import wait as wait_for
 from typing import Any
 
 from .jobs import COMPUTE_CLASSES, JOB_KINDS, TERMINAL_RUN_STATUSES, Job, JobQueue, RunFailure
-from .proc_limits import cap_address_space, memory_limit_bytes, resident_bytes
+from .proc_limits import anonymous_bytes, cap_address_space, memory_limit_bytes, resident_bytes
 from .proc_limits import confine_child as _confine_child
 from .proc_limits import cpu_count as _cpu_count
 
@@ -367,6 +368,9 @@ _CPU_SLACK_SECONDS = 30
 # Memory of the container kept back from a job, for the worker process itself
 # and for what the address-space cap doesn't see (page tables, kernel memory).
 _MEMORY_RESERVE_BYTES = 256 << 20
+# The same for a GPU job, which is measured every _WAIT_POLL_SECONDS and not capped:
+# also what it may allocate between two looks.
+_WATCHED_RESERVE_BYTES = 1 << 30
 # Address space that NumPy's and SciPy's thread pools reserve per CPU and never
 # touch (measured: about 130 MiB on one CPU, 210 on two, 370 on four). A cap
 # on address space counts it, so the job is given that much more.
@@ -412,6 +416,13 @@ def _authored(exc: BaseException) -> str | None:
     return text
 
 
+def _out_of_memory(memory_bytes: int | None) -> RunFailure:
+    size = "" if memory_bytes is None else f" ({memory_bytes / (1 << 30):.1f} GiB)"
+    return RunFailure(
+        "JOB_OUT_OF_MEMORY", f"The run needs more memory than a job may use here{size}. Choose a smaller problem.",
+    )
+
+
 def _failure_of(exc: BaseException, memory_bytes: int | None = None) -> RunFailure:
     """What a client is told about a job that raised ``exc`` (gate-live-6):
     validation text or a stable code, never the raw exception or a path."""
@@ -422,10 +433,7 @@ def _failure_of(exc: BaseException, memory_bytes: int | None = None) -> RunFailu
     # Loaded whenever a plugin raised it; UCGLE-F1 runs don't need qcompass-core.
     reference_error = getattr(sys.modules.get("qcompass_core.errors"), "ClassicalReferenceError", ())
     if isinstance(exc, MemoryError):
-        size = "" if memory_bytes is None else f" ({memory_bytes / (1 << 30):.1f} GiB)"
-        return RunFailure(
-            "JOB_OUT_OF_MEMORY", f"The run needs more memory than a job may use here{size}. Choose a smaller problem.",
-        )
+        return _out_of_memory(memory_bytes)
     if isinstance(exc, ValidationError):
         from .m8_agent.api_errors import validation_problems
 
@@ -712,13 +720,22 @@ class Worker:
         """What ``job`` may use: the container's memory less this process and the reserve.
 
         None, no cap, for the GPU classes: CUDA reserves far more address
-        space than it uses, and RLIMIT_AS counts what is reserved.
+        space than it uses, and RLIMIT_AS counts what is reserved. They have
+        :meth:`_watched_memory_bytes`.
         """
         from .plans import GPU_CLASSES
 
         if self.memory_bytes is None or job.compute_class in GPU_CLASSES:
             return None
         return max(self.memory_bytes - (resident_bytes() or 0) - _MEMORY_RESERVE_BYTES, 0)
+
+    def _watched_memory_bytes(self, job: Job) -> int | None:
+        """What a GPU job may hold before this process stops it; None for every other class."""
+        from .plans import GPU_CLASSES
+
+        if self.memory_bytes is None or job.compute_class not in GPU_CLASSES:
+            return None
+        return max(self.memory_bytes - (resident_bytes() or 0) - _WATCHED_RESERVE_BYTES, 0)
 
     def _run_child(self, attempt: _Attempt, handler: Handler) -> tuple[str, Any]:
         """Run ``handler`` in a child process until it reports, or until the
@@ -759,6 +776,7 @@ class Worker:
     def _wait_child(self, attempt: _Attempt, proc: Any, conn: Connection) -> tuple[str, Any]:
         job = attempt.job
         deadline = time.monotonic() + self.job_timeout_seconds
+        watched = self._watched_memory_bytes(job)
         lost_lease = RunFailure(
             "JOB_LEASE_LOST",
             f"Attempt {job.attempts} at this run was cancelled, or taken over after its worker went quiet; "
@@ -781,6 +799,9 @@ class Worker:
                     "JOB_TIMEOUT",
                     f"The run exceeded the {self.job_timeout_seconds:g}s time limit and was stopped.",
                 )
+            if watched is not None and (anonymous_bytes(proc.pid) or 0) > watched:
+                attempt.lost.set()  # nothing the child asks for is applied from here on
+                return "abandoned", _out_of_memory(watched)
             ready = wait_for([conn, proc.sentinel], timeout=min(remaining, _WAIT_POLL_SECONDS))
             if conn in ready or conn.poll():
                 try:

@@ -13,7 +13,8 @@ Machine-readable errors (``ServiceError`` codes, HTTP status via
 - ``PLAN_CONCURRENT_JOBS_EXCEEDED`` (429): queued + running jobs already
   equal ``maxConcurrentJobs``.
 - ``PLAN_GPU_REQUIRED`` (402): a ``gpu_small``/``gpu_large`` job on a tier
-  without ``gpuAccess``.
+  without ``gpuAccess``. A run whose class the queue chooses is never refused
+  for it: it goes to the cpu class (``jobs.compute_class_for``).
 - ``PLAN_TIMELINE_BYTES_EXCEEDED`` (402): a timeline larger than
   ``maxTimelineBytes``.
 
@@ -74,6 +75,15 @@ def check_timeline_bytes(tier: str | None, size: int) -> None:
             f"timeline of {size} bytes exceeds the {name} plan's {lim.maxTimelineBytes} bytes",
             tier=name, limit=lim.maxTimelineBytes, used=size,
         )
+
+
+def has_gpu_access(conn: Connection, tenant_uuid: str) -> bool:
+    """Whether the tenant's plan includes the GPU classes."""
+    tier = conn.execute(
+        text("select subscription_tier::text from public.tenants where id = cast(:t as uuid)"),
+        {"t": tenant_uuid},
+    ).scalar()
+    return limits_for(tier)[1].gpuAccess
 
 
 def enforce_at_enqueue(

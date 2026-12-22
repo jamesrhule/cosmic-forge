@@ -7,6 +7,7 @@ text a client must never see.
 from __future__ import annotations
 
 import os
+import time
 from typing import Any
 
 SECRET = "internal-detail-8f3a"
@@ -79,10 +80,23 @@ def fail(ctx: Any) -> dict[str, Any]:
 
 
 def allocate(ctx: Any) -> dict[str, Any]:
-    """Takes ``payload["mib"]`` MiB and touches every page of it."""
+    """Takes ``payload["mib"]`` MiB, touches every page of it and keeps it ``hold`` seconds."""
     import numpy as np
 
     ctx.queue.set_run_status(ctx.run_id, "running")
     block = np.ones(int(ctx.job.payload["mib"]) << 17)
+    time.sleep(float(ctx.job.payload.get("hold", 0)))
     ctx.queue.set_run_status(ctx.run_id, "completed")
     return {"sum": float(block[0])}
+
+
+def reserve(ctx: Any) -> dict[str, Any]:
+    """Maps ``payload["gib"]`` GiB of address space without using it, and works a moment."""
+    import mmap
+
+    ctx.queue.set_run_status(ctx.run_id, "running")
+    flags = mmap.MAP_PRIVATE | mmap.MAP_ANONYMOUS
+    with mmap.mmap(-1, int(ctx.job.payload["gib"]) << 30, flags=flags, prot=0):  # PROT_NONE
+        time.sleep(0.5)
+    ctx.queue.set_run_status(ctx.run_id, "completed")
+    return {}

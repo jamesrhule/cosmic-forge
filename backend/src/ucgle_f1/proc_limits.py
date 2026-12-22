@@ -65,9 +65,9 @@ def confine_child(parent_pid: int, cpu_seconds: int, *, niceness: int = 0) -> No
         log.warning("could not set RLIMIT_CPU for a child process", exc_info=True)
 
 
-def _proc_status_bytes(field: str) -> int | None:
+def _proc_status_bytes(field: str, pid: int | None = None) -> int | None:
     try:
-        with open("/proc/self/status", encoding="ascii") as status:
+        with open(f"/proc/{pid or 'self'}/status", encoding="ascii") as status:
             for line in status:
                 if line.startswith(f"{field}:"):
                     return int(line.split()[1]) * 1024
@@ -84,6 +84,15 @@ def address_space_bytes() -> int | None:
 def resident_bytes() -> int | None:
     """The memory this process holds now (Linux ``VmRSS``), or None."""
     return _proc_status_bytes("VmRSS")
+
+
+def anonymous_bytes(pid: int) -> int | None:
+    """The memory process ``pid`` holds that no file backs (Linux ``RssAnon``), or None.
+
+    What a container cannot take back. Address space a process only reserved, as CUDA
+    does for the whole device, is not in it, and neither are the pages of its libraries.
+    """
+    return _proc_status_bytes("RssAnon", pid)
 
 
 _MEMORY_ENV = "QCOMPASS_WORKER_MEMORY"
@@ -146,6 +155,6 @@ def cap_address_space(headroom_bytes: int) -> int | None:
 
 
 __all__ = [
-    "address_space_bytes", "cap_address_space", "confine_child", "cpu_count",
+    "address_space_bytes", "anonymous_bytes", "cap_address_space", "confine_child", "cpu_count",
     "memory_limit_bytes", "resident_bytes",
 ]

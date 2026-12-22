@@ -30,7 +30,7 @@ import yaml
 from ucgle_f1 import proc_limits
 from ucgle_f1.jobs import JobQueue
 from ucgle_f1.m8_agent.auth import get_auth_store
-from ucgle_f1.worker import _MEMORY_RESERVE_BYTES, HANDLERS, Worker
+from ucgle_f1.worker import _MEMORY_RESERVE_BYTES, _WATCHED_RESERVE_BYTES, HANDLERS, Worker
 
 REPO = Path(__file__).resolve().parents[2]
 MIB = 1 << 20
@@ -89,13 +89,40 @@ def test_a_job_over_the_memory_limit_fails_once_and_the_worker_goes_on() -> None
 
 
 def test_gpu_jobs_are_not_capped_by_address_space() -> None:
-    """CUDA reserves address space for the whole device; P1-13 brings the first such job."""
+    """CUDA reserves address space for the whole device."""
     _enqueue("run_class", {})
     job = JobQueue().claim("w", ["cpu"])
     assert job is not None
     worker = _worker(512)
     assert 0 < (worker._job_memory_bytes(job) or 0) <= 512 * MIB
     assert worker._job_memory_bytes(dataclasses.replace(job, compute_class="gpu_small")) is None
+
+
+@pytest.mark.usefixtures("one_cpu")
+def test_a_gpu_job_over_the_memory_limit_is_stopped_and_one_that_only_reserves_is_not(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """P1-13: a GPU job has no cap (Decision-by-build 88), so the worker watches what it
+    holds. ``reserve`` maps 64 GiB as CUDA does and touches none of it."""
+    monkeypatch.setenv("QCOMPASS_SERVED_CLASSES", "cpu,gpu_small")
+
+    def run(run_id: str, handler: Any, payload: dict[str, Any]) -> tuple[str, int, str | None]:
+        JobQueue().enqueue_run(
+            run_id=run_id, tenant_uuid=get_auth_store().ensure_tenant("acme"), kind="qcompass.run",
+            payload=payload, label=run_id, config={"domain": "condmat", "kind": "qcompass.run"},
+            compute_class="gpu_small", enforce_limits=False,
+        )
+        memory = (proc_limits.resident_bytes() or 0) + _WATCHED_RESERVE_BYTES + 512 * MIB
+        worker = Worker(JobQueue(), ("gpu_small",), memory_bytes=memory,
+                        handlers={**HANDLERS, "qcompass.run": handler})
+        assert worker.run_once() and worker.healthy()
+        return _job(run_id)
+
+    status, attempts, error = run("run_gpu_huge", handlers.allocate, {"mib": 1024, "hold": 60})
+    assert (status, attempts) == ("failed", 1)
+    assert error is not None and error.startswith("JOB_OUT_OF_MEMORY: ") and "0.5 GiB" in error, error
+    assert run("run_gpu_small", handlers.allocate, {"mib": 64})[0] == "succeeded"
+    assert run("run_gpu_reserve", handlers.reserve, {"gib": 64})[0] == "succeeded"
 
 
 HEISENBERG_12 = {

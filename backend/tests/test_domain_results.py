@@ -454,25 +454,76 @@ _HIGH = {
 }
 
 
-@pytest.mark.parametrize("route", ["/api/runs", "/api/qcompass/domains/cosmology.ucglef1/runs"])
-def test_high_precision_runs_on_cpu_from_both_routes_and_every_plan(api, route: str) -> None:  # type: ignore[no-untyped-def]
+_RUN_ROUTES = ["/api/runs", "/api/qcompass/domains/cosmology.ucglef1/runs"]
+
+
+def _submit(api: Any, route: str, tier: str, config: dict[str, Any] = _HIGH) -> Any:
     from ucgle_f1.m8_agent.memory import get_store
 
     client, headers = api
     with psycopg.connect(_url(), autocommit=True) as conn:
-        conn.execute("update public.tenants set subscription_tier = 'free' where slug = 'acme'")
-    body: dict[str, Any] = _HIGH
+        conn.execute("update public.tenants set subscription_tier = %s where slug = 'acme'", (tier,))
+    body: dict[str, Any] = config
     if route == "/api/runs":  # the agent route needs a recorded hypothesis and an approval (A6)
         store = get_store()
         hypothesis = store.record_hypothesis("c_high", "high precision", tenant="acme").hypothesisId
         body = {
-            "config": {**_HIGH, "agent": {"conversationId": "c_high", "hypothesisId": hypothesis}},
+            "config": {**config, "agent": {"conversationId": "c_high", "hypothesisId": hypothesis}},
             "approval_token": store.issue_approval(["start_run"], ttl_seconds=60, tenant="acme").tokenId,
         }
-    resp = client.post(route, json=body, headers=headers)
+    return client.post(route, json=body, headers=headers)
+
+
+@pytest.mark.parametrize("route", _RUN_ROUTES)
+def test_high_precision_runs_on_cpu_from_both_routes_and_every_plan(api, route: str) -> None:  # type: ignore[no-untyped-def]
+    resp = _submit(api, route, "free")
     assert resp.status_code in (200, 202), resp.text
     assert _stored("jobs", "compute_class::text") == ["cpu"]
     assert JobQueue().claim("cpu-worker", ["cpu"]) is not None, "a cpu worker claims it"
+
+
+@pytest.mark.parametrize("route", _RUN_ROUTES)
+@pytest.mark.parametrize(("served", "tier", "precision", "expected"), [
+    ("cpu,gpu_small", "pro", "high", "gpu_small"),
+    ("cpu,gpu_small", "pro", "standard", "cpu"),
+    # A plan without GPU access keeps "high": a cpu worker computes the same (R2).
+    ("cpu,gpu_small", "free", "high", "cpu"),
+    # g1res-class-rule: never a class without a worker.
+    ("cpu", "pro", "high", "cpu"),
+    ("cpu,gpu_large", "pro", "high", "cpu"),
+    ("gpu_small", "pro", "high", "gpu_small"),
+    ("gpu_small", "free", "high", None),
+    ("gpu_small", "pro", "fast", None),
+])
+def test_the_class_of_a_run_is_one_that_a_worker_serves(  # type: ignore[no-untyped-def]
+    api, monkeypatch: pytest.MonkeyPatch, route: str, served: str, tier: str, precision: str,
+    expected: str | None,
+) -> None:
+    monkeypatch.setenv("QCOMPASS_SERVED_CLASSES", served)
+    resp = _submit(api, route, tier, {**_HIGH, "precision": precision})
+    if expected is None:
+        assert resp.status_code == 501 and "NOT_IMPLEMENTED" in resp.text, resp.text
+        assert _stored("runs", "id") == [], "nothing was queued"
+        return
+    assert resp.status_code in (200, 202), resp.text
+    assert _stored("jobs", "compute_class::text") == [expected]
+    assert _stored("runs", "precision") == [precision]
+    assert JobQueue().claim("a-worker", served.split(",")) is not None, "a worker claims it"
+
+
+def test_only_a_cosmology_run_has_a_gpu_class(monkeypatch: pytest.MonkeyPatch) -> None:
+    from ucgle_f1.jobs import compute_class_for
+
+    monkeypatch.setenv("QCOMPASS_SERVED_CLASSES", "cpu,gpu_small,gpu_large")
+    problem = {"precision": "high"}
+    assert compute_class_for({"domain": "cosmology", "precision": "high"}) == "gpu_small"
+    assert compute_class_for({"domain": "cosmology", "manifest": {"problem": problem}}) == "gpu_small"
+    for config in (
+        {"domain": "hep", "manifest": {"problem": problem}}, {"domain": "hep", "precision": "high"},
+        {"domain": "cosmology"}, {"domain": "cosmology", "manifest": {"problem": None}},
+        {"domain": "cosmology", "manifest": {"problem": {"precision": ["high"]}}}, {},
+    ):
+        assert compute_class_for(config) == "cpu", config
 
 
 def test_a_class_no_worker_serves_is_refused_at_submit(api, monkeypatch: pytest.MonkeyPatch) -> None:  # type: ignore[no-untyped-def]
