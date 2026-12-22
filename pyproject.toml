@@ -106,7 +106,7 @@ members = [
   "packages/qfull-statmech",
   "workers",
 ]
-exclude = [".lovable", "supabase", "e2e", "packages/ts"]
+exclude = [".lovable", "supabase", "e2e", "packages/ts", "gpl-runners"]
 
 # Dev tooling for every workspace member (PEP 735 dependency group;
 # replaces the deprecated `[tool.uv] dev-dependencies`).
@@ -134,12 +134,16 @@ dev = [
   # Golden-image tests of the baked figures (P4-05; BSD).
   "pytest-mpl>=0.19",
 ]
-# The Jupyter Book (P1-11). 1.0.4.post1 is the last Jupyter Book that runs
-# MyST-NB; version 2 is a rewrite on Node without it, and it downloads its theme
-# while it builds.
+# The Jupyter Book (P1-11): Sphinx, MyST-NB and the book theme, which is what
+# Jupyter Book 1 is made of, without its wrapper. The wrapper's last release
+# (1.0.4.post1) needs Sphinx 7 and with it a docutils that carries
+# GHSA-c3cf-rq9c-2hg9 (high), so the required dependency review refuses it.
+# Jupyter Book 2 is a rewrite on Node without MyST-NB, and it downloads its
+# theme while it builds.
 book = [
-  "jupyter-book==1.0.4.post1",
+  "sphinx>=9,<10",
   "myst-nb>=1.4,<2",
+  "sphinx-book-theme>=1.3,<2",
   "ipykernel>=6",
 ]
 

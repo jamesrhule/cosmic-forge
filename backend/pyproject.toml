@@ -167,7 +167,7 @@ dev = [
   # project lock it dragged in virtualenv, whose patched releases
   # (>=21.14.9) need packaging>=26.3 while every current iqm-client caps
   # packaging<25, which would downgrade qcompass-router[iqm] to iqm-client 20.
-  # The Jupyter Book's tools are the root dependency group `book` (P1-11).
+  # The book's tools (P1-11) are the root dependency group `book`.
 ]
 
 # Default dev group for this package (PEP 735). `uv sync --package ucgle_f1`
