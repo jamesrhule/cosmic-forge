@@ -4,7 +4,25 @@
   "label": "0νββ 1+1D toy",
   "status": "completed",
   "payload": {
-    "summary": "0νββ 1+1D toy · model_domain=1+1D_toy"
+    "summary": "0νββ 1+1D toy · model_domain=1+1D_toy",
+    "result": {
+      "instance": {
+        "problem": {
+          "kind": "zero_nu_bb_toy",
+          "backend_preference": "auto",
+          "shots": 1024,
+          "seed": 0,
+          "zero_nu_bb_toy": {
+            "L": 6,
+            "g_GT": 1.0,
+            "g_F": 0.5,
+            "notes": ""
+          },
+          "ncsm_matrix_element": null,
+          "effective_hamiltonian": null
+        }
+      }
+    }
   },
   "provenance": {
     "classical_reference_hash": "cls-e1b33c87",

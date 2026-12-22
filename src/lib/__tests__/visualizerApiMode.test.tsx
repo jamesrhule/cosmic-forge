@@ -7,9 +7,8 @@ import type { ReactNode } from "react";
 // c5 (W1 FE3): the cosmology visualizer views in an API build (VITE_API_URL
 // set, persistRuns on, as production builds them). They list the tenant's
 // runs from the API, never the bundled demo catalogue; they read nothing
-// from Postgres or Storage for a bundled demo id; the cosmology domain card
-// renders the API's VisualizationResponse with its synthetic label; and there
-// is no "Live" toggle that could only replay a fixture.
+// from Postgres or Storage for a bundled demo id; the cosmology domain route
+// sends a run to its one page, which shows no made-up frames; and there is no "Live" toggle that could only replay a fixture.
 vi.mock("@/config/features", async (importOriginal) => {
   const real = await importOriginal<typeof import("@/config/features")>();
   return {
@@ -127,6 +126,7 @@ import {
 import { getRun, getRunFixtureSummary, listRuns } from "@/services/simulator";
 import { Route as VisualizerLayoutRoute } from "@/routes/visualizer";
 import { Route as VisualizerIndexRoute } from "@/routes/visualizer.index";
+import { Route as RunVisualizerRoute } from "@/routes/visualizer.$runId";
 import { Route as DomainVisualizerRoute } from "@/routes/domains/$domain/visualizer.$id";
 
 const BUNDLED = [
@@ -272,20 +272,38 @@ describe("an API build shows nothing a browser uploaded (c5, critic-forged-timel
   });
 });
 
-describe("the cosmology domain visualizer card in an API build (c5)", () => {
-  it("maps the API's VisualizationResponse, renders, and carries the synthetic label", async () => {
-    h.route.loaderData = { domainId: "cosmology.ucglef1", label: "Cosmology · UCGLE-F1" };
-    h.route.params = { domain: "cosmology.ucglef1", id: "qc_cosmo_1" };
-    const Card = (DomainVisualizerRoute.options as unknown as { component: () => ReactNode })
-      .component;
-    render(<Card />);
-    const card = await screen.findByTestId("visualizer-coming-online");
-    expect(card.textContent).toContain("[0, 60]"); // τ range read off the frames
-    expect(card.textContent).toContain("theta");
-    expect(screen.getByTestId("synthetic-fixture-label").textContent).toBe(
-      "Synthetic frames — not a computed result. Real-run timelines arrive with P4-04.",
-    );
+// P4-03: the domain route had a "coming online" card with frame counts of the
+// API's synthetic bake. A cosmology run has one visualizer page now, in every build.
+describe("/domains/cosmology.ucglef1/visualizer/$id in an API build (c5, P4-03)", () => {
+  it("sends the run to /visualizer/$runId and fetches no frames", () => {
+    const { loader } = DomainVisualizerRoute.options as unknown as {
+      loader: (ctx: { params: { domain: string; id: string } }) => unknown;
+    };
+    let thrown: unknown;
+    try {
+      loader({ params: { domain: "cosmology.ucglef1", id: "qc_cosmo_1" } });
+    } catch (e) {
+      thrown = e;
+    }
+    expect((thrown as { options: unknown }).options).toMatchObject({
+      to: "/visualizer/$runId",
+      params: { runId: "qc_cosmo_1" },
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
     expect(h.fixtureReads).toEqual([]);
+  });
+
+  it("which says that no timeline is stored and links to what the run computed", () => {
+    h.route.params = { runId: "qc_cosmo_1" };
+    const NotFound = (
+      RunVisualizerRoute.options as unknown as { notFoundComponent: () => ReactNode }
+    ).notFoundComponent;
+    render(<NotFound />);
+    expect(screen.getByTestId("visualizer-run-not-found").textContent).toBe(
+      "No six-panel timeline is stored for this run. What it computed is on its result page.",
+    );
+    expect(screen.getByText("Open the run’s result")).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/coming online|synthetic/i);
   });
 });
 

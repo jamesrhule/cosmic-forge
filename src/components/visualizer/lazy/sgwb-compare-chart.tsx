@@ -101,6 +101,8 @@ export default function SgwbCompareChart({
           dot={false}
           stroke={colors[i % colors.length]}
           strokeWidth={1.6}
+          // Two spectra need not share frequencies: rows of the other leave gaps.
+          connectNulls
           isAnimationActive={false}
         />
       ))}

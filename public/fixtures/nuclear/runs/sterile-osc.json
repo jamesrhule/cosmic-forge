@@ -4,7 +4,26 @@
   "label": "Sterile-ν oscillation toy",
   "status": "completed",
   "payload": {
-    "summary": "Sterile-ν oscillation toy · model_domain=effective_hamiltonian"
+    "summary": "Sterile-ν oscillation toy · model_domain=effective_hamiltonian",
+    "result": {
+      "instance": {
+        "problem": {
+          "kind": "effective_hamiltonian",
+          "backend_preference": "auto",
+          "shots": 1024,
+          "seed": 0,
+          "zero_nu_bb_toy": null,
+          "ncsm_matrix_element": null,
+          "effective_hamiltonian": {
+            "search": "sterile_neutrino_oscillation",
+            "mixing_angle": 0.05,
+            "mass_splitting": 1.0,
+            "oscillation_frequency": 0.0,
+            "notes": ""
+          }
+        }
+      }
+    }
   },
   "provenance": {
     "classical_reference_hash": "cls-b6b48e7b",

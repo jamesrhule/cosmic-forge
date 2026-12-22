@@ -301,6 +301,11 @@ def _quantities(
     return out or None
 
 
+def generated_numbers(method: Any) -> bool | None:
+    """True for a kernel whose numbers are generated, not computed (R7); None otherwise."""
+    return True if method in _SYNTHETIC_METHODS else None
+
+
 def result_fields(short: str, payload: dict[str, Any]) -> dict[str, Any]:
     """``DomainRunResult`` fields read from a stored result, and the provenance ones.
 
@@ -328,7 +333,7 @@ def result_fields(short: str, payload: dict[str, Any]) -> dict[str, Any]:
         "quantities": _quantities(classical, energies),
         "model_domain": model_domain,
         "is_learned_hamiltonian": learned,
-        "synthetic": True if result.get("classical_method") in _SYNTHETIC_METHODS else None,
+        "synthetic": generated_numbers(result.get("classical_method")),
         "provenance": {
             "model_domain": model_domain,
             "provenance_warning": warning,
@@ -349,4 +354,4 @@ def public_payload(payload: dict[str, Any]) -> dict[str, Any]:
     return {**payload, "result": {k: v for k, v in result.items() if k != "sidecar_path"}}
 
 
-__all__ = ["public_payload", "result_fields"]
+__all__ = ["generated_numbers", "public_payload", "result_fields"]

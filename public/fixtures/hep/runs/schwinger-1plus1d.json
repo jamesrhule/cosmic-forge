@@ -4,7 +4,25 @@
   "label": "Schwinger 1+1D · m/g=0.1",
   "status": "completed",
   "payload": {
-    "summary": "Schwinger 1+1D · m/g=0.1: chiral condensate measured"
+    "summary": "Schwinger 1+1D · m/g=0.1: chiral condensate measured",
+    "result": {
+      "instance": {
+        "problem": {
+          "kind": "schwinger",
+          "backend_preference": "auto",
+          "shots": 1024,
+          "seed": 0,
+          "schwinger": {
+            "L": 8,
+            "m": 0.1,
+            "g": 1.0,
+            "theta": 0.0
+          },
+          "zN": null,
+          "su2_toy": null
+        }
+      }
+    }
   },
   "provenance": {
     "classical_reference_hash": "cls-06154f6f",

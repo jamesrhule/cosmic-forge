@@ -968,6 +968,18 @@
             "title": "Source Label",
             "type": "string"
           },
+          "system": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The problem kind whose model this value is for, e.g. 'schwinger'. Absent when no kernel here models the system, such as a measurement on a nucleus; a run is then not scored against it.",
+            "title": "System"
+          },
           "uncertainty": {
             "title": "Uncertainty",
             "type": "number"
@@ -2059,6 +2071,18 @@
               }
             ],
             "title": "Summary"
+          },
+          "synthetic": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "As DomainRunResult.synthetic, for a run whose result is stored.",
+            "title": "Synthetic"
           }
         },
         "required": [

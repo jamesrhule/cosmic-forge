@@ -4,7 +4,23 @@
   "label": "SU(2) toy plaquette",
   "status": "completed",
   "payload": {
-    "summary": "SU(2) toy plaquette: chiral condensate measured"
+    "summary": "SU(2) toy plaquette: chiral condensate measured",
+    "result": {
+      "instance": {
+        "problem": {
+          "kind": "su2_toy",
+          "backend_preference": "auto",
+          "shots": 1024,
+          "seed": 0,
+          "schwinger": null,
+          "zN": null,
+          "su2_toy": {
+            "L": 4,
+            "g": 1.0
+          }
+        }
+      }
+    }
   },
   "provenance": {
     "classical_reference_hash": "cls-77cc023e",

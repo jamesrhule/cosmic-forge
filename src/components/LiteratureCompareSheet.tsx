@@ -2,12 +2,13 @@
  * QCompass — Literature comparison sheet.
  *
  * Opened from a row in <ParticleObservablesTable> or
- * <NuclearObservablesTable>. Overlays measured value with literature
- * references and their distance in σ. The sheet does not know which system
- * the run is, so it gives the distance and no verdict on it.
+ * <NuclearObservablesTable>. Overlays the run's value, with the caveats that
+ * stand beside it on the run page, with literature references. A reference for
+ * the model the run computed gets its distance in σ and no verdict: the
+ * parameters may differ. A reference for anything else gets no distance.
  *
  * @example
- *   <LiteratureCompareSheet observable="chiral_condensate" measured={...} corpus="lattice-qcd" />
+ *   <LiteratureCompareSheet observable="chiral_condensate" measured={...} system="schwinger" corpus="lattice-qcd" />
  */
 import {
   Sheet,
@@ -32,15 +33,26 @@ export interface LiteratureCompareSheetProps {
   onOpenChange: (open: boolean) => void;
   observable: string;
   observableLabel: string;
-  measured: { value?: number | null; uncertainty?: number | null; units: string };
+  measured: {
+    value?: number | null;
+    uncertainty?: number | null;
+    units: string;
+    notes?: string | null;
+  };
+  /** The run's problem kind; without it no reference is known to be for the same system. */
+  system?: string | null;
   corpus: "lattice-qcd" | "nuclear";
 }
 
 /** Why `measured` and `ref` can't be scored against each other, or null when they can. */
 function notComparable(
-  measured: LiteratureCompareSheetProps["measured"],
+  { measured, system }: Pick<LiteratureCompareSheetProps, "measured" | "system">,
   ref: LiteratureReference,
 ): string | null {
+  // CUORE measured ¹³⁰Te; its distance from a toy model's number would mean nothing.
+  if (!ref.system || ref.system !== system) {
+    return "Not compared: this value is for another system than the run's.";
+  }
   if (measured.units !== ref.units) {
     return `Not compared: ${ref.units} and ${measured.units} are different units.`;
   }
@@ -70,6 +82,7 @@ export function LiteratureCompareSheet({
   observable,
   observableLabel,
   measured,
+  system,
   corpus,
 }: LiteratureCompareSheetProps) {
   const loaded = useServiceData(
@@ -89,8 +102,8 @@ export function LiteratureCompareSheet({
           <SheetDescription>
             <span className="font-mono text-xs">{observableLabel}</span>
             <span className="mt-1 block text-xs">
-              Each published value is for the system its row names. The distance in σ tests the run
-              only if the run is that system.
+              Each published value is for the system its row names. A distance in σ is given only
+              for the model the run computed, and tests the run only if the parameters are the same.
             </span>
           </SheetDescription>
         </SheetHeader>
@@ -98,7 +111,7 @@ export function LiteratureCompareSheet({
         <div className="mt-4 space-y-2">
           <div className="rounded border bg-muted/40 p-3 text-sm">
             <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
-              Measured
+              This run
             </div>
             <div className="font-mono">
               {typeof measured.value === "number" ? <Sci value={measured.value} /> : "not computed"}
@@ -110,6 +123,11 @@ export function LiteratureCompareSheet({
               )}{" "}
               <span className="text-xs text-muted-foreground">{measured.units}</span>
             </div>
+            {measured.notes && (
+              <p className="mt-1 text-[11px]" data-testid="literature-run-note">
+                {measured.notes}
+              </p>
+            )}
           </div>
 
           {loaded.state === "loading" && (
@@ -126,7 +144,7 @@ export function LiteratureCompareSheet({
 
           {refs.map((r) => {
             const value = measured.value ?? NaN;
-            const why = notComparable(measured, r);
+            const why = notComparable({ measured, system }, r);
             const s = why === null ? sigma(value, r, measured.uncertainty ?? NaN) : null;
             return (
               <div

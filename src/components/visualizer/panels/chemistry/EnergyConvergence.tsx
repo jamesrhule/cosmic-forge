@@ -2,7 +2,7 @@
  * Energy convergence per SCF / VQE iteration (chemistry).
  *
  * Merged panel (P0-02): router-branch recharts line chart plus the
- * agent-branch iteration count / ΔE caption.
+ * agent-branch iteration count and the first and last energy.
  */
 import { useMemo } from "react";
 import {
@@ -24,7 +24,6 @@ export interface EnergyConvergenceProps {
 export function EnergyConvergence({ frame }: EnergyConvergenceProps) {
   const series = useMemo(() => frame?.energy_convergence ?? [], [frame]);
   const data = useMemo(() => series.map((e, i) => ({ iter: i, energy: e })), [series]);
-  const delta = series.length > 1 ? series[series.length - 1] - series[0] : null;
 
   return (
     <PanelShell
@@ -33,7 +32,9 @@ export function EnergyConvergence({ frame }: EnergyConvergenceProps) {
       caption={
         <>
           {series.length} iteration{series.length === 1 ? "" : "s"}
-          {delta !== null ? ` · ΔE_final = ${delta.toExponential(2)} Ha` : ""}
+          {series.length > 1
+            ? ` · E from ${series[0].toFixed(4)} to ${series[series.length - 1].toFixed(4)} Ha`
+            : ""}
         </>
       }
     >
@@ -58,12 +59,7 @@ export function EnergyConvergence({ frame }: EnergyConvergenceProps) {
             cursor={{ stroke: "currentColor", strokeOpacity: 0.2 }}
             contentStyle={TOOLTIP_STYLE}
           />
-          <Line
-            type="monotone"
-            dataKey="energy"
-            stroke="hsl(var(--primary))"
-            dot={data.length === 1}
-          />
+          <Line type="monotone" dataKey="energy" stroke="var(--primary)" dot={data.length === 1} />
         </LineChart>
       </ResponsiveContainer>
     </PanelShell>

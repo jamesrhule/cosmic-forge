@@ -9,8 +9,8 @@
         "potential": {
           "kind": "natural",
           "params": {
-            "f": 7e16,
-            "Lambda4": 2.5e-7
+            "f": 2.118624e19,
+            "Lambda4": 2.563334027300118e-9
           }
         },
         "couplings": {
@@ -68,8 +68,8 @@
         "potential": {
           "kind": "natural",
           "params": {
-            "f": 7e16,
-            "Lambda4": 2.5e-7
+            "f": 2.118624e19,
+            "Lambda4": 2.563334027300118e-9
           }
         },
         "couplings": {
@@ -102,7 +102,7 @@
           }
         },
         "couplings": {
-          "xi": 0.0042,
+          "xi": 0.0,
           "theta_grav": 0.45,
           "f_a": 5000000000000000.0,
           "M_star": 2.4e18,

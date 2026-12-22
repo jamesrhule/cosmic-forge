@@ -10,7 +10,27 @@
     "energy_uncertainty": 0.0008,
     "classical_reference_hartree": -1.1371581804212496,
     "iterations": 124,
-    "summary": "H2 converged to -1.1370 Ha (±0.0008)"
+    "summary": "H2 converged to -1.1370 Ha (±0.0008)",
+    "result": {
+      "instance": {
+        "problem": {
+          "molecule": "H2",
+          "basis": "sto-3g",
+          "active_space": [
+            2,
+            2
+          ],
+          "backend_preference": "auto",
+          "reference": "FCI",
+          "shots": 10000,
+          "seed": 0,
+          "geometry": "H 0 0 0; H 0 0 0.74",
+          "fcidump_path": null,
+          "charge": 0,
+          "spin": 0
+        }
+      }
+    }
   },
   "provenance": {
     "classical_reference_hash": "cls-8a54a2e7",
@@ -39,5 +59,21 @@
     "arxiv_reference": null
   },
   "created_at": "2026-04-28T15:50:14.155Z",
-  "synthetic": true
+  "synthetic": true,
+  "energies": {
+    "label": "Total energy",
+    "units": "Ha",
+    "classical_energy": -1.1371581804212496,
+    "classical_method": "reference",
+    "quantum_energy": -1.137
+  },
+  "quantities": [
+    {
+      "name": "quantum_energy",
+      "label": "Total energy (quantum)",
+      "value": -1.137,
+      "uncertainty": 0.0008,
+      "units": "Ha"
+    }
+  ]
 }

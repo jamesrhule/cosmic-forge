@@ -125,9 +125,18 @@ function RunNotFoundComponent() {
         </h2>
         <p className="mt-2 text-sm text-muted-foreground" data-testid="visualizer-run-not-found">
           {usesApi()
-            ? "This run has no six-panel timeline yet: timelines for computed runs arrive with P4-04."
+            ? "No six-panel timeline is stored for this run. What it computed is on its result page."
             : "This run either doesn’t exist or completed before the visualizer integration shipped. Pick another from the index."}
         </p>
+        {usesApi() && (
+          <Link
+            to="/domains/$domain/runs/$id"
+            params={{ domain: "cosmology.ucglef1", id: params.runId }}
+            className="mr-2 mt-4 inline-flex items-center justify-center rounded-md border px-3 py-1.5 text-xs font-medium hover:bg-muted"
+          >
+            Open the run’s result
+          </Link>
+        )}
         <Link
           to="/visualizer"
           className="mt-4 inline-flex items-center justify-center rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90"

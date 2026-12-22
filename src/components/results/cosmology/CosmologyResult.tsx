@@ -1,0 +1,176 @@
+/**
+ * QCompass — cosmology Result: η_B and F_GB as the engine published or refused
+ * them, the gravitational-wave spectrum, the S1–S15 audit and the comparison
+ * rows. The payload is the UCGLE-F1 `RunResult`; nothing is computed here (R6).
+ */
+import type { ReactNode } from "react";
+import type { DomainRunResult } from "@/lib/domains/types";
+import type { AuditReport, RunResult, ValidationBenchmark } from "@/types/domain";
+import { ValuesCard } from "@/components/results/ValuesCard";
+import { ProvenancePanel } from "@/components/ProvenancePanel";
+import { ArxivLink } from "@/components/arxiv-link";
+import { Sci } from "@/components/sci";
+import { SGWBPlot } from "@/components/sgwb-plot";
+import { UncertaintyBar } from "@/components/uncertainty-bar";
+import { VerdictChip } from "@/components/verdict-chip";
+import { Card } from "@/components/ui/card";
+import { etaBNotPublished, readEtaB } from "@/lib/etaB";
+import { cosmologyRunResult } from "@/lib/results/cosmologyRun";
+import { formatSci } from "@/lib/utils";
+
+function storedResult(run: DomainRunResult): RunResult | null {
+  try {
+    return cosmologyRunResult(run);
+  } catch {
+    return null;
+  }
+}
+
+/** The number, or why the engine doesn't give one. */
+function Published({
+  label,
+  value,
+  reason,
+}: {
+  label: string;
+  value?: ReactNode;
+  reason?: string;
+}) {
+  return (
+    <div className="space-y-0.5">
+      <dt className="text-[10px] uppercase tracking-wider text-muted-foreground">{label}</dt>
+      <dd className="text-sm">{value ?? <span data-testid="not-published">{reason}</span>}</dd>
+    </div>
+  );
+}
+
+function Headline({ result }: { result: RunResult }) {
+  const eta = readEtaB(result.eta_B);
+  const fGb = typeof result.F_GB === "number" && !result.F_GB_refusal ? result.F_GB : null;
+  const { uncertainty, budget } = result.eta_B;
+  return (
+    <Card className="space-y-3 p-4" data-testid="cosmology-headline">
+      <h3 className="font-medium">Computed values</h3>
+      <dl className="space-y-3">
+        <Published
+          label="Baryon asymmetry η_B"
+          value={
+            eta?.kind === "published" ? (
+              <>
+                <Sci value={eta.value} />
+                {typeof uncertainty === "number" && (
+                  <>
+                    {" "}
+                    ± <Sci value={uncertainty} />
+                  </>
+                )}
+              </>
+            ) : undefined
+          }
+          reason={etaBNotPublished(eta?.kind === "refused" ? eta.reason : "not reported")}
+        />
+        <Published
+          label="Gauss–Bonnet amplification F_GB"
+          value={fGb === null ? undefined : <Sci value={fGb} />}
+          reason={`F_GB not published — ${result.F_GB_refusal ?? "no finite value was returned"}`}
+        />
+      </dl>
+      {eta?.kind === "published" && budget && <UncertaintyBar budget={budget} />}
+    </Card>
+  );
+}
+
+function Comparisons({ rows }: { rows: ValidationBenchmark[] }) {
+  return (
+    <Card className="space-y-2 p-4" data-testid="cosmology-comparisons">
+      <h3 className="font-medium">Compared with</h3>
+      {rows.length === 0 ? (
+        <p className="text-xs text-muted-foreground">
+          The engine compared nothing: a value it refuses is not compared.
+        </p>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead className="text-xs text-muted-foreground">
+              <tr>
+                <th className="py-1 text-left">Reference</th>
+                <th className="py-1 text-right">Its value</th>
+                <th className="py-1 text-right">This run</th>
+                <th className="py-1 pl-3 text-left">Source</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((b) => (
+                <tr key={b.id} className="border-t">
+                  <td className="py-1.5 pr-2">{b.label}</td>
+                  <td className="py-1.5 text-right font-mono">{formatSci(b.target)}</td>
+                  <td className="py-1.5 text-right font-mono">{formatSci(b.observed)}</td>
+                  <td className="py-1.5 pl-3">
+                    {b.arxivId ? <ArxivLink id={b.arxivId} showIcon={false} /> : "—"}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Card>
+  );
+}
+
+function Audit({ audit }: { audit: AuditReport }) {
+  return (
+    <Card className="space-y-2 p-4" data-testid="cosmology-audit">
+      <h3 className="font-medium">
+        Audit · {audit.summary.passed} of {audit.summary.total} checks passed
+        {audit.summary.blocking ? " · blocking failure" : ""}
+      </h3>
+      <ul className="divide-y text-sm">
+        {audit.checks.map((c) => (
+          <li key={c.id} className="flex flex-wrap items-baseline gap-x-2 py-1.5">
+            <span className="w-8 font-mono text-xs">{c.id}</span>
+            <VerdictChip verdict={c.verdict} size="sm" />
+            <span>{c.name}</span>
+            {c.notes && (
+              <span className="basis-full pl-10 text-xs text-muted-foreground">{c.notes}</span>
+            )}
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
+export function CosmologyResult({ run }: { run: DomainRunResult }) {
+  const result = storedResult(run);
+  if (!result) {
+    return (
+      <div className="space-y-4" data-testid="cosmology-result">
+        <p className="text-sm text-muted-foreground">
+          This run completed, but its record holds no UCGLE-F1 result.
+        </p>
+        <ProvenancePanel provenance={run.provenance} />
+      </div>
+    );
+  }
+  const { config } = result;
+  const inputs = { ...config.potential.params, ...config.couplings, ...config.reheating };
+  return (
+    <div className="space-y-4" data-testid="cosmology-result">
+      <Headline result={result} />
+      <Card className="space-y-2 p-4">
+        <h3 className="font-medium">Gravitational-wave background</h3>
+        <SGWBPlot spectra={[{ id: run.id, label: run.label, data: result.spectra.sgwb }]} />
+      </Card>
+      <Audit audit={result.audit} />
+      <Comparisons rows={result.validation.benchmarks} />
+      <ValuesCard
+        testId="run-problem"
+        title={`Potential: ${config.potential.kind} · precision: ${config.precision}`}
+        description="The configuration this run was given."
+        fields={Object.entries(inputs).map(([label, value]) => ({ label, value: String(value) }))}
+      />
+      <ProvenancePanel provenance={run.provenance} />
+    </div>
+  );
+}

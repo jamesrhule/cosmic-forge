@@ -4,7 +4,24 @@
   "label": "Z_N lattice gauge · 2+1D",
   "status": "completed",
   "payload": {
-    "summary": "Z_N lattice gauge · 2+1D: chiral condensate measured"
+    "summary": "Z_N lattice gauge · 2+1D: chiral condensate measured",
+    "result": {
+      "instance": {
+        "problem": {
+          "kind": "zN",
+          "backend_preference": "auto",
+          "shots": 1024,
+          "seed": 0,
+          "schwinger": null,
+          "zN": {
+            "N": 3,
+            "Lx": 4,
+            "Ly": 4
+          },
+          "su2_toy": null
+        }
+      }
+    }
   },
   "provenance": {
     "classical_reference_hash": "cls-44ae8f1b",

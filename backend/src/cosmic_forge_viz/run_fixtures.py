@@ -1,0 +1,160 @@
+"""Synthetic timelines for the workbench's bundled domain runs.
+
+The offline workbench ships run fixtures (``public/fixtures/<domain>/runs``)
+and, for each, a timeline under ``public/fixtures/visualizations/<run id>.json``.
+Both are synthetic and say so (R7). The frames come from
+:func:`cosmic_forge_viz.fixtures.synthesize_frames`; where a run fixture states
+a number the frames show too, the series ends at it, and a run on a chain is
+drawn on that chain, so that a run's result and its visualizer do not
+contradict each other. What the frames say about the
+Hamiltonian (model domain, learned flag, warning) is the run's own.
+
+``cosmic-forge-viz run-fixtures public/fixtures`` writes the files and
+``--check`` compares them (backend/tests/viz/test_run_fixtures.py).
+"""
+
+from __future__ import annotations
+
+import json
+import math
+from pathlib import Path
+from typing import Any
+
+from .fixtures import stable_seed, synthesize_frames
+from .schema import VisualizationTimeline
+
+N_FRAMES = 16
+TAU_MAX = 30.0
+
+# Written by an earlier generator in the flat wire shape, which the panels read too.
+EARLIER = frozenset({
+    "h2-sto3g", "lih-631g", "hubbard-4x4", "rydberg-mis", "schwinger-1plus1d", "ovbb-1plus1d", "zN-lattice",
+})
+
+
+def _quantity(run: dict[str, Any], *names: str) -> float | None:
+    values = {q["name"]: q["value"] for q in run.get("quantities") or []}
+    return next((values[n] for n in names if n in values), None)
+
+
+def _observable(run: dict[str, Any], name: str) -> float | None:
+    return ((run.get("particle_obs") or {}).get(name) or {}).get("value")
+
+
+def _shift(series: list[float], end: float | None) -> list[float]:
+    return series if end is None else [v - series[-1] + end for v in series]
+
+
+def _end_at_the_runs_numbers(domain: str, frames: list[dict[str, Any]], run: dict[str, Any]) -> None:
+    if domain == "chemistry":
+        energies = _shift(frames[-1]["energy_convergence"], (run.get("energies") or {}).get("quantum_energy"))
+        for i, frame in enumerate(frames):
+            frame["energy_convergence"] = energies[: i + 1]
+    elif domain == "hep":
+        for field, name in (("chiral_condensate", "chiral_condensate"), ("string_tension", "string_tension")):
+            for frame, value in zip(frames, _shift([f[field] for f in frames], _observable(run, name)), strict=True):
+                frame[field] = value
+        for frame in frames:
+            frame["particle_obs"] = {
+                name: {"value": o["value"], "unit": o["units"], "uncertainty": o["uncertainty"], "status": "ok",
+                       "notes": "synthetic"}
+                for name, o in (run.get("particle_obs") or {}).items()
+            }
+    elif domain == "nuclear":
+        rate = _observable(run, "lnv_rate")
+        for frame in frames:
+            if rate is None:
+                frame["lnv_tracker"] = None  # the run has no such observable
+            else:
+                frame["lnv_tracker"]["rate"] = rate
+    elif domain == "statmech":
+        end = _quantity(run, "estimate", "tfd_fidelity")
+        problem = run["payload"]["result"]["instance"]["problem"]
+        truth = (problem.get("qae") or {}).get("truth")
+        history = _shift(frames[-1]["history"], end)
+        for i, frame in enumerate(frames):
+            frame["truth"] = truth
+            frame["history"] = history[: i + 1]
+            frame["estimate"] = history[i]
+
+
+def _on_the_runs_system(domain: str, frames: list[dict[str, Any]], problem: dict[str, Any]) -> None:
+    """A run on a chain of L sites is drawn on a chain of L sites, not on the generator's lattice."""
+    size = (problem.get(problem.get("kind") or "") or {}).get("L")
+    if not isinstance(size, int):
+        return
+    for i, frame in enumerate(frames):
+        if domain == "condmat":
+            spins = [site["spin"] for site in frame["lattice_sites"]]
+            frame["lattice_sites"] = [
+                {"index": n, "x": float(n), "y": 0.0, "z": 0.0, "spin": spins[n % len(spins)]} for n in range(size)
+            ]
+            frame["bond_strengths"] = [
+                {"a": n, "b": n + 1, "strength": 1.0 + 0.2 * math.sin(0.1 * i + 0.3 * n)} for n in range(size - 1)
+            ]
+        elif domain == "amo":
+            frame["atom_positions"] = [
+                {**atom, "x": 5.0 * n, "y": 0.0} for n, atom in enumerate(frame["atom_positions"][:size])
+            ]
+            frame["blockade_radii"] = frame["blockade_radii"][:size]
+            frame["correlations"] = {
+                "pairs": [[n, n + 1] for n in range(size - 1)], "g2": frame["correlations"]["g2"][: size - 1],
+            }
+
+
+def _rounded(value: Any) -> Any:
+    if isinstance(value, float):
+        return float(f"{value:.6g}")
+    if isinstance(value, dict):
+        return {k: _rounded(v) for k, v in value.items()}
+    return [_rounded(v) for v in value] if isinstance(value, list) else value
+
+
+def timeline_for_run(run: dict[str, Any]) -> dict[str, Any]:
+    """The synthetic timeline of one bundled run, a valid :class:`VisualizationTimeline`."""
+    if run.get("synthetic") is not True:
+        raise ValueError(f"{run['id']} is not a synthetic run; its timeline is not to be made up")
+    domain = run["domain"].split(".")[0]
+    provenance = run.get("provenance") or {}
+    tags: dict[str, Any] = {"model_domain": run.get("model_domain")}
+    if domain == "gravity":
+        problem = run["payload"]["result"]["instance"]["problem"]
+        tags = {
+            "model_domain": {"syk_dense": "toy_SYK_1+1D", "syk_sparse": "SYK_sparse", "jt_matrix": "JT_matrix_model"}[
+                problem["kind"]
+            ],
+            "is_learned_hamiltonian": run["is_learned_hamiltonian"],
+            "provenance_warning": provenance.get("provenance_warning"),
+        }
+    frames = [
+        f.model_dump(mode="json")
+        for f in synthesize_frames(
+            domain, total_frames=N_FRAMES, seed=stable_seed(run["id"]), tau_max=TAU_MAX, **tags,
+        )
+    ]
+    _end_at_the_runs_numbers(domain, frames, run)
+    problem = ((run["payload"].get("result") or {}).get("instance") or {}).get("problem") or {}
+    _on_the_runs_system(domain, frames, problem)
+    for frame in frames:
+        frame["provenance_ref"] = run["id"]
+    timeline = VisualizationTimeline(run_id=run["id"], domain=domain, synthetic=True, frames=_rounded(frames))
+    return timeline.model_dump(mode="json", exclude={"formula_variant"})
+
+
+def write_run_fixtures(root: Path, *, check: bool = False) -> list[str]:
+    """Write the timelines under ``root`` (public/fixtures); return the files that differ."""
+    stale = []
+    for path in sorted(root.glob("*/runs/*.json")):
+        if path.stem in EARLIER:
+            continue
+        text = json.dumps(timeline_for_run(json.loads(path.read_text(encoding="utf-8"))), separators=(",", ":"),
+                          ensure_ascii=False) + "\n"
+        out = root / "visualizations" / path.name
+        if not out.is_file() or out.read_text(encoding="utf-8") != text:
+            stale.append(out.name)
+            if not check:
+                out.write_text(text, encoding="utf-8")
+    return stale
+
+
+__all__ = ["EARLIER", "timeline_for_run", "write_run_fixtures"]

@@ -6,7 +6,7 @@
  * lattice-QCD literature corpus, unless the kernel computed no value.
  *
  * @example
- *   <ParticleObservablesTable obs={run.particle_obs} />
+ *   <ParticleObservablesTable obs={run.particle_obs} system="schwinger" />
  */
 import { useState } from "react";
 import { LiteratureCompareSheet } from "@/components/LiteratureCompareSheet";
@@ -15,9 +15,11 @@ import type { ParticleObservable } from "@/lib/domains/types";
 
 export interface ParticleObservablesTableProps {
   obs: Record<string, ParticleObservable> | undefined | null;
+  /** The run's problem kind, so that only literature for the same model is scored. */
+  system?: string | null;
 }
 
-export function ParticleObservablesTable({ obs }: ParticleObservablesTableProps) {
+export function ParticleObservablesTable({ obs, system }: ParticleObservablesTableProps) {
   const [active, setActive] = useState<{
     name: string;
     o: ParticleObservable;
@@ -72,6 +74,7 @@ export function ParticleObservablesTable({ obs }: ParticleObservablesTableProps)
           observable={active.name}
           observableLabel={active.o.label}
           measured={active.o}
+          system={system}
           corpus="lattice-qcd"
         />
       )}

@@ -18,50 +18,62 @@ const COLORS = [
   "var(--color-chart-5)",
 ];
 
-export function SGWBPlot({ spectra, bands = [], height = 280 }: SGWBPlotProps) {
-  // R6: M6's frequencies are a placeholder conversion while the API says so.
-  const placeholder = spectra.find((s) => s.data.f_Hz_is_placeholder === true);
-  const merged: Array<Record<string, number>> = [];
-  if (spectra.length > 0) {
-    const length = spectra[0].data.f_Hz.length;
-    for (let i = 0; i < length; i++) {
-      const row: Record<string, number> = { f: spectra[0].data.f_Hz[i] };
-      for (const s of spectra) {
-        const v = s.data.Omega_gw[i];
-        row[s.id] = Math.max(v, 1e-25);
-      }
-      merged.push(row);
-    }
+/** One row per frequency; each spectrum keeps its own frequencies. */
+function rows(spectra: SGWBPlotProps["spectra"]): Array<Record<string, number>> {
+  const byFrequency = new Map<number, Record<string, number>>();
+  for (const s of spectra) {
+    s.data.f_Hz.forEach((f, i) => {
+      const row = byFrequency.get(f) ?? { f };
+      row[s.id] = Math.max(s.data.Omega_gw[i], 1e-25);
+      byFrequency.set(f, row);
+    });
   }
+  return [...byFrequency.values()].sort((a, b) => a.f - b.f);
+}
 
-  const chart = (
-    <ResponsiveChart height={height} label="sgwb">
-      {({ width, height: h }) => (
-        <Suspense fallback={<PanelSkeleton label="Loading chart…" />}>
-          <SgwbCompareChart
-            width={width}
-            height={h}
-            data={merged}
-            spectra={spectra.map((s) => ({ id: s.id, label: s.label }))}
-            bands={bands}
-            colors={COLORS}
-            placeholderFrequencies={placeholder !== undefined}
-          />
-        </Suspense>
-      )}
-    </ResponsiveChart>
-  );
-  if (!placeholder) return chart;
+export function SGWBPlot({ spectra, bands = [], height = 280 }: SGWBPlotProps) {
+  // A run whose F_GB the engine refuses has empty arrays and the reason in
+  // `note` (Decision-by-build 76): it is named with its reason, not drawn.
+  const drawn = spectra.filter((s) => s.data.f_Hz.length > 0);
+  const refused = spectra.filter((s) => s.data.f_Hz.length === 0);
+  // R6: M6's frequencies are a placeholder conversion while the API says so.
+  const placeholder = drawn.find((s) => s.data.f_Hz_is_placeholder === true);
+
   return (
     <div>
-      {chart}
-      <p
-        data-testid="sgwb-placeholder-note"
-        className="mt-1 text-[11px] leading-snug text-muted-foreground"
-      >
-        Frequency axis: placeholder frequencies, not physical Hz.
-        {placeholder.data.note ? ` ${placeholder.data.note}` : ""}
-      </p>
+      {drawn.length > 0 && (
+        <ResponsiveChart height={height} label="sgwb">
+          {({ width, height: h }) => (
+            <Suspense fallback={<PanelSkeleton label="Loading chart…" />}>
+              <SgwbCompareChart
+                width={width}
+                height={h}
+                data={rows(drawn)}
+                spectra={drawn.map((s) => ({ id: s.id, label: s.label }))}
+                bands={bands}
+                // By place in `spectra`, so a run keeps its colour when another is refused.
+                colors={drawn.map((s) => COLORS[spectra.indexOf(s) % COLORS.length])}
+                placeholderFrequencies={placeholder !== undefined}
+              />
+            </Suspense>
+          )}
+        </ResponsiveChart>
+      )}
+      {placeholder && (
+        <p
+          data-testid="sgwb-placeholder-note"
+          className="mt-1 text-[11px] leading-snug text-muted-foreground"
+        >
+          Frequency axis: placeholder frequencies, not physical Hz.
+          {placeholder.data.note ? ` ${placeholder.data.note}` : ""}
+        </p>
+      )}
+      {refused.map((s) => (
+        <p key={s.id} data-testid="sgwb-refused" className="mt-1 text-xs">
+          {s.label}: no spectrum published
+          {s.data.note ? ` — ${s.data.note}` : " (reason not recorded)"}
+        </p>
+      ))}
     </div>
   );
 }

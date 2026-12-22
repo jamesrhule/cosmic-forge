@@ -163,6 +163,11 @@ def test_real_worker_output_reaches_the_api_in_the_wire_shape(api) -> None:  # t
     # R7: the NCSM kernel is a seeded random matrix; its run is labelled so.
     assert runs["nuclear-ncsm"]["synthetic"] is True
     assert [n for n, r in runs.items() if r.get("synthetic")] == ["nuclear-ncsm"]
+    # g1res-synthetic-list: the runs list says it too, for that run only.
+    listed = [r for d in {run["domain"] for run in runs.values()}
+              for r in api.get(f"/api/qcompass/domains/{d}/runs").json()]
+    assert len(listed) == len(runs)
+    assert [r["id"].split("_")[1] for r in listed if r["synthetic"]] == ["nuclear"]
 
     # gate-live-6: the failed run says why.
     failure = runs["hep-too-large"]["failure"]

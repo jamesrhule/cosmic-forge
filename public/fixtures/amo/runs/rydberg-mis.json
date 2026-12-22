@@ -35,5 +35,19 @@
     "arxiv_reference": null
   },
   "created_at": "2026-05-02T10:54:14.326Z",
-  "synthetic": true
+  "synthetic": true,
+  "quantities": [
+    {
+      "name": "mis_size",
+      "label": "Largest independent set",
+      "value": 18,
+      "units": "nodes"
+    },
+    {
+      "name": "prep_fidelity",
+      "label": "Preparation fidelity",
+      "value": 0.92,
+      "units": "dimensionless"
+    }
+  ]
 }

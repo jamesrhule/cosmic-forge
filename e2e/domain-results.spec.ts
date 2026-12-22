@@ -1,0 +1,335 @@
+/**
+ * P4-03 done-when: every domain's Result and visualizer, on the all-domains
+ * production build. Replaces `domain-shell-coming-online.spec.ts`, which pinned
+ * the placeholder cards.
+ *
+ * Every bundled run of every domain opens a Result of that domain with the
+ * numbers its fixture holds, and a visualizer with all of the domain's panels
+ * and the synthetic label (R7). No page says "coming online".
+ */
+import { readdirSync } from "node:fs";
+import { join } from "node:path";
+import { expect, test, type Page } from "@playwright/test";
+import { DEFAULT_URL, DOMAINS_URL } from "./urls";
+import { fixture, sci3, type RunFixture } from "./fixture-data";
+
+const PLACEHOLDER = /coming[ -]online|depth pass|follow-up pass/i;
+
+const DOMAINS: Array<{
+  id: string;
+  dir: string;
+  label: string;
+  result: (run: RunFixture) => string;
+  panels: RegExp[];
+}> = [
+  {
+    id: "chemistry.molecular",
+    dir: "chemistry",
+    label: "Chemistry",
+    result: () => "chemistry-result",
+    panels: [
+      /^Orbital occupation$/,
+      /^SCF energy convergence$/,
+      /^Slater (flow|determinants)/,
+      /^Active Hamiltonian terms$/,
+    ],
+  },
+  {
+    id: "condmat.lattice",
+    dir: "condmat",
+    label: "Condensed Matter",
+    result: () => "condmat-result",
+    panels: [
+      /^Lattice \+ bond strengths$/,
+      /^OTOC butterfly cone$/,
+      /^Spectral function A\(k, ω\)$/,
+    ],
+  },
+  {
+    id: "amo.rydberg",
+    dir: "amo",
+    label: "AMO",
+    result: () => "amo-result",
+    panels: [/^Neutral-atom array$/, /^Blockade correlations/],
+  },
+  {
+    id: "hep.lattice",
+    dir: "hep",
+    label: "HEP",
+    result: () => "hep-result",
+    panels: [
+      /^Gauge plaquettes/,
+      /^Chiral condensate/,
+      /^String tension \/ breaking$/,
+      /^Particle observables$/,
+    ],
+  },
+  {
+    id: "nuclear.structure",
+    dir: "nuclear",
+    label: "Nuclear",
+    result: () => "nuclear-result",
+    panels: [/^Shell occupation/, /^LNV (tracker|indicator)/, /^model_domain · /],
+  },
+  {
+    id: "gravity.syk",
+    dir: "gravity",
+    label: "Gravity",
+    result: (run) =>
+      run.is_learned_hamiltonian ? "gravity-result-with-warning" : "gravity-result",
+    panels: [/^Energy spectrum$/, /^Spectral form factor g\(t\)$/],
+  },
+  {
+    id: "statmech.sampling",
+    dir: "statmech",
+    label: "Stat Mech",
+    result: () => "statmech-result",
+    panels: [/^Estimator trace$/],
+  },
+];
+
+const runsOf = (dir: string) =>
+  readdirSync(join(process.cwd(), "public", "fixtures", dir, "runs"))
+    .filter((f) => f.endsWith(".json"))
+    .map((f) => fixture<RunFixture>(`${dir}/runs/${f}`));
+
+function watch(page: Page) {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("console", (m) => {
+    if (m.type() === "error" && /Content Security Policy|hydrat/i.test(m.text())) {
+      errors.push(m.text());
+    }
+  });
+  return errors;
+}
+
+/** The numbers a run fixture holds, as the Result page writes them. */
+function expectedNumbers(run: RunFixture): string[] {
+  const e = run.energies;
+  const energies = [e?.classical_energy, e?.quantum_energy].filter((v) => typeof v === "number");
+  const shown =
+    run.domain === "chemistry.molecular"
+      ? energies.map((v) => `${v.toFixed(6)} Ha`)
+      : energies.map(sci3);
+  return [
+    ...shown,
+    ...(run.quantities ?? []).map((q) =>
+      typeof q.uncertainty === "number"
+        ? `${sci3(q.value)} ± ${sci3(q.uncertainty)}`
+        : sci3(q.value),
+    ),
+    ...Object.values(run.particle_obs ?? {}).map(
+      (o) => `${sci3(o.value)} ± ${sci3(o.uncertainty)}`,
+    ),
+  ];
+}
+
+for (const d of DOMAINS) {
+  test.describe(`${d.id}`, () => {
+    test.use({ baseURL: DOMAINS_URL });
+    const runs = runsOf(d.dir);
+
+    test("has bundled runs", () => expect(runs.length).toBeGreaterThanOrEqual(3));
+
+    for (const run of runs) {
+      test(`${run.id}: Result shows the domain's component with the run's numbers`, async ({
+        page,
+      }) => {
+        const errors = watch(page);
+        await page.goto(`/domains/${d.id}/runs/${run.id}`);
+
+        await expect(page.getByRole("heading", { level: 1 })).toContainText(d.label);
+        const tabs = page.getByRole("navigation", { name: /sections/ });
+        for (const t of ["Configurator", "Runs", "Research", "Visualizer"]) {
+          await expect(tabs.getByRole("link", { name: t })).toBeVisible();
+        }
+        const result = page.getByTestId(d.result(run));
+        await expect(result).toBeVisible();
+        const text = (await result.textContent()) ?? "";
+        const numbers = expectedNumbers(run);
+        expect(numbers.length, "the fixture holds numbers").toBeGreaterThan(0);
+        for (const n of numbers) expect(text).toContain(n);
+        for (const q of run.quantities ?? []) expect(text).toContain(q.label);
+
+        // R18: provenance on every result, and the synthetic badge (R7).
+        await expect(
+          result.getByRole("heading", { name: "Provenance", exact: true }),
+        ).toBeVisible();
+        await expect(result).toContainText(String(run.provenance.classical_reference_hash));
+        await expect(
+          page.getByTestId("run-detail-header").getByTestId("synthetic-fixture-badge"),
+        ).toBeVisible();
+
+        // The problem that ran, or that the record doesn't hold it.
+        const problem = page.getByTestId("run-problem");
+        const kept = (run.payload.result as { instance?: unknown } | undefined)?.instance;
+        await expect(problem).toBeVisible();
+        if (kept) await expect(problem.locator("dd").first()).toBeVisible();
+        else await expect(problem).toContainText("doesn't hold the problem");
+
+        expect(await page.locator("body").innerText()).not.toMatch(PLACEHOLDER);
+        expect(errors).toEqual([]);
+
+        // From the result to its visualizer.
+        await page.getByTestId("open-visualizer").click();
+        await expect(page).toHaveURL(new RegExp(`/domains/${d.id}/visualizer/${run.id}$`));
+      });
+
+      test(`${run.id}: visualizer shows every panel with data, labelled synthetic`, async ({
+        page,
+      }) => {
+        const errors = watch(page);
+        const response = await page.goto(`/domains/${d.id}/visualizer/${run.id}`);
+        expect(response?.status(), "SSR status").toBe(200);
+        const surface = page.getByTestId("domain-visualizer");
+        await expect(surface).toBeVisible();
+        await expect(surface.getByTestId("synthetic-fixture-label")).toBeVisible();
+        const panels = page.getByTestId("domain-visualizer-panels");
+        for (const title of d.panels) {
+          await expect(panels.getByText(title).first()).toBeVisible();
+        }
+        // The frames are this run's: the counter says how many there are.
+        await expect(surface).toContainText(/[1-9]\d* \/ [1-9]\d* frames/);
+        expect(await page.locator("body").innerText()).not.toMatch(PLACEHOLDER);
+        expect(errors).toEqual([]);
+      });
+    }
+
+    test("runs list and research page hold the domain's runs, not a placeholder", async ({
+      page,
+    }) => {
+      for (const tab of ["runs", "research", "visualizer"]) {
+        await page.goto(`/domains/${d.id}/${tab}`);
+        await expect(page.locator("main main")).toContainText(/\S/);
+        await expect(page.getByText(/^Loading/)).toHaveCount(0);
+        expect(await page.locator("body").innerText()).not.toMatch(PLACEHOLDER);
+      }
+      await page.goto(`/domains/${d.id}/research`);
+      const table = page.getByTestId("domain-runs-table");
+      await expect(table.locator("tbody tr[data-run]")).toHaveCount(runs.length);
+    });
+
+    test("flag off → not reachable", async ({ page }) => {
+      const response = await page.goto(`${DEFAULT_URL}/domains/${d.id}/runs/${runs[0].id}`);
+      expect(response?.status()).toBe(404);
+    });
+  });
+}
+
+test.describe("what the panels and results draw", () => {
+  test.use({ baseURL: DOMAINS_URL });
+
+  // The theme's colours are oklch(); wrapped in hsl() they are no colour, and
+  // the line a chart is about was not there.
+  test("chart lines and bars have a colour the browser can draw", async ({ page }) => {
+    for (const [path, mark] of [
+      ["/domains/chemistry.molecular/visualizer/h2-sto3g", ".recharts-line-curve"],
+      ["/domains/hep.lattice/visualizer/schwinger-1plus1d", ".recharts-line-curve"],
+      ["/domains/nuclear.structure/visualizer/ovbb-1plus1d", ".recharts-bar-rectangle path"],
+      ["/domains/amo.rydberg/visualizer/blockade-ground", ".recharts-scatter-symbol path"],
+    ]) {
+      await page.goto(path);
+      const drawn = page.locator(mark).first();
+      await expect(drawn, path).toBeAttached();
+      const paint = await drawn.evaluate((el) => {
+        const { stroke, fill } = getComputedStyle(el);
+        return { stroke, fill, attribute: el.getAttribute("stroke") ?? el.getAttribute("fill") };
+      });
+      const line = mark.includes("line-curve");
+      expect(line ? paint.stroke : paint.fill, `${path} ${paint.attribute}`).toMatch(
+        /^(oklch|rgb|color)\(/,
+      );
+    }
+  });
+
+  test("the independent set, the lattice and the chain are drawn from the problem", async ({
+    page,
+  }) => {
+    await page.goto("/domains/condmat.lattice/runs/hubbard-4x4");
+    const lattice = page.getByRole("img", { name: "4 by 4 lattice" });
+    await expect(lattice).toBeVisible();
+    await expect(lattice.locator("circle")).toHaveCount(16);
+    await expect(lattice.locator("line")).toHaveCount(24);
+    await page.goto("/domains/condmat.lattice/runs/heisenberg-1d");
+    await expect(page.getByRole("img", { name: "Chain of 20" }).locator("circle")).toHaveCount(20);
+    await page.goto("/domains/statmech.sampling/runs/qae-toy");
+    await expect(page.getByRole("img", { name: "Estimate and target value" })).toBeVisible();
+  });
+});
+
+test.describe("the molecule (3Dmol)", () => {
+  test.use({ baseURL: DOMAINS_URL });
+
+  test("is loaded in the browser only, and drawn or explained", async ({ page, request }) => {
+    const path = "/domains/chemistry.molecular/runs/h2-sto3g";
+    const html = await (await request.get(path)).text();
+    expect(html).not.toMatch(/3dmol/i);
+
+    const errors = watch(page);
+    const scripts: string[] = [];
+    page.on("request", (r) => {
+      if (r.resourceType() === "script") scripts.push(r.url());
+    });
+    await page.goto(path);
+    const molecule = page.getByTestId("molecule");
+    await expect(molecule).toContainText("2 atoms");
+    await expect(molecule.locator("tbody tr")).toHaveCount(2);
+    await expect(molecule.locator("tbody tr").nth(1)).toHaveText(/H\s*0\s*0\s*0\.74/);
+
+    const webgl = await page.evaluate(() => {
+      const c = document.createElement("canvas");
+      return Boolean(c.getContext("webgl2") || c.getContext("webgl"));
+    });
+    if (webgl) {
+      const canvas = molecule.getByTestId("molecule-3d").locator("canvas");
+      await expect(canvas).toBeVisible();
+      expect(
+        scripts.some((u) => /3dmol/i.test(u)),
+        "its own lazy chunk",
+      ).toBe(true);
+    } else {
+      await expect(molecule.getByTestId("molecule-no-3d")).toContainText("needs WebGL");
+    }
+    expect(errors).toEqual([]);
+  });
+
+  test("a problem without a geometry says so", async ({ page }) => {
+    await page.goto("/domains/chemistry.molecular/runs/femoco-toy");
+    const molecule = page.getByTestId("molecule");
+    await expect(molecule).toContainText("This problem has no geometry to draw.");
+    await expect(molecule.locator("canvas")).toHaveCount(0);
+  });
+});
+
+test.describe("cosmology's domain pages", () => {
+  test.use({ baseURL: DEFAULT_URL });
+
+  test("a run's Result shows its values, spectrum, audit and comparisons", async ({ page }) => {
+    const errors = watch(page);
+    await page.goto("/domains/cosmology.ucglef1/runs");
+    await page.getByRole("link", { name: /kawai-kim-natural/ }).click();
+    const result = page.getByTestId("cosmology-result");
+    await expect(result.getByTestId("cosmology-headline")).toContainText("6.10×10⁻¹⁰");
+    await expect(result.getByTestId("cosmology-audit").locator("li")).toHaveCount(15);
+    await expect(result.getByTestId("cosmology-comparisons")).toContainText(
+      "Observed η_B (Planck 2018)",
+    );
+    await expect(result.locator(".recharts-line-curve")).toHaveCount(1);
+    await expect(
+      page.getByTestId("run-detail-header").getByTestId("synthetic-fixture-badge"),
+    ).toBeVisible();
+    expect(await page.locator("body").innerText()).not.toMatch(PLACEHOLDER);
+    expect(errors).toEqual([]);
+
+    await page.getByTestId("open-visualizer").click();
+    await expect(page).toHaveURL(/\/visualizer\/kawai-kim-natural/);
+    await expect(page.getByText(/F1 · Scalar–GB–CS/)).toBeVisible();
+  });
+
+  test("a failed run says so and shows no result", async ({ page }) => {
+    await page.goto("/domains/cosmology.ucglef1/runs/failing-run");
+    await expect(page.getByTestId("run-failure")).toBeVisible();
+    await expect(page.getByTestId("cosmology-result")).toHaveCount(0);
+  });
+});

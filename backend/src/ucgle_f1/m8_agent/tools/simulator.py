@@ -96,9 +96,9 @@ def list_benchmarks() -> BenchmarkIndex:
     one for it (R7). Kawai-Kim (arXiv:1702.07689) gives no value (JAMES
     DECISION 23). arXiv:2007.08029 does give an asymmetry (n_B/s, Eqs. 2.31
     and 4.9), but for its own model, not for the Starobinsky configuration
-    here. The catalogue is the backend's own file, not a copy of the
-    frontend's offline fixture, whose natural entries still hold values the
-    engine refuses (P4-03 replaces that fixture).
+    here. The catalogue is the backend's own file; the frontend's offline
+    fixture has the same configurations and, beside them, synthetic η_B
+    references that say so.
     """
     return BenchmarkIndex.model_validate_json(_BENCH_PATH.read_text(encoding="utf-8"))
 

@@ -58,6 +58,10 @@ class LiteratureReference(BaseModel):
     source_label: str
     arxiv_id: str
     notes: str | None = None
+    system: str | None = Field(default=None, description=(
+        "The problem kind whose model this value is for, e.g. 'schwinger'. Absent when no kernel here "
+        "models the system, such as a measurement on a nucleus; a run is then not scored against it."
+    ))
 
 
 def _role_for(scopes: frozenset[str]) -> Literal["admin", "member", "viewer"]:

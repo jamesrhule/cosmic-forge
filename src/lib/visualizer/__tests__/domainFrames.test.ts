@@ -53,7 +53,7 @@ describe("normalizeDomainTimeline (flat fixtures)", () => {
   });
 
   it("nuclear: scalar LNV becomes the indicator, tracker stays null", () => {
-    const tl = normalizeDomainTimeline(fixture("0nbb-1plus1d-toy"), {
+    const tl = normalizeDomainTimeline(fixture("ovbb-1plus1d"), {
       run_id: "x",
       domain: "nuclear",
     });
@@ -86,6 +86,67 @@ describe("normalizeDomainTimeline (flat fixtures)", () => {
       { run_id: "r", domain: "hep" },
     );
     expect(tl.manifest.metadata.synthetic).toBe(true);
+  });
+});
+
+// R6/R7: "0" is a value. A frame that doesn't carry a quantity must not show one.
+describe("a quantity the frame doesn't carry is not 0", () => {
+  const frame = (raw: Record<string, unknown>) =>
+    normalizeDomainFrame({ tau: 1, phase: "x", active_terms: [], ...raw });
+
+  it.each([
+    [
+      { domain: "hep", plaquettes: [] },
+      { chiral_condensate: null, string_tension: null },
+    ],
+    [
+      { domain: "nuclear", lnv_tracker: { delta_L: 2 } },
+      { lnv_tracker: { delta_L: 2, delta_B: null, rate: null } },
+    ],
+    [
+      { domain: "statmech", history: [0.5] },
+      { estimate: null, sigma: null, truth: null },
+    ],
+    [
+      { domain: "cosmology", modes: {} },
+      { anomaly: null, lepton_flow: null },
+    ],
+    [
+      { domain: "gravity", spectrum: [1] },
+      { is_learned_hamiltonian: null, model_domain: null, provenance_warning: null },
+    ],
+  ])("%j", (raw, expected) => expect(frame(raw)).toMatchObject(expected));
+
+  it("an entry without the value it is about is left out", () => {
+    expect(
+      frame({
+        domain: "chemistry",
+        orbitals: [{ index: 0, occupation: 2 }, { index: 1 }],
+        slater_determinants: [{ label: "HF" }],
+        hamiltonian_terms: [{ label: "h_pq", operator: "a" }],
+      }),
+    ).toMatchObject({
+      orbitals: [{ index: 0, occupation: 2 }],
+      slater_determinants: [],
+      hamiltonian_terms: [],
+    });
+    expect(
+      frame({
+        domain: "condmat",
+        lattice_sites: [[0, 1], { index: 1, x: 2 }],
+        bond_strengths: [{ a: 0, b: 1 }],
+      }),
+    ).toMatchObject({ lattice_sites: [{ index: 0, x: 0, y: 1, z: 0 }], bond_strengths: [] });
+    expect(
+      frame({ domain: "amo", atom_positions: [{ index: 0 }], blockade_radii: [{ atom: 0 }] }),
+    ).toMatchObject({ atom_positions: [], blockade_radii: [] });
+    expect(frame({ domain: "nuclear", shell_occupation: [{ shell: "1s" }] })).toMatchObject({
+      shell_occupation: [],
+    });
+  });
+
+  it("a frame without a τ is not placed at 0", () => {
+    expect(normalizeDomainFrame({ domain: "hep", phase: "vacuum" })).toBeNull();
   });
 });
 

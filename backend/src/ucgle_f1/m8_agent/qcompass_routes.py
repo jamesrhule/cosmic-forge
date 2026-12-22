@@ -58,7 +58,7 @@ from ..domain import ServiceError
 from ..jobs import TERMINAL_RUN_STATUSES, get_queue
 from ..m2_scalar.check import CompileCapacityError, compile_tenant
 from .auth import get_auth_store
-from .domain_results import public_payload, result_fields
+from .domain_results import generated_numbers, public_payload, result_fields
 from .principal import Principal, authenticate_websocket, require_scope
 from .scans import get_scan_registry
 from .settings import STREAM_TERMINAL_GRACE_SECONDS, StreamBound
@@ -477,6 +477,7 @@ def mount_qcompass_routes(app: FastAPI) -> None:
                 status=_run_status(rec.status),
                 domain=_FULL_DOMAIN_ID[short],
                 created_at=rec.created_at.isoformat(),
+                synthetic=generated_numbers(rec.result_method),
             )
             for rec in records
         ]

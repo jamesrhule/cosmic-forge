@@ -9,6 +9,7 @@ import {
   persistAuditReport,
   setRunStatus,
 } from "@/lib/persistence";
+import { cosmologyRunResult } from "@/lib/results/cosmologyRun";
 import { trackError } from "@/lib/telemetry";
 import { BenchmarkIndexShape, RunResultShape, ScanResultShape } from "@/lib/fixtureSchemas";
 import {
@@ -107,30 +108,6 @@ async function backfillFixture(id: string, fixture: RunResult): Promise<void> {
 
 const COSMOLOGY = "cosmology.ucglef1";
 
-interface LiveRun {
-  id: string;
-  status: string;
-  payload?: Record<string, unknown> | null;
-}
-
-/**
- * The RunResult inside a platform-route run (SF5). `qcompass.run` stores the
- * adapter's result (`payload.result.run_result`); `ucgle_f1.run` stores the
- * RunResult itself as the payload.
- */
-export function cosmologyRunResult(run: LiveRun): RunResult {
-  if (run.status !== "completed") {
-    throw new ServiceError("NOT_FOUND", `run ${run.id} has no result yet (status ${run.status})`);
-  }
-  const payload = (run.payload ?? {}) as Record<string, unknown>;
-  const nested = (payload.result as { run_result?: unknown } | undefined)?.run_result;
-  const candidate = (nested ?? ("eta_B" in payload ? payload : null)) as RunResult | null;
-  if (!candidate || typeof candidate !== "object") {
-    throw new ServiceError("UPSTREAM_FAILURE", `run ${run.id} completed without a RunResult`);
-  }
-  return { ...candidate, id: run.id };
-}
-
 /**
  * Wait for a run to finish and return its result. With the API this follows
  * the run's stream to its terminal status first (SF5); with fixtures it is
@@ -164,7 +141,7 @@ export async function awaitRun(id: string): Promise<RunResult> {
 export async function getRun(id: string): Promise<RunResult> {
   if (usesApi()) {
     const run = await api((c) => sdk.getRun(c, COSMOLOGY, id));
-    return cosmologyRunResult(run as unknown as LiveRun);
+    return cosmologyRunResult(run as unknown as Parameters<typeof cosmologyRunResult>[0]);
   }
 
   if (FEATURES.persistRuns) {

@@ -6,7 +6,26 @@
   "payload": {
     "ground_state_energy": -8.682,
     "otoc_peak": 0.61,
-    "summary": "Heisenberg 1D L=20: E_GS=-8.682"
+    "summary": "Heisenberg 1D L=20: E_GS=-8.682",
+    "result": {
+      "instance": {
+        "problem": {
+          "kind": "heisenberg",
+          "backend_preference": "auto",
+          "shots": 1024,
+          "seed": 0,
+          "hubbard": null,
+          "heisenberg": {
+            "L": 20,
+            "J": 1.0,
+            "Jz": 1.0,
+            "boundary": "open"
+          },
+          "frustrated": null,
+          "otoc": null
+        }
+      }
+    }
   },
   "provenance": {
     "classical_reference_hash": "cls-4b2ed9da",
@@ -35,5 +54,18 @@
     "arxiv_reference": null
   },
   "created_at": "2026-04-26T07:31:46.152Z",
-  "synthetic": true
+  "synthetic": true,
+  "energies": {
+    "label": "Ground-state energy",
+    "units": "coupling units",
+    "classical_energy": -8.682
+  },
+  "quantities": [
+    {
+      "name": "otoc_peak",
+      "label": "OTOC peak",
+      "value": 0.61,
+      "units": "dimensionless"
+    }
+  ]
 }

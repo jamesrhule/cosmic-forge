@@ -1,23 +1,18 @@
 /**
- * QCompass — Chemistry Result.
- *
- * Hosts the energy-comparison card that previously lived on the
- * agent branch's dedicated `/domains/chemistry/runs/$id` page. The
- * generic `domains/$domain/*` routes render this through
- * `DomainResult`. An API run's energies come in `run.energies`; a bundled
- * fixture has them in its payload.
+ * QCompass — Chemistry Result: the energy comparison, the molecule in 3D, the
+ * other numbers of the calculation and the problem it solved. A run's energies
+ * come in `run.energies`, as the engine reports them.
  */
 import type { DomainRunResult } from "@/lib/domains/types";
 import { ProvenancePanel } from "@/components/ProvenancePanel";
 import { EnergyComparisonCard } from "@/components/qcompass/energy-comparison-card";
-import { ComingOnlineCard } from "@/components/qcompass-coming-online-card";
+import { Molecule3D } from "@/components/results/chemistry/Molecule3D";
+import { ProblemCard } from "@/components/results/ProblemCard";
+import { ValuesCard } from "@/components/results/ValuesCard";
 import { quantityFields, quantityNotes } from "@/components/results/computed";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { numberOf, ranProblem, textOf } from "@/lib/results/domainPayload";
 import type { ChemistryEnergies } from "@/types/qcompass";
-
-function num(v: unknown): number | null {
-  return typeof v === "number" && Number.isFinite(v) ? v : null;
-}
 
 // "unavailable" is the engine's word for "no classical reference is feasible";
 // a run that merely reports none must not say it (gate-live-4).
@@ -25,43 +20,30 @@ const NOT_REPORTED = "not reported";
 
 export function toChemistryEnergies(run: DomainRunResult): ChemistryEnergies {
   const e = run.energies;
-  if (e) {
-    return {
-      classical_energy: num(e.classical_energy),
-      quantum_energy: num(e.quantum_energy),
-      classical_method: e.classical_method ?? NOT_REPORTED,
-      summary: [e.classical_note, e.quantum_note].filter(Boolean).join(" "),
-    };
-  }
-  const p = (run.payload ?? {}) as Record<string, unknown>;
-  const classical = num(p.classical_energy) ?? num(p.classical_reference_hartree);
-  const quantum = num(p.quantum_energy) ?? num(p.energy_hartree);
-  const method =
-    typeof p.classical_method === "string"
-      ? p.classical_method
-      : classical !== null
-        ? "reference"
-        : NOT_REPORTED;
   return {
-    classical_energy: classical,
-    quantum_energy: quantum,
-    classical_method: method,
-    summary: typeof p.summary === "string" ? p.summary : "",
+    classical_energy: numberOf(e?.classical_energy),
+    quantum_energy: numberOf(e?.quantum_energy),
+    classical_method: e?.classical_method ?? NOT_REPORTED,
+    summary: [e?.classical_note, e?.quantum_note].filter(Boolean).join(" "),
   };
 }
 
 export function ChemistryResult({ run }: { run: DomainRunResult }) {
   const quantities = quantityFields(run);
+  const problem = ranProblem(run);
   return (
     <div className="space-y-4" data-testid="chemistry-result">
       <EnergyComparisonCard energies={toChemistryEnergies(run)} />
+      <Molecule3D geometry={textOf(problem?.params.geometry)} />
       {quantities.length > 0 && (
-        <ComingOnlineCard
+        <ValuesCard
+          testId="computed-values"
           title="Computed values"
           description={quantityNotes(run)}
           fields={quantities}
         />
       )}
+      <ProblemCard run={run} hidden={["geometry", "shots", "seed", "fcidump_path"]} />
       <ProvenancePanel provenance={run.provenance} />
       <Card>
         <CardHeader>

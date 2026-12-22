@@ -30,7 +30,9 @@ export function LNVTracker({ frames, frame }: LNVTrackerProps) {
   const data = useMemo(
     () =>
       frames.flatMap((f) =>
-        f.lnv_tracker ? [{ tau: Number(f.tau.toFixed(2)), delta_L: f.lnv_tracker.delta_L }] : [],
+        f.lnv_tracker && f.lnv_tracker.delta_L !== null
+          ? [{ tau: Number(f.tau.toFixed(2)), delta_L: f.lnv_tracker.delta_L }]
+          : [],
       ),
     [frames],
   );
@@ -54,14 +56,13 @@ export function LNVTracker({ frames, frame }: LNVTrackerProps) {
         <>
           <div className="flex flex-wrap items-center gap-3 font-mono text-[11px]">
             <span className="rounded bg-muted px-2 py-0.5">
-              ΔL <span className="ml-1 tabular-nums">{lnv?.delta_L.toFixed(2) ?? "—"}</span>
+              ΔL <span className="ml-1 tabular-nums">{lnv?.delta_L?.toFixed(2) ?? "—"}</span>
             </span>
             <span className="rounded bg-muted px-2 py-0.5">
-              ΔB <span className="ml-1 tabular-nums">{lnv?.delta_B.toFixed(2) ?? "—"}</span>
+              ΔB <span className="ml-1 tabular-nums">{lnv?.delta_B?.toFixed(2) ?? "—"}</span>
             </span>
             <span className="rounded bg-muted px-2 py-0.5">
-              rate{" "}
-              <span className="ml-1 tabular-nums">{lnv ? lnv.rate.toExponential(2) : "—"}</span>
+              rate <span className="ml-1 tabular-nums">{lnv?.rate?.toExponential(2) ?? "—"}</span>
             </span>
           </div>
           <ResponsiveContainer width="100%" height="100%">
@@ -76,7 +77,7 @@ export function LNVTracker({ frames, frame }: LNVTrackerProps) {
               />
               <YAxis stroke="currentColor" fontSize={10} tickLine={false} />
               <Tooltip contentStyle={TOOLTIP_STYLE} />
-              <Line type="monotone" dataKey="delta_L" stroke="hsl(var(--primary))" dot={false} />
+              <Line type="monotone" dataKey="delta_L" stroke="var(--primary)" dot={false} />
             </LineChart>
           </ResponsiveContainer>
         </>

@@ -279,27 +279,6 @@ export type RunEvent =
   | { type: "result"; runId: string; payload: DomainRunResult }
   | { type: "error"; runId: string; message: string };
 
-// ─── Visualization timeline (msgpack-friendly) ────────────────────
-export interface VisualizationFrame {
-  tau: number;
-  /** Per-domain payload — numbers and arrays only, no strings/nulls. */
-  data: Record<string, unknown>;
-}
-
-export interface VisualizationTimeline {
-  runId: string;
-  domain: DomainId;
-  frames: VisualizationFrame[];
-  active_terms: string[];
-  /** [min τ, max τ] of the frames; `null` when there are no frames to read it from. */
-  tau_range: [number, number] | null;
-  panelGroupId: string;
-  /** R7 (B2): the frames are synthetic, not computed from the run. */
-  synthetic?: boolean;
-  /** Where the frames come from (the API's `source`, e.g. "synthetic-bake"). */
-  source?: string;
-}
-
 /* ─────────────────────────────────────────────────────────────────────
  * Re-exports for the cosmology adapter
  * ────────────────────────────────────────────────────────────────── */

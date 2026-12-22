@@ -108,6 +108,8 @@ class RunRecord:
     completed_at: datetime | None
     # The client's runId, a per-tenant alias of ``id`` (round 2, c4/SEC-L2).
     client_run_id: str | None = None
+    # The kernel a domain run's stored result names; read by :meth:`JobQueue.list_runs` only.
+    result_method: str | None = None
 
 
 @dataclass(frozen=True)
@@ -260,7 +262,8 @@ class JobQueue:
         self, *, tenant_uuid: str, domain: str | None = None, limit: int = 100, offset: int = 0,
     ) -> list[RunRecord]:
         sql = (
-            f"select {self._RUN_COLUMNS} from public.runs "
+            f"select {self._RUN_COLUMNS}, (select rr.payload #>> '{{result,classical_method}}' "
+            f"from public.run_results rr where rr.run_id = runs.id) as result_method from public.runs "
             f"where tenant_id = cast(:tenant as uuid) and {self._API_RUN}"
         )
         params: dict[str, Any] = {"tenant": tenant_uuid, "limit": limit, "offset": offset}
@@ -634,7 +637,7 @@ def _run(row: Any) -> RunRecord:
         id=row["id"], tenant_id=row["tenant_id"], status=row["status"], label=row["label"],
         config=dict(row["config"] or {}), created_at=row["created_at"],
         started_at=row["started_at"], completed_at=row["completed_at"],
-        client_run_id=row.get("client_run_id"),
+        client_run_id=row.get("client_run_id"), result_method=row.get("result_method"),
     )
 
 

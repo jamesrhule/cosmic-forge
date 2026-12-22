@@ -135,6 +135,9 @@ class RunSummary(_Wire):
     domain: DomainId
     created_at: str
     summary: str | None = None
+    synthetic: bool | None = Field(
+        default=None, description="As DomainRunResult.synthetic, for a run whose result is stored.",
+    )
 
 
 class VerdictRow(_Wire):

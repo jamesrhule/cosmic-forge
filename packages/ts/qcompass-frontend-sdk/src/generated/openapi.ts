@@ -914,6 +914,11 @@ export interface components {
             observable: string;
             /** Source Label */
             source_label: string;
+            /**
+             * System
+             * @description The problem kind whose model this value is for, e.g. 'schwinger'. Absent when no kernel here models the system, such as a measurement on a nucleus; a run is then not scored against it.
+             */
+            system?: string | null;
             /** Uncertainty */
             uncertainty: number;
             /** Units */
@@ -1299,6 +1304,11 @@ export interface components {
             status: "queued" | "running" | "completed" | "failed";
             /** Summary */
             summary?: string | null;
+            /**
+             * Synthetic
+             * @description As DomainRunResult.synthetic, for a run whose result is stored.
+             */
+            synthetic?: boolean | null;
         };
         /** RunTiming */
         RunTiming: {

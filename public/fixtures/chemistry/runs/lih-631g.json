@@ -10,7 +10,27 @@
     "energy_uncertainty": 0.0014,
     "classical_reference_hartree": -7.882004675319122,
     "iterations": 124,
-    "summary": "LiH converged to -7.8820 Ha (±0.0014)"
+    "summary": "LiH converged to -7.8820 Ha (±0.0014)",
+    "result": {
+      "instance": {
+        "problem": {
+          "molecule": "LiH",
+          "basis": "6-31g",
+          "active_space": [
+            4,
+            11
+          ],
+          "backend_preference": "auto",
+          "reference": "DMRG",
+          "shots": 10000,
+          "seed": 0,
+          "geometry": "Li 0 0 0; H 0 0 1.595",
+          "fcidump_path": null,
+          "charge": 0,
+          "spin": 0
+        }
+      }
+    }
   },
   "provenance": {
     "classical_reference_hash": "cls-55efccfc",
@@ -39,5 +59,21 @@
     "arxiv_reference": null
   },
   "created_at": "2026-04-22T19:41:14.324Z",
-  "synthetic": true
+  "synthetic": true,
+  "energies": {
+    "label": "Total energy",
+    "units": "Ha",
+    "classical_energy": -7.882004675319122,
+    "classical_method": "reference",
+    "quantum_energy": -7.882
+  },
+  "quantities": [
+    {
+      "name": "quantum_energy",
+      "label": "Total energy (quantum)",
+      "value": -7.882,
+      "uncertainty": 0.0014,
+      "units": "Ha"
+    }
+  ]
 }

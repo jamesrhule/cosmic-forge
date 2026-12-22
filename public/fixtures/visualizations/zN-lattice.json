@@ -1,5 +1,5 @@
 {
-  "run_id": "zN-toy",
+  "run_id": "zN-lattice",
   "synthetic": true,
   "domain": "hep",
   "schema_version": 1,
@@ -8,7 +8,7 @@
       "tau": 0.0,
       "phase": "vacuum",
       "active_terms": [],
-      "provenance_ref": "zN-toy",
+      "provenance_ref": "zN-lattice",
       "domain": "hep",
       "plaquettes": [
         0.1,
@@ -72,7 +72,7 @@
       "tau": 1.032258064516129,
       "phase": "vacuum",
       "active_terms": [],
-      "provenance_ref": "zN-toy",
+      "provenance_ref": "zN-lattice",
       "domain": "hep",
       "plaquettes": [
         0.09946769456407949,
@@ -136,7 +136,7 @@
       "tau": 2.064516129032258,
       "phase": "vacuum",
       "active_terms": [],
-      "provenance_ref": "zN-toy",
+      "provenance_ref": "zN-lattice",
       "domain": "hep",
       "plaquettes": [
         0.09787644523786015,
@@ -200,7 +200,7 @@
       "tau": 3.096774193548387,
       "phase": "vacuum",
       "active_terms": [],
-      "provenance_ref": "zN-toy",
+      "provenance_ref": "zN-lattice",
       "domain": "hep",
       "plaquettes": [
         0.095243192634667,
@@ -264,7 +264,7 @@
       "tau": 4.129032258064516,
       "phase": "vacuum",
       "active_terms": [],
-      "provenance_ref": "zN-toy",
+      "provenance_ref": "zN-lattice",
       "domain": "hep",
       "plaquettes": [
         0.0915959706479967,
@@ -328,7 +328,7 @@
       "tau": 5.161290322580645,
       "phase": "vacuum",
       "active_terms": [],
-      "provenance_ref": "zN-toy",
+      "provenance_ref": "zN-lattice",
       "domain": "hep",
       "plaquettes": [
         0.08697360799963949,
@@ -392,7 +392,7 @@
       "tau": 6.193548387096774,
       "phase": "vacuum",
       "active_terms": [],
-      "provenance_ref": "zN-toy",
+      "provenance_ref": "zN-lattice",
       "domain": "hep",
       "plaquettes": [
         0.08142531486488573,
@@ -456,7 +456,7 @@
       "tau": 7.225806451612903,
       "phase": "vacuum",
       "active_terms": [],
-      "provenance_ref": "zN-toy",
+      "provenance_ref": "zN-lattice",
       "domain": "hep",
       "plaquettes": [
         0.07501015897564958,
@@ -520,7 +520,7 @@
       "tau": 8.258064516129032,
       "phase": "vacuum",
       "active_terms": [],
-      "provenance_ref": "zN-toy",
+      "provenance_ref": "zN-lattice",
       "domain": "hep",
       "plaquettes": [
         0.06779643677897344,
@@ -584,7 +584,7 @@
       "tau": 9.29032258064516,
       "phase": "vacuum",
       "active_terms": [],
-      "provenance_ref": "zN-toy",
+      "provenance_ref": "zN-lattice",
       "domain": "hep",
       "plaquettes": [
         0.05986094634562751,
@@ -648,7 +648,7 @@
       "tau": 10.32258064516129,
       "phase": "vacuum",
       "active_terms": [],
-      "provenance_ref": "zN-toy",
+      "provenance_ref": "zN-lattice",
       "domain": "hep",
       "plaquettes": [
         0.0512881697694991,
@@ -712,7 +712,7 @@
       "tau": 11.35483870967742,
       "phase": "evolution",
       "active_terms": [],
-      "provenance_ref": "zN-toy",
+      "provenance_ref": "zN-lattice",
       "domain": "hep",
       "plaquettes": [
         0.042169373762036305,
@@ -776,7 +776,7 @@
       "tau": 12.387096774193548,
       "phase": "evolution",
       "active_terms": [],
-      "provenance_ref": "zN-toy",
+      "provenance_ref": "zN-lattice",
       "domain": "hep",
       "plaquettes": [
         0.03260163801691559,
@@ -840,7 +840,7 @@
       "tau": 13.419354838709676,
       "phase": "evolution",
       "active_terms": [],
-      "provenance_ref": "zN-toy",
+      "provenance_ref": "zN-lattice",
       "domain": "hep",
       "plaquettes": [
         0.02268682168906856,
@@ -904,7 +904,7 @@
       "tau": 14.451612903225806,
       "phase": "evolution",
       "active_terms": [],
-      "provenance_ref": "zN-toy",
+      "provenance_ref": "zN-lattice",
       "domain": "hep",
       "plaquettes": [
         0.012530478991044465,
@@ -968,7 +968,7 @@
       "tau": 15.483870967741936,
       "phase": "evolution",
       "active_terms": [],
-      "provenance_ref": "zN-toy",
+      "provenance_ref": "zN-lattice",
       "domain": "hep",
       "plaquettes": [
         0.002240735451387979,
@@ -1032,7 +1032,7 @@
       "tau": 16.516129032258064,
       "phase": "evolution",
       "active_terms": [],
-      "provenance_ref": "zN-toy",
+      "provenance_ref": "zN-lattice",
       "domain": "hep",
       "plaquettes": [
         -0.008072863201493159,
@@ -1096,7 +1096,7 @@
       "tau": 17.548387096774192,
       "phase": "evolution",
       "active_terms": [],
-      "provenance_ref": "zN-toy",
+      "provenance_ref": "zN-lattice",
       "domain": "hep",
       "plaquettes": [
         -0.018300517275062368,
@@ -1160,7 +1160,7 @@
       "tau": 18.58064516129032,
       "phase": "evolution",
       "active_terms": [],
-      "provenance_ref": "zN-toy",
+      "provenance_ref": "zN-lattice",
       "domain": "hep",
       "plaquettes": [
         -0.028333342052118096,
@@ -1224,7 +1224,7 @@
       "tau": 19.612903225806452,
       "phase": "evolution",
       "active_terms": [],
-      "provenance_ref": "zN-toy",
+      "provenance_ref": "zN-lattice",
       "domain": "hep",
       "plaquettes": [
         -0.038064526989331104,
@@ -1288,7 +1288,7 @@
       "tau": 20.64516129032258,
       "phase": "evolution",
       "active_terms": [],
-      "provenance_ref": "zN-toy",
+      "provenance_ref": "zN-lattice",
       "domain": "hep",
       "plaquettes": [
         -0.04739047283390079,
@@ -1352,7 +1352,7 @@
       "tau": 21.677419354838708,
       "phase": "measurement",
       "active_terms": [],
-      "provenance_ref": "zN-toy",
+      "provenance_ref": "zN-lattice",
       "domain": "hep",
       "plaquettes": [
         -0.05621189455246389,
@@ -1416,7 +1416,7 @@
       "tau": 22.70967741935484,
       "phase": "measurement",
       "active_terms": [],
-      "provenance_ref": "zN-toy",
+      "provenance_ref": "zN-lattice",
       "domain": "hep",
       "plaquettes": [
         -0.06443487833035369,
@@ -1480,7 +1480,7 @@
       "tau": 23.741935483870968,
       "phase": "measurement",
       "active_terms": [],
-      "provenance_ref": "zN-toy",
+      "provenance_ref": "zN-lattice",
       "domain": "hep",
       "plaquettes": [
         -0.07197188138828099,
@@ -1544,7 +1544,7 @@
       "tau": 24.774193548387096,
       "phase": "measurement",
       "active_terms": [],
-      "provenance_ref": "zN-toy",
+      "provenance_ref": "zN-lattice",
       "domain": "hep",
       "plaquettes": [
         -0.07874266397228008,
@@ -1608,7 +1608,7 @@
       "tau": 25.806451612903224,
       "phase": "measurement",
       "active_terms": [],
-      "provenance_ref": "zN-toy",
+      "provenance_ref": "zN-lattice",
       "domain": "hep",
       "plaquettes": [
         -0.08467514359485304,
@@ -1672,7 +1672,7 @@
       "tau": 26.838709677419352,
       "phase": "measurement",
       "active_terms": [],
-      "provenance_ref": "zN-toy",
+      "provenance_ref": "zN-lattice",
       "domain": "hep",
       "plaquettes": [
         -0.08970616243296818,
@@ -1736,7 +1736,7 @@
       "tau": 27.870967741935484,
       "phase": "measurement",
       "active_terms": [],
-      "provenance_ref": "zN-toy",
+      "provenance_ref": "zN-lattice",
       "domain": "hep",
       "plaquettes": [
         -0.09378215971311057,
@@ -1800,7 +1800,7 @@
       "tau": 28.903225806451612,
       "phase": "measurement",
       "active_terms": [],
-      "provenance_ref": "zN-toy",
+      "provenance_ref": "zN-lattice",
       "domain": "hep",
       "plaquettes": [
         -0.09685974192509987,
@@ -1864,7 +1864,7 @@
       "tau": 29.93548387096774,
       "phase": "measurement",
       "active_terms": [],
-      "provenance_ref": "zN-toy",
+      "provenance_ref": "zN-lattice",
       "domain": "hep",
       "plaquettes": [
         -0.09890614479411737,
@@ -1928,7 +1928,7 @@
       "tau": 30.967741935483872,
       "phase": "measurement",
       "active_terms": [],
-      "provenance_ref": "zN-toy",
+      "provenance_ref": "zN-lattice",
       "domain": "hep",
       "plaquettes": [
         -0.09989958209273786,
@@ -1992,7 +1992,7 @@
       "tau": 32.0,
       "phase": "measurement",
       "active_terms": [],
-      "provenance_ref": "zN-toy",
+      "provenance_ref": "zN-lattice",
       "domain": "hep",
       "plaquettes": [
         -0.09982947757947531,

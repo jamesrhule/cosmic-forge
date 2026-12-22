@@ -4,7 +4,6 @@ import type {
   DomainVisualizationFrame,
   VisualizationManifest,
 } from "@/types/manifest";
-import { CosmologyDomainLayout } from "./cosmology-layout";
 import { ChemistryDomainLayout } from "./chemistry-layout";
 import { CondmatDomainLayout } from "./condmat-layout";
 import { HepDomainLayout } from "./hep-layout";
@@ -22,7 +21,7 @@ export interface DomainVisualizerSurfaceProps {
 
 /**
  * Top-level dispatcher: picks the per-domain layout and owns the frame
- * scrubber. Fixture-sourced timelines (`metadata.synthetic`) are
+ * scrubber. Cosmology has its own page, `/visualizer/$runId`. Fixture-sourced timelines (`metadata.synthetic`) are
  * labelled as such (R7).
  */
 export function DomainVisualizerSurface({ manifest, timeline }: DomainVisualizerSurfaceProps) {
@@ -31,14 +30,6 @@ export function DomainVisualizerSurface({ manifest, timeline }: DomainVisualizer
   const safeIdx = Math.min(frameIdx, Math.max(0, total - 1));
   const currentFrame = timeline.frames[safeIdx] ?? null;
   const synthetic = manifest.metadata.synthetic === true;
-
-  if (manifest.domain === "cosmology") {
-    return (
-      <div className="grid min-h-0 flex-1 gap-3 p-3 md:grid-cols-2">
-        <CosmologyDomainLayout manifest={manifest} />
-      </div>
-    );
-  }
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -50,12 +41,7 @@ export function DomainVisualizerSurface({ manifest, timeline }: DomainVisualizer
           <div className="max-w-md rounded-md border bg-muted/40 p-4 text-center text-sm">
             <p className="font-medium text-foreground">No timeline data available.</p>
             <p className="mt-1 text-xs text-muted-foreground">
-              The cosmic-forge-viz backend is offline (or hasn’t been wired up for this run yet).
-              Start the backend with{" "}
-              <code className="rounded bg-background px-1 py-0.5 font-mono text-[11px]">
-                cosmic-forge-viz serve
-              </code>{" "}
-              and set <code className="font-mono">VITE_API_URL</code> to its address.
+              No frames are stored for this run. What it computed is on its result page.
             </p>
           </div>
         </div>

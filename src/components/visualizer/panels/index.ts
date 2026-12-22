@@ -56,6 +56,7 @@ export {
   learnedProvenance,
 } from "./gravity/ProvenanceWarningBanner";
 export { default as SpectralFormFactor } from "./gravity/SpectralFormFactor";
+export { default as SpectrumLevels } from "./gravity/SpectrumLevels";
 
 // Statmech
 export { default as EstimatorTrace } from "./statmech/EstimatorTrace";

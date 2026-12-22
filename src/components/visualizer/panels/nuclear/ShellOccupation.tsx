@@ -83,7 +83,7 @@ export function ShellOccupation({ frame }: ShellOccupationProps) {
           />
           <Bar dataKey="n" radius={[4, 4, 0, 0]}>
             {data.map((d, i) => (
-              <Cell key={d.shell} fill={colours?.[i] ?? "hsl(var(--primary))"} />
+              <Cell key={d.shell} fill={colours?.[i] ?? "var(--primary)"} />
             ))}
           </Bar>
         </BarChart>

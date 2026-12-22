@@ -33,6 +33,7 @@ export interface DomainStream {
   close: () => void;
 }
 
+/** @endpoint WS /ws/qcompass/domains/{domain}/runs/{id}/visualization */
 export function openDomainStream(
   domain: VisualizationDomain,
   runId: string,
