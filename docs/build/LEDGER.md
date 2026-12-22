@@ -1659,6 +1659,214 @@ CLI: `bake` (JSON + Zarr, `--formula-variant`), `demo`, `serve`, `check` (now 8 
 - **[W1 after round 3B, 2026-11-02] Two CI findings after merging W0 and round 3B.**
   - **The W0 floor test.** `packages/qcompass/tests/test_security_floors.py` (W0-PY2) found that `ucgle-f1`'s base dependencies pull cryptography through W1's `pyjwt[crypto]` (JWKS auth) without declaring the `cryptography>=50.0.0` floor. The floor is now declared in `backend/pyproject.toml`; the locked version is unchanged at 50.0.2.
   - **CodeQL `js/file-system-race`.** OPS2's `scripts/check_wrangler_deploy_config.mjs` ran `lstat` and then read `dist/server/wrangler.json` by path. It now opens the file once with `O_NOFOLLOW`, checks `fstat` on that descriptor and reads from it. The symlink and missing-file messages are unchanged, and all 63 deploy-config tests pass, including the symlink escapes.
+- **[Decision-by-build 146] GWBird and PyTransport are pinned in the locks of runners, not in `[tool.uv.sources]` of the workspace; this supersedes plan-author correction 3 on that point.** (lane W2-PHYSICS-GW, decision GW-1 of `docs/build/lanes/W2-physics-gw.md`)
+  - **The decision.** The pin of correction 3 does not happen, because its condition (the licences pass the gate) fails. Both are pinned by commit in the lock of a runner instead. The other points of correction 3 are not changed by this.
+  - **Why.** PyTransport's metadata says MIT, its LICENSE file is empty, and 12 of its source files carry GPL-3.0-or-later notices. GWBird is MIT and imports healpy (GPL-2.0-only) at the top of `skymap.py`; it also needs scipy < 1.15.
+  - **Pinned by.** `backend/tests/test_gpl_boundary.py`, `gpl-runners/*/uv.lock`.
+- **[Decision-by-build 147] One runner for CosmoGW, PTAfast and GWBird, one for PyTransport.** (lane W2-PHYSICS-GW, decision GW-2 of `docs/build/lanes/W2-physics-gw.md`)
+  - **The decision.** The first three resolve together (38 packages, with py3nj overridden out). `healpy` stays as the example the README and the tests refer to.
+  - **Why.** Only PTAfast's tensor, vector and scalar modules use py3nj, and it needs gfortran.
+- **[Decision-by-build 148] The product computes from a committed table, never from a runner.** (lane W2-PHYSICS-GW, decision GW-3 of `docs/build/lanes/W2-physics-gw.md`)
+  - **The decision.** `python gpl-runners/gw/tables.py` writes the table with tool versions and settings.
+  - **Pinned by.** `gpl-runners/gw/test_gw_runner.py` recomputes it in CI and compares to 1e-3.
+- **[Decision-by-build 149] Reheating is instant at the run's T_reh, after w = 0.** (lane W2-PHYSICS-GW, decision GW-4 and the coordinator's second further round of `docs/build/lanes/W2-physics-gw.md`)
+  - **The decision.** The transfer function has a closed form (Decision-by-build 22 gives w = 0). A T_reh below today's CMB temperature is refused. Below 4.1 MeV (arXiv:1511.00672) the note says that nucleosynthesis excludes it.
+  - **Why.** A decay at a constant rate that ends with the same entropy gives at most 22 % less, near 1.15 f_reh, and the same far from it. That solution agrees with the published fit of arXiv:1407.4785 to 2 % for f ≤ f_reh. The note states the 22 %.
+  - **Pinned by.** `backend/tests/unit/test_m6_sgwb.py`.
+- **[Decision-by-build 150] Horizon entry is taken in pure radiation at that temperature.** (lane W2-PHYSICS-GW, decision GW-5 and the coordinator's second further round of `docs/build/lanes/W2-physics-gw.md`)
+  - **The decision.** Against the full numerical solution of arXiv:1803.01038, over the paper's whole file, this is high by up to 7.5 % at 2.5 nHz (QCD transition) and within 1.3 % from 1e-7 Hz up. Nothing is corrected for it (R6).
+  - **Pinned by.** `backend/tests/unit/test_m6_redshift.py` `test_omega_gw_matches_the_published_transfer_function`.
+- **[Decision-by-build 151] g*(T) comes from the fitting functions of arXiv:1803.01038, not from `G_STAR_SM` = 106.75.** (lane W2-PHYSICS-GW, decision GW-6 of `docs/build/lanes/W2-physics-gw.md`)
+  - **The decision.** At T_reh = 1.5e9 GeV it is 104.85. M4 is unaffected: g* cancels there.
+  - **Why.** The ULYSSES table the scouting pass proposed gives no origin for its numbers.
+  - **Pinned by.** `backend/tests/unit/test_m6_redshift.py`: `test_degrees_of_freedom_are_the_papers_at_both_ends`, `test_degrees_of_freedom_are_continuous_and_bounded`.
+- **[Decision-by-build 152] The spectrum ends at f_end/10.** (lane W2-PHYSICS-GW, decision GW-7 of `docs/build/lanes/W2-physics-gw.md`)
+  - **The decision.** A run whose trajectory starts late or whose T_reh is low fills a part of the grid and says which. Decision-by-build 163 says what its detectors get.
+  - **Why.** Above f_end/10 a mode is not frozen at the end of inflation, so P_T there is not a primordial power.
+- **[Decision-by-build 153] `Omega_gw` is h²Ω_gw everywhere.** (lane W2-PHYSICS-GW, decision GW-8 of `docs/build/lanes/W2-physics-gw.md`)
+  - **The decision.** The field's description says so.
+  - **Why.** So that it does not depend on H₀.
+  - **Pinned by.** `backend/tests/unit/test_m6_redshift.py`: `test_omega_gw_today_matches_cosmogw_to_one_percent`, `test_omega_gw_matches_the_published_transfer_function`.
+- **[Decision-by-build 154] A refused tensor sector refuses M6 too.** (lane W2-PHYSICS-GW, decision GW-9 and the coordinator's second further round of `docs/build/lanes/W2-physics-gw.md`)
+  - **The decision.** With a ghost M6 does not run: no spectrum, detectors or CMB. If M6 alone fails (an impossible T_reh), the arrays are empty, the note has the reason, and S13 fails without a value. A mode that fails refuses M6, not the run.
+  - **Why.** M6 no longer uses M3's |β|², but it solves modes on the same sector, so Decision-by-build 76 keeps its effect.
+- **[Decision-by-build 155] The placeholder stays for the diagnostic schematic model only, flagged as before.** (lane W2-PHYSICS-GW, decision GW-10 of `docs/build/lanes/W2-physics-gw.md`)
+  - **The decision.** Physical runs have physical frequencies; the schematic model keeps the placeholder.
+  - **Why.** That model has no trajectory (R2).
+- **[Decision-by-build 156] GWBird's power-law curves are not used.** (lane W2-PHYSICS-GW, decision GW-11 of `docs/build/lanes/W2-physics-gw.md`)
+  - **The decision.** Its overlap functions and noise curves are used, with 100 km/s/Mpc.
+  - **Why.** The curves divide by its own h = 0.7 and Planck18's H₀, which changes h²Ω by a factor 0.934. With 100 km/s/Mpc, GWBird and CosmoGW, two codes that share nothing, agree on LISA to 3e-3 over 1e-4 to 0.1 Hz.
+- **[Decision-by-build 157] CosmoGW's `compute_Oms_LISA_Taiji` and its shipped Taiji table are not used.** (lane W2-PHYSICS-GW, decision GW-12 of `docs/build/lanes/W2-physics-gw.md`)
+  - **The decision.** The runner uses the package's functions.
+  - **Why.** In 0.0.40 the first stops with an unpacking error for us. The shipped table is 2.000 times what the package's own functions give for Taiji's parameters at 1, 3 and 10 mHz; for LISA the ratio is 1.000.
+- **[Decision-by-build 158] The pulsar timing curve is an idealisation and says so.** (lane W2-PHYSICS-GW, decision GW-13 of `docs/build/lanes/W2-physics-gw.md`)
+  - **The decision.** 100 ns white noise and 20 observations a year for all 68 pulsars of the NANOGrav 15-year data set, no red noise, no timing model (arXiv:1310.5300 calls that ambitious). The positions are read from the files GWBird ships, not through its `get_NANOGrav_pulsars`. The overlap needs no distance. Even that array would not see the default run (SNR 0.005).
+  - **Why.** That function draws a random distance for each pulsar in directory order and drops the negative ones, so it gives 55 to 59 pulsars and depends on the machine.
+  - **Pinned by.** `gpl-runners/gw/test_gw_runner.py` `test_the_pulsars_do_not_depend_on_the_order_of_the_directory`.
+- **[Decision-by-build 159] TB and EB have the sign of χ = (P_R − P_L)/(P_R + P_L) with CAMB's polarisation signs.** (lane W2-PHYSICS-GW, decision GW-14 and the coordinator's second further round of `docs/build/lanes/W2-physics-gw.md`)
+  - **The decision.** The sign is a convention, and it is on the wire; arXiv:0705.3701 has the opposite one. A multipole that the trajectory does not cover to 0.1 % is left out; for the default run the list starts at ℓ = 3. CAMB's cut-off is 5 ℓ_max.
+  - **Why.** With the earlier cut-off BB was 5.7 % low at ℓ = 600.
+  - **Pinned by.** `backend/tests/unit/test_m6_cmb.py`: `test_the_sign_convention_of_tb_and_eb`, `test_the_highest_multipoles_do_not_depend_on_cambs_cut_off`, `test_multipoles_the_trajectory_does_not_reach_are_left_out`.
+- **[Decision-by-build 160] A GPL tool runs under a guard process.** (lane W2-PHYSICS-GW, decision GW-15 of `docs/build/lanes/W2-physics-gw.md`)
+  - **The decision.** The guard kills the tool's process group when the client's end of the pipe closes, so a killed client leaves nothing running (base-runner-orphan).
+  - **Why.** It is a separate process because a tool inside a C library may not run its own Python threads.
+  - **Pinned by.** `packages/qcompass-core/tests/test_gpl_runner.py` `test_a_killed_client_leaves_no_tool_behind`.
+- **[Decision-by-build 161] PyTransport's potentials are named in the runner.** (lane W2-PHYSICS-GW, decision GW-16 of `docs/build/lanes/W2-physics-gw.md`)
+  - **The decision.** No expression is accepted from a caller: a custom potential is refused before the runner starts. PyTransport's own build step calls pip on its installed package; the runner works on a copy and calls g++.
+  - **Why.** PyTransport turns an expression into C++ and compiles it.
+  - **Pinned by.** `backend/tests/unit/test_m2_trajectory.py` `test_pytransport_runs_only_as_a_separate_process`.
+- **[Decision-by-build 162] classy stays out.** (lane W2-PHYSICS-GW, decision GW-17 of `docs/build/lanes/W2-physics-gw.md`)
+  - **The decision.** CAMB does what PLAN asks, and PLAN calls classy optional.
+  - **Why.** Its licence is LGPL-3.0-or-later since 3.4.5.0, so W0's reason is gone. It has no Linux wheel.
+- **[Decision-by-build 163] A signal-to-noise ratio is published only for a band the run covers; otherwise it is null.** (lane W2-PHYSICS-GW, decision GW-18 of `docs/build/lanes/W2-physics-gw.md`)
+  - **The decision.** "Covers" means that the covered frequencies carry at least 99 % of SNR² when the power is held at its edge value beyond them. That extension is used for this decision only and is never published. The note names the detectors without a ratio, and its "would see it" speaks of the others only.
+  - **Why.** What the spectrum would add outside the covered range is unknown, so 0 is a wrong number.
+  - **Pinned by.** `backend/tests/unit/test_m6_sgwb.py` `test_a_band_the_spectrum_does_not_reach_gets_no_ratio`.
+- **[Decision-by-build 164] A spectrum that no polynomial follows is solved mode by mode.** (lane W2-PHYSICS-GW, decision GW-19 as changed by GW-21 of `docs/build/lanes/W2-physics-gw.md`)
+  - **The decision.** A potential with a small feature gives a χ with structure. Then every published frequency gets its own mode. A narrow feature between the interpolation points is seen on the trajectory, so the polynomial is not used. The CMB integral is left out, with a note, where a spline through 300 modes cannot follow the spectrum. A feature the trajectory does not resolve is refused (Decision-by-build 166).
+  - **Why.** Nine of 56 bumps passed the polynomial with χ up to 4 % off.
+  - **Cost.** 2.8 s of CPU for the shipped configuration, 14 to 17 s with a small feature, at most about two minutes for the sharpest one that is resolved.
+  - **Pinned by.** `backend/tests/unit/test_m6_sgwb.py` `test_a_small_feature_of_the_potential_is_followed`.
+- **[Decision-by-build 165] In a ground network each detector counts where its own noise curve reaches.** (lane W2-PHYSICS-GW, decision GW-20 of `docs/build/lanes/W2-physics-gw.md`)
+  - **The decision.** The band starts at the first bin in which some pair has curves.
+  - **Why.** A larger network is then never worse.
+  - **Pinned by.** `backend/tests/unit/test_m6_detectors.py` `test_a_larger_network_is_never_worse`.
+- **[Decision-by-build 166] Where a mode starts, and which features are refused, come from the rate of the coefficients along the trajectory.** (lane W2-PHYSICS-GW, decision GW-21 of `docs/build/lanes/W2-physics-gw.md`)
+  - **The decision.** A feature that varies ω radians per e-fold is in step with the phase 2kτ of |h|² at k/(aH) = ω/2, and the mode starts at 3ω (`primordial.feature_rate`, `sgwb.Feature`). A feature the trajectory does not resolve is refused before any mode is solved, with the rate and what the trajectory resolves (165 radians per e-fold).
+  - **Why.** With a fixed start at k/(aH) = 100, χ was wrong by up to 46 % of its largest value while S13 passed. With the new start χ is within 1e-4 of a start at 1200 for d = 0.1 to 0.002. M2 gives 330 samples per e-fold; beyond half a radian between two samples the coefficients themselves, second derivatives, are off by more than 0.3 %.
+  - **Pinned by.** `backend/tests/unit/test_m6_sgwb.py`: `test_the_rate_of_a_feature_is_read_off_the_trajectory`, `test_the_chirality_of_a_sharp_feature_is_started_early_enough`, `test_a_feature_the_trajectory_does_not_resolve_gives_no_spectrum`.
+- **[Decision-by-build 167] Three kinds of recording, one directory each, and a label that is checked.** (lane W2-ROUTER, P2-01 decision 1 of `docs/build/lanes/W2-router.md`)
+  - **The decision.** `live` is ours and only `live-providers.yml` writes it; `upstream` was recorded and published by a provider's SDK project; `replica` is our adapters against a server of ours, and is synthetic (R7).
+  - **Why.** PLAN's done-when wants recordings only James's keys can make, and a replica must not be able to pass for one.
+  - **Pinned by.** `packages/qcompass-router/tests/providers/test_cassette_labels.py`: SHA-256, kind, host and source of every file, with a relabelled replica as the failing case.
+- **[Decision-by-build 168] ionq-core replaces `ionq` (R10).** (lane W2-ROUTER, P2-01 decision 2 of `docs/build/lanes/W2-router.md`)
+  - **The decision.** The IonQ adapter uses `ionq-core>=0.2,<0.3`, IonQ's own client for the v0.4 API (Apache-2.0, github.com/ionq/ionq-core).
+  - **Why.** `ionq` 0.0.0a15 requires `pydantic<2` and every QCompass package requires `>=2.12`, so the two cannot be installed together. It has only alpha releases. ionq-core is marked Alpha too, hence `<0.3`.
+  - **Pinned by.** `packages/qcompass-router/tests/lineage_6a/test_provider_soft_import.py` `test_cloud_adapters_unavailable_without_creds`.
+- **[Decision-by-build 169] IBM is used through the client-side `SamplerV2` and `EstimatorV2`.** (lane W2-ROUTER, P2-01 decision 3 of `docs/build/lanes/W2-router.md`)
+  - **The decision.** `qiskit_ibm_runtime.executor_sampler` and `.executor_estimator`.
+  - **Why.** PLAN names the classes; the ones at the package's top level are deprecated since 0.50.0 in favour of these.
+  - **Pinned by.** `packages/qcompass-router/tests/providers/test_local_simulators.py`.
+- **[Decision-by-build 170] A free price needs a source; so does any price that may be spent.** (lane W2-ROUTER, P2-01 decision 4 of `docs/build/lanes/W2-router.md`)
+  - **The decision.** Free targets are listed with the provider's statement and its date (`spend.FREE_TARGETS`). IBM is free only if IBM's API reports the instance's plan as free, asked at each submission. IQM's API does not say, so the operator states it (`QCOMPASS_FREE_PLAN_PROVIDERS=iqm`). A seed price without `price_source` authorises nothing.
+  - **Why.** R8 lets the default cap of 0 use free targets only.
+  - **Cost.** At the time of P2-01 only AWS's prices have a source.
+  - **Pinned by.** `packages/qcompass-router/tests/test_spend.py`.
+- **[Decision-by-build 171] The cap is cumulative over the deployment's life, and is enforced inside `submit()`.** (lane W2-ROUTER, P2-01 decision 5 of `docs/build/lanes/W2-router.md`)
+  - **The decision.** The price is reserved in `public.qpu_spend_ledger` under one lock before the provider is called. A paid live job without that database is refused. A cancelled or unconfirmed job keeps its reservation until it is settled (Decision-by-build 180).
+  - **Why.** R8 says "cumulative spend" and names no period. A per-process count is not cumulative.
+  - **Pinned by.** `backend/tests/test_qpu_jobs.py`: `test_two_workers_cannot_cross_the_cap_together`, `test_the_cap_is_for_all_jobs_together`.
+- **[Decision-by-build 172] A quantum job is sent at most once.** (lane W2-ROUTER, P2-01 decision 6, its repair, and "At the merge, by the coordinator" of `docs/build/lanes/W2-router.md`)
+  - **The decision.** The row and its token are written, and the price is held, before the call. A lost answer is looked up; the job is sent again only where the provider recognises the token (Braket's `clientToken`, Azure's job id), whether the worker died or only the answer was lost. If that does not give its id, the run fails, an incident is opened and the money stays reserved: a repetition that is refused says nothing about the first submission. The reservation decides, under the ledger's lock (`SpendGuard.reserve(repeat=False)`): of two attempts only one goes on, and only that one is charged to the tenant. At a provider that does not recognise a token, a token whose price is held is never sent again. A late attempt reads the row again and leaves a job that the next attempt submitted as it is.
+  - **Why.** Before the repair a refused second attempt gave back the money of the first submission, whose job may exist (R8). Before the merge an attempt whose lease ran out while it was still connecting could send the job a second time, outside the cap and without an incident.
+  - **Cost.** Some runs that never reached a provider are given up, instead of paying twice.
+  - **Pinned by.** `backend/tests/test_qpu_jobs.py`: `test_a_lost_answer_is_asked_for_again_where_the_token_makes_that_safe`, `test_an_attempt_that_lost_its_lease_does_not_send_the_job_again`, `test_two_attempts_are_charged_to_the_tenant_once`; `packages/qcompass-router/tests/providers/test_submission_contract.py`: `test_a_refused_repetition_says_nothing_about_the_first`, `test_a_token_the_provider_does_not_know_again_is_sent_once`; `packages/qcompass-router/tests/providers/test_replica_server.py` `test_a_lost_answer_never_makes_a_second_job`; `packages/qcompass-router/tests/test_spend.py` `test_of_two_attempts_that_saw_nothing_held_one_goes_on`.
+- **[Decision-by-build 173] SV1 and DM1 are priced at one minute and stopped before it, if a worker is free.** (lane W2-ROUTER, P2-01 decision 7 and "Repair after the verification" of `docs/build/lanes/W2-router.md`)
+  - **The decision.** The poll that finds one running stays with it and stops it 45 s after the last moment it was known not to run. Stopped later than that, it is counted at the longest it can have run. A live run has no worker beside it, so `jobs.finish` stops a simulator itself.
+  - **Why.** Braket bills simulators by duration and stops none for us. Left to the queue, the stop came after whatever the worker did next, and a simulator could run 16 times as long as was reserved for it. This is the only place where a worker waits.
+  - **Cost.** A Braket simulator runs on while no worker is free, and costs more than was reserved. That is counted and reported afterwards, not prevented. One worker stays with such a job for up to 45 s.
+  - **Pinned by.** `backend/tests/test_qpu_jobs.py`: `test_a_simulator_that_never_ends_costs_no_more_than_was_reserved`, `test_a_simulator_stopped_late_is_counted_at_once`; `packages/qcompass-router/tests/providers/test_bills.py` `test_a_live_run_stops_a_simulator_itself`.
+- **[Decision-by-build 174] The two QPU handlers write their own tables from the job's process.** (lane W2-ROUTER, P2-01 decision 8 of `docs/build/lanes/W2-router.md`)
+  - **The decision.** Other handlers have no write path of their own. The run's status, result and events still go through the worker.
+  - **Why.** The row must be committed before the provider is called, and the provider's id after it even when the lease is gone.
+  - **Pinned by.** `backend/tests/test_qpu_jobs.py`.
+- **[Decision-by-build 175] Retired devices keep their seed price, refuse jobs and are not offered by the router.** (lane W2-ROUTER, P2-01 decision 9 and P2-03's defects and removals of `docs/build/lanes/W2-router.md`)
+  - **The decision.** `ionq/aria`, `azure/ionq_aria`, `braket/ionq_aria_1`, `braket/rigetti_ankaa_3` and `braket/tn1`. Sources: IonQ's v0.4 specification of 2026-10-01 and the device list of amazon-braket-sdk 1.127.7.
+  - **Why.** The seed price stays (R2). No job can be sent to them; before P2-03 the router still offered them and every job was refused at submission.
+  - **Pinned by.** `packages/qcompass-router/tests/test_router_preferred_filter.py` `test_a_retired_device_is_not_offered`.
+- **[Decision-by-build 176] One analog program for QuEra and Pasqal, one gate program for the rest, and a user's text reaches one parser only.** (lane W2-ROUTER, P2-01 decision 10 of `docs/build/lanes/W2-router.md`)
+  - **The decision.** The analog program is `AnalogProgram`. A user's text reaches Qiskit's parser only, after `include`, calibrations and pragmas are refused.
+  - **Why.** That parser opens the files an `include` names, from the working directory by default.
+  - **Pinned by.** `packages/qcompass-router/tests/providers/test_submission_contract.py` `test_only_one_module_hands_text_to_a_circuit_parser`; `packages/qcompass-router/tests/providers/test_circuits.py` `test_an_include_never_opens_a_file`.
+- **[Decision-by-build 177] The SDK tests are collected where the SDKs are, and one CI job must have them.** (lane W2-ROUTER, P2-01 decision 11 of `docs/build/lanes/W2-router.md`)
+  - **The decision.** The job `providers` sets `QCOMPASS_REQUIRE_PROVIDER_SDKS=1`, which turns a missing SDK into an error. No skip marker is added.
+  - **Why.** Installing Qiskit in the ordinary jobs switches qfull-condmat's code path until P2-04.
+  - **Pinned by.** `packages/qcompass-router/tests/providers/test_provider_job.py`.
+- **[Decision-by-build 178] Quantum jobs have no public API route yet.** (lane W2-ROUTER, P2-01 decision 12 of `docs/build/lanes/W2-router.md`)
+  - **The decision.** `enqueue_qpu_job` queues a job.
+  - **Why.** A route that can spend money needs its scope, plan limits and page, which the ticket does not name.
+- **[Decision-by-build 179] A price is live only if that backend's own rates were read, whole, from the provider's document.** (lane W2-ROUTER, P2-02 decision 1 of `docs/build/lanes/W2-router.md`)
+  - **The decision.** Anything not understood (zero, another currency or unit, tiers, a missing fee) leaves that backend on the seed.
+  - **Why.** Before, any number or text of an answer was copied onto every backend and marked live.
+  - **Pinned by.** `packages/qcompass-router/tests/test_pricing_live.py`, on an excerpt of Amazon's real list.
+- **[Decision-by-build 180] Only a bill lowers what is held.** (lane W2-ROUTER, P2-02 decision 2 of `docs/build/lanes/W2-router.md`)
+  - **The decision.** A bill in USD replaces the reservation. Usage at list prices is our arithmetic: it can raise the amount and never lowers it. Credits and other currencies are recorded and not converted.
+  - **Why.** The cap must not open on a number no provider stated.
+  - **Cost.** Braket jobs stay at the estimate until somebody enters the invoice (`reconcile settle`); SV1 holds $0.075 where a short job costs $0.00375.
+  - **Pinned by.** `packages/qcompass-router/tests/test_reconcile.py` `test_what_an_answer_does_to_a_reservation`; `backend/tests/test_qpu_billing.py` `test_usage_at_our_rates_does_not_lower_what_is_held`.
+- **[Decision-by-build 181] The bill's columns are in `qpu_spend_ledger`.** (lane W2-ROUTER, P2-02 decision 3 of `docs/build/lanes/W2-router.md`)
+  - **The decision.** No second table.
+  - **Why.** R20: a second table would hold the same job, estimate and settlement again.
+- **[Decision-by-build 182] Bills are read by one hourly job of the platform, not by a job per run.** (lane W2-ROUTER, P2-02 decision 4 and "Repair after the verification" of `docs/build/lanes/W2-router.md`)
+  - **The decision.** Such jobs belong to a tenant without members that `qcompass_enqueue_platform_job` creates. What a person has to look at is in the report and the worker's log, not in `system_incidents`. A paid job without an amount is listed there, not closed at its estimate unnoticed.
+  - **Why.** A queued job holds one of the tenant's slots, and a bill can take days. Any open row in `system_incidents` makes `/api/public/status` answer 503.
+  - **Pinned by.** `backend/tests/test_qpu_billing.py`: `test_a_platform_job_is_nobodys_and_waits_once`, `test_after_35_days_a_person_has_to_look`.
+- **[Decision-by-build 183] A free tier's balance is computed, never reset.** (lane W2-ROUTER, P2-02 decision 5 of `docs/build/lanes/W2-router.md`)
+  - **The decision.** Every use has the day it comes back.
+  - **Why.** Free tiers never renewed, and nothing used them up.
+  - **Pinned by.** `packages/qcompass-router/tests/test_free_tier.py`, in memory and in Postgres.
+- **[Decision-by-build 184] A credit that expires covers nothing until a person states its first day.** (lane W2-ROUTER, P2-02 decision 6 of `docs/build/lanes/W2-router.md`)
+  - **The decision.** This changes routing: Azure is no longer preferred by default.
+  - **Why.** Azure's $200 credit sent the router to Azure although nobody has confirmed that we have it.
+  - **Pinned by.** `packages/qcompass-router/tests/test_free_tier.py` `test_the_router_does_not_route_on_a_credit_nobody_confirmed`.
+- **[Decision-by-build 185] IonQ is asked for its price before each hardware job.** (lane W2-ROUTER, P2-02 decision 7 of `docs/build/lanes/W2-router.md`)
+  - **The decision.** In credits, or 0, it is no price, and the job is refused.
+  - **Why.** This makes IonQ's Forte usable within the cap; it had no price before.
+  - **Pinned by.** `packages/qcompass-router/tests/providers/test_bills.py`.
+- **[Decision-by-build 186] Four Braket devices and DM1 are priced and can be used.** (lane W2-ROUTER, P2-02 decision 8 of `docs/build/lanes/W2-router.md`)
+  - **The decision.** Forte Enterprise 1, IQM Emerald, Rigetti Cepheus 1 and AQT IBEX Q1, and DM1.
+  - **Why.** Nobody here has a source for the devices' fidelity, so the seed has null and the router takes the kind's prior.
+- **[Decision-by-build 187] AWS Cost Explorer is not called.** (lane W2-ROUTER, P2-02 decision 9 of `docs/build/lanes/W2-router.md`)
+  - **The decision.** Braket's real cost per task is not read from it, although tasks are tagged `qcompass`.
+  - **Why.** Each request is probably charged, and AWS's price page is out of reach from the sandbox.
+- **[Decision-by-build 188] One drift rule, stated in `calibration.py`, for `check_drift`, `check_device_drift` and the router.** (lane W2-ROUTER, P2-03 decision 1 of `docs/build/lanes/W2-router.md`)
+  - **The decision.** New are the four figures in the router, the floor of 10 % (`MIN_CHANGE`) and the week of whole UTC days before the newest snapshot. The floor was fixed before any drift was computed on the recording.
+  - **Why.** IBM often leaves figures unchanged for days; sigma is then 0 and any recalibration would be drift (519 of 1027 recorded days refused instead of 273).
+  - **Pinned by.** `packages/qcompass-router/tests/test_drift_next_best.py` `test_three_sigma_and_a_tenth`; `packages/qcompass-router/tests/test_calibration_recorded.py` `test_every_recorded_day`.
+- **[Decision-by-build 189] More than half of the two-qubit gates out of service is a refusal, without a history.** (lane W2-ROUTER, P2-03 decision 2 of `docs/build/lanes/W2-router.md`)
+  - **The decision.** A device on which more than half of the two-qubit gates have failed is refused.
+  - **Why.** One half is where the plain median becomes a failed gate.
+  - **Pinned by.** `packages/qcompass-router/tests/test_calibration_recorded.py` `test_a_processor_whose_gates_all_failed_is_refused`.
+- **[Decision-by-build 190] The drift gate looks both ways, as before.** (lane W2-ROUTER, P2-03 decision 3 of `docs/build/lanes/W2-router.md`)
+  - **The decision.** A change for the better is drift too. Not changed here.
+  - **Why.** Changing it would loosen a gate after seeing the data. 114 of the 273 refusals were for improvements only; one-sided, the gate would refuse 16 % of the days instead of 27 %. James may decide for one side; nothing waits for that.
+- **[Decision-by-build 191] The daily calibration job runs on the class `qpu`, although PLAN says "Daily `cpu` job".** (lane W2-ROUTER, P2-03 decision 4 of `docs/build/lanes/W2-router.md`)
+  - **The decision.** The job is queued for `qpu`, where Decision-by-build 199 gives it a worker. It uses no quantum time.
+  - **Why.** The `cpu` image has none of the providers' SDKs and its worker none of their keys, so there it would read nothing.
+  - **Cost.** Without a `qpu` worker one job of the kind waits in the queue, and never more. For the letter of the plan, one word in the migration changes it, and the `cpu` worker then needs the image built with `--extra qpu` and the keys.
+  - **Pinned by.** `backend/tests/test_calibration_job.py` `test_the_daily_job_is_the_platforms_and_writes_a_snapshot`.
+- **[Decision-by-build 192] A snapshot says whose figures it has, and a replica's or the seed's never count.** (lane W2-ROUTER, P2-03 decision 5 of `docs/build/lanes/W2-router.md`)
+  - **The decision.** The labels are `live`, `upstream`, `stated`, `seed` and `replica`; the last two never count. A replica's count only where the adapter itself talks to a replica.
+  - **Pinned by.** `packages/qcompass-router/tests/test_drift_next_best.py` `test_what_was_not_measured_never_counts`.
+- **[Decision-by-build 193] What is not published is null, never filled in.** (lane W2-ROUTER, P2-03 decision 6 of `docs/build/lanes/W2-router.md`)
+  - **The decision.** Aquila has none of the four figures, and IonQ's T1 and T2 on Braket have no unit.
+  - **Pinned by.** `packages/qcompass-router/tests/test_calibration_sources.py`.
+- **[Decision-by-build 194] The document behind a snapshot is kept.** (lane W2-ROUTER, P2-03 decision 7 of `docs/build/lanes/W2-router.md`)
+  - **The decision.** It is in `router_calibration_raw`, service only.
+  - **Why.** So that the calibration of a hardware result can be checked (R7).
+  - **Cost.** One 156-qubit processor takes about 67 kB a day, seven of them about 170 MB a year. Nothing deletes them.
+- **[Decision-by-build 195] Third-party calibration figures under CC-BY-4.0 are in the test data.** (lane W2-ROUTER, P2-03 decision 8 of `docs/build/lanes/W2-router.md`)
+  - **The decision.** NOTICE names author, licence, revision and changes, as the licence asks.
+  - **Why.** R11's allowlist is for code in what we ship; these files are data, in no package or image.
+  - **Pinned by.** `packages/qcompass-router/tests/providers/test_cassette_labels.py`: `test_every_recording_is_labelled_for_what_it_is`, `test_notice_names_what_was_vendored`.
+- **[Decision-by-build 196] QDMI only for a device the operator names, and never for ids that begin with `mqt.`.** (lane W2-ROUTER, P2-03 decision 9 of `docs/build/lanes/W2-router.md`)
+  - **The decision.** The devices are named in `QCOMPASS_QDMI_DEVICES`. mqt-core is not a dependency: the readers for the providers cover every provider we have.
+  - **Why.** Opening a session can call a vendor's server, and mqt-core brings a model of IQM's Garnet under the device's real name with fixed figures, which parse perfectly.
+  - **Pinned by.** `packages/qcompass-router/tests/test_calibration_pull.py` `test_qdmi_reads_only_what_it_is_told_to`.
+- **[Decision-by-build 197] A job refused for drift says `UPSTREAM_FAILURE`.** (lane W2-ROUTER, P2-03 decision 10 of `docs/build/lanes/W2-router.md`)
+  - **The decision.** With a sentence of its own.
+  - **Why.** A new error code would change the wire format for one case.
+- **[Decision-by-build 198] A cancelling poll has priority 200 for every job.** (lane W2-ROUTER, "At the merge, by the coordinator" of `docs/build/lanes/W2-router.md`)
+  - **The decision.** The priority no longer depends on the kind of device.
+  - **Why.** The cancellation of a hardware job waited behind the polls of simulators (48 s with six).
+  - **Pinned by.** `backend/tests/test_qpu_jobs.py` `test_cancelling_the_run_stops_the_job_at_the_provider`.
+- **[Decision-by-build 199] The `qpu` worker has a manifest and a deploy job, and James's variable starts it.** (lane W2-ROUTER, "At the merge, by the coordinator" of `docs/build/lanes/W2-router.md`)
+  - **The decision.** `deploy/qcompass-worker-qpu.yaml`, job `gcp-qpu` of `deploy.yml`, off while `QPU_MIN_INSTANCES` is 0, like the GPU worker. It gets the provider keys that Secret Manager has, and names them in the summary.
+  - **Why.** A worker that is always on costs money (R8).
+  - **Pinned by.** `backend/tests/test_deploy_qpu_worker.py`.
+- **[Decision-by-build 200] `live-providers.yml` keeps a recording also when a later check fails, and never one that the secret scan has not passed.** (lane W2-ROUTER, "At the merge, by the coordinator" of `docs/build/lanes/W2-router.md`)
+  - **The decision.** A recording is uploaded after a failed assertion too, once the secret scan has passed it.
+  - **Why.** Without this, a failed assertion after a live job lost the recording of that job.
 
 ## Substitutions
 
@@ -1687,6 +1895,8 @@ CLI: `bake` (JSON + Zarr, `--formula-variant`), `demo`, `serve`, `check` (now 8 
 
 - **[W2-BASE, R10]** The book (P1-11): Jupyter Book → Sphinx 9.1.1 with MyST-NB 1.4.0 and sphinx-book-theme 1.4.0 (root group `book`), without Jupyter Book's wrapper. jupyter-book 1.0.4.post1 needs Sphinx 7 and docutils 0.21 (GHSA-c3cf-rq9c-2hg9, high), which the required dependency review refuses as an addition, and version 2 is a rewrite on Node without MyST-NB. The engine and the page format are the same. Reason and limits: Decision-by-build 126.
 - **[W2-BASE, R11]** Licence gate allowlist (`scripts/licence_allowlist.toml`): `python:dynesty` 3.1.0 (`ucgle_f1[infer]`, P1-09) has no License-Expression, licence classifier or License field in its METADATA; its wheel's `licenses/LICENSE` is MIT. Read by hand.
+- **[W2-PHYSICS-GW]** GWBird and PyTransport: the P0-04 manual install, which stood only until P1-06, → runners under `gpl-runners/`, each pinned by commit in its own lock. Not the `[tool.uv.sources]` pin of plan-author correction 3: Decision-by-build 146.
+- **[W2-ROUTER, R10]** IonQ's client (P2-01): `ionq` → `ionq-core>=0.2,<0.3` (0.2.0, Apache-2.0). `ionq` 0.0.0a15 requires `pydantic<2` and cannot be installed beside the QCompass packages. It does have a licence: its wheel holds the Apache-2.0 text. Reason: Decision-by-build 168.
 
 ## Conflicts
 
@@ -2437,6 +2647,117 @@ and the M8 `/ws/qcompass/...` route already use.
     - Old: radon with `ano-rcc`: `_atoms(["Rn"])` (with charge 0 and -10_000_000), ten elements `Rn` to `Ir`, a Z-matrix of `Rn`; `_labelled("Rn", 500)` in the two "500 labels" cases.
     - New: xenon with `ano-rcc` in the same places (ten elements `Xe`, `I`, `Te`, `Sb`, `Sn`, `In`, `Cd`, `Ag`, `Pd`, `Rh`), and a fifth case, the ten elements `Rn` to `Ir` with a core potential each (`def2-qzvpp`). The time limits and the other assertions are unchanged.
     - Proof: since g2-ecp, `ano-rcc` needs a relativistic method for radon, so the set is refused for it; xenon is the heaviest atom it is right for without one.
+- **[W2-PHYSICS-GW] P1-06 replaces what M6 reported** (lane notes `docs/build/lanes/W2-physics-gw.md` → "Corrected tests" and "Second further round"; evidence `docs/build/evidence/P1-06.md`). The shared test of the CI workflow is under W2-ROUTER below.
+  - `backend/tests/unit/test_m4_units_and_refusal.py::test_m6_frequencies_are_flagged_as_placeholder`, now `::test_m6_frequencies_are_physical_and_only_the_schematic_model_keeps_the_placeholder`.
+    - Old: `sg.f_Hz_is_placeholder is True`, `"placeholder" in sg.note`, `sg.f_Hz == 1e-19 * k`.
+    - New: the flag is False, the note has no "placeholder", `f_Hz` is the physical grid; the three old assertions now hold for the schematic path.
+    - Why the old one was wrong: it pinned the stand-in this ticket replaces.
+  - `backend/tests/unit/test_run_result_wire_flags.py::test_sgwb_spectrum_carries_the_m6_placeholder_flag`, now `::test_sgwb_spectrum_says_whether_its_frequencies_are_physical`, and the new `::test_the_diagnostic_models_placeholder_flag_reaches_the_wire`.
+    - Old: flag True and `note == PLACEHOLDER_NOTE` on the wire.
+    - New: flag False and the engine's note on the wire, four arrays of equal length; the old assertions are kept for the schematic result.
+    - Why the old one was wrong: it pinned the stand-in this ticket replaces.
+  - `backend/tests/unit/test_tensor_validity.py::test_the_default_run_is_inside_the_valid_range`.
+    - Old: `len(chirality) == 8 and "chirality ratio is meaningful" in note`.
+    - New: `len(modes.k) == 8`, `chirality` equals M6's array, flag False.
+    - Why the old one was wrong: chirality is the primordial χ(f), no longer a ratio of M3's eight |β|².
+  - `backend/tests/unit/test_run_result_optional_fields.py`, `UNFILLED`, read by `test_a_field_nothing_computes_is_null` and `test_a_result_stored_before_the_fields_existed_still_validates`.
+    - Old: six P1-06 fields in `UNFILLED`.
+    - New: removed from `UNFILLED`; `test_m6_sgwb.py` tests their values and that a result without them validates.
+    - Why the old one was wrong: the file asks for this from the ticket that fills a field.
+  - `backend/tests/unit/test_m2_trajectory.py::test_pytransport_is_a_soft_import`, now `::test_pytransport_runs_only_as_a_separate_process`.
+    - Old: skipped with PyTransport installed; else `ImportError` "not installed".
+    - New: never skipped; `GplToolMissing`, and a custom potential is refused. One skip marker fewer.
+    - Why the old one was wrong: the soft import would load GPL code into the engine (R11).
+  - `backend/tests/unit/test_m6_redshift.py::test_omega_gw_matches_the_published_transfer_function`, new on the branch.
+    - Old: maximum 1.063 ± 2e-3 over ten frequencies, and within 1.2e-2 above 5e-8 Hz.
+    - New: maximum 1.0754 ± 1e-3 and within 1.35e-2 above 5e-8 Hz, with the two worst frequencies of the paper's file added.
+    - Why the old one was wrong: the old bounds held only because the worst points were not among the ten.
+- **[W2-ROUTER] Providers, bills, calibration and the merge** (lane notes `docs/build/lanes/W2-router.md` → "Corrected tests" of P2-01, its repair, P2-02 and P2-03, and "At the merge, by the coordinator"; evidence `docs/build/evidence/P2-01.md` to `P2-03.md`). A test corrected by more than one of them has one entry.
+  - `packages/qcompass-router/tests/lineage_6a/test_provider_soft_import.py::test_cloud_adapters_unavailable_without_creds`.
+    - Old: `(IonQNativeAdapter(), "ionq")`.
+    - New: `(IonQNativeAdapter(), "ionq_core")`.
+    - Why the old one was wrong: the test skips an adapter whose SDK is installed, and the SDK is ionq-core now (Decision-by-build 168). With it installed, the old line demanded that the adapter be unavailable.
+  - `packages/qcompass-router/tests/test_pricing_stub.py::test_quera_per_shot`.
+    - Old: `math.isclose(cost, 200 * 0.01)`.
+    - New: `math.isclose(cost, 0.30 + 200 * 0.01)`.
+    - Why the old one was wrong: AWS bills Aquila $0.30 per task and $0.01 per shot (AWS Price List API, AmazonBraket, published 2026-09-11).
+  - `backend/tests/test_ci_actions_pinned.py::test_jobs_and_dependency_review_settings_are_unchanged` (lanes W2-PHYSICS-GW and W2-ROUTER).
+    - Old: 17 jobs; six allowed packages.
+    - New: the same 17 jobs and `providers` and `qpu-image`; the same six packages and `pkg:pypi/pytransport`. Still an exact comparison.
+    - Why the old one was wrong: two jobs were added, and the lock of the new PyTransport runner holds that package.
+  - `backend/tests/test_db_privileges.py::test_every_object_in_public_has_exactly_the_expected_privileges` (the matrix).
+    - Old: no QPU tables, and nothing of bills or calibration.
+    - New: `qpu_jobs`, `qpu_spend_ledger`, the readable columns of the first, `qcompass_cancel_qpu_jobs()`, `router_free_tier_usage`, `qcompass_qpu_bills_due`, `qcompass_enqueue_platform_job` and `router_calibration_raw`.
+    - Why: new objects need their row.
+  - `packages/qcompass-router/src/qcompass_router/audit/test_a_router_2.py::test_no_provider_uses_unpinned_httpx`, with the new `::test_no_provider_weakens_its_sdks_certificate_check` (tightened, not corrected).
+    - Old: it said that every provider's HTTP goes through `ssl_pin`.
+    - New: it says that the SDKs' own clients do not, and the new test fails if an adapter turns certificate checks off or names other roots.
+    - Why the old one was wrong: the old statement did not hold for the SDKs' own clients.
+  - `backend/tests/test_qpu_jobs.py::test_a_simulator_is_stopped_after_the_minute_it_was_priced_for`, replaced by `::test_a_simulator_that_never_ends_costs_no_more_than_was_reserved`.
+    - Old: sets `running_at` back by 61 s and polls: the job is stopped, and the reason has "longer than the 60 seconds".
+    - New: 15 cases follow the queue's own delays to the stop: the time run at $0.075 a minute is at most the estimate, still 0.075, and the reason has "gets 45 seconds".
+    - Why the old one was wrong: it moved the job past its limit by hand, so it could not see that the next poll comes minutes later.
+  - `backend/tests/qpu_provider_handlers.py` (the provider made of files, a helper of `backend/tests/test_qpu_jobs.py`).
+    - Old: `max_runtime_s: 60`; with `idempotent` it still made a second job for the same token.
+    - New: `spend.DURATION_LIMIT_S`; it answers with the first job.
+    - Why the old one was wrong: a copy of the constant; no provider behaves so.
+  - Tightened, not corrected, by the same repair:
+    - `backend/tests/test_qpu_jobs.py::test_a_token_the_provider_honours_makes_sending_again_safe`: one job, by its id (before, one token on any number of jobs), and it checks `idle_at`.
+    - `backend/tests/test_qpu_jobs.py::test_a_lost_answer_is_asked_for_again_where_the_token_makes_that_safe` and `::test_an_attempt_that_died_before_it_sent_anything_leaves_no_doubt`, of the "at most once" part: they check `idle_at`.
+    - `packages/qcompass-router/tests/test_reconcile.py::test_the_report_names_what_only_a_person_can_do`: three more kinds of job.
+    - `packages/qcompass-router/tests/test_pricing_live.py::test_an_assumption_is_named`: the whole sentence for SV1.
+  - `packages/qcompass-router/tests/test_p002_unification.py::test_live_refresh_overrides_seed_rates`.
+    - Old: the answer `{"per_second_usd": 3.2}` for `ibm`; `cost.live is True`, `cost.usd == 3.2`, `pricing_basis == "per_second"`.
+    - New: Amazon's real list with SV1 at 3.2; the same assertions, `pricing_basis == "per_minute"`.
+    - Why the old one was wrong: no provider answers like that. The test held the defect in place: any number in any document became a live price.
+  - `packages/qcompass-router/tests/test_p002_unification.py::test_router_reports_live_pricing`.
+    - Old: the answer `{"per_second_usd": 1.0}` for `ibm`; `free_tier == "ibm_open"`, `live_pricing is True`.
+    - New: Amazon's list with SV1 at 0.05; `free_tier == "aws_braket"`, `live_pricing is True`, and the cost, 0.05.
+    - Why the old one was wrong: as for the previous one.
+  - `packages/qcompass-router/tests/providers/test_cassette_labels.py::test_there_is_a_replica_for_every_provider_and_target`.
+    - Old: eight names.
+    - New: the same eight, and the seven recordings of a bill. Still an exact comparison.
+    - Why: recordings were added.
+  - `packages/qcompass-router/tests/providers/test_replica_server.py::test_hardware_counts_come_from_the_provider`.
+    - Old: the replica always billed 0.5.
+    - New: the test asks the replica for 0.5; the assertions are unchanged.
+    - Why: the replica now prices a job by its gates.
+  - `backend/tests/test_qpu_migration.py::test_an_empty_table_goes_and_a_used_one_waits`.
+    - Old: rolls back `20261223100000`.
+    - New: rolls back `20261223100100` first, then it; the assertions are unchanged.
+    - Why: migrations roll back from the newest down.
+  - `backend/tests/test_postgres_stores.py::test_package_stores_migration_is_reversible_without_data_loss` (P2-02 and P2-03).
+    - Old: rolls back `20261031170000`; `apply_migrations(url) == ["20261031170000"]`.
+    - New: rolls back `20261223100200` and `20261223100100` first; the list is `20261031170000`, `20261223100100`, `20261223100200`.
+    - Why the old one was wrong: it rolled back an old migration on the database all tests share and applied that one only, so columns added to the same table later were missing in every following test: 41 failed in two thirds of a run.
+  - `backend/tests/test_postgres_stores.py::test_worker_queue_migration_is_reversible_without_data_loss`, `backend/tests/test_security_gate1.py::test_sf1_sf2_queue_migration_is_reversible` and `backend/tests/test_security_gate1_worker.py::test_c3_attempt_lease_migration_is_reversible`.
+    - Old: roll back from `20261221100000`; the list of re-applied versions ends there.
+    - New: roll back `20261222150000` first; the list ends with it.
+    - Why the old one was wrong: the merged lane W2-RES replaced the janitor in `20261222150000`, and these tests put the old one back for every later test. After either of the last two, `test_heartbeat_janitor_requeue_and_dead_letter` failed.
+  - `packages/qcompass-router/src/qcompass_router/audit/test_a_router_3.py::test_drift_above_3sigma_raises`.
+    - Old: `router.decide(RouterRequest(shots=512, budget_usd=50.0, min_fidelity=0.99, require_real_hardware=True))` raises, although only IBM's two devices drift.
+    - New: the same request takes Braket and names both IBM devices as left out; with `preferred_providers=["ibm"]` it raises, with the four old assertions unchanged.
+    - Why the old one was wrong: plan-author correction 6: it raises only when nothing else meets the request.
+  - `packages/qcompass-router/tests/test_router_preferred_filter.py::test_preferred_filter_excludes_ibm_even_when_cheaper`.
+    - Old: `preferred_providers=["ionq"]`; `decision.provider == "ionq"`.
+    - New: `["braket"]`; `== "braket"`, and without the filter `== "ibm"`. The new `test_a_retired_device_is_not_offered` has the old request and expects the refusal.
+    - Why the old one was wrong: the only priced IonQ backend is Aria, which IonQ's v0.4 specification of 2026-10-01 no longer lists. The offer could not be used.
+  - `backend/tests/test_qpu_migration.py::test_the_bills_roll_back_and_come_again` and `::test_it_rolls_back_after_an_older_migration_did`.
+    - Old: the scheduled jobs are the two of P2-02; rolls back `20261223100100`.
+    - New: the two and `qcompass_calibration_pull_daily`; the first rolls back `20261223100200` before it. Still an exact comparison.
+    - Why: one job was added; migrations roll back from the newest.
+  - `packages/qcompass-router/tests/providers/test_submission_contract.py::test_a_refused_repetition_says_nothing_about_the_first`.
+    - Old: the scripted provider did not recognise tokens (`idempotent` False) and the submission was repeated all the same.
+    - New: it does (`idempotent` True). The assertions are unchanged.
+    - Why the old one was wrong: `submit` allowed a repetition "only where `idempotent` holds" by its docstring and did not check it; now it does.
+  - `backend/tests/test_security_gate1_deploy_r3b.py::test_gcp_credentials_come_from_the_target_environment`.
+    - Old: `gcp_jobs = {"gcp", "gcp-gpu"}`.
+    - New: with `"gcp-qpu"`.
+    - Why: a job was added. The new job is held to the same rules; every other job still may not read a GCP secret.
+  - `backend/tests/test_r4_api_capacity_and_scan.py::test_r4_3_one_tenant_cannot_hold_every_slot`.
+    - Old: the product's compile limit of 10 s applied while the test holds each compile for 4 s.
+    - New: 60 s in this test. The assertions are unchanged.
+    - Why the old one was wrong: it failed in four lanes at a load of 10 to 18 on 4 CPUs, never in CI; the limit has its own tests in `test_api3_submit_checks.py`.
 
 ## Removals with replacement
 
@@ -2674,3 +2995,25 @@ and the M8 `/ws/qcompass/...` route already use.
   - `potentials._POWER_TOO_LONG` → `_too_long`, which names the limit that was hit.
   - `x.db`, an empty file a test run had left and `69a82e0` committed by mistake → nothing: it was deleted, nothing used it.
   - `store._redact_jwt` → `_redact_jwts`.
+- **[W2-PHYSICS-GW]** (lane notes `docs/build/lanes/W2-physics-gw.md` → "Removals with replacement")
+  - `sgwb._cosmogw_path` and its `import CosmoGW` (returned the placeholder) → `gpl-runners/gw`; `backend/tests/test_gpl_boundary.py` `test_the_engine_imports_no_gravitational_wave_tool`.
+  - `sgwb._placeholder_path` for physical runs → `compute_sgwb`'s physical path; the placeholder stays for the schematic model.
+  - `trajectory.pytransport_available` and the adapter that raised `NotImplementedError` → `solve_trajectory_pytransport`, which works, and `GplToolMissing` without the runner.
+  - The section "Not on a package index" of `optional-backends.md` (install GWBird and PyTransport by hand) → the runners.
+  - The memo's sentence that the engine has no expansion history → a sentence that says what the spectrum depends on (`physics/memo_template.md`).
+- **[W2-ROUTER]** (lane notes `docs/build/lanes/W2-router.md` → "Removals with replacement" of P2-01, P2-02 and P2-03)
+  - The seven `submit()` stubs, and `ProviderAdapter.get_backend()` raising → real submission; `AdapterBackend`, a `QBackend`.
+  - The imports `ionq` and `qiskit_ionq` in the IonQ adapter → `ionq_core` (Decision-by-build 168). qiskit-ionq was a second way to detect the SDK and never submitted anything; it is in no extra.
+  - The import `bloqade_analog` in the QuEra adapter → `braket.aws`, which submits. `bloqade-analog` stays in the `[quera]` extra (R2).
+  - `NotImplementedError` when an adapter lists no backends → `TypeError` with the same text.
+  - `_owned_elsewhere("P2-01")` for the two job kinds → `handle_qpu_submit`, `handle_qpu_poll`.
+  - `_merge_live` and `_DEFAULT_ENDPOINTS` → `price_lists.SOURCES` and one parser per document.
+  - The addresses for IBM, IQM and Azure prices → nothing: no address was known to work. The quarterly review gives those prices to a person.
+  - `LivePricing._fetch_live`, which only raised `NotImplementedError` → `PricingEngine.refresh_live`.
+  - `FreeTierLedger` in `pricing.py` → the same class in `free_tier.py`, still importable from `pricing`.
+  - The stored balance of a free tier → allowance less open uses. `units` keeps its values.
+  - "Any change above 1e-6 is drift when the week was flat" → the floor of 10 % (Decision-by-build 188).
+  - `import qdmi` and `session().device(...)` in `pull_qdmi` → `mqt.core.qdmi.open_device` and `from_qdmi`.
+  - The raise on the one chosen backend, in `decide` and `_build_decision` → `Router._first_without_drift`.
+  - The calibration look-up in `QpuStore.begin` → `QpuStore.calibrated`, after the job is sent and its device known.
+  - Retired devices as candidates → nothing: no job can be sent to them. Their seed price stays (R2).
