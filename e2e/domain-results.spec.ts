@@ -380,15 +380,19 @@ test.describe("cosmology's domain pages", () => {
     );
     await page.goto("/domains/cosmology.ucglef1/runs");
     await page.getByRole("link", { name: /kawai-kim-natural/ }).click();
-    const plot = page.getByTestId("cosmology-result").locator("svg.recharts-surface").first();
-    await expect(plot.locator(".recharts-line-curve").last()).toBeVisible();
-    await plot.scrollIntoViewIfNeeded();
-    const box = (await plot.locator(".recharts-cartesian-grid").boundingBox())!;
+    const result = page.getByTestId("cosmology-result");
+    const curves = result.locator(".recharts-line-curve");
+    await expect(curves).toHaveCount(4);
+    // The run's own curve only, so that every place on the axis is one of its frequencies.
+    for (const detector of ["LISA", "ET", "SKA"])
+      await result.getByRole("button", { name: detector, exact: true }).click();
+    await expect(curves).toHaveCount(1);
+    const box = (await result.locator(".recharts-cartesian-grid").boundingBox())!;
     // Along the curve's right half, where every value is below 1e-25.
     const seen = new Set<string>();
     for (const at of [0.6, 0.7, 0.8, 0.9]) {
       await page.mouse.move(box.x + at * box.width, box.y + box.height / 2);
-      const tooltip = page.locator(".recharts-tooltip-wrapper");
+      const tooltip = result.locator(".recharts-tooltip-wrapper");
       await expect(tooltip).toContainText("kawai-kim-natural");
       const text = await tooltip.innerText();
       const f = /f = (\S+) Hz/.exec(text)![1];
