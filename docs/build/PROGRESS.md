@@ -157,9 +157,9 @@ Found by the final Gate 1 reviews of 2026-12-21 (`evidence/gate1-round2/gate1-fi
 | critic-cuda-build | MEDIUM | deploy.yml builds the never-built CUDA image in the same step as the API image, so its failure would block the API deploy. | G1-OPS | OPEN |
 | critic-verdict-workflow | MEDIUM | The monthly Phase-3 verdict workflow is broken: it installs no domain plugin, and its issue step fails when no domain is FAILED. | G1-OPS | OPEN |
 | r2-capabilities-9 | MEDIUM | 'qcompass-bench run', the published CLI's main command, now fails with a traceback and computes nothing unless DATABASE_URL points at a migrated Postgres. | G1-OPS | OPEN |
-| physics-1 | MEDIUM | The recorded Kawai-Kim mapping (Decision 11's 'like for like') evaluates xi_KK at the wrong field value. xi_KK'/8 is off by 6 to 11 orders of magnitude, and both couplings have the wrong sign. | G1-PHYS | OPEN |
-| physics-3 | MEDIUM | S10 'Ghost bound (V5)' reads only beta_plus. For every theta_grav the UI allows, the helicity that goes unstable is minus, so the check passes while the run diverges. | G1-PHYS | OPEN |
-| physics-4 | MEDIUM | Nothing checks that the first-order expansion is valid or that the tensor sector is ghost-free. Runs with k g >> 1 or G_T < 0 publish F_GB as computed, with S5, S9 and S10 passing. | G1-PHYS | OPEN |
+| physics-1 | MEDIUM | The recorded Kawai-Kim mapping (Decision 11's 'like for like') evaluates xi_KK at the wrong field value. xi_KK'/8 is off by 6 to 11 orders of magnitude, and both couplings have the wrong sign. | G1-PHYS | FIXED `cdfcb38` |
+| physics-3 | MEDIUM | S10 'Ghost bound (V5)' reads only beta_plus. For every theta_grav the UI allows, the helicity that goes unstable is minus, so the check passes while the run diverges. | G1-PHYS | FIXED `cdfcb38` |
+| physics-4 | MEDIUM | Nothing checks that the first-order expansion is valid or that the tensor sector is ghost-free. Runs with k g >> 1 or G_T < 0 publish F_GB as computed, with S5, S9 and S10 passing. | G1-PHYS | FIXED `cdfcb38` |
 | critic-worker-memory | MEDIUM | The worker job child has no memory cap: a Heisenberg L=14 manifest, which the plugin accepts, needs more than 4 GiB. | G1-RESULTS | OPEN |
 | gate-live-6 | MEDIUM | A failed run shows only 'Run X failed: failed', with no reason. Invalid manifests for the seven non-cosmology domains are accepted, fail in the worker, and use up the monthly run allowance. | G1-RESULTS | OPEN |
 | r2-capabilities-7 | MEDIUM | Agent runs with precision 'high' are sent to the gpu_small class, which no worker serves by default. They are refused on the free plan and wait forever on paid plans. The same config sent from the workbench is queued as cpu. | G1-RESULTS | OPEN |
@@ -188,11 +188,11 @@ Found by the final Gate 1 reviews of 2026-12-21 (`evidence/gate1-round2/gate1-fi
 | r2-capabilities-15 | LOW | The agent demo notebook, which the backend README offers as the end-to-end walkthrough, now fails in its first cell. | G1-OPS | OPEN |
 | r2-capabilities-17 | LOW | The meta-package README lists all eight domains under 'DELIVERED domains (Phase-3 verdict cut)', but the verdict pipeline marks none as delivered. | G1-OPS | OPEN |
 | sec-api-3 | LOW | The 'Enforce physics-reviewed label on golden.lock change' step's if uses contains(github.event.pull_request.changed_files, 'backend/audit/golden.lock'). pull_request.changed_files is an integer (file count) in the webhook … | G1-OPS | OPEN |
-| physics-2 | LOW | Delta N_L is labelled n_L/s at reheating on the claim that n_L a^3 is conserved after inflation. By M4's own anomaly formula it is not: the band's charge falls by at least 2e6 before T_reh. The V4 route makes the same … | G1-PHYS | OPEN |
-| physics-5 | LOW | F_GB is mostly a basis mismatch, not Gauss-Bonnet amplification. M3 starts and projects modes with k instead of omega = k sqrt(1+C), so a constant sound-speed shift alone gives /beta/^2 of about (C/4)^2. On the default config … | G1-PHYS | OPEN |
-| physics-6 | LOW | The V2 paper and the pipeline use anomaly coefficients that differ by 24 in size and in sign, and this is not recorded for P1-08. | G1-PHYS | OPEN |
-| physics-7 | LOW | T_reh is not checked against the energy available at the end of inflation, so Y_L = n_L T_reh/(4 H_end^2) scales linearly past the physical limit. | G1-PHYS | OPEN |
-| r16-claims-2 | LOW | P1-04's 'flag disagreement above 1e-8' between mpmath and scipy is untested, cannot fire in practice, and nothing reads it. | G1-PHYS | OPEN |
+| physics-2 | LOW | Delta N_L is labelled n_L/s at reheating on the claim that n_L a^3 is conserved after inflation. By M4's own anomaly formula it is not: the band's charge falls by at least 2e6 before T_reh. The V4 route makes the same … | G1-PHYS | FIXED `cdfcb38` |
+| physics-5 | LOW | F_GB is mostly a basis mismatch, not Gauss-Bonnet amplification. M3 starts and projects modes with k instead of omega = k sqrt(1+C), so a constant sound-speed shift alone gives /beta/^2 of about (C/4)^2. On the default config … | G1-PHYS | FIXED `cdfcb38` |
+| physics-6 | LOW | The V2 paper and the pipeline use anomaly coefficients that differ by 24 in size and in sign, and this is not recorded for P1-08. | G1-PHYS | FIXED `cdfcb38` |
+| physics-7 | LOW | T_reh is not checked against the energy available at the end of inflation, so Y_L = n_L T_reh/(4 H_end^2) scales linearly past the physical limit. | G1-PHYS | FIXED `cdfcb38` |
+| r16-claims-2 | LOW | P1-04's 'flag disagreement above 1e-8' between mpmath and scipy is untested, cannot fire in practice, and nothing reads it. | G1-PHYS | FIXED `cdfcb38` |
 | r2-capabilities-16 | LOW | Domain run results sent to clients contain the worker's absolute filesystem path, which SEC-L4 was meant to remove from the API. | G1-RESULTS | OPEN |
 | r16-claims-4 | NIT | A few evidence and progress statements are wrong or stale. | G1-OPS | OPEN |
 | sec-api-4 | NIT | codeql.yml, e2e-baselines.yml, phase3-verdict.yml and ucglef1-drift-alarm.yml pin actions by floating tag (@v4/@v3/@v2) while ci/deploy/release-please/staging-db pin by commit SHA; ucglef1-drift-alarm.yml also has no top-level … | G1-OPS | OPEN |
@@ -201,7 +201,7 @@ Found by the final Gate 1 reviews of 2026-12-21 (`evidence/gate1-round2/gate1-fi
 
 The coordinator applies these after the lanes they touch are merged; each lane's notes hold the exact diff.
 
-- From G1-PHYS (`lanes/W1-g1-phys.md`), closes physics-4: `m8_agent/tools/simulator.py` `_scan_cell` publishes NaN when `F_GB_refusal(pr)` is not None, with its test, S10's refs and one text in `tools/research.py`. Also: correct the ledger's "[P1-03] Mapping to Kawai & Kim", "[P1-03] Natural benchmark" and "[PH-M fixture couplings / YAML]" entries; add the conserved-n_L a³ assumption to Decision-by-build 32 and the T_reh bound to 22; `src/lib/validity.ts` calls f_a = 1e8 GeV admissible.
+- From G1-PHYS (`lanes/W1-g1-phys.md`): applied at the merge, except `src/lib/validity.ts`, which calls f_a = 1e8 GeV admissible (with the rebaseline of Decision-by-build 60).
 - From G1-RESULTS: `QCOMPASS_WORKER_MEMORY` (4Gi, 16Gi) in both worker YAMLs with the test, the GPU YAML's header comment and `docs/qcompass/deployment.md`; two texts in `src/lib/serviceErrors.ts` and `src/services/simulator.ts`.
 - From G1-API: the verdict directory variable for `deploy/`; `api_errors.py`'s validation handler.
 - From G1-CITE: `src/components/research/particle-suite.tsx` must not say "Literature" over synthetic rows; the merged row of `LiteratureCompareSheet.tsx` is written out in `lanes/W1-g1-cite.md`.
@@ -242,6 +242,12 @@ LOW and NIT items no review round is started for (LOOP §5.4). The first lane of
 | g1api-verdict-502 | LOW | A verdict report whose criteria are not mappings answers 500 instead of 502, and a hand-written file with a verdicts key counts as the pipeline report (contract_routes.py). | W2, first lane | OPEN |
 | g1api-bad-database-url | LOW | A malformed DATABASE_URL still stops the API at start-up; only a missing one degrades (db/engine.py). | W2, first lane | OPEN |
 | g1api-run-404-code | NIT | GET /api/runs/{id} answers 404 with code INVALID_INPUT for an id the database refuses. | W2, first lane | OPEN |
+| phys1-quad-nan | LOW | A quadrature library that returns NaN is not flagged, and eta_B_refusal does not refuse on it (anomaly.py, pipeline.py). No run is affected while the UV rule refuses. | W2, P1-07 | OPEN |
+| phys1-truncation | LOW | The Gauss-Bonnet truncation estimate can be below the real error (Starobinsky, xi = 1.38e8, high: 0.95 % against 1.27 %). | W2, P1-07 | OPEN |
+| phys1-treh-message | NIT | Just above the limit the T_reh refusal prints the same number twice (physical.py). | W2, P1-07 | OPEN |
+| phys1-sgwb-two-runs | LOW | With two spectra, sgwb-plot.tsx does not show the reason of a refused second run, or draw the second after a refused first (diff in lanes/W1-g1-phys.md). | W2, P4-03 | OPEN |
+| phys1-xi-timeout | LOW | xi = -1e14 at fast does not finish within 60 s; only the job limit bounds it. | W2, P1-07 | OPEN |
+| phys1-gb-off-config | LOW | The gb-off-control fixture config cannot be run by the engine (its trajectory starts too late). | W2, P1-08 | OPEN |
 
 ## Gate 0 status (W0 PR #3, head 5afedb5)
 - [x] MERGE-MAP accounts for every conflicted file (50/50).

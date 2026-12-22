@@ -18,6 +18,12 @@ first-order (Born) integral of the coupling profile, and require the signal to
 exceed the integrator floor (free waves, ξ = θ = 0, where the exact answer is 0)
 by three orders of magnitude.
 
+What the signal is (physics-5): |β|² in M3's plane-wave basis, the GB term's
+response in M3's own equation. For sub-horizon modes it is mostly the sound-speed
+offset between that basis and the modes' own frequency, not mode production
+(``test_m3_basis.py``). These tests show that M3 solves its equation correctly and
+that the GB term is in it, not that gravitational waves are amplified.
+
 On 9c6bf4c (the i√(k/2) Bogoliubov extraction) these fail: F(0) is the artefact
 0.6727 and ΔF has no definite sign or size.
 """

@@ -313,7 +313,8 @@ def test_uv_share_refuses_a_sign_changing_integrand() -> None:
         background=None, scalar_model=None, sgwb=None, eta_B=6.1e-10,
         modes=SimpleNamespace(unitarity_drift=np.array([1e-6])),
         anomaly=SimpleNamespace(normalisation_residual=0.0, adiabatic_subtraction_implemented=True,
-                                v4_rel_disagreement=0.0, n_L_end=1.0, uv_band_sensitivity=share),
+                                v4_rel_disagreement=0.0, quad_flag=False, n_L_end=1.0,
+                                uv_band_sensitivity=share),
     )
     assert "UV" in (eta_B_refusal(fake) or "")
 

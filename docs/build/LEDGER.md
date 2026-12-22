@@ -124,6 +124,62 @@
   - **How §7 is built** (Decision-by-build 59). `loop_status.py` exits 0 only for LOOP-COMPLETE, 1 for LOOP-RUNNING and 2 when PROGRESS.md does not hold PLAN's 77 tickets; `--end-iteration` is the only thing that moves the stall counter, so the script can be run at any time. The invariants run in the required `licence gate` job, which already has both toolchains. The ratchet's exception needs a "Corrected tests" entry added since the stored counts were taken. `bun install --frozen-lockfile --dry-run` passes on a stale lockfile (tried), so the bun check regenerates the lockfile in a scratch copy and compares bytes. Pinned by `backend/tests/test_loop_scripts.py`.
   - **Gate 1 fixes on locked pages** (Decision-by-build 60). LOOP §5.2 wants every finding of the gate's reviews fixed before the merge. Two of them change locked screenshots: the Configurator form is 40 px wide on desktop (gate-live-3, HIGH) and four demo runs on `/visualizer` carry no synthetic badge (r2-capabilities-13, R7). They get their own rebaseline under Decision 22, with diff images. Decision 23's single W2 rebaseline is unchanged.
 - **[Decision-by-build 61] A bundled cosmology run has one visualizer, `/visualizer/$runId`.** `/domains/cosmology.ucglef1/visualizer/<id>` asked for a fixture that does not exist (`/fixtures/cosmology.ucglef1/runs/<id>.json`, 404 on every load) and ended on "No visualizer timeline is available for this run". Without `VITE_API_URL` it now redirects to the six-panel page. API builds keep their labelled summary card until P4-04. Pinned by `e2e/visualizer-domain.spec.ts` "cosmology keeps its existing visualizer view".
+- **[Decision-by-build 62] Explicit grants, no `ALTER DEFAULT PRIVILEGES`.** (lane G1-DB)
+  - **The decision.** `20261221100300_qcompass_explicit_grants` first takes every privilege of PUBLIC, `anon`, `authenticated` and `service_role` from every table, sequence and function in `public`, then grants what each needs. No default privilege is altered.
+  - **Why.** Altering the defaults would bind objects nobody has written and leave today's as they are, and would change a setting that belongs to the project.
+  - **Pinned by.** the exact matrix on three kinds of project: `backend/tests/test_db_privileges.py::test_every_object_in_public_has_exactly_the_expected_privileges`.
+- **[Decision-by-build 63] A migration that adds an object to `public` grants it in the same file and adds its row to `test_db_privileges.py`.** (lane G1-DB)
+  - **The decision.** This binds every later lane that adds a migration.
+  - **Why.** The matrix fails on a migration that forgets a grant or gives one too many.
+  - **Pinned by.** `backend/tests/test_db_privileges.py::test_every_object_in_public_has_exactly_the_expected_privileges`.
+- **[Decision-by-build 64] `api_keys.key_hash` is not readable through the Data API.** (lane G1-DB)
+  - **The decision.** Tenant admins may read the rest of their keys' rows, not `key_hash`.
+  - **Why.** No client reads it.
+  - **Pinned by.** the `("api_keys", "authenticated")` column list of the matrix (`::test_every_object_in_public_has_exactly_the_expected_privileges`). The lane notes name no test for this one.
+- **[Decision-by-build 65] The admin seed refuses an account it did not create; it does not take it over.** (lane G1-DB)
+  - **The decision.** An account that was already there gets the role only with the seed's mark (`app_metadata.qcompass_admin_seed`, which only a service key can write) and a confirmed email (`email_confirmed_at`). One that already is an admin is left as it is. Any other fails the job, unchanged.
+  - **Why.** A new password revokes sessions and pending links (`User.UpdatePassword`) but leaves linked identities, a phone number and MFA factors that whoever registered the account may have added. Deleting it would delete what belongs to it, which is a person's decision. Cost: someone who registers the address before the first seed stops the deploy until James deletes that user.
+  - **Pinned by.** `backend/tests/test_staging_db.py::test_seed_refuses_an_account_it_did_not_create`.
+- **[Decision-by-build 66] Consent to a tenant membership is per invitation.** (lane G1-DB)
+  - **The decision.** Accepting takes the invitation's id. An invitation ends with its sender's role.
+  - **Why.** An invitation withdrawn and re-issued with another role must not be accepted by an earlier click.
+  - **Pinned by.** `backend/tests/test_security_gate1_g1db.py`: `::test_an_invited_user_joins_by_accepting`, `::test_an_invitation_can_be_withdrawn_or_declined` and `::test_an_invitation_ends_with_its_senders_role`.
+- **[Decision-by-build 67] `GET /api/qcompass/tenants` offers the slug as `id`, except for a user-owned tenant called `dev`, which gets its UUID.** (lane G1-API)
+  - **The decision.** `id` is documented as "what to send as X-QCompass-Tenant". Slugs stay everywhere else.
+  - **Why.** The slug `dev` never resolves for a user's tenant (round 2, c1), so its slug would answer 404 everywhere. Slugs stay because clients and A8 already use them.
+  - **Pinned by.** `backend/tests/test_g1_api_tenant_identity.py::test_a_user_whose_tenant_is_called_dev_can_still_use_it` and `backend/audit/agent/test_a8_auth_tenancy.py::test_tenant_list_needs_only_the_verified_jwt`.
+- **[Decision-by-build 68] The dev caller's tenant is created on first use, not on first write.** (lane G1-API)
+  - **The decision.** It applies under `QCOMPASS_ENV=dev` with the anonymous flag only.
+  - **Why.** That is the only way its id is always the UUID.
+  - **Pinned by.** `backend/tests/test_g1_api_tenant_identity.py::test_the_dev_principal_has_the_canonical_id_too`.
+- **[Decision-by-build 69] A file in `QCOMPASS_VERDICT_DIR` without the pipeline's top-level `verdicts` key is marked synthetic and is never the latest verdict.** (lane G1-API)
+  - **The decision.** Whatever the file says (R7, R18). A file with that key is taken as the pipeline's report. This is the wording after the lane's further round, which narrowed it: the API does not prove who wrote the file.
+  - **Why.** Only an operator can write to that directory (residual `g1api-verdict-shape`).
+  - **Pinned by.** `backend/tests/test_verdict_api.py::test_no_pipeline_report_is_404_never_the_sample[only-the-sample]` and `::test_admin_reads_verdict_by_id_and_latest`.
+- **[Decision-by-build 70] `scan_parameters` is not dispatched.** (lane G1-API)
+  - **The decision.** It answers 501 `NOT_IMPLEMENTED` and says what to use instead. The function, its caps and its tests stay.
+  - **Why.** Its implementation is tenant- and approval-checked, but it runs up to 256 pipelines inside the API process. That breaks P3-02 (nothing heavy runs in a request) and skips the plan's run limits. `start_run` per cell has both.
+  - **Pinned by.** `backend/tests/test_g1_api_tools.py::test_what_cannot_be_called_says_so_and_points_elsewhere`.
+- **[Decision-by-build 71] A model id chooses its provider.** (lane G1-API)
+  - **The decision.** A listed GGUF model goes to llama.cpp, a listed safetensors model to vLLM, `claude-*` to Anthropic and `gpt-*` to OpenAI. Anything else is 422. An explicit `provider` still wins.
+  - **Why.** llama.cpp is where `install_model` puts a GGUF model's file. Before this, `provider` defaulted to `anthropic` whatever the model.
+  - **Pinned by.** `backend/tests/test_g1_api_chat_errors.py::test_every_listed_model_has_its_own_provider`.
+- **[Decision-by-build 72] Page bounds are refused, not clamped.** (lane G1-API)
+  - **The decision.** Runs `limit` 1–500, scans `limit` 1–1000, `offset` 0 to 2³¹−1. Outside them is 422.
+  - **Why.** These are the old silent clamps, now stated: a client's mistake is a 4xx (gate-live-12).
+  - **Pinned by.** `backend/tests/test_g1_api_tools.py::test_an_out_of_range_page_is_422`.
+- **[Decision-by-build 73] A citation ships only with a recorded check against the paper.** (lane G1-CITE)
+  - **The decision.** `backend/tests/data/citations.json` records, per paper, the title arXiv gives, and per use, where in the paper the number or statement is, what it says and when it was checked.
+  - **Why.** All eight literature rows had no source that we could find, and the check covers the class: literature rows, bench manifests, formulas, `references.bib`, `bibliography.json` and fixture text.
+  - **Pinned by.** `backend/tests/test_citations.py` (no network), with twelve cases that feed it broken input and see it fail.
+- **[Decision-by-build 74] The literature sheet gives a distance, not a verdict.** (lane G1-CITE)
+  - **The decision.** It gives Δ and "N σ apart", and says that this tests the run only if the run is the row's system.
+  - **Why.** A run does not carry its system to the sheet.
+  - **Pinned by.** `src/components/__tests__/literatureComparison.test.tsx` "gives the distance, not a verdict on a run of another system".
+- **[Decision-by-build 75] An observable without a published value for a comparable system has no row.** (lane G1-CITE)
+  - **The decision.** `string_tension`, `anomaly_density` and `effective_coupling` have no row; the sheet says "No literature references for this observable."
+  - **Why.** A value for another system would read as a comparison.
+  - **Pinned by.** the lane notes name no test for the rule. The sheet's empty state is covered by `literatureComparison.test.tsx` "says there is none where no paper gives a value".
 - **[Decision 23 applied, 2026-12-21] Labels, citations and wording** (branch `build/w1-decision23`, from `80ddc50`).
   - **What 6.1e-10 is.** Planck 2018 (arXiv:1807.06209), Table 2, TT,TE,EE+lowE+lensing: Ω_b h² = 0.02237 ± 0.00015. That paper prints no η_B. With η₁₀ = 273.754 Ω_b h² (Fields et al., arXiv:1912.01132, Eq. A24) it gives (6.12 ± 0.04)e-10, and the code keeps two figures (`m8_agent/runs.py::OBSERVED_ETA_B`).
   - **The validation row.** The worker's row was `{id: "V2", label: "Kawai-Kim 1702.07689", arxivId: "1702.07689"}`. It is now `{id: "OBS", label: "Observed η_B (Planck 2018)", arxivId: "1807.06209"}`.
@@ -309,6 +365,7 @@
   - **Why.** M1 (P1-01) integrates the post-inflation ρ_φ + ρ_r system from a fixed ρ_φ = 1e-9. It does not cover inflation, where the modes evolve, and it is not matched to M2's ρ_end (2.57e-11 for the fixture).
   - **Known gap.** The fixture's inputs are not mutually consistent: Γ_φ = 1e8 GeV implies T_reh ≈ 8.4e12 GeV under instantaneous decay, against the 1.5e9 GeV input. M4 uses the input T_reh. Matching M1 to M2's end of inflation is routed to P1-05/P1-07.
   - **Pinned by.** `backend/tests/unit/test_m4_units_and_refusal.py::test_delta_n_l_divides_by_t_reh_in_reduced_planck_units` and `backend/tests/unit/test_m4_physical.py::test_delta_n_l_is_y_l_at_reheating`.
+  - **Added 2026-12-22 (G1-PHYS, physics-7).** T_reh is also refused above (90 H_end²/(π² g*))^{1/4}, the energy available at the end of inflation (2.25e15 GeV on the fixture), before M4 solves anything. Γ_φ and T_reh are still not made mutually consistent; that stays with P1-05 to P1-07.
 - **[Decision-by-build 23] M4's modes start in V3's adiabatic vacuum at k/(aH) = 100.** (lane P1-04, `docs/build/lanes/W1-p104.md`)
   - **The decision.** Each M4 mode starts at k/(aH) = 100 on the full M2 trajectory, in V3's adiabatic vacuum (arXiv:2007.08029 Eq. 3.14, Ω to the subtraction order), not V3's Whittaker mode (Eq. 2.20). M3's own grid is unchanged: changing it changes the frozen-audit numbers, and it stays P1-07 work.
   - **Why.** k_min|τ_start| ≫ 1 then holds for every M4 mode (PHYS3 routing 3), and the results do not depend on the start (100 vs 200 agree to < 1e-5).
@@ -376,6 +433,7 @@
     An overall normalisation error common to both routes is caught by the de Sitter and Stewart–Lyth anchors, not by the cross-check.
   - **Why.** Each shared item is a convention or an analytic result with its own tests. The counterterm-scale blind spot (order 4 → 2 at 3.7e-5, ×3 at 7.3e-5, both inside the 2.45e-3 budget) follows from them and is pinned. Counterterm correctness is pinned separately by `test_m4_adiabatic.py`, against V3 Eq. 3.21 order by order.
   - **Pinned by.** `::test_counterterm_scale_errors_below_the_budget_are_invisible_by_design` and `::test_the_counterterm_is_a_small_share_of_n_l_on_the_fast_band`.
+  - **Added 2026-12-22 (G1-PHYS, physics-2).** Both routes also take n_L a³ as conserved from the end of inflation to T_reh. By M4's own formula about 4e-7 of the default run's charge is left at T_reh, because the band re-enters first. The cross-check cannot see this. It has to be settled before the UV refusal may lift (P1-07/P1-08).
 - **[Decision-by-build 33] The route's anomaly constant is V4 Eq. 1's, and n_L = −Q_A follows V3's sign.** (lane R5-PHYS, R5-PHYS-4, amended by the coordinator after the verifier's LOW at `v4_route.py:30`)
   - **The decision.** The route uses N_χ/(24(4π)²) with N_χ = 3, not Eq. 8's printed N_χ/(24·4π).
     - V3 Eq. 2.24 also gives Eq. 1's constant.
@@ -985,9 +1043,11 @@ CLI: `bake` (JSON + Zarr, `--formula-variant`), `demo`, `serve`, `check` (now 8 
   - `xi` is UCGLE-F1's linear ξ(φ) = xi·φ. It stands for ξ_KK′/8 over the window, but it has no ξ_KK″ term. This is a model difference, not a fit.
   - `M_star`, `M1` and `S_E2` have no counterpart in the tensor action, and M1–M6 do not read them.
   - Kawai & Kim's equation numbers beyond Eq. 2 are still unverified, because arXiv is unreachable from the sandbox.
+  - **Corrected 2026-12-22 (G1-PHYS, physics-1).** This entry evaluated ξ_KK at M2's coordinate instead of the paper's. The map is φ_KK = π f_a − φ, so dφ_KK = −dφ: our `xi` stands for −ξ_KK′(φ_KK)/8, which is +1.98e8 at τ = −5, +3.42e8 at τ = −1 and +3.55e10 at ε = 1, and θ_grav/f_a stands for −γ/2. No run used the old values. Pinned by `backend/tests/unit/test_kk_mapping.py`.
 - **[P1-03] Natural benchmark.** New module `m2_scalar/natural.py`, with slow-roll closed forms for V = Λ⁴(1 − cos φ/f_a). M2's minus sign is the paper's "±" under φ → φ + πf_a.
   - f_a = 8.7, A_s = 2.207e-9, N_e = 60 give Λ = 7.1154324599829784e-3 M_Pl and m = Λ²/f_a = 5.82e-6 M_Pl. Decision 11 quotes m ≈ 5e-6; at one significant figure the computed value rounds to 6e-6, and it is reported as computed.
   - The test reproduces A_s to 1e-9 through M2's compiled V and V′, with a root-found φ_end and the N integral done by quadrature, independently of the closed form.
+  - **Corrected 2026-12-22 (G1-PHYS, physics-1).** M2's sign corresponds to the paper's under φ_KK = π f_a − φ, a shift and a reflection, not a shift alone.
 - **[P1-03] Initial field for `natural`.** φ₀ = min(φ_*(N_e = 60), πf_a(1 − 10⁻⁶)).
   - For the benchmark's f_a = 8.7, the old hilltop start (≈ 1650 e-folds) never ends inflation within the trajectory's N_max = 80, so φ₀ is now the N_e = 60 pivot.
   - For f_a ≲ 1 (the audit conftest's f_a = 1), φ_*(60) is within 1e-13 of the hilltop. The old hilltop bound still applies, so audit behaviour is unchanged.
@@ -1210,6 +1270,7 @@ CLI: `bake` (JSON + Zarr, `--formula-variant`), `demo`, `serve`, `check` (now 8 
   - Its header now says what it is: the benchmark potential with UCGLE-F1 couplings, not P1-08's V2 config; η_B not computable yet; the fixture's 6.1e-10 synthetic.
   - No test loaded the file. One new test now checks that its potential equals `kawai_kim_natural_params()`.
   - Its `Gamma_phi: 1.0e-6` (and the frozen conftest's) is now read as GeV, i.e. 4.1e-25 M_Pl. Only M1 (S4/S7) reads it; recorded, not changed.
+  - **Corrected 2026-12-22 (G1-PHYS, physics-1).** Read −γ/2 = −0.5 for "γ/2 = 0.5", and +1.98e8 to +3.55e10 for "ξ_KK′/8 (−0.2 → −63)"; see "[P1-03] Mapping to Kawai & Kim".
 - **[PH-H1] The frozen Gate 1 condition is met literally.** With the fix, `test_gb_to_zero_decoupling` passes on the default path. Over ξ ∈ logspace(−6, −2, 9) on its config, f − f0 runs from −5.2e-30 to +2.5e-27.
   - For ξ ≥ 1e-3 it holds by physics: f − f0 = +2.2e-29 at 1e-3 and +2.5e-27 at 1e-2, matching the first-order prediction 2.53e-23·ξ².
   - For ξ ≲ 3e-4 the GB signal (≤ 2.3e-30) is below the integrator floor (≈ 1e-29), and the inequality holds there by its 1e-9 slack.
@@ -1242,9 +1303,12 @@ CLI: `bake` (JSON + Zarr, `--formula-variant`), `demo`, `serve`, `check` (now 8 
 - **[PH-H2] Routed to P1-07: the uncertainty budget is heuristic.** Fixed stat 1e-4, grid 2e-3 and inputs 1e-3, and `scheme = max(1e-3, drift)`, which reads a NaN drift as 1e-3 (guarded in `eta_B_refusal`, not in `_budget_total`).
 - **[PH-H1] Routed to P1-07: the high-precision window (to τ = −1e-3) is not converged.** DOP853 steps over the end-of-inflation coupling growth (it needs max_step or dense control).
 - **[PH-H2] Routed to P1-07: mpmath escalation at `high`.** 39 of 64 fixture modes still escalate to mpmath (drift 1e-12 to 8.4e-9 > 1e-12; 2 s at k = 1, 30 s at k = 100). Before the fix it was 64/64.
+  - **Done 2026-12-22 (G1-PHYS).** The escalation sampled the couplings at about 11 points and returned wrong coefficients; it is now an adaptive 50-digit integrator that evaluates them at every substep.
 - **[PH-H2] Routed to P1-07: S1 FAILs at `fast` and `standard`.** rtol 1e-6 / 1e-8 gives drift 1.8e-6 / 1.3e-7 > 1e-8. That is integrator tolerance now, not the extraction.
+  - **Done 2026-12-22 (G1-PHYS).** M3 solves for (α, β) itself; S1 passes at every precision (drift 4.4e-16 at `fast`).
 - **[PH-L S6] Routed to P1-07: S6 measures quadrature agreement, not an adiabatic residual.**
 - **[PH-M fixture couplings / YAML] Routed to P1-08: the paper-valued `kawai_kim_v2.yaml` and the V2 η_B `xfail`.** θ_grav/f̂_a = γ/2 = 0.5, and an ξ that represents ξ_KK′/8 (−0.2 → −63 over the window, with ξ_KK″ ≠ 0, which the linear model cannot carry). The V2 η_B `xfail` is P1-08's too (R4).
+  - **Corrected 2026-12-22 (G1-PHYS, physics-1).** Read −γ/2 = −0.5 for "γ/2 = 0.5", and +1.98e8 to +3.55e10 for "ξ_KK′/8 (−0.2 → −63)"; see "[P1-03] Mapping to Kawai & Kim".
 - **[PH-M tests] Routed to P1-08: changes to the frozen suite.** Any change to the frozen suite (the non-discriminating parity and S3 tests above) goes through P1-08/P1-12 with James's `physics-reviewed` label.
 - **[PH-H2] Routed to another lane, now done: worker and agent η_B gating.** Every place a pipeline η_B reaches a user must apply `ucgle_f1.m7_infer.pipeline.eta_B_refusal(pr)`. The lane named `m8_agent/runs.py` `validation_benchmarks_for(pr)` (unrefused `observed = pr.eta_B`, with `relativeError` and `status` derived from it; `worker.py` passes the rows into `build_run_result`) and the MCP scan in `m8_agent/tools/simulator.py` (`ScanCell.eta_B=float(pr.eta_B)`). It found `cli.py`, `adapters/qcompass.py`, `simulator.py:175` (`r.eta_B.value`) and S8/S14 already gated, and said the gating must land with or before this branch. It landed in `15e4e3c`; see `[W1 merge 3737f6a]`.
 - **[Gate 1 round 3, lane PHYS3] BLOCKED-ON-JAMES: none.** No new secret or environment variable name was introduced.
@@ -1839,6 +1903,68 @@ and the M8 `/ws/qcompass/...` route already use.
     - Old: `c.references == ["1702.07689"]`. New: `c.references == ["1807.06209"]`. Verdict FAIL, value None and the "UV" note are unchanged.
   - Renamed, body unchanged: `backend/tests/unit/test_m4_v4_route.py::test_the_cross_check_fails_when_an_m4_ingredient_is_wrong` → `..._is_changed`. One of the eight changes is V4 Eq. 8's prefactor as printed, and the old name called it wrong.
   - Not assertions: the id of the V4 Eq. 8 prefactor mutation in `test_m4_v4_route.py` is now `prefactor_v4_eq8_as_printed`, and the reason text of the V2 `xfail` in `test_qcompass_adapter.py`. The `xfail` itself, `strict=False` and the test body are untouched.
+- **[G1-DB] Existing tests corrected for explicit grants, the seed refusal and the shape of a Supabase token** (lane notes `docs/build/lanes/W1-g1-db.md` → "Corrected tests"; evidence `docs/build/evidence/W1-g1-db.md`). Each old assertion encoded the defect or the shape of a token Supabase does not issue. Coverage is kept or raised.
+  - `backend/tests/test_staging_db.py::test_seed_reuses_a_user_who_signed_up_and_leaves_it_unchanged`.
+    - Old: an unconfirmed account that signed up: exit 0, `has_role(..., 'admin')` is true.
+    - New: replaced by `::test_seed_refuses_an_account_it_did_not_create` (8 cases): exit 1, no role, account unchanged, and the seed works once the account is deleted.
+    - Why the old one was wrong: it asserted `ops-seed-unconfirmed` as correct.
+  - `backend/tests/test_staging_db.py::test_seed_handles_email_exists_from_the_create`.
+    - Old: the same through 422 `email_exists`: role granted.
+    - New: the `create` cases of `::test_seed_refuses_an_account_it_did_not_create`, plus `::test_seed_leaves_an_account_that_already_is_admin_unchanged[create]` for the path that still succeeds.
+    - Why: the same.
+  - `backend/tests/test_staging_db.py::test_seed_creates_the_admin_once_with_no_password_and_grants_the_role`.
+    - Old: create body `{"email", "email_confirm"}`. New: also `"app_metadata": {"qcompass_admin_seed": true}`.
+    - Why: the mark is new.
+  - `backend/tests/test_staging_db.py::test_seed_never_deletes_a_user_it_did_not_create`.
+    - Old: the existing account is unconfirmed. New: an earlier run's account, confirmed and marked. The assertions are unchanged.
+    - Why: the unconfirmed one is now refused earlier.
+  - `backend/tests/test_security_gate1.py::test_sf4_agent_memory_is_tenant_scoped`.
+    - Old: `count(*)` of `agent_approval_tokens` as a member `== 0`. New: `raises(InsufficientPrivilege)`.
+    - Why: a service-only table is refused, not empty (stricter).
+  - `packages/qcompass-router/tests/test_postgres_stores.py::test_rls_free_tier_rows_are_tenant_scoped_and_platform_data_read_only`.
+    - Old: a client's update of the ledger: `rowcount == 0`. New: `raises(InsufficientPrivilege)`.
+    - Why: the same (stricter).
+  - The `_as` / `_user` / `_as_user` helpers of `backend/tests/test_security_gate1.py`, `test_security_gate1_round2.py`, `test_security_gate1_round3b.py`, `test_security_gate1_round5_ops.py` and `test_staging_db.py`.
+    - Old: claims carry `"email_verified": True` (in `test_security_gate1.py` only where a call passed `verified=True`); users unconfirmed. New: no such claim; users have `email_confirmed_at`.
+    - Why: no Supabase token has that claim, which is why the suite never saw the defect.
+  - The tests of `test_security_gate1_round5_ops.py` and `test_staging_db.py` that roll back to main's schema and act as a client.
+    - Old: relied on the shim's blanket default grants. New: call `grant_as_older_projects_did()` after the rollback.
+    - Why: main's schema ran on an older project; that is now said, not assumed.
+  - `backend/tests/test_postgres_stores.py::test_worker_queue_migration_is_reversible_without_data_loss`, `backend/tests/test_security_gate1.py::test_sf1_sf2_queue_migration_is_reversible` and `backend/tests/test_security_gate1_worker.py::test_c3_attempt_lease_migration_is_reversible`.
+    - Old: roll back from `20261102105000` down; the same versions are applied again (`apply_migrations(url) == ["20261031180000", "20261031200300", "20261102105000"]`, `== ["20261031200300", "20261102105000"]` and `== ["20261102105000"]`).
+    - New: roll back `20261221100000` first; it is applied again last (each list ends with `"20261221100000"`).
+    - Why: `20261221100000` replaces two of the bodies those tests roll back.
+  - `backend/tests/test_postgres_stores.py`, four migration-reversibility tests (`::test_backend_migration_is_reversible_without_data_loss`, `::test_package_stores_migration_is_reversible_without_data_loss`, `::test_run_provenance_migration_is_reversible_without_data_loss` and the worker-queue one above).
+    - Old: re-apply the rolled-back versions only. New: then `restate_grants()`.
+    - Why: a re-created table has only the project's defaults.
+- **[G1-API] Seven corrections for the canonical tenant id, the lifespan and the verdict route** (lane notes `docs/build/lanes/W1-g1-api.md` → "Corrected tests (old → new)"; evidence `docs/build/evidence/W1-g1-api.md`). A8's existing assertions are unchanged; two tests were added to it.
+  - `backend/tests/test_security_gate1.py::test_h1_principal_tenant_reaches_sync_endpoints`.
+    - Old: `… .json() == {"tenant": "acme"}` and `== {"tenant": "globex"}`.
+    - New: `… .json() == {"tenant": tenants["acme"]["uuid"]}` and `== {"tenant": tenants["globex"]["uuid"]}`.
+    - Why the old one was wrong: it pinned the raw header as the bound tenant, which is authdb-tenantkey itself. On the base, four spellings of one tenant bind four values. The property it exists for (the right tenant reaches a sync endpoint, per caller) is unchanged.
+  - `backend/tests/test_security_gate1.py::test_l4_submit_returns_a_logical_sidecar_reference`.
+    - Old: `assert ref == f"qcompass/acme/cosmology/{run_id}.provenance.json"`.
+    - New: `assert ref == f"qcompass/{tenants['acme']['uuid']}/cosmology/{run_id}.provenance.json"`.
+    - Why: a slug can be renamed and then taken by another tenant (round 3B's reason for keying the agent sandbox by UUID), and with the raw header one tenant wrote to several directories (`test_artifacts_land_in_one_directory_per_tenant` fails on the base with four).
+  - `backend/tests/test_security_gate1.py::test_l4_visualization_requires_a_run_of_the_callers_tenant`.
+    - Old: nothing is written under `artifacts/qcompass/acme`. New: nothing is written under `artifacts/qcompass`.
+    - Why: the old directory no longer exists for any caller, so the assertion could not fail. The new one covers every tenant's directory.
+  - `backend/tests/test_postgres_stores.py::test_missing_database_url_is_503_blocked_on_james`.
+    - Old: `client = TestClient(build_app(), …)`, never entered. New: `with TestClient(build_app(), …) as client:`. Same assertions.
+    - Why: it never ran the lifespan, which is what stopped the real process (exit code 3). The new form fails on the base.
+  - `backend/tests/test_verdict_api.py::test_admin_reads_verdict_by_id_and_latest`.
+    - Old: `latest.json() == body`, where `body` is the packaged sample.
+    - New: the sample is read by id and must say `synthetic: true`; the latest must equal the report the real CLI wrote (`latest.json() == report.json()`).
+    - Why: the old one required the finding (an invented verdict served as the latest; R7, R18). The fixture now points `QCOMPASS_VERDICT_DIR` at a directory holding the sample, so the 401, 403, 400 and 404 tests run unchanged.
+  - `backend/tests/test_frontend_contract.py::test_verdict_data_matches_verdict_model` and `backend/tests/test_lovable_contract.py::test_verdict_sample_yaml_round_trips_when_present`.
+    - Old: they read `m8_agent/data/verdicts/`. The second skipped when the sample was missing.
+    - New: they read `backend/tests/data/verdicts/` and fail when no sample is there. The second also requires `synthetic` to be true.
+    - Why: the sample moved; without the change the first would loop over nothing and the second would skip.
+  - `backend/tests/test_r4_api_capacity_and_scan.py::test_r4_3_one_tenant_cannot_hold_every_slot`.
+    - Old: `with as_tenant("acme"):  # as the route does`.
+    - New: `with as_tenant(acme):`, with `acme = get_auth_store().ensure_tenant("acme")`.
+    - Why: the holders stand in for the route, whose key is now the tenant's UUID. Holding the shares under the slug left acme's own request a second, separate share, which is the bypass authdb-tenantkey describes. Every assertion is unchanged.
+- **[G1-CITE] No corrected test:** no existing test changed; the lane's `test_citations.py` and `literatureComparison.test.tsx` are new.
 
 ## Removals with replacement
 
@@ -2012,3 +2138,17 @@ and the M8 `/ws/qcompass/...` route already use.
   - `RunRegistry.stream` → a wrapper over `stream_with_ids` (same events, same order).
 - **[R4-FEOPS]** (lane notes `docs/build/lanes/W1-r4-feops.md` → "Removals")
   - `[tool.hatch.build.targets.wheel.force-include]` in the seven qfull-* `pyproject.toml` files. Replaced by `packages = ["src/<pkg>"]`, which was already there and ships the same instance files. `test_release_builds.py` checks that every tracked file under the package is in the wheel, once. No capability is lost: before this, no wheel could be built at all.
+- **[G1-DB]** (lane notes `docs/build/lanes/W1-g1-db.md` → "Removals with replacement")
+  - The `supabase_shim.sql` `grant all` default privileges → the migrations' own grants, which the suite now tests. The shim now has a new project's default privileges.
+  - Policy `admins manage members` → `admins change member roles`, `admins remove members` and the invitation (`public.tenant_invitations` with `accept_tenant_invitation`). The down migration restores it.
+- **[G1-API]** (lane notes `docs/build/lanes/W1-g1-api.md` → "Removals with replacement")
+  - `backend/src/ucgle_f1/m8_agent/data/verdicts/sample.{yaml,md}` → `backend/tests/data/verdicts/sample.{yaml,md}`, marked synthetic. The route's replacement for it is the pipeline's own report.
+  - `AuthStore.membership` returning `(role, scopes)` and `memberships` returning `[(slug, role)]` → both return `Membership(tenant_uuid, slug, role, header)`, with `.scopes`. The only callers were `principal.py` and `contract_routes.py`.
+  - `simulator.StreamRequest` and the six hand-written argument schemas (`get_run`, `get_audit`, `get_validation`, `cancel_run`, `cite_paper`, `suggest_next_parameter_scan`) → the models `RunIdInput` (`tools/inputs.py`), `CancelRunInput` (`tools/simulator.py`) and `CitePaperInput` (`tools/research.py`): same names and required fields, now also `"type": "object"`.
+  - `ChatRequest.provider`'s default `"anthropic"` → `null`, the model's own provider.
+  - `list_benchmarks`'s empty stub → `m8_agent/data/benchmarks.json`.
+- **[G1-CITE]** (lane notes `docs/build/lanes/W1-g1-cite.md` → "Removals with replacement")
+  - The eight literature rows (`chiral_condensate` -0.183 and -0.04, `string_tension` 0.219 and 0.121, `anomaly_density` 0.0094, `lnv_rate` 0.0138, `effective_coupling` 1.81 and 28.3 MeV) → four rows with a recorded source: `chiral_condensate` -0.159928, -0.092019 and -0.042349 (arXiv:1411.0020, Table 2) and `lnv_rate` (0.9 ± 1.4) · 10⁻²⁶ yr⁻¹ (arXiv:2104.06906). No replacement for `string_tension`, `anomaly_density` and `effective_coupling`, because no source was found. The comparison itself works for every observable.
+  - The words "consistent", "tension", "discrepant" and their colours in `LiteratureCompareSheet` → "N σ apart", Δ and the sentence on when that is a test.
+  - The "literature" column of the HEP visualizer table (first row only) → the list below the table, with every row and its source.
+  - Citations on ten of the fifteen audit rows of `public/fixtures/formulas/F1-F7.json` (from the notes' "The class" section; S3's is corrected to arXiv:2007.08029 and four others are kept) → none: we did not find the statement in the cited paper. No page draws this field.
