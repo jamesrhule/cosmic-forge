@@ -118,6 +118,15 @@ class VisualizationResponse(_Out):
     # synthetic bake, and the response says so.
     synthetic: bool = Field(description="True when the frames are synthetic, not computed from the run.")
     source: str = Field(description='Where the frames come from, e.g. "synthetic-bake".')
+    # P4-04 sets both. Null until then.
+    status: Literal["baked", "not-baked"] | None = Field(default=None, description=(
+        'Whether the run has a baked timeline; with "not-baked" there are no frames. Null while the '
+        "endpoint serves synthetic frames."
+    ))
+    manifest: dict[str, JsonValue] | None = Field(default=None, description=(
+        "The baked timeline's manifest: units, phase boundaries and transform_provenance. Null for "
+        "synthetic frames."
+    ))
 
 
 # ── /api/scans ─────────────────────────────────────────────────

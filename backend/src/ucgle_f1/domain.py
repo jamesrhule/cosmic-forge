@@ -368,6 +368,27 @@ RunEvent = Annotated[
 # ──────────────────────────────────────────────────────────────────────
 
 
+# Wave 2's optional fields: EtaB.budget_components (P1-07), EtaB.path to z_i (P1-05), and
+# SgwbSpectrum.P_T to f_end_Hz with RunSpectra.detectors, pta and cmb (P1-06). Each
+# is null until its ticket computes it, and in results stored before it existed.
+# Nothing fills one with a stand-in (R7): tests/unit/test_run_result_optional_fields.py.
+
+
+class BudgetComponent(_Frozen):
+    """One computed term of the uncertainty budget."""
+
+    id: str = Field(description="What was varied, e.g. the k grid, a solver tolerance or one input.")
+    term: Literal[
+        "statistical", "gridSystematic", "schemeSystematic", "inputPropagation"
+    ] = Field(description="The budget term this component enters.")
+    value: float | None = Field(description=(
+        "Relative change of the lepton number, or null when it could not be computed (η_B is then refused)."
+    ))
+    note: str | None = Field(default=None, description=(
+        "How the value was obtained; for an input without a stated uncertainty, that it is taken as exact."
+    ))
+
+
 class UncertaintyBudget(_Frozen):
     statistical: float
     gridSystematic: float
@@ -427,6 +448,46 @@ class ValidationReport(_Frozen):
     benchmarks: list[ValidationBenchmark]
 
 
+class DetectorSensitivity(_Frozen):
+    """A detector's published sensitivity next to the run's spectrum."""
+
+    detector: str
+    kind: Literal["sensitivity", "power-law-integrated"]
+    f_Hz: list[float]
+    Omega_gw: list[float]
+    source: str = Field(description="Where the curve comes from: tool and version, or citation.")
+    observation_years: float | None = None
+    snr_threshold: float | None = Field(
+        default=None, description="The signal-to-noise ratio a power-law-integrated curve is drawn for."
+    )
+    snr: float | None = Field(
+        default=None, description="Signal-to-noise ratio of this run's spectrum, computed from the curve."
+    )
+
+
+class PtaOverlap(_Frozen):
+    """Pulsar-timing overlap reduction function, for the intensity only."""
+
+    angle_deg: list[float]
+    overlap: list[float]
+    cosmic_variance: list[float] | None = None
+    source: str
+
+
+class CmbSpectra(_Frozen):
+    """Tensor contribution to the CMB spectra. A spectrum is null when not computed."""
+
+    ell: list[int]
+    TT: list[float] | None = None
+    EE: list[float] | None = None
+    BB: list[float] | None = None
+    TE: list[float] | None = None
+    TB: list[float] | None = None
+    EB: list[float] | None = None
+    unit: str
+    source: str
+
+
 class SgwbSpectrum(_Frozen):
     f_Hz: list[float]
     Omega_gw: list[float]
@@ -437,6 +498,15 @@ class SgwbSpectrum(_Frozen):
     # (R6). Absent (None) for results stored before the flag existed.
     f_Hz_is_placeholder: bool | None = None
     note: str | None = None
+    P_T: list[float] | None = Field(default=None, description=(
+        "Primordial tensor power at each f_Hz, both helicities; null while f_Hz is the placeholder."
+    ))
+    f_reh_Hz: float | None = Field(default=None, description=(
+        "Today's frequency of the mode that enters the horizon at reheating, or null when not computed."
+    ))
+    f_end_Hz: float | None = Field(default=None, description=(
+        "Today's frequency of the horizon at the end of inflation, or null when not computed."
+    ))
 
 
 class ModeSpectrum(_Frozen):
@@ -448,6 +518,9 @@ class ModeSpectrum(_Frozen):
 class RunSpectra(_Frozen):
     sgwb: SgwbSpectrum
     modes: ModeSpectrum
+    detectors: list[DetectorSensitivity] | None = None
+    pta: PtaOverlap | None = None
+    cmb: CmbSpectra | None = None
 
 
 class EtaB(_Frozen):
@@ -471,6 +544,20 @@ class EtaB(_Frozen):
     # Why η_B is not published (``m7_infer.pipeline.eta_B_refusal``), or None
     # when it is. Absent for results stored before the field existed.
     refusal: str | None = None
+    # Beside ``budget``, not in it: every value of ``budget`` is a number.
+    budget_components: list[BudgetComponent] | None = Field(default=None, description=(
+        "The computed components behind the four budget terms, or null when the terms are nominal constants."
+    ))
+    path: Literal["ulysses", "analytic-fallback"] | None = Field(default=None, description=(
+        "What turned the lepton number into η_B; null when the run did not record it."
+    ))
+    path_version: str | None = Field(default=None, description="Version of the package on that path.")
+    washout_factor: float | None = Field(default=None, description=(
+        "η_B on this path over the analytic conversion without washout; null when not computed."
+    ))
+    z_i: float | None = Field(default=None, description=(
+        "M1/T_reh, where the Boltzmann equations start; null when they were not solved."
+    ))
 
 
 class RunTiming(_Frozen):

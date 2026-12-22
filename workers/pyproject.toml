@@ -16,6 +16,12 @@ dependencies = [
   "qcompass",
 ]
 
+[project.optional-dependencies]
+# Every provider SDK of the router, for the worker class that talks to quantum
+# hardware (P2-01). They share one environment with the backend since
+# hydra-core left its core dependencies.
+qpu = ["qcompass-router[ibm,braket,azure,ionq,iqm,quera,pasqal]"]
+
 [project.scripts]
 qcompass-worker = "qcompass_worker:main"
 

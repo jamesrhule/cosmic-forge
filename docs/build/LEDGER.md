@@ -2185,6 +2185,7 @@ and the M8 `/ws/qcompass/...` route already use.
   - New: `errors("x\u200d*phi")[0].message` contains "invisible character U+200D is not allowed", the same for U+200C; vectors: refuse.
   - Proof: the vectors record the backend's own verdict and had been written on Python 3.13. CI and the images run 3.12, whose parser answers "invalid non-printable character U+200D"; the linter told the user the potential was fine and the API then refused it.
   - 12 vectors change in the text of the refusal only: "call to 'exp(phi)' not allowed" instead of the syntax tree's dump, whose format differs between Python versions.
+- **[W2-BASE-SHARED, 2026-12-22] `test_v2_eta_B_within_10_percent` is new and is deselected in the required slow-audit job (JAMES DECISION 23).** Not a corrected assertion: nothing that ran before is switched off. The test (`backend/tests/unit/test_v2_known_gap.py`) is PLAN P1-08's, fails truthfully (the engine refuses η_B: the UV end of the band carries 0.427 of n_L at `high`), and runs every time in the non-required job `known gap (V2 eta_B)`. `backend/tests/test_known_gap_job.py` fails if anything else is deselected or if the two ids differ. The deselection goes when P1-08 closes the gap.
 
 ## Removals with replacement
 
