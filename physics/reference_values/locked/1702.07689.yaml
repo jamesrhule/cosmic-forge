@@ -64,7 +64,7 @@ values:
     value: "0.9652"
     unit: "1"
     mass_dimension: 0
-    tolerance: 5.2e-5
+    tolerance: 5.18e-5
     printed: "n_s = 0.9652"
     where: "Sec. Benchmark scenario, p. 2"
     says: "Scalar spectral index at f = 8.7 M_P, N_e = 60 without the Gauss-Bonnet term. The tolerance is half of the last printed digit."

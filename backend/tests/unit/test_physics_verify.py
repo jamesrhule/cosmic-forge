@@ -202,6 +202,14 @@ def test_a_changed_locked_value_fails_until_it_is_relocked(copy: Path) -> None:
     assert "FAIL  INV-082 test-scale-factor/radiation-exponent" in run.stdout
 
 
+def test_a_locked_tolerance_cannot_be_widened(copy: Path) -> None:
+    _edit(copy / "physics/reference_values/locked/1702.07689.yaml", "tolerance: 5.18e-5", "tolerance: 1.0e-2")
+    _relock(copy)
+    run = verify("--registry", str(_registry(copy)), cwd=copy)
+    assert run.returncode == 1
+    assert "wider than half of its last digit" in run.stdout
+
+
 @pytest.mark.parametrize(("old", "new", "derivation"), [
     ("metric: [-1, 1, 1, 1]", "metric: [1, -1, -1, -1]", "klein-gordon"),
     ("epsilon_lower_0123: 1", "epsilon_lower_0123: -1", "chern-simons-action"),

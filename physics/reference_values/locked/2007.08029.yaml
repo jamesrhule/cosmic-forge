@@ -88,7 +88,7 @@ values:
     value: "1.3e-16"
     unit: "1"
     mass_dimension: 0
-    tolerance: 3.9e-2
+    tolerance: 3.84e-2
     printed: "1.3 × 10⁻¹⁶"
     where: "Eq. (4.9), p. 13"
     says: "n_B/s at w = 1, g* = 100, H = 10¹³ GeV, Θ = 10⁻⁵, T_reh = 10² GeV. The tolerance is half of the last printed digit."

@@ -11,6 +11,7 @@ from __future__ import annotations
 import hashlib
 import json
 from dataclasses import dataclass
+from decimal import Decimal
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
@@ -48,6 +49,19 @@ class Locked:
         return abs(float(sp.N(value, 30)) - float(self.value)) <= self.tolerance * size
 
 
+def _tolerable(value: str, tolerance: float) -> bool:
+    """A recovery may miss a rounded value by its rounding, and an exact one not at all."""
+    if tolerance == 0.0:
+        return True
+    if "/" in value:
+        return False
+    number = Decimal(value)
+    if number == 0:
+        return tolerance <= 1e-10
+    half_a_digit = Decimal(5).scaleb(int(number.as_tuple().exponent) - 1)
+    return Decimal(tolerance) * abs(number) <= half_a_digit
+
+
 @lru_cache(maxsize=1)
 def locked_values() -> dict[str, Locked]:
     """Every locked value by its reference. Raises ``ValueError`` on a malformed file."""
@@ -59,6 +73,8 @@ def locked_values() -> dict[str, Locked]:
             if set(entry) != _FIELDS:
                 raise ValueError(f"{path.name}: {name} must have exactly the fields {sorted(_FIELDS)}")
             ref = f"{paper}/{name}"
+            if not _tolerable(str(entry["value"]), float(entry["tolerance"])):
+                raise ValueError(f"{path.name}: the tolerance of {name} is wider than half of its last digit")
             found[ref] = Locked(
                 ref=ref, paper=paper, value=sp.Rational(str(entry["value"])), unit=str(entry["unit"]),
                 mass_dimension=int(entry["mass_dimension"]), tolerance=float(entry["tolerance"]),
