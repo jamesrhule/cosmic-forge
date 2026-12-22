@@ -235,14 +235,15 @@ def test_missing_database_url_is_503_blocked_on_james(monkeypatch: pytest.Monkey
     monkeypatch.delenv("DATABASE_URL")
     reset_engine()
     reset_auth_store()
-    client = TestClient(build_app(), raise_server_exceptions=False)
-    resp = client.get(
-        "/api/qcompass/domains",
-        headers={"Authorization": "Bearer qcompass-tok_x", "X-QCompass-Tenant": "acme"},
-    )
+    # Entered, so the lifespan runs as it does under uvicorn (r2-capabilities-4).
+    with TestClient(build_app(), raise_server_exceptions=False) as client:
+        resp = client.get(
+            "/api/qcompass/domains",
+            headers={"Authorization": "Bearer qcompass-tok_x", "X-QCompass-Tenant": "acme"},
+        )
+        ready = client.get("/readyz")
     assert resp.status_code == 503
     assert resp.json()["detail"]["message"] == "BLOCKED-ON-JAMES:DATABASE_URL"
-    ready = client.get("/readyz")
     assert ready.status_code == 503
     # Exactly the marker: nothing after it (no exception text, no URL) leaks (Gate 1 L1).
     assert ready.json()["checks"]["database"]["detail"] == "BLOCKED-ON-JAMES:DATABASE_URL"

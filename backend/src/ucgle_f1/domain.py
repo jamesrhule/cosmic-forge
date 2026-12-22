@@ -528,9 +528,10 @@ class BenchmarkEntry(_Frozen):
     arxivId: str
     description: str
     config: RunConfig
-    # The η_B to compare with: the observed value or a synthetic number, as the
-    # description says. Never a prediction of the cited paper (Decision 23).
-    expectedEta_B: float
+    # The η_B to compare with, never a prediction of the cited paper (Decision 23).
+    # The API's catalogue leaves it out: no source gives a value for its configurations.
+    # The offline fixture holds the observed value or a synthetic number, as its description says.
+    expectedEta_B: float | None = None
 
 
 class BenchmarkIndex(_Frozen):

@@ -36,7 +36,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, AsyncIterator, Optional
 
-from fastapi import Depends, FastAPI, Header, HTTPException, WebSocket
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, WebSocket
 from sse_starlette.sse import EventSourceResponse
 
 from .._paths import UnsafePathError, safe_component, safe_join
@@ -402,7 +402,7 @@ def mount_qcompass_routes(app: FastAPI) -> None:
         response_model=list[wire.RunSummary],
     )
     def list_runs(
-        domain: str, limit: int = 100, offset: int = 0,
+        domain: str, limit: int = Query(100, ge=1, le=500), offset: int = Query(0, ge=0, le=2**31 - 1),
         principal: Principal = Depends(read),
     ) -> list:
         short = _short_domain(domain)
@@ -667,7 +667,7 @@ def _mount_scan_routes_at(app: FastAPI, prefix: str) -> None:
 
     @app.get(prefix, response_model=ScanListResponse)
     def list_scans(
-        domain: Optional[str] = None, limit: int = 100,
+        domain: Optional[str] = None, limit: int = Query(100, ge=1, le=1000),
         principal: Principal = Depends(read),
     ) -> dict:
         registry = get_scan_registry()

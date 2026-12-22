@@ -11,6 +11,7 @@ from __future__ import annotations
 import asyncio
 import json
 from datetime import UTC, datetime
+from functools import lru_cache
 from pathlib import Path
 from typing import AsyncIterator
 
@@ -37,6 +38,7 @@ from ...m2_scalar.check import CompileCapacityError, check_potential
 from ..api_errors import validation_problems
 from ..memory import get_store
 from ..runs import get_registry
+from .inputs import NoInput, RunIdInput
 
 # ── Tool I/O schemas ──────────────────────────────────────────────────
 
@@ -50,8 +52,9 @@ class RunIdOutput(BaseModel):
     run_id: str
 
 
-class StreamRequest(BaseModel):
+class CancelRunInput(BaseModel):
     run_id: str
+    approval_token: str
 
 
 class CompareRunsInput(BaseModel):
@@ -82,13 +85,22 @@ class DownloadArtifactOutput(BaseModel):
 # ── Tool functions ────────────────────────────────────────────────────
 
 
-_BENCH_PATH = Path(__file__).resolve().parents[2] / "m8_agent" / "bibliography.json"
+_BENCH_PATH = Path(__file__).resolve().parents[1] / "data" / "benchmarks.json"
 
 
+@lru_cache(maxsize=1)
 def list_benchmarks() -> BenchmarkIndex:
-    # Benchmarks are a façade over the frontend fixtures when present,
-    # else a minimal inline catalog.
-    return BenchmarkIndex(benchmarks=[])
+    """The configurations "Load from benchmark" offers (r2-capabilities-10).
+
+    Each one runs as it is, and none carries an η_B, because no source gives
+    one for it (R7). Kawai-Kim (arXiv:1702.07689) gives no value (JAMES
+    DECISION 23). arXiv:2007.08029 does give an asymmetry (n_B/s, Eqs. 2.31
+    and 4.9), but for its own model, not for the Starobinsky configuration
+    here. The catalogue is the backend's own file, not a copy of the
+    frontend's offline fixture, whose natural entries still hold values the
+    engine refuses (P4-03 replaces that fixture).
+    """
+    return BenchmarkIndex.model_validate_json(_BENCH_PATH.read_text(encoding="utf-8"))
 
 
 # Tenant-scoped tools take ``tenant`` (the principal's tenant, SEC-H1). The
@@ -389,25 +401,56 @@ def _schema(model: type[BaseModel]) -> dict:
     return model.model_json_schema()
 
 
+# Listed, but not callable over MCP or chat; why, and what to use instead
+# (r2-capabilities-14). The dispatcher answers NOT_IMPLEMENTED with this text.
+NOT_CALLABLE: dict[str, str] = {
+    "stream_run": (
+        "a tool call returns one result, not a stream. Read the events from "
+        "GET /api/runs/{run_id}/stream (Server-Sent Events), or call get_run once the run has ended."
+    ),
+    "scan_parameters": (
+        "it would run every cell inside the API process, outside the job queue and the plan's "
+        "run limits. Queue each cell as its own run with start_run."
+    ),
+}
+
+# The arguments each tool takes; ``mcp_server`` checks every call against them.
+TOOL_INPUTS: dict[str, type[BaseModel]] = {
+    "list_benchmarks": NoInput,
+    "get_run": RunIdInput,
+    "get_audit": RunIdInput,
+    "get_validation": RunIdInput,
+    "validate_config": ValidateConfigInput,
+    "start_run": StartRunInput,
+    "cancel_run": CancelRunInput,
+    "stream_run": RunIdInput,
+    "download_artifact": DownloadArtifactInput,
+    "compare_runs": CompareRunsInput,
+    "scan_parameters": ScanRequest,
+}
+
 TOOL_SPECS: list[ToolSpec] = [
     ToolSpec(
         name="list_benchmarks", family="simulator",
-        description="Return the canonical benchmark catalog (V1–V8).",
+        description=(
+            "Return the benchmark configurations. None has an expected η_B: Kawai-Kim (1702.07689) gives "
+            "no value, and the Starobinsky configuration is UCGLE-F1's own, not one from its cited paper."
+        ),
         approvalRequired=False,
-        inputSchema={}, outputSchema=_schema(BenchmarkIndex),
+        inputSchema=_schema(NoInput), outputSchema=_schema(BenchmarkIndex),
     ),
     ToolSpec(
         name="get_run", family="simulator",
         description="Fetch a completed RunResult by id.",
         approvalRequired=False,
-        inputSchema={"properties": {"run_id": {"type": "string"}}, "required": ["run_id"]},
+        inputSchema=_schema(RunIdInput),
         outputSchema=_schema(RunResult),
     ),
     ToolSpec(
         name="get_audit", family="simulator",
         description="Fetch the S1–S15 audit report for a run.",
         approvalRequired=False,
-        inputSchema={"properties": {"run_id": {"type": "string"}}, "required": ["run_id"]},
+        inputSchema=_schema(RunIdInput),
         outputSchema=_schema(AuditReport),
     ),
     ToolSpec(
@@ -417,7 +460,7 @@ TOOL_SPECS: list[ToolSpec] = [
             "id OBS; V1–V8 are benchmark papers)."
         ),
         approvalRequired=False,
-        inputSchema={"properties": {"run_id": {"type": "string"}}, "required": ["run_id"]},
+        inputSchema=_schema(RunIdInput),
         outputSchema=_schema(ValidationReport),
     ),
     ToolSpec(
@@ -438,20 +481,14 @@ TOOL_SPECS: list[ToolSpec] = [
         name="cancel_run", family="simulator",
         description="Cancel a running pipeline. Approval scope: 'cancel_run'.",
         approvalRequired=True,
-        inputSchema={
-            "properties": {
-                "run_id": {"type": "string"},
-                "approval_token": {"type": "string"},
-            },
-            "required": ["run_id", "approval_token"],
-        },
+        inputSchema=_schema(CancelRunInput),
         outputSchema={"properties": {"ok": {"type": "boolean"}}},
     ),
     ToolSpec(
         name="stream_run", family="simulator",
-        description="AsyncIterator of RunEvents for a run_id.",
+        description="A run's live events. Not callable as a tool: " + NOT_CALLABLE["stream_run"],
         approvalRequired=False,
-        inputSchema=_schema(StreamRequest),
+        inputSchema=_schema(RunIdInput),
         outputSchema={"$ref": "#/components/schemas/RunEvent"},
     ),
     ToolSpec(
@@ -470,7 +507,8 @@ TOOL_SPECS: list[ToolSpec] = [
     ),
     ToolSpec(
         name="scan_parameters", family="simulator",
-        description="Run a multidimensional parameter scan through the pipeline.",
+        description="A multidimensional parameter scan through the pipeline. Not callable as a tool: "
+        + NOT_CALLABLE["scan_parameters"],
         approvalRequired=True,
         inputSchema=_schema(ScanRequest),
         outputSchema=_schema(ScanResult),
