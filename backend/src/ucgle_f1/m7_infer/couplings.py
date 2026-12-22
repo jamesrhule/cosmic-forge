@@ -78,7 +78,8 @@ the ones that give Kawai & Kim's tensor coefficients are
 
 With these values |½Hξ̇_KK| = 1.72 and |½ξ̈_KK| = 2.10 at the end of
 inflation: order one, as in the paper's Fig. 1, and far outside the first
-order in the couplings used below. ``tests/unit/test_kk_mapping.py`` evaluates ξ_KK independently and
+order in the couplings used below (:class:`TensorValidity` refuses such a
+run). ``tests/unit/test_kk_mapping.py`` evaluates ξ_KK independently and
 checks the map, the values and both signs. Two more differences matter for
 a comparison with the paper, both P1-08 work: M2's background has no GB
 back-reaction (their Eq. 7), and the growth they report happens after
@@ -123,6 +124,19 @@ same operator 𝒪[y] ≡ ½y″ + ℋy′ = a²H² [ ½ y_NN + ½(3 − ε) y_N
 
 GB is parity-even (B, C helicity-independent); CS is parity-odd
 (A_+ = −A_−). θ_grav → −θ_grav therefore swaps the helicities exactly.
+
+Where this holds (:class:`TensorValidity`). Q_λ ≤ 0 makes the helicity λ a
+ghost, P_λ ≤ 0 makes it unstable at every k, and neither is visible in the
+first-order coefficients above, nor in M3's or M4's output. The pipeline
+therefore computes the extrema over everything a run evaluates; outside the
+range S10 fails, F_GB is not published and η_B is refused. The first-order
+GB terms make F_GB wrong by about 2·max(|δ_T|, |Δ|) (measured 0.50 % at
+ξ = 1e7 and 5.2 % at ξ = 1e8 on the benchmark potential;
+``tests/unit/test_tensor_validity.py``), which enters the run's uncertainty
+budget. The first-order CS terms are good up to the ghost limit: at |k g| =
+0.96, where the V4 route starts its lowest mode, F_GB is within 1e-4 and
+M4's per-mode bracket within 2e-5 of the exact two-helicity solutions (same
+test file), so |k g| < 1 is the only condition on them.
 
 Time normalisation: ``A_END_H_END`` (a convention, not physics)
 ---------------------------------------------------------------
@@ -182,6 +196,7 @@ from ..m1_background.background import M_PL_GEV
 from ..m2_scalar import compile_potential
 from ..m2_scalar.natural import KK_N_E, kawai_kim_field, natural_phi_star
 from ..m2_scalar.trajectory import Trajectory, solve_trajectory
+from ..m6_gw.primordial import X_START_SPECTRUM
 
 # M3's conformal-time window (pipeline τ-grid): start, and end per precision.
 M3_TAU_START: float = -5.0
@@ -241,6 +256,81 @@ class CouplingArrays:
     Delta: NDArray[np.float64]
     g: NDArray[np.float64]
     a_end_H_end: float
+
+
+# The largest relative error of F_GB from the first-order GB terms that is
+# accepted: S9's own bound on a run's uncertainty.
+MAX_TRUNCATION = 1e-2
+
+
+@dataclass(frozen=True)
+class TensorValidity:
+    """Extrema of the tensor sector over everything one run evaluates.
+
+    Each mode k of the band counts from its earliest evaluated point (M3's
+    first τ, or k/(aH) = 300 where the V4 route starts it, whichever is
+    earlier) to the end of inflation; both helicities count.
+    """
+
+    min_G_T: float
+    min_F_T: float
+    min_Q: float            # smallest Q_λ = G_T − λ k g
+    min_P: float            # smallest P_λ = F_T − λ k g
+    max_delta_T: float      # largest |G_T − 1|
+    max_Delta: float        # largest |F_T − G_T|
+    max_kg: float           # largest |k g|
+    truncation: float       # 2·max(|G_T − 1|, |F_T − G_T|) on M3's τ-window
+
+    def summary(self) -> str:
+        return (f"smallest G_T {self.min_G_T:.4g}, F_T {self.min_F_T:.4g}; "
+                f"largest |G_T − 1| {self.max_delta_T:.3g}, |F_T − G_T| {self.max_Delta:.3g}, "
+                f"|k g| {self.max_kg:.3g}")
+
+    def problem(self) -> str | None:
+        """Why this run's tensor results are not valid, or None when they are."""
+        if not self.min_Q > 0.0:
+            return (f"the tensor sector has a ghost: the kinetic coefficient G_T ∓ k g falls to "
+                    f"{self.min_Q:.3g} ({self.summary()})")
+        if not self.min_P > 0.0:
+            return (f"the tensor sector has a gradient instability: F_T ∓ k g falls to "
+                    f"{self.min_P:.3g} ({self.summary()})")
+        if not max(self.max_delta_T, self.max_Delta, self.max_kg) < 1.0:
+            return f"the first-order expansion in the couplings is invalid ({self.summary()})"
+        if not self.truncation <= MAX_TRUNCATION:
+            return (f"the first-order expansion in the Gauss–Bonnet coupling is too coarse: F_GB is "
+                    f"wrong by about {100.0 * self.truncation:.3g} %, above the "
+                    f"{100.0 * MAX_TRUNCATION:g} % accepted ({self.summary()})")
+        return None
+
+
+def tensor_validity(arrays: CouplingArrays, k_modes: NDArray[np.float64], tau_start: float,
+                    tau_end: float, x_start: float = X_START_SPECTRUM) -> TensorValidity:
+    """:class:`TensorValidity` for M3's window [τ_start, τ_end] and the k band."""
+    ar = arrays
+    G_T = 1.0 + ar.delta_T
+    F_T = G_T + ar.Delta
+    aH = ar.a * ar.H
+    abs_g = np.abs(ar.g)
+    window = (ar.tau >= tau_start) & (ar.tau <= tau_end)
+    min_q = min_p = np.inf
+    max_kg = 0.0
+    first = len(ar.N) - 1
+    for k in np.asarray(k_modes, dtype=float):
+        reached = (ar.tau >= tau_start) | (k <= x_start * aH)
+        i = int(np.argmax(reached))
+        first = min(first, i)
+        kg = k * abs_g[i:]
+        min_q = min(min_q, float(np.min(G_T[i:] - kg)))
+        min_p = min(min_p, float(np.min(F_T[i:] - kg)))
+        max_kg = max(max_kg, float(np.max(kg)))
+    return TensorValidity(
+        min_G_T=float(np.min(G_T[first:])), min_F_T=float(np.min(F_T[first:])),
+        min_Q=min_q, min_P=min_p,
+        max_delta_T=float(np.max(np.abs(ar.delta_T[first:]))),
+        max_Delta=float(np.max(np.abs(ar.Delta[first:]))), max_kg=max_kg,
+        truncation=2.0 * float(max(np.max(np.abs(ar.delta_T[window])),
+                                   np.max(np.abs(ar.Delta[window])))),
+    )
 
 
 def kawai_kim_equivalents(phi: float, f_a: float, *, delta: float = -1.0,
@@ -365,8 +455,11 @@ __all__ = [
     "CouplingArrays",
     "M3_TAU_END",
     "M3_TAU_START",
+    "MAX_TRUNCATION",
     "CouplingProfile",
+    "TensorValidity",
     "coupling_profile",
     "initial_field",
     "kawai_kim_equivalents",
+    "tensor_validity",
 ]

@@ -11,7 +11,7 @@ from __future__ import annotations
 import numpy as np
 
 from ..domain import AuditCheck, AuditCheckId, AuditVerdict
-from .pipeline import PipelineResult, eta_B_refusal
+from .pipeline import F_GB_refusal, PipelineResult, eta_B_refusal
 
 
 def _mk(
@@ -65,10 +65,13 @@ def run_s3_gb_decoupling(pr: PipelineResult) -> AuditCheck:
     xi = float(pr.config.couplings.xi) if pr.config else 0.0  # type: ignore[union-attr]
     F = float(np.mean(pr.modes.F_GB_per_mode()))  # type: ignore[attr-defined]
     ok = (abs(xi) > 1e-8) or (F < 1e-6)
+    # A refused F_GB (pipeline.F_GB_refusal) is not published here either.
+    refused = F_GB_refusal(pr)
     return _mk(
-        "S3", "GB→0 decoupling", "PASS_P" if ok else "FAIL",
-        value=F,
+        "S3", "GB→0 decoupling", "PASS_P" if ok and refused is None else "FAIL",
+        value=F if refused is None else None,
         references=["2403.09373"],
+        notes="" if refused is None else f"F_GB refused: {refused}",
     )
 
 
@@ -94,6 +97,11 @@ def run_s5_anomaly_cross_check(pr: PipelineResult) -> AuditCheck:
     (NaN: the route could not run, or the legacy path, which has none).
     INAPPLICABLE when there is no V4 value or ΔN_L is exactly 0 (a parity
     zero: both routes give 0).
+
+    Agreement does not cover what the two routes share (``v4_route.py``): in
+    particular both take n_L a³ as conserved from the end of inflation to T_reh,
+    and by the anomaly formula about 4e-7 of the default run's charge is left
+    there (``tests/unit/test_reheating_assumptions.py``).
 
     Until round 5 this compared two evaluations of one ODE solution (ratio 1
     by construction), and before P1-04 two unnormalised proxies.
@@ -178,15 +186,32 @@ def run_s9_precision_budget(pr: PipelineResult) -> AuditCheck:
     )
 
 
+S10_MAX_BETA2 = 1e6
+
+
 def run_s10_ghost_bound(pr: PipelineResult) -> AuditCheck:
-    # A |β|² proxy (it must not diverge), not a ghost bound. We found no ghost
-    # bound in arXiv:2403.09373 (v1 to v3); P1-08 sets this check's source.
+    """No ghost, a valid first-order expansion, and no diverging helicity.
+
+    FAIL when :func:`~.pipeline.F_GB_refusal` refuses, i.e. when over the run's
+    window and band the kinetic coefficient Q_λ = G_T − λkg or the gradient
+    coefficient P_λ = F_T − λkg reaches zero, a first-order parameter reaches 1,
+    the Gauss–Bonnet truncation error exceeds 1 % (``couplings.TensorValidity``),
+    a mode diverged, or none of this was checked; and when the larger |β|² of
+    the two helicities, the check's ``value``, reaches 1e6. The CS part of Q_λ > 0
+    is arXiv:2007.08029 Eqs. 2.9–2.10. We found no ghost bound in
+    arXiv:2403.09373 (v1 to v3); P1-08 sets that reference.
+    """
     modes = pr.modes  # type: ignore[assignment]
-    max_beta = float(np.max(np.abs(modes.beta_plus) ** 2))  # type: ignore[attr-defined]
+    max_beta = float(max(np.max(np.abs(b) ** 2)
+                         for b in (modes.beta_plus, modes.beta_minus)))  # type: ignore[attr-defined]
+    refused = F_GB_refusal(pr)
+    validity = pr.tensor_validity
+    notes = refused or (validity.summary() if validity is not None else "")
     return _mk(
-        "S10", "Ghost check (|β|² proxy)",
-        "PASS_S" if max_beta < 1e6 else "FAIL", value=max_beta,
-        references=["2403.09373"],
+        "S10", "Ghost check (G_T, F_T, k g and the worst |β|²)",
+        "PASS_S" if refused is None and max_beta < S10_MAX_BETA2 else "FAIL",
+        value=max_beta if np.isfinite(max_beta) else None, tolerance=S10_MAX_BETA2,
+        references=["2007.08029", "2403.09373"], notes=notes,
     )
 
 

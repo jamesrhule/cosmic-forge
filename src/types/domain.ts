@@ -193,7 +193,10 @@ export interface RunResult {
     /** Why η_B is not published (`pipeline.eta_B_refusal`); absent on fixtures. */
     refusal?: string | null;
   };
-  F_GB: number;
+  /** |β|² in M3's plane-wave basis; `null` (or "NaN") when the engine refuses it. */
+  F_GB: number | null;
+  /** Why F_GB is not published (`pipeline.F_GB_refusal`); absent on fixtures. */
+  F_GB_refusal?: string | null;
   audit: AuditReport;
   spectra: {
     sgwb: SgwbSpectrum;

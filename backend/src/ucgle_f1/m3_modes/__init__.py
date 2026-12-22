@@ -1,4 +1,4 @@
-"""M3 — Chiral tensor modes h_± + F_GB transient amplification.
+"""M3 — Chiral tensor modes h_± and F_GB, their coupling-induced |β|² (``chiral.py``).
 
 Solves (per mode k, per helicity σ = ±1):
 
