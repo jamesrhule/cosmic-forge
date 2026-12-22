@@ -74,7 +74,12 @@ def main() -> None:
 
     c = curves(text["fig2b.eps"])["1 0 0"]
     t = axis(c[:, 0], (95.14, 398.716), (0.0, 1.0e8))
-    y = np.abs(axis(c[:, 1], (129.424, 61.455), (0.0, 4.0e16)))
+    y = axis(c[:, 1], (129.424, 61.455), (0.0, 4.0e16))
+    early = (9.8e5, 1.9e6)                    # at the end of the first instability, and after it
+    print("fig2_centre_curve:  # Re v at k = 20 m")
+    print(f"  t: {list(early)}")
+    print(f"  re_v: {[float(f'{np.interp(x, t, y):.3g}') for x in early]}")
+    y = np.abs(y)
     print("fig2_centre:  # largest |Re v| at k = 20 m in each window of t")
     for lo, hi in ((2.0e6, 4.0e6), (4.0e6, 1.0e7), (1.0e7, 3.0e7), (3.0e7, 1.0e8)):
         print(f"  - {{t: [{lo:.0e}, {hi:.0e}], amplitude: {y[(t > lo) & (t < hi)].max():.3e}}}")

@@ -163,7 +163,9 @@ def test_fig_2_right_point_by_point(excess: np.ndarray) -> None:
     assert np.std(np.array(FIG2["log10_amplitude"])[1:] - line) > 0.4
 
 
-def test_a_mismatch_the_amplitude_after_the_instability(modes: kk.Modes, excess: np.ndarray) -> None:
+def test_a_mismatch_the_amplitude_after_the_instability(
+    bg: kk.Background, modes: kk.Modes, excess: np.ndarray,
+) -> None:
     """NOT reproduced: Fig. 2's centre and right panels are twice our amplitude, at every k.
 
     The left panel, the same mode up to t = 4.5e5, we do reproduce. The factor does not depend
@@ -171,6 +173,11 @@ def test_a_mismatch_the_amplitude_after_the_instability(modes: kk.Modes, excess:
     Edit this test when it is understood.
     """
     assert np.median(10.0**excess) == pytest.approx(2.0, rel=0.05)
+    # It is there from the first values the centre panel resolves, sign and all.
+    curve = PAPER["figures"]["fig2_centre_curve"]
+    short = kk.Background(bg.delta, bg.m, 2.0e6, bg.phi_end, bg.H_end, bg.phi_dot_end, bg._sol)
+    fine = kk.tensor_modes(short, 20.0, samples=20_000)
+    assert np.array(curve["re_v"]) / np.interp(curve["t"], fine.t, fine.v[:, 0].real) == pytest.approx(2.0, rel=0.02)
     re_v = np.abs(modes.v[:, K_20M].real)
     for window in PAPER["figures"]["fig2_centre"]:
         inside = (modes.t > window["t"][0]) & (modes.t < window["t"][1])

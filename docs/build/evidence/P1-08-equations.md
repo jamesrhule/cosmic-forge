@@ -34,7 +34,8 @@ Read from the paper's own vector figures (`backend/scripts/kk_figures.py` prints
 | | t | Re v |
 |---|---|---|
 | Fig. 2 left, k = 20 m | 0; 1e5; 2e5; 3e5; 4e5; 4.5e5 | 45.4; −3.9; 14.1; −40.7; −12.7; −143.8 |
-| Fig. 2 centre, k = 20 m | largest in 2e6 to 4e6 | 2.41e16 |
+| Fig. 2 centre, k = 20 m | 9.8e5; 1.9e6 | −2.19e14; 2.34e14 |
+| | largest in 2e6 to 4e6 | 2.41e16 |
 | | largest in 3e7 to 1e8 | 5.20e16 |
 
 Fig. 2 right has 69 amplitudes at k = m/2, m, …, 34.5 m: `figures.fig2_right` in `backend/tests/data/kawai_kim_v2.yaml`.

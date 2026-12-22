@@ -45,6 +45,9 @@ figures:
   fig2_left:                # Re v at k = 20 m
     t: [0.0, 100000.0, 200000.0, 300000.0, 400000.0, 450000.0]
     re_v: [45.4, -3.9, 14.1, -40.7, -12.7, -143.8]
+  fig2_centre_curve:        # Re v at k = 20 m, at the end of the first instability and after it
+    t: [980000.0, 1900000.0]
+    re_v: [-2.19e+14, 2.34e+14]
   fig2_centre:              # largest |Re v| at k = 20 m in each window of t
     - {t: [2.0e+6, 4.0e+6], amplitude: 2.406e+16}
     - {t: [4.0e+6, 1.0e+7], amplitude: 3.372e+16}

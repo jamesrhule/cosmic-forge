@@ -87,13 +87,17 @@ def mechanism(paper: dict[str, Any]) -> None:
     row("Xi, text (~)", text["growth"], float(slope))
     row("Xi, fitted to Fig. 2's points the same way", float(np.polyfit(k[1:] * bg.m, np.log(read_v), 1)[0]), float(slope))
     left = figures["fig2_left"]
-    fine = kk.tensor_modes(bg, 20.0, samples=20_000)
+    fine = kk.tensor_modes(bg, 20.0, samples=100_000)
     print("Fig. 2 left, Re v(20m) at t =", left["t"])
     print("   paper   ", left["re_v"])
     print("   computed", [round(float(v), 1) for v in np.interp(left["t"], fine.t, fine.v[:, 0].real)])
     factor = read_v / amplitude
     print(f"NOT reproduced: Fig. 2 right over ours, 68 points: median {np.median(factor):.3f}, "
           f"scatter {np.std(np.log10(factor)):.3f} dex, over {np.log10(read_v.max() / read_v.min()):.1f} decades")
+    curve = figures["fig2_centre_curve"]
+    for t, read in zip(curve["t"], curve["re_v"], strict=True):
+        ours = float(np.interp(t, fine.t, fine.v[:, 0].real))
+        print(f"   Fig. 2 centre, 20m, t = {t:.2g}: paper {read:.3g}, computed {ours:.3g}, factor {read / ours:.3f}")
     for window in figures["fig2_centre"]:
         inside = (fine.t > window["t"][0]) & (fine.t < window["t"][1])
         largest = float(np.abs(fine.v[inside, 0].real).max())
