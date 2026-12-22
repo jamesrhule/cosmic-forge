@@ -8,7 +8,7 @@
   },
   "provider": "quera",
   "recorded_on": "2026-12-22",
-  "sha256": "93672344b08e4932bfe549d39591ccb11bcdb19a4349200885eccac739cd4030",
+  "sha256": "13b6952cf9e23edd46771e17424fe753b8a7e38025ca46b4a93894ca95cdd4b5",
   "shots": 200,
   "synthetic": true,
   "target": "aquila"

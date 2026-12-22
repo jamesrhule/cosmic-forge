@@ -7,7 +7,7 @@
   },
   "provider": "ionq",
   "recorded_on": "2026-12-22",
-  "sha256": "8b74a0efdd2edcd8446119aea5b8245958332a6c312c61e4f5e54361a8f2675a",
+  "sha256": "dcf00c5bb5cd86e6f8849a4150156eb48c4061481ef54066ca85dcbe17f4c63b",
   "shots": 200,
   "synthetic": true,
   "target": "simulator"

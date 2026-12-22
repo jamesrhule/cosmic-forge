@@ -1,6 +1,6 @@
 interactions:
 - request:
-    body: '{"backend":"simulator","type":"ionq.circuit.v1","input":{"qubits":2,"circuit":[{"gate":"h","target":0},{"gate":"cnot","target":1,"control":0}],"gateset":"qis"},"name":"qcompass-75e448bf-c5e3-5a77-b9d9-37ba9c1594e8","metadata":{"qcompass":"75e448bf-c5e3-5a77-b9d9-37ba9c1594e8"},"shots":200}'
+    body: '{"backend":"simulator","type":"ionq.circuit.v1","input":{"qubits":2,"circuit":[{"gate":"h","target":0},{"gate":"cnot","target":1,"control":0}],"gateset":"qis"},"name":"qcompass-test-job-ionq","metadata":{"qcompass":"test-job-ionq"},"shots":200}'
     headers:
       content-type:
       - application/json
@@ -24,7 +24,7 @@ interactions:
     uri: http://127.0.0.1:5601/ionq/v0.4/jobs/fc9f11e1-5733-5a87-aaae-14508a5354aa
   response:
     body:
-      string: '{"backend":"simulator","child_job_ids":null,"completed_at":null,"dry_run":false,"execution_duration_ms":null,"failure":null,"id":"fc9f11e1-5733-5a87-aaae-14508a5354aa","metadata":{"qcompass":"75e448bf-c5e3-5a77-b9d9-37ba9c1594e8"},"name":"qcompass-75e448bf-c5e3-5a77-b9d9-37ba9c1594e8","output":{},"parent_job_id":null,"predicted_execution_duration_ms":null,"predicted_wait_time_ms":null,"project_id":null,"results":null,"session_id":null,"settings":{},"shots":200,"started_at":null,"stats":{"circuits":1,"qubits":2},"status":"ready","submitted_at":"2026-12-22T00:00:00Z","submitter_id":"SCRUBBED","type":"ionq.circuit.v1"}
+      string: '{"backend":"simulator","child_job_ids":null,"completed_at":null,"dry_run":false,"execution_duration_ms":null,"failure":null,"id":"fc9f11e1-5733-5a87-aaae-14508a5354aa","metadata":{"qcompass":"test-job-ionq"},"name":"qcompass-test-job-ionq","output":{},"parent_job_id":null,"predicted_execution_duration_ms":null,"predicted_wait_time_ms":null,"project_id":null,"results":null,"session_id":null,"settings":{},"shots":200,"started_at":null,"stats":{"circuits":1,"qubits":2},"status":"ready","submitted_at":"2026-12-22T00:00:00Z","submitter_id":"SCRUBBED","type":"ionq.circuit.v1"}
 
         '
     headers:
@@ -40,7 +40,7 @@ interactions:
     uri: http://127.0.0.1:5601/ionq/v0.4/jobs/fc9f11e1-5733-5a87-aaae-14508a5354aa
   response:
     body:
-      string: '{"backend":"simulator","child_job_ids":null,"completed_at":null,"dry_run":false,"execution_duration_ms":null,"failure":null,"id":"fc9f11e1-5733-5a87-aaae-14508a5354aa","metadata":{"qcompass":"75e448bf-c5e3-5a77-b9d9-37ba9c1594e8"},"name":"qcompass-75e448bf-c5e3-5a77-b9d9-37ba9c1594e8","output":{},"parent_job_id":null,"predicted_execution_duration_ms":null,"predicted_wait_time_ms":null,"project_id":null,"results":null,"session_id":null,"settings":{},"shots":200,"started_at":null,"stats":{"circuits":1,"qubits":2},"status":"started","submitted_at":"2026-12-22T00:00:00Z","submitter_id":"SCRUBBED","type":"ionq.circuit.v1"}
+      string: '{"backend":"simulator","child_job_ids":null,"completed_at":null,"dry_run":false,"execution_duration_ms":null,"failure":null,"id":"fc9f11e1-5733-5a87-aaae-14508a5354aa","metadata":{"qcompass":"test-job-ionq"},"name":"qcompass-test-job-ionq","output":{},"parent_job_id":null,"predicted_execution_duration_ms":null,"predicted_wait_time_ms":null,"project_id":null,"results":null,"session_id":null,"settings":{},"shots":200,"started_at":null,"stats":{"circuits":1,"qubits":2},"status":"started","submitted_at":"2026-12-22T00:00:00Z","submitter_id":"SCRUBBED","type":"ionq.circuit.v1"}
 
         '
     headers:
@@ -56,7 +56,7 @@ interactions:
     uri: http://127.0.0.1:5601/ionq/v0.4/jobs/fc9f11e1-5733-5a87-aaae-14508a5354aa
   response:
     body:
-      string: '{"backend":"simulator","child_job_ids":null,"completed_at":null,"dry_run":false,"execution_duration_ms":null,"failure":null,"id":"fc9f11e1-5733-5a87-aaae-14508a5354aa","metadata":{"qcompass":"75e448bf-c5e3-5a77-b9d9-37ba9c1594e8"},"name":"qcompass-75e448bf-c5e3-5a77-b9d9-37ba9c1594e8","output":{},"parent_job_id":null,"predicted_execution_duration_ms":null,"predicted_wait_time_ms":null,"project_id":null,"results":{"ionq.result.probabilities.json.v1":{"format":"ionq.result.probabilities.json.v1","id":"probabilities","media_type":"application/json"}},"session_id":null,"settings":{},"shots":200,"started_at":null,"stats":{"circuits":1,"qubits":2},"status":"completed","submitted_at":"2026-12-22T00:00:00Z","submitter_id":"SCRUBBED","type":"ionq.circuit.v1"}
+      string: '{"backend":"simulator","child_job_ids":null,"completed_at":null,"dry_run":false,"execution_duration_ms":null,"failure":null,"id":"fc9f11e1-5733-5a87-aaae-14508a5354aa","metadata":{"qcompass":"test-job-ionq"},"name":"qcompass-test-job-ionq","output":{},"parent_job_id":null,"predicted_execution_duration_ms":null,"predicted_wait_time_ms":null,"project_id":null,"results":{"ionq.result.probabilities.json.v1":{"format":"ionq.result.probabilities.json.v1","id":"probabilities","media_type":"application/json"}},"session_id":null,"settings":{},"shots":200,"started_at":null,"stats":{"circuits":1,"qubits":2},"status":"completed","submitted_at":"2026-12-22T00:00:00Z","submitter_id":"SCRUBBED","type":"ionq.circuit.v1"}
 
         '
     headers:
@@ -72,7 +72,7 @@ interactions:
     uri: http://127.0.0.1:5601/ionq/v0.4/jobs/fc9f11e1-5733-5a87-aaae-14508a5354aa
   response:
     body:
-      string: '{"backend":"simulator","child_job_ids":null,"completed_at":null,"dry_run":false,"execution_duration_ms":null,"failure":null,"id":"fc9f11e1-5733-5a87-aaae-14508a5354aa","metadata":{"qcompass":"75e448bf-c5e3-5a77-b9d9-37ba9c1594e8"},"name":"qcompass-75e448bf-c5e3-5a77-b9d9-37ba9c1594e8","output":{},"parent_job_id":null,"predicted_execution_duration_ms":null,"predicted_wait_time_ms":null,"project_id":null,"results":{"ionq.result.probabilities.json.v1":{"format":"ionq.result.probabilities.json.v1","id":"probabilities","media_type":"application/json"}},"session_id":null,"settings":{},"shots":200,"started_at":null,"stats":{"circuits":1,"qubits":2},"status":"completed","submitted_at":"2026-12-22T00:00:00Z","submitter_id":"SCRUBBED","type":"ionq.circuit.v1"}
+      string: '{"backend":"simulator","child_job_ids":null,"completed_at":null,"dry_run":false,"execution_duration_ms":null,"failure":null,"id":"fc9f11e1-5733-5a87-aaae-14508a5354aa","metadata":{"qcompass":"test-job-ionq"},"name":"qcompass-test-job-ionq","output":{},"parent_job_id":null,"predicted_execution_duration_ms":null,"predicted_wait_time_ms":null,"project_id":null,"results":{"ionq.result.probabilities.json.v1":{"format":"ionq.result.probabilities.json.v1","id":"probabilities","media_type":"application/json"}},"session_id":null,"settings":{},"shots":200,"started_at":null,"stats":{"circuits":1,"qubits":2},"status":"completed","submitted_at":"2026-12-22T00:00:00Z","submitter_id":"SCRUBBED","type":"ionq.circuit.v1"}
 
         '
     headers:

@@ -9,7 +9,7 @@ interactions:
     uri: http://127.0.0.1:5602/
   response:
     body:
-      string: <GetCallerIdentityResponse xmlns="https://sts.amazonaws.com/doc/2011-06-15/"><GetCallerIdentityResult><UserId>SCRUBBED</UserId><Account>000000000000</Account><Arn>arn:aws:sts::000000000000:user/moto</Arn></GetCallerIdentityResult><ResponseMetadata><RequestId>Ycn9ymwjnp39gN2eIJ4d4EjQbs5kUVm2LKTis9YjnhkGE15YnMpZ</RequestId></ResponseMetadata></GetCallerIdentityResponse>
+      string: <GetCallerIdentityResponse xmlns="https://sts.amazonaws.com/doc/2011-06-15/"><GetCallerIdentityResult><UserId>SCRUBBED</UserId><Account>000000000000</Account><Arn>arn:aws:sts::000000000000:user/moto</Arn></GetCallerIdentityResult><ResponseMetadata><RequestId>WNNpesDlQGoJLVDQFXzTXQGbUvXYzSAjRR7t2rRV2BEj8AnWBCpJ</RequestId></ResponseMetadata></GetCallerIdentityResponse>
     headers:
       Content-Type:
       - text/xml
@@ -33,8 +33,8 @@ interactions:
       code: 200
       message: OK
 - request:
-    body: '{"clientToken": "370d22aa-ae0a-59dd-b4d4-712912d0ff61", "deviceArn": "arn:aws:braket:us-east-1::device/qpu/quera/Aquila", "outputS3Bucket": "amazon-braket-us-east-1-000000000000", "outputS3KeyPrefix": "qcompass/370d22aa-ae0a-59dd-b4d4-712912d0ff61", "shots": 200, "tags": {"qcompass": "370d22aa-ae0a-59dd-b4d4-712912d0ff61"}, "action": "{\"braketSchemaHeader\": {\"name\": \"braket.ir.ahs.program\", \"version\": \"1\"}, \"setup\": {\"ahs_register\": {\"sites\": [[\"0E-7\", \"0E-7\"], [\"0E-7\", \"0.0000055\"]], \"filling\": [1, 1]}}, \"hamiltonian\": {\"drivingFields\": [{\"amplitude\": {\"time_series\": {\"values\": [\"0.0\", \"5000000.0\", \"5000000.0\", \"0.0\"], \"times\": [\"0.0\", \"5E-8\", \"4.4428829381583653E-7\", \"4.942882938158366E-7\"]}, \"pattern\": \"uniform\"}, \"phase\": {\"time_series\": {\"values\": [\"0.0\", \"0.0\"], \"times\": [\"0.0\", \"4.942882938158366E-7\"]}, \"pattern\": \"uniform\"}, \"detuning\": {\"time_series\": {\"values\": [\"0.0\", \"0.0\", \"0.0\",
-      \"0.0\"], \"times\": [\"0.0\", \"5E-8\", \"4.4428829381583653E-7\", \"4.942882938158366E-7\"]}, \"pattern\": \"uniform\"}}], \"localDetuning\": []}}"}'
+    body: '{"clientToken": "test-job-quera", "deviceArn": "arn:aws:braket:us-east-1::device/qpu/quera/Aquila", "outputS3Bucket": "amazon-braket-us-east-1-000000000000", "outputS3KeyPrefix": "qcompass/test-job-quera", "shots": 200, "tags": {"qcompass": "test-job-quera"}, "action": "{\"braketSchemaHeader\": {\"name\": \"braket.ir.ahs.program\", \"version\": \"1\"}, \"setup\": {\"ahs_register\": {\"sites\": [[\"0E-7\", \"0E-7\"], [\"0E-7\", \"0.0000055\"]], \"filling\": [1, 1]}}, \"hamiltonian\": {\"drivingFields\": [{\"amplitude\": {\"time_series\": {\"values\": [\"0.0\", \"5000000.0\", \"5000000.0\", \"0.0\"], \"times\": [\"0.0\", \"5E-8\", \"4.4428829381583653E-7\", \"4.942882938158366E-7\"]}, \"pattern\": \"uniform\"}, \"phase\": {\"time_series\": {\"values\": [\"0.0\", \"0.0\"], \"times\": [\"0.0\", \"4.942882938158366E-7\"]}, \"pattern\": \"uniform\"}, \"detuning\": {\"time_series\": {\"values\": [\"0.0\", \"0.0\", \"0.0\", \"0.0\"], \"times\": [\"0.0\", \"5E-8\", \"4.4428829381583653E-7\",
+      \"4.942882938158366E-7\"]}, \"pattern\": \"uniform\"}}], \"localDetuning\": []}}"}'
     headers:
       Content-Type:
       - !!binary |
@@ -59,7 +59,7 @@ interactions:
     uri: http://127.0.0.1:5601/braket/quantum-task/arn%3Aaws%3Abraket%3Aus-east-1%3A000000000000%3Aquantum-task%2F83b93a69-88c4-5953-8aa4-6a57182fb2e7?additionalAttributeNames=QueueInfo
   response:
     body:
-      string: '{"createdAt":"2026-12-22T00:00:00Z","deviceArn":"arn:aws:braket:us-east-1::device/qpu/quera/Aquila","deviceParameters":"{}","outputS3Bucket":"amazon-braket-us-east-1-000000000000","outputS3Directory":"qcompass/370d22aa-ae0a-59dd-b4d4-712912d0ff61/83b93a69-88c4-5953-8aa4-6a57182fb2e7","quantumTaskArn":"arn:aws:braket:us-east-1:000000000000:quantum-task/83b93a69-88c4-5953-8aa4-6a57182fb2e7","queueInfo":{"position":"0","queue":"QUANTUM_TASKS_QUEUE"},"shots":200,"status":"QUEUED","tags":{"qcompass":"370d22aa-ae0a-59dd-b4d4-712912d0ff61"}}
+      string: '{"createdAt":"2026-12-22T00:00:00Z","deviceArn":"arn:aws:braket:us-east-1::device/qpu/quera/Aquila","deviceParameters":"{}","outputS3Bucket":"amazon-braket-us-east-1-000000000000","outputS3Directory":"qcompass/test-job-quera/83b93a69-88c4-5953-8aa4-6a57182fb2e7","quantumTaskArn":"arn:aws:braket:us-east-1:000000000000:quantum-task/83b93a69-88c4-5953-8aa4-6a57182fb2e7","queueInfo":{"position":"0","queue":"QUANTUM_TASKS_QUEUE"},"shots":200,"status":"QUEUED","tags":{"qcompass":"test-job-quera"}}
 
         '
     headers:
@@ -75,7 +75,7 @@ interactions:
     uri: http://127.0.0.1:5601/braket/quantum-task/arn%3Aaws%3Abraket%3Aus-east-1%3A000000000000%3Aquantum-task%2F83b93a69-88c4-5953-8aa4-6a57182fb2e7?additionalAttributeNames=QueueInfo
   response:
     body:
-      string: '{"createdAt":"2026-12-22T00:00:00Z","deviceArn":"arn:aws:braket:us-east-1::device/qpu/quera/Aquila","deviceParameters":"{}","outputS3Bucket":"amazon-braket-us-east-1-000000000000","outputS3Directory":"qcompass/370d22aa-ae0a-59dd-b4d4-712912d0ff61/83b93a69-88c4-5953-8aa4-6a57182fb2e7","quantumTaskArn":"arn:aws:braket:us-east-1:000000000000:quantum-task/83b93a69-88c4-5953-8aa4-6a57182fb2e7","queueInfo":{"position":"None","queue":"QUANTUM_TASKS_QUEUE"},"shots":200,"status":"RUNNING","tags":{"qcompass":"370d22aa-ae0a-59dd-b4d4-712912d0ff61"}}
+      string: '{"createdAt":"2026-12-22T00:00:00Z","deviceArn":"arn:aws:braket:us-east-1::device/qpu/quera/Aquila","deviceParameters":"{}","outputS3Bucket":"amazon-braket-us-east-1-000000000000","outputS3Directory":"qcompass/test-job-quera/83b93a69-88c4-5953-8aa4-6a57182fb2e7","quantumTaskArn":"arn:aws:braket:us-east-1:000000000000:quantum-task/83b93a69-88c4-5953-8aa4-6a57182fb2e7","queueInfo":{"position":"None","queue":"QUANTUM_TASKS_QUEUE"},"shots":200,"status":"RUNNING","tags":{"qcompass":"test-job-quera"}}
 
         '
     headers:
@@ -91,7 +91,7 @@ interactions:
     uri: http://127.0.0.1:5601/braket/quantum-task/arn%3Aaws%3Abraket%3Aus-east-1%3A000000000000%3Aquantum-task%2F83b93a69-88c4-5953-8aa4-6a57182fb2e7?additionalAttributeNames=QueueInfo
   response:
     body:
-      string: '{"createdAt":"2026-12-22T00:00:00Z","deviceArn":"arn:aws:braket:us-east-1::device/qpu/quera/Aquila","deviceParameters":"{}","outputS3Bucket":"amazon-braket-us-east-1-000000000000","outputS3Directory":"qcompass/370d22aa-ae0a-59dd-b4d4-712912d0ff61/83b93a69-88c4-5953-8aa4-6a57182fb2e7","quantumTaskArn":"arn:aws:braket:us-east-1:000000000000:quantum-task/83b93a69-88c4-5953-8aa4-6a57182fb2e7","queueInfo":{"position":"None","queue":"QUANTUM_TASKS_QUEUE"},"shots":200,"status":"COMPLETED","tags":{"qcompass":"370d22aa-ae0a-59dd-b4d4-712912d0ff61"}}
+      string: '{"createdAt":"2026-12-22T00:00:00Z","deviceArn":"arn:aws:braket:us-east-1::device/qpu/quera/Aquila","deviceParameters":"{}","outputS3Bucket":"amazon-braket-us-east-1-000000000000","outputS3Directory":"qcompass/test-job-quera/83b93a69-88c4-5953-8aa4-6a57182fb2e7","quantumTaskArn":"arn:aws:braket:us-east-1:000000000000:quantum-task/83b93a69-88c4-5953-8aa4-6a57182fb2e7","queueInfo":{"position":"None","queue":"QUANTUM_TASKS_QUEUE"},"shots":200,"status":"COMPLETED","tags":{"qcompass":"test-job-quera"}}
 
         '
     headers:
@@ -107,7 +107,7 @@ interactions:
     uri: http://127.0.0.1:5601/braket/quantum-task/arn%3Aaws%3Abraket%3Aus-east-1%3A000000000000%3Aquantum-task%2F83b93a69-88c4-5953-8aa4-6a57182fb2e7?additionalAttributeNames=QueueInfo
   response:
     body:
-      string: '{"createdAt":"2026-12-22T00:00:00Z","deviceArn":"arn:aws:braket:us-east-1::device/qpu/quera/Aquila","deviceParameters":"{}","outputS3Bucket":"amazon-braket-us-east-1-000000000000","outputS3Directory":"qcompass/370d22aa-ae0a-59dd-b4d4-712912d0ff61/83b93a69-88c4-5953-8aa4-6a57182fb2e7","quantumTaskArn":"arn:aws:braket:us-east-1:000000000000:quantum-task/83b93a69-88c4-5953-8aa4-6a57182fb2e7","queueInfo":{"position":"None","queue":"QUANTUM_TASKS_QUEUE"},"shots":200,"status":"COMPLETED","tags":{"qcompass":"370d22aa-ae0a-59dd-b4d4-712912d0ff61"}}
+      string: '{"createdAt":"2026-12-22T00:00:00Z","deviceArn":"arn:aws:braket:us-east-1::device/qpu/quera/Aquila","deviceParameters":"{}","outputS3Bucket":"amazon-braket-us-east-1-000000000000","outputS3Directory":"qcompass/test-job-quera/83b93a69-88c4-5953-8aa4-6a57182fb2e7","quantumTaskArn":"arn:aws:braket:us-east-1:000000000000:quantum-task/83b93a69-88c4-5953-8aa4-6a57182fb2e7","queueInfo":{"position":"None","queue":"QUANTUM_TASKS_QUEUE"},"shots":200,"status":"COMPLETED","tags":{"qcompass":"test-job-quera"}}
 
         '
     headers:
@@ -120,10 +120,10 @@ interactions:
     body: null
     headers: {}
     method: GET
-    uri: http://127.0.0.1:5602/amazon-braket-us-east-1-000000000000/qcompass/370d22aa-ae0a-59dd-b4d4-712912d0ff61/83b93a69-88c4-5953-8aa4-6a57182fb2e7/results.json
+    uri: http://127.0.0.1:5602/amazon-braket-us-east-1-000000000000/qcompass/test-job-quera/83b93a69-88c4-5953-8aa4-6a57182fb2e7/results.json
   response:
     body:
-      string: '{"braketSchemaHeader": {"name": "braket.task_result.analog_hamiltonian_simulation_task_result", "version": "1"}, "taskMetadata": {"braketSchemaHeader": {"name": "braket.task_result.task_metadata", "version": "1"}, "id": "rydberg", "shots": 200, "deviceId": "rydbergLocalSimulator", "deviceParameters": null, "createdAt": "2026-12-22T12:01:39.396Z", "endedAt": "2026-12-22T12:01:39.534Z", "status": null, "failureReason": null}, "measurements": [{"shotMetadata": {"shotStatus": "Success"}, "shotResult": {"preSequence": [1, 1], "postSequence": [1, 0]}}, {"shotMetadata": {"shotStatus": "Success"}, "shotResult": {"preSequence": [1, 1], "postSequence": [1, 0]}}, {"shotMetadata": {"shotStatus": "Success"}, "shotResult": {"preSequence": [1, 1], "postSequence": [1, 0]}}, {"shotMetadata": {"shotStatus": "Success"}, "shotResult": {"preSequence": [1, 1], "postSequence": [1, 0]}}, {"shotMetadata": {"shotStatus": "Success"}, "shotResult": {"preSequence": [1, 1], "postSequence": [1, 0]}}, {"shotMetadata":
+      string: '{"braketSchemaHeader": {"name": "braket.task_result.analog_hamiltonian_simulation_task_result", "version": "1"}, "taskMetadata": {"braketSchemaHeader": {"name": "braket.task_result.task_metadata", "version": "1"}, "id": "rydberg", "shots": 200, "deviceId": "rydbergLocalSimulator", "deviceParameters": null, "createdAt": "2026-12-22T12:10:34.684Z", "endedAt": "2026-12-22T12:10:34.868Z", "status": null, "failureReason": null}, "measurements": [{"shotMetadata": {"shotStatus": "Success"}, "shotResult": {"preSequence": [1, 1], "postSequence": [1, 0]}}, {"shotMetadata": {"shotStatus": "Success"}, "shotResult": {"preSequence": [1, 1], "postSequence": [1, 0]}}, {"shotMetadata": {"shotStatus": "Success"}, "shotResult": {"preSequence": [1, 1], "postSequence": [1, 0]}}, {"shotMetadata": {"shotStatus": "Success"}, "shotResult": {"preSequence": [1, 1], "postSequence": [1, 0]}}, {"shotMetadata": {"shotStatus": "Success"}, "shotResult": {"preSequence": [1, 1], "postSequence": [1, 0]}}, {"shotMetadata":
         {"shotStatus": "Success"}, "shotResult": {"preSequence": [1, 1], "postSequence": [1, 0]}}, {"shotMetadata": {"shotStatus": "Success"}, "shotResult": {"preSequence": [1, 1], "postSequence": [1, 0]}}, {"shotMetadata": {"shotStatus": "Success"}, "shotResult": {"preSequence": [1, 1], "postSequence": [1, 0]}}, {"shotMetadata": {"shotStatus": "Success"}, "shotResult": {"preSequence": [1, 1], "postSequence": [1, 0]}}, {"shotMetadata": {"shotStatus": "Success"}, "shotResult": {"preSequence": [1, 1], "postSequence": [1, 0]}}, {"shotMetadata": {"shotStatus": "Success"}, "shotResult": {"preSequence": [1, 1], "postSequence": [1, 0]}}, {"shotMetadata": {"shotStatus": "Success"}, "shotResult": {"preSequence": [1, 1], "postSequence": [1, 0]}}, {"shotMetadata": {"shotStatus": "Success"}, "shotResult": {"preSequence": [1, 1], "postSequence": [1, 0]}}, {"shotMetadata": {"shotStatus": "Success"}, "shotResult": {"preSequence": [1, 1], "postSequence": [1, 0]}}, {"shotMetadata": {"shotStatus": "Success"},
         "shotResult": {"preSequence": [1, 1], "postSequence": [1, 0]}}, {"shotMetadata": {"shotStatus": "Success"}, "shotResult": {"preSequence": [1, 1], "postSequence": [1, 0]}}, {"shotMetadata": {"shotStatus": "Success"}, "shotResult": {"preSequence": [1, 1], "postSequence": [1, 0]}}, {"shotMetadata": {"shotStatus": "Success"}, "shotResult": {"preSequence": [1, 1], "postSequence": [1, 0]}}, {"shotMetadata": {"shotStatus": "Success"}, "shotResult": {"preSequence": [1, 1], "postSequence": [1, 0]}}, {"shotMetadata": {"shotStatus": "Success"}, "shotResult": {"preSequence": [1, 1], "postSequence": [1, 0]}}, {"shotMetadata": {"shotStatus": "Success"}, "shotResult": {"preSequence": [1, 1], "postSequence": [1, 0]}}, {"shotMetadata": {"shotStatus": "Success"}, "shotResult": {"preSequence": [1, 1], "postSequence": [1, 0]}}, {"shotMetadata": {"shotStatus": "Success"}, "shotResult": {"preSequence": [1, 1], "postSequence": [1, 0]}}, {"shotMetadata": {"shotStatus": "Success"}, "shotResult": {"preSequence":
         [1, 1], "postSequence": [1, 0]}}, {"shotMetadata": {"shotStatus": "Success"}, "shotResult": {"preSequence": [1, 1], "postSequence": [1, 0]}}, {"shotMetadata": {"shotStatus": "Success"}, "shotResult": {"preSequence": [1, 1], "postSequence": [1, 0]}}, {"shotMetadata": {"shotStatus": "Success"}, "shotResult": {"preSequence": [1, 1], "postSequence": [1, 0]}}, {"shotMetadata": {"shotStatus": "Success"}, "shotResult": {"preSequence": [1, 1], "postSequence": [1, 0]}}, {"shotMetadata": {"shotStatus": "Success"}, "shotResult": {"preSequence": [1, 1], "postSequence": [1, 0]}}, {"shotMetadata": {"shotStatus": "Success"}, "shotResult": {"preSequence": [1, 1], "postSequence": [1, 0]}}, {"shotMetadata": {"shotStatus": "Success"}, "shotResult": {"preSequence": [1, 1], "postSequence": [1, 0]}}, {"shotMetadata": {"shotStatus": "Success"}, "shotResult": {"preSequence": [1, 1], "postSequence": [1, 0]}}, {"shotMetadata": {"shotStatus": "Success"}, "shotResult": {"preSequence": [1, 1], "postSequence":
@@ -148,11 +148,11 @@ interactions:
         "shotResult": {"preSequence": [1, 1], "postSequence": [0, 1]}}], "additionalMetadata": null}'
     headers:
       ETag:
-      - '"f59c69852bcdc4c9db8111fcbc482e89"'
+      - '"4a445cdaf3db3fdceb614a679d2b71c5"'
       content-type:
       - binary/octet-stream
       last-modified:
-      - Tue, 22 Dec 2026 12:01:39 GMT
+      - Tue, 22 Dec 2026 12:10:34 GMT
     status:
       code: 200
       message: OK
@@ -163,7 +163,7 @@ interactions:
     uri: http://127.0.0.1:5601/braket/quantum-task/arn%3Aaws%3Abraket%3Aus-east-1%3A000000000000%3Aquantum-task%2F83b93a69-88c4-5953-8aa4-6a57182fb2e7?additionalAttributeNames=QueueInfo
   response:
     body:
-      string: '{"createdAt":"2026-12-22T00:00:00Z","deviceArn":"arn:aws:braket:us-east-1::device/qpu/quera/Aquila","deviceParameters":"{}","outputS3Bucket":"amazon-braket-us-east-1-000000000000","outputS3Directory":"qcompass/370d22aa-ae0a-59dd-b4d4-712912d0ff61/83b93a69-88c4-5953-8aa4-6a57182fb2e7","quantumTaskArn":"arn:aws:braket:us-east-1:000000000000:quantum-task/83b93a69-88c4-5953-8aa4-6a57182fb2e7","queueInfo":{"position":"None","queue":"QUANTUM_TASKS_QUEUE"},"shots":200,"status":"COMPLETED","tags":{"qcompass":"370d22aa-ae0a-59dd-b4d4-712912d0ff61"}}
+      string: '{"createdAt":"2026-12-22T00:00:00Z","deviceArn":"arn:aws:braket:us-east-1::device/qpu/quera/Aquila","deviceParameters":"{}","outputS3Bucket":"amazon-braket-us-east-1-000000000000","outputS3Directory":"qcompass/test-job-quera/83b93a69-88c4-5953-8aa4-6a57182fb2e7","quantumTaskArn":"arn:aws:braket:us-east-1:000000000000:quantum-task/83b93a69-88c4-5953-8aa4-6a57182fb2e7","queueInfo":{"position":"None","queue":"QUANTUM_TASKS_QUEUE"},"shots":200,"status":"COMPLETED","tags":{"qcompass":"test-job-quera"}}
 
         '
     headers:
@@ -176,10 +176,10 @@ interactions:
     body: null
     headers: {}
     method: GET
-    uri: http://127.0.0.1:5602/amazon-braket-us-east-1-000000000000/qcompass/370d22aa-ae0a-59dd-b4d4-712912d0ff61/83b93a69-88c4-5953-8aa4-6a57182fb2e7/results.json
+    uri: http://127.0.0.1:5602/amazon-braket-us-east-1-000000000000/qcompass/test-job-quera/83b93a69-88c4-5953-8aa4-6a57182fb2e7/results.json
   response:
     body:
-      string: '{"braketSchemaHeader": {"name": "braket.task_result.analog_hamiltonian_simulation_task_result", "version": "1"}, "taskMetadata": {"braketSchemaHeader": {"name": "braket.task_result.task_metadata", "version": "1"}, "id": "rydberg", "shots": 200, "deviceId": "rydbergLocalSimulator", "deviceParameters": null, "createdAt": "2026-12-22T12:01:39.396Z", "endedAt": "2026-12-22T12:01:39.534Z", "status": null, "failureReason": null}, "measurements": [{"shotMetadata": {"shotStatus": "Success"}, "shotResult": {"preSequence": [1, 1], "postSequence": [1, 0]}}, {"shotMetadata": {"shotStatus": "Success"}, "shotResult": {"preSequence": [1, 1], "postSequence": [1, 0]}}, {"shotMetadata": {"shotStatus": "Success"}, "shotResult": {"preSequence": [1, 1], "postSequence": [1, 0]}}, {"shotMetadata": {"shotStatus": "Success"}, "shotResult": {"preSequence": [1, 1], "postSequence": [1, 0]}}, {"shotMetadata": {"shotStatus": "Success"}, "shotResult": {"preSequence": [1, 1], "postSequence": [1, 0]}}, {"shotMetadata":
+      string: '{"braketSchemaHeader": {"name": "braket.task_result.analog_hamiltonian_simulation_task_result", "version": "1"}, "taskMetadata": {"braketSchemaHeader": {"name": "braket.task_result.task_metadata", "version": "1"}, "id": "rydberg", "shots": 200, "deviceId": "rydbergLocalSimulator", "deviceParameters": null, "createdAt": "2026-12-22T12:10:34.684Z", "endedAt": "2026-12-22T12:10:34.868Z", "status": null, "failureReason": null}, "measurements": [{"shotMetadata": {"shotStatus": "Success"}, "shotResult": {"preSequence": [1, 1], "postSequence": [1, 0]}}, {"shotMetadata": {"shotStatus": "Success"}, "shotResult": {"preSequence": [1, 1], "postSequence": [1, 0]}}, {"shotMetadata": {"shotStatus": "Success"}, "shotResult": {"preSequence": [1, 1], "postSequence": [1, 0]}}, {"shotMetadata": {"shotStatus": "Success"}, "shotResult": {"preSequence": [1, 1], "postSequence": [1, 0]}}, {"shotMetadata": {"shotStatus": "Success"}, "shotResult": {"preSequence": [1, 1], "postSequence": [1, 0]}}, {"shotMetadata":
         {"shotStatus": "Success"}, "shotResult": {"preSequence": [1, 1], "postSequence": [1, 0]}}, {"shotMetadata": {"shotStatus": "Success"}, "shotResult": {"preSequence": [1, 1], "postSequence": [1, 0]}}, {"shotMetadata": {"shotStatus": "Success"}, "shotResult": {"preSequence": [1, 1], "postSequence": [1, 0]}}, {"shotMetadata": {"shotStatus": "Success"}, "shotResult": {"preSequence": [1, 1], "postSequence": [1, 0]}}, {"shotMetadata": {"shotStatus": "Success"}, "shotResult": {"preSequence": [1, 1], "postSequence": [1, 0]}}, {"shotMetadata": {"shotStatus": "Success"}, "shotResult": {"preSequence": [1, 1], "postSequence": [1, 0]}}, {"shotMetadata": {"shotStatus": "Success"}, "shotResult": {"preSequence": [1, 1], "postSequence": [1, 0]}}, {"shotMetadata": {"shotStatus": "Success"}, "shotResult": {"preSequence": [1, 1], "postSequence": [1, 0]}}, {"shotMetadata": {"shotStatus": "Success"}, "shotResult": {"preSequence": [1, 1], "postSequence": [1, 0]}}, {"shotMetadata": {"shotStatus": "Success"},
         "shotResult": {"preSequence": [1, 1], "postSequence": [1, 0]}}, {"shotMetadata": {"shotStatus": "Success"}, "shotResult": {"preSequence": [1, 1], "postSequence": [1, 0]}}, {"shotMetadata": {"shotStatus": "Success"}, "shotResult": {"preSequence": [1, 1], "postSequence": [1, 0]}}, {"shotMetadata": {"shotStatus": "Success"}, "shotResult": {"preSequence": [1, 1], "postSequence": [1, 0]}}, {"shotMetadata": {"shotStatus": "Success"}, "shotResult": {"preSequence": [1, 1], "postSequence": [1, 0]}}, {"shotMetadata": {"shotStatus": "Success"}, "shotResult": {"preSequence": [1, 1], "postSequence": [1, 0]}}, {"shotMetadata": {"shotStatus": "Success"}, "shotResult": {"preSequence": [1, 1], "postSequence": [1, 0]}}, {"shotMetadata": {"shotStatus": "Success"}, "shotResult": {"preSequence": [1, 1], "postSequence": [1, 0]}}, {"shotMetadata": {"shotStatus": "Success"}, "shotResult": {"preSequence": [1, 1], "postSequence": [1, 0]}}, {"shotMetadata": {"shotStatus": "Success"}, "shotResult": {"preSequence":
         [1, 1], "postSequence": [1, 0]}}, {"shotMetadata": {"shotStatus": "Success"}, "shotResult": {"preSequence": [1, 1], "postSequence": [1, 0]}}, {"shotMetadata": {"shotStatus": "Success"}, "shotResult": {"preSequence": [1, 1], "postSequence": [1, 0]}}, {"shotMetadata": {"shotStatus": "Success"}, "shotResult": {"preSequence": [1, 1], "postSequence": [1, 0]}}, {"shotMetadata": {"shotStatus": "Success"}, "shotResult": {"preSequence": [1, 1], "postSequence": [1, 0]}}, {"shotMetadata": {"shotStatus": "Success"}, "shotResult": {"preSequence": [1, 1], "postSequence": [1, 0]}}, {"shotMetadata": {"shotStatus": "Success"}, "shotResult": {"preSequence": [1, 1], "postSequence": [1, 0]}}, {"shotMetadata": {"shotStatus": "Success"}, "shotResult": {"preSequence": [1, 1], "postSequence": [1, 0]}}, {"shotMetadata": {"shotStatus": "Success"}, "shotResult": {"preSequence": [1, 1], "postSequence": [1, 0]}}, {"shotMetadata": {"shotStatus": "Success"}, "shotResult": {"preSequence": [1, 1], "postSequence":
@@ -204,11 +204,11 @@ interactions:
         "shotResult": {"preSequence": [1, 1], "postSequence": [0, 1]}}], "additionalMetadata": null}'
     headers:
       ETag:
-      - '"f59c69852bcdc4c9db8111fcbc482e89"'
+      - '"4a445cdaf3db3fdceb614a679d2b71c5"'
       content-type:
       - binary/octet-stream
       last-modified:
-      - Tue, 22 Dec 2026 12:01:39 GMT
+      - Tue, 22 Dec 2026 12:10:34 GMT
     status:
       code: 200
       message: OK

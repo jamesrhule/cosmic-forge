@@ -64,7 +64,8 @@ def test_what_was_sent_is_the_bell_circuit_in_each_language() -> None:
     assert (ionq["backend"], ionq["shots"], ionq["metadata"]) == ("simulator", 200, {"qcompass": token("ionq")})
     azure = {r["uri"].rsplit("/", 1)[1].split("?")[0]: r["body"] for r in _posted("azure-ionq")}
     assert json.loads(azure["inputData"]) == {"gateset": "qis", "qubits": 2, "circuit": gates}
-    assert json.loads(azure[token("azure-ionq")])["target"] == "ionq.simulator"
+    (submitted,) = (body for name, body in azure.items() if "itemType" in str(body))
+    assert json.loads(submitted)["target"] == "ionq.simulator"
     quantinuum = {r["uri"].rsplit("/", 1)[1].split("?")[0]: r["body"] for r in _posted("azure-quantinuum")}
     assert quantinuum["inputData"].splitlines()[-4:] == [
         "h q[0];", "cx q[0], q[1];", "measure q[0] -> c[0];", "measure q[1] -> c[1];"]

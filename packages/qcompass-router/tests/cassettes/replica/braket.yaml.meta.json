@@ -8,7 +8,7 @@
   },
   "provider": "braket",
   "recorded_on": "2026-12-22",
-  "sha256": "b468569e267c641c8fc931f6817c82d1dae22787be33bb51c47cacaf28a9c436",
+  "sha256": "03866ccda17020eba25137dcfe3feaa6db4c80bbaa5c46c8a06c5a975df5deba",
   "shots": 200,
   "synthetic": true,
   "target": "sv1"

@@ -1,5 +1,5 @@
 {
-  "job_id": "e8157795-d90b-566b-b2e4-144b5ed0c45b",
+  "job_id": "3c903e3c-a7c8-58b4-aa79-489d4cb1a06b",
   "kind": "replica",
   "note": "SYNTHETIC. Our adapter and the provider's SDK against replica.py, a loopback stand-in with a seeded simulator. Not a provider's answer.",
   "packages": {
@@ -7,7 +7,7 @@
   },
   "provider": "azure",
   "recorded_on": "2026-12-22",
-  "sha256": "642e7282ce549148de6051f3a23f14a8872c9d42a378b2138ccf4623d82607a2",
+  "sha256": "4a192035a1ddda0f1527f91b053791ab3aef4cf7887acd5933f5545cc1b6017a",
   "shots": 200,
   "synthetic": true,
   "target": "ionq.simulator"

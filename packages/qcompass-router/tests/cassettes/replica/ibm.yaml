@@ -187,7 +187,7 @@ interactions:
       message: OK
 - request:
     body: '{"program_id": "executor", "params": {"schema_version": "v2.0", "quantum_program": {"shots": 200, "circuits": {"b64_data": "eJwL9Az29gwRYmJjZIAAxoJCKEuGgTeNgQPIYAViJqggExKbDUQkZxYll2aW6Boamxib2b9U/B3ioitRXVvICNbIyMgINi6ZEawPyE1mwAQggxihGBsIinJPLEkFGcScBhXisP8JsQriCjyagyPgmqljEROmPrCZzgiLQAQLAzuyLBbbfFMTi0uLIDogwUKCDhaQDkZIKAPxfyCAuo2pEBbYDIX/oQAsxMzAzsiQmJecmZOT+B8JQA1nh0pB7UbiMqFywS4shDkTErIg/yLczgQAdspMyg==", "qpy_version": 18, "num_programs": 1}, "items": [{"item_type": "circuit", "circuit_arguments": {"data": "eJwDAAAAAAE=", "shape": [0], "dtype": "f64"}, "shape": [], "chunk_size": "auto"}], "semantic_role": "sampler_v2", "meas_level": "classified", "passthrough_data": {"post_processor": {"version": "v0.1", "twirling": false, "meas_type": "classified", "shots": 200, "circuits_metadata": [{}], "options": {"default_shots": 4096, "dynamical_decoupling": {"enable": false, "sequence_type": "XX", "extra_slack_distribution": "middle", "scheduling_method": "alap", "skip_reset_qubits":
-      false}, "execution": {"init_qubits": true, "rep_delay": null, "scheduler_timing": false, "stretch_values": false, "meas_type": "classified"}, "twirling": {"enable_gates": false, "enable_measure": false, "group": "pauli", "num_randomizations": "auto", "shots_per_randomization": "auto", "strategy": "active-accum"}, "max_execution_time": null, "simulator": {"angle_decimals": 5, "layer_noise_model": null, "seed_simulator": null, "warn_absent": true}, "experimental": {}, "environment": {"log_level": "WARNING", "job_tags": ["qcompass-4c57199b-563b-5d47-b4ef-c54520ae1eba"], "private": false, "max_execution_time": null, "image": null}}}}}, "options": {"init_qubits": true, "rep_delay": null, "scheduler_timing": false, "stretch_values": false, "experimental": {}}}, "log_level": "WARNING", "backend": "ibm_manila", "tags": ["qcompass-4c57199b-563b-5d47-b4ef-c54520ae1eba"]}'
+      false}, "execution": {"init_qubits": true, "rep_delay": null, "scheduler_timing": false, "stretch_values": false, "meas_type": "classified"}, "twirling": {"enable_gates": false, "enable_measure": false, "group": "pauli", "num_randomizations": "auto", "shots_per_randomization": "auto", "strategy": "active-accum"}, "max_execution_time": null, "simulator": {"angle_decimals": 5, "layer_noise_model": null, "seed_simulator": null, "warn_absent": true}, "experimental": {}, "environment": {"log_level": "WARNING", "job_tags": ["qcompass-test-job-ibm"], "private": false, "max_execution_time": null, "image": null}}}}}, "options": {"init_qubits": true, "rep_delay": null, "scheduler_timing": false, "stretch_values": false, "experimental": {}}}, "log_level": "WARNING", "backend": "ibm_manila", "tags": ["qcompass-test-job-ibm"]}'
     headers:
       Content-Type:
       - application/json
@@ -297,7 +297,7 @@ interactions:
     uri: http://127.0.0.1:5601/ibm/experimental/jobs/replica67715b74e4825?exclude_params=true
   response:
     body:
-      string: '{"backend":"ibm_manila","cost":600,"created":"2026-12-22T00:00:00Z","id":"replica67715b74e4825","program":{"id":"executor"},"state":{"status":"Queued"},"status":"Queued","tags":["qcompass-4c57199b-563b-5d47-b4ef-c54520ae1eba"],"user_id":"SCRUBBED"}
+      string: '{"backend":"ibm_manila","cost":600,"created":"2026-12-22T00:00:00Z","id":"replica67715b74e4825","program":{"id":"executor"},"state":{"status":"Queued"},"status":"Queued","tags":["qcompass-test-job-ibm"],"user_id":"SCRUBBED"}
 
         '
     headers:
@@ -333,7 +333,7 @@ interactions:
     uri: http://127.0.0.1:5601/ibm/experimental/jobs/replica67715b74e4825?exclude_params=true
   response:
     body:
-      string: '{"backend":"ibm_manila","cost":600,"created":"2026-12-22T00:00:00Z","id":"replica67715b74e4825","program":{"id":"executor"},"state":{"status":"Running"},"status":"Running","tags":["qcompass-4c57199b-563b-5d47-b4ef-c54520ae1eba"],"user_id":"SCRUBBED"}
+      string: '{"backend":"ibm_manila","cost":600,"created":"2026-12-22T00:00:00Z","id":"replica67715b74e4825","program":{"id":"executor"},"state":{"status":"Running"},"status":"Running","tags":["qcompass-test-job-ibm"],"user_id":"SCRUBBED"}
 
         '
     headers:
@@ -349,7 +349,7 @@ interactions:
     uri: http://127.0.0.1:5601/ibm/experimental/jobs/replica67715b74e4825?exclude_params=true
   response:
     body:
-      string: '{"backend":"ibm_manila","cost":600,"created":"2026-12-22T00:00:00Z","id":"replica67715b74e4825","program":{"id":"executor"},"state":{"status":"Completed"},"status":"Completed","tags":["qcompass-4c57199b-563b-5d47-b4ef-c54520ae1eba"],"user_id":"SCRUBBED"}
+      string: '{"backend":"ibm_manila","cost":600,"created":"2026-12-22T00:00:00Z","id":"replica67715b74e4825","program":{"id":"executor"},"state":{"status":"Completed"},"status":"Completed","tags":["qcompass-test-job-ibm"],"user_id":"SCRUBBED"}
 
         '
     headers:
@@ -365,7 +365,7 @@ interactions:
     uri: http://127.0.0.1:5601/ibm/experimental/jobs/replica67715b74e4825?exclude_params=true
   response:
     body:
-      string: '{"backend":"ibm_manila","cost":600,"created":"2026-12-22T00:00:00Z","id":"replica67715b74e4825","program":{"id":"executor"},"state":{"status":"Completed"},"status":"Completed","tags":["qcompass-4c57199b-563b-5d47-b4ef-c54520ae1eba"],"user_id":"SCRUBBED"}
+      string: '{"backend":"ibm_manila","cost":600,"created":"2026-12-22T00:00:00Z","id":"replica67715b74e4825","program":{"id":"executor"},"state":{"status":"Completed"},"status":"Completed","tags":["qcompass-test-job-ibm"],"user_id":"SCRUBBED"}
 
         '
     headers:
@@ -381,7 +381,7 @@ interactions:
     uri: http://127.0.0.1:5601/ibm/experimental/jobs/replica67715b74e4825?exclude_params=true
   response:
     body:
-      string: '{"backend":"ibm_manila","cost":600,"created":"2026-12-22T00:00:00Z","id":"replica67715b74e4825","program":{"id":"executor"},"state":{"status":"Completed"},"status":"Completed","tags":["qcompass-4c57199b-563b-5d47-b4ef-c54520ae1eba"],"user_id":"SCRUBBED"}
+      string: '{"backend":"ibm_manila","cost":600,"created":"2026-12-22T00:00:00Z","id":"replica67715b74e4825","program":{"id":"executor"},"state":{"status":"Completed"},"status":"Completed","tags":["qcompass-test-job-ibm"],"user_id":"SCRUBBED"}
 
         '
     headers:
@@ -397,7 +397,7 @@ interactions:
     uri: http://127.0.0.1:5601/ibm/experimental/jobs/replica67715b74e4825?exclude_params=true
   response:
     body:
-      string: '{"backend":"ibm_manila","cost":600,"created":"2026-12-22T00:00:00Z","id":"replica67715b74e4825","program":{"id":"executor"},"state":{"status":"Completed"},"status":"Completed","tags":["qcompass-4c57199b-563b-5d47-b4ef-c54520ae1eba"],"user_id":"SCRUBBED"}
+      string: '{"backend":"ibm_manila","cost":600,"created":"2026-12-22T00:00:00Z","id":"replica67715b74e4825","program":{"id":"executor"},"state":{"status":"Completed"},"status":"Completed","tags":["qcompass-test-job-ibm"],"user_id":"SCRUBBED"}
 
         '
     headers:
@@ -413,7 +413,7 @@ interactions:
     uri: http://127.0.0.1:5601/ibm/experimental/jobs/replica67715b74e4825/results
   response:
     body:
-      string: '{"data":[{"metadata":{"scheduler_timing":null,"stretch_values":null},"results":{"c":{"data":"eJwBMgDN/8AzMDzwwMDDw88zzwA//8gMwDAz8DPD83wwzAAADz8TD8A88w8wzMwAwzMPA8wPNA8wafcVOQ==","dtype":"bool","shape":[200,2]}}}],"metadata":{"chunk_timing":[]},"passthrough_data":{"post_processor":{"circuits_metadata":[{}],"meas_type":"classified","options":{"default_shots":4096,"dynamical_decoupling":{"enable":false,"extra_slack_distribution":"middle","scheduling_method":"alap","sequence_type":"XX","skip_reset_qubits":false},"environment":{"image":null,"job_tags":["qcompass-4c57199b-563b-5d47-b4ef-c54520ae1eba"],"log_level":"WARNING","max_execution_time":null,"private":false},"execution":{"init_qubits":true,"meas_type":"classified","rep_delay":null,"scheduler_timing":false,"stretch_values":false},"experimental":{},"max_execution_time":null,"simulator":{"angle_decimals":5,"layer_noise_model":null,"seed_simulator":null,"warn_absent":true},"twirling":{"enable_gates":false,"enable_measure":false,"group":"pauli","num_randomizations":"auto","shots_per_randomization":"auto","strategy":"active-accum"}},"shots":200,"twirling":false,"version":"v0.1"}},"schema_version":"v2.0","semantic_role":"sampler_v2"}
+      string: '{"data":[{"metadata":{"scheduler_timing":null,"stretch_values":null},"results":{"c":{"data":"eJwBMgDN/8AzMDzwwMDDw88zzwA//8gMwDAz8DPD83wwzAAADz8TD8A88w8wzMwAwzMPA8wPNA8wafcVOQ==","dtype":"bool","shape":[200,2]}}}],"metadata":{"chunk_timing":[]},"passthrough_data":{"post_processor":{"circuits_metadata":[{}],"meas_type":"classified","options":{"default_shots":4096,"dynamical_decoupling":{"enable":false,"extra_slack_distribution":"middle","scheduling_method":"alap","sequence_type":"XX","skip_reset_qubits":false},"environment":{"image":null,"job_tags":["qcompass-test-job-ibm"],"log_level":"WARNING","max_execution_time":null,"private":false},"execution":{"init_qubits":true,"meas_type":"classified","rep_delay":null,"scheduler_timing":false,"stretch_values":false},"experimental":{},"max_execution_time":null,"simulator":{"angle_decimals":5,"layer_noise_model":null,"seed_simulator":null,"warn_absent":true},"twirling":{"enable_gates":false,"enable_measure":false,"group":"pauli","num_randomizations":"auto","shots_per_randomization":"auto","strategy":"active-accum"}},"shots":200,"twirling":false,"version":"v0.1"}},"schema_version":"v2.0","semantic_role":"sampler_v2"}
 
         '
     headers:
@@ -429,7 +429,7 @@ interactions:
     uri: http://127.0.0.1:5601/ibm/experimental/jobs/replica67715b74e4825/results
   response:
     body:
-      string: '{"data":[{"metadata":{"scheduler_timing":null,"stretch_values":null},"results":{"c":{"data":"eJwBMgDN/8AzMDzwwMDDw88zzwA//8gMwDAz8DPD83wwzAAADz8TD8A88w8wzMwAwzMPA8wPNA8wafcVOQ==","dtype":"bool","shape":[200,2]}}}],"metadata":{"chunk_timing":[]},"passthrough_data":{"post_processor":{"circuits_metadata":[{}],"meas_type":"classified","options":{"default_shots":4096,"dynamical_decoupling":{"enable":false,"extra_slack_distribution":"middle","scheduling_method":"alap","sequence_type":"XX","skip_reset_qubits":false},"environment":{"image":null,"job_tags":["qcompass-4c57199b-563b-5d47-b4ef-c54520ae1eba"],"log_level":"WARNING","max_execution_time":null,"private":false},"execution":{"init_qubits":true,"meas_type":"classified","rep_delay":null,"scheduler_timing":false,"stretch_values":false},"experimental":{},"max_execution_time":null,"simulator":{"angle_decimals":5,"layer_noise_model":null,"seed_simulator":null,"warn_absent":true},"twirling":{"enable_gates":false,"enable_measure":false,"group":"pauli","num_randomizations":"auto","shots_per_randomization":"auto","strategy":"active-accum"}},"shots":200,"twirling":false,"version":"v0.1"}},"schema_version":"v2.0","semantic_role":"sampler_v2"}
+      string: '{"data":[{"metadata":{"scheduler_timing":null,"stretch_values":null},"results":{"c":{"data":"eJwBMgDN/8AzMDzwwMDDw88zzwA//8gMwDAz8DPD83wwzAAADz8TD8A88w8wzMwAwzMPA8wPNA8wafcVOQ==","dtype":"bool","shape":[200,2]}}}],"metadata":{"chunk_timing":[]},"passthrough_data":{"post_processor":{"circuits_metadata":[{}],"meas_type":"classified","options":{"default_shots":4096,"dynamical_decoupling":{"enable":false,"extra_slack_distribution":"middle","scheduling_method":"alap","sequence_type":"XX","skip_reset_qubits":false},"environment":{"image":null,"job_tags":["qcompass-test-job-ibm"],"log_level":"WARNING","max_execution_time":null,"private":false},"execution":{"init_qubits":true,"meas_type":"classified","rep_delay":null,"scheduler_timing":false,"stretch_values":false},"experimental":{},"max_execution_time":null,"simulator":{"angle_decimals":5,"layer_noise_model":null,"seed_simulator":null,"warn_absent":true},"twirling":{"enable_gates":false,"enable_measure":false,"group":"pauli","num_randomizations":"auto","shots_per_randomization":"auto","strategy":"active-accum"}},"shots":200,"twirling":false,"version":"v0.1"}},"schema_version":"v2.0","semantic_role":"sampler_v2"}
 
         '
     headers:

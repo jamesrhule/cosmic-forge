@@ -58,10 +58,11 @@ JOBS: dict[str, Job] = {
 
 
 def token(name: str) -> str:
-    """The same client token each time, so that a recorded request matches."""
-    import uuid
+    """The same client token each time, so that a recorded request matches.
 
-    return str(uuid.uuid5(uuid.NAMESPACE_URL, f"qcompass-test:{name}"))
+    Plain words: a UUID after ``clientToken`` looks like a key to gitleaks.
+    """
+    return f"test-job-{name}"
 
 
 def finish(adapter: Any, handle: JobHandle, *, every_s: float = 0.0, limit_s: float = 60.0) -> list[str]:

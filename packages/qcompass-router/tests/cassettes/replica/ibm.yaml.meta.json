@@ -8,7 +8,7 @@
   },
   "provider": "ibm",
   "recorded_on": "2026-12-22",
-  "sha256": "ce380061f08d52c4b7b10483c05891c93f62bbf29f3db764a399d8c9da94dcfd",
+  "sha256": "d0579fc57729f7cb4f2ff36f9dcf2c1a5919d3180845e7ff0421d7779d3db2a3",
   "shots": 200,
   "synthetic": true,
   "target": "ibm_manila"

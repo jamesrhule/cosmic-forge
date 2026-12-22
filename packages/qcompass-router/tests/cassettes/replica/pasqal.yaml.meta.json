@@ -8,7 +8,7 @@
   },
   "provider": "pasqal",
   "recorded_on": "2026-12-22",
-  "sha256": "6b6e4ec74ff0b0566445f50b86d566a488c0e12904a543b3127242f2862109d8",
+  "sha256": "ed235514eb100d56782751d7311670abec3b9dfad635750451ee18c2e27ff62e",
   "shots": 200,
   "synthetic": true,
   "target": "EMU_FREE"
