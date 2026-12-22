@@ -33,12 +33,19 @@ repository root:
    packages/qcompass-core/tests/test_molecule.py packages/qcompass-bench/tests packages/qfull-chemistry/tests
 ```
 
-Exit code 0. Summary lines:
+Exit code 0, on `ce12928` (the wave branch merged in, and the repair below). Summary lines:
 
 ```
-223 passed in 279.18s (0:04:39)
-149 passed, 2 warnings in 162.78s (0:02:42)
+274 passed in 222.47s (0:03:42)
+164 passed, 2 warnings in 158.74s (0:02:38)
 ```
+
+Before the repair, on `f36b2b4`: 223 passed and 149 passed. The first run on `ce12928`
+had one failure, at a load of 15 to 20 on four CPUs:
+`test_worker_queue.py::test_fifty_concurrent_runs_complete_with_two_worker_processes`
+gives 50 real runs 300 s, and they were not all done. Alone at the same load it passed
+in 288 s. One run takes the same CPU time before and after the repair (0.9 s) and gives
+the same energy.
 
 ## The suites it touches
 
@@ -128,6 +135,20 @@ charge; that symbol is refused now.
 **Atoms that are close but accepted.** H, He, Li and O pairs from 1.0e-5 to 0.1 Å,
 three basis sets, FCI and CCSD(T): 83 give an energy and 12 end as
 `COMPUTATION_FAILED`; none ends in an internal error.
+
+**The suites on `ce12928`:**
+
+| Command | Exit | Summary |
+|---|---|---|
+| `(cd backend && uv run --frozen pytest -q -m "not slow")`, one run at a load of 6 to 15 | 1 | 2184 passed, 3 deselected, 1 xfailed (V2 η_B, as before), 1 failed: `test_r4_3_one_tenant_cannot_hold_every_slot`, where a real compile did not finish in 10 s (see "The three failures" above) |
+| the file with that test, alone at a load of 6 | 0 | 31 passed |
+| `uv run --frozen pytest packages -q --import-mode=importlib` | 0 | 506 passed, 7 skipped, 2 warnings |
+| `bunx vitest run` | 0 | 50 files, 836 tests passed. An earlier run at a load of 13 failed `apiOutage.test.tsx`, "the same for 'a signed-in user'", which came with the wave branch; alone it passes |
+| `uv run --frozen ruff check packages`; `scripts/gen_sdk_types.sh --check`; `scripts/gen_domain_results.py --check`; `scripts/gen_potential_vectors.py --check` | 0 | |
+| `scripts/loop_invariants.sh plan freeze physics_hash r19 uv_lock`; `python3 scripts/test_ratchet.py` | 0 | loop invariants hold; test ratchet OK, no marker added |
+| `gitleaks git . --log-opts=HEAD` (this branch's history) | 0 | no leaks found. Without `--log-opts` it also reads the other lanes' branches and reports two lines of `697ae2c` on `build/w2-router`: the `clientToken` of a recorded request |
+
+They contain every test of W2-RES-SCIENCE's done-when command.
 
 **What the redaction does not find:** a key joined to another by `-` or `_` whose own
 text is wrapped over lines keeps its later lines, as on `3accb5a`.

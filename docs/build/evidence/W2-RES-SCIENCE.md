@@ -55,6 +55,10 @@ The two skipped tests need `pyblock2` and `qiskit_addon_sqd`, as before.
 | `scripts/gen_sdk_types.sh --check` | 0 | SDK types match the API's OpenAPI document. |
 | `scripts/loop_invariants.sh plan freeze physics_hash r19 secrets uv_lock`; `python3 scripts/test_ratchet.py` | 0, 0 | loop invariants hold; test ratchet OK (no marker added) |
 
+After the wave branch was merged in and the verification's findings repaired (`ce12928`),
+every test of the done-when command ran again inside the full suites:
+`W2-RES-API.md`, "The repair". One test needs a quieter machine and passes there.
+
 The first row is also the single full run that `W2-RES-API.md` lacked: that
 ticket's code is on this branch unchanged. After it started, only
 `test_h2_reference.py` (packages) and one TypeScript test changed.
