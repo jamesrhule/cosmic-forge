@@ -190,7 +190,9 @@ def test_the_default_run_is_inside_the_valid_range(run_with: Callable[..., Run])
     assert s10.verdict == "PASS_S"
     assert rr.F_GB_refusal is None and rr.F_GB == pytest.approx(2.80588e-17, rel=1e-5, abs=0)
     assert rr.spectra.modes.h_minus == list(np.abs(pr.modes.beta_minus))  # type: ignore[attr-defined]
-    assert len(rr.spectra.sgwb.chirality) == 8 and "chirality ratio is meaningful" in (rr.spectra.sgwb.note or "")
+    assert len(rr.spectra.modes.k) == 8
+    # P1-06: M6 publishes the primordial χ(f) on its own grid, no longer the ratio of M3's |β|².
+    assert rr.spectra.sgwb.chirality == pr.sgwb.chirality.tolist() and rr.spectra.sgwb.f_Hz_is_placeholder is False  # type: ignore[attr-defined]
     assert all(_check(rr, cid).value is not None for cid in ("S2", "S3", "S13"))
     # The budget is computed (P1-07), and far above the policy (test_uncertainty_budget.py).
     assert (_budget_total(pr).total or 0.0) > 1e5 and _check(rr, "S9").verdict == "FAIL"

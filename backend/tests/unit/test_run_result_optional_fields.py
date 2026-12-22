@@ -1,10 +1,7 @@
-"""The optional result fields Wave 2's tickets fill are null until they do.
+"""The optional result fields Wave 2 added: a run fills them, a result stored before has none.
 
-The fields exist so that the API's schema and the SDK's types change once for
-P1-05, P1-06, P1-07 and P4-04 (P1-05's are filled: ``test_m5_ulysses.py``, and P1-07's:
-``test_uncertainty_budget.py``). A field that nothing computes yet must read null
-and nothing else: a stand-in would be a number the engine never computed (R7).
-The ticket that fills a field takes it out of ``UNFILLED`` and tests its value.
+The values have their own tests: ``test_m5_ulysses.py`` (P1-05), ``test_m6_sgwb.py`` (P1-06)
+and ``test_uncertainty_budget.py`` (P1-07).
 """
 
 from __future__ import annotations
@@ -21,17 +18,15 @@ from ucgle_f1.m8_agent.api_models import VisualizationResponse
 
 REPO = Path(__file__).resolve().parents[3]
 
-UNFILLED = {
-    "P1-06": (
-        "spectra.detectors",
-        "spectra.pta",
-        "spectra.cmb",
-        "spectra.sgwb.P_T",
-        "spectra.sgwb.f_reh_Hz",
-        "spectra.sgwb.f_end_Hz",
-    ),
-}
-FIELDS = [field for fields in UNFILLED.values() for field in fields]
+FIELDS = [
+    # P1-05
+    "eta_B.path", "eta_B.path_version", "eta_B.washout_factor", "eta_B.z_i",
+    # P1-06
+    "spectra.detectors", "spectra.pta", "spectra.cmb",
+    "spectra.sgwb.P_T", "spectra.sgwb.f_reh_Hz", "spectra.sgwb.f_end_Hz",
+    # P1-07
+    "eta_B.budget_components",
+]
 
 
 def _parent(body: dict[str, Any], field: str) -> tuple[dict[str, Any], str]:
@@ -50,18 +45,21 @@ def body() -> dict[str, Any]:
 
 
 @pytest.mark.parametrize("field", FIELDS)
-def test_a_field_nothing_computes_is_null(body: dict[str, Any], field: str) -> None:
+def test_a_run_fills_the_field(body: dict[str, Any], field: str) -> None:
     parent, key = _parent(body, field)
     assert key in parent, f"{field} is not on the wire"
-    assert parent[key] is None
+    assert parent[key] is not None
 
 
 def test_a_result_stored_before_the_fields_existed_still_validates(body: dict[str, Any]) -> None:
-    stored = json.loads(json.dumps(body))
+    """Each reads null then, not a number nobody computed for that run (R7)."""
+    stored, expected = json.loads(json.dumps(body)), json.loads(json.dumps(body))
     for field in FIELDS:
         parent, key = _parent(stored, field)
         del parent[key]
-    assert json.loads(RunResult.model_validate(stored).model_dump_json()) == body
+        parent, key = _parent(expected, field)
+        parent[key] = None
+    assert json.loads(RunResult.model_validate(stored).model_dump_json()) == expected
 
 
 def test_a_synthetic_timeline_claims_no_baked_status() -> None:

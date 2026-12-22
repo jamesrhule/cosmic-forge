@@ -40,7 +40,7 @@ from ..m4_anomaly.anomaly import QUAD_FLAG_THRESHOLD
 from ..m4_anomaly.physical import MODE_RTOL, TensorBackground, lepton_number
 from ..m5_boltzmann import AsymmetryInputs, Transport, transport
 from ..m5_boltzmann.ulysses_bridge import washout_factor
-from ..m6_gw import compute_sgwb
+from ..m6_gw import SGWBResult, compute_sgwb
 from ..m1_background.background import M_PL_GEV
 from .budget import add_up, components, largest, propagate_inputs
 from .couplings import (
@@ -67,7 +67,7 @@ class PipelineResult:
     scalar_model: object
     modes: object
     anomaly: object
-    sgwb: object
+    sgwb: SGWBResult
     eta_B: float
     module_seconds: dict[str, float] = field(default_factory=dict)
     config: RunConfig | None = None
@@ -272,7 +272,14 @@ class RunPipeline:
 
         # ── M6 ────────────────────────────────────────────────────────
         t0 = time.perf_counter()
-        sgwb = compute_sgwb(modes)
+        # A tensor sector with a ghost has no modes to solve (:func:`F_GB_refusal`).
+        problem = validity.problem() if validity is not None else None
+        sgwb = SGWBResult(note=problem) if problem is not None else compute_sgwb(
+            modes,
+            profile.arrays if self.coupling_model == "physical" else None,
+            T_reh_GeV=cfg.reheating.T_reh_GeV,
+            Gamma_phi_GeV=cfg.reheating.Gamma_phi,
+        )
         times["M6"] = time.perf_counter() - t0
         if on_module is not None:
             on_module("M6", times["M6"])
@@ -495,7 +502,7 @@ def build_run_result(
     f_gb_refusal = F_GB_refusal(pr)
 
     modes = pr.modes  # type: ignore[assignment]
-    sgwb = pr.sgwb  # type: ignore[assignment]
+    sgwb = pr.sgwb
 
     baryons = pr.transport
     audit_checks = audit_runner(pr) if audit_runner is not None else []
@@ -513,17 +520,26 @@ def build_run_result(
         # The spectra are the same |β|² as F_GB: refused with it, all arrays empty.
         return [] if f_gb_refusal is not None else list(map(float, values))
 
+    # P1-06: M6 solves its own modes, but on the tensor sector F_GB_refusal judges, so
+    # its spectrum and everything computed from it are refused by the same rule.
+    gw = sgwb if f_gb_refusal is None else SGWBResult(
+        f_Hz_is_placeholder=sgwb.f_Hz_is_placeholder,
+        note=f"The spectrum, its chirality and the mode amplitudes are not published: {f_gb_refusal}.",
+    )
     spectra = RunSpectra(
         sgwb=SgwbSpectrum(
-            f_Hz=published(sgwb.f_Hz),
-            Omega_gw=published(sgwb.Omega_gw),
-            chirality=published(sgwb.chirality),
-            # M6's placeholder flag and note reach the API (R6).
-            f_Hz_is_placeholder=bool(sgwb.f_Hz_is_placeholder),
-            note=sgwb.note if f_gb_refusal is None else (
-                f"The spectrum, its chirality and the mode amplitudes are not published: {f_gb_refusal}."
-            ),
+            f_Hz=gw.f_Hz.tolist(),
+            Omega_gw=gw.Omega_gw.tolist(),
+            chirality=gw.chirality.tolist(),
+            f_Hz_is_placeholder=gw.f_Hz_is_placeholder,
+            note=gw.note,
+            P_T=None if gw.P_T is None else gw.P_T.tolist(),
+            f_reh_Hz=gw.f_reh_Hz,
+            f_end_Hz=gw.f_end_Hz,
         ),
+        detectors=gw.detectors,
+        pta=gw.pta,
+        cmb=gw.cmb,
         modes=ModeSpectrum(
             k=published(modes.k),
             h_plus=published(np.abs(modes.beta_plus)),

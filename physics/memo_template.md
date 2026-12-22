@@ -50,4 +50,4 @@ At N_e = {{N_low}} the ratio is r = {{r_low}}. The number of e-folds depends on 
 ## What this memo does not predict
 
 - **The baryon asymmetry η_B.** The engine refuses to give η_B for this benchmark, because its lepton number is not converged in the ultraviolet. The observed asymmetry is an input of arXiv:1702.07689, and the cutoff that paper discusses is a choice. Neither is a prediction, here or there.
-- **Gravitational waves today.** The engine has no expansion history from reheating to today yet, so it gives no frequency and no Ω_gw.
+- **Gravitational waves today.** Their spectrum depends on the reheating temperature, which this benchmark does not fix. A run gives one, and then the engine computes Ω_gw(f) (`backend/src/ucgle_f1/m6_gw/sgwb.py`).

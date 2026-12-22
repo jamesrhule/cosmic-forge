@@ -18,7 +18,7 @@ React project.
 | M3 | `ucgle_f1.m3_modes`        | Chiral tensor modes + F_GB (diffrax, Bogoliubov)  |
 | M4 | `ucgle_f1.m4_anomaly`      | ⟨RR̃⟩ → ΔN_L (adiabatic subtraction)              |
 | M5 | `ucgle_f1.m5_boltzmann`    | ΔN_L → η_B with ULYSSES (extra `boltzmann`)       |
-| M6 | `ucgle_f1.m6_gw`           | SGWB + interferometry (cosmoGW/PTAfast/GWBird)    |
+| M6 | `ucgle_f1.m6_gw`           | h²Ω_gw(f), χ(f), detectors, tensor CMB (CAMB)     |
 | M7 | `ucgle_f1.m7_infer`        | Hydra/OmegaConf configs + Cobaya/bilby inference  |
 | M8 | `ucgle_f1.m8_agent`        | Agent orchestrator (FastAPI + MCP tools)          |
 
@@ -42,12 +42,14 @@ Heavy optional backends (`ulysses`, `camb`, …) are pulled in by extras — see
 `pyproject.toml`. Some backends are not installed by any extra (PLAN R11; see
 `docs/qcompass/optional-backends.md`):
 
-- CosmoGW and PTAfast (GPL code) and Cobaya (requires GPL py-bobyqa). Their
-  separate-process runners are delivered by P1-06 and P1-09. Until then the
-  soft imports stay: if you install CosmoGW or cobaya yourself, it is imported
-  into your own process.
-- classy (CLASS): no licence is granted on PyPI or in its repository. Nothing
-  imports it.
+- CosmoGW (GPL), PTAfast and GWBird (both need GPL healpy) and PyTransport
+  (GPL source files) run as separate processes under `gpl-runners/`; the
+  engine computes with the table they produced and never imports them.
+- Cobaya requires GPL py-bobyqa. Its separate-process runner is delivered by
+  P1-09. Until then the soft import stays: if you install cobaya yourself, it
+  is imported into your own process.
+- classy (CLASS): LGPL since 3.4.5.0, without a Linux wheel. Nothing imports
+  it; CAMB gives the tensor CMB spectra.
 - The vLLM server runs as its own process; the `vllm` provider reaches it over
   HTTP at `$VLLM_URL`.
 

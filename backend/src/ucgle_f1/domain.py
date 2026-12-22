@@ -500,14 +500,15 @@ class DetectorSensitivity(_Frozen):
     detector: str
     kind: Literal["sensitivity", "power-law-integrated"]
     f_Hz: list[float]
-    Omega_gw: list[float]
+    Omega_gw: list[float] = Field(description="The curve in h²Ω_gw, as the run's spectrum is.")
     source: str = Field(description="Where the curve comes from: tool and version, or citation.")
     observation_years: float | None = None
     snr_threshold: float | None = Field(
         default=None, description="The signal-to-noise ratio a power-law-integrated curve is drawn for."
     )
     snr: float | None = Field(
-        default=None, description="Signal-to-noise ratio of this run's spectrum, computed from the curve."
+        default=None, description="Signal-to-noise ratio of this run's spectrum in this detector; "
+        "null when the spectrum does not cover the part of the band that carries it."
     )
 
 
@@ -536,16 +537,16 @@ class CmbSpectra(_Frozen):
 
 class SgwbSpectrum(_Frozen):
     f_Hz: list[float]
-    Omega_gw: list[float]
-    chirality: list[float]
-    # M6's ``SGWBResult.f_Hz_is_placeholder`` and ``note``, carried to the
-    # API: True while ``f_Hz`` is the placeholder ``1e-19 * k`` conversion
-    # (``m6_gw/sgwb.py``), so no consumer presents it as a physical frequency
-    # (R6). Absent (None) for results stored before the flag existed.
+    Omega_gw: list[float] = Field(description="h²Ω_gw today at each f_Hz.")
+    chirality: list[float] = Field(description="(P_R − P_L)/(P_R + P_L) of the primordial power at each f_Hz.")
+    # M6's ``SGWBResult.f_Hz_is_placeholder`` and ``note``, carried to the API. True for
+    # the diagnostic schematic model and for runs stored before P1-06, whose f_Hz is
+    # ``1e-19 * k`` and no physical frequency (R6). Absent (None) for results stored
+    # before the flag existed.
     f_Hz_is_placeholder: bool | None = None
     note: str | None = None
     P_T: list[float] | None = Field(default=None, description=(
-        "Primordial tensor power at each f_Hz, both helicities; null while f_Hz is the placeholder."
+        "Primordial tensor power at each f_Hz, both helicities; null when f_Hz is the placeholder."
     ))
     f_reh_Hz: float | None = Field(default=None, description=(
         "Today's frequency of the mode that enters the horizon at reheating, or null when not computed."
@@ -671,8 +672,8 @@ class RunResult(_Frozen):
     # ``m7_infer.pipeline.F_GB_refusal``: a ghost, an invalid expansion or a
     # diverging mode. None when published, and for results stored before it existed.
     F_GB_refusal: str | None = Field(default=None, description=(
-        "Why F_GB is not published, or null when it is. The arrays of spectra.sgwb and spectra.modes "
-        "are the same |β|² and are empty when this is set; spectra.sgwb.note then says so."
+        "Why F_GB is not published, or null when it is. spectra.sgwb and spectra.modes come from the "
+        "same tensor sector and are empty when this is set; spectra.sgwb.note then says so."
     ))
     audit: AuditReport
     spectra: RunSpectra

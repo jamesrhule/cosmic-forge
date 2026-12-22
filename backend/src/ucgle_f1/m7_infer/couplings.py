@@ -164,7 +164,8 @@ with k/(a_end H_end) = 10⁻³). It does NOT cancel downstream:
   invariant: n_L = a_f⁻³ ∫d³k(…) and the reheating dilution use physical
   ratios only; ``m4_anomaly/anomaly.py`` re-runs it on the rescaled
   background every run (``normalisation_residual`` ~1e-9);
-* M6's placeholder f_Hz = 1e-19·k inherits the k unit (``m6_gw/sgwb.py``);
+* M6's placeholder f_Hz = 1e-19·k (schematic path only) inherits the k unit; its
+  physical f = f_end·k/(a_end H_end) does not (``m6_gw/sgwb.py``);
 * with M3's τ and k grids fixed, which modes are sub- or super-horizon at
   τ_start and τ_end depends on it (below).
 

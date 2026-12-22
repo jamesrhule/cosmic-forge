@@ -26,7 +26,7 @@ const DENY =
     ", ",
   );
 const ALLOWED_PACKAGES = new Set(
-  "pkg:pypi/healpy, pkg:pypi/cosmogw, pkg:pypi/py-bobyqa, pkg:pypi/pygit2, pkg:pypi/grandalf, pkg:pypi/block2".split(
+  "pkg:pypi/healpy, pkg:pypi/cosmogw, pkg:pypi/pytransport, pkg:pypi/py-bobyqa, pkg:pypi/pygit2, pkg:pypi/grandalf, pkg:pypi/block2".split(
     ", ",
   ),
 );

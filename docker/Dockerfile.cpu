@@ -36,13 +36,13 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 # wheel (the one sdist, progressbar, is pure Python), and the
 # numerical wheels vendor their own BLAS/OpenMP runtimes.
 WORKDIR /opt/qcompass
-COPY pyproject.toml uv.lock README.md ./
+COPY pyproject.toml uv.lock README.md NOTICE ./
 COPY backend backend
 COPY packages packages
 COPY workers workers
 COPY supabase/migrations supabase/migrations
 # The API, the worker and every domain plugin, without dev tooling.
-RUN uv sync --frozen --no-dev --all-packages --extra qcompass --extra viz --extra boltzmann \
+RUN uv sync --frozen --no-dev --all-packages --extra qcompass --extra viz --extra boltzmann --extra cosmo \
     && rm -rf /root/.cache
 
 # ── runtime: no compilers, unprivileged user ─────────────────────────
