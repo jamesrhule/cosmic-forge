@@ -39,7 +39,12 @@ def _deselected() -> str:
 def test_the_slow_audits_leave_out_that_test_and_nothing_else() -> None:
     assert _deselected().split("::")[-1] == TEST
     runs = [c for c in _commands("backend-slow") if "pytest" in c]
-    assert runs == [f"uv run --frozen pytest -q -m slow --deselect {_deselected()}"]
+    assert len(runs) == 1
+    assert runs[0].split() == [
+        *["uv", "run", "--frozen", "pytest", "-q", "-m", "slow"],
+        "--deselect",
+        _deselected(),
+    ]
 
 
 def test_the_known_gap_job_runs_the_deselected_test() -> None:
@@ -71,7 +76,7 @@ def test_the_deselected_test_exists_and_is_slow() -> None:
         ("assert 1.0 == 2.0", 0, "The gap is open. assert 1.0 == 2.0"),
         ("pass", 1, "The test passes: the gap is closed"),
         ("raise ValueError('bad config')", 1, "broke before its assertion: ValueError: bad config"),
-        ("import pytest; pytest.skip('no solver')", 1, "nothing was measured"),
+        ("from pytest import skip; skip('no solver')", 1, "nothing was measured"),
         (None, 1, "0 tests ran instead of one"),
     ],
 )
