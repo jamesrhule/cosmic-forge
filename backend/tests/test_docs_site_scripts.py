@@ -112,9 +112,10 @@ def test_the_preprint_and_its_bibliography_stay_out_of_the_site() -> None:
     for name in UNSIGNED:
         assert (docs_dir / name).is_file(), f"moved: update this test and mkdocs.yml: {name}"
         assert name not in nav
-    # Every paper-directory page, and no link to one from a published page.
+    # Every paper-directory page, and no link to one from a published page,
+    # inline, by reference or as HTML.
     assert not [p for p in nav if p.startswith("paper/")]
     for page in docs_dir.rglob("*.md"):
         if (docs_dir / "paper") not in page.parents:
             text = page.read_text(encoding="utf-8")
-            assert not re.search(r"\]\([^)]*(?:paper/|references\.bib)", text), page
+            assert not re.search(r"(?:\bpaper/|\breferences\.bib)", text), page
