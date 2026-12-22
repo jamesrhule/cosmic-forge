@@ -146,7 +146,7 @@ Coverage is kept or raised in each.
 
 ## P4-04: visualizer on real runs
 
-Status: see `docs/build/evidence/P4-04.md` (the done-when check and its result).
+Status: DONE. Evidence: `docs/build/evidence/P4-04.md`.
 
 | Item of the ticket | State | Where |
 |---|---|---|
@@ -265,3 +265,14 @@ Each pinned the synthetic frames or results this ticket replaces, or a value the
   the page says that there is none.
 - **P4-05.** `baked_timelines` and the store route are what a figure can be made from; `read_baked` gives the frames. The live stream of a
   running job isn't there: a timeline is baked when the run is over.
+
+### Remaining
+
+- A live stream of a running cosmology run: a timeline is baked when the run is over (P4-05 or later).
+- The seam between M2 and M1 (decision 13): one solution through the end of inflation is P1-04's.
+- `zarrita` brings `blosc` and `zstd` decoders (WebAssembly, 0.6 and 0.75 MB) as chunks of their own. Our stores are gzip, so no page loads
+  them, but they are in the build.
+- The η_B grid (`scans/xi-theta-64x64.json`), the benchmarks' two made-up references, `failing-run.json` and the domains' 22 runs stay
+  synthetic and labelled.
+- `useServiceData` loads twice when the caller's tenant is worked out after the first load, so a store is fetched twice on a first visit. It did
+  before; the store is about 0.1 MB.
