@@ -101,7 +101,7 @@ warn_unused_ignores = true
 
 [[tool.mypy.overrides]]
 module = [
-  "pyscf.*", "block2.*", "pyblock2.*",
+  "pyscf.*",
   "qiskit.*", "qiskit_aer.*", "qiskit_ibm_runtime.*",
   "qiskit_addon_sqd.*", "qiskit_addon_dice_solver.*",
   "qiskit_addon_utils.*",
@@ -118,7 +118,6 @@ markers = [
   "slow: long-running test",
   "s_audit: per-domain S-chem-* audit",
   "needs_pyscf: requires pyscf",
-  "needs_block2: requires pyblock2",
   "needs_sqd: requires qiskit + qiskit-addon-sqd",
   "needs_dice: requires qiskit-addon-dice-solver (Linux only)",
   "dice_only: test that exercises the Dice path; skipped on non-Linux",

@@ -70,7 +70,6 @@ warn_unused_ignores = true
 
 [[tool.mypy.overrides]]
 module = [
-  "block2.*", "pyblock2.*",
   "qiskit.*", "qiskit_aer.*", "qiskit_ibm_runtime.*",
   "braket.*",
   "pynsmc.*", "nushellx.*",
@@ -84,6 +83,5 @@ asyncio_default_fixture_loop_scope = "function"
 markers = [
   "slow: long-running test",
   "s_audit: per-domain S-nuc-* audit",
-  "needs_block2: requires pyblock2",
   "needs_qiskit: requires qiskit",
 ]

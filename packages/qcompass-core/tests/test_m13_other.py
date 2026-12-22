@@ -161,6 +161,13 @@ def test_an_fcidump_that_makes_no_sense_is_refused() -> None:
         PySCFAdapter().compute({"fcidump": FCIDUMP(norb=2, nelec=2, ms2=0)})
 
 
+@pytest.mark.parametrize("space", [(0, 2), (0, 0), (-2, 3), (2, 0)])
+def test_an_active_space_without_electrons_or_orbitals_is_refused(space: tuple[int, int]) -> None:
+    for adapter in (PySCFAdapter(), Block2Adapter(), QuimbAdapter(), IpieAdapter()):
+        with pytest.raises(ClassicalReferenceError, match="is no active space of a molecule with 2 electrons"):
+            adapter.compute(H2 | {"active_space": space, "method": "fci"})
+
+
 @pytest.mark.parametrize("ops", [("X", "X"), ("Sp", "Sm"), ("n", "Sz"), ("Y", "Sy")])
 def test_quimb_reads_each_spin_operator_as_its_name(ops: tuple[str, str]) -> None:
     """Against dense matrices: S+ raises S_z, whose +1/2 is the first basis state."""

@@ -62,7 +62,7 @@ def active_window(mol: Any, active_space: Sequence[int] | None) -> tuple[int, in
     frozen = int(mol.nelectron) - electrons
     core = frozen // 2
     if (
-        frozen < 0 or frozen % 2 or core > min(mol.nelec) or core + orbitals > mol.nao
+        electrons < 1 or frozen < 0 or frozen % 2 or core > min(mol.nelec) or core + orbitals > mol.nao
         or max(mol.nelec) - core > orbitals
     ):
         raise InvalidMoleculeError("active_space", (
