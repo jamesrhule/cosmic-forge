@@ -249,9 +249,16 @@ def test_an_invitation_made_while_someone_was_a_member_ends_with_their_membershi
     assert not _is_member(db, lab["lab"], lab["vic"])
 
 
+def test_the_service_adds_a_member_without_rights_on_the_invitations(db: str, lab: dict[str, str]) -> None:
+    """AuthStore.add_member on a connection that acts as service_role, which cannot read them."""
+    _run_as(db, lab["ada"], _INVITE, lab["lab"], lab["vic"], "admin")
+    with _as(db, None, "service_role") as conn:
+        conn.execute(_MEMBER, (lab["lab"], lab["vic"], "member"))
+    assert _is_member(db, lab["lab"], lab["vic"])
+    assert _sql(db, "select count(*) from public.tenant_invitations") == [(0,)]
+
+
 def test_an_admin_who_leaves_takes_no_way_back(db: str, lab: dict[str, str]) -> None:
-    """Cy removes himself; once his row is gone the invitation policies no longer show him the
-    tenant's invitations, so the clean-up must not depend on the remover's own rights."""
     invitation = _sql(db, "insert into public.tenant_invitations (tenant_id, user_id, role, invited_by)"
                           " values (%s, %s, 'owner', %s) returning id", lab["lab"], lab["cy"], lab["ada"])[0][0]
     assert _run_as(db, lab["cy"], _REMOVE, lab["lab"], lab["cy"]) == 1

@@ -12,8 +12,8 @@
 --
 --   * When a membership starts or ends, for any reason and whoever writes,
 --     that user's pending invitation to that tenant is deleted. SECURITY
---     DEFINER: an admin who removes themself can no longer see the tenant's
---     invitations, and service_role holds no privilege on the table.
+--     DEFINER: service_role writes memberships and holds no privilege on
+--     tenant_invitations.
 --   * A member cannot be invited. Owners and admins change a member's role on
 --     the membership itself ("admins change member roles").
 --
