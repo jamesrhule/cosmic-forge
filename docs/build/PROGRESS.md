@@ -171,6 +171,7 @@ Found by the final Gate 1 reviews of 2026-12-21 (`evidence/gate1-round2/gate1-fi
 | g1api-validation-500 | LOW | A lone surrogate in a validated body answers 500, because the 422 handler echoes the refused input (api_errors.py). | G1-RESULTS | FIXED `0858f1b` |
 | g1api-worker-test-timing | LOW | test_l3_hung_handler_is_abandoned_and_the_job_fails_with_job_timeout gives its handler 0.5 s to reach Postgres and fails under load. | G1-RESULTS | FIXED `0858f1b` |
 | g1res-unconverged | HIGH | A CCSD(T) run whose solver stopped before it converged was shown as a normal total energy (R7). Every PySCF solver call now needs its convergence check, and a test finds one without it. | coordinator | FIXED `packages/qfull-chemistry/tests/test_convergence.py` |
+| g1-signout | MEDIUM | Signing out kept the session until the auth server answered, and for good when it could not be reached: leaving the page, or having no network, left the user signed in without a message. | coordinator | FIXED `a463312` |
 | caps-D1 | MEDIUM | The custom-potential checker applies the Float spacing floor to values where a Float cancelled exactly (potentials.py). | R5-CAPS | FIXED `c27fc7b` |
 | caps-D2 | MEDIUM | The custom-potential checker takes a sum with one Float for a Float when an exact term can cancel it (potentials.py). | R5-CAPS | FIXED `c27fc7b` |
 | r16-claims-1 | MEDIUM | Five merged W1 lanes changed test assertions and expected values, but LEDGER 'Corrected tests' has no entry for them (R4, R15). Their removals are missing from 'Removals with replacement' too (R2). | coordinator | FIXED `efdf884` |
@@ -270,6 +271,9 @@ LOW and NIT items no review round is started for (LOOP §5.4). The first lane of
 | caps-fermi-literal | LOW | A Fermi step written with literals about 0.007 wide is refused although the same step with parameters is accepted (potentials.py _keep_large_term). | W2, first lane | OPEN |
 | caps-nan-later | LOW | A potential whose V-prime becomes NaN below the starting field value fails in the worker with a message that does not name the cause (trajectory.py). | W2, first lane | OPEN |
 | caps-nits | NIT | Two linter shapes (CRLF continuation, mixed tabs), the 64 cap on symbolic exponents, one raw Python digits message, and three statements in lanes/W1-r5-caps.md. | W2, first lane | OPEN |
+| sec-api-1 | LOW | The two literature routes (/api/qcompass/literature/lattice-qcd and /nuclear) answer without a login. The data is published reference values; require the read scope like every other route (contract_routes.py:186). | W2, first lane | OPEN |
+| sec-api-2 | LOW | GET /metrics is public on a deployed API. It holds counters by domain, provider and status, no tenant data or secret; put it behind a token or internal ingress (observability.py:306). | W2, first lane | OPEN |
+| sec-api-5 | NIT | models/registry.py builds a file name from the model id without safe_component; not reachable through the route, which is admin-only and single-segment. | W2, first lane | OPEN |
 
 ## Gate 0 status (W0 PR #3, head 5afedb5)
 - [x] MERGE-MAP accounts for every conflicted file (50/50).
