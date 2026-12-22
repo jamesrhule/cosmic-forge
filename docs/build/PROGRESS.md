@@ -139,9 +139,9 @@ Found by the final Gate 1 reviews of 2026-12-21 (`evidence/gate1-round2/gate1-fi
 
 | ID | Severity | Finding | Owner | State |
 |---|---|---|---|---|
-| r2-capabilities-1 | HIGH | In an API build, a signed-in Supabase user cannot use the product. Every route returns 400 TENANT_REQUIRED without X-QCompass-Tenant, and that includes GET /api/qcompass/tenants, the only place the UI can learn which tenants … | G1-API | API half FIXED `aad55b3`; G1-FE merges the other half |
+| r2-capabilities-1 | HIGH | In an API build, a signed-in Supabase user cannot use the product. Every route returns 400 TENANT_REQUIRED without X-QCompass-Tenant, and that includes GET /api/qcompass/tenants, the only place the UI can learn which tenants … | G1-API | FIXED `78b03db` |
 | db-grants | HIGH | No migration in this PR issues a table-level GRANT; every new public table (api_keys, tenant_budgets, scans, agent_*, run_provenance, job_events, runs/run_results/.. already existed on main but the P3-01 tables are new) relies … | G1-DB | FIXED `d2a25fd` |
-| gate-live-3 | HIGH | On any window 1024 px or wider, the cosmology Configurator form is collapsed to 40 px and the action rail to 32 px, and neither can be widened. | G1-FE | OPEN |
+| gate-live-3 | HIGH | On any window 1024 px or wider, the cosmology Configurator form is collapsed to 40 px and the action rail to 32 px, and neither can be widened. | G1-FE | FIXED `78b03db` |
 | gate-live-2 | HIGH | The API drops the fields the honesty guards read, so in an API build the gravity learned-Hamiltonian warning never shows, the model_domain badge is missing, and HEP and nuclear results say no observables were reported (R18). | G1-RESULTS | OPEN |
 | gate-live-4 | HIGH | Every completed chemistry run on the live API says 'Classical (unavailable) — No classical reference is feasible at this scale', even when the engine computed one. | G1-RESULTS | OPEN |
 | r2-capabilities-3 | HIGH | Computed results for the seven non-cosmology domains are not shown in an API build, and the chemistry page makes a false statement about them. The result components read the fixture layout, while the API nests everything under … | G1-RESULTS | OPEN |
@@ -150,10 +150,10 @@ Found by the final Gate 1 reviews of 2026-12-21 (`evidence/gate1-round2/gate1-fi
 | r2-capabilities-5 | MEDIUM | GET /api/qcompass/verdict serves a hand-written sample as the latest verdict, with no sample or synthetic label. The real verdict pipeline's report cannot be served at all. | G1-API | FIXED `aad55b3` |
 | r2-capabilities-8 | MEDIUM | The assistant chat breaks mid-stream instead of reporting a missing key, and an API build has no other path. Every model choice also goes to the Anthropic provider. | G1-API | FIXED `aad55b3` |
 | critic-supabase-shim | MEDIUM | The test database grants default privileges a new Supabase project does not, so CI cannot prove the grants. Also claim_admin reads a top-level email_verified claim. | G1-DB | FIXED `d2a25fd` |
-| critic-forged-timeline | MEDIUM | In an API build the visualizer shows a timeline a signed-in user uploaded as if it were a computed run (R7). | G1-FE | OPEN |
-| gate-live-5 | MEDIUM | When the API restarts, the workbench reports a healthy run as failed and never corrects itself. | G1-FE | OPEN |
-| gate-live-7 | MEDIUM | When the API is unreachable or answers 401/400, the workbench hides the error or says something false. | G1-FE | OPEN |
-| r2-capabilities-6 | MEDIUM | The verdict admin page (a PLAN Part 7 item) cannot show a report in any build. | G1-FE | OPEN |
+| critic-forged-timeline | MEDIUM | In an API build the visualizer shows a timeline a signed-in user uploaded as if it were a computed run (R7). | G1-FE | FIXED `78b03db` |
+| gate-live-5 | MEDIUM | When the API restarts, the workbench reports a healthy run as failed and never corrects itself. | G1-FE | FIXED `78b03db` |
+| gate-live-7 | MEDIUM | When the API is unreachable or answers 401/400, the workbench hides the error or says something false. | G1-FE | FIXED `78b03db` |
+| r2-capabilities-6 | MEDIUM | The verdict admin page (a PLAN Part 7 item) cannot show a report in any build. | G1-FE | FIXED `78b03db` |
 | critic-cuda-build | MEDIUM | deploy.yml builds the never-built CUDA image in the same step as the API image, so its failure would block the API deploy. | G1-OPS | FIXED `cb186e6` |
 | critic-verdict-workflow | MEDIUM | The monthly Phase-3 verdict workflow is broken: it installs no domain plugin, and its issue step fails when no domain is FAILED. | G1-OPS | FIXED `cb186e6` |
 | r2-capabilities-9 | MEDIUM | 'qcompass-bench run', the published CLI's main command, now fails with a traceback and computes nothing unless DATABASE_URL points at a migrated Postgres. | G1-OPS | FIXED `cb186e6` |
@@ -181,10 +181,10 @@ Found by the final Gate 1 reviews of 2026-12-21 (`evidence/gate1-round2/gate1-fi
 | authdb-conscript | LOW | main's 'admins manage members' policy (WITH CHECK tenant_role(tenant_id,auth.uid()) in owner/admin) lets a tenant owner/admin INSERT any user_id into their own tenant's membership, and every authenticated user can read every … | G1-DB | FIXED `d2a25fd` |
 | authdb-null-role | LOW | The SECURITY DEFINER guard `if auth.role() not in ('service_role') then raise` fails open when the session has no role claim: `NULL not in ('service_role')` is NULL (not TRUE), so the raise is skipped and the body runs. … | G1-DB | FIXED `d2a25fd` |
 | ops-seed-unconfirmed | LOW | seed-admin grants the admin role to an existing account whose email was never confirmed (R5-OPS residual, security). | G1-DB | FIXED `d2a25fd` |
-| gate-live-11 | LOW | The gate's own cosmology live test races page hydration and can fail for no product reason. | G1-FE | OPEN |
-| r16-claims-3 | LOW | In every build with VITE_API_URL (staging and production) GET /qa answers 500 instead of the intended 404 page. | G1-FE | OPEN |
-| r2-capabilities-12 | LOW | The HEP and nuclear Research pages show invented 'Measured' values with uncertainties and sigma scores as a leaderboard, with no synthetic label. | G1-FE | OPEN |
-| r2-capabilities-13 | LOW | Four of the seven demo runs on /visualizer have no synthetic badge, while the other three do. | G1-FE | OPEN |
+| gate-live-11 | LOW | The gate's own cosmology live test races page hydration and can fail for no product reason. | G1-FE | FIXED `78b03db` |
+| r16-claims-3 | LOW | In every build with VITE_API_URL (staging and production) GET /qa answers 500 instead of the intended 404 page. | G1-FE | FIXED `78b03db` |
+| r2-capabilities-12 | LOW | The HEP and nuclear Research pages show invented 'Measured' values with uncertainties and sigma scores as a leaderboard, with no synthetic label. | G1-FE | FIXED `78b03db` |
+| r2-capabilities-13 | LOW | Four of the seven demo runs on /visualizer have no synthetic badge, while the other three do. | G1-FE | FIXED `78b03db` |
 | r2-capabilities-15 | LOW | The agent demo notebook, which the backend README offers as the end-to-end walkthrough, now fails in its first cell. | G1-OPS | FIXED `cb186e6` |
 | r2-capabilities-17 | LOW | The meta-package README lists all eight domains under 'DELIVERED domains (Phase-3 verdict cut)', but the verdict pipeline marks none as delivered. | G1-OPS | FIXED `cb186e6` |
 | sec-api-3 | LOW | The 'Enforce physics-reviewed label on golden.lock change' step's if uses contains(github.event.pull_request.changed_files, 'backend/audit/golden.lock'). pull_request.changed_files is an integer (file count) in the webhook … | G1-OPS | FIXED `cb186e6` |
@@ -249,6 +249,14 @@ LOW and NIT items no review round is started for (LOOP §5.4). The first lane of
 | phys1-xi-timeout | LOW | xi = -1e14 at fast does not finish within 60 s; only the job limit bounds it. | W2, P1-07 | OPEN |
 | phys1-gb-off-config | LOW | The gb-off-control fixture config cannot be run by the engine (its trajectory starts too late). | W2, P1-08 | OPEN |
 | ops1-foreign-driver | LOW | A DATABASE_URL that names another SQLAlchemy driver still ends qcompass-bench run in a traceback; fix it with g1api-bad-database-url. | W2, first lane | OPEN |
+| g1fe-scan-planck-band | LOW | /qa?tab=research crashes on a dev server: the scan schema drops planckBand (src/lib/fixtureSchemas.ts). | W2, P4-03 | OPEN |
+| g1fe-chat-v1-history | LOW | Scripted chat answers stored by an earlier build stay unlabelled and are sent to the model (src/store/ui.ts). | W2, first lane | OPEN |
+| g1fe-chat-aborted-label | LOW | A scripted answer cut off by closing the drawer has no synthetic label (chat-drawer.tsx). | W2, first lane | OPEN |
+| g1fe-verdict-404 | LOW | The verdict page says none was published for any 404, and tells an admin Admin only when the role lookup fails. | W2, first lane | OPEN |
+| g1fe-hep-literature | LOW | Compare to literature in the HEP observables table hides a failed request. | W2, P4-03 | OPEN |
+| g1fe-same-user-signin | LOW | After the API refuses a session, signing in again as the same user from a page without API data changes nothing (tenantSession.ts, one-line fix in the evidence). | W2, first lane | OPEN |
+| g1fe-reconnect-queued | NIT | Reconnect after a lost connection shows queued until the API answers. | W2, first lane | OPEN |
+| g1fe-stale-error | NIT | For a user with no tenant, the strip Retry leaves the page below with the old error. | W2, first lane | OPEN |
 
 ## Gate 0 status (W0 PR #3, head 5afedb5)
 - [x] MERGE-MAP accounts for every conflicted file (50/50).
