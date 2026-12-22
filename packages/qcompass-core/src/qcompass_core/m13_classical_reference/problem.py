@@ -20,6 +20,10 @@ from ..m11_hamiltonians import FCIDUMP
 from .base import ClassicalReferenceResult, hash_payload, require, require_converged
 from .molecule import InvalidMoleculeError, build_molecule, core_electrons
 
+# The integrals are held in full, and block2 and ipie get every one of them: 1.7 million at this
+# limit. Checked before they are computed.
+MAX_ORBITALS = 60
+
 Determinant = tuple[tuple[int, ...], tuple[int, ...]]
 """The occupied orbitals with spin up, and those with spin down, in ascending order."""
 
@@ -85,8 +89,18 @@ def molecule_of(problem: dict[str, Any]) -> tuple[Any, dict[str, Any], tuple[int
     return mol, payload, window
 
 
-def electronic_problem(problem: dict[str, Any]) -> ElectronicProblem:
+def electronic_problem(
+    problem: dict[str, Any], *, max_orbitals: int = MAX_ORBITALS, advice: str = "",
+) -> ElectronicProblem:
     """The Hamiltonian of ``problem`` in Hartree-Fock orbitals, or of its FCIDUMP."""
+
+    def require_few(orbitals: int) -> None:
+        require(
+            orbitals <= max_orbitals,
+            f"{orbitals} orbitals are too many for this method, which stops at {max_orbitals}. "
+            f"Use a smaller basis set or active space{advice}.",
+        )
+
     if (dump := problem.get("fcidump")) is not None:
         require(isinstance(dump, FCIDUMP), "problem['fcidump'] is an FCIDUMP, not a path.")
         require(problem.get("active_space") is None, "An fcidump is an active space already.")
@@ -95,6 +109,7 @@ def electronic_problem(problem: dict[str, Any]) -> ElectronicProblem:
             up.is_integer() and 0 <= min(up, down) and max(up, down) <= dump.norb and dump.nelec > 0,
             f"{dump.nelec} electrons with 2 S_z = {dump.ms2} do not fit in {dump.norb} orbitals.",
         )
+        require_few(dump.norb)
         return ElectronicProblem(dump, {"fcidump": dump.model_dump()}, {
             "n_electron": dump.nelec, "n_orbital": dump.norb,
         })
@@ -106,6 +121,7 @@ def electronic_problem(problem: dict[str, Any]) -> ElectronicProblem:
         raise ClassicalReferenceError(msg) from exc
     mol, payload, window = molecule_of(problem)
     core, orbitals = window or (0, int(mol.nao))
+    require_few(orbitals)
     mf = scf.RHF(mol)
     mf.verbose = 0
     mf.kernel()

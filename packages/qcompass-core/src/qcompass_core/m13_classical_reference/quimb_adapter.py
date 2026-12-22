@@ -83,7 +83,9 @@ class QuimbAdapter:
         if (chain := problem.get("spin_hamiltonian")) is not None:
             payload, energy, metadata = _spin_ground_state(chain, rng, settings)
         else:
-            electronic = electronic_problem(problem)
+            electronic = electronic_problem(
+                problem, max_orbitals=MAX_ORBITALS, advice=", or install the block2 runner (gpl-runners/README.md)",
+            )
             if (only := dmrg_of_one_orbital(electronic)) is not None:
                 return only
             payload, energy, metadata = _molecular_ground_state(electronic, rng, settings)
@@ -101,16 +103,32 @@ def _spin_ground_state(
 
     require(chain.spin == 0.5, "QuimbAdapter solves chains of spins 1/2.")
     sites = chain.n_sites
-    require(sites >= 2, "A chain has at least two sites.")
+    require(sites >= 3, "DMRG in quimb needs a chain of at least three sites.")
     terms: list[Term] = [(t.coeff, (_operator(t.op), t.site)) for t in chain.site_terms if t.op != "I"]
     terms += [(t.coeff, (_operator(t.op_a), t.site_a), (_operator(t.op_b), t.site_b)) for t in chain.pair_terms]
     constant = sum(t.coeff for t in chain.site_terms if t.op == "I")
+    require(bool(terms), "The Hamiltonian has no operator in it.")
+    require(_is_hermitian(terms), "The Hamiltonian is not Hermitian, so it has no ground state.")
 
     def anywhere() -> Any:
         return qtn.MPS_rand_state(sites, 4, seed=int(rng.integers(2**31)), dtype="complex128")
 
     energy, metadata = _lowest(_mpo(terms, sites, fermions=False), anywhere(), anywhere, settings)
     return {"spin_hamiltonian": chain.model_dump()}, energy + constant, metadata | {"n_sites": sites}
+
+
+def _is_hermitian(terms: Sequence[Term]) -> bool:
+    """Whether every product comes with its adjoint, for products of operators on different sites."""
+    adjoint = {"+": "-", "-": "+"}
+    total: dict[frozenset[tuple[str, int]], float] = {}
+    for coefficient, *factors in terms:
+        if len({site for _, site in factors}) != len(factors):
+            return False
+        total[frozenset(factors)] = total.get(frozenset(factors), 0.0) + coefficient
+    return all(
+        abs(total.get(frozenset((adjoint.get(op, op), site) for op, site in product), 0.0) - value) < 1e-12
+        for product, value in total.items()
+    )
 
 
 def _operator(name: str) -> str:
@@ -124,11 +142,6 @@ def _molecular_ground_state(
 ) -> tuple[dict[str, Any], float, dict[str, Any]]:
     n = problem.hamiltonian.norb
     up, down = problem.electrons
-    require(
-        n <= MAX_ORBITALS,
-        f"{n} orbitals are too many for DMRG in quimb, which stops at {MAX_ORBITALS}. Use a smaller basis set "
-        "or active space, or install the block2 runner (gpl-runners/README.md).",
-    )
 
     def anywhere() -> Any:
         chosen = {(_choose(rng, n, up), _choose(rng, n, down)): float(rng.normal()) for _ in range(32)}

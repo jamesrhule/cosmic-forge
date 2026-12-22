@@ -117,7 +117,7 @@ def test_a_problem_quimb_cannot_settle_has_no_energy(monkeypatch: pytest.MonkeyP
     lih = {"atom": "Li 0 0 0; H 0 0 1.595", "basis": "sto-3g"}
     with monkeypatch.context() as patched:
         patched.setattr(quimb_adapter, "MAX_ORBITALS", 5)
-        with pytest.raises(ClassicalReferenceError, match="6 orbitals are too many for DMRG in quimb"):
+        with pytest.raises(ClassicalReferenceError, match="6 orbitals are too many.*stops at 5.*block2 runner"):
             QuimbAdapter().compute(lih)
     with monkeypatch.context() as patched:
         # Every start ends somewhere else.
@@ -129,6 +129,21 @@ def test_a_problem_quimb_cannot_settle_has_no_energy(monkeypatch: pytest.MonkeyP
         patched.setattr(quimb_adapter, "_FIRST_BOND", 4)
         with pytest.raises(ClassicalReferenceError, match="needs a bond dimension above 8"):
             QuimbAdapter().compute(lih | {"max_bond": 8})
+
+
+@pytest.mark.parametrize("adapter_cls", SOLVERS)
+def test_a_molecule_too_large_is_refused_before_anything_is_computed(
+    adapter_cls: type, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The integrals of benzene's 114 orbitals take 1.4 GB, and 21 million lines."""
+    from pyscf import scf
+
+    monkeypatch.setattr(scf, "RHF", lambda _mol: pytest.fail("a calculation was started"))
+    benzene = "; ".join(f"{s} {x} {y} 0" for s, r in (("C", 1.39), ("H", 2.48)) for x, y in (
+        (r, 0), (r / 2, 0.866 * r), (-r / 2, 0.866 * r), (-r, 0), (-r / 2, -0.866 * r), (r / 2, -0.866 * r),
+    ))
+    with pytest.raises(ClassicalReferenceError, match="114 orbitals are too many.*smaller basis set or active space"):
+        adapter_cls().compute({"atom": benzene, "basis": "cc-pvdz"})
 
 
 def test_an_fcidump_that_makes_no_sense_is_refused() -> None:
@@ -177,13 +192,19 @@ def test_quimb_reads_each_spin_operator_as_its_name(ops: tuple[str, str]) -> Non
     assert found["energy"] == pytest.approx(np.linalg.eigvalsh(dense)[0], abs=1e-6)
 
 
-def test_quimb_refuses_what_is_no_chain_of_spins_one_half() -> None:
-    for chain, message in [
-        (SpinHamiltonian(n_sites=3, spin=1.0), "spins 1/2"),
-        (SpinHamiltonian(n_sites=1), "at least two sites"),
-        (SpinHamiltonian.model_validate({
-            "n_sites": 2, "pair_terms": [{"site_a": 0, "site_b": 1, "op_a": "Q", "op_b": "X", "coeff": 1.0}],
-        }), "'Q' is no spin operator"),
-    ]:
-        with pytest.raises(ClassicalReferenceError, match=message):
-            QuimbAdapter().compute({"spin_hamiltonian": chain})
+def _pair(op_a: str, op_b: str, coeff: float = 1.0, sites: tuple[int, int] = (0, 1)) -> dict[str, object]:
+    return {"site_a": sites[0], "site_b": sites[1], "op_a": op_a, "op_b": op_b, "coeff": coeff}
+
+
+@pytest.mark.parametrize(("chain", "message"), [
+    ({"n_sites": 3, "spin": 1.0}, "spins 1/2"),
+    ({"n_sites": 2, "pair_terms": [_pair("X", "X")]}, "at least three sites"),
+    ({"n_sites": 3}, "no operator in it"),
+    ({"n_sites": 3, "pair_terms": [_pair("Q", "X")]}, "'Q' is no spin operator"),
+    ({"n_sites": 3, "pair_terms": [_pair("Sp", "Sm")]}, "not Hermitian"),
+    ({"n_sites": 3, "pair_terms": [_pair("Sp", "Sm"), _pair("Sm", "Sp", 0.5)]}, "not Hermitian"),
+    ({"n_sites": 3, "pair_terms": [_pair("X", "Y", sites=(1, 1))]}, "not Hermitian"),
+])
+def test_quimb_refuses_what_has_no_ground_state_it_can_find(chain: dict[str, object], message: str) -> None:
+    with pytest.raises(ClassicalReferenceError, match=message):
+        QuimbAdapter().compute({"spin_hamiltonian": SpinHamiltonian.model_validate(chain)})

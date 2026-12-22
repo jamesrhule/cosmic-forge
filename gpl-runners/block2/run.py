@@ -1,8 +1,8 @@
 """DMRG in block2 (GPL-3.0-only), in its own process.
 
-The client is ``qcompass_core.m13_classical_reference.Block2Adapter``. It sends
-the integrals of a Hamiltonian and gets the energy with what is needed to judge
-it; whether that counts as converged is the client's decision.
+The client is ``Block2Adapter`` among the M13 classical references. It sends the
+integrals of a Hamiltonian and gets the energy with what is needed to judge it;
+whether that counts as converged is the client's decision.
 """
 
 from __future__ import annotations
