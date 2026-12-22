@@ -3,7 +3,7 @@
 For ``test_qpu_jobs.py``. The handlers run in the job's child process, so the
 provider's state is the directory ``QPU_TEST_PROVIDER``: one JSON file per job it
 created, ``answer`` (what the next submission does, or the next ones with a comma between
-them), ``idempotent`` (it knows a token again), ``connect`` (what reaching it does), ``word``
+them), ``idempotent`` (it knows a token again), ``connect`` (what reaching it does: "wait" until "go"), ``word``
 (the state it reports), ``bill`` (what it says a job cost, as JSON; it has not said without one) and
 ``calibration`` (the two-qubit error of its one device now, or a word for an error).
 Everything between the two, ``CloudAdapter.submit`` with the spend cap
@@ -69,6 +69,11 @@ def _adapter_class() -> Any:
             return {}
 
         def _connect(self, target: str) -> None:
+            if _heard("connect", "ok") == "wait":
+                say("connect", "waiting")
+                while _heard("connect", "ok") != "go":
+                    time.sleep(0.05)
+                say("connect", "ok")
             if _heard("connect", "ok") == "die":
                 say("connect", "ok")
                 os._exit(9)  # nothing is reserved yet, and nothing sent

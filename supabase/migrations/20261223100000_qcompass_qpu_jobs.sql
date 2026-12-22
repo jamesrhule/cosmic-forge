@@ -117,12 +117,11 @@ set search_path = public
 as $$
 begin
   -- A minute's delay while the submission may still be under way: the worker
-  -- stops it at its next heartbeat, and the provider's answer is then in the row. A
-  -- job that is billed by the time it runs goes before other work (qpu_jobs.py).
+  -- stops it at its next heartbeat, and the provider's answer is then in the row. It
+  -- goes before other work, as the polls of jobs billed by time do (qpu_jobs.py).
   insert into public.jobs (tenant_id, run_id, kind, payload, compute_class, max_attempts, priority, scheduled_at)
   select q.tenant_id, q.run_id, 'qpu.poll', jsonb_build_object('qpu_job_id', q.id, 'cancel', true),
-         'qpu'::public.compute_class, 5,
-         case when q.handle #> '{metadata,max_runtime_s}' is null then 100 else 200 end,
+         'qpu'::public.compute_class, 5, 200,
          now() + case when q.state = 'submitting' then interval '1 minute' else interval '0' end
     from public.qpu_jobs q
    where q.run_id = new.id and q.state in ('submitting', 'submitted', 'queued', 'running');

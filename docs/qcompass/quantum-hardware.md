@@ -166,7 +166,8 @@ models inside mqt-core with fixed figures.
 
 The worker writes the job and its token to `public.qpu_jobs`, and holds its price, before
 it sends the job. If the answer was lost, or the worker died, it asks for the job by that
-token. It never makes a second one.
+token. It never makes a second one, also when two workers have the same submission
+because the first one's lease ran out: only the attempt that holds the price sends it.
 
 - **Braket and Azure Quantum** recognise the token, so the job is sent again with it and
   the first one comes back. Azure is asked for it before that. If this fails too, the run
@@ -185,4 +186,5 @@ update public.qpu_spend_ledger set state = 'released', updated_at = now()
  where client_token = (select client_token from public.qpu_jobs where id = '<id>');
 ```
 
-Cancelling a run cancels its job at the provider with the worker's next turn.
+Cancelling a run cancels its job at the provider with the worker's next turn: that goes
+before other jobs, and in turn with the polls of simulators.

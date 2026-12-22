@@ -288,3 +288,16 @@ Evidence, with the numbers: `docs/build/evidence/P2-03.md`.
 - A drifting device stays refused while no newer snapshot comes in, even if its provider cannot be read. Jobs to it need the same key as the reading does.
 - The seed names IBM devices that an account may not have. When the Herons drift, the router can offer `ibm_eagle`, and the decision says that there is no calibration for it.
 - One push (`0bcea28`) went out before gitleaks had run on it. The scan directly afterwards found nothing.
+
+## At the merge, by the coordinator (2026-12-22)
+
+The recheck of `434ff1e` left one LOW and one NIT; both are fixed here.
+
+| Finding | Now |
+|---|---|
+| An attempt whose lease ran out while it was still connecting could send the job a second time, outside the R8 cap and without an incident | the reservation decides, under the ledger's lock (`SpendGuard.reserve(repeat=False)`): of two attempts only one goes on, and only that one is charged to the tenant. At a provider that does not recognise a token, a token whose price is held is never sent again. The late attempt reads the row again and leaves a job that the next attempt submitted as it is |
+| The cancellation of a hardware job waited behind the polls of simulators (48 s with six) | a cancelling poll has priority 200 for every job |
+
+Tests, each failing on `434ff1e`: `test_an_attempt_that_lost_its_lease_does_not_send_the_job_again[no]` (two jobs at the provider), `test_two_attempts_are_charged_to_the_tenant_once`, `test_cancelling_the_run_stops_the_job_at_the_provider` (the priority), `test_a_token_the_provider_does_not_know_again_is_sent_once`, `test_of_two_attempts_that_saw_nothing_held_one_goes_on`.
+
+Corrected test: `test_submission_contract.py::test_a_refused_repetition_says_nothing_about_the_first`. Old: the scripted provider did not recognise tokens (`idempotent` False) and the submission was repeated all the same. New: it does (`idempotent` True). The assertions are unchanged. Why: `submit` allowed a repetition "only where `idempotent` holds" by its docstring and did not check it; now it does.

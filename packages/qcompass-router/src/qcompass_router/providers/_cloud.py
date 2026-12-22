@@ -129,7 +129,8 @@ class CloudAdapter(ProviderAdapter):
         ``client_token`` names the job for :meth:`find`; one is made if absent. With the
         token of a submission nobody confirmed this is a repetition (only where
         :attr:`idempotent` holds): it reserves nothing twice, and if it is refused that says
-        nothing about the first, so it is a :class:`SubmitUnknown` too.
+        nothing about the first, so it is a :class:`SubmitUnknown` too. Elsewhere a token
+        whose price is held already is never sent again.
 
         Raises ``ImportError`` (no SDK), :class:`MissingCredentials`,
         :class:`CalibrationDrift`, :class:`UnsupportedProgram`,
@@ -152,9 +153,9 @@ class CloudAdapter(ProviderAdapter):
             or spend.quote(self.name, target, backend, shots,
                            published=self._guard.published(self.name, backend))
         )
-        repeated = self._guard.held(token) is not None
+        repeated = self.idempotent and self._guard.held(token) is not None
         held = self._guard.reserve(
-            token, price, provider=self.name, backend=backend, origin=self.origin,
+            token, price, provider=self.name, backend=backend, origin=self.origin, repeat=repeated,
         )
         sent_at = self._now().isoformat()  # the job cannot have started before
         try:

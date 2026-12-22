@@ -225,24 +225,29 @@ class QpuStore:
             )
 
     def end(self, token: str, state: str, *, provider_status: str = "", error: str | None = None,
-            raw: Any = None, billed_usd: float | None = None, billed_source: str | None = None) -> None:
-        """The job's last state. A state that is final already stays."""
+            raw: Any = None, billed_usd: float | None = None, billed_source: str | None = None,
+            unsent: bool = False) -> bool:
+        """The job's last state; False if it was not stored. A state that is final already
+        stays, and with ``unsent`` so does every state after ``submitting``."""
         with self.engine.begin() as conn:
-            conn.execute(
+            return bool(conn.execute(
                 text(
                     "update public.qpu_jobs set state = :state, "
                     "provider_status = coalesce(nullif(:word, ''), provider_status), error = :error, "
                     "raw_result = coalesce(cast(:raw as jsonb), raw_result), billed_usd = :billed, "
                     "billed_source = :source, finished_at = now(), updated_at = now() "
-                    "where client_token = :token and state not in ('completed', 'failed', 'cancelled')"
+                    "where client_token = :token and state not in ('completed', 'failed', 'cancelled') "
+                    "and (state = 'submitting' or not :unsent)"
                 ),
                 {"token": token, "state": state, "word": provider_status, "error": error,
                  "raw": None if raw is None else _dumps(raw), "billed": billed_usd,
-                 "source": billed_source},
-            )
+                 "source": billed_source, "unsent": unsent},
+            ).rowcount)
 
     def poll_later(self, job: Job, qpu_job_id: str, delay_s: float, *, timed: bool, **payload: Any) -> None:
-        """Queue the next poll; at most one is open per provider job. ``timed``: it goes before other work."""
+        """Queue the next poll; at most one is open per provider job.
+
+        One that is ``timed``, or that cancels the job, goes before other work."""
         with self.engine.begin() as conn:
             conn.execute(
                 text(
@@ -254,7 +259,7 @@ class QpuStore:
                     " and o.payload ->> 'qpu_job_id' = :id)"
                 ),
                 {"tenant": job.tenant_id, "run": job.run_id, "id": qpu_job_id, "delay": delay_s,
-                 "priority": _TIMED_PRIORITY if timed else _PRIORITY,
+                 "priority": _TIMED_PRIORITY if timed or payload.get("cancel") else _PRIORITY,
                  "payload": json.dumps({"qpu_job_id": qpu_job_id, **payload})},
             )
 
@@ -280,11 +285,11 @@ def _guard(engine: Engine, tenant_id: str) -> Any:
     class TenantGuard(SpendGuard):
         """The deployment's cap (R8), and then the tenant's own budget (P3-05)."""
 
-        def reserve(self, token: str, price: Any, **where: Any) -> Decimal:
-            held = self.held(token)
+        def reserve(self, token: str, price: Any, *, repeat: bool = True, **where: Any) -> Decimal:
+            held = self.held(token) if repeat else None
             if held is not None:
                 return held
-            amount = super().reserve(token, price, **where)
+            amount = super().reserve(token, price, repeat=False, **where)
             if amount > 0 and not _charge(engine, tenant_id, amount):
                 super().release(token)
                 raise ServiceError("BUDGET_EXCEEDED", "The job's price is more than your workspace's remaining budget.")
@@ -351,11 +356,8 @@ def handle_qpu_submit(ctx: JobContext) -> dict[str, Any]:
     )
     row = store.get(token=token)
     assert row is not None
-    if row["state"] in ("submitted", "queued", "running"):  # an earlier attempt got this far
-        store.poll_later(job, row["id"], poll_delay(0), timed=_limit(row["handle"]["metadata"]) is not None)
-        return _answer(row["id"], row["provider_job_id"])
-    if row["state"] != "submitting":  # or ended the job, and died before it could say so
-        _ended(row)
+    if row["state"] != "submitting":  # an earlier attempt got this far
+        return _of_another_attempt(store, job, row)
     # A job is sent only after its price is held. While none is, no attempt has sent one.
     first = _guard(store.engine, job.tenant_id).held(token) is None
     handle: JobHandle | None = None
@@ -374,7 +376,11 @@ def handle_qpu_submit(ctx: JobContext) -> dict[str, Any]:
         handle = _recover(adapter, source, shots, backend, token)
     if handle is None:
         reason = _UNCONFIRMED_TWICE if adapter.idempotent else _UNCONFIRMED
-        store.end(token, "unknown", error=reason)
+        if not store.end(token, "unknown", error=reason, unsent=True):
+            # Our lease ran out, and the attempt that followed knows more by now.
+            row = store.get(token=token)
+            assert row is not None
+            return _of_another_attempt(store, job, row)
         store.incident(row["id"], "A provider did not confirm a submission. The job may exist and may be "
                                   "billed; its price stays reserved.")
         raise ServiceError("UPSTREAM_FAILURE", reason)
@@ -383,6 +389,14 @@ def handle_qpu_submit(ctx: JobContext) -> dict[str, Any]:
     _keep_calibration(store, adapter, handle, token)
     _emit(ctx, "submitted", provider=provider, backend=backend, job_id=public_job_id(handle.job_id))
     return _answer(row["id"], public_job_id(handle.job_id))
+
+
+def _of_another_attempt(store: QpuStore, job: Job, row: dict[str, Any]) -> dict[str, Any]:
+    """What to say of a job that another attempt at this submission sent, or ended."""
+    if row["state"] not in ("submitted", "queued", "running"):
+        _ended(row)  # and died before it could say so
+    store.poll_later(job, row["id"], poll_delay(0), timed=_limit(row["handle"]["metadata"]) is not None)
+    return _answer(row["id"], row["provider_job_id"])
 
 
 def _limit(metadata: dict[str, Any]) -> float | None:

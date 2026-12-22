@@ -121,3 +121,17 @@ def test_an_unknown_price_is_refused_whatever_the_cap(monkeypatch: pytest.Monkey
     with pytest.raises(SpendRefused, match="never taken as free") as refused:
         _reserve(SpendGuard(), "a", SpendQuote(None, "no published price for x/y"))
     assert refused.value.code == "LIVE_SPEND_CAP"
+
+
+def test_of_two_attempts_that_saw_nothing_held_one_goes_on() -> None:
+    """Both looked before either reserved; the lock decides, not the look."""
+    from qcompass_router.job_protocol import SubmitUnknown
+
+    guard = SpendGuard()
+    where = {"provider": "ionq", "backend": "simulator", "origin": "replica"}
+    assert guard.reserve("t", PRICED, repeat=False, **where) == PRICED.usd  # type: ignore[arg-type]
+    with pytest.raises(SubmitUnknown):
+        guard.reserve("t", PRICED, repeat=False, **where)  # type: ignore[arg-type]
+    assert guard.reserve("t", PRICED, **where) == PRICED.usd  # type: ignore[arg-type]
+    guard.release("t")
+    assert guard.reserve("t", PRICED, repeat=False, **where) == PRICED.usd, "a released price is free again"  # type: ignore[arg-type]

@@ -13,6 +13,7 @@ import os
 import threading
 import time
 from collections.abc import Iterator
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
@@ -308,6 +309,37 @@ def test_an_attempt_that_died_before_it_sent_anything_leaves_no_doubt(
     assert _sql("select * from public.system_incidents") == []
 
 
+@pytest.mark.parametrize("idempotent", ["no", "yes"])
+def test_an_attempt_that_lost_its_lease_does_not_send_the_job_again(
+    queue: JobQueue, tenant: str, idempotent: str,
+) -> None:
+    """The first attempt is still connecting when its lease runs out, as when the machine or
+    the database pauses. The second one sends the job; then the first one goes on."""
+    files.say("idempotent", idempotent)
+    run_id = _send(queue, tenant)
+    files.say("connect", "wait")
+    late = threading.Thread(target=_worker(JobQueue(), worker_id="late").run_once)
+    late.start()
+    deadline = time.monotonic() + 60
+    while files._heard("connect", "") != "waiting":
+        assert time.monotonic() < deadline and late.is_alive()
+        time.sleep(0.05)
+    _sql("update public.jobs set locked_until = now() - interval '1 second' where run_id = %s", run_id)
+    waiting = files.provider() / "connect"
+    waiting.rename(files.provider() / "connect-of-the-first")  # the second attempt connects at once
+    assert _worker(JobQueue(), worker_id="next").run_once()
+    assert len(files.created()) == 1 and _row(run_id)["state"] == "submitted"
+    files.say("connect", "go")
+    late.join(60)
+    assert not late.is_alive()
+    (job,) = files.created()
+    row = _row(run_id)
+    assert (row["state"], row["provider_job_id"]) == ("submitted", job["id"].rsplit("/", 1)[-1])
+    assert _status(queue, run_id) == "running" and _spent() == pytest.approx(GARNET_10)
+    assert _sql("select count(*) from public.system_incidents") == [(0,)]
+    assert _sql("select count(*) from public.jobs where kind = 'qpu.poll'") == [(1,)]
+
+
 def test_an_attempt_that_died_after_recording_the_job_only_queues_the_poll(queue: JobQueue, tenant: str) -> None:
     run_id, worker = _send(queue, tenant), _worker(queue)
     assert _now(queue, worker)
@@ -354,7 +386,6 @@ def test_the_cap_is_for_all_jobs_together(queue: JobQueue, tenant: str) -> None:
 
 
 def test_two_workers_cannot_cross_the_cap_together(queue: JobQueue, tenant: str) -> None:
-    from decimal import Decimal
 
     from qcompass_router.job_protocol import SpendRefused
     from qcompass_router.spend import SpendGuard, SpendQuote
@@ -387,6 +418,24 @@ def test_a_refused_job_gives_its_price_back(queue: JobQueue, tenant: str) -> Non
     assert _spent() == 0 and _sql("select state from public.qpu_spend_ledger") == [("released",)]
     budget = get_auth_store().get_budget("acme")
     assert budget is not None and budget.spent_usd == pytest.approx(0)
+
+
+def test_two_attempts_are_charged_to_the_tenant_once(queue: JobQueue, tenant: str) -> None:
+    """The ledger in Postgres says who came first, and only that attempt pays."""
+    from qcompass_router.job_protocol import SubmitUnknown
+    from qcompass_router.spend import SpendQuote
+
+    _sql("insert into public.tenant_budgets (tenant_id, monthly_budget_usd, spent_usd, period_start) "
+         "values (%s, 5, 0, current_date) on conflict (tenant_id) do update "
+         "set monthly_budget_usd = 5, spent_usd = 0", tenant)
+    guard = qpu_jobs._guard(qpu_jobs.QpuStore().engine, tenant)
+    price = SpendQuote(Decimal("0.30"), "test")
+    where = {"provider": "ionq", "backend": "b", "origin": "live"}
+    guard.reserve("two", price, repeat=False, **where)
+    with pytest.raises(SubmitUnknown):
+        guard.reserve("two", price, repeat=False, **where)
+    guard.reserve("two", price, **where)
+    assert float(_sql("select spent_usd from public.tenant_budgets where tenant_id = %s", tenant)[0][0]) == 0.30
 
 
 def test_the_tenants_own_budget_counts_too(queue: JobQueue, tenant: str) -> None:
@@ -553,6 +602,8 @@ def test_cancelling_the_run_stops_the_job_at_the_provider(queue: JobQueue, tenan
     run_id, worker = _send(queue, tenant), _worker(queue)
     assert _now(queue, worker)
     assert queue.cancel_run(run_id) and files.created()[0]["stopped"] is False
+    # Among the first, as the polls of simulators are: with six of those waiting it took 48 s.
+    assert _sql("select priority from public.jobs where payload ->> 'cancel' = 'true'") == [(200,)]
     assert _now(queue, worker) and files.created()[0]["stopped"] is True
     assert (_status(queue, run_id), _row(run_id)["state"]) == ("canceled", "cancelled")
     assert _now(queue, worker) is False

@@ -34,7 +34,7 @@ from types import MappingProxyType
 from typing import TYPE_CHECKING, Any
 
 from . import pricing_stub
-from .job_protocol import Origin, SpendRefused
+from .job_protocol import Origin, SpendRefused, SubmitUnknown
 from .price_lists import RATE_KEYS
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -72,6 +72,8 @@ _FREE_PLANS: Mapping[str, str] = MappingProxyType({
 _LARGEST_CAP = Decimal(1_000_000)
 
 MILLIONTH = Decimal("0.000001")
+
+_ELSEWHERE = "Another attempt at this submission holds its price; its job may exist."
 
 # How long a simulator billed by the minute may run. One minute is reserved for it
 # (pricing_stub.estimate_entry); the 15 s between are for the stop to arrive. Nothing at
@@ -176,10 +178,14 @@ class SpendGuard:
 
     def reserve(
         self, token: str, price: SpendQuote, *, provider: str, backend: str, origin: Origin,
+        repeat: bool = True,
     ) -> Decimal:
         """Hold ``price`` for the job ``token``; :class:`SpendRefused` if it does not fit.
 
-        Reserving the same token again (a retried job) returns what is held.
+        Reserving the same token again (a retried job) returns what is held. With
+        ``repeat=False`` it is a :class:`SubmitUnknown`: somebody else holds the price
+        since the caller looked, and may have sent the job. That is decided under the
+        ledger's lock, so of two attempts only one goes on.
         """
         if price.usd is None:
             msg = f"Not sent: {price.basis}, and an unknown price is never taken as free."
@@ -192,6 +198,8 @@ class SpendGuard:
             with self._lock:
                 held = self._memory.get(token)
                 if held is not None and held.state != "released":
+                    if not repeat:
+                        raise SubmitUnknown(_ELSEWHERE)
                     return held.usd
                 spent = sum(
                     (e.usd for e in self._memory.values()
@@ -200,7 +208,7 @@ class SpendGuard:
                 _check(price.usd, spent, cap, provider, backend)
                 self._memory[token] = _Entry(origin, price.usd)
             return price.usd
-        return self._reserve_db(token, price, cap, provider, backend, origin)
+        return self._reserve_db(token, price, cap, provider, backend, origin, repeat)
 
     def published(self, provider: str, backend: str) -> Mapping[str, Any] | None:
         """The backend's entry from the provider's own price list, if a fresh one is in Postgres."""
@@ -265,6 +273,7 @@ class SpendGuard:
 
     def _reserve_db(
         self, token: str, price: SpendQuote, cap: Decimal, provider: str, backend: str, origin: Origin,
+        repeat: bool,
     ) -> Decimal:
         from sqlalchemy import text
 
@@ -273,6 +282,8 @@ class SpendGuard:
             conn.execute(text("select pg_advisory_xact_lock(hashtextextended('qpu_spend_ledger', 0))"))
             held = _held(conn, token)
             if held is not None:
+                if not repeat:
+                    raise SubmitUnknown(_ELSEWHERE)
                 return held
             _check(price.usd, _spent(conn, origin), cap, provider, backend)
             conn.execute(

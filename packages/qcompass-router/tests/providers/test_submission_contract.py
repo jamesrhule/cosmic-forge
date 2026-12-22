@@ -175,6 +175,7 @@ def test_anything_else_may_have_made_one(scripted: Scripted, error: BaseExceptio
 @pytest.mark.parametrize("refusal", [_http(400), _http(429), SubmitRejected("no")])
 def test_a_refused_repetition_says_nothing_about_the_first(scripted: Scripted, refusal: BaseException) -> None:
     """The answer of the first was lost, so its job may exist and what was reserved for it stays."""
+    scripted.idempotent = True  # type: ignore[misc]  # elsewhere nothing is repeated, see the next test
     guard = scripted._guard = SpendGuard()
     scripted.raises = TimeoutError("t")
     with pytest.raises(SubmitUnknown):
@@ -189,6 +190,17 @@ def test_a_refused_repetition_says_nothing_about_the_first(scripted: Scripted, r
     assert guard.held("t-2") is None
     with pytest.raises(SubmitRejected):  # and a refused one leaves nothing in doubt
         scripted.submit("x", 1, "simulator", client_token="t-2")
+
+
+def test_a_token_the_provider_does_not_know_again_is_sent_once(scripted: Scripted) -> None:
+    """Whoever comes second with the same token may be an attempt that lost its lease."""
+    guard = scripted._guard = SpendGuard()
+    sent = []
+    scripted._send = lambda *_a: sent.append(1) or ("job-1", {})  # type: ignore[method-assign]
+    scripted.submit("x", 1, "simulator", client_token="t-1")
+    with pytest.raises(SubmitUnknown, match="its job may exist"):
+        scripted.submit("x", 1, "simulator", client_token="t-1")
+    assert len(sent) == 1 and guard.held("t-1") is not None
 
 
 @pytest.mark.parametrize("shots", [0, -1, 1.5, True, "10", 1_000_001])
