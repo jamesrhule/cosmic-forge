@@ -9,14 +9,15 @@ from __future__ import annotations
 import copy
 from typing import Any
 
+import numpy as np
 import pytest
 
 from cosmic_forge_viz.live import END, HEADER, LiveMessage, LiveTimeline
 from cosmic_forge_viz.protocol import decode
-from cosmic_forge_viz.real import bake_cosmology, kept_points, read_baked
+from cosmic_forge_viz.real import bake_cosmology, cosmology_frames, cosmology_tree, kept_points, read_baked
 from ucgle_f1.domain import RunConfig
 from ucgle_f1.m7_infer.pipeline import PipelineResult, RunPipeline
-from ucgle_f1.viz_export import ETA_B_PENDING, cosmology_source, mode_stage
+from ucgle_f1.viz_export import ETA_B_PENDING, ModeStage, cosmology_source, mode_stage
 
 CONFIG: dict[str, Any] = {
     "potential": {"kind": "natural", "params": {"f": 2.118624e19, "Lambda4": 2.563334027300118e-9}},
@@ -102,19 +103,46 @@ def test_the_end_of_the_run_sends_only_what_it_added(run: Run) -> None:
     assert header["payload"]["manifest"]["metadata"]["refusals"]["eta_B"] != ETA_B_PENDING
 
 
+class _Enough(Exception):
+    """What M1 to M3 computed is all the test needs; M4 takes ten seconds."""
+
+
+def until_m4(xi: float) -> tuple[ModeStage, dict[str, Any], list[dict[str, Any]]]:
+    """The first half of a run: its stage, the source its live view began with, and what was sent."""
+    messages: list[LiveMessage] = []
+    began: list[dict[str, Any]] = []
+
+    class Watched(LiveTimeline):
+        def began(self, source: dict[str, Any]) -> None:
+            began.append(source)
+            super().began(source)
+
+    stages: list[ModeStage] = []
+
+    def on_modes(pr: PipelineResult) -> None:
+        stages.append(mode_stage(pr, Watched("run_live", messages.extend)))
+        raise _Enough
+
+    with pytest.raises(_Enough):
+        RunPipeline(seed=0).run(config(xi), on_modes=on_modes)
+    return stages[0], began[0], [decode(m.data) for m in messages]
+
+
 def test_a_run_whose_modes_are_refused_sends_no_mode() -> None:
     """|xi| far beyond the first-order range: F_GB is refused, so live too the modes stay away."""
-    refused = Run(1e10)
-    assert refused.stage.modes_refused is not None
-    decoded = [decode(m.data) for m in refused.messages]
-    assert all(m["payload"]["modes"] == [] for m in decoded if m["type"] == "frame")
-    first = decoded[0]["payload"]["manifest"]["metadata"]["refusals"]
-    assert first["modes"] == refused.stage.modes_refused
+    stage, _, sent = until_m4(1e10)
+    assert stage.modes_refused is not None
+    assert len(sent) > 200 and all(m["payload"]["modes"] == [] for m in sent if m["type"] == "frame")
+    assert sent[0]["payload"]["manifest"]["metadata"]["refusals"]["modes"] == stage.modes_refused
 
 
-def test_a_tachyonic_run_keeps_the_band_of_the_baked_timeline() -> None:
-    windowed = Run(-1e7)
-    _, frames = read_baked(bake_cosmology(windowed.source, "run_live").store)
-    newest = {m.slot: decode(m.data)["payload"] for m in windowed.messages}
+def test_a_tachyonic_run_keeps_its_band() -> None:
+    """The live view thins the k grid by the couplings alone, as the baker does with the modes."""
+    stage, source, sent = until_m4(-1e7)
+    kept = kept_points(source)
+    assert kept.band.any() and set(np.nonzero(kept.band)[0]) <= set(kept.modes)
+    baked, manifest = cosmology_tree({**stage.tree, "attrs": source["attrs"]}, "run_live")
+    frames = cosmology_frames(baked, manifest)
+    newest = {m["frame"]: m["payload"] for m in sent if m["type"] == "frame"}
     assert [newest[i] for i in range(len(frames))] == frames
-    assert any(f["phase"] == "gb_window" for f in frames) and kept_points(windowed.source).band.any()
+    assert any(f["phase"] == "gb_window" for f in frames)
