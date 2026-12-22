@@ -18,7 +18,6 @@
     "g1res-sqd-text",
     "g1res-synthetic-list",
     "g2-background-join",
-    "g2-gw-features",
     "hz-empty-dimensions",
     "hz-given-premise",
     "hz-memo-config",
@@ -44,6 +43,6 @@
     "w2fe-owner-test",
     "w2fe-slow-listing"
   ],
-  "evidence": "e89afb78eb1e6b804c13ed55ba1dd831934822b8b45bec59982931ccaa0499aa",
+  "evidence": "62fd1984457f2f3e3d51e661e8be700a62622dc4d0de885a9736cec9d3222e1c",
   "stall": 0
 }
