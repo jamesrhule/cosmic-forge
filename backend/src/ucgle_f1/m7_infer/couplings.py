@@ -395,12 +395,9 @@ def kawai_kim_equivalents(phi: float, f_a: float, *, delta: float = -1.0,
     with φ_KK = π f_a − φ. The record behind the P1-08 comparison; no run path
     uses it. ``phi`` and ``f_a`` in M_Pl, 0 ≤ φ ≤ π f_a.
     """
-    t = float(np.exp(kawai_kim_field(phi, f_a)))
-    # E₂(i t) = 1 − 24 Σ n qⁿ/(1 − qⁿ), q = e^{−2πt} (t ≥ 1 here: q < 2e-3).
-    n = np.arange(1.0, 9.0)
-    qn = np.exp(-2.0 * np.pi * t * n)
-    E2 = 1.0 - 24.0 * float(np.sum(n * qn / (1.0 - qn)))
-    xi_kk_prime = -delta * (1.0 - (np.pi / 3.0) * t * E2)
+    from .benchmarks.kawai_kim import coupling_derivatives  # the one place ξ_KK′ is written
+
+    xi_kk_prime = coupling_derivatives(kawai_kim_field(phi, f_a), delta)[0]
     return float(-xi_kk_prime / 8.0), -gamma / 2.0
 
 
