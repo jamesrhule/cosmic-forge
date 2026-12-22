@@ -1,4 +1,5 @@
-"""20261223100000 and 20261223100100 can be rolled back and applied again without losing a job or a cent (R13)."""
+"""20261223100000, 20261223100100 and 20261223100200 can be rolled back and applied again without losing a job,
+a cent or a calibration (R13)."""
 
 from __future__ import annotations
 
@@ -14,6 +15,7 @@ from ucgle_f1.db.migrate import SHIM, apply_migrations, rollback
 
 VERSION = "20261223100000"
 BILLS = "20261223100100"
+CALIBRATION = "20261223100200"
 
 
 @pytest.fixture
@@ -92,15 +94,17 @@ def _scheduled(url: str) -> set[str]:
 
 
 _ALL = {"bill_kind", "bill_checks", "period", "started_at"}
+_DAILY = {"qcompass_calibration_pull_daily"}
 _CRON = {"qcompass_pricing_refresh_daily", "qcompass_qpu_reconcile_hourly"}
 
 
 def test_the_bills_roll_back_and_come_again(database: str) -> None:
-    assert (_bill_columns(database), _scheduled(database)) == (_ALL, _CRON)
+    assert (_bill_columns(database), _scheduled(database)) == (_ALL, _CRON | _DAILY)
+    rollback(CALIBRATION, database)
     rollback(BILLS, database)
     assert (_bill_columns(database), _scheduled(database)) == (set(), set())
     apply_migrations(database)
-    assert (_bill_columns(database), _scheduled(database)) == (_ALL, _CRON)
+    assert (_bill_columns(database), _scheduled(database)) == (_ALL, _CRON | _DAILY)
 
 
 def test_no_rollback_loses_a_bill_or_a_use(database: str) -> None:
@@ -133,7 +137,7 @@ def test_it_rolls_back_after_an_older_migration_did(database: str, older: str) -
     apply_migrations(database)  # the older one alone: its table is back without the later columns
     rollback(BILLS, database)
     assert apply_migrations(database) == [BILLS]
-    assert (_bill_columns(database), _scheduled(database)) == (_ALL, _CRON)
+    assert (_bill_columns(database), _scheduled(database)) == (_ALL, _CRON | _DAILY)
 
 
 @pytest.mark.parametrize("wrong", [
@@ -147,3 +151,64 @@ def test_a_bill_that_cannot_be_is_refused_by_the_table(database: str, wrong: str
                      "estimate_basis, cap_usd) values ('tok', 'q', 'b', 'live', 2, 'x', 3)")
         with pytest.raises(psycopg.errors.CheckViolation):
             conn.execute(f"update public.qpu_spend_ledger set {wrong}")
+
+
+# ── calibration (P2-03) ────────────────────────────────────────────────────
+
+
+def _calibration_columns(url: str) -> dict[str, bool]:
+    """Column of ``router_calibration_devices`` -> may be null."""
+    with psycopg.connect(url) as conn:
+        return {name: null == "YES" for name, null in conn.execute(
+            "select column_name, is_nullable from information_schema.columns where table_schema = 'public' "
+            "and table_name = 'router_calibration_devices'").fetchall()}
+
+
+_BEFORE = {"provider": False, "backend": False, "recorded_at": False, "two_q_error": False,
+           "readout_error": False, "t1_us": False, "t2_us": False}
+
+
+def test_the_calibration_rolls_back_to_what_it_was(database: str) -> None:
+    after = _calibration_columns(database)
+    assert set(after) - set(_BEFORE) == {"origin", "source", "family", "calibrated_at", "two_q_gates",
+                                         "two_q_failed", "raw_sha256"}
+    with psycopg.connect(database, autocommit=True) as conn:  # a snapshot the old code could have written
+        conn.execute("insert into public.router_calibration_devices values ('ibm', 'x', now(), 0.1, 0.1, 1, 1)")
+    rollback(CALIBRATION, database)
+    assert _calibration_columns(database) == _BEFORE and _scheduled(database) == _CRON
+    with psycopg.connect(database) as conn:
+        assert conn.execute("select to_regclass('public.router_calibration_raw')").fetchone() == (None,)
+    apply_migrations(database)
+    assert _calibration_columns(database) == after and _scheduled(database) == _CRON | _DAILY
+    with psycopg.connect(database) as conn:
+        assert conn.execute("select origin, source from public.router_calibration_devices").fetchall() == [("stated", "")]
+
+
+def test_no_rollback_loses_a_snapshot_or_its_document(database: str) -> None:
+    sha = "ab" * 32
+    with psycopg.connect(database, autocommit=True) as conn:
+        conn.execute("insert into public.router_calibration_raw (sha256, provider, backend, document) "
+                     "values (%s, 'quera', 'aquila', '{}')", (sha,))
+        conn.execute("insert into public.router_calibration_devices (provider, backend, recorded_at, origin, "
+                     "raw_sha256) values ('quera', 'aquila', now(), 'live', %s)", (sha,))
+    after = _calibration_columns(database)
+    rollback(CALIBRATION, database)
+    assert _calibration_columns(database) == after, "the old table has no room for a figure that is missing"
+    with psycopg.connect(database, autocommit=True) as conn:
+        assert conn.execute("select has_table_privilege('service_role', "
+                            "'public._deprecated_router_calibration_raw_20261223100200', 'SELECT')").fetchone() == (False,)
+    apply_migrations(database)
+    with psycopg.connect(database) as conn:
+        assert conn.execute("select d.origin, r.document from public.router_calibration_devices d "
+                            "join public.router_calibration_raw r on r.sha256 = d.raw_sha256").fetchall() == [("live", "{}")]
+
+
+@pytest.mark.parametrize("wrong", [
+    "origin = 'measured'", "two_q_gates = 3, two_q_failed = 4", "two_q_gates = -1", "raw_sha256 = 'x'", "origin = null",
+])
+def test_a_snapshot_that_cannot_be_is_refused_by_the_table(database: str, wrong: str) -> None:
+    with psycopg.connect(database, autocommit=True) as conn:
+        conn.execute("insert into public.router_calibration_devices (provider, backend, recorded_at) "
+                     "values ('ibm', 'x', now())")
+        with pytest.raises((psycopg.errors.CheckViolation, psycopg.errors.NotNullViolation)):
+            conn.execute(f"update public.router_calibration_devices set {wrong}")

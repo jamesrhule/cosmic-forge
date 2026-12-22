@@ -20,7 +20,8 @@ next submission go wrong: ``lost`` creates the job and drops the connection,
 ``error`` answers 500 after creating it, ``refuse`` answers 400 and creates
 nothing. ``{"provider": …, "hold": true}`` keeps jobs queued until released, and
 ``"quick": true`` finishes them before they are first looked at. ``"bill"`` says what the
-provider will answer about the cost of its next jobs (see :func:`_bill`).
+provider will answer about the cost of its next jobs (see :func:`_bill`), and ``"worse"``
+by what factor its two-qubit errors of today are larger than all week (see :func:`_wobble`).
 """
 
 from __future__ import annotations
@@ -34,7 +35,7 @@ import math
 import os
 import uuid
 from collections import Counter
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 from urllib.parse import unquote
@@ -52,6 +53,7 @@ _held: set[str] = set()
 _quick: set[str] = set()
 _blobs: dict[str, bytes] = {}
 _bills: dict[str, dict[str, Any]] = {}
+_worse: dict[str, float] = {}
 _base = ""
 _ibm_recorded: Path | None = None
 
@@ -119,6 +121,8 @@ def _set_next() -> Response:
         _next[body["provider"]] = body["answer"]
     if "bill" in body:
         _bills[body["provider"]] = body["bill"]
+    if "worse" in body:
+        _worse[body["provider"]] = float(body["worse"])
     for word, chosen in (("hold", _held), ("quick", _quick)):
         if word in body:
             (chosen.add if body[word] else chosen.discard)(body["provider"])
@@ -134,6 +138,13 @@ def _bill(provider: str, job: dict[str, Any], default: dict[str, Any]) -> dict[s
     job["asked"] = job.get("asked", 0) + 1
     chosen = {**default, **job.get("bill", {})}
     return chosen if job["asked"] > chosen.get("after", 0) else None
+
+
+def _wobble(provider: str, when: datetime) -> float:
+    """What the invented errors of a day are multiplied with: 0.97 to 1.03 by weekday, and
+    today by the factor a test asked for."""
+    today = when.date() >= datetime.now(UTC).date()
+    return (1.0 + 0.01 * (when.weekday() - 3)) * (_worse.get(provider, 1.0) if today else 1.0)
 
 
 def _json(value: Any, status: int = 200) -> Response:
@@ -295,6 +306,30 @@ def _ionq_estimate() -> Response:
     })
 
 
+def _ionq_characterization(backend: str, day: date) -> dict[str, Any]:
+    when = datetime(day.year, day.month, day.day, tzinfo=UTC)
+    return {
+        "id": str(uuid.uuid5(uuid.NAMESPACE_URL, f"{backend}:{day}")), "backend": backend,
+        "date": when.isoformat().replace("+00:00", "Z"), "qubits": 36, "connectivity": [[0, 1]],
+        "fidelity": {"spam": {"median": 0.995, "stderr": None}, "1q": {"median": 0.9998, "stderr": None},
+                     "2q": {"median": 1.0 - 0.005 * _wobble("ionq", when), "stderr": None}},
+        "timing": {"readout": 0.0002, "reset": 0.00002, "1q": 0.00013, "2q": 0.0009, "t1": 100, "t2": 1},
+    }
+
+
+@app.get("/ionq/v0.4/backends/<backend>/characterizations")
+def _ionq_characterizations(backend: str) -> Response:
+    assert "Authorization" not in request.headers, "IonQ's specification asks for no key here"
+    first, end = (date.fromisoformat(request.args[k]) for k in ("start", "end"))
+    # One every other day, oldest first, never from the future.
+    days = [first + timedelta(days=n) for n in range((end - first).days)]
+    days = [d for d in days if d.toordinal() % 2 == 0 and d <= datetime.now(UTC).date()]
+    size, page = int(request.args["limit"]), int(request.args.get("page", 1))
+    shown = days[(page - 1) * size:page * size]
+    return _json({"characterizations": [_ionq_characterization(backend, d) for d in shown],
+                  "pages": max(0, -(-len(days) // size) - page)})
+
+
 @app.get("/ionq/v0.4/jobs/<job_id>/cost")
 def _ionq_cost(job_id: str) -> Response:
     job = _provider("ionq")[job_id]
@@ -433,6 +468,38 @@ def _iqm_architecture(computer: str, which: str) -> Response:
     })
 
 
+def _iqm_set(kind: str, values: list[tuple[str, float, str]]) -> Response:
+    """A set of observations, as IQM's own model of it accepts it."""
+    from iqm.station_control.interface.models.observation_set import ObservationSetWithObservations
+
+    now = _now()
+    return _json(ObservationSetWithObservations.model_validate({
+        "observation_set_type": kind, "observation_set_id": _CALIBRATION if kind == "calibration-set"
+        else str(uuid.uuid5(uuid.NAMESPACE_URL, now[:10])), "dut_label": "replica", "invalid": False,
+        "describes_id": None if kind == "calibration-set" else _CALIBRATION,
+        "created_timestamp": now, "end_timestamp": now, "observations": [
+            {"dut_field": name, "value": value, "unit": unit, "observation_id": i, "invalid": False,
+             "uncertainty": None, "created_timestamp": now, "modified_timestamp": now}
+            for i, (name, value, unit) in enumerate(values)],
+    }).model_dump(mode="json"))
+
+
+@app.get("/api/v1/calibration-sets/<computer>/<which>")
+def _iqm_calibration(computer: str, which: str) -> Response:
+    return _iqm_set("calibration-set", [
+        (f"characterization.model.{q}.{name}", value, "s")
+        for q in _IQM_QUBITS for name, value in (("t1_time", 4.0e-5), ("t2_time", 1.0e-5))])
+
+
+@app.get("/api/v1/calibration-sets/<computer>/<which>/metrics")
+def _iqm_metrics(computer: str, which: str) -> Response:
+    error = 0.006 * _wobble("iqm", datetime.now(UTC))
+    return _iqm_set("quality-metric-set", [
+        *((f"metrics.irb.cz.tgss.{a}__{b}.fidelity:par=d2", 1.0 - error, "") for a, b in _IQM_CZ),
+        *((f"metrics.ssro.measure.constant.{q}.fidelity", 0.98, "") for q in _IQM_QUBITS),
+        *((f"metrics.rb.prx.drag_crf.{q}.fidelity:par=d1", 0.999, "") for q in _IQM_QUBITS)])
+
+
 @app.post("/api/v1/jobs/<computer>/circuit")
 def _iqm_create(computer: str) -> Response:
     job_id = _id("iqm")
@@ -568,6 +635,47 @@ def _braket_answer(shape: str, value: dict[str, Any], status: int = 200) -> Resp
     return _json(value, status)
 
 
+@app.get("/braket/device/<path:arn>")
+def _braket_device(arn: str) -> Response:
+    """A device's capabilities, a gate machine's checked with Amazon's own schema. Invented figures."""
+    arn = unquote(arn)
+    return _braket_answer("GetDeviceResponse", {
+        "deviceArn": arn, "deviceName": arn.rsplit("/", 1)[1], "providerName": arn.split("/")[-2],
+        "deviceType": "QPU", "deviceStatus": "ONLINE", "deviceCapabilities": _braket_capabilities(arn)})
+
+
+def _braket_capabilities(arn: str) -> str:
+    from braket.device_schema.iqm import IqmDeviceCapabilities
+    from braket.device_schema.standardized_gate_model_qpu_device_properties_v1 import (
+        StandardizedGateModelQpuDeviceProperties,
+    )
+
+    service = {
+        "executionWindows": [{"executionDay": "Everyday", "windowStartHour": "00:00", "windowEndHour": "23:59"}],
+        "shotsRange": [1, 1000], "deviceLocation": "nowhere", "updatedAt": _now()}
+    if "quera" in arn:  # an analog machine: no gates, and no readout error, T1 or T2 by those names
+        return json.dumps({"service": service, "paradigm": {"qubitCount": 256, "performance": {
+            "lattice": {"positionErrorAbs": 1e-7},
+            "rydberg": {"rydbergGlobal": {"rabiFrequencyErrorRel": 0.02}}}}})
+    error = 0.006 * _wobble("braket", datetime.now(UTC))
+    qubit = {"T1": {"value": 4.0e-5, "standardError": None, "unit": "s"},
+             "T2": {"value": 1.0e-5, "standardError": None, "unit": "s"}, "oneQubitFidelity": [
+                 {"fidelityType": {"name": "RANDOMIZED_BENCHMARKING", "description": None}, "fidelity": 0.999},
+                 {"fidelityType": {"name": "READOUT", "description": None}, "fidelity": 0.98}]}
+    pair = {"twoQubitGateFidelity": [{"gateName": "CZ", "fidelity": 1.0 - error,
+                                      "fidelityType": {"name": "RANDOMIZED_BENCHMARKING", "description": None}}]}
+    return str(IqmDeviceCapabilities.parse_obj({
+        "service": service, "deviceParameters": {}, "action": {"braket.ir.openqasm.program": {
+            "actionType": "braket.ir.openqasm.program", "version": ["1"], "supportedOperations": ["cz"],
+            "supportedResultTypes": []}},
+        "paradigm": {"qubitCount": 3, "nativeGateSet": ["cz", "prx"], "connectivity": {
+            "fullyConnected": False, "connectivityGraph": {"1": ["2"], "2": ["3"]}}},
+        "standardized": StandardizedGateModelQpuDeviceProperties.parse_obj({
+            "oneQubitProperties": {q: qubit for q in "123"},
+            "twoQubitProperties": {"1-2": pair, "2-3": pair}}).dict(),
+    }).json())
+
+
 @app.post("/braket/quantum-task")
 def _braket_create() -> Response:
     body = request.get_json(force=True)
@@ -686,6 +794,14 @@ def _ibm_backend(name: str, what: str) -> Response:
     file = fake.conf_filename if what == "configuration" else fake.props_filename
     value = json.loads((folder / file).read_text(encoding="utf-8"))
     value["backend_name"] = name
+    if what == "properties":
+        asked = request.args.get("updated_before")
+        when = datetime.now(UTC) if asked is None else datetime.fromisoformat(asked)
+        value["last_update_date"] = (when - timedelta(minutes=20)).isoformat()
+        for gate in value["gates"]:
+            for item in gate["parameters"]:
+                if len(gate["qubits"]) == 2 and item["name"] == "gate_error" and item["value"] < 1:
+                    item["value"] *= _wobble("ibm", when)
     return _json(value)
 
 

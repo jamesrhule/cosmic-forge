@@ -3,7 +3,8 @@
 For ``test_qpu_jobs.py``. The handlers run in the job's child process, so the
 provider's state is the directory ``QPU_TEST_PROVIDER``: one JSON file per job it
 created, ``answer`` (what the next submission does), ``word`` (the state it
-reports) and ``bill`` (what it says a job cost, as JSON; it has not said without one).
+reports), ``bill`` (what it says a job cost, as JSON; it has not said without one) and
+``calibration`` (the two-qubit error of its one device now, or a word for an error).
 Everything between the two, ``CloudAdapter.submit`` with the spend cap
 included, is the real code.
 """
@@ -16,7 +17,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from ucgle_f1 import qpu_billing, qpu_jobs
+from ucgle_f1 import calibration_job, qpu_billing, qpu_jobs
 
 
 def provider() -> Path:
@@ -125,6 +126,20 @@ def _adapter_class() -> Any:
             free = was_free(handle) if _heard("tier", "") == "if free" else handle.backend == "sv1"
             return "ibm_open" if free else None
 
+        def calibrated_devices(self) -> tuple[str, ...]:
+            return ("iqm_garnet",)
+
+        def read_calibration(self, device: str, when: Any = None) -> Any:
+            from qcompass_router.calibration import DeviceCalibration
+
+            error = _heard("calibration", "none")
+            if error == "none":
+                return None
+            if error == "silent":
+                raise ConnectionError("no route to account 123456789012")
+            return DeviceCalibration("braket", device, self._now(), float(error), 0.02, 40.0, 10.0,
+                                     origin=self.origin, source="the files", raw=error, raw_sha256="f" * 64)
+
         def allowance(self) -> Any:
             left = _heard("left", "")
             return ("ibm_open", float(left)) if left else None
@@ -133,8 +148,10 @@ def _adapter_class() -> Any:
 
 
 def _with_files(name: str, engine: Any, tenant_id: str) -> Any:
+    from qcompass_router.calibration import CalibrationCache
+
     assert name == "braket"
-    adapter = _adapter_class()(guard=qpu_jobs._guard(engine, tenant_id))
+    adapter = _adapter_class()(guard=qpu_jobs._guard(engine, tenant_id), calibration=CalibrationCache(engine))
     adapter.idempotent = _heard("idempotent", "no") == "yes"
     return adapter
 
@@ -154,5 +171,12 @@ def reconcile(ctx: Any) -> dict[str, Any]:
     return qpu_billing.handle_qpu_reconcile(ctx)
 
 
-HANDLERS = {"qpu.submit": submit, "qpu.poll": poll, "qpu.reconcile": reconcile,
+def pull(ctx: Any) -> dict[str, Any]:
+    from qcompass_router import providers
+
+    providers.ALL_ADAPTERS = (_adapter_class(),)  # type: ignore[assignment]
+    return calibration_job.handle_calibration_pull(ctx)
+
+
+HANDLERS = {"qpu.submit": submit, "qpu.poll": poll, "qpu.reconcile": reconcile, "calibration.pull": pull,
             "pricing.refresh": qpu_billing.handle_pricing_refresh}

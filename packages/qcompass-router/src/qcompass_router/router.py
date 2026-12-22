@@ -296,11 +296,11 @@ class Router:
                         shots=req.shots, total_usd=0.0, source="seed",
                     ),
                     free_tier=tier,
-                    stale=False,
+                    stale=self._is_stale(adapter.name, info.name),
                 ))
         if not covered:
             return None
-        chosen, calibration = self._first_without_drift(covered)
+        chosen, calibration = self._first_without_drift(sorted(covered, key=lambda c: c.stale))
         return self._build_decision(
             chosen, calibration, reason=f"budget=0 → free tier {chosen.free_tier} covers {chosen.info.name}.",
         )

@@ -46,7 +46,7 @@ class Read:
 
     @property
     def failed(self) -> bool:
-        """The provider should have answered and did not: worth another attempt."""
+        """The provider should have answered and did not."""
         return bool(self.not_read)
 
     def to_dict(self) -> dict[str, object]:

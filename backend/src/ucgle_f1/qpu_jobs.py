@@ -31,6 +31,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import os
 import uuid
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -121,12 +122,8 @@ class QpuStore:
             created = conn.execute(
                 text(
                     "insert into public.qpu_jobs (tenant_id, run_id, provider, backend, client_token, "
-                    "shots, program_sha256, origin, calibration) values (cast(:tenant as uuid), :run, "
-                    ":provider, :backend, :token, :shots, :sha, :origin, ("
-                    # The newest snapshot of the device this deployment has (R7).
-                    " select to_jsonb(c) from public.router_calibration_devices c "
-                    " where c.provider = :provider and c.backend = :backend "
-                    " order by c.recorded_at desc limit 1)) "
+                    "shots, program_sha256, origin) values (cast(:tenant as uuid), :run, "
+                    ":provider, :backend, :token, :shots, :sha, :origin) "
                     "on conflict (client_token) do nothing returning id"
                 ),
                 {"tenant": job.tenant_id, "run": job.run_id, "provider": provider, "backend": backend,
@@ -160,6 +157,26 @@ class QpuStore:
                 ),
                 {"token": token, "job": public_job_id(handle.job_id), "handle": _dumps(handle.to_dict())},
             )
+
+    def calibrated(self, token: str, device: str) -> datetime | None:
+        """Keep the newest calibration of the device that runs the job (R7); when it was read.
+
+        For a live job, never an example or our replica's.
+        """
+        with self.engine.begin() as conn:
+            row = conn.execute(
+                text(
+                    "update public.qpu_jobs j set calibration = to_jsonb(c) from ("
+                    " select d.* from public.router_calibration_devices d "
+                    " join public.qpu_jobs q on q.provider = d.provider and q.client_token = :token "
+                    " where d.backend = :device and d.origin <> 'seed' "
+                    " and (d.origin <> 'replica' or q.origin = 'replica') "
+                    " order by d.recorded_at desc limit 1) c "
+                    "where j.client_token = :token returning c.recorded_at"
+                ),
+                {"token": token, "device": device},
+            ).first()
+        return None if row is None else row[0]
 
     def progress(self, token: str, state: str, *, provider_status: str = "") -> None:
         """What the provider said while the job is open."""
@@ -269,13 +286,15 @@ def _charge(engine: Engine, tenant_id: str, amount: Decimal) -> bool:
 
 def _adapter(provider: str, engine: Engine, tenant_id: str) -> CloudAdapter:
     try:
+        from qcompass_router.calibration import CalibrationCache
         from qcompass_router.providers import ALL_ADAPTERS
-        from qcompass_router.providers._cloud import CloudAdapter
+        from qcompass_router.providers._cloud import REPLICA_ENV, CloudAdapter
     except ImportError:
         raise ServiceError("NOT_IMPLEMENTED", "This worker cannot reach quantum providers.") from None
     for cls in ALL_ADAPTERS:
         if cls.name == provider and issubclass(cls, CloudAdapter):
-            return cls(guard=_guard(engine, tenant_id))
+            history = CalibrationCache(engine, replica=bool(os.environ.get(REPLICA_ENV, "").strip()))
+            return cls(guard=_guard(engine, tenant_id), calibration=history)
     raise ServiceError("INVALID_INPUT", "There is no such quantum provider.")
 
 
@@ -326,8 +345,31 @@ def handle_qpu_submit(ctx: JobContext) -> dict[str, Any]:
         raise ServiceError("UPSTREAM_FAILURE", _UNCONFIRMED)
     store.submitted(token, handle)
     store.poll_later(job, row["id"], poll_delay(0))
+    _keep_calibration(store, adapter, handle, token)
     _emit(ctx, "submitted", provider=provider, backend=backend, job_id=public_job_id(handle.job_id))
     return _answer(row["id"], public_job_id(handle.job_id))
+
+
+def _keep_calibration(store: QpuStore, adapter: CloudAdapter, handle: JobHandle, token: str) -> None:
+    """Store the calibration the job runs on; read it now if today's is not there yet.
+
+    The job is sent and its id stored already, so nothing here can fail it.
+    """
+    from qcompass_router.calibration import CalibrationCache
+
+    device = str(handle.metadata.get("device", handle.backend))
+    try:
+        read_at = store.calibrated(token, device)
+        if read_at is not None and read_at.astimezone(UTC).date() == datetime.now(UTC).date():
+            return
+        if device not in adapter.calibrated_devices():
+            return
+        snapshot = adapter.read_calibration(device)
+        if snapshot is not None:
+            CalibrationCache(store.engine).record_device(snapshot)
+            store.calibrated(token, device)
+    except Exception as exc:
+        log.warning("no calibration of %s/%s for a job: %s", handle.provider, device, traced(exc))
 
 
 def _look_up(adapter: CloudAdapter, source: str, shots: int, backend: str, token: str) -> JobHandle | None:
@@ -350,6 +392,7 @@ def _ended(row: dict[str, Any]) -> NoReturn:
 def _problem(exc: Exception) -> ServiceError:
     """Why a job was not sent, in words a client may read."""
     from qcompass_core.errors import BackendUnavailableError
+    from qcompass_router.calibration import CalibrationDrift
     from qcompass_router.job_protocol import (
         MissingCredentials,
         SpendRefused,
@@ -362,6 +405,9 @@ def _problem(exc: Exception) -> ServiceError:
     if isinstance(exc, SpendRefused):  # its text names what the deployment has spent
         return ServiceError("BUDGET_EXCEEDED", "This deployment's spending limit for quantum hardware does not "
                                                "allow the job, or the backend has no published price.")
+    if isinstance(exc, CalibrationDrift):
+        return ServiceError("UPSTREAM_FAILURE", "The device's calibration has changed too much within a week, so the "
+                                                "job was not sent. Choose another device, or try again tomorrow.")
     if isinstance(exc, MissingCredentials):
         return ServiceError("NOT_IMPLEMENTED", "This deployment has no account at that provider.")
     if isinstance(exc, UnsupportedProgram):

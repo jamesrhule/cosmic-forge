@@ -37,6 +37,7 @@ JOB_KINDS = (
     "qpu.poll",
     "qpu.reconcile",
     "pricing.refresh",
+    "calibration.pull",
     "patch.dryrun",
 )
 COMPUTE_CLASSES = ("cpu", "gpu_small", "gpu_large", "qpu", "edge")

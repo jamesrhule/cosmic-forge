@@ -48,6 +48,7 @@ from multiprocessing.connection import Connection
 from multiprocessing.connection import wait as wait_for
 from typing import Any
 
+from .calibration_job import handle_calibration_pull
 from .jobs import COMPUTE_CLASSES, JOB_KINDS, TERMINAL_RUN_STATUSES, Job, JobQueue, RunFailure
 from .proc_limits import cap_address_space, memory_limit_bytes, resident_bytes
 from .proc_limits import confine_child as _confine_child
@@ -347,6 +348,7 @@ HANDLERS: dict[str, Handler] = {
     "qpu.poll": handle_qpu_poll,
     "qpu.reconcile": handle_qpu_reconcile,
     "pricing.refresh": handle_pricing_refresh,
+    "calibration.pull": handle_calibration_pull,
     "patch.dryrun": _owned_elsewhere("P3-08/P5-05"),
 }
 assert set(HANDLERS) == set(JOB_KINDS)

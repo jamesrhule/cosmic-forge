@@ -78,6 +78,8 @@ TABLES: dict[str, tuple[str, str, str]] = {
     # Router and bench stores.
     "router_calibration_daily": ("", "r", "raw"),
     "router_calibration_devices": ("", "r", "raw"),
+    # The documents the snapshots were read from (P2-03): the service's, never changed.
+    "router_calibration_raw": ("", "", "ra"),
     "router_pricing_cache": ("", "r", "raw"),
     "router_free_tier_ledger": ("", "r", "raw"),
     "bench_runs": ("r", "r", "ra"),
