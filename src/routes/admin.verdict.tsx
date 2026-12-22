@@ -3,6 +3,7 @@ import { FEATURES } from "@/config/features";
 import { useAuth } from "@/lib/auth";
 import { useServiceData } from "@/hooks/use-service-data";
 import { getVerdictReport } from "@/services/qcompass/verdict";
+import { DataErrorPanel } from "@/components/data-error-panel";
 import { ServiceErrorPanel } from "@/components/service-error";
 import { SyntheticBadge } from "@/components/qcompass/synthetic-badge";
 import { Card } from "@/components/ui/card";
@@ -25,9 +26,21 @@ export const Route = createFileRoute("/admin/verdict")({
  * matter (r2-capabilities-6).
  */
 function VerdictPage() {
-  const { hasRole, rolesLoading } = useAuth();
+  const { hasRole, rolesLoading, rolesError, retryRoles } = useAuth();
   if (rolesLoading) {
     return <p className="p-6 text-xs text-muted-foreground">Checking your access…</p>;
+  }
+  if (rolesError) {
+    // Not "you are no admin": nobody could tell.
+    return (
+      <div className="mx-auto max-w-2xl p-6" data-testid="verdict-access-error">
+        <DataErrorPanel
+          title="Couldn't check your access"
+          description={`Your roles could not be read, so this page can't tell whether you are an admin. Try again in a moment. (${rolesError.message})`}
+          onRetry={() => void retryRoles()}
+        />
+      </div>
+    );
   }
   if (!hasRole("admin")) {
     return (
@@ -49,7 +62,8 @@ function LatestVerdict() {
     <div className="mx-auto max-w-4xl space-y-4 p-6">
       <h1 className="text-2xl font-semibold">QCompass · Phase-3 verdict</h1>
       {loaded.state === "error" ? (
-        loaded.error.code === "NOT_FOUND" ? (
+        // Any other 404 (no such tenant, an API without this route) is an error.
+        loaded.error.apiCode === "NO_VERDICT_REPORT" ? (
           <p className="text-sm text-muted-foreground" data-testid="verdict-none">
             No verdict report has been published yet.
           </p>

@@ -253,6 +253,26 @@ describe("the Configurator while the API is away", () => {
     await waitFor(() => expect(status.getAttribute("data-status")).toBe("lost"));
     expect(status.textContent).toContain("connection lost");
     expect(status.textContent).toContain("it may still be going");
+
+    // g1fe-reconnect-queued: the API is still away, so nobody has said "queued".
+    const shown = new Set<string>();
+    const note = () => shown.add(`${status.getAttribute("data-status")} ${status.textContent}`);
+    const watch = new MutationObserver(note);
+    watch.observe(status, {
+      attributes: true,
+      childList: true,
+      characterData: true,
+      subtree: true,
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Reconnect" }));
+    note();
+    await waitFor(() => expect(status.textContent).toContain("Reconnecting to the run…"));
+    watch.disconnect();
+    expect([...shown].filter((s) => !/^running .*running 50%/.test(s))).toEqual([]);
+    expect(status.textContent).not.toContain("may still be going");
+
+    await act(() => vi.advanceTimersByTimeAsync(MAX_STREAM_RECONNECTS * 15_000));
+    await waitFor(() => expect(status.getAttribute("data-status")).toBe("lost"));
     finishRun();
     await startApi();
     fireEvent.click(screen.getByRole("button", { name: "Reconnect" }));
