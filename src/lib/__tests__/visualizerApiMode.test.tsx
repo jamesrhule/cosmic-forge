@@ -118,13 +118,21 @@ vi.mock("@/components/visualizer/panel-phase-space", () => ({ PhaseSpaceCanvas: 
 vi.mock("@/components/visualizer/panel-gb-window", () => ({ GBWindowTimeline: () => null }));
 vi.mock("@/components/visualizer/panel-sgwb", () => ({ SGWBSnapshotPlot: () => null }));
 vi.mock("@/components/visualizer/panel-anomaly", () => ({ AnomalyIntegrandPlot: () => null }));
-vi.mock("@/components/visualizer/panel-lepton-flow", () => ({ LeptonFlowSankey: () => null }));
+vi.mock("@/components/visualizer/panel-lepton-flow", () => ({
+  LeptonFlowSankey: ({ timelineA }: { timelineA: BakedVisualizationTimeline | null }) => (
+    <p data-testid="lepton-flow-refusal">{timelineA?.meta.engine?.refusals.eta_B}</p>
+  ),
+}));
 vi.mock("@/components/visualizer/panel-formula", () => ({ FormulaOverlay: () => null }));
 vi.mock("@/components/visualizer/transport-bar", () => ({ TransportBar: () => null }));
 vi.mock("@/components/visualizer/keymap-overlay", () => ({ KeymapOverlay: () => null }));
 vi.mock("@/components/dev/fps-overlay", () => ({ FpsOverlay: () => null }));
 
 import "@/lib/domains/cosmology.ucglef1";
+import { readTimelineStore } from "@/lib/visualizer/zarrTimeline";
+import { editManifest, editStore } from "@/lib/visualizer/__tests__/editStore";
+import { useVisualizerStore } from "@/store/visualizer";
+import type { BakedVisualizationTimeline } from "@/types/visualizer";
 import {
   getVisualization,
   hasVisualization,
@@ -364,14 +372,168 @@ describe("/domains/cosmology.ucglef1/visualizer/$id in an API build (c5, P4-03)"
   });
 });
 
-describe("no Live toggle in an API build (c5)", () => {
-  it("streamVisualization is NOT_IMPLEMENTED and reads no fixture", async () => {
-    const it = streamVisualization("qc_real_1")[Symbol.asyncIterator]();
-    await expect(it.next()).rejects.toMatchObject({ code: "NOT_IMPLEMENTED" });
+// P4-05: a run that is being computed brings its own frames. The bundled demo stream is
+// never replayed in an API build (c5).
+describe("the stream of a run in an API build", () => {
+  class FakeSocket extends EventTarget {
+    static OPEN = 1;
+    static all: FakeSocket[] = [];
+    binaryType = "blob";
+    readyState = 1;
+    constructor(readonly url: string) {
+      super();
+      FakeSocket.all.push(this);
+    }
+    close() {
+      if (this.readyState === 3) return;
+      this.readyState = 3;
+      this.dispatchEvent(new Event("close"));
+    }
+    say(message: object) {
+      const bytes = new TextEncoder().encode(JSON.stringify(message));
+      const data = new ArrayBuffer(bytes.byteLength);
+      new Uint8Array(data).set(bytes);
+      this.dispatchEvent(new MessageEvent("message", { data }));
+    }
+  }
+  const VIZ = resolve(__dirname, "../../../public/fixtures/visualizations");
+  const STORE = (() => {
+    const file = readFileSync(resolve(VIZ, "kawai-kim-natural.zarr.zip"));
+    return file.buffer.slice(file.byteOffset, file.byteOffset + file.length) as ArrayBuffer;
+  })();
+
+  const openPage = (runId: string) => {
+    const { component: Page } = RunVisualizerLazyRoute.options as unknown as {
+      component: () => ReactNode;
+    };
+    h.route.params = { runId };
+    h.route.loaderData = { api: true, runIds: [], syntheticRunIds: [] };
+    render(<Page />);
+  };
+
+  beforeEach(() => {
+    FakeSocket.all = [];
+    vi.stubGlobal("WebSocket", FakeSocket);
+  });
+
+  /** The messages a run sends while M4 works: the store's frames, without what M4 and M5 decide. */
+  async function liveMessages() {
+    let manifest: Record<string, unknown> = {};
+    editStore(STORE, (entries) => editManifest(entries, (m) => void (manifest = m)));
+    const { frames } = await readTimelineStore(STORE, "x");
+    const metadata = manifest.metadata as Record<string, unknown>;
+    return {
+      header: {
+        type: "header",
+        seq: 1,
+        tau: 0,
+        payload: {
+          status: "live",
+          n_frames: frames.length,
+          manifest: {
+            ...manifest,
+            metadata: { ...metadata, refusals: { eta_B: "not computed yet: M4 is at work" } },
+          },
+        },
+      },
+      frames: frames.map((f, i) => ({
+        type: "frame",
+        seq: i + 2,
+        tau: f.tau,
+        frame: i,
+        payload: { ...f, anomaly_integrand: null, sgwb_snapshot: null },
+      })),
+    };
+  }
+
+  it("streamVisualization yields the run's own frames and reads no fixture", async () => {
+    const got: unknown[] = [];
+    const reading = (async () => {
+      for await (const f of streamVisualization("qc_real_1")) got.push(f);
+    })();
+    await vi.waitFor(() => expect(FakeSocket.all).toHaveLength(1));
+    const { frames } = await liveMessages();
+    FakeSocket.all[0].say(frames[3]);
+    FakeSocket.all[0].say({ type: "end", seq: 0, tau: 0, payload: {} });
+    await reading;
+    expect(got).toHaveLength(1);
+    expect(got[0]).toMatchObject({ tau: frames[3].tau, phase: "inflation" });
     expect(h.fixtureReads).toEqual([]);
   });
 
-  it("the six-panel surface shows no stream toggle", async () => {
+  it("an error message of the stream is an error, not a short run", async () => {
+    const reading = (async () => {
+      for await (const _ of streamVisualization("qc_real_1"));
+    })();
+    await vi.waitFor(() => expect(FakeSocket.all).toHaveLength(1));
+    FakeSocket.all[0].say({ type: "error", seq: 0, tau: 0, payload: { message: "cut" } });
+    await expect(reading).rejects.toMatchObject({ code: "UPSTREAM_FAILURE", message: "cut" });
+  });
+
+  it("the page draws the run while it is computed, follows it, and then shows the baked store", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      h.why = { detail: "The run is not finished.", pending: true };
+      openPage("qc_live");
+      expect(await screen.findByTestId("visualizer-no-timeline")).toBeTruthy();
+      await vi.waitFor(() => expect(FakeSocket.all).toHaveLength(1));
+      expect(FakeSocket.all[0].url).toBe(
+        "ws://api.test/ws/qcompass/domains/cosmology.ucglef1/runs/qc_live/visualization",
+      );
+      const { header, frames } = await liveMessages();
+      const socket = FakeSocket.all[0];
+      socket.say(header);
+      frames.forEach((f) => socket.say(f));
+      socket.say({ type: "stats", seq: 0, tau: 0, payload: { frames_dropped: 7 } });
+      await act(() => vi.advanceTimersByTimeAsync(500));
+      expect(await screen.findByTestId("visualizer-layout")).toBeTruthy();
+      const live = screen.getByTestId("live-run-control").textContent;
+      expect(live).toContain("Live");
+      expect(live).toContain(`${frames.length}`);
+      expect(screen.getByTestId("stream-frames-dropped").textContent).toBe("7 dropped");
+      // What M4 and M5 decide is said to be missing, never filled in.
+      expect(screen.getByTestId("lepton-flow-refusal").textContent).toContain("not computed yet");
+      expect(document.body.textContent).not.toMatch(/synthetic/i);
+      // It follows the newest frame that has modes, the end of M3's window.
+      const newest = frames.map((f) => f.payload.modes.length > 0).lastIndexOf(true);
+      expect(useVisualizerStore.getState().currentFrameIndex).toBe(newest);
+
+      // The reader looks around: the run goes on, the page stays.
+      act(() => screen.getByRole("button", { name: "Follow the run" }).click());
+      act(() => useVisualizerStore.getState().seek(3));
+      socket.say({ ...frames[0], seq: 9999 });
+      await act(() => vi.advanceTimersByTimeAsync(500));
+      expect(useVisualizerStore.getState().currentFrameIndex).toBe(3);
+
+      h.store = STORE;
+      socket.say({ type: "end", seq: 0, tau: 0, payload: { status: "baked" } });
+      await act(() => vi.advanceTimersByTimeAsync(500));
+      await vi.waitFor(() => expect(screen.queryByTestId("live-run-control")).toBeNull());
+      expect(screen.getByTestId("visualizer-layout")).toBeTruthy();
+      expect(useVisualizerStore.getState().currentFrameIndex).toBe(3);
+      expect(screen.getByTestId("lepton-flow-refusal").textContent).toContain("not converged");
+      expect(FakeSocket.all).toHaveLength(1);
+      expect([h.fixtureReads, h.storageReads]).toEqual([[], []]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("a connection that breaks is opened again", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      h.why = { detail: "The run is not finished.", pending: true };
+      openPage("qc_live");
+      await vi.waitFor(() => expect(FakeSocket.all).toHaveLength(1));
+      FakeSocket.all[0].close();
+      await act(() => vi.advanceTimersByTimeAsync(1500));
+      await vi.waitFor(() => expect(FakeSocket.all.length).toBeGreaterThanOrEqual(2));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("a baked run's surface shows no stream toggle", async () => {
     const { VisualizerLayout } = await import("@/components/visualizer/visualizer-layout");
     const timeline = { runId: "qc_real_1", frames: [] } as never;
     render(<VisualizerLayout timelineA={timeline} timelineB={null} toolbarLead={null} />);

@@ -2,10 +2,15 @@
 
 from __future__ import annotations
 
+import json
+import shutil
+from pathlib import Path
+
 import numpy as np
 import pytest
 
 from cosmic_forge_viz.alignment import Axis, align
+from cosmic_forge_viz.cli import main
 
 
 def _run(starts: dict[str, float], end: float, n: int, seed: int) -> Axis:
@@ -111,3 +116,25 @@ def test_one_frame_and_unordered_frames() -> None:
         align(one, Axis([1.0, 0.0], ["x", "x"], "s"))
     with pytest.raises(ValueError, match="run A has no timeline"):
         align(Axis([], [], "s"), one)
+
+
+FIXTURES = Path(__file__).resolve().parents[3] / "public" / "fixtures"
+
+
+def test_the_bundled_alignments_are_this_module_s(tmp_path: Path) -> None:
+    """The offline workbench looks up what the API would answer (``cosmic-forge-viz alignments``)."""
+    assert main(["alignments", str(FIXTURES), "--check"]) == 0
+    bundled = json.loads((FIXTURES / "visualizations" / "alignments.json").read_text(encoding="utf-8"))
+    runs = [e["runId"] for e in json.loads((FIXTURES / "visualizations" / "index.json").read_text(encoding="utf-8"))]
+    assert set(bundled["pairs"]) == {f"{a}|{b}" for a in runs for b in runs if a != b}
+    # Computed timelines are over N − N_end, the synthetic demos over τ: only phases in common.
+    mixed = bundled["pairs"]["kawai-kim-natural|f2-nieh-yan-demo"]
+    assert mixed["by_axis"] is None and len(mixed["by_phase"]) == 236
+    assert bundled["pairs"]["kawai-kim-natural|starobinsky-standard"]["by_axis"] is not None
+
+    shutil.copytree(FIXTURES / "visualizations", tmp_path / "visualizations")
+    stale = tmp_path / "visualizations" / "alignments.json"
+    stale.write_text(stale.read_text(encoding="utf-8").replace("[0,", "[1,", 1), encoding="utf-8")
+    assert main(["alignments", str(tmp_path), "--check"]) == 1
+    assert main(["alignments", str(tmp_path)]) == 0
+    assert main(["alignments", str(tmp_path), "--check"]) == 0

@@ -5,7 +5,7 @@ import { EmptyPanel } from "@/components/visualizer/empty-panel";
 import { PanelContextMenu } from "@/components/visualizer/panel-context-menu";
 import { PanelSkeleton } from "@/components/visualizer/panel-skeleton";
 import { Served } from "@/components/visualizer/served";
-import { useVisualizerStore } from "@/store/visualizer";
+import { useFrameOf } from "@/hooks/useFrameAt";
 import { useChat } from "@/store/ui";
 import type { BakedVisualizationTimeline } from "@/types/visualizer";
 
@@ -101,7 +101,8 @@ const Canvas2DFallback = forwardRef<HTMLCanvasElement, FallbackProps>(function C
     else if (ref) (ref as React.MutableRefObject<HTMLCanvasElement | null>).current = el;
   };
 
-  const frame = useVisualizerStore((s) => s.currentFrameIndex);
+  const frameA = useFrameOf(timelineA);
+  const frameB = useFrameOf(timelineB);
 
   useEffect(() => {
     const canvas = localRef.current;
@@ -133,9 +134,9 @@ const Canvas2DFallback = forwardRef<HTMLCanvasElement, FallbackProps>(function C
       ctx.stroke();
     }
 
-    drawTimeline(ctx, rect, timelineA, frame, 0);
-    if (timelineB) drawTimeline(ctx, rect, timelineB, frame, 1);
-  }, [frame, timelineA, timelineB]);
+    if (frameA !== null) drawTimeline(ctx, rect, timelineA, frameA, 0);
+    if (timelineB && frameB !== null) drawTimeline(ctx, rect, timelineB, frameB, 1);
+  }, [frameA, frameB, timelineA, timelineB]);
 
   return <canvas ref={setRefs} className="h-full w-full" aria-label="Phase space (2D fallback)" />;
 });
@@ -144,10 +145,9 @@ function drawTimeline(
   ctx: CanvasRenderingContext2D,
   rect: DOMRect,
   timeline: BakedVisualizationTimeline,
-  masterFrame: number,
+  idx: number,
   variant: 0 | 1,
 ) {
-  const idx = Math.min(masterFrame, timeline.frames.length - 1);
   const positions = timeline.baked.positions[idx];
   const colors = timeline.baked.colors[idx];
   const count = timeline.baked.modeCount[idx];
@@ -173,7 +173,7 @@ function drawTimeline(
 /* ─── What the points are, for a computed timeline ─────────────── */
 
 function ModeNote({ timeline }: { timeline: BakedVisualizationTimeline }) {
-  const frame = useVisualizerStore((s) => s.currentFrameIndex);
+  const frame = useFrameOf(timeline) ?? 0;
   const engine = timeline.meta.engine;
   if (!engine) return null;
   const modes = timeline.frames[frame]?.modes.length ?? 0;
@@ -207,7 +207,7 @@ function ModeNote({ timeline }: { timeline: BakedVisualizationTimeline }) {
 /* ─── Pin-frame corner badge ────────────────────────────────────── */
 
 function PinFrameCorner({ timelineA }: { timelineA: BakedVisualizationTimeline }) {
-  const frame = useVisualizerStore((s) => s.currentFrameIndex);
+  const frame = useFrameOf(timelineA) ?? 0;
   const addContext = useChat((s) => s.addContext);
   const setOpen = useChat((s) => s.setOpen);
   const tau = timelineA.frames[frame]?.tau ?? 0;

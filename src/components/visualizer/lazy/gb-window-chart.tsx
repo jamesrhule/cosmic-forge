@@ -42,6 +42,8 @@ export interface GBWindowChartProps {
   series: GBWindowSeries[];
   phaseBands: PhaseBand[];
   currentTau: number;
+  /** Where the partner run stands on the axis now. */
+  partnerTau: number | null;
   axisLabel: string;
   axisName: string;
   /** Places and labels of a logarithmic axis; `null` for a linear one. */
@@ -63,6 +65,7 @@ export default function GBWindowChart({
   series,
   phaseBands,
   currentTau,
+  partnerTau,
   axisLabel,
   axisName,
   ticks,
@@ -142,6 +145,16 @@ export default function GBWindowChart({
         strokeWidth={1.5}
         ifOverflow="extendDomain"
       />
+      {partnerTau === null ? null : (
+        <ReferenceLine
+          x={partnerTau}
+          stroke="var(--color-accent-indigo)"
+          strokeOpacity={0.5}
+          strokeDasharray="2 2"
+          strokeWidth={1.4}
+          ifOverflow="extendDomain"
+        />
+      )}
       {series.map((s) => (
         <Line
           key={s.key}

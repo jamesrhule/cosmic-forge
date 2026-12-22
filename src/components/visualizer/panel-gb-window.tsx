@@ -5,7 +5,7 @@ import { PanelContextMenu } from "@/components/visualizer/panel-context-menu";
 import { PanelSkeleton } from "@/components/visualizer/panel-skeleton";
 import { Served } from "@/components/visualizer/served";
 import type { GBWindowRow, GBWindowSeries } from "@/components/visualizer/lazy/gb-window-chart";
-import { useVisualizerStore } from "@/store/visualizer";
+import { useFrameOf, useSeekIn } from "@/hooks/useFrameAt";
 import { signedLog10, signedLogTicks } from "@/lib/visualizer/displayTransforms";
 import type { BakedVisualizationTimeline, Phase, VisualizationFrame } from "@/types/visualizer";
 
@@ -58,8 +58,9 @@ const has = (timeline: BakedVisualizationTimeline, column: Column) =>
  * resize observation stay here; only the chart JSX is in the chunk.
  */
 export function GBWindowTimeline({ timelineA, timelineB }: GBWindowTimelineProps) {
-  const seek = useVisualizerStore((s) => s.seek);
-  const currentFrameIndex = useVisualizerStore((s) => s.currentFrameIndex);
+  const seek = useSeekIn(timelineA);
+  const frameA = useFrameOf(timelineA);
+  const frameB = useFrameOf(timelineB ?? null);
   const containerRef = useRef<HTMLDivElement | null>(null);
 
   const { data, series, linearBelow, ticks } = useMemo(() => {
@@ -126,7 +127,7 @@ export function GBWindowTimeline({ timelineA, timelineB }: GBWindowTimelineProps
     );
   }
 
-  const frame = timelineA.frames[currentFrameIndex] ?? timelineA.frames[0];
+  const frame = timelineA.frames[frameA ?? 0] ?? timelineA.frames[0];
   const axis = timelineA.meta.engine?.axis;
 
   return (
@@ -156,6 +157,7 @@ export function GBWindowTimeline({ timelineA, timelineB }: GBWindowTimelineProps
                   series={series}
                   phaseBands={phaseBandsFor(timelineA)}
                   currentTau={frame.tau}
+                  partnerTau={frameB === null ? null : (timelineB?.frames[frameB]?.tau ?? null)}
                   axisLabel={axis ? `${axis.label} (${axis.unit})` : "τ (e-folds)"}
                   axisName={axis?.label ?? "τ"}
                   ticks={ticks}

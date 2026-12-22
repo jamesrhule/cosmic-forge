@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createLazyFileRoute, getRouteApi, Link, useNavigate } from "@tanstack/react-router";
-import { VisualizerLayout } from "@/components/visualizer/visualizer-layout";
+import { VisualizerLayout, type LiveControl } from "@/components/visualizer/visualizer-layout";
 import { RunPicker } from "@/components/visualizer/run-picker";
 import { useVisualizerStore } from "@/store/visualizer";
 import { track } from "@/lib/telemetry";
@@ -14,7 +14,9 @@ import {
 } from "@/services/visualizer";
 import { ServiceErrorPanel } from "@/components/service-error";
 import { VisualizerRunSkeleton } from "@/components/loading/route-skeletons";
+import { getFrameAlignment } from "@/services/runComparison";
 import { useServiceData } from "@/hooks/use-service-data";
+import { useLiveTimeline } from "@/hooks/useLiveTimeline";
 import { SyntheticBadge } from "@/components/qcompass/synthetic-badge";
 import { useCosmologyRuns } from "@/hooks/use-cosmology-runs";
 import type { RunLoaderData, RunVisualizationLoaderData } from "./visualizer.$runId";
@@ -42,9 +44,18 @@ function VisualizerRunRoute() {
 /** How often to ask again while the worker is still at it. */
 const PENDING_POLL_MS = 3000;
 
+/** A partner run's timeline and how it stands beside the page's own; or why it can't be drawn. */
+async function getPartner(runId: string, partner: string) {
+  const b = await getComputedTimeline(partner);
+  if (!isTimeline(b)) return { problem: b.detail };
+  return { b, alignment: await getFrameAlignment(runId, partner) };
+}
+
 /**
  * A run of the compute API: its own timeline, or why it has none. Nothing else is
- * ever drawn under its id (R7).
+ * ever drawn under its id (R7). While the run is being computed the page follows it
+ * (P4-05): what is drawn then are the frames the worker sends as it computes them, the
+ * same ones the baked timeline has.
  */
 function ComputedRun() {
   const { runId } = routeApi.useParams();
@@ -52,22 +63,32 @@ function ComputedRun() {
   const [asked, setAsked] = useState(0);
   const partner = runB && runB !== runId ? runB : null;
   const a = useServiceData(() => getComputedTimeline(runId), "visualization", [runId, asked]);
+  const own = a.state === "ready" && isTimeline(a.data) ? a.data : null;
+  // A partner needs both timelines: the page's own must be baked to be aligned.
+  const wanted = own ? partner : null;
   const b = useServiceData(
-    () => (partner ? getComputedTimeline(partner) : Promise.resolve(null)),
+    () => (wanted ? getPartner(runId, wanted) : Promise.resolve(null)),
     "visualization",
-    [partner],
+    [runId, wanted],
   );
 
   // While it is being baked the page keeps its message; it doesn't flash "loading".
   const [last, setLast] = useState<NoTimeline | null>(null);
   useEffect(() => setLast(null), [runId]);
   useEffect(() => {
-    if (a.state !== "ready" || isTimeline(a.data)) return;
+    if (a.state !== "ready") return;
+    if (isTimeline(a.data)) return setLast(null);
     setLast(a.data);
     if (!a.data.pending) return;
     const timer = setTimeout(() => setAsked((n) => n + 1), PENDING_POLL_MS);
     return () => clearTimeout(timer);
   }, [a]);
+
+  const reload = useCallback(() => setAsked((n) => n + 1), []);
+  const pending = !own && (last?.pending ?? false);
+  const view = useLiveTimeline(runId, pending, reload);
+  const [following, setFollowing] = useState(true);
+  useEffect(() => setFollowing(true), [runId]);
 
   if (a.state === "error") {
     return (
@@ -80,23 +101,28 @@ function ComputedRun() {
       </div>
     );
   }
-  if (a.state === "ready" && isTimeline(a.data)) {
-    if (b.state === "loading") return <VisualizerRunSkeleton />;
+  if (own) {
+    if (partner && b.state === "loading") return <VisualizerRunSkeleton />;
+    const beside = b.state === "ready" ? b.data : null;
     return (
       <VisualizerRun
-        loaded={{
-          a: a.data,
-          b: b.state === "ready" && b.data && isTimeline(b.data) ? b.data : null,
-        }}
+        loaded={{ a: own, b: beside?.b ?? null, alignment: beside?.alignment ?? null }}
         partnerProblem={
           partner === null
             ? null
             : b.state === "error"
               ? b.error.description
-              : b.data && !isTimeline(b.data)
-                ? b.data.detail
-                : null
+              : (beside?.problem ?? null)
         }
+      />
+    );
+  }
+  if (view?.timeline) {
+    return (
+      <VisualizerRun
+        loaded={{ a: view.timeline, b: null, alignment: null }}
+        partnerProblem={partner ? "it can be shown when this run’s own timeline is baked" : null}
+        live={{ view, following, onFollow: setFollowing }}
       />
     );
   }
@@ -140,10 +166,13 @@ function ComputedRun() {
 function VisualizerRun({
   loaded,
   partnerProblem = null,
+  live = null,
 }: {
   loaded: RunVisualizationLoaderData;
   /** Why the asked partner run is not drawn. */
   partnerProblem?: string | null;
+  /** The run is being computed. */
+  live?: LiveControl | null;
 }) {
   // SSR-dehydrated loader data loses the non-enumerable `baked` buffers.
   const a = ensureBaked(loaded.a);
@@ -221,6 +250,15 @@ function VisualizerRun({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [a.runId]);
 
+  // A followed run: the transport stays at the newest frame that has modes.
+  const newest = live?.following ? live.view.newest : null;
+  useEffect(() => {
+    if (newest !== null) seek(newest);
+  }, [newest, a, seek]);
+
+  const followed = useRef(false);
+  followed.current = live?.following ?? false;
+
   // Push transport state back to the URL with a debounce so scrubbing
   // doesn't spam history. `replace: true` keeps the browser back stack
   // anchored to the route entry, not every frame.
@@ -253,7 +291,9 @@ function VisualizerRun({
       }),
       ({ f, m, p }) => {
         const changed = f !== lastFrame || m !== lastMode || p !== lastPhase;
-        if (!changed) return;
+        // A followed run moves by itself, several times a second: that is no place to
+        // come back to, and WebKit refuses 100 history entries in 30 seconds.
+        if (!changed || followed.current) return;
         lastFrame = f;
         lastMode = m;
         lastPhase = p;
@@ -275,6 +315,8 @@ function VisualizerRun({
       <VisualizerLayout
         timelineA={a}
         timelineB={b}
+        alignment={loaded.alignment}
+        live={live}
         toolbarLead={
           <div className="flex items-center gap-2 text-xs" data-testid="cosmology-run-header">
             <Link

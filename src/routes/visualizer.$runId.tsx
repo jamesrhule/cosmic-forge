@@ -1,6 +1,7 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { useRouter, type ErrorComponentProps } from "@tanstack/react-router";
 import { Link } from "@tanstack/react-router";
+import { getFrameAlignment, type FrameAlignment } from "@/services/runComparison";
 import { getVisualization } from "@/services/visualizer";
 import { usesApi } from "@/lib/sdk";
 import { ServiceError } from "@/types/domain";
@@ -13,6 +14,8 @@ import type { VisualizerSearch } from "@/lib/visualizerSearch";
 export interface RunVisualizationLoaderData {
   a: BakedVisualizationTimeline;
   b: BakedVisualizationTimeline | null;
+  /** Which frame of `b` stands beside each frame of `a`. */
+  alignment: FrameAlignment | null;
 }
 
 /**
@@ -73,11 +76,12 @@ export const Route = createFileRoute("/visualizer/$runId")({
     const { runB } = deps as { runB: string | undefined };
     try {
       const wantPartner = runB && runB !== params.runId;
-      const [a, b] = await Promise.all([
+      const [a, b, alignment] = await Promise.all([
         getVisualization(params.runId),
-        wantPartner ? getVisualization(runB!) : Promise.resolve(null),
+        wantPartner ? getVisualization(runB!) : null,
+        wantPartner ? getFrameAlignment(params.runId, runB!) : null,
       ]);
-      return { a, b };
+      return { a, b, alignment };
     } catch (err) {
       if (err instanceof ServiceError && err.code === "NOT_FOUND") {
         throw notFound();

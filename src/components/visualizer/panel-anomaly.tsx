@@ -4,7 +4,7 @@ import { EmptyPanel } from "@/components/visualizer/empty-panel";
 import { PanelContextMenu } from "@/components/visualizer/panel-context-menu";
 import { PanelSkeleton } from "@/components/visualizer/panel-skeleton";
 import type { AnomalyRow } from "@/components/visualizer/lazy/anomaly-chart";
-import { useVisualizerStore } from "@/store/visualizer";
+import { useFrameOf } from "@/hooks/useFrameAt";
 import type { AnomalyIntegrandSample, BakedVisualizationTimeline } from "@/types/visualizer";
 
 const AnomalyChart = lazy(() => import("./lazy/anomaly-chart"));
@@ -21,10 +21,8 @@ export interface AnomalyIntegrandPlotProps {
  */
 export function AnomalyIntegrandPlot({ timelineA, timelineB }: AnomalyIntegrandPlotProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const frameIdx = useVisualizerStore((s) => s.currentFrameIndex);
-
-  const sampleA = useResolvedAnomaly(timelineA, frameIdx);
-  const sampleB = useResolvedAnomaly(timelineB ?? null, frameIdx);
+  const sampleA = useResolvedAnomaly(timelineA);
+  const sampleB = useResolvedAnomaly(timelineB ?? null);
 
   // Each run at its own k: a partner's values are never drawn at this run's.
   const data = useMemo(() => {
@@ -104,10 +102,10 @@ export function AnomalyIntegrandPlot({ timelineA, timelineB }: AnomalyIntegrandP
 
 function useResolvedAnomaly(
   timeline: BakedVisualizationTimeline | null,
-  frameIdx: number,
 ): { frame: number; sample: AnomalyIntegrandSample } | null {
+  const frameIdx = useFrameOf(timeline);
   return useMemo(() => {
-    if (!timeline) return null;
+    if (!timeline || frameIdx === null) return null;
     let last: { frame: number; sample: AnomalyIntegrandSample } | null = null;
     for (let i = 0; i <= Math.min(frameIdx, timeline.frames.length - 1); i++) {
       const s = timeline.frames[i].anomaly_integrand;

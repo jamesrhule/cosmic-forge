@@ -194,14 +194,36 @@ export function getVisualizationStore(
   );
 }
 
+/** The run's frames as they are computed, or its baked ones (docs/protocol.md). */
 export function openVisualizationStream(
   client: QcompassClient,
   domain: string,
   runId: string,
-): WebSocket {
-  return client.openWebSocket(
+): Promise<WebSocket> {
+  return client.openSignedWebSocket(
     `/ws/qcompass/domains/${enc(domain)}/runs/${enc(runId)}/visualization`,
   );
+}
+
+/** Two cosmology runs: their numbers, and which frame of the second stands beside each of the first. */
+export function compareRuns(
+  client: QcompassClient,
+  first: string,
+  second: string,
+): Promise<JsonResponse<"/api/runs/compare", "get">> {
+  return client.getJson(`/api/runs/compare${query({ ids: `${first},${second}` })}`);
+}
+
+/** Published detector sensitivity curves: what there is, with source, licence and conventions. */
+export function listDetectorCurves(
+  client: QcompassClient,
+): Promise<JsonResponse<"/api/detector_sensitivity", "get">> {
+  return client.getJson("/api/detector_sensitivity");
+}
+
+/** One curve as CSV: `#` lines with its credit, then `f_Hz,h2_Omega`. */
+export function getDetectorCurve(client: QcompassClient, detector: string): Promise<string> {
+  return client.getText(`/api/detector_sensitivity/${enc(detector)}.csv`);
 }
 
 // ── Scans (`/api/qcompass/scans`; `/api/scans` is the API's alias) ─

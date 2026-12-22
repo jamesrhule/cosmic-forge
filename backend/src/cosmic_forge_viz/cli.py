@@ -119,6 +119,15 @@ def _run_fixtures(args: argparse.Namespace) -> int:
     return 1 if args.check and changed else 0
 
 
+def _alignments(args: argparse.Namespace) -> int:
+    """Write (or compare) which frames of the bundled cosmology timelines stand side by side."""
+    from .run_fixtures import write_alignments
+
+    stale = write_alignments(Path(args.root), check=args.check)
+    print(("stale" if args.check else "written") if stale else "up to date")
+    return 1 if args.check and stale else 0
+
+
 def _contract(args: argparse.Namespace) -> int:
     """Write the accuracy contract for the frontend."""
     from .accuracy_contract import contract_json
@@ -165,6 +174,11 @@ def main(argv: list[str] | None = None) -> int:
     p_runs.add_argument("root", help="The workbench's public/fixtures directory")
     p_runs.add_argument("--check", action="store_true", help="Compare only; exit 1 when a file is stale")
     p_runs.set_defaults(handler=_run_fixtures)
+
+    p_align = sub.add_parser("alignments", help="Pair the frames of the bundled cosmology timelines.")
+    p_align.add_argument("root", help="The workbench's public/fixtures directory")
+    p_align.add_argument("--check", action="store_true", help="Compare only; exit 1 when the file is stale")
+    p_align.set_defaults(handler=_alignments)
 
     p_contract = sub.add_parser("contract", help="Write the accuracy contract as JSON.")
     p_contract.add_argument("out")

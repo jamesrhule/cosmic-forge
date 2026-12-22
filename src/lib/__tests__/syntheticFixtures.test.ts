@@ -105,6 +105,8 @@ const NOT_A_RESULT: Record<string, string> = {
   cleanness: "the authors' rating of a formula (formulas/F1-F7.json)",
   frameCount: "size of a timeline (visualizations/index.json)",
   kModes: "size of a timeline (visualizations/index.json)",
+  by_phase: "numbers of frames (visualizations/alignments.json)",
+  by_axis: "numbers of frames (visualizations/alignments.json)",
 };
 /** Everything below these keys is what was asked for, not what came out. */
 const INPUT_KEYS = ["config", "arguments"];

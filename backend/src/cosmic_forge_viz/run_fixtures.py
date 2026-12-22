@@ -15,6 +15,11 @@ written into the run (P4-04): the browser works out none.
 
 ``cosmic-forge-viz run-fixtures public/fixtures`` writes the files and
 ``--check`` compares them (backend/tests/viz/test_run_fixtures.py).
+
+``cosmic-forge-viz alignments public/fixtures`` does the same for
+``visualizations/alignments.json``: for every pair of bundled cosmology timelines,
+which frame of the second stands beside each frame of the first (P4-05,
+:mod:`.alignment`), as ``GET /api/runs/compare`` answers for two runs of the API.
 """
 
 from __future__ import annotations
@@ -191,4 +196,50 @@ def write_run_fixtures(root: Path, *, check: bool = False) -> list[str]:
     return stale
 
 
-__all__ = ["EARLIER", "timeline_for_run", "with_comparisons", "write_run_fixtures"]
+
+ALIGNMENTS = "alignments.json"
+
+
+def _bundled_axis(path: Path) -> Any:
+    """The axis of one bundled cosmology timeline: engine output, or a synthetic demo."""
+    from .alignment import axis_of
+    from .real import read_baked
+
+    if path.suffix == ".zip":
+        manifest, frames = read_baked(path.read_bytes())
+        return axis_of(frames, manifest.metadata["axis"]["label"])
+    return axis_of(json.loads(path.read_text(encoding="utf-8"))["frames"], "τ")
+
+
+def alignments_text(root: Path) -> str:
+    """``alignments.json`` for the timelines ``visualizations/index.json`` lists."""
+    from .alignment import METHOD, align
+
+    folder = root / "visualizations"
+    axes = {}
+    for entry in json.loads((folder / "index.json").read_text(encoding="utf-8")):
+        run_id = entry["runId"]
+        zipped = folder / f"{run_id}.zarr.zip"
+        axes[run_id] = _bundled_axis(zipped if zipped.exists() else folder / f"{run_id}.json")
+    pairs = {}
+    for a, axis_a in axes.items():
+        for b, axis_b in axes.items():
+            if a != b:
+                got = align(axis_a, axis_b)
+                pairs[f"{a}|{b}"] = {"by_phase": got.by_phase, "by_axis": got.by_axis}
+    # One pair per line: readable in a diff, and small.
+    lines = ",\n".join(f"  {json.dumps(k)}: {json.dumps(v, separators=(',', ':'))}" for k, v in pairs.items())
+    return f'{{\n "method": {json.dumps(METHOD, ensure_ascii=False)},\n "pairs": {{\n{lines}\n }}\n}}\n'
+
+
+def write_alignments(root: Path, *, check: bool = False) -> bool:
+    """Write (or compare) ``alignments.json``; True when it was not up to date."""
+    path = root / "visualizations" / ALIGNMENTS
+    text = alignments_text(root)
+    stale = not path.exists() or path.read_text(encoding="utf-8") != text
+    if stale and not check:
+        path.write_text(text, encoding="utf-8")
+    return stale
+
+
+__all__ = ["EARLIER", "alignments_text", "timeline_for_run", "with_comparisons", "write_alignments", "write_run_fixtures"]

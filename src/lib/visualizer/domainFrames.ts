@@ -472,7 +472,7 @@ export function domainVisualizationPath(
 /**
  * One message of the viz stream protocol: every WS message (and the
  * SSE `header` event) is an envelope `{type, seq, tau, payload}` with
- * `type` ∈ header | frame | end | error. Returns the frame for `frame`
+ * `type` ∈ header | frame | stats | end | error. Returns the frame for `frame`
  * envelopes, `"end"` for end/error, `null` to skip.
  */
 export function unwrapStreamEnvelope(
@@ -481,7 +481,7 @@ export function unwrapStreamEnvelope(
 ): DomainVisualizationFrame | "end" | null {
   if (!isObj(msg)) return null;
   if (msg.type === "end" || msg.type === "error") return "end";
-  if (msg.type === "header") return null;
+  if (msg.type === "header" || msg.type === "stats") return null;
   const raw = msg.type === "frame" ? msg.payload : msg;
   // Frames always carry τ; header-shaped payloads never do.
   if (!isObj(raw) || typeof raw.tau !== "number") return null;

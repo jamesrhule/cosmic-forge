@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
 import { Layers, Maximize2, Radio, RefreshCw, Split } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Toggle } from "@/components/ui/toggle";
@@ -13,20 +13,24 @@ import { FormulaOverlay } from "@/components/visualizer/panel-formula";
 import { PanelErrorBoundary } from "@/components/visualizer/panel-error-boundary";
 import { TimelineProvenance } from "@/components/visualizer/timeline-provenance";
 import { StreamingProgressIndicator } from "@/components/visualizer/streaming-progress-indicator";
-import { VisualizerMasterContext } from "@/components/visualizer/visualizer-context";
+import { Served } from "@/components/visualizer/served";
+import { EmptyPanel } from "@/components/visualizer/empty-panel";
+import { VisualizerPairContext } from "@/components/visualizer/visualizer-context";
 import { FpsOverlay } from "@/components/dev/fps-overlay";
 import { useVisualizerStore } from "@/store/visualizer";
+import { alignsByPhase, useFrameOf } from "@/hooks/useFrameAt";
+import type { LiveView } from "@/hooks/useLiveTimeline";
 import { useVisualizationStream } from "@/hooks/useVisualizationStream";
+import type { FrameAlignment } from "@/services/runComparison";
 import { downloadBlob, exportCanvasPng } from "@/lib/exportFrame";
 import { cn } from "@/lib/utils";
 import { DATA_SOURCE, FEATURES } from "@/config/features";
 import type { BakedVisualizationTimeline } from "@/types/visualizer";
 
 /**
- * The stream toggle replays the bundled demo JSONL, so it exists only in a
- * fixture build's dev server ("Demo"). With `VITE_API_URL` a timeline is baked
- * when the run is over and there is no frame stream until P4-05, so no "Live"
- * toggle either (c5): it would only ever error.
+ * This toggle replays the bundled demo JSONL, so it exists only in a fixture build's
+ * dev server ("Demo"). With `VITE_API_URL` a run that is being computed brings its own
+ * stream and its own toggle (`LiveRunControl`).
  */
 const SHOW_LIVE_STREAM_TOGGLE =
   DATA_SOURCE !== "api" && (FEATURES.liveVisualization || import.meta.env.DEV);
@@ -36,9 +40,20 @@ export interface VisualizerLayoutProps {
   timelineA: BakedVisualizationTimeline | null;
   /** Optional partner timeline (B side). Required for ab_overlay / split_screen. */
   timelineB?: BakedVisualizationTimeline | null;
+  /** Which frame of B stands beside each frame of A; null while there is none. */
+  alignment?: FrameAlignment | null;
+  /** The run is being computed and `timelineA` grows. */
+  live?: LiveControl | null;
   /** Optional left-of-toolbar element (run picker, breadcrumbs, etc.). */
   toolbarLead?: React.ReactNode;
   className?: string;
+}
+
+export interface LiveControl {
+  view: LiveView;
+  /** The transport stays at the newest frame. */
+  following: boolean;
+  onFollow: (on: boolean) => void;
 }
 
 /**
@@ -51,6 +66,8 @@ export interface VisualizerLayoutProps {
 export function VisualizerLayout({
   timelineA,
   timelineB,
+  alignment = null,
+  live = null,
   toolbarLead,
   className,
 }: VisualizerLayoutProps) {
@@ -62,10 +79,15 @@ export function VisualizerLayout({
   // Keep the transport store's totalFrames in lockstep with the master.
   const loadTimelines = useVisualizerStore((s) => s.loadTimelines);
   useEffect(() => {
+    // A live run's timeline is replaced as it grows, and at the end by the baked one:
+    // the transport stays where it is.
+    const at = useVisualizerStore.getState();
+    const same = timelineA !== null && at.runIdA === timelineA.runId;
     loadTimelines({
       runIdA: timelineA?.runId ?? "",
       runIdB: timelineB?.runId ?? null,
       totalFrames: timelineA?.frames.length ?? 0,
+      initialFrame: same ? at.currentFrameIndex : 0,
     });
   }, [timelineA, timelineB, loadTimelines]);
 
@@ -106,9 +128,15 @@ export function VisualizerLayout({
   const showB =
     !!timelineB && (comparisonMode === "ab_overlay" || comparisonMode === "split_screen");
   const splitScreen = !!timelineB && comparisonMode === "split_screen";
+  const pair = useMemo(
+    () => ({ master: timelineA, partner: timelineB ?? null, alignment }),
+    [timelineA, timelineB, alignment],
+  );
+  // Two timelines over different quantities have only their phases in common.
+  const phaseOnly = !!timelineB && alignment !== null && alignment.byAxis === null;
 
   return (
-    <VisualizerMasterContext.Provider value={timelineA}>
+    <VisualizerPairContext.Provider value={pair}>
       <div
         className={cn(
           "flex h-full w-full min-h-0 flex-col bg-background text-foreground",
@@ -143,14 +171,21 @@ export function VisualizerLayout({
             </Toggle>
             <Toggle
               size="sm"
-              pressed={syncByPhase}
+              pressed={timelineB ? alignsByPhase(alignment, syncByPhase) : syncByPhase}
               onPressedChange={setSyncByPhase}
+              disabled={phaseOnly}
               aria-label="Sync by phase"
-              title="Sync by phase (P)"
+              title={
+                phaseOnly
+                  ? "These two timelines have different axes, so they are aligned by phase"
+                  : "Sync by phase (P)"
+              }
             >
               <RefreshCw className="mr-1 h-3.5 w-3.5" />
               <span className="text-[11px]">Sync phase</span>
             </Toggle>
+            {showB && timelineB ? <PartnerPlace partner={timelineB} /> : null}
+            {live ? <LiveRunControl {...live} /> : null}
             {timelineA?.meta?.engine ? (
               <TimelineProvenance
                 timelines={[timelineA, showB ? timelineB : null].filter((t) => !!t)}
@@ -198,7 +233,54 @@ export function VisualizerLayout({
         <KeymapOverlay />
         <FpsOverlay />
       </div>
-    </VisualizerMasterContext.Provider>
+    </VisualizerPairContext.Provider>
+  );
+}
+
+/** Where the partner stands: what the alignment put beside the transport's frame. */
+function PartnerPlace({ partner }: { partner: BakedVisualizationTimeline }) {
+  const frame = useFrameOf(partner);
+  const at = frame === null ? null : partner.frames[frame];
+  return (
+    <span className="font-mono text-[10px] text-muted-foreground" data-testid="partner-place">
+      B:{" "}
+      {at ? (
+        <>
+          <span data-testid="partner-phase">{at.phase}</span>,{" "}
+          <Served
+            quantity="cosmology.tau"
+            value={at.tau}
+            label={partner.meta.engine?.axis.label ?? "τ"}
+          />
+        </>
+      ) : (
+        "no frame here"
+      )}
+    </span>
+  );
+}
+
+/** A run that is being computed: how far its stream is, and whether the page follows it. */
+function LiveRunControl({ view, following, onFollow }: LiveControl) {
+  return (
+    <div className="flex items-center gap-2" data-testid="live-run-control">
+      <Toggle
+        size="sm"
+        pressed={following}
+        onPressedChange={onFollow}
+        aria-label="Follow the run"
+        title="The run is being computed. Follow its newest frame, or look around while it goes on."
+      >
+        <Radio className="mr-1 h-3.5 w-3.5" />
+        <span className="text-[11px]">Live</span>
+      </Toggle>
+      <StreamingProgressIndicator
+        status={view.status}
+        framesReceived={view.framesReceived}
+        framesExpected={null}
+        framesDropped={view.framesDropped}
+      />
+    </div>
   );
 }
 
@@ -210,6 +292,16 @@ interface PanelGridProps {
 }
 
 function PanelGrid({ timelineA, timelineB, dense = false }: PanelGridProps) {
+  const frame = useFrameOf(timelineA);
+  if (timelineA && frame === null) {
+    // The partner's half of a split screen, beyond what its timeline covers.
+    return (
+      <EmptyPanel
+        title={timelineA.runId}
+        reason="This run’s timeline has no frame at this place of the axis. Sync by phase, or move the scrubber."
+      />
+    );
+  }
   return (
     <div
       className={cn(

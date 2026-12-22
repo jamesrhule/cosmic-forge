@@ -5,7 +5,7 @@ import { PanelContextMenu } from "@/components/visualizer/panel-context-menu";
 import { PanelSkeleton } from "@/components/visualizer/panel-skeleton";
 import { Served } from "@/components/visualizer/served";
 import type { SgwbRow } from "@/components/visualizer/lazy/sgwb-chart";
-import { useVisualizerStore } from "@/store/visualizer";
+import { useFrameOf } from "@/hooks/useFrameAt";
 import { onLogAxis } from "@/lib/visualizer/displayTransforms";
 import type { BakedVisualizationTimeline, SgwbSnapshot } from "@/types/visualizer";
 
@@ -31,10 +31,8 @@ interface ResolvedSnapshot {
  */
 export function SGWBSnapshotPlot({ timelineA, timelineB }: SGWBSnapshotPlotProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const currentFrameIndex = useVisualizerStore((s) => s.currentFrameIndex);
-
-  const snapA = useResolvedSnapshot(timelineA, currentFrameIndex);
-  const snapB = useResolvedSnapshot(timelineB ?? null, currentFrameIndex);
+  const snapA = useResolvedSnapshot(timelineA);
+  const snapB = useResolvedSnapshot(timelineB ?? null);
 
   const data = useMemo(() => {
     const byFrequency = new Map<number, SgwbRow>();
@@ -129,12 +127,10 @@ export function SGWBSnapshotPlot({ timelineA, timelineB }: SGWBSnapshotPlotProps
   );
 }
 
-function useResolvedSnapshot(
-  timeline: BakedVisualizationTimeline | null,
-  frameIdx: number,
-): ResolvedSnapshot | null {
+function useResolvedSnapshot(timeline: BakedVisualizationTimeline | null): ResolvedSnapshot | null {
+  const frameIdx = useFrameOf(timeline);
   return useMemo(() => {
-    if (!timeline) return null;
+    if (!timeline || frameIdx === null) return null;
     const indexed: { frame: number; snapshot: SgwbSnapshot }[] = [];
     for (let i = 0; i < timeline.frames.length; i++) {
       const s = timeline.frames[i].sgwb_snapshot;

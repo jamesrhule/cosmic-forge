@@ -1,9 +1,8 @@
 import { Suspense, forwardRef, useEffect, useMemo, useRef } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
-import { useVisualizerMaster } from "@/components/visualizer/visualizer-context";
 import { useVisualizerStore } from "@/store/visualizer";
-import { mapFrameByPhase } from "@/hooks/useFrameAt";
+import { useFrameLookup } from "@/hooks/useFrameAt";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import type { BakedVisualizationTimeline } from "@/types/visualizer";
 
@@ -42,12 +41,8 @@ const PhaseSpaceR3F = forwardRef<HTMLCanvasElement, PhaseSpaceR3FProps>(function
       >
         <ambientLight intensity={0.6} />
         <Suspense fallback={null}>
-          <ParticleField
-            timeline={timelineA}
-            isPartner={false}
-            partnerOffset={timelineB ? -0.45 : 0}
-          />
-          {timelineB ? <ParticleField timeline={timelineB} isPartner partnerOffset={0.45} /> : null}
+          <ParticleField timeline={timelineA} partnerOffset={timelineB ? -0.45 : 0} />
+          {timelineB ? <ParticleField timeline={timelineB} partnerOffset={0.45} faded /> : null}
         </Suspense>
         <Axes />
       </Canvas>
@@ -59,11 +54,12 @@ export default PhaseSpaceR3F;
 
 interface ParticleFieldProps {
   timeline: BakedVisualizationTimeline;
-  isPartner: boolean;
   partnerOffset: number;
+  /** Drawn over another run. */
+  faded?: boolean;
 }
 
-function ParticleField({ timeline, isPartner, partnerOffset }: ParticleFieldProps) {
+function ParticleField({ timeline, partnerOffset, faded = false }: ParticleFieldProps) {
   const meshRef = useRef<THREE.InstancedMesh | null>(null);
   const dummy = useMemo(() => new THREE.Object3D(), []);
   const tmpColor = useMemo(() => new THREE.Color(), []);
@@ -82,19 +78,17 @@ function ParticleField({ timeline, isPartner, partnerOffset }: ParticleFieldProp
     [invalidate],
   );
 
-  const syncByPhase = useVisualizerStore((s) => s.syncByPhase);
-  const master = useVisualizerMaster();
+  const lookup = useFrameLookup(timeline);
+  // Another alignment shows another frame without the transport moving.
+  useEffect(() => invalidate(), [lookup, invalidate]);
   const reducedMotion = usePrefersReducedMotion();
-  const lastFrameRef = useRef(-1);
+  const lastFrameRef = useRef(-2);
 
   useFrame(() => {
     const mesh = meshRef.current;
     if (!mesh) return;
-    const masterIdx = frameRef.current;
-    const frameIdx =
-      isPartner && syncByPhase && master
-        ? mapFrameByPhase(master, timeline, masterIdx)
-        : Math.min(masterIdx, timeline.frames.length - 1);
+    // -1: this run has no frame here, so none of its modes is shown.
+    const frameIdx = lookup(frameRef.current) ?? -1;
 
     // Reduced motion: only re-skin instances when the master frame
     // index actually changes (driven by user scrub or transport step).
@@ -103,9 +97,9 @@ function ParticleField({ timeline, isPartner, partnerOffset }: ParticleFieldProp
     if (reducedMotion && frameIdx === lastFrameRef.current) return;
     lastFrameRef.current = frameIdx;
 
-    const positions = timeline.baked.positions[frameIdx];
-    const colors = timeline.baked.colors[frameIdx];
-    const count = timeline.baked.modeCount[frameIdx];
+    const positions = timeline.baked.positions[Math.max(0, frameIdx)];
+    const colors = timeline.baked.colors[Math.max(0, frameIdx)];
+    const count = frameIdx < 0 ? 0 : timeline.baked.modeCount[frameIdx];
     if (!positions || !colors) return;
 
     for (let i = 0; i < timeline.baked.maxModes; i++) {
@@ -144,7 +138,7 @@ function ParticleField({ timeline, isPartner, partnerOffset }: ParticleFieldProp
       <sphereGeometry args={[1, 12, 12]} />
       {/* Unlit, so a point has exactly its palette colour. `vertexColors` stays off:
           the sphere has no per-vertex colours, and with it every point was black. */}
-      <meshBasicMaterial toneMapped={false} transparent={isPartner} opacity={isPartner ? 0.7 : 1} />
+      <meshBasicMaterial toneMapped={false} transparent={faded} opacity={faded ? 0.7 : 1} />
     </instancedMesh>
   );
 }

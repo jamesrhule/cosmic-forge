@@ -5,7 +5,9 @@ import { api, usesApi } from "@/lib/sdk";
 import { VisualizationIndexShape, VisualizationTimelineShape } from "@/lib/fixtureSchemas";
 import { ServiceError } from "@/types/domain";
 import { bakeTimelineBuffers } from "@/lib/visualizerBake";
+import { liftedFrame, type ServedFrame } from "@/lib/visualizer/liveTimeline";
 import { readTimelineStore } from "@/lib/visualizer/zarrTimeline";
+import { openVisualizationSocket } from "@/services/visualizerStream";
 import { supabase } from "@/integrations/supabase/client";
 import { loadTimelineFromStorage, persistVisualizationTimeline } from "@/lib/persistence";
 import { trackError } from "@/lib/telemetry";
@@ -191,10 +193,12 @@ export async function renderVisualization(
 /**
  * Stream visualization frames from a still-running job.
  *
+ * With `VITE_API_URL`: the frames as the run's worker makes them, a newer one of a
+ * place after the older one, then nothing more when the run is over. The page draws
+ * them through `useLiveTimeline`, which keeps the newest of each place.
+ *
  * Fixture mode: yields frames from a pre-recorded JSONL file with a
- * 50ms delay between frames. With `VITE_API_URL` there is no frame stream of a
- * running cosmology run yet (P4-05): NOT_IMPLEMENTED, never the bundled
- * demo stream (the workbench hides its toggle in that build).
+ * 50ms delay between frames; never read in the other build.
  */
 export async function* streamVisualization(
   runId: string,
@@ -202,10 +206,13 @@ export async function* streamVisualization(
 ): AsyncIterable<VisualizationFrame> {
   void FEATURES.liveVisualization;
   if (usesApi()) {
-    throw new ServiceError(
-      "NOT_IMPLEMENTED",
-      `No live visualization stream for run ${runId}: a timeline is baked when the run is over.`,
-    );
+    const socket = openVisualizationSocket("cosmology", runId, { signal: opts.signal });
+    for await (const message of socket.messages) {
+      if (message.type === "error")
+        throw new ServiceError("UPSTREAM_FAILURE", String(message.payload.message));
+      if (message.type === "frame") yield liftedFrame(message.payload as unknown as ServedFrame);
+    }
+    return;
   }
   // Per-frame guard: a malformed line should be skipped (and tracked)
   // rather than tearing down the whole stream — the live consumer can

@@ -1,7 +1,7 @@
 import { useRef } from "react";
 import { EmptyPanel } from "@/components/visualizer/empty-panel";
 import { PanelContextMenu } from "@/components/visualizer/panel-context-menu";
-import { useVisualizerStore } from "@/store/visualizer";
+import { useFrameOf } from "@/hooks/useFrameAt";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { formatServed, type ServedQuantity } from "@/lib/visualizer/accuracyContract";
 import { cn } from "@/lib/utils";
@@ -49,13 +49,12 @@ const NODES: NodeDef[] = [
  */
 export function LeptonFlowSankey({ timelineA, timelineB }: LeptonFlowSankeyProps) {
   const svgRef = useRef<SVGSVGElement | null>(null);
-  const frameIdx = useVisualizerStore((s) => s.currentFrameIndex);
+  const frameA = useFrameOf(timelineA);
+  const frameB = useFrameOf(timelineB ?? null);
   const reducedMotion = usePrefersReducedMotion();
 
-  const at = (timeline: BakedVisualizationTimeline | null | undefined) =>
-    timeline?.frames[Math.min(frameIdx, timeline.frames.length - 1)]?.lepton_flow ?? null;
-  const flowA = at(timelineA);
-  const flowB = at(timelineB);
+  const flowA = timelineA?.frames[frameA ?? -1]?.lepton_flow ?? null;
+  const flowB = timelineB?.frames[frameB ?? -1]?.lepton_flow ?? null;
 
   if (!timelineA || !flowA) {
     return (
@@ -83,7 +82,7 @@ export function LeptonFlowSankey({ timelineA, timelineB }: LeptonFlowSankeyProps
       <div className="flex h-full w-full flex-col" data-testid="visualizer-lepton-flow">
         <div className="flex items-center justify-between px-2 pt-1 text-[10px] font-mono text-muted-foreground">
           <span>chiral GW → η_B</span>
-          <span>frame {frameIdx}</span>
+          <span>frame {frameA}</span>
         </div>
         <div className="min-h-0 flex-1">
           <svg

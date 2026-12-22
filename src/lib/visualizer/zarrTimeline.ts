@@ -26,8 +26,8 @@ interface StoredArray {
   shape: number[];
 }
 
-/** The manifest in the store's root attributes, for a cosmology timeline. */
-interface EngineManifest {
+/** The manifest of a cosmology timeline: in the store's root attributes, or a live stream's header. */
+export interface EngineManifest {
   run_id: string;
   domain: string;
   frame_count: number;
@@ -202,23 +202,22 @@ function frames(store: Store): VisualizationFrame[] {
   });
 }
 
-/** The six-panel timeline in a packed store of a UCGLE-F1 run. */
-export async function readTimelineStore(
-  bytes: ArrayBuffer | Blob,
-  runId: string,
-): Promise<VisualizationTimeline> {
-  const store = await openStore(bytes).catch((err: unknown) => {
-    if (err instanceof ServiceError) throw err;
-    throw refuse(`can't be read (${err instanceof Error ? err.message : String(err)})`);
-  });
-  const { manifest } = store;
-  const { metadata: meta } = manifest;
+/** Refuses a manifest that isn't a computed UCGLE-F1 run's, in this page's accuracy contract. */
+export function checkManifest(manifest: EngineManifest): void {
   if (manifest.domain !== "cosmology") throw refuse(`is of a ${manifest.domain} run`);
   if (manifest.contract_version !== CONTRACT_VERSION)
     throw refuse(`follows accuracy contract ${manifest.contract_version}, not ${CONTRACT_VERSION}`);
   if (manifest.transform_provenance.length === 0) throw refuse("does not say how it was made");
-  if (meta.synthetic !== false) throw refuse("is synthetic");
-  const all = frames(store);
+  if (manifest.metadata.synthetic !== false) throw refuse("is synthetic");
+}
+
+/** Frames and the manifest they came with, as the panels take them. */
+export function assembleTimeline(
+  manifest: EngineManifest,
+  all: VisualizationFrame[],
+  runId: string,
+): VisualizationTimeline {
+  const { metadata: meta } = manifest;
   return {
     runId,
     formulaVariant: manifest.formula_variant,
@@ -241,4 +240,17 @@ export async function readTimelineStore(
       },
     },
   };
+}
+
+/** The six-panel timeline in a packed store of a UCGLE-F1 run. */
+export async function readTimelineStore(
+  bytes: ArrayBuffer | Blob,
+  runId: string,
+): Promise<VisualizationTimeline> {
+  const store = await openStore(bytes).catch((err: unknown) => {
+    if (err instanceof ServiceError) throw err;
+    throw refuse(`can't be read (${err instanceof Error ? err.message : String(err)})`);
+  });
+  checkManifest(store.manifest);
+  return assembleTimeline(store.manifest, frames(store), runId);
 }
