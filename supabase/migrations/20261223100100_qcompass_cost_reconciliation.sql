@@ -56,6 +56,8 @@ alter table public.router_free_tier_ledger
   -- A credit that expires: this many days after started_at, which a person states.
   add column if not exists valid_days integer check (valid_days > 0),
   add column if not exists started_at timestamptz;
+comment on column public.router_free_tier_ledger.units is
+  'The allowance, or the balance somebody stated. What is left is this less the uses in router_free_tier_usage that have not come back.';
 
 create table if not exists public.router_free_tier_usage (
   id             uuid primary key default gen_random_uuid(),

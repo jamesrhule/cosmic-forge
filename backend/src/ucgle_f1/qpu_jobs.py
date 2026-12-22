@@ -151,12 +151,14 @@ class QpuStore:
             conn.execute(
                 text(
                     "update public.qpu_jobs set state = 'submitted', provider_job_id = :job, "
-                    "handle = cast(:handle as jsonb), estimate_usd = :estimate, error = null, "
+                    "handle = cast(:handle as jsonb), error = null, "
+                    # A job found again after a lost answer has no price in its handle; the ledger has it.
+                    "estimate_usd = (select estimate_usd from public.qpu_spend_ledger l "
+                    " where l.client_token = :token), "
                     "submitted_at = coalesce(submitted_at, now()), updated_at = now() "
                     "where client_token = :token and state in ('submitting', 'unknown')"
                 ),
-                {"token": token, "job": public_job_id(handle.job_id), "handle": _dumps(handle.to_dict()),
-                 "estimate": Decimal(str(handle.metadata.get("estimate_usd", 0)))},
+                {"token": token, "job": public_job_id(handle.job_id), "handle": _dumps(handle.to_dict())},
             )
 
     def progress(self, token: str, state: str, *, provider_status: str = "") -> None:

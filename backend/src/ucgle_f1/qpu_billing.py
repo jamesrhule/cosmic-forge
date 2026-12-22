@@ -81,6 +81,10 @@ def _reconcile(store: QpuStore, ledger: FreeTierLedger, adapter: Any, row: dict[
     from qcompass_router.providers import JobHandle
 
     handle, token = JobHandle.from_dict(row["handle"]), row["client_token"]
+    with store.engine.connect() as conn:  # a job found again after a lost answer has no price in its handle
+        held = conn.execute(text("select estimate_usd::text, estimate_basis from public.qpu_spend_ledger "
+                                 "where client_token = :token"), {"token": token}).mappings().one()
+    handle.metadata = {**held, **handle.metadata}
     if adapter.origin != row["origin"]:  # a replica never answers for a provider (R7)
         bill = Bill("pending", "the job was sent through another connection than this worker's")
     else:

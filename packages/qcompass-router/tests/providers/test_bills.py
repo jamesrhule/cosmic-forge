@@ -126,7 +126,7 @@ def test_a_billed_quantity_is_not_an_amount_of_money(monkeypatch: pytest.MonkeyP
 
     ``amountBilled`` is 11.1, of HQC, at a unit price of 0; the total is 0 USD.
     """
-    adapter = _azure(monkeypatch, guard=Priced(), )
+    adapter = _azure(monkeypatch, guard=Priced())
     monkeypatch.setenv("QCOMPASS_MAX_LIVE_SPEND_USD", "10")
     monkeypatch.setattr(adapter._guard, "reserve", lambda *_, **__: Decimal(2))
     with _replay("test_plugins_submit_qiskit_to_quantinuum_h2_1e_passthrough.yaml"):
@@ -238,6 +238,16 @@ def test_an_account_priced_in_credits_sends_nothing(replica: str) -> None:
             IonQAdapter().submit(BELL, 10, "qpu.forte-1")
     finally:
         tell(replica, "ionq", bill={})
+
+
+def test_a_quote_of_nothing_for_hardware_is_not_a_free_job(
+    replica: str, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """With the cap at 0 only what is stated to be free goes out. The replica prices no gates at 0."""
+    monkeypatch.setenv("QCOMPASS_MAX_LIVE_SPEND_USD", "0")
+    no_gates = 'OPENQASM 2.0;\ninclude "qelib1.inc";\nqreg q[1];\ncreg c[1];\nmeasure q -> c;\n'
+    with pytest.raises(SpendRefused, match="IonQ quotes 0 for hardware"):
+        IonQAdapter().submit(no_gates, 10, "qpu.forte-1")
 
 
 def test_ibm_says_what_is_left_of_its_free_plan(replica: str) -> None:

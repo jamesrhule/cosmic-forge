@@ -72,7 +72,8 @@ class IonQAdapter(CloudAdapter):
         """IonQ's price for this account, these gates and shots (``GET /jobs/estimate``).
 
         In credits, for an account that buys them, it is no price in USD: the job
-        is then refused, not converted.
+        is then refused, not converted. Nor is a price of 0 for hardware one: only
+        an account or a target that is stated to be free is taken as free.
         """
         from ionq_core.api.default import estimate_job_cost
 
@@ -85,7 +86,8 @@ class IonQAdapter(CloudAdapter):
         source = f"IonQ GET /jobs/estimate, rate card {told['rate_card']['id']}, {told['estimated_at']}"
         if str(told["estimated_unit"]).upper() != "USD":
             return SpendQuote(None, f"no price in USD: IonQ prices this account in {told['estimated_unit']}")
-        return SpendQuote(_money(told["estimated_total_cost"]).quantize(MILLIONTH), source)
+        usd = _money(told["estimated_total_cost"]).quantize(MILLIONTH)
+        return SpendQuote(usd, source) if usd > 0 else SpendQuote(None, "no price: IonQ quotes 0 for hardware")
 
     def _describe(self, program: Any) -> dict[str, Any]:
         return {"layout": circuits.layout(program)}

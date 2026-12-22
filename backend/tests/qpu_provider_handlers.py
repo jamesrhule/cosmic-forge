@@ -120,7 +120,10 @@ def _adapter_class() -> Any:
                         told.get("currency"), told.get("usage", {}))
 
         def free_tier(self, handle: Any) -> Any:
-            return "ibm_open" if handle.backend == "sv1" else None
+            from qcompass_router.providers._cloud import was_free
+
+            free = was_free(handle) if _heard("tier", "") == "if free" else handle.backend == "sv1"
+            return "ibm_open" if free else None
 
         def allowance(self) -> Any:
             left = _heard("left", "")

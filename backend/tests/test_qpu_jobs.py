@@ -236,6 +236,8 @@ def test_a_lost_answer_is_looked_up_at_once(queue: JobQueue, tenant: str, found:
     assert _now(queue, _worker(queue)) and len(files.created()) == 1
     assert _row(run_id)["state"] == ("submitted" if found else "unknown")
     assert _status(queue, run_id) == ("running" if found else "failed")
+    if found:
+        assert float(_row(run_id)["estimate_usd"]) == GARNET_10, "its price is what was reserved, not 0"
 
 
 def test_an_attempt_that_died_after_recording_the_job_only_queues_the_poll(queue: JobQueue, tenant: str) -> None:

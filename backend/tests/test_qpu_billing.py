@@ -285,6 +285,18 @@ def test_a_job_uses_its_free_tier_and_the_providers_count_wins(queue: JobQueue, 
     assert _sql("select account, units, measured from public.router_free_tier_usage") == [("house", 2.0, True)] * 2
 
 
+def test_a_job_found_after_a_lost_answer_is_known_to_be_free(queue: JobQueue, tenant: str) -> None:
+    """Its handle was made again without the price; the ledger still says why it was free."""
+    _sql("update public.tenant_budgets set monthly_budget_usd = 100")
+    run_id = _ended(queue, tenant)
+    _sql("update public.qpu_jobs set handle = handle #- '{metadata,estimate_basis}' where run_id = %s", run_id)
+    _sql("update public.qpu_spend_ledger set estimate_basis = 'free: the provider says so'")
+    _bill("0", kind="metered", usage={"qpu_seconds": 60})
+    files.say("tier", "if free")
+    _hourly(queue)
+    assert _sql("select tier_name, units from public.router_free_tier_usage") == [("ibm_open", 1.0)]
+
+
 # ── the platform's own jobs ────────────────────────────────────────────────
 
 
