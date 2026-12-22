@@ -2,8 +2,9 @@
 
 For ``test_qpu_jobs.py``. The handlers run in the job's child process, so the
 provider's state is the directory ``QPU_TEST_PROVIDER``: one JSON file per job it
-created, ``answer`` (what the next submission does) and ``word`` (the state it
-reports). Everything between the two, ``CloudAdapter.submit`` with the spend cap
+created, ``answer`` (what the next submission does), ``word`` (the state it
+reports) and ``bill`` (what it says a job cost, as JSON; it has not said without one).
+Everything between the two, ``CloudAdapter.submit`` with the spend cap
 included, is the real code.
 """
 
@@ -15,7 +16,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from ucgle_f1 import qpu_jobs
+from ucgle_f1 import qpu_billing, qpu_jobs
 
 
 def provider() -> Path:
@@ -36,7 +37,9 @@ def _heard(name: str, default: str) -> str:
 
 
 def _adapter_class() -> Any:
-    from qcompass_router.job_protocol import JobState, JobStatus
+    from decimal import Decimal
+
+    from qcompass_router.job_protocol import Bill, JobState, JobStatus
     from qcompass_router.providers._cloud import CloudAdapter
 
     states = {"queued": JobState.QUEUED, "running": JobState.RUNNING, "done": JobState.COMPLETED,
@@ -107,6 +110,22 @@ def _adapter_class() -> Any:
             return self._result(handle, shots=shots, key_order="clbit", counts={"00": shots},
                                 raw={"id": handle.job_id, "measurements": [[0, 0]]})
 
+        def bill(self, handle: Any) -> Any:
+            told = json.loads(_heard("bill", "{}"))
+            if told.get("kind") == "silent":
+                raise ConnectionError("no route to account 123456789012")
+            if not told:
+                return Bill("pending", "not yet")
+            return Bill(told["kind"], "the files", None if told.get("amount") is None else Decimal(told["amount"]),
+                        told.get("currency"), told.get("usage", {}))
+
+        def free_tier(self, handle: Any) -> Any:
+            return "ibm_open" if handle.backend == "sv1" else None
+
+        def allowance(self) -> Any:
+            left = _heard("left", "")
+            return ("ibm_open", float(left)) if left else None
+
     return Files
 
 
@@ -127,4 +146,10 @@ def poll(ctx: Any) -> dict[str, Any]:
     return qpu_jobs.handle_qpu_poll(ctx)
 
 
-HANDLERS = {"qpu.submit": submit, "qpu.poll": poll}
+def reconcile(ctx: Any) -> dict[str, Any]:
+    qpu_billing._adapter = _with_files
+    return qpu_billing.handle_qpu_reconcile(ctx)
+
+
+HANDLERS = {"qpu.submit": submit, "qpu.poll": poll, "qpu.reconcile": reconcile,
+            "pricing.refresh": qpu_billing.handle_pricing_refresh}

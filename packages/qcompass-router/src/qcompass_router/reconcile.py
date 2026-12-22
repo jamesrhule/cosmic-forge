@@ -72,7 +72,7 @@ def compare(estimate: Decimal, bill: Bill) -> Comparison:
 
 def next_check(checks: int) -> timedelta:
     """How long to wait before asking a provider again, after ``checks`` times."""
-    return min(_FIRST_WAIT * 2 ** min(checks, 10), _LONGEST_WAIT)
+    return min(_FIRST_WAIT * (1 << min(checks, 10)), _LONGEST_WAIT)
 
 
 @dataclass(frozen=True)

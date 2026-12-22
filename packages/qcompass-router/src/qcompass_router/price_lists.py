@@ -60,7 +60,7 @@ class PriceList:
         """The seed's backends of ``provider`` whose whole price is in this list."""
         out: dict[str, dict[str, Any]] = {}
         for entry in pricing_stub.list_entries():
-            item = entry.raw.get("price_item")
+            item = str(entry.raw.get("price_item"))
             if entry.provider != provider or item not in self.rates:
                 continue
             kept = {k: v for k, v in entry.raw.items() if k not in RATE_KEYS}

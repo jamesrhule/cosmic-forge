@@ -92,22 +92,31 @@ price counts only if the seed names its source. Anything else is refused.
 
 ### Tests and recordings
 
-`tests/cassettes` holds three kinds of recordings, each labelled in its sidecar:
+`tests/cassettes` holds four kinds of recordings, each labelled in its sidecar:
 `live` (our runs, written by `.github/workflows/live-providers.yml` only; none
-yet), `upstream` (published by Microsoft and Qiskit; `NOTICE`) and `replica`
+yet), `upstream` (published by Microsoft and Qiskit; `NOTICE`), `published` (an
+excerpt of AWS's public price list, read without an account) and `replica`
 (our adapters against `tests/providers/replica.py`: **synthetic**, no provider
 involved). `QCOMPASS_PROVIDER_REPLICA_URL` points the adapters at a running
 replica for local development; their results then say `origin="replica"`, and
 production refuses the variable.
 
-## Stub pricing
+## Prices, bills and free tiers
 
-`fixtures/pricing_seed.yaml` ships seed values per provider; the
-PROMPT 6A `pricing_stub.estimate(provider, backend, shots)`
-returns the static dollar cost. PROMPT 6B replaces this with the
-live pricing module + on-disk cache + SSL-pinned fetchers. An entry with
-`price_source` was taken from the publisher and date it names; every other
-rate is a planning estimate.
+- `fixtures/pricing_seed.yaml` is the package's price table. An entry with
+  `price_source` was read from the document it names; every other rate is a planning
+  estimate and authorises no spending. `pricing_stub.estimate(provider, backend, shots)`
+  gives the dollar figure.
+- `price_lists.py` reads what a provider publishes for machines. That is Amazon's price
+  list and no other. `PricingEngine.refresh_live(...)` caches it, with
+  `QCOMPASS_PRICING_LIVE=1` only. `Cost.source` is `"live"` only for a backend whose own
+  price was read from it; `Cost.notes` says what an estimate had to assume.
+- `reconcile.py` compares an estimate with what the provider says the job cost
+  (`CloudAdapter.bill`). `python -m qcompass_router.reconcile report` prints it.
+- `free_tier.py` keeps each account's allowances, with the day each use comes back.
+- `python -m qcompass_router.seed_review --fetch` is the quarterly review.
+
+`docs/qcompass/quantum-hardware.md` has the operator's side.
 
 ## Audit (PROMPT 6A)
 
@@ -128,7 +137,7 @@ Plus `test_boundary.py` for the import guard.
 
 ## PROMPT 6B preview
 
-- Live pricing fetchers (one per provider) behind an SSL-pinned
+- Live pricing (AWS's list) behind an SSL-pinned
   httpx client. Cached in Postgres (`public.router_pricing_cache`) when
   an engine is injected (`PricingEngine(engine=…)`, as the API and
   worker do); the standalone library falls back to

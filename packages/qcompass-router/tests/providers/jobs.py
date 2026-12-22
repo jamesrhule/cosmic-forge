@@ -6,6 +6,7 @@ import json
 import time
 import urllib.request
 from dataclasses import dataclass, field
+from decimal import Decimal
 from typing import Any
 
 from qcompass_router.job_protocol import JobResult, JobState
@@ -20,6 +21,7 @@ from qcompass_router.providers import (
     QueraAdapter,
     blockade_pair,
 )
+from qcompass_router.reconcile import compare
 
 _HEAD = 'OPENQASM 2.0;\ninclude "qelib1.inc";\n'
 BELL = _HEAD + "qreg q[2];\ncreg c[2];\nh q[0];\ncx q[0],q[1];\nmeasure q -> c;\n"
@@ -139,6 +141,20 @@ def finish(adapter: Any, handle: JobHandle, *, every_s: float = 0.0, limit_s: fl
             return seen
         time.sleep(every_s)
     raise AssertionError(f"not finished after {limit_s} s: {seen}")
+
+
+def compared(adapter: Any, handle: JobHandle, *, every_s: float = 0.0, limit_s: float = 60.0) -> tuple[Any, dict[str, Any]]:
+    """The provider's bill, waited for, and its comparison with the estimate as a label holds it."""
+    deadline = time.monotonic() + limit_s
+    while (bill := adapter.bill(handle)).kind == "pending" and time.monotonic() < deadline:
+        time.sleep(every_s)
+    estimate = Decimal(handle.metadata["estimate_usd"])
+    difference = compare(estimate, bill).difference
+    return bill, {
+        "estimate_usd": str(estimate), "kind": bill.kind, "source": bill.source, "currency": bill.currency,
+        "amount": None if bill.amount is None else str(bill.amount), "usage": dict(bill.usage),
+        "difference_usd": None if difference is None else str(difference),
+    }
 
 
 def distribution(result: JobResult) -> dict[str, float]:

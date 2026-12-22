@@ -2,7 +2,8 @@
 
 With ``QCOMPASS_LIVE_PROVIDER=NAME`` it sends one entangled pair through the
 adapter to that provider, records the exchange without its secrets, and checks
-the answer. It needs the provider's keys and a target that costs nothing, or
+the answer. Then it asks what the job cost and settles the reservation with it: the
+live half of P2-02, whose comparison stands in the recording's label. It needs the provider's keys and a target that costs nothing, or
 room under ``QCOMPASS_MAX_LIVE_SPEND_USD``: the adapter's own spend guard
 decides. Without that variable nothing here is collected.
 """
@@ -11,14 +12,16 @@ from __future__ import annotations
 
 import os
 import uuid
+from datetime import UTC, datetime
 
 import pytest
 from qcompass_core.db import engine_from_env
 
+from qcompass_router import reconcile
 from qcompass_router.spend import SpendGuard
 
 from . import tapes
-from .jobs import JOBS, Job, assert_entangled, distribution, finish
+from .jobs import JOBS, Job, assert_entangled, compared, distribution, finish
 
 pytestmark = pytest.mark.live
 
@@ -49,7 +52,8 @@ def test_an_entangled_pair_at_the_provider(provider: str) -> None:
     }
     # A paid target is reserved in the deployment's ledger, so the cap holds over
     # every run of this workflow. Connected before anything is recorded.
-    ledger = SpendGuard(engine_from_env()) if os.environ.get("DATABASE_URL", "").strip() else None
+    engine = engine_from_env() if os.environ.get("DATABASE_URL", "").strip() else None
+    ledger = SpendGuard(engine) if engine is not None else None
     with tapes.record("live", provider, secrets=keys, about=about) as found:
         handle = job.adapter(guard=ledger).submit(job.program, SHOTS, target, client_token=sent)
         print(f"job {handle.job_id.rsplit('/', 1)[-1]} on {target}: {handle.metadata['estimate_basis']}")
@@ -57,6 +61,11 @@ def test_an_entangled_pair_at_the_provider(provider: str) -> None:
         finish(reader, handle, every_s=5.0, limit_s=float(os.environ.get("LIVE_LIMIT_S", "3000")))
         result = reader.result(handle)
         found["job_id"] = handle.job_id.rsplit("/", 1)[-1]
+        bill, found["cost"] = compared(reader, handle, every_s=30.0, limit_s=600.0)
+    print(f"cost: {found['cost']}")
+    if engine is not None and bill.kind != "pending":
+        with engine.begin() as conn:
+            reconcile.record(conn, sent, bill, now=datetime.now(UTC))
     assert result.origin == "live" and not result.synthetic and result.raw
     assert sum(distribution(result).values()) == pytest.approx(1.0)
     if provider not in CHECKS_ONLY:

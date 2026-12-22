@@ -179,6 +179,7 @@ class Router:
         """
         target = circuit if circuit is not None else req.circuit_qasm
         records = self._transform_records(target, transforms, transform_parameters)
+        self._ledger.refresh()  # other workers use the same allowance
 
         if req.budget_usd <= 0.0:
             decision = self._route_free(req)
@@ -343,6 +344,8 @@ class Router:
                 f"{best.cost.source}), fidelity {best.fidelity:.3f}, "
                 f"queue {int(best.queue_s)} s."
             )
+        if best.cost.notes:
+            reason += f" Price: {best.cost.notes}."
         if best.stale and not any_fresh and self._calibration is not None:
             reason += " (calibration stale for every candidate)"
         return self._build_decision(best, reason=reason)

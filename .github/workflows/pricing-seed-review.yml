@@ -1,0 +1,62 @@
+name: Pricing seed review
+
+# The quarterly task of P2-02: opens one issue with what the pricing seed and Amazon's
+# public price list disagree on, and the prices that only a person can read (IBM, Azure
+# Quantum, IQM and Pasqal have web pages, no list). It reads one public file. It has no
+# provider key, spends nothing and changes no price: a person does, by pull request.
+#
+# The report without an issue: Actions, this workflow, "Run workflow".
+
+on:
+  schedule:
+    # The third of January, April, July and October.
+    - cron: "37 5 3 1,4,7,10 *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pricing-seed-review
+  cancel-in-progress: false
+
+env:
+  # As in ci.yml.
+  UV_VERSION: "0.11.32"
+  PYTHON_VERSION: "3.12"
+
+jobs:
+  review:
+    name: seed against the price lists
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+      - run: uv python install "$PYTHON_VERSION"
+      - run: uv sync --frozen --no-dev --package qcompass-router
+      - name: compare
+        run: |
+          uv run --frozen --no-sync python -m qcompass_router.seed_review --fetch > review.md
+          cat review.md >> "$GITHUB_STEP_SUMMARY"
+      - name: open this quarter's issue
+        if: github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          title="$(sed -n '1s/^# //p' review.md)"
+          open="$(gh issue list --state open --limit 100 --search "in:title \"$title\"" --json title --jq '.[].title')"
+          if grep -Fxq -- "$title" <<< "$open"; then
+            echo "already open: $title"
+          else
+            gh issue create --title "$title" --body-file review.md
+          fi

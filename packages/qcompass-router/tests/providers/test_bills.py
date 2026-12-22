@@ -31,7 +31,7 @@ from qcompass_router.providers import (
 from qcompass_router.spend import SpendGuard, SpendQuote
 
 from . import tapes
-from .jobs import BELL, BILLS, JOBS, finish, follow_to_the_bill, tell, token
+from .jobs import BELL, BILLS, JOBS, compared, finish, follow_to_the_bill, tell, token
 from .test_upstream_recordings import GHZ, JOB_ID, _azure, _replay
 
 NOW = datetime(2026, 12, 22, 12, tzinfo=UTC)
@@ -200,6 +200,21 @@ def test_a_simulator_is_billed_for_three_seconds_at_least(replica: str, ran_ms: 
     finish(adapter, handle)
     assert adapter.bill(handle).usd == Decimal(usd)
     tell(replica, "braket", bill={})
+
+
+def test_the_live_run_waits_for_the_bill_and_labels_the_comparison(replica: str) -> None:
+    """What ``test_live.py`` will do with a provider's own bill, against the replica's."""
+    tell(replica, "ionq", bill={"after": 2, "amount": 0.05, "unit": "usd"})
+    adapter = IonQAdapter()
+    handle = adapter.submit(BELL, 200, "qpu.forte-1")
+    tell(replica, "ionq", bill={})
+    finish(adapter, handle)
+    bill, label = compared(adapter, handle)
+    assert bill.kind == "billed" and label == {
+        "estimate_usd": "0.033000", "kind": "billed", "source": "IonQ GET /jobs/{id}/cost", "currency": "USD",
+        "amount": "0.05", "usage": {}, "difference_usd": "0.017000"}
+    _, early = compared(adapter, handle, limit_s=0)
+    assert early["kind"] == "billed"
 
 
 # ── IonQ's own price before the job is sent ────────────────────────────────

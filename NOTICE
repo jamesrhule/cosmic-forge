@@ -21,3 +21,11 @@ used by tests only and are in no published package or image.
 
 Both licences are beside the files, in LICENSE.azure-quantum-python and
 LICENSE.qiskit-ibm-runtime.
+
+Published prices (packages/qcompass-router/tests/cassettes/published). Used by
+tests only and in no published package or image.
+
+- aws-braket-20260911124410.json
+    an excerpt of the AWS Price List file for Amazon Braket, a public file at
+    pricing.us-east-1.amazonaws.com. AWS states no licence; the file says that it
+    is "for informational purposes only".
