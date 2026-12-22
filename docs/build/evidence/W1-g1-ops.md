@@ -113,19 +113,26 @@ Fixed by `9a7a645`, before this lane. Checked on this branch:
 
 ## Suites
 
+On `0fab716`, the last commit that changes anything but this file: it contains
+`build/w1-foundations` at `a058446` (G1-API and Decision 23 merged).
+
 | Command | Result |
 |---|---|
 | `uv run --frozen --no-sync pytest packages -q --import-mode=importlib` | exit 0: 417 passed, 7 skipped |
-| `cd backend && uv run --frozen --no-sync pytest -q -m "not slow"` | exit 1: 1 failed, 1342 passed, 3 deselected, 1 xfailed |
+| `cd backend && uv run --frozen --no-sync pytest -q -m "not slow"` | exit 1: 1 failed, 1490 passed, 3 deselected, 1 xfailed |
+| that one failure alone, three times | exit 0 each time: 1 passed, 43 deselected |
 | `scripts/loop_invariants.sh` | exit 0: all nine checks |
 | `uv run --frozen ruff check packages` | exit 0 |
 | `bunx prettier --check docs/qcompass/deployment.md deploy .github/workflows` | exit 0 |
-| after merging `build/w1-foundations` (`a058446`, G1-API): the 14 backend files on workflows, deployment, docs, the notebook, the verdict API and the endpoint contract | exit 0: 243 passed |
-| after that merge: `pytest packages/qcompass-bench packages/qcompass` | exit 0: 116 passed |
 
 The one failure is
 `test_security_gate1.py::test_l3_hung_handler_is_abandoned_and_the_job_fails_with_job_timeout`,
-recorded in PROGRESS as `g1api-worker-test-timing` and fixed by G1-RESULTS: it
-gives its handler 0.5 s to reach Postgres, and the machine's load was above 20.
-Alone it passes (exit 0, `1 passed, 43 deselected`). This lane changes no
-backend source, only tests, `README.md` and the notebook's first cell.
+recorded in PROGRESS as `g1api-worker-test-timing`. Its job limit is 0.5 s and
+covers the start of the handler's process, so on a busy machine (load 15 to 18
+here) the job is stopped before the handler begins and the test's `started`
+file is missing. The job itself ends as it should, with `JOB_TIMEOUT`.
+`build/w1-g1-results` has the fix (`8af5ef4`). This lane changes no backend
+source, only tests, `README.md` and the notebook's first cell.
+
+The "before" figures in the first table were run a second time, on a fresh
+copy of `e050a34`, for the nine test files that have one: the same counts.
