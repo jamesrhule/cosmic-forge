@@ -37,7 +37,7 @@ chem = [
   "setuptools>=84.1.0",
 ]
 # networkx: quimb's SparseOperatorBuilder.build_mpo needs it and quimb does not
-# declare it (P2-06). quimb never had a `tensor` extra.
+# declare it (P2-06). quimb has no `tensor` extra.
 tn = [
   "quimb>=1.13",
   "networkx>=3",

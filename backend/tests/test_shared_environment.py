@@ -100,6 +100,14 @@ def test_iqm_client_never_falls_back() -> None:
     assert router["project"]["optional-dependencies"]["iqm"] == ["iqm-client>=34"]
 
 
+def test_quimb_gets_a_cotengra_that_works_with_pennylanes_autoray() -> None:
+    """pennylane pins autoray 0.8.4. With it, quimb's DMRG crashes or never ends on
+    cotengra 0.8 (docs/build/evidence/W2-BASE-SHARED.md)."""
+    locked = _locked()
+    if locked["autoray"] == {(0, 8, 4)}:
+        assert max(locked["cotengra"]) < (0, 8), locked["cotengra"]
+
+
 def test_the_backend_neither_imports_nor_requires_hydra_or_orjson() -> None:
     """Both were core dependencies that nothing imports. orjson has open
     advisories without a fixed release; if one is needed again, it comes back
