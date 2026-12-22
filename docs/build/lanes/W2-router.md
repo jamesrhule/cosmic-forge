@@ -29,6 +29,8 @@ Evidence, with the provider table: `docs/build/evidence/P2-01.md`.
 - **Pasqal's SDK repeats a batch after a 5xx, up to five times.** A batch has no idempotency key, so it could run and be billed several times. The replica test showed two jobs. The adapter sends a POST once. Its exceptions also derive from `BaseException`, so `except Exception` did not see them.
 - **ionq-core repeats a POST after a 5xx too**, by default twice. Submissions use a client without retries.
 
+- **A failure once in three full runs, found to its cause.** `test_replicas[braket]` tried a real connection during a replay. vcrpy saves a cassette before it removes its patches. The recorder refused an unclean recording by raising during that save, so the patches stayed on until the garbage collector ran, in a later test. The recorder now refuses the file after the cassette is closed; `test_a_recording_with_a_key_in_it_is_not_written` fails on the old recorder. For LESSONS: *code that raises inside another library's exit handler can leave that library's global state behind*.
+
 ### Decisions (proposals for a Decision-by-build number)
 
 1. **Three kinds of recording, one directory each, and a label that is checked.** `live` is ours and only `live-providers.yml` writes it; `upstream` was recorded and published by a provider's SDK project; `replica` is our adapters against a server of ours, and is synthetic (R7). *Why:* PLAN's done-when wants recordings only James's keys can make, and a replica must not be able to pass for one. *Pinned by* `test_cassette_labels.py`: SHA-256, kind, host and source of every file, with a relabelled replica as the failing case.
@@ -53,6 +55,8 @@ Evidence, with the provider table: `docs/build/evidence/P2-01.md`.
 | `backend/tests/test_ci_actions_pinned.py::test_jobs_and_dependency_review_settings_are_unchanged` | 17 jobs | the same 17 and `providers`, `qpu-image` | two jobs added; still an exact comparison |
 | `backend/tests/test_db_privileges.py` (matrix) | no QPU tables | `qpu_jobs`, `qpu_spend_ledger`, the readable columns of the first, `qcompass_cancel_qpu_jobs()` | new objects need their row |
 
+`audit/test_a_router_2.py` is tightened, not corrected: it said that every provider's HTTP goes through `ssl_pin`, which the SDKs' own clients do not. It now says so, and also fails if an adapter turns certificate checks off or names other roots.
+
 ### Removals with replacement
 
 | Removed | Replaced by |
@@ -67,6 +71,7 @@ Evidence, with the provider table: `docs/build/evidence/P2-01.md`.
 
 - **Coordinator.** `worker.py`'s docstring says "The child has no write path of its own". Two handlers now do (decision 8). The lane may change only handler lines there, so the sentence is under "shared file requests".
 - **Coordinator, PROGRESS.** The IQM address, `https://resonance.iqm.tech`; and "BLOCKED-ON-JAMES" gains the GitHub environment `live` with the variables `QCOMPASS_MAX_LIVE_SPEND_USD` and `QCOMPASS_FREE_PLAN_PROVIDERS`.
+- **Coordinator, at the merge to main.** `live-providers.yml` runs on Mondays. GitHub creates an environment the first time a job names it, so `live` appears then, empty, and every job reports what is missing.
 - **P2-02.** `billed_usd` and `billed_source` in `qpu_jobs`; `SpendGuard.settle(token, usd, source=…)` in the ledger; the tenant's budget has been charged the estimate and wants the difference. Add `price_source` to a seed entry to let it be spent. IonQ answers `GET /jobs/{id}/cost`, Azure `costEstimate`, IBM `usage_seconds`: all three are in the stored result. `pricing.py`'s IQM endpoint has the old host.
 - **P2-03.** `qpu_jobs.calibration` takes the newest row of `router_calibration_devices` for the device at submission; it is null until that table has live rows. IQM's calibration set id is already in the handle. Extend `credentials.py`, do not read the environment again.
 - **P2-04.** Transforms are not applied on the way to a provider: the adapters translate exactly what they are given.
