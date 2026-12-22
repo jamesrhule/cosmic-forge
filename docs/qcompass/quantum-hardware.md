@@ -14,7 +14,8 @@ Expect corrections after the first live runs.
 
 1. Run a worker that serves the class `qpu` with an image that has the SDKs:
    `docker build -f docker/Dockerfile.cpu --target worker --build-arg QPU="--extra qpu" .`,
-   started with `--classes qpu`.
+   started with `--classes qpu`. On Cloud Run the deploy does this when the variable
+   `QPU_MIN_INSTANCES` is above 0 ([deployment](deployment.md)).
 2. Give that worker the keys of the providers you use. The names are in
    `packages/qcompass-router/README.md`. A missing key is reported as
    `BLOCKED-ON-JAMES:<NAME>` in the worker's log, and the run fails with "This
@@ -64,13 +65,13 @@ failed job keeps it, because it can be billed; the bill settles it.
 
 ### Where a price comes from
 
-| Provider | Estimate before the job is sent | What it says afterwards |
-|---|---|---|
-| Amazon Braket, QuEra | AWS's public price list, read daily; else the copy in the seed | usage only. The amount is that usage at list prices, as Amazon's own SDK counts it. The invoice is per service, not per task |
-| IonQ | IonQ's price for this job and account (`GET /jobs/estimate`) | the job's cost (`GET /jobs/{id}/cost`) |
-| Azure Quantum | none published for a machine to read: paid targets are refused | the job's `costEstimate`, before tax |
-| IBM Quantum | none with a source here: only instances on a free plan are used | processor seconds |
-| IQM, Pasqal | none with a source here: only free targets and plans are used | nothing |
+| Provider             | Estimate before the job is sent                                 | What it says afterwards                                                                                                      |
+| -------------------- | --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Amazon Braket, QuEra | AWS's public price list, read daily; else the copy in the seed  | usage only. The amount is that usage at list prices, as Amazon's own SDK counts it. The invoice is per service, not per task |
+| IonQ                 | IonQ's price for this job and account (`GET /jobs/estimate`)    | the job's cost (`GET /jobs/{id}/cost`)                                                                                       |
+| Azure Quantum        | none published for a machine to read: paid targets are refused  | the job's `costEstimate`, before tax                                                                                         |
+| IBM Quantum          | none with a source here: only instances on a free plan are used | processor seconds                                                                                                            |
+| IQM, Pasqal          | none with a source here: only free targets and plans are used   | nothing                                                                                                                      |
 
 Set `QCOMPASS_PRICING_LIVE=1` on the `cpu` worker to read AWS's list. It is a public
 file; no account is involved. An estimate is called live only for a backend whose own
@@ -127,14 +128,14 @@ error, T1 and T2 over the device's qubits. The document they come from is in
 `public.router_calibration_raw`, by its SHA-256; a snapshot of a 156-qubit processor
 takes about 67 kB there. Reading is free. It needs the worker of the class `qpu`.
 
-| Provider | What is read | Key | Earlier days |
-|---|---|---|---|
-| IBM Quantum | `backend.properties()` of every device of the instance | the IBM keys | yes, the week before is read the first time |
-| Amazon Braket | `GetDevice` for each gate device | the AWS keys | no |
-| QuEra | the same; Aquila publishes none of the four figures, so only the document is kept | the AWS keys | no |
-| IQM | the quality metrics and coherence times of the current calibration set | the IQM keys | no |
-| IonQ | its characterizations; the readout error is state preparation and measurement together | none, says its specification | yes |
-| Azure Quantum, Pasqal | nothing: their APIs have no calibration | | |
+| Provider              | What is read                                                                           | Key                          | Earlier days                                |
+| --------------------- | -------------------------------------------------------------------------------------- | ---------------------------- | ------------------------------------------- |
+| IBM Quantum           | `backend.properties()` of every device of the instance                                 | the IBM keys                 | yes, the week before is read the first time |
+| Amazon Braket         | `GetDevice` for each gate device                                                       | the AWS keys                 | no                                          |
+| QuEra                 | the same; Aquila publishes none of the four figures, so only the document is kept      | the AWS keys                 | no                                          |
+| IQM                   | the quality metrics and coherence times of the current calibration set                 | the IQM keys                 | no                                          |
+| IonQ                  | its characterizations; the readout error is state preparation and measurement together | none, says its specification | yes                                         |
+| Azure Quantum, Pasqal | nothing: their APIs have no calibration                                                |                              |                                             |
 
 No provider has been read with a key of ours yet. The job's result names what each one
 gave, and `BLOCKED-ON-JAMES:<NAME>` for every missing key:

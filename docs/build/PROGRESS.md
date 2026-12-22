@@ -280,10 +280,10 @@ LOW and NIT items no review round is started for (LOOP §5.4). The first lane of
 | router-circuit-size | LOW | Declared qubits and classical bits of a program have no limit; a huge number ends in a panic of Qiskit’s parser and not in INVALID_INPUT (providers/circuits.py). Before a public route for quantum jobs exists. | W3, P2-08 | OPEN |
 | router-azure-counts | LOW | Counts of IonQ hardware on Azure: the rounding tolerance grows with the shots, so from about 500,000 shots any probabilities pass as counts (azure.py, _whole). The target is refused today for want of a price. | W3, first lane | OPEN |
 | router-azure-replay | LOW | The replay of Microsoft’s Azure recordings does not compare request bodies. | W3, first lane | OPEN |
-| router-live-upload | LOW | live-providers.yml uploads no recording when a later assertion fails, so a paid job’s exchange would be lost. Before its first run with keys. | W2, coordinator | OPEN |
+| router-live-upload | LOW | live-providers.yml uploads no recording when a later assertion fails, so a paid job’s exchange would be lost. Before its first run with keys. | W2, coordinator | FIXED |
 | router-credit-comment | NIT | The price seed’s comment on Azure’s credit still says that it affects routing. | W3, first lane | OPEN |
-| router-qpu-manifest | LOW | No manifest in deploy/ serves the class qpu, so the daily calibration and the hourly reconciliation would wait in the queue on a deployment. | W2, coordinator | OPEN |
-| r4-3-load | LOW | test_r4_3_one_tenant_cannot_hold_every_slot depends on machine load: it holds a compile for 4 s of the product’s 10 s limit and failed that way in four lanes; never yet in CI. | W2, coordinator | OPEN |
+| router-qpu-manifest | LOW | No manifest in deploy/ serves the class qpu, so the daily calibration and the hourly reconciliation would wait in the queue on a deployment. | W2, coordinator | FIXED |
+| r4-3-load | LOW | test_r4_3_one_tenant_cannot_hold_every_slot depends on machine load: it holds a compile for 4 s of the product’s 10 s limit and failed that way in four lanes; never yet in CI. | W2, coordinator | FIXED |
 
 ## Gate 0 status (W0 PR #3, head 5afedb5)
 - [x] MERGE-MAP accounts for every conflicted file (50/50).
