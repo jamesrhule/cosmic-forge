@@ -202,7 +202,7 @@ def test_a_small_circuit_has_room_for_its_factories() -> None:
 
 @pytest.mark.parametrize("change", [
     {"physical_error_rate": 0.01}, {"physical_error_rate": 0.0}, {"error_budget": 0.0}, {"error_budget": 2.0},
-    {"code_distance": 0}, {"physical_error_rate": 0.0099},
+    {"code_distance": 0}, {"physical_error_rate": 0.0099}, {"t_rate_hz": 0.0},
 ])
 def test_the_closed_form_refuses_what_its_formula_does_not_cover(change: dict[str, float]) -> None:
     with pytest.raises(ResourceEstimationError):

@@ -124,6 +124,9 @@ def closed_form(
     if not 0 < error_budget <= 1:
         msg = f"The error budget must be above 0 and at most 1; got {error_budget}."
         raise ResourceEstimationError(msg)
+    if t_rate_hz is not None and not t_rate_hz > 0:
+        msg = f"The T rate must be above zero; got {t_rate_hz}."
+        raise ResourceEstimationError(msg)
     t_states = counts.t_states(error_budget)
     # A Clifford circuit still has at least one operation on every qubit.
     operations = OPERATIONS_PER_T_STATE * max(t_states, counts.logical_qubits)
