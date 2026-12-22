@@ -221,10 +221,13 @@ describe("custom potential linter: parenthesised calls and Unicode names", () =>
   });
 
   it("reads names as Python does: XID_Start and XID_Continue as typed, then NFKC", () => {
-    for (const src of ["a·b*phi", "℘*phi", "x‍*phi", "ｐｈｉ**2"]) {
+    for (const src of ["a·b*phi", "℘*phi", "ｐｈｉ**2"]) {
       expect(errors(src)).toEqual([]);
     }
     expect(errors("·a*phi")[0].message).toMatch(/`·` is not allowed/);
+    // Python 3.12 (Unicode 15.0), which the backend runs, refuses the zero-width joiners.
+    expect(errors("x\u200d*phi")[0].message).toContain("invisible character U+200D is not allowed");
+    expect(errors("x\u200c*phi")[0].message).toContain("invisible character U+200C is not allowed");
     // R5-CAPS round 3 (D4): NFKC makes these identifiers, Python does not.
     for (const [src, bad] of [
       ["phi²", "²"],

@@ -285,6 +285,40 @@ test.describe("workbench on the live API (P4-02)", () => {
     expect(fixtureReads, "no /fixtures/ request was attempted").toEqual([]);
   });
 
+  // g1-optional-fields: the plugins' optional fields have an input in the form.
+  test("chemistry: a geometry and basis typed into the form are what is computed", async ({
+    page,
+  }) => {
+    await page.goto("/domains/chemistry.molecular/configurator");
+    await page.locator("#root_molecule").fill("H2");
+    await page.locator("#root_geometry").fill("H 0 0 0; H 0 0 1.0");
+    await page.locator("#root_basis").fill("6-31g");
+    await page.locator("#root_reference").selectOption({ label: "FCI" });
+    await page.getByRole("button", { name: /^Submit$/ }).click();
+    await page.waitForURL(/\/domains\/chemistry\.molecular\/runs\/[^/]+$/);
+    await expect(page.getByTestId("run-status")).toHaveAttribute("data-status", "completed", {
+      timeout: 120_000,
+    });
+    // PySCF FCI/6-31G at 1.0 Å; the registry's H2 (STO-3G, 0.74 Å) gives -1.137284.
+    await expect(page.getByTestId("chemistry-result")).toContainText("-1.126778 Ha");
+  });
+
+  test("gravity: a learned Hamiltonian can be submitted from the form", async ({ page }) => {
+    const warning = "Fitted to measured correlators; entered in the form.";
+    await page.goto("/domains/gravity.syk/configurator");
+    await page.locator("#root_kind").selectOption({ label: "syk_sparse" });
+    await page.locator("#root_is_learned_hamiltonian").check();
+    await page.locator("#root_provenance_warning").fill(warning);
+    await page.locator("#root_syk_sparse__anyof_select").selectOption({ index: 0 });
+    await page.locator("#root_syk_sparse_N").fill("8");
+    await page.getByRole("button", { name: /^Submit$/ }).click();
+    await page.waitForURL(/\/domains\/gravity\.syk\/runs\/[^/]+$/);
+    await expect(page.getByTestId("run-status")).toHaveAttribute("data-status", "completed", {
+      timeout: 120_000,
+    });
+    await expect(page.getByTestId("gravity-result-with-warning")).toContainText(warning);
+  });
+
   // R7: this kernel has no electric field; +34.7 is not the model's energy.
   test("hep: a number the kernel does not stand behind says so", async ({ page, request }) => {
     const { fixtureReads } = guardFixtures(page);

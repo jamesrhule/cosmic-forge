@@ -1,0 +1,403 @@
+[
+ {
+  "lens": "Security of auth, the API, and the compile sandbox (R16 for W1), on the merged PR #5 head a3a90ae",
+  "covered": "Reproduced the controls against a throwaway Postgres (port 5150) migrated from empty with a NEW Supabase project's default privileges (plain cluster + supabase_shim: no ALTER DEFAULT PRIVILEGES), and against the in-process compile sandbox and the FastAPI app in production mode.\n\n(1) TENANCY, direct SQL as the DB enforces it. After migrating all 31 migrations: every public table has RLS; explicit grants from 20261221100300 are present (api_keys table-level is service_role-only; key_hash not in the authenticated column grant). Acting as role=authenticated with request.jwt.claims for two users in two tenants: cross-tenant scan INSERT -> 42501; cross-tenant run UPDATE -> 0 rows; cross-tenant scan read -> only own tenant; conscription (INSERT into public.tenant_members of another tenant) -> InsufficientPrivilege (client INSERT grant removed by the invitations migration); self-promotion to owner in own tenant -> 0 rows; read key_hash -> denied. Real anon (role=anon, no sub) sees only visibility='public' runs, never private; scans/members denied. A client forging origin='api' on an INSERT into public.runs is forced to 'client' by runs_origin_guard, so the API-run/client-run tenant boundary holds. FE run-save (authenticated user, own run, personal tenant) still works. At the principal layer, all four caller kinds x two tenants: API key + other-tenant header -> 403 TENANT_MISMATCH, + no header -> own tenant, + uppercase-UUID header -> canonical lowercase tenant_id (authdb-tenantkey), none in prod -> 401, garbage bearer -> 401, non-bearer -> 400.\n\n(2) TOKENS. verify_supabase_token with ES256/RS256 JWKS: valid ES256/RS256 verified; alg=none, HS256 forgery, wrong-key, ES256/RSA kid-confusion, unknown kid, expired, bad aud/iss, no-exp, garbage, empty, and crafted headers (alg as int/list/dict/None, kid as dict/list, header=array/null/number) -> ALL HTTP 401, no non-HTTPException escaped (authdb-jwt500); WS handshake catches HTTPException->1008 / Exception->1011. SECURITY DEFINER job funcs: null-role session raises (is distinct from) AND EXECUTE revoked from anon/authenticated (authdb-null-role). Approval tokens: one-shot conditional UPDATE, replay -> False, cross-tenant -> False, wrong scope -> False, ttl outside (0,3600] refused, no wildcard scope.\n\n(3) COMPILE SANDBOX (potentials.py/number_size.py/exact_powers.py/check.py). Allow-list escapes (__import__, attribute, open, '^') refused; exponent tower / exp-over-float64 / tiny-literal / caps-D1 float-cancel / caps-D2 log-near-1 / sin(exp(1e30)) / D8 long-denominator-root all refuse or finish in <0.6s (no SLOW); tests test_r5_caps_round3/round4/potential_bounds = 290 passed. State leak: 4000 legit big-integer sympy powers on two unlimited threads concurrent with 160 compiles that enter limited_powers -> 0 leaked TooManyDigits, values correct (thread-local guard holds). check.py bounds a custom compile in a confined spawn child (RLIMIT_CPU/AS 256MiB, PR_SET_PDEATHSIG, niced), MAX_CONCURRENT_COMPILES=4, MAX_COMPILES_PER_TENANT=2 keyed on canonical tenant.\n\n(4) WORKER. Job-child RLIMIT_AS cap present (GPU classes exempt, Decision 88/89); MemoryError -> clean JOB_OUT_OF_MEMORY message; failure texts strip filesystem paths and never surface non-authored exceptions or secret-named KeyErrors (generic 'internal error'); served-class gating refuses gpu_small/qpu at enqueue (NOT_IMPLEMENTED), precision=high -> cpu (r2-capabilities-7).\n\n(5) SECRETS. redact_secrets redacts secret-named keys at any depth, token-shaped free text (appr_/sk-/sb_secret_/qcompass-tok_), and _raw whole; metric labels carry only domain/provider/status (no tenant/secret).\n\n(6) CI/DEPLOY. Licence gate enforces the physics-reviewed label via git diff + gh api labels (not the webhook changed_files integer; sec-api-3); deploy.yml builds the CUDA image in gcp-gpu (needs: gcp, after the API deploy) so a CUDA failure can't block the API (critic-cuda-build); phase3-verdict installs domain plugins and guards the FAILED-issue step with awk + always() (critic-verdict-workflow); per-job minimal permissions / id-token only where needed.",
+  "notCovered": "No real/staging Supabase (host blocked) — the grant/RLS matrix was reproduced on a local cluster that mirrors a post-2026-05-30 project (no default grants); PostgREST/pg_graphql binaries not exercised (used role + request.jwt.claims as the shim and repo tests do). No live GCP/Cloudflare deploy (BLOCKED-ON-JAMES secrets), so deploy.yml verified by reading only. Full Playwright/three-browser and QPU provider live paths out of scope. Physics/results correctness, cosmology R19, and frontend rendering belong to other lenses. Did not re-fuzz SSE/WS for connection-pool exhaustion beyond the StreamBound idle/max caps. sec-api-4 (action-pinning NITs) not independently re-verified.",
+  "findingsClosed": [
+   {
+    "id": "db-grants",
+    "closed": "yes",
+    "evidence": "On a DB migrated from empty (no default grants to anon/authenticated), explicit grants from 20261221100300 are present for every P3-01 table and every public table has RLS; the authenticated/anon cross-tenant matrix enforces isolation and the server (owner + service_role) operates (enqueue_run, approval issue/consume, scans) succeed."
+   },
+   {
+    "id": "critic-supabase-shim",
+    "closed": "yes",
+    "evidence": "Grants are provable on an empty-privileges DB (above). claim_admin and qcompass_email_confirmed read auth.users.email_confirmed_at via SECURITY DEFINER, not a token claim (20261221100100)."
+   },
+   {
+    "id": "authdb-jwt500",
+    "closed": "yes",
+    "evidence": "37+ crafted/forged tokens incl. non-string/list/dict alg, dict/list kid, array/null/number headers -> all HTTP 401; no non-HTTPException escaped verify_supabase_token; WS handshake catches all."
+   },
+   {
+    "id": "authdb-null-role",
+    "closed": "yes",
+    "evidence": "claim_next_job/reap/heartbeat/complete raise with a null role claim (is distinct from), and EXECUTE is revoked from public/anon/authenticated."
+   },
+   {
+    "id": "authdb-conscript",
+    "closed": "yes",
+    "evidence": "authenticated cannot INSERT into tenant_members (grant removed); cross-tenant conscription -> InsufficientPrivilege; tenant/user identity guard present; invitation flow added; no W1 FE path inserts memberships."
+   },
+   {
+    "id": "authdb-tenantkey",
+    "closed": "yes",
+    "evidence": "Principal.tenant_id is the canonical lowercase UUID for api_key/supabase/dev callers (uppercase-UUID header -> same canonical id), so compile-share and budgets key once per tenant."
+   },
+   {
+    "id": "r2-capabilities-7",
+    "closed": "yes",
+    "evidence": "compute_class_for precision=high -> cpu; enqueue of gpu_small/qpu with QCOMPASS_SERVED_CLASSES=cpu -> ServiceError NOT_IMPLEMENTED."
+   },
+   {
+    "id": "critic-worker-memory",
+    "closed": "yes",
+    "evidence": "worker _job_memory_bytes/_cap_memory set RLIMIT_AS from the container limit (GPU-exempt); MemoryError -> JOB_OUT_OF_MEMORY clean message."
+   },
+   {
+    "id": "caps-D1",
+    "closed": "yes",
+    "evidence": "exp(-5e-14/(1-(1+(0.0*Rational(1,3)+Rational(1,10**29)))**2)) and its sin() form refuse in <0.01s; caps round3 tests pass (290)."
+   },
+   {
+    "id": "caps-D2",
+    "closed": "yes",
+    "evidence": "(1/log(cosh(3.7e-19)-1+1+Rational(1,10**20)))**18 refused; log(1.0+log(1.0+phi)) still accepted (test_r4_1)."
+   },
+   {
+    "id": "r2-capabilities-16",
+    "closed": "yes",
+    "evidence": "Worker failure texts run through _authored/_without_paths: any exception naming a filesystem path or not authored by our packages becomes 'The run stopped on an internal error.'"
+   },
+   {
+    "id": "critic-cuda-build",
+    "closed": "yes",
+    "evidence": "deploy.yml: gcp builds Dockerfile.cpu api+worker; gcp-gpu (needs:[gcp]) builds Dockerfile.cuda12 afterward, so a CUDA failure cannot block the API deploy."
+   },
+   {
+    "id": "critic-verdict-workflow",
+    "closed": "yes",
+    "evidence": "phase3-verdict.yml runs uv sync --all-packages --extra qcompass and the FAILED-issue step uses awk + '[ -n \"$failed\" ] || exit 0' under if: always()."
+   },
+   {
+    "id": "sec-api-3",
+    "closed": "yes",
+    "evidence": "ci.yml licence gate enforces the physics-reviewed label via git diff HEAD^1 + gh api issues/labels; the drift-alarm's buggy contains(changed_files,...) step is superseded and non-authoritative (Decision 98)."
+   },
+   {
+    "id": "sec-api-4",
+    "closed": "not-checked",
+    "evidence": "Action-pinning NIT; marked FIXED in PROGRESS but not independently re-verified this pass."
+   }
+  ],
+  "findings": [
+   {
+    "severity": "LOW",
+    "kind": "pre-existing",
+    "category": "auth",
+    "file": "backend/src/ucgle_f1/m8_agent/contract_routes.py",
+    "line": 186,
+    "summary": "The /api/qcompass/literature/lattice-qcd and /nuclear routes have no auth dependency, unlike every other /api/qcompass/* route, and this is not recorded in PROGRESS Residuals.",
+    "scenario": "In QCOMPASS_ENV=production, TestClient GET /api/qcompass/literature/lattice-qcd with NO Authorization header returns 200 with the reference JSON; /nuclear likewise 200; while GET /api/qcompass/tenants, /domains and /verdict all return 401. The route functions lattice_qcd_references/nuclear_references declare no Depends(require_scope(...)). Impact is limited: the data is static published literature constants the UI shows to everyone, read-only, no tenant data; so LOW, but it is an unrecorded deviation from the 'every route requires auth' invariant (the 2026-12-21 sec-api-1 finding, neither fixed nor moved to Residuals).",
+    "fix": "Add Depends(require_scope(\"read\")) to both routes, or record them in PROGRESS 'Residuals' as intentionally public reference data with an owner. Does not block the gate on severity, but LOOP 5.5 requires residuals to be listed."
+   },
+   {
+    "severity": "LOW",
+    "kind": "pre-existing",
+    "category": "info-disclosure",
+    "file": "backend/src/ucgle_f1/m8_agent/observability.py",
+    "line": 306,
+    "summary": "GET /metrics is mounted with no auth dependency and the production Cloud Run API sets ingress: all, so Prometheus metrics are publicly scrapeable; not recorded as a residual.",
+    "scenario": "In production mode, TestClient GET /metrics with no Authorization header returns 200 with the Prometheus exposition (e.g. qcompass_audit_pass_count_bucket{...domain=...}, run wallclock, router-decision and calibration-drift counters). Labels carry only domain/provider/status (no tenant ids or secrets), so it is operational-data disclosure rather than a tenant-data leak -> LOW/NIT. This is the 2026-12-21 sec-api-2 finding, still open and unrecorded.",
+    "fix": "Gate /metrics behind require_scope(\"admin\")/a metrics token, or scrape it only over internal ingress, or record it in Residuals as an accepted public endpoint with an owner."
+   },
+   {
+    "severity": "NIT",
+    "kind": "pre-existing",
+    "category": "defense-in-depth",
+    "file": "backend/src/ucgle_f1/m8_agent/models/registry.py",
+    "line": 81,
+    "summary": "install_model/model_status/uninstall_model interpolate the {mid} route param into _MODELS_DIR/f\"{mid}.gguf\" and .manifest.json with no safe_component/safe_join guard; not recorded.",
+    "scenario": "Observed at the function level: R._MODELS_DIR / f\"{'../../../tmp/PWNED'}.manifest.json\" resolves to /tmp/PWNED.manifest.json (escapes _MODELS_DIR). Not exploitable through the HTTP route: the path is /api/models/{mid}/install with single-segment regex (?P<mid>[^/]+), Starlette decodes %2F to '/' before routing so a traversal 404s, and the route is admin-scoped. So NIT (defence-in-depth gap only). This is the 2026-12-21 sec-api-5 finding, still open and unrecorded.",
+    "fix": "Wrap mid with _paths.safe_component before building the filename (consistent with the run_id/domain guards elsewhere), or record it in Residuals."
+   }
+  ]
+ },
+ {
+  "lens": "Seams and regressions on the merged head a3a90ae (ports 5100-5149)",
+  "covered": "Verdict: every HIGH and MEDIUM in the table is closed on the merged head. The head cannot pass the gate yet. CI on a3a90ae is red in two jobs, 'backend (ucgle_f1 tests + audits)' and 'playwright (live API · chromium)'. The causes are the first three findings below. A fourth MEDIUM is older than this diff.\n\nHow I worked: I used my own worktree at a3a90ae with Python 3.12.13, the version CI and the images use. The lanes' venvs that I looked at, and the lane evidence files, are on 3.13.18. I ran the live stack from scripts/live_stack.py, e2e_live_serve.sh and the mock Supabase on 5100-5102. I also ran a fixture build (5112), an API with a verdict directory (5103), one with no DATABASE_URL (5104) and one in production mode with no anonymous caller (5105).\n\nAs a signed-in user I exercised:\n- the workbench: default, benchmark, custom, ghost, too-hot reheating, failed and refused runs\n- 20 or more real domain runs over all seven domains, on their run and visualizer pages and the literature sheet\n- the domain forms for five domains\n- the verdict page with none, a real pipeline report, 500, 502 and 403\n- an API kill and restart mid-run, with two tabs open and a list page opened during the outage\n- two tenants: switching, viewer role, and removal while selected\n- sign-out, chat without a key, and every page signed out against a production-mode API\n\nSeams checked:\n- Tenant ids: canonical UUIDs against the session code, artifact directories, REST and WebSocket.\n- Null F_GB and empty spectra: the adapter, event stream, get_run, compare_runs, download_artifact, audit and pages. Scan cells by reading only.\n- OBS against stored V2 rows: I wrote a V2 row and read it back through three routes.\n- references.bib against the verdict pipeline.\n- Custom potentials on a worker with QCOMPASS_WORKER_MEMORY=4Gi.\n- The compute class of an agent run at 'high'.\n- require_converged over 28 molecules, FCI and CCSD(T).\n- Caps D1/D2 and exact-power payloads through the API.\n- The visualizer redirect, including encoded paths: no open redirect.\n- Panel widths at 1024-2560 px and dragging a handle.\n- Role grants and row-level security read as anon and as a member.\n\nR4: I diffed every modified test file for removed assertions. Each has a ledger entry. I compared about twenty old and new assertions and found none weakened. The one xfail stays; only its reason text changed.\nR2: the only files removed are the two sample verdicts, which moved to tests and are ledgered. I found no removal without a named replacement.",
+  "notCovered": "- JOB_OUT_OF_MEMORY was not exercised. The permission system refused my command to swap workers for a 2 GiB one because it stopped processes by name pattern; I did not work around it. Heisenberg L=14 did finish, with about 2.2 GiB resident at one sample, on a 15 GiB machine rather than under the 4 GiB cap. CI's memory tests passed.\n- deploy.yml, release-please and the GPU job were read, not run. The docs site was not built.\n- M3 and M4 numbers were not solved independently. I checked refusals, limits and consistency through real runs, and read the Kawai-Kim mapping test.\n- I did not re-check citations against the papers.\n- API-key callers in the browser, Google sign-in, Firefox and WebKit were not tested. CI's three-browser job is green.\n- The domain forms for a learned gravity run and for statmech were not completed: finding 4 blocks the first, and my script stopped there.\n- Migration down paths and concurrent tenants under load were left to the security lens.\n- 'standard' precision was not run end to end. One 'high' run was queued as cpu and cancelled.",
+  "findingsClosed": [
+   {
+    "id": "r2-capabilities-1",
+    "closed": "yes",
+    "evidence": "With a real ES256 token and no tenant header, GET /api/qcompass/tenants is 200 with the user's tenant, while other routes are 400 TENANT_REQUIRED. In the browser ana signs in, the picker shows her tenant, and she runs jobs. Also checked with two tenants, a viewer role, removal while selected, and a production-mode API."
+   },
+   {
+    "id": "db-grants",
+    "closed": "yes",
+    "evidence": "On the stack's database: anon can only SELECT six tables, authenticated has per-table commands, no public table lacks RLS, and the shim's default ACL is only Dxt. As ana, 26 tables read without a permission error; making API runs public updates 0 rows."
+   },
+   {
+    "id": "gate-live-3",
+    "closed": "yes",
+    "evidence": "Panel widths at 1024/1280/1440/2560 px: 286/511/225, 358/639/281, 403/719/316, 716/1279/563. Dragging a handle by 150 px widens the form from 358 to 507."
+   },
+   {
+    "id": "gate-live-2",
+    "closed": "yes",
+    "evidence": "A real learned SYK run shows its warning and model_domain badge on both the run and visualizer pages. HEP and nuclear show their observables with notes."
+   },
+   {
+    "id": "gate-live-4",
+    "closed": "yes",
+    "evidence": "H2 shows 'Classical (FCI) -1.137284 Ha'. 'Unavailable' appears only for zN and SU(2), whose kernels report it."
+   },
+   {
+    "id": "r2-capabilities-3",
+    "closed": "yes",
+    "evidence": "Real runs of all seven domains show values, units, method and caveats on their pages."
+   },
+   {
+    "id": "g1res-unconverged",
+    "closed": "yes",
+    "evidence": "N2 at 2.5 Å with CCSD(T) through the API ends failed: 'CCSD did not converge for this problem…', with no energies. Over 28 molecules FCI and CCSD(T) still work, including one-electron and open-shell atoms."
+   },
+   {
+    "id": "d23-literature",
+    "closed": "yes",
+    "evidence": "The API and the sheet show only the four recorded rows (1411.0020 three times, 2104.06906). A dimensionless run value against 'g' reads 'Not compared'. I did not re-read the papers."
+   },
+   {
+    "id": "authdb-jwt500",
+    "closed": "yes",
+    "evidence": "14 crafted headers and tokens (list kid, list alg, null, non-UTF8, 9000 characters) all answer 401 over HTTP. Three crafted WebSocket handshakes are refused cleanly."
+   },
+   {
+    "id": "r2-capabilities-4",
+    "closed": "yes",
+    "evidence": "The API started without DATABASE_URL: /healthz 200, /readyz 503 naming BLOCKED-ON-JAMES:DATABASE_URL, /api/benchmarks 200, tenant routes 503."
+   },
+   {
+    "id": "r2-capabilities-5",
+    "closed": "yes",
+    "evidence": "404 NO_VERDICT_REPORT without a report. With QCOMPASS_VERDICT_DIR set to a real pipeline run it serves that report; ana gets 403 and no token 401."
+   },
+   {
+    "id": "r2-capabilities-8",
+    "closed": "yes",
+    "evidence": "Chat ends with a typed error naming ANTHROPIC_API_KEY or OPENAI_API_KEY by model, an unknown model is 422, and the drawer shows the message."
+   },
+   {
+    "id": "critic-supabase-shim",
+    "closed": "yes",
+    "evidence": "The scratch database has a new project's default privileges (Dxt on tables, w on sequences), so CI tests the migrations' own grants. I did not exercise claim_admin's claim source."
+   },
+   {
+    "id": "critic-forged-timeline",
+    "closed": "yes",
+    "evidence": "Read: with VITE_API_URL, getVisualization throws NOT_FOUND before touching storage, and the fixture build marks stored copies synthetic. In the browser /visualizer/kawai-kim-natural in the API build is 404."
+   },
+   {
+    "id": "gate-live-5",
+    "closed": "yes",
+    "evidence": "API killed mid-run for 8 s: the workbench and a second tab both went running, reconnecting, completed. Never failed."
+   },
+   {
+    "id": "gate-live-7",
+    "closed": "yes",
+    "evidence": "During the outage the list says the API can't be reached, and Retry recovers it. 401, 403, 404 and 422 each give their own true message, also signed out against a production-mode API."
+   },
+   {
+    "id": "r2-capabilities-6",
+    "closed": "yes",
+    "evidence": "The admin sees 'none published', then a real report with eight PENDING rows, then distinct 500, 502 and 403 messages."
+   },
+   {
+    "id": "critic-cuda-build",
+    "closed": "yes",
+    "evidence": "Read: the CUDA build is only in job gcp-gpu, which no other job needs, and it is skipped at GPU_MIN_INSTANCES=0. Not run."
+   },
+   {
+    "id": "critic-verdict-workflow",
+    "closed": "yes",
+    "evidence": "I ran the pipeline and the workflow's awk count: 8 domains reported, 0 FAILED, exit 0. The cosmology row has a wrong criterion (LOW finding)."
+   },
+   {
+    "id": "r2-capabilities-9",
+    "closed": "yes",
+    "evidence": "Without DATABASE_URL, 'run' prints the H2 row -1.13728 and exits 0 with the BLOCKED line. 'report' and 'leaderboard' exit 0 with it."
+   },
+   {
+    "id": "physics-1",
+    "closed": "yes",
+    "evidence": "Read the code and test_kk_mapping.py: φ_KK = π f_a − φ, and the test evaluates ξ_KK itself. The test passed in CI on this head. I did not recompute it."
+   },
+   {
+    "id": "physics-3",
+    "closed": "yes",
+    "evidence": "Live runs with f_a = 1e7 and 1e3 GeV: S10 FAIL with values 1.27e7 and 1e100, F_GB refused as a ghost, no OverflowError."
+   },
+   {
+    "id": "physics-4",
+    "closed": "yes",
+    "evidence": "Live runs with f_a = 1e8 GeV, xi = -1e10, 3e9 and ±5e8 all refuse F_GB with the reason, publish empty spectra and fail S10."
+   },
+   {
+    "id": "critic-worker-memory",
+    "closed": "yes",
+    "evidence": "Heisenberg L=14 completed (-6.026724661862) at about 2.2 GiB resident in one sample. A worker set to 4Gi ran cosmology, custom potentials, N2 CCSD(T) and SYK N=12. I did not trigger the out-of-memory refusal; CI's test for it passed."
+   },
+   {
+    "id": "gate-live-6",
+    "closed": "yes",
+    "evidence": "Failed runs say why on their own page and in the workbench. Wrong manifests for all seven domains are 422 with field errors before they count as runs."
+   },
+   {
+    "id": "r2-capabilities-7",
+    "closed": "yes",
+    "evidence": "An agent run at precision 'high' was queued as compute_class cpu and started."
+   },
+   {
+    "id": "d23-preprint-release",
+    "closed": "yes",
+    "evidence": "Read: mkdocs.yml excludes /paper/ and /references.bib and has no nav entry. I did not build the site."
+   },
+   {
+    "id": "g1api-scans-500",
+    "closed": "yes",
+    "evidence": "Non-object axes, payload and provenance, a lone surrogate and a NUL are all 422 on both scan paths, and the list still answers 200."
+   },
+   {
+    "id": "caps-D1",
+    "closed": "yes",
+    "evidence": "The recorded payload (0.0*Rational plus 1e-29) is refused in 1.4 s with its true size, 10**15.4. log(1.0 + log(1.0 + phi)) is still accepted."
+   },
+   {
+    "id": "caps-D2",
+    "closed": "yes",
+    "evidence": "The recorded log/cosh payload is refused in 1.4 s as over float64."
+   },
+   {
+    "id": "r16-claims-1",
+    "closed": "yes",
+    "evidence": "Every modified test file with a removed assertion between 49c22ab and a3a90ae is named in LEDGER 'Corrected tests'. The lanes' removals are listed too."
+   },
+   {
+    "id": "authdb-tenantkey",
+    "closed": "yes",
+    "evidence": "The slug, the UUID and the upper-case UUID all reach the same tenant. Sidecar references use the lowercase UUID."
+   },
+   {
+    "id": "g1api-submit-500",
+    "closed": "yes",
+    "evidence": "Manifests that are a list, a string or null, and list or string bodies, are 422."
+   },
+   {
+    "id": "g1api-validation-500",
+    "closed": "yes",
+    "evidence": "A lone surrogate in a scan body is 422 and is not echoed."
+   },
+   {
+    "id": "gate-live-15",
+    "closed": "yes",
+    "evidence": "Three API benchmarks load in the sheet. All three ran to completion at 'fast'."
+   },
+   {
+    "id": "r2-capabilities-10",
+    "closed": "yes",
+    "evidence": "Same as gate-live-15: the workbench says '3 benchmarks available'."
+   },
+   {
+    "id": "r2-capabilities-14",
+    "closed": "yes",
+    "evidence": "stream_run and scan_parameters answer 501 with what to use instead. start_run works. save_plan answers 422 for missing arguments, no longer NOT_FOUND."
+   },
+   {
+    "id": "r2-capabilities-12",
+    "closed": "yes",
+    "evidence": "In the fixture build the HEP and nuclear Research pages carry the synthetic label."
+   },
+   {
+    "id": "r2-capabilities-13",
+    "closed": "yes",
+    "evidence": "Seven synthetic badges for seven demo runs on /visualizer."
+   },
+   {
+    "id": "r2-capabilities-16",
+    "closed": "yes",
+    "evidence": "No absolute path in any of the domain results I fetched."
+   },
+   {
+    "id": "r16-claims-3",
+    "closed": "yes",
+    "evidence": "/qa with each tab is 404 in the fixture build. The API build is covered by CI's live spec, which passed that test."
+   },
+   {
+    "id": "physics-7",
+    "closed": "yes",
+    "evidence": "T_reh = 1e16 GeV is refused with the limit 2.25e15 GeV in the message."
+   },
+   {
+    "id": "gate-live-12",
+    "closed": "partly",
+    "evidence": "The client mistakes I sent were 4xx. I did not work through the finding's own list."
+   }
+  ],
+  "findings": [
+   {
+    "severity": "MEDIUM",
+    "kind": "regression",
+    "file": "backend/src/ucgle_f1/m2_scalar/potentials.py",
+    "line": 452,
+    "summary": "The committed custom-potential vectors were generated on Python 3.13, but CI and the deployed images run 3.12, so the backend CI job fails on the merged head every time.",
+    "scenario": "CI job 157401350951 on a3a90ae fails test_snippet_vectors_are_the_backend_parser_s_verdicts at 'exp(phi)(2)'. The same test fails for me on 3.12.13. The refusal text is ast.dump(func), which prints 'keywords=[]' on 3.12 and omits it on 3.13.\n\nComparing all 232 snippets on 3.12.13, six differ. Four differ only in text. Two differ in verdict: 'x\\u200d*phi' and 'x\\u200c*phi' are recorded as accepted, but the 3.12 parser refuses them ('invalid non-printable character U+200D').\n\nRegenerating the file is not enough. I did that in my worktree and potentialValidator.test.ts then failed 2 of 251, because the linter accepts both snippets and the deployed backend answers 422.",
+    "fix": "Build the message without ast.dump, for example with ast.unparse. Regenerate the vectors on 3.12 and make the linter refuse U+200C and U+200D in names. Pin the interpreter (.python-version 3.12 at the root) so lanes test what ships: the lane venvs I looked at, and the lane evidence, are on 3.13.18."
+   },
+   {
+    "severity": "MEDIUM",
+    "kind": "regression",
+    "file": "backend/src/ucgle_f1/m2_scalar/potentials.py",
+    "line": 525,
+    "summary": "The CPU-time watcher thread raises OSError when the thread it watches has already ended, which also turns the backend CI job red.",
+    "scenario": "_within_cpu_time's watch() can wake after its block finished and the block's thread exited. time.clock_gettime(clock_id) then raises OSError EINVAL in the watcher. In CI on a3a90ae this is 'ERROR tests/test_r5_caps_round3.py::test_the_cpu_limit_stops_its_own_thread_only_and_leaves_nothing_behind' with two EINVAL tracebacks.\n\nOn Python 3.12.13 the test run alone errored in 6 of 7 runs here. With an OSError guard around the clock read it passed 6 of 6.\n\nThe effect on users is small: the block has already returned, and only a stray traceback is left. It is rated MEDIUM because it breaks the backend job nearly every time.",
+    "fix": "In watch(), catch OSError from clock() and return, since the thread and its block are gone. The existing test then covers it on 3.12."
+   },
+   {
+    "severity": "MEDIUM",
+    "kind": "new",
+    "file": "src/components/auth/qcompass-auth-strip.tsx",
+    "line": 25,
+    "summary": "'Sign out' looks done before the session is gone, and does nothing, without a message, when the Auth server does not answer. This is what fails the live browser job.",
+    "scenario": "The new handler clears the tenant state at once and then calls supabase.auth.signOut() without waiting. supabase-js 2.104.1 removes the stored session only after the logout request succeeds.\n\n1. Logout takes 100 ms: click Sign out, wait until the run links are gone, open /login. In 6 of 6 tries the page sent ana back to her runs, still signed in. With no added delay it was 0 of 15 here.\n2. CI run 50984860700 hit it for real. signed-in.spec.ts:60 waited 300 s for the Password field, because the login page had redirected the still signed-in user. The retry failed on the run left behind by the first attempt.\n3. Logout refused by the network: 8 s after the click ana was still signed in, with her tenant and runs on screen and no message. A reload was the same.\n\nOn a shared computer the user has clicked Sign out and the session token stays in localStorage. The user menu's sign-out (src/lib/auth.tsx:154) ignores the error in the same way and is older.",
+    "fix": "In src/lib/auth.tsx signOut, always end the local session first or whatever the server says: remove the stored session and tell the listeners, then revoke it on the server and report a failure. scope 'local' is not enough, because it calls the server too. Add a vitest case with a failing logout and one with a slow logout followed by a new page load."
+   },
+   {
+    "severity": "MEDIUM",
+    "kind": "pre-existing",
+    "file": "src/services/qcompass/manifestSchema.ts",
+    "line": 24,
+    "summary": "In an API build the domain forms cannot take any optional text field: chemistry basis, geometry and reference, and gravity's provenance warning.",
+    "scenario": "The API's schemas declare these fields as anyOf [string, null] with default null. The form shows a select 'Basis option 1 / Basis option 2'. Choosing option 1 jumps back to option 2 and no input appears. Observed on /domains/chemistry.molecular/configurator for basis, geometry and reference, and on the gravity form for provenance_warning.\n\nSo from the workbench a user can run only the registry molecules with their default settings. LiH's default fails, because it needs the DMRG package that is not installed. A learned-Hamiltonian gravity run cannot be submitted at all: ticking the flag gives a 422 asking for a warning the form has no field for.\n\nThe form, the two schemas and rjsf are unchanged since 49c22ab, and I found no record of this in PROGRESS, LEDGER, the G1 lane notes or the review files. The live specs miss it because they fill only the molecule and post the gravity run through the API.",
+    "fix": "In getManifestSchema's API branch, rewrite a property that is anyOf [T, null] with T not a $ref to plain T, without the null default. I tried this by rewriting the response in the browser: the basis, geometry and reference fields appeared and their values were sent. Leave out active_space, or omit it when empty: my test still got a 422 because it sent [null, null]. Add a test that renders the real schemas and enters a geometry and a warning."
+   },
+   {
+    "severity": "LOW",
+    "kind": "pre-existing",
+    "file": "packages/qcompass-bench/src/qcompass_bench/phase3_verdict.py",
+    "line": 117,
+    "summary": "The verdict says cosmology has no peer-reviewed citation although references.bib has one, so cosmology can never be marked DELIVERED.",
+    "scenario": "I ran the pipeline as the fixed workflow does and served its report. The verdict page shows for cosmology.ucglef1 'not met: peer-reviewed citation in references.bib (needle: 'qcompass-cosmology.ucglef1')'. The entry's key is qcompass-cosmology-kawaikim-2019. The plugin's name is cosmology.ucglef1, the bibliography uses the short name, and the pipeline does not map one to the other. The base gives the same 0/4. It is visible now because the workflow installs the plugins and the page shows real reports. It errs on the cautious side.\n\nThe artifact folder has the same mismatch: the API writes under 'cosmology'. Residual g1api-verdict-artifacts covers only the tenant part of that path.",
+    "fix": "Use the part of the name before the dot for the citation key and the artifact folder. Add a test that all domains with a qcompass-<short> entry meet the criterion."
+   },
+   {
+    "severity": "LOW",
+    "kind": "new",
+    "file": "backend/src/ucgle_f1/m8_agent/tools/research.py",
+    "line": 151,
+    "summary": "The explain_audit tool leaves out the new refusal reasons, so its explanation of S10 contradicts itself.",
+    "scenario": "For a run with f_a = 1e8 GeV, explain_audit(S10) answers 'returned FAIL with value=1.2606073443891663 against tolerance=1000000.0'. The value is far inside the tolerance. The real reason, 'the tensor sector has a ghost…', is in check.notes, which the tool does not read. S14, S2, S3 and S13 read 'returned FAIL' with no reason in the same case. get_audit has the notes.",
+    "fix": "Append check.notes to the reasoning when it is not empty, and assert it for a refused run."
+   },
+   {
+    "severity": "LOW",
+    "kind": "pre-existing",
+    "file": "src/store/ui.ts",
+    "line": 140,
+    "summary": "The assistant's conversation stays in the browser after sign-out and is shown to the next user who signs in there.",
+    "scenario": "ana sends a chat message and signs out. admin signs in on the same browser and opens the assistant: ana's question and the answer are listed. By reading, chat sends the stored messages with the next question, so they would also go out under admin's tenant. The store is persisted in localStorage on main too.",
+    "fix": "Clear the stored conversation when the caller changes (onSession in src/lib/tenantSession.ts), or key it by user id."
+   }
+  ]
+ }
+]

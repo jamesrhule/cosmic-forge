@@ -221,14 +221,15 @@ interface Tokens {
 /**
  * Python's tokenizer reads a name as a run of ASCII letters, digits, `_` and
  * any non-ASCII character, and checks the characters as typed: XID_Start (or
- * `_`) first, XID_Continue after. So `a·b`, `℘` and `x\u200d` are names;
+ * `_`) first, XID_Continue after. So `a·b` and `℘` are names;
  * `phi²`, `·a`, `a×b` and `™` are not, though NFKC would turn `²` into `2`.
  * Keywords are matched as typed too. Only then is the name NFKC-normalized:
- * `ｐｈｉ` is `phi`.
+ * `ｐｈｉ` is `phi`. The zero-width joiners are XID_Continue only since Unicode
+ * 15.1; the backend's Python 3.12 has 15.0 and refuses them.
  */
 const NAME_START = /[A-Za-z_\u0080-\u{10FFFF}]/u;
 const NAME_PART = /[A-Za-z0-9_\u0080-\u{10FFFF}]/u;
-const IDENTIFIER = /^[\p{XID_Start}_]\p{XID_Continue}*$/u;
+const IDENTIFIER = /^[\p{XID_Start}_](?:(?![\u200c\u200d])\p{XID_Continue})*$/u;
 /** The backend's `MAX_CUSTOM_SOURCE_CHARS`. */
 const MAX_SOURCE_CHARS = 4096;
 /** Python's tokenizer refuses brackets nested deeper than this (`MAXLEVEL`). */
@@ -413,7 +414,10 @@ function tokenize(source: string): Tokens {
         // Python names the first character that breaks the identifier.
         const chars = [...raw];
         const bad = chars.find((c, k) => !IDENTIFIER.test(k === 0 ? c : `a${c}`)) ?? chars[0];
-        issues.push(error(l, column, `\`${bad}\` is not allowed in a potential. ${CANONICAL}`));
+        const shown = /[\u200c\u200d]/.test(bad)
+          ? `The invisible character U+${bad.charCodeAt(0).toString(16).toUpperCase()}`
+          : `\`${bad}\``;
+        issues.push(error(l, column, `${shown} is not allowed in a potential. ${CANONICAL}`));
       }
       const text = raw.normalize("NFKC");
       push({ kind: "name", text, line: l, column, keyword: KEYWORDS.has(raw) }, i);
