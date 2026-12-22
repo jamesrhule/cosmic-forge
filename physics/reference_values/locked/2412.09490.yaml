@@ -1,0 +1,14 @@
+# Locked: SHA256SUMS pins this file, and each value has its record in
+# backend/tests/data/citations.json. physics/reference_values/README.md says how to change one.
+paper: "2412.09490"
+title: "Gravitational ABJ Anomaly, Stochastic Matter Production, and Leptogenesis"
+read: "v1, PDF from export.arxiv.org, 2026-12-22"
+values:
+  anomaly_prefactor:
+    value: "1/384"
+    unit: "1"
+    mass_dimension: 0
+    tolerance: 0
+    printed: "N_χ/(24(4π)²)"
+    where: "Eq. (1), p. 1"
+    says: "Divergence of the axial current per ⟨RR̃⟩, in units of N_χ/π²."

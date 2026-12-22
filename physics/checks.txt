@@ -1,0 +1,172 @@
+# Every check that `python -m physics.sympy_harness verify` makes of the derivations and the constants.
+# verify fails when a listed check is not made, or a new one is not listed. Removing a line drops a check:
+# it needs a named replacement and a ledger entry (PLAN R2, R4). `== x` is what the result is compared with.
+
+step frw-background/friedmann
+step frw-background/space-equation
+step frw-background/raychaudhuri
+step frw-background/continuity
+step frw-background/slow-roll-parameter
+step frw-background/conformal-hubble-rate
+step frw-background/conformal-acceleration
+step frw-background/decay-conserves-energy
+recovery frw-background/radiation-exponent == 0907.5424/radiation_exponent
+recovery frw-background/matter-exponent == 0907.5424/matter_exponent
+recovery frw-background/de-sitter-mass-term == 0907.5424/de_sitter_mass
+engine frw-background/M1 d ln ρ_φ/dN
+engine frw-background/M1 d ln ρ_r/dN
+engine frw-background/M1 −d ln H/dN on the solution
+engine frw-background/M1 temperature
+engine frw-background/M1 dτ/dN
+
+step klein-gordon/wave-operator
+step klein-gordon/slow-roll-parameter
+step klein-gordon/hubble-rate
+step klein-gordon/efold-equation
+step klein-gordon/conformal-acceleration
+recovery klein-gordon/slow-roll-attractor == 0907.5424/slow_roll_epsilon
+engine klein-gordon/M2 H
+engine klein-gordon/M2 ε
+engine klein-gordon/M2 d²φ/dN²
+engine klein-gordon/M2 φ′
+engine klein-gordon/M2 φ″
+
+step natural-inflation/epsilon
+step natural-inflation/eta
+step natural-inflation/efolds
+step natural-inflation/end-of-inflation
+step natural-inflation/pivot-at-the-end
+step natural-inflation/pivot
+step natural-inflation/epsilon-at-pivot
+step natural-inflation/scalar-amplitude
+step natural-inflation/lambda-from-amplitude
+step natural-inflation/tensor-to-scalar
+recovery natural-inflation/quadratic-limit == 0907.5424/quadratic_r_times_N
+recovery natural-inflation/spectral-index == 1702.07689/spectral_index
+engine natural-inflation/natural_epsilon
+engine natural-inflation/natural_phi_end
+engine natural-inflation/natural_phi_star
+engine natural-inflation/natural_lambda_from_As
+engine natural-inflation/natural_mass
+engine natural-inflation/compiled V
+engine natural-inflation/compiled V′
+
+step kawai-kim-coupling/eta-factor
+step kawai-kim-coupling/eta-to-eisenstein
+step kawai-kim-coupling/slope
+step kawai-kim-coupling/field-map
+recovery kawai-kim-coupling/even-coupling == 1702.07689/even_coupling_slope
+engine kawai-kim-coupling/kawai_kim_equivalents xi
+engine kawai-kim-coupling/kawai_kim_equivalents theta_grav/f_a
+
+step gauss-bonnet-action/quadratic-action
+step gauss-bonnet-action/coupling-rate
+step gauss-bonnet-action/speed-shift
+recovery gauss-bonnet-action/speed-without-gauss-bonnet == 1702.07689/speed_without_gb
+recovery gauss-bonnet-action/kawai-kim-coefficient == 1702.07689/gb_coefficient
+engine gauss-bonnet-action/M7 δ_T = G_T − 1
+engine gauss-bonnet-action/M7 Δ = F_T − G_T
+
+step chern-simons-action/density
+step chern-simons-action/total-derivative
+step chern-simons-action/helicity-sum
+step chern-simons-action/tensor-coefficient
+step chern-simons-action/covariant-f
+recovery chern-simons-action/kawai-kim-coefficient == 1702.07689/cs_coefficient
+recovery chern-simons-action/tensor-speed == 1702.07689/speed_without_gb
+
+step tensor-mode-equation/canonical-form
+step tensor-mode-equation/friction
+step tensor-mode-equation/effective-mass
+step tensor-mode-equation/first-order-coefficients
+step tensor-mode-equation/efold-operator
+step tensor-mode-equation/de-sitter-mass
+recovery tensor-mode-equation/general-relativity == 2007.08029/de_sitter_mass
+recovery tensor-mode-equation/first-order-in-theta == 2007.08029/cs_mass_linear
+recovery tensor-mode-equation/second-order-in-theta == 2007.08029/cs_mass_quadratic
+engine tensor-mode-equation/M7 ½y″ + ℋy′
+engine tensor-mode-equation/M7 A_+
+engine tensor-mode-equation/M7 B
+engine tensor-mode-equation/M7 C
+engine tensor-mode-equation/M4 z′/z
+engine tensor-mode-equation/M4 ω₀²
+engine tensor-mode-equation/M4 δ(z′/z)
+engine tensor-mode-equation/M4 δ(P/Q)
+engine tensor-mode-equation/M4 δ(z″/z)
+
+step bogoliubov-coefficients/definition-of-h-prime
+step bogoliubov-coefficients/mode-equation
+step bogoliubov-coefficients/unitarity
+step bogoliubov-coefficients/constant-coupling-beta
+step bogoliubov-coefficients/constant-coupling-norm
+recovery bogoliubov-coefficients/norm == 2112.02444/bogoliubov_norm
+recovery bogoliubov-coefficients/no-coupling-no-particles == 2112.02444/no_creation
+engine bogoliubov-coefficients/M3 dRe α/dτ
+engine bogoliubov-coefficients/M3 dIm α/dτ
+engine bogoliubov-coefficients/M3 dRe β/dτ
+engine bogoliubov-coefficients/M3 dIm β/dτ
+engine bogoliubov-coefficients/M3 |β|² for a constant coupling
+engine bogoliubov-coefficients/M3 β from (h, h′)
+
+step tensor-spectrum/mode-function
+step tensor-spectrum/canonical-normalisation
+step tensor-spectrum/power-spectrum
+step tensor-spectrum/engine-normalisation
+step tensor-spectrum/helicity-bracket
+recovery tensor-spectrum/super-horizon == 0907.5424/tensor_amplitude
+engine tensor-spectrum/M6 P_T in de Sitter space
+engine tensor-spectrum/M6 helicity bracket
+
+step adiabatic-vacuum/wkb-frequency
+step adiabatic-vacuum/wkb-bracket
+step adiabatic-vacuum/amplitude-equation
+step adiabatic-vacuum/third-order
+step adiabatic-vacuum/fourth-order-counterterm
+step adiabatic-vacuum/uv-solution
+step adiabatic-vacuum/uv-density
+recovery adiabatic-vacuum/kappa == 2007.08029/kappa_slope
+recovery adiabatic-vacuum/quartic == 2007.08029/cutoff_quartic
+recovery adiabatic-vacuum/quadratic == 2007.08029/cutoff_quadratic
+recovery adiabatic-vacuum/logarithm == 2007.08029/cutoff_logarithm
+engine adiabatic-vacuum/M4 Ω, helicity-even
+engine adiabatic-vacuum/M4 Ω, helicity-odd
+engine adiabatic-vacuum/M4 counterterm, any background
+engine adiabatic-vacuum/M4 fourth-order counterterm, de Sitter
+engine adiabatic-vacuum/M4 sixth-order counterterm, de Sitter
+
+step lepton-number/bracket-rate
+step lepton-number/odd-part
+step lepton-number/left-handed-current
+step lepton-number/left-handed-current-reversed
+step lepton-number/general-equation-of-state
+recovery lepton-number/anomaly-coefficient == 2007.08029/anomaly_prefactor
+recovery lepton-number/anomaly-coefficient-axial == 2412.09490/anomaly_prefactor
+recovery lepton-number/cutoff-lepton-number == 2007.08029/cutoff_lepton_number
+recovery lepton-number/yield-in-matter-era == 2007.08029/yield_prefactor
+recovery lepton-number/yield-in-kination == 2007.08029/kination_yield
+engine lepton-number/M4 anomaly prefactor
+engine lepton-number/V4 route anomaly prefactor
+engine lepton-number/M4 Σ_λ B_λ
+engine lepton-number/M4 B_λ
+engine lepton-number/M4 and V4 route Y_L/n_L
+engine lepton-number/M4 highest T_reh
+
+step sphaleron-conversion/hypercharge
+step sphaleron-conversion/neutrality
+step sphaleron-conversion/baryon-share
+recovery sphaleron-conversion/one-doublet == 0802.2962/sphaleron_sm
+recovery sphaleron-conversion/two-doublets == 0802.2962/sphaleron_two_doublets
+recovery sphaleron-conversion/baryon-per-lepton == 1702.07689/sphaleron_ratio
+recovery sphaleron-conversion/baryon-per-lepton-2 == 2007.08029/sphaleron_ratio
+recovery sphaleron-conversion/degrees-of-freedom == 0802.2962/sm_degrees_of_freedom
+recovery sphaleron-conversion/entropic-degrees-of-freedom-today == 2007.09150/entropic_degrees_of_freedom_today
+recovery sphaleron-conversion/entropy-per-photon == 0802.2962/entropy_per_photon
+engine sphaleron-conversion/M5 η_B from n_L/s
+
+constant conventions/M_PL_GEV == codata_reduced_planck_mass_gev
+constant conventions/G_STAR_SM == 0802.2962/sm_degrees_of_freedom
+constant conventions/N_R_MINUS_L
+constant conventions/N_CHI
+constant conventions/KK_F_A == 1702.07689/decay_constant
+constant conventions/KK_A_S == 1702.07689/scalar_amplitude
+constant conventions/KK_N_E == 1702.07689/efolds

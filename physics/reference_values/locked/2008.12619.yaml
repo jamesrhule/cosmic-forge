@@ -1,0 +1,22 @@
+# Locked: SHA256SUMS pins this file, and each value has its record in
+# backend/tests/data/citations.json. physics/reference_values/README.md says how to change one.
+paper: "2008.12619"
+title: "CMB-S4: Forecasting Constraints on Primordial Gravitational Waves"
+read: "PDF from export.arxiv.org, 2026-12-22"
+values:
+  r_five_sigma:
+    value: "0.003"
+    unit: "1"
+    mass_dimension: 0
+    tolerance: 0
+    printed: "detecting primordial gravitational waves for r > 0.003 at greater than 5σ"
+    where: "abstract, p. 3"
+    says: "Forecast of the reference design."
+  r_upper_limit:
+    value: "0.001"
+    unit: "1"
+    mass_dimension: 0
+    tolerance: 0
+    printed: "an upper limit of r < 0.001 at 95% CL"
+    where: "abstract, p. 3"
+    says: "Forecast of the reference design without a detection."
