@@ -152,6 +152,9 @@ def explain_audit(run_id: str, check_id: AuditCheckId, *, tenant: str | None = N
             f"Check {check_id} ({check.name}) returned {check.verdict}"
             + (f" with value={check.value}" if check.value is not None else "")
             + (f" against tolerance={check.tolerance}" if check.tolerance is not None else "")
+            # Without it a refused check reads as a value inside its tolerance:
+            # S10 fails on a ghost, and its value is the worst |β|².
+            + (f". {check.notes}" if check.notes else "")
         ),
         references=check.references,
     )

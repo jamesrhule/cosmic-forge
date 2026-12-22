@@ -451,7 +451,11 @@ def _failure_of(exc: BaseException, memory_bytes: int | None = None) -> RunFailu
         return RunFailure("INVALID_INPUT", authored)
     if isinstance(exc, NotImplementedError) and authored is not None:
         return RunFailure("NOT_IMPLEMENTED", authored)
-    if type(exc) is RuntimeError and _raised_by_us(exc):  # e.g. a solver that gave up
+    # A number too large for its kernel, an eigenvalue solver that found no
+    # solution, or a solver of ours that gave up: the parameters, not the code.
+    linear_algebra_error = getattr(sys.modules.get("numpy.linalg"), "LinAlgError", ())
+    if (isinstance(exc, (ArithmeticError, linear_algebra_error))
+            or type(exc) is RuntimeError and _raised_by_us(exc)):
         return RunFailure("COMPUTATION_FAILED", "A numerical step failed for these parameters.")
     return RunFailure("RUN_FAILED", _INTERNAL_ERROR)
 

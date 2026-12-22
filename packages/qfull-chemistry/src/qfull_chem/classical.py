@@ -21,9 +21,15 @@ from __future__ import annotations
 
 from typing import Any, TypedDict
 
+from pydantic import ValidationError
 from qcompass_core import PySCFAdapter, hash_payload
 from qcompass_core.errors import ClassicalReferenceError
-from qcompass_core.m13_classical_reference import build_molecule, require_converged
+from qcompass_core.m13_classical_reference import (
+    InvalidMoleculeError,
+    build_molecule,
+    core_electrons,
+    require_converged,
+)
 
 from .manifest import ChemistryProblem
 
@@ -44,6 +50,27 @@ class ClassicalOutcome(TypedDict):
 
 
 _UNAVAILABLE = "unavailable"
+
+
+def check_molecule(problem: ChemistryProblem) -> None:
+    """Refuse a molecule that no path can build, before anything is computed.
+
+    A ``ValidationError`` naming the field, as if the model had refused it.
+    ``ChemistrySimulation.prepare`` calls this, so the API answers 422 at submit
+    for what the worker would otherwise fail on. That runs in the API's own
+    process, so ``build_molecule`` keeps every text cheap. Where PySCF is not
+    installed nothing is checked here; the run builds the same molecule.
+    """
+    if problem.molecule == "FeMoco_toy" or problem.geometry is None:
+        return  # no path builds a molecule from these
+    try:
+        build_molecule(problem.geometry, problem.basis, charge=problem.charge, spin=problem.spin)
+    except ImportError:
+        return
+    except InvalidMoleculeError as exc:
+        raise ValidationError.from_exception_data("ChemistryProblem", [
+            {"type": "value_error", "loc": (exc.field,), "input": None, "ctx": {"error": ValueError(exc.problem)}},
+        ]) from None
 
 
 def compute_reference(problem: ChemistryProblem) -> ClassicalOutcome:
@@ -143,6 +170,7 @@ def _ccsd_t(problem: ChemistryProblem, canonical_hash: str) -> ClassicalOutcome:
             "e_hf": e_hf,
             "e_ccsd_corr": float(e_corr_ccsd),
             "e_t_correction": e_t,
+            **({"core_electrons": core} if (core := core_electrons(mol)) else {}),
         },
         method_used="CCSD(T)",
         warning=None,

@@ -2,7 +2,8 @@
 
 ``src/components/configurator/__tests__/fixtures/manifest-schemas.json`` holds every
 domain's ``GET /api/qcompass/domains/{domain}/schema``. After a manifest changed:
-``uv run --frozen python backend/tests/test_manifest_schemas.py`` writes it again.
+``uv run --frozen python backend/tests/test_manifest_schemas.py`` writes it again;
+format it with prettier after that.
 """
 
 from __future__ import annotations

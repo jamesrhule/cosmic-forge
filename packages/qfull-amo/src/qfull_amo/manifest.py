@@ -16,7 +16,7 @@ BackendPreference = Literal["classical", "bloqade", "bloqade_analog", "pulser", 
 class RydbergParams(BaseModel):
     """Rydberg-array parameters."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
     L: int = Field(ge=2, le=14, description="Number of atoms.")
     blockade_radius: float = Field(default=1.0, gt=0.0)
     detuning: float = Field(default=0.0)
@@ -27,13 +27,21 @@ class RydbergParams(BaseModel):
 class MISParams(BaseModel):
     """MIS toy problem on a small graph (encoded as adjacency list)."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
     n_nodes: int = Field(ge=2, le=12)
     edges: list[tuple[int, int]] = Field(default_factory=list)
 
+    @model_validator(mode="after")
+    def _edges_join_nodes_of_the_graph(self) -> MISParams:
+        for a, b in self.edges:
+            if not (0 <= a < self.n_nodes and 0 <= b < self.n_nodes):
+                msg = f"edge ({a}, {b}) joins a node that does not exist: the nodes are 0 to {self.n_nodes - 1}"
+                raise ValueError(msg)
+        return self
+
 
 class AMOProblem(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
 
     kind: ProblemKind
     backend_preference: BackendPreference = "auto"

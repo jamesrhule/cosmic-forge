@@ -3,15 +3,15 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
 from typing import AsyncIterator
 
-from .base import ChatEvent, Message, ProviderConfig, ProviderUnavailableError, require
+from .base import ChatEvent, Message, ProviderConfig, ProviderUnavailableError, model_file, require
 
 
 class LlamaCppProvider:
     def __init__(self, config: ProviderConfig) -> None:
         self.config = config
+        self._model_path = model_file(config.model_id, ".gguf")  # ValueError: the id is no file name
 
     async def stream(
         self,
@@ -21,7 +21,7 @@ class LlamaCppProvider:
         require(package="llama_cpp", extra="llamacpp")
         from llama_cpp import Llama
 
-        model_path = Path.home() / ".ucgle_f1" / "models" / f"{self.config.model_id}.gguf"
+        model_path = self._model_path
         if not model_path.exists():
             raise ProviderUnavailableError(f"the model {self.config.model_id!r} is not installed on this server")
         llm = Llama(model_path=str(model_path), n_ctx=self.config.max_tokens * 2, seed=self.config.seed or 0)

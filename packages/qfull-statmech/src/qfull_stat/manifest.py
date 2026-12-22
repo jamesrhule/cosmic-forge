@@ -16,7 +16,7 @@ BackendPreference = Literal["classical", "ibm", "ionq", "auto"]
 class QAEParams(BaseModel):
     """Quantum amplitude estimation against a known integrand."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
     integrand: Literal["bell", "gaussian", "indicator"] = "bell"
     n_samples: int = Field(default=4096, ge=128)
     truth: float = Field(
@@ -28,7 +28,7 @@ class QAEParams(BaseModel):
 class IsingMetropolisParams(BaseModel):
     """Quantum Metropolis on a transverse-field Ising chain."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
     L: int = Field(ge=2, le=12, description="Chain length.")
     J: float = Field(default=1.0)
     h: float = Field(default=0.5, description="Transverse field strength.")
@@ -38,19 +38,19 @@ class IsingMetropolisParams(BaseModel):
 class TFDParams(BaseModel):
     """Thermofield-double preparation parameters."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
     L: int = Field(ge=2, le=10)
     beta: float = Field(default=1.0, gt=0.0)
     J: float = Field(default=1.0)
 
 
 class StatmechProblem(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
 
     kind: ProblemKind
     backend_preference: BackendPreference = "auto"
     shots: int = Field(default=1024, ge=1)
-    seed: int = 0
+    seed: int = Field(default=0, ge=0)
     qae: QAEParams | None = None
     metropolis_ising: IsingMetropolisParams | None = None
     tfd: TFDParams | None = None

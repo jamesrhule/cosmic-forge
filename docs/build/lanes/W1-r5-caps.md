@@ -72,7 +72,7 @@ new `number_size.py` measures what was built.
 
 1. **One operation at a time.** Children are built first and have passed every check. A chain `a + b - c` goes step by step.
 2. **Pre-check, before the operation.** Only four can make sympy compute something huge:
-   - a power: exponent at most 64, and the |log10| of what it raises times the exponent;
+   - a power: exponent at most 64, and the |log10| of what it raises times the exponent (since W2 caps-nits: a larger exponent with symbols on a positive number is written as an `exp`, with exp's limits);
    - `exp`/`sinh`/`cosh`, and `sin`/`cos`/`tanh` of a complex number: the argument at most 709.78 (with symbols: a cost limit only, E7);
    - `exp` of a log: `k*log(x)` becomes `x**k`, so k is at most 64;
    - a quotient, a negative power or a log of a number that may be 0.
@@ -127,7 +127,7 @@ and distance-from-1 floors (R5-2), `tanh`'s disk and pole bounds (R5-3),
 - **D6, linter:** `strip()` is two index loops; a form feed in an indentation goes back to column 0; the backend's 512-node and 32-level limits are counted on snippets that lint clean (`sizeIssue`).
 - **D7: the submit check evaluates V, V' and V''** with numpy at the run's starting value (`initial_field`) and parameters, in the compile child, and refuses a value that is not a finite real number. It uses numpy with either backend, because JAX's first evaluation starts a compiler inside the child's memory cap. A V'' that is not finite in float64 is evaluated again in mpmath (E5).
 - **E3: `float64_function`** is `sp.lambdify` with a printer that writes an exact number whose integers exceed 2\*\*53 as the float it is. For any other expression the generated code is the same, character for character.
-- **E7: `_keep_large_term`.** Sympy takes a Float term out of exp: `exp((phi - 4.0)/0.005)` becomes `3.7e-348*exp(200.0*phi)`, which is `0*inf` in float64 at phi = 5.5 (the value is e\*\*300). A Float term beyond ±300 beside symbols is made the Rational it is, and stays inside.
+- **E7: `_keep_large_term`.** Sympy takes a Float term out of exp: `exp((phi - 4.0)/0.005)` becomes `3.7e-348*exp(200.0*phi)`, which is `0*inf` in float64 at phi = 5.5 (the value is e\*\*300). A Float term beyond ±300 beside symbols is made the Rational it is, and stays inside. (Since W2 caps-fermi-literal: from ±1 on, `_keep_terms`. Below 300 a step of width 0.007 still split into 0*inf.)
 - **E9, linter:** a bare `\r` is a newline, and a NUL anywhere is one error.
 
 **Second further round (the soundness re-check of `ebbaca9`), by the coordinator.**
@@ -139,7 +139,7 @@ and distance-from-1 floors (R5-2), `tanh`'s disk and pole bounds (R5-3),
 
 Pinned by `test_r5_caps_round4.py::test_f1_*` (5 routes; 4 hang on `ebbaca9`) and `::test_f2_*` (both hang there).
 **F3**, from the check of F1 (rated MEDIUM by that verifier's brief, LOW by LOOP §5.4, fixed without a further review round): sympy also tests the base of `n**a` with a symbolic exponent for primality, through assumption queries it makes in a random order. An accepted potential could then block the worker's own compile for about a minute before it was refused; the submit check stops at 10 s. No wrong number was shown and nobody else's work was affected. The limit now sits in the primality test itself. The verifier's nine payloads, up to 60 s of CPU before, take 1.1 to 3.2 s (three runs each). Pinned by `::test_f3_*`. A V'' whose exponent is beyond mpmath's reach is accepted, too (F2).
-Left as residuals: a compile near these limits can pass at submit and be refused in the worker, because sympy's query order is random; one refusal shows Python's raw "4300 digits" message; a literal Fermi step about 0.007 wide is refused although the same step with parameters is accepted; V' that becomes NaN later in the run fails in the worker with an unclear message; three NITs in the linter and these notes (usability re-check of `ebbaca9`).
+Left as residuals: a compile near these limits can pass at submit and be refused in the worker, because sympy's query order is random; one refusal shows Python's raw "4300 digits" message; a literal Fermi step about 0.007 wide is refused although the same step with parameters is accepted; V' that becomes NaN later in the run fails in the worker with an unclear message; three NITs in the linter and these notes (usability re-check of `ebbaca9`). All of them were fixed in W2 (`W2-res-backend.md`, W2-RES-SCIENCE).
 
 ## Decision-by-build (proposed)
 
@@ -179,7 +179,7 @@ Round 3 rewrote 10, 15 and 16. Round 4 rewrote 20 and 21 and added 22 to 24.
     - **Pinned by.** `::test_d5_*` and `::test_the_cpu_limit_stops_its_own_thread_only_and_leaves_nothing_behind`.
 20. **D7, E5: V, V' and V'' must be finite real numbers at the starting field value.** V and V' in float64, as the run evaluates them. V'' is refused only if it is infinite, undefined or complex itself, not for an overflow on the way: the run does not use it.
     - **Why V'' at all.** One that is infinite where the run starts (`(phi - 5.5)**1.5`) is a potential without a curvature there.
-    - **Cost.** A bump or step more than about 355 widths (`1/(1 + exp(x))`, `cosh(x)**-2`) from the start has a V' of `inf/inf` in float64. It is refused, and the run would give NaN; a wider feature, a Gaussian or a `tanh` form works.
+    - **Cost.** A bump or step more than about 709 widths (`1/(1 + exp(x))`, `cosh(x)**-2`) from the start has a V' of `inf/inf` in float64 (corrected 2026-12-22, W2 caps-nits: these notes said 355, where only V'' overflows, which the run does not use). It is refused, and the run would give NaN; a wider feature, a Gaussian or a `tanh` form works.
     - **Pinned by.** `::test_d7_*`, `test_r5_caps_round4.py::test_e5_*`.
 21. **D8, E1, E2, E4, E6: exact powers are limited where sympy computes them**, on the thread building or differentiating a custom potential (`exact_powers.py`). Over 100,000 bits an integer power is refused; a fractional power stays as written instead of growing an integer beyond float64.
     - **Why a wrapper around two sympy methods.** Every route ends there, and the size is known there. Two rounds of pre-checks missed routes.
@@ -190,7 +190,7 @@ Round 3 rewrote 10, 15 and 16. Round 4 rewrote 20 and 21 and added 22 to 24.
     - **Effect.** Gaussians, `sech**2`, `tanh` and Fermi features with literal centres and widths down to about 1e-3 are accepted. Overflow at the starting value is decision 20's.
     - **Pinned by.** `::test_e7_*`.
 23. **E3: exact numbers whose integers exceed 2\*\*53 are floats in the generated code.** Pinned by `::test_e3_large_exact_integers_are_floats_to_the_physics` (arrays and scalars).
-24. **E7: a Float term beyond ±300 in the argument of an exp with symbols is made exact**, so sympy keeps it there. Pinned by the Fermi step in `::test_e7_a_narrow_feature_with_literal_numbers_is_accepted`.
+24. **E7: a Float term beyond ±300 (since W2: from ±1 on) in the argument of an exp with symbols is made exact**, so sympy keeps it there. Pinned by the Fermi step in `::test_e7_a_narrow_feature_with_literal_numbers_is_accepted`.
 
 ## Corrected tests (old → new)
 
@@ -204,7 +204,7 @@ No assertion merged at `c4ddffc` was changed. In the lane's own
 
 Round 4, in round 3's own `test_r5_caps_round3.py`:
 
-- `test_d1_d2_numbers_no_cap_allows_are_refused_quickly`: 8 of its 25 payloads "refused" → accepted, in under 6 s of CPU, with the value of their formula at rel 1e-12 (`test_r5_caps_round4.py::test_e2_e6_*`, `::test_e6_*`). These are D8's seven and `exp(phi*sin(10**30*log(3)))`.
+- `test_d1_d2_numbers_no_cap_allows_are_refused_quickly`: 8 of its 25 payloads "refused" → accepted, in under 6 s of CPU, seven of them with the value of their formula at rel 1e-12 (`test_r5_caps_round4.py::test_e2_e6_*`, `::test_e6_*`; corrected 2026-12-22, W2 caps-nits: for the sin payload only the symbolic form is checked, and its float64 value is not the formula's, 2.124 against 2.637 at phi = 1.3, because float64 cannot reduce an argument of 1e30). These are D8's seven and `exp(phi*sin(10**30*log(3)))`.
   - **Why the old assertion was wrong.** Its title says "numbers no cap allows", and these hold none: `(12*phi)**Rational(p, q)` with p/q = pi/2 is 74.84 at phi = 1.3. They were refused because the step that hung could only be avoided by refusing; the finding was the hang, which the new test covers with the same time limit.
   - **The sin payload.** Sympy never forms `3**(10**30)` for it: phi comes first, and `logcombine` is not reached. `exp(2*sin(10**30*log(3)))`, where it is, is refused (`::test_e1_an_integer_power_too_long_to_compute_is_refused`).
 - `_in_a_child` measured wall time (< 10 s for D1/D2, < 15 s for D5) → CPU time (< 5 s, < 9 s), and `RLIMIT_CPU` stops the child instead of a 20 or 30 s wall timeout (`backend/tests/potential_child.py`). Three D5 cases failed at 15 s of wall time with a load average of 23 on 4 CPUs, having used about 5 s of CPU. The limits in the code are CPU limits, so CPU is what they promise.
@@ -232,7 +232,7 @@ Follow-up:
 - `potentialValidator.ts`: `Frame.args: Tok[][]` (every token in every open frame) → `Arg` (a count and the first three non-parenthesis tokens, innermost frame only); the name regexes `\p{L}…` → Python's run-then-NFKC-then-XID rule.
 
 Round 3:
-- `potentials.py`: `_Bound`, `_Checker`, `_build`, `_floor`, `_float_gap`, `_sum`, `_sum_floor`, `_product`, `_power`, the trig, log, tanh, expm1 and cos floors, `_unit_pair`, `_quadratic_floor`, `_monomial`, `_numeric` and their constants → `_Builder` and `number_size.Sizes` (1,424 lines → 724 + 640).
+- `potentials.py`: `_Bound`, `_Checker`, `_build`, `_floor`, `_float_gap`, `_sum`, `_sum_floor`, `_product`, `_power`, the trig, log, tanh, expm1 and cos floors, `_unit_pair`, `_quadratic_floor`, `_monomial`, `_numeric` and their constants → `_Builder` and `number_size.Sizes` (1,424 lines → 724 + 640 then; 865 + 593 + 164 in `exact_powers.py`, 1,622 in all, after W2: the code is longer than what it replaced).
 - `sp.zoo`/`oo`/`nan` in V: refused by `compile_potential` after the build → refused by the builder where it appears, still "not finite".
 - `ScalarModel` gains `symbolic_Vp` and `symbolic_Vpp` (optional; D7 evaluates them).
 
@@ -248,7 +248,7 @@ variable was introduced (R9).
 ## Remaining
 
 - **Honest potentials refused, as far as known:**
-  - a feature more than about 355 widths from the starting value, whose V' is NaN in the run (decision 20);
+  - a feature more than about 709 widths from the starting value, whose V' is NaN in the run (decision 20; corrected 2026-12-22, W2 caps-nits, from 355). One that is further than that from a value the run reaches later is accepted, and the run ends there with a message that names V', phi and the e-folds (W2 caps-nan-later);
   - a literal width below about 1e-3 M_Pl in a Gaussian (decision 22), and a constant factor such as `exp(-722)` (beyond 709.78): the message says to use a parameter, or gives the limit;
   - a product of more than about 35 `tanh` factors (below).
 - **An overflow float64 hides.** Where a number overflows to inf inside a formula and is then divided by, V is a finite 0: `exp(1000*phi**(1/3))**(1 - phi)` is 0 at phi = 1.3, the value being e\*\*-327. Parameters could always write this (`exp(k*phi)` with k = 1000); since E7 literals can, too. An overflow that ends in inf or NaN is refused (decision 20). The fuzz found one such expression in 60,000, a mutated one.

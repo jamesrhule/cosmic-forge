@@ -6,7 +6,7 @@ from typing import Any
 
 from ..errors import ClassicalReferenceError
 from .base import ClassicalReferenceResult, hash_payload, require_converged
-from .molecule import build_molecule
+from .molecule import build_molecule, core_electrons
 
 
 class PySCFAdapter:
@@ -70,6 +70,8 @@ class PySCFAdapter:
         else:
             msg = f"Unsupported PySCF method '{method}'."
             raise ClassicalReferenceError(msg)
+        if core := core_electrons(mol):
+            metadata["core_electrons"] = core
 
         return {
             "hash": hash_payload({"atom": atom, "basis": basis,

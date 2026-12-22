@@ -3,12 +3,13 @@
 - ``GET /api/qcompass/tenants``: tenants the caller belongs to.
 - ``GET /api/qcompass/verdict``, ``GET /api/verdict/{id}``: Phase-3
   verdict reports, admin only (correction 9): the files that
-  ``qcompass-bench verdict run --out-dir "$QCOMPASS_VERDICT_DIR"`` writes.
-  Nothing is packaged as a stand-in: with no report the answer is 404, so
-  no invented verdict is ever shown as the latest (R7, R18).
+  ``qcompass-bench verdict run --out-dir "$QCOMPASS_VERDICT_DIR"`` writes
+  and seals. Nothing is packaged as a stand-in: with no report the answer is
+  404, so no invented verdict is ever shown as the latest (R7, R18).
 - ``GET /api/qcompass/literature/lattice-qcd`` and ``/nuclear``: reference
-  values for the compare-to-literature sheets. Each row is a number its paper
-  prints; ``tests/data/citations.json`` records where.
+  values for the compare-to-literature sheets, for the ``read`` scope like
+  every other route. Each row is a number its paper prints;
+  ``tests/data/citations.json`` records where.
 
 Shapes are the frontend's (``src/services/qcompass/*.ts``); verdicts use
 ``qcompass_core.wire.VerdictSample``.
@@ -19,19 +20,22 @@ from __future__ import annotations
 import json
 import logging
 import os
+from datetime import datetime
 from functools import lru_cache
 from pathlib import Path
-from typing import Any, Literal
+from typing import Literal
 
 import yaml
 from fastapi import Depends, FastAPI, HTTPException
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StrictBool, ValidationError, model_validator
 
 from qcompass_core import wire
+from qcompass_core.report_seal import seal_state
 
 from .._paths import UnsafePathError, safe_component, safe_join
+from .api_errors import validation_problems
 from .auth import get_auth_store
-from .principal import Principal, SignedInUser, identify_caller
+from .principal import Principal, SignedInUser, identify_caller, require_scope
 from .qcompass_routes import _FULL_DOMAIN_ID
 from .supabase_auth import SupabaseUser, require_supabase_admin
 
@@ -74,48 +78,93 @@ def _verdict_dir() -> Path | None:
     return Path(env) if env else None
 
 
-def _criterion(c: dict[str, Any]) -> str:
-    detail = f" ({c['detail']})" if c.get("detail") else ""
-    return f"{'met' if c['met'] else 'not met'}: {c['name']}{detail}"
+class _PipelineCriterion(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(min_length=1)
+    met: StrictBool
+    detail: str = ""
 
 
-def _from_pipeline(report: dict[str, Any]) -> wire.VerdictSample:
-    """``verdict_report.yaml`` (``qcompass_bench.phase3_verdict.render_yaml``) as the response.
+class _PipelineVerdict(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    domain: str
+    status: Literal["DELIVERED", "PENDING", "FAILED"]
+    audit_green_since: datetime | None = None
+    criteria: list[_PipelineCriterion]
+
+    @model_validator(mode="after")
+    def _delivered_means_every_criterion_is_met(self) -> _PipelineVerdict:
+        met = bool(self.criteria) and all(c.met for c in self.criteria)
+        if (self.status == "DELIVERED") != met:
+            raise ValueError(f"{self.domain}: status {self.status} does not follow from its criteria")
+        return self
+
+
+class _PipelineReport(BaseModel):
+    """``verdict_report.yaml`` as ``qcompass_bench.phase3_verdict.render_yaml`` writes it."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    generated_at: AwareDatetime
+    cutoff_days: int
+    verdicts: list[_PipelineVerdict] | None  # an empty YAML list reads as null
+    pipeline_seal: str | None = None
+
+
+def _from_pipeline(report: _PipelineReport, *, synthetic: bool | None) -> wire.VerdictSample:
+    """The pipeline's report as the response.
 
     Statuses are the pipeline's; every criterion becomes one evidence line,
     met or not, with the pipeline's own detail.
     """
     return wire.VerdictSample.model_validate({
-        "generated_at": report["generated_at"],
-        "reviewer": f"qcompass-bench verdict run (cutoff {report.get('cutoff_days')} days)",
+        "generated_at": report.generated_at,
+        "reviewer": f"qcompass-bench verdict run (cutoff {report.cutoff_days} days)",
         "rows": [
             {
-                "domain": _FULL_DOMAIN_ID.get(v["domain"], v["domain"]),
-                "status": v["status"],
-                "evidence": [_criterion(c) for c in v["criteria"]],
+                "domain": _FULL_DOMAIN_ID.get(v.domain, v.domain),
+                "status": v.status,
+                "evidence": [
+                    f"{'met' if c.met else 'not met'}: {c.name}" + (f" ({c.detail})" if c.detail else "")
+                    for c in v.criteria
+                ],
             }
-            for v in report["verdicts"] or []
+            for v in report.verdicts or []
         ],
+        "synthetic": synthetic,
     })
 
 
 def _load_verdict(path: Path) -> wire.VerdictSample:
     """One report. Anything the pipeline did not write is marked ``synthetic``.
 
-    A file that cannot be read is 502 naming it: skipping it could serve an
-    older report as the latest.
+    The pipeline seals what it writes (``qcompass_core.report_seal``), so a
+    file in its shape without the seal was written by hand. A file that cannot
+    be read, or was changed after it was sealed, is 502 naming it: skipping it
+    could serve an older report as the latest.
     """
     try:
-        raw = yaml.safe_load(path.read_text(encoding="utf-8"))
-        if "verdicts" in raw:
-            report = _from_pipeline(raw)
-        else:
+        text = path.read_text(encoding="utf-8")
+        raw = yaml.safe_load(text)
+        if not isinstance(raw, dict):
+            raise ValueError("not a mapping")
+        if "verdicts" not in raw:
             report = wire.VerdictSample.model_validate({**raw, "synthetic": True})
+        else:
+            sealed = seal_state(text)
+            if sealed == "broken":
+                raise ValueError("changed after the pipeline wrote it")
+            report = _from_pipeline(
+                _PipelineReport.model_validate(raw), synthetic=None if sealed == "sealed" else True,
+            )
         if report.generated_at.tzinfo is None:
             raise ValueError("generated_at has no time zone")
         return report
-    except (OSError, yaml.YAMLError, KeyError, TypeError, ValueError) as exc:
-        log.warning("verdict report %s is not readable: %s", path, exc)
+    except (OSError, yaml.YAMLError, ValueError, RecursionError) as exc:
+        reason = validation_problems(exc) if isinstance(exc, ValidationError) else type(exc).__name__
+        log.warning("verdict report %s is not readable: %s", path, reason)
         raise HTTPException(502, detail={
             "code": "UPSTREAM_FAILURE",
             "message": f"{path.name} is not a report of the verdict pipeline",
@@ -129,6 +178,8 @@ def _literature(name: str) -> list[LiteratureReference]:
 
 
 def mount_contract_routes(app: FastAPI) -> None:
+    read = [Depends(require_scope("read"))]
+
     @app.get("/api/qcompass/tenants", response_model=list[Tenant])
     def list_tenants(caller: Principal | SignedInUser = Depends(identify_caller)) -> list[Tenant]:
         """Tenants the caller can act in (P3-04); no tenant needs to be named.
@@ -185,12 +236,12 @@ def mount_contract_routes(app: FastAPI) -> None:
         return _load_verdict(path)
 
     @app.get("/api/qcompass/literature/lattice-qcd", response_model=list[LiteratureReference],
-             response_model_exclude_none=True)
+             response_model_exclude_none=True, dependencies=read)
     def lattice_qcd_references() -> list[LiteratureReference]:
         return _literature("lattice-qcd")
 
     @app.get("/api/qcompass/literature/nuclear", response_model=list[LiteratureReference],
-             response_model_exclude_none=True)
+             response_model_exclude_none=True, dependencies=read)
     def nuclear_references() -> list[LiteratureReference]:
         return _literature("nuclear")
 

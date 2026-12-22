@@ -138,7 +138,7 @@ Found by the final Gate 1 reviews of 2026-12-21 (`evidence/gate1-round2/gate1-fi
 | g1api-validation-500 | LOW | A lone surrogate in a validated body answers 500, because the 422 handler echoes the refused input (api_errors.py). | G1-RESULTS | FIXED `0858f1b` |
 | g1api-worker-test-timing | LOW | test_l3_hung_handler_is_abandoned_and_the_job_fails_with_job_timeout gives its handler 0.5 s to reach Postgres and fails under load. | G1-RESULTS | FIXED `0858f1b` |
 | g1res-unconverged | HIGH | A CCSD(T) run whose solver stopped before it converged was shown as a normal total energy (R7). Every PySCF solver call now needs its convergence check, and a test finds one without it. | coordinator | FIXED `packages/qfull-chemistry/tests/test_convergence.py` |
-| g2-ecp | HIGH | A basis set that needs an effective core potential for a heavy atom (def2, LANL2DZ, cc-pVnZ-PP) runs without one: HI with def2-svp gives -1996.90 Ha, shown as valid. Older than Wave 1; found by the review of PR #6. | W2, coordinator after W2-RES | OPEN |
+| g2-ecp | HIGH | A basis set that needs an effective core potential for a heavy atom (def2, LANL2DZ, cc-pVnZ-PP) runs without one: HI with def2-svp gives -1996.90 Ha, shown as valid. Older than Wave 1; found by the review of PR #6. | W2, coordinator after W2-RES | FIXED `9bca9cd` |
 | g1-geometry-eval | HIGH | PySCF evaluated a chemistry run's geometry and basis text as Python in the worker. Older than Wave 1; found by lane W2-RES on 2026-12-22. | coordinator | FIXED (PR #6, main @ `182d3fc`) |
 | g1-python312 | MEDIUM | The lanes tested on Python 3.13, CI and the images run 3.12: the committed potential vectors held 3.13's text and accepted two names 3.12 refuses, and the backend job was red. | coordinator | FIXED `6a42d8e` |
 | g1-cpu-watcher | MEDIUM | The CPU-time watcher read the clock of a thread that had ended and raised in the background (OSError), which failed the backend job nearly every time. | coordinator | FIXED `6a42d8e` |
@@ -187,16 +187,16 @@ LOW and NIT items no review round is started for (LOOP §5.4). The first lane of
 
 | ID | Severity | Residual | Owner | State |
 |---|---|---|---|---|
-| critic-incidents | LOW | A dead-lettered job writes a publicly readable incident with the tenant's job and run ids, and /api/public/status stays 503 until an admin resolves it. | W2, first lane | OPEN |
+| critic-incidents | LOW | A dead-lettered job writes a publicly readable incident with the tenant's job and run ids, and /api/public/status stays 503 until an admin resolves it. | W2, first lane | FIXED `9bca9cd` |
 | critic-python-audit | LOW | No CI job audits locked Python packages; orjson 3.13.0 has open advisories and nothing imports it. | W2, first lane | FIXED `c46a8d0` |
 | critic-evidence-fields | LOW | 8 of the 13 W1 evidence files record no package versions (R17) and 6 no exit code (R3). | W2, first lane | FIXED `c46a8d0` |
 | critic-docs-build | LOW | No CI job builds the docs site; its nav points at 15 pages that do not exist. | W2, first lane | FIXED `c46a8d0` |
-| phys5-budget | LOW | _budget_total's schemeSystematic is nominal; order 4 to 6 moves ΔN_L by 82 % on the fast band. P1-07 replaces it. | W2, first lane | OPEN |
-| phys5-docstrings | NIT | primordial.py:33 and :87, the S6 docstring, v4_route.py's γ⁵ sentence and the evidence's Starobinsky 3.7e-7 need the exact statements listed under "[R5-PHYS merged]". | W2, first lane | OPEN |
+| phys5-budget | LOW | _budget_total's schemeSystematic is nominal; order 4 to 6 moves ΔN_L by 82 % on the fast band. P1-07 replaces it. | W2, P1-07 | OPEN |
+| phys5-docstrings | NIT | primordial.py:33 and :87, the S6 docstring, v4_route.py's γ⁵ sentence and the evidence's Starobinsky 3.7e-7 need the exact statements listed under "[R5-PHYS merged]". | W2, first lane | FIXED `9bca9cd` |
 | ops5-seed-warnings | NIT | When the seed fails after the forged-row report, the warning counts are not printed (seed_admin.py:370). | W2, first lane | FIXED `c46a8d0` |
 | ops5-forged-wording | NIT | 20261130102000's comment calls job_tenant_differs_from_run forgery-only (Decision-by-build 52's caveat). | W2, first lane | FIXED `c46a8d0` |
 | ops5-backfill-reapply | LOW | Re-applying 20261130100000 where an operator deleted job_events sets genuine API runs back to client. | W2, first lane | FIXED `c46a8d0` |
-| ops5-redaction | NIT | redact_secrets misses URL-encoded, upper-case, newline-split and default=str tokens. | W2, first lane | OPEN |
+| ops5-redaction | NIT | redact_secrets misses URL-encoded, upper-case, newline-split and default=str tokens. | W2, first lane | FIXED `9bca9cd` |
 | ops5-start-headers | LOW | Start's own 400 for a malformed path and the 308 for a double slash carry no security headers. | W2, first lane | FIXED `445d6c8` |
 | ops5-role-test | NIT | The role insert's "cannot assume service_role" branch has no test. | W2, first lane | FIXED `c46a8d0` |
 | ops5-ssr-smoke | NIT | ssr_smoke.sh kills npx, not the wrangler it started. | W2, first lane | FIXED `445d6c8` |
@@ -204,25 +204,25 @@ LOW and NIT items no review round is started for (LOOP §5.4). The first lane of
 | db1-invite-rejoin | LOW | A pending invitation for someone who is already a member survives their removal (20261221100200, line 84). | W2, first lane | FIXED `c46a8d0` |
 | db1-claim-admin | LOW | claim_admin now works on real projects: after a refused seed, any confirmed user can become the first admin. First item of W2, before anything else. | W2, first lane | FIXED `c46a8d0` |
 | db1-rls-matrix | LOW | test_db_privileges.py does not fail when a granted table has row-level security off. | W2, first lane | FIXED `c46a8d0` |
-| d23-h2-constant | LOW | Three package tests hold the old H2 FCI constant -1.1372744, attributed to sources nobody checked; the manifest now has PySCF 2.14.0 at R = 0.74 A. | W2, first lane | OPEN |
+| d23-h2-constant | LOW | Three package tests hold the old H2 FCI constant -1.1372744, attributed to sources nobody checked; the manifest now has PySCF 2.14.0 at R = 0.74 A. | W2, first lane | FIXED `9bca9cd` |
 | d23-f1-rows | LOW | F1-F7.json: F1 lists fifteen audit rows citing papers not checked against them. | W2, P4-03 | CLOSED (rows without a checked source cite nothing) |
 | g1api-verdict-artifacts | LOW | phase3_verdict reads artifacts/qcompass/<domain>/, the API writes artifacts/qcompass/<tenant>/<domain>/, so criterion 1 never counts an API run; deploy must set QCOMPASS_VERDICT_DIR. | W4, P6-03 | OPEN |
 | g1api-prompt-tools | LOW | The agent system prompt names tools that cannot be called (stream_run, scan_parameters). | W3, P5-01 | OPEN |
-| cite-guard-audit | LOW | test_citations.py covers neither bibliography.json audit refs, nor the ids m7_infer/audit.py attaches to runs, nor a new literature table file. | W2, first lane | OPEN |
+| cite-guard-audit | LOW | test_citations.py covers neither bibliography.json audit refs, nor the ids m7_infer/audit.py attaches to runs, nor a new literature table file. | W2, first lane | FIXED `9bca9cd` |
 | cite-cuore-sigma | LOW | The literature sheet gives a sigma distance between the 1+1D toy rate and CUORE, which measure different systems. | W2, P4-03 | OPEN |
 | cite-n2-target | LOW | The N2 bench target -109.276 Ha has no source, and the plugin result is 3.1 mHa away against a tolerance of 1.6 mHa. | W2, P2-06 | OPEN |
-| cite-comments | NIT | Comments in qfull-condmat (-0.4438 for 1/4 - ln 2 = -0.4431) and qfull-chemistry (uncited CCCBDB credits). | W2, first lane | OPEN |
-| g1api-surrogate | LOW | validate_config and POST /api/runs still answer 500 for half a surrogate pair (mcp_server.py, server.py). | W2, first lane | OPEN |
-| g1api-verdict-502 | LOW | A verdict report whose criteria are not mappings answers 500 instead of 502, and a hand-written file with a verdicts key counts as the pipeline report (contract_routes.py). | W2, first lane | OPEN |
-| g1api-bad-database-url | LOW | A malformed DATABASE_URL still stops the API at start-up; only a missing one degrades (db/engine.py). | W2, first lane | OPEN |
-| g1api-run-404-code | NIT | GET /api/runs/{id} answers 404 with code INVALID_INPUT for an id the database refuses. | W2, first lane | OPEN |
+| cite-comments | NIT | Comments in qfull-condmat (-0.4438 for 1/4 - ln 2 = -0.4431) and qfull-chemistry (uncited CCCBDB credits). | W2, first lane | FIXED `9bca9cd` |
+| g1api-surrogate | LOW | validate_config and POST /api/runs still answer 500 for half a surrogate pair (mcp_server.py, server.py). | W2, first lane | FIXED `9bca9cd` |
+| g1api-verdict-502 | LOW | A verdict report whose criteria are not mappings answers 500 instead of 502, and a hand-written file with a verdicts key counts as the pipeline report (contract_routes.py). | W2, first lane | FIXED `9bca9cd` |
+| g1api-bad-database-url | LOW | A malformed DATABASE_URL still stops the API at start-up; only a missing one degrades (db/engine.py). | W2, first lane | FIXED `9bca9cd` |
+| g1api-run-404-code | NIT | GET /api/runs/{id} answers 404 with code INVALID_INPUT for an id the database refuses. | W2, first lane | FIXED `9bca9cd` |
 | phys1-quad-nan | LOW | A quadrature library that returns NaN is not flagged, and eta_B_refusal does not refuse on it (anomaly.py, pipeline.py). No run is affected while the UV rule refuses. | W2, P1-07 | OPEN |
 | phys1-truncation | LOW | The Gauss-Bonnet truncation estimate can be below the real error (Starobinsky, xi = 1.38e8, high: 0.95 % against 1.27 %). | W2, P1-07 | OPEN |
 | phys1-treh-message | NIT | Just above the limit the T_reh refusal prints the same number twice (physical.py). | W2, P1-07 | OPEN |
 | phys1-sgwb-two-runs | LOW | With two spectra, sgwb-plot.tsx does not show the reason of a refused second run, or draw the second after a refused first (diff in lanes/W1-g1-phys.md). | W2, P4-03 | OPEN |
 | phys1-xi-timeout | LOW | xi = -1e14 at fast does not finish within 60 s; only the job limit bounds it. | W2, P1-07 | OPEN |
 | phys1-gb-off-config | LOW | The gb-off-control fixture config cannot be run by the engine (its trajectory starts too late). | W2, P1-08 | OPEN |
-| ops1-foreign-driver | LOW | A DATABASE_URL that names another SQLAlchemy driver still ends qcompass-bench run in a traceback; fix it with g1api-bad-database-url. | W2, first lane | OPEN |
+| ops1-foreign-driver | LOW | A DATABASE_URL that names another SQLAlchemy driver still ends qcompass-bench run in a traceback; fix it with g1api-bad-database-url. | W2, first lane | FIXED `9bca9cd` |
 | g1fe-scan-planck-band | LOW | /qa?tab=research crashes on a dev server: the scan schema drops planckBand (src/lib/fixtureSchemas.ts). | W2, P4-03 | OPEN |
 | g1fe-chat-v1-history | LOW | Scripted chat answers stored by an earlier build stay unlabelled and are sent to the model (src/store/ui.ts). | W2, first lane | FIXED `445d6c8` |
 | g1fe-chat-aborted-label | LOW | A scripted answer cut off by closing the drawer has no synthetic label (chat-drawer.tsx). | W2, first lane | FIXED `445d6c8` |
@@ -231,23 +231,23 @@ LOW and NIT items no review round is started for (LOOP §5.4). The first lane of
 | g1fe-same-user-signin | LOW | After the API refuses a session, signing in again as the same user from a page without API data changes nothing (tenantSession.ts, one-line fix in the evidence). | W2, first lane | FIXED `445d6c8` |
 | g1fe-reconnect-queued | NIT | Reconnect after a lost connection shows queued until the API answers. | W2, first lane | FIXED `445d6c8` |
 | g1fe-stale-error | NIT | For a user with no tenant, the strip Retry leaves the page below with the old error. | W2, first lane | FIXED `445d6c8` |
-| g1res-scan-list-row | LOW | One bad row, or a payload nested 254 levels, still makes a tenant scan list answer 500 (ScanRecord.to_envelope). | W2, first lane | OPEN |
+| g1res-scan-list-row | LOW | One bad row, or a payload nested 254 levels, still makes a tenant scan list answer 500 (ScanRecord.to_envelope). | W2, first lane | FIXED `9bca9cd` |
 | g1res-class-rule | LOW | compute_class_for misses the workbench route config; fix before high moves to gpu_small. | W2, P1-13 | OPEN |
-| g1res-model-limits | LOW | Some invalid problems pass the submit check, use a run and fail with an internal error (operator_site, basis, mis_toy edges). | W2, first lane | OPEN |
-| g1res-bench-quantum | LOW | qcompass-bench prints quantum_energy from placeholder paths (runner.py:90, report.py:38). | W2, first lane | OPEN |
+| g1res-model-limits | LOW | Some invalid problems pass the submit check, use a run and fail with an internal error (operator_site, basis, mis_toy edges). | W2, first lane | FIXED `9bca9cd` |
+| g1res-bench-quantum | LOW | qcompass-bench prints quantum_energy from placeholder paths (runner.py:90, report.py:38). | W2, first lane | FIXED `9bca9cd` |
 | g1res-literature-note | LOW | The literature sheet shows a run value without the note that stands beside it on the run page. | W2, P4-03 | OPEN |
 | g1res-synthetic-list | NIT | The runs list has no synthetic field for NCSM runs. | W2, P4-03 | OPEN |
 | g1res-sqd-text | NIT | On an SQD run the chemistry page says two things about what ran. | W3, P2-07 | OPEN |
 | g1res-jz-comment | NIT | The Heisenberg manifest documents Jz as a ratio; the kernel uses it as a coupling. | W3, P2-08 | OPEN |
-| caps-random-verdict | LOW | Near the compile limits a potential can pass at submit and be refused in the worker, because sympy asks its assumption queries in a random order. | W2, first lane | OPEN |
-| caps-fermi-literal | LOW | A Fermi step written with literals about 0.007 wide is refused although the same step with parameters is accepted (potentials.py _keep_large_term). | W2, first lane | OPEN |
-| caps-nan-later | LOW | A potential whose V-prime becomes NaN below the starting field value fails in the worker with a message that does not name the cause (trajectory.py). | W2, first lane | OPEN |
-| caps-nits | NIT | Two linter shapes (CRLF continuation, mixed tabs), the 64 cap on symbolic exponents, one raw Python digits message, and three statements in lanes/W1-r5-caps.md. | W2, first lane | OPEN |
-| sec-api-1 | LOW | The two literature routes (/api/qcompass/literature/lattice-qcd and /nuclear) answer without a login. The data is published reference values; require the read scope like every other route (contract_routes.py:186). | W2, first lane | OPEN |
-| sec-api-2 | LOW | GET /metrics is public on a deployed API. It holds counters by domain, provider and status, no tenant data or secret; put it behind a token or internal ingress (observability.py:306). | W2, first lane | OPEN |
-| sec-api-5 | NIT | models/registry.py builds a file name from the model id without safe_component; not reachable through the route, which is admin-only and single-segment. | W2, first lane | OPEN |
-| g1pass-verdict-cosmology | LOW | The verdict looks for a citation key qcompass-cosmology.ucglef1, but the entry is qcompass-cosmology-kawaikim-2019, so cosmology can never count as delivered; the artifact folder has the same mismatch (phase3_verdict.py:117). | W2, first lane | OPEN |
-| g1pass-explain-audit | LOW | The explain_audit tool leaves out check.notes, so its text on a refused S10 names a value inside the tolerance (tools/research.py:151). | W2, first lane | OPEN |
+| caps-random-verdict | LOW | Near the compile limits a potential can pass at submit and be refused in the worker, because sympy asks its assumption queries in a random order. | W2, first lane | FIXED `9bca9cd` |
+| caps-fermi-literal | LOW | A Fermi step written with literals about 0.007 wide is refused although the same step with parameters is accepted (potentials.py _keep_large_term). | W2, first lane | FIXED `9bca9cd` |
+| caps-nan-later | LOW | A potential whose V-prime becomes NaN below the starting field value fails in the worker with a message that does not name the cause (trajectory.py). | W2, first lane | FIXED `9bca9cd` |
+| caps-nits | NIT | Two linter shapes (CRLF continuation, mixed tabs), the 64 cap on symbolic exponents, one raw Python digits message, and three statements in lanes/W1-r5-caps.md. | W2, first lane | FIXED `9bca9cd` |
+| sec-api-1 | LOW | The two literature routes (/api/qcompass/literature/lattice-qcd and /nuclear) answer without a login. The data is published reference values; require the read scope like every other route (contract_routes.py:186). | W2, first lane | FIXED `9bca9cd` |
+| sec-api-2 | LOW | GET /metrics is public on a deployed API. It holds counters by domain, provider and status, no tenant data or secret; put it behind a token or internal ingress (observability.py:306). | W2, first lane | FIXED `9bca9cd` |
+| sec-api-5 | NIT | models/registry.py builds a file name from the model id without safe_component; not reachable through the route, which is admin-only and single-segment. | W2, first lane | FIXED `9bca9cd` |
+| g1pass-verdict-cosmology | LOW | The verdict looks for a citation key qcompass-cosmology.ucglef1, but the entry is qcompass-cosmology-kawaikim-2019, so cosmology can never count as delivered; the artifact folder has the same mismatch (phase3_verdict.py:117). | W2, first lane | FIXED `9bca9cd` |
+| g1pass-explain-audit | LOW | The explain_audit tool leaves out check.notes, so its text on a refused S10 names a value inside the tolerance (tools/research.py:151). | W2, first lane | FIXED `9bca9cd` |
 | g1pass-chat-after-signout | LOW | The assistant conversation stays in the browser after sign-out and is shown to the next user there (src/store/ui.ts:140). Fix with g1fe-chat-v1-history, in the same store. | W2, first lane | FIXED `445d6c8` |
 | w2fe-offline-session | LOW | A page loaded with an expired token while Supabase cannot be reached deletes the stored conversation of a user who is still signed in, and a rejected getSession leaves the drawer on Checking your session (src/lib/auth.tsx). | W3, first lane | OPEN |
 | w2fe-slow-listing | LOW | Signing in again while the refused session is still listing its tenants is ignored until the next API call (tenantSession.ts). | W3, first lane | OPEN |
@@ -268,6 +268,11 @@ LOW and NIT items no review round is started for (LOOP §5.4). The first lane of
 | base-runner-orphan | LOW | The time limit of a GPL tool exists only in the client, so a killed client leaves the tool running (gpl_runner.py). | W2, P1-06 | OPEN |
 | base-readmes | NIT | The READMEs of qfull-gravity and qfull-statmech still call the packages placeholders; the docs site links to them. | W3, first lane | OPEN |
 | base-dockerfile-comment | NIT | A build comment in docker/Dockerfile.cpu names antlr4, which the image no longer has. | W2, P1-06 | OPEN |
+| rb-mis-edges | LOW | The list of MIS edges has no length limit, so a 1 MB body costs 1.3 s of CPU to refuse (qfull_amo/manifest.py); limit every unbounded list of the plugin models. | W3, first lane | OPEN |
+| rb-ccsd-one-electron | LOW | CCSD(T) with no pair to excite or no empty orbital uses a run and ends in an internal error (qfull_chem/classical.py). | W2, P2-06 | OPEN |
+| rb-wrapped-key | NIT | The last short line of a key wrapped over lines stays in the log (memory/store.py). | W3, first lane | OPEN |
+| rb-surrogate-scan | NIT | Saving a scan with half a surrogate pair is refused with a message about nesting (qcompass_routes.py). | W3, first lane | OPEN |
+| rb-s6-record | NIT | The citation record of check S6 contradicts its corrected docstring (backend/tests/data/citations.json). | W2, P1-07 | OPEN |
 
 ## Gate 0 status (W0 PR #3, head 5afedb5)
 - [x] MERGE-MAP accounts for every conflicted file (50/50).

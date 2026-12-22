@@ -53,7 +53,7 @@ from mpmath.libmp import prec_to_dps
 from sympy.core.cache import clear_cache
 
 from ..domain import HILLTOP_P_DEFAULT, Potential
-from .exact_powers import MAX_POWER_BITS, TooManyDigits, limited_powers
+from .exact_powers import MAX_ROOT_BASE_BITS, TooManyDigits, limited_powers
 from .number_size import NotFinite, Size, Sizes, Unsupported, pow10, times
 
 # Functions a custom potential may call (one positional argument each), and
@@ -127,9 +127,11 @@ _MAX_LOG10_SIZE = 1e5
 # So this is about cost only. exp(-(phi - 5.5)**2/(2*0.002**2)) is an ordinary
 # bump, though its argument is -2.5e6 at phi = 1.
 _MAX_LOG10_SYMBOLIC = 1e7
-# A term of exp's argument whose own exp, as a factor, could turn a float64
-# product into 0*inf (:func:`_keep_large_term`).
-_LARGE_EXP_TERM = 300
+# A Float term of exp's argument from this size on stays in it
+# (:func:`_keep_terms`). A smaller one moves the overflow by less than one unit
+# of the argument, and as a Rational it could need more digits than a constant
+# may have.
+_KEPT_EXP_TERM = 1
 # CPU seconds sympy may take to build a custom potential, and to compile it (two
 # derivatives and their code; :func:`_within_cpu_time`). The caps bound every
 # number, not sympy's own algorithms: a derivative asks whether ``cosh(phi**Rational(p, q))`` is real
@@ -139,24 +141,38 @@ _LARGE_EXP_TERM = 300
 # complex constant. A real potential takes a few hundredths of a second.
 MAX_CUSTOM_BUILD_SECONDS = 2.0
 MAX_CUSTOM_DERIVATIVE_SECONDS = 4.0
+# How many times as long a run's own compile may take. The submit check applied
+# the limits above to the same work; a worker's CPU may be slower or busier, and
+# a potential accepted at submit must not be refused there for that.
+RUN_CPU_ALLOWANCE = 5.0
 _FAMILY = {ast.Add: "add", ast.Sub: "add", ast.Mult: "mul", ast.Div: "mul", ast.Pow: "pow"}
 
 
+_REFUSED = "custom potential: "
+
+
 def _reject(why: str) -> ValueError:
-    return ValueError(f"custom potential: {why}")
+    return ValueError(f"{_REFUSED}{why}")
 
 
 _TOO_MANY_DIGITS = f"a constant subexpression may exceed {MAX_CUSTOM_CONSTANT_DIGITS} digits"
-_POWER_TOO_LONG = (
-    f"sympy would compute a power of an exact number with more than "
-    f"{MAX_POWER_BITS * math.log10(2.0):.0f} digits; write the number or its exponent as a decimal"
-)
 _UNTOLD = "{} is a number that is 0 or cannot be told from 0"
 _TOO_LARGE = f"a subexpression may exceed {FLOAT64_MAX:.4g}, the largest float64"
 _TOO_LARGE_SYMBOLIC = (
     f"a subexpression may hold a number beyond 10**{_MAX_LOG10_SYMBOLIC:.0f}, each symbol "
     "counting as 1; put large numbers in parameters"
 )
+
+
+def _too_long(exc: TooManyDigits) -> ValueError:
+    digits = f"an exact number with more than {exc.bits * math.log10(2.0):.0f} digits"
+    if exc.bits == MAX_ROOT_BASE_BITS:
+        return _reject(
+            f"sympy would look for the factors of {digits} (numbers raised to the same exponent "
+            "merge into one); write them as decimals",
+        )
+    return _reject(
+        f"sympy would compute a power of {digits}; write the number or its exponent as a decimal")
 
 
 def _not_canonical(why: str) -> ValueError:
@@ -289,15 +305,18 @@ def _collapse_float_surd(base: sp.Expr) -> sp.Expr:
     return base
 
 
-def _keep_large_term(arg: sp.Expr) -> sp.Expr:
-    """exp's argument, with a large Float among its terms as the Rational it is.
+def _keep_terms(arg: sp.Expr) -> sp.Expr:
+    """exp's argument, with a Float among its terms as the Rational it is.
 
     Sympy takes a Float term out of exp: ``exp((phi - 4.0)/0.005)`` becomes
     ``3.7e-348*exp(200.0*phi)``, which is 0*inf in float64 at phi = 5.5, where
-    the value is e**300. An exact term stays inside."""
+    the value is e**300; and ``exp((phi - 2.0)/0.007)`` becomes
+    ``9.2e-125*exp(142.9*phi)``, whose second factor overflows there, so that V'
+    of a step is inf/inf though the value is e**500 (W2 caps-fermi-literal). An
+    exact term stays inside, as a parameter does."""
     if not isinstance(arg, sp.Add):
         return arg
-    return sp.Add(*(sp.Rational(t) if isinstance(t, sp.Float) and abs(t) > _LARGE_EXP_TERM else t
+    return sp.Add(*(sp.Rational(t) if isinstance(t, sp.Float) and abs(t) >= _KEPT_EXP_TERM else t
                     for t in arg.args))
 
 
@@ -314,8 +333,8 @@ class _Builder:
         try:
             with limited_powers():
                 return self._checked(self._visit(node))
-        except TooManyDigits:
-            raise _reject(_POWER_TOO_LONG) from None
+        except TooManyDigits as exc:
+            raise _too_long(exc) from None
 
     # ── Checks on built objects ──
 
@@ -352,7 +371,17 @@ class _Builder:
         b, e = self._size(base), self._size(exponent)
         # Every exponent is bounded, whether or not it looks constant.
         if not e.hi <= _LOG10_MAX_EXPONENT:
-            raise _reject(f"exponents must satisfy |x| <= {MAX_CUSTOM_EXPONENT}")
+            if e.number:
+                raise _reject(f"exponents must satisfy |x| <= {MAX_CUSTOM_EXPONENT}")
+            if not (isinstance(base, sp.Rational | sp.Float | sp.NumberSymbol) and base > 0):
+                raise _reject(
+                    f"exponents must satisfy |x| <= {MAX_CUSTOM_EXPONENT}, each symbol counting "
+                    "as 1; put large numbers in parameters",
+                )
+            # A large exponent with symbols is a narrow feature, as in exp:
+            # 10**(-(phi - 4.8)**2/0.01) is one, too (W2 caps-nits). With a
+            # float log it stays an exp, whose limits then apply.
+            return self._call("exp", self._checked(exponent * sp.log(base).evalf()))
         k = pow10(e.hi)
         pull = b.pull
         if b.may_be_zero:
@@ -393,7 +422,7 @@ class _Builder:
                 f"|x| <= {MAX_CUSTOM_EXP_ARGUMENT:.6g} (float64 overflows beyond it)",
             )
         if func == "exp":
-            arg = _keep_large_term(arg)
+            arg = _keep_terms(arg)
         return _SAFE_FUNCTIONS[func](arg)
 
     # ── The tree ──
@@ -543,8 +572,8 @@ def _within_cpu_time(seconds: float, doing: str, block: Callable[[], _T]) -> _T:
                 with lock:
                     finished.set()
                     raise_in_block(None)  # one still pending must not land later
-    except TooManyDigits:
-        raise _reject(_POWER_TOO_LONG) from None
+    except TooManyDigits as exc:
+        raise _too_long(exc) from None
     except _TooSlow:
         clear_cache()  # a query stopped half-way is remembered as undecided
         raise _reject(
@@ -554,6 +583,22 @@ def _within_cpu_time(seconds: float, doing: str, block: Callable[[], _T]) -> _T:
         raise _reject(
             f"{doing} it, sympy runs out of the memory a check may use; {_TOO_COSTLY}",
         ) from None
+
+
+def _sympy_failed(doing: str, exc: BaseException) -> ValueError:
+    """The refusal for an exception out of sympy; a refusal of ours is itself."""
+    if isinstance(exc, ValueError):
+        if str(exc).startswith(_REFUSED):
+            return exc
+        if "integer string conversion" in str(exc):
+            # Python's own words tell the user to change a setting of the
+            # interpreter (W2 caps-nits).
+            return _reject(
+                f"sympy's result holds an exact number with more than "
+                f"{sys.get_int_max_str_digits()} digits (constants multiply in the derivatives, and "
+                "numbers raised to the same exponent merge into one); write them as decimals",
+            )
+    return _reject(f"sympy could not {doing} it ({type(exc).__name__}: {exc})")
 
 
 def _syntax_detail(exc: BaseException) -> str:
@@ -579,12 +624,18 @@ def float64_function(
     def is_long(x: sp.Expr) -> bool:
         return isinstance(x, sp.Rational) and max(abs(x.p), x.q) > 2**53
 
+    def as_float(x: sp.Rational) -> str:
+        try:
+            return repr(x.p / x.q)
+        except OverflowError:
+            raise _reject(_TOO_LARGE) from None
+
     class Printer(base):  # type: ignore[misc, valid-type]
         def _print_Rational(self, x: sp.Rational) -> str:
-            return repr(x.p / x.q) if is_long(x) else str(super()._print_Rational(x))
+            return as_float(x) if is_long(x) else str(super()._print_Rational(x))
 
         def _print_Integer(self, x: sp.Integer) -> str:
-            return repr(float(x.p)) if is_long(x) else str(super()._print_Integer(x))
+            return as_float(x) if is_long(x) else str(super()._print_Integer(x))
 
         def _print_Mul(self, x: sp.Mul) -> str:
             c, rest = x.as_coeff_Mul()
@@ -597,12 +648,15 @@ def float64_function(
                        "allow_unknown_functions": True,
                        "user_functions": {name: name for name in functions or {}}})
     modules = [functions, backend] if functions else backend
-    fn: Callable[..., Any] = sp.lambdify(args, expr, modules=modules, printer=printer)
+    # No docstring: it would hold the expression as text, with any integer in it
+    # written out (W2 caps-nits).
+    fn: Callable[..., Any] = sp.lambdify(args, expr, modules=modules, printer=printer,
+                                         docstring_limit=0)
     return fn
 
 
 # Sympy's own failures on a bounded expression: refusals, not 500s.
-_SYMPY_ERRORS = (TypeError, ArithmeticError, RecursionError)
+_SYMPY_ERRORS = (TypeError, ArithmeticError, RecursionError, ValueError)
 _PARSE_ERRORS = (SyntaxError, ValueError, MemoryError, RecursionError)
 
 
@@ -665,7 +719,9 @@ def _function_return(text: str) -> ast.expr:
     return expr
 
 
-def _custom_expr(source: str, symbols: dict[str, sp.Symbol] | None = None) -> sp.Expr:
+def _custom_expr(
+    source: str, symbols: dict[str, sp.Symbol] | None = None, cpu_allowance: float = 1.0,
+) -> sp.Expr:
     """Parse a user-supplied custom potential into a sympy Expr.
 
     The canonical form is one Python expression in ``phi`` (no statements,
@@ -691,18 +747,24 @@ def _custom_expr(source: str, symbols: dict[str, sp.Symbol] | None = None) -> sp
     tree = ast.Expression(body=expr)
     _check_shape(tree)
     try:
-        return _within_cpu_time(MAX_CUSTOM_BUILD_SECONDS, "building",
+        return _within_cpu_time(MAX_CUSTOM_BUILD_SECONDS * cpu_allowance, "building",
                                 lambda: _Builder(names, text).visit(expr))
     except _SYMPY_ERRORS as exc:
         # Sympy's own failures on a bounded expression ("Invalid comparison of
         # non-real …" from an assumption query) are refusals, not 500s (W1
         # R5-CAPS, R5-10).
-        raise _reject(f"sympy could not evaluate it ({type(exc).__name__}: {exc})") from exc
+        refusal = _sympy_failed("evaluate", exc)
+        if refusal is exc:
+            raise
+        raise refusal from exc
 
 
-def compile_potential(pot: Potential) -> ScalarModel:
+def compile_potential(pot: Potential, *, cpu_allowance: float = 1.0) -> ScalarModel:
     """Compile ``pot`` in M2's units (W1-PARAMS: API units are converted
-    once, by :meth:`Potential.engine`; a converted potential is not touched)."""
+    once, by :meth:`Potential.engine`; a converted potential is not touched).
+
+    A custom potential has ``cpu_allowance`` times the CPU time it has at submit
+    (a run passes ``RUN_CPU_ALLOWANCE``)."""
     pot = pot.engine()
     phi = sp.symbols("phi", real=True)
     # One Symbol per name: sympy.symbols would parse a name ('a:9999999' is a
@@ -740,6 +802,7 @@ def compile_potential(pot: Potential) -> ScalarModel:
         expr = _custom_expr(
             pot.customPython,
             {"phi": phi, **{str(p): p for p in params}},
+            cpu_allowance,
         )
         unbound = sorted(
             str(s) for s in expr.free_symbols if s != phi and str(s) not in pot.params
@@ -773,16 +836,17 @@ def compile_potential(pot: Potential) -> ScalarModel:
 
     try:
         if pot.kind == "custom":
-            out = _within_cpu_time(MAX_CUSTOM_DERIVATIVE_SECONDS, "differentiating", compiled)
+            out = _within_cpu_time(MAX_CUSTOM_DERIVATIVE_SECONDS * cpu_allowance,
+                                   "differentiating", compiled)
         else:
             out = compiled()
     except _SYMPY_ERRORS as exc:
-        if pot.kind != "custom":
+        refusal = _sympy_failed("differentiate", exc)
+        if pot.kind != "custom" or refusal is exc:
             raise
         # An assumption query of sympy's own ("Invalid NaN comparison"; W1
         # R5-CAPS, R5-10).
-        msg = f"custom potential: sympy could not differentiate it ({type(exc).__name__}: {exc})"
-        raise ValueError(msg) from exc
+        raise refusal from exc
     Vp, Vpp, V_fn, Vp_fn, Vpp_fn = out
 
     return ScalarModel(

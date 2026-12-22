@@ -38,8 +38,8 @@ class MoleculeDefaults(BaseModel):
     notes: str = ""
 
 
-# Geometry strings are PySCF-format. Bond lengths are equilibrium
-# values from standard sources (NIST CCCBDB / Reiher 2017).
+# Geometry strings are PySCF-format. The bond lengths are this package's
+# choice, near equilibrium, and are not cited from a source.
 MOLECULE_REGISTRY: dict[str, MoleculeDefaults] = {
     "H2": MoleculeDefaults(
         geometry="H 0 0 0; H 0 0 0.74",
@@ -137,6 +137,11 @@ class ChemistryProblem(BaseModel):
                 raise ValueError(msg)
         if self.reference is None:
             object.__setattr__(self, "reference", "FCI")
+        if self.active_space is not None:
+            electrons, orbitals = self.active_space
+            if orbitals < 1 or not 1 <= electrons <= 2 * orbitals:
+                msg = "active_space is (electrons, orbitals): 1 to 2 * orbitals electrons in at least 1 orbital"
+                raise ValueError(msg)
         if self.molecule == "FeMoco_toy" and self.fcidump_path is None:
             # We don't *require* a path during planning, but the
             # classical path will refuse to run without one. Surface

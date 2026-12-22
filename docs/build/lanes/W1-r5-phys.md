@@ -36,7 +36,7 @@ Not touched: `docs/build/{PLAN,LEDGER,PROGRESS}.md`, `backend/audit/**` (physics
    - **Blind spot, pinned:** counterterm order 4 → 2 (3.7e-5) and counterterm ×3 (7.3e-5) stay inside the budget. On the band the fourth-order counterterm is under 1e-4 of n_L (test), so no n_L comparison at the budget can see its scale. Its correctness is pinned by `test_m4_adiabatic.py` (V3 Eq. 3.21 order by order).
 3. **S5 / S6 (MEDIUM)**, in `m7_infer/audit.py`. The frozen audit only asserts well-formed verdicts and resolvable references, and it stays green.
    - S5 reads `v4_rel_disagreement`: PASS_P within the run's budget, PASS_S within 0.5 %, FAIL beyond that or on NaN. INAPPLICABLE is unchanged (no V4 value, or ΔN_L exactly 0).
-   - S6 reads `adiabatic_residual`, which on the physical path is now the UV share (what the fourth-order subtraction leaves unconverged). It FAILs on the fixture (5.04 at `fast`).
+   - S6 reads `adiabatic_residual`, which on the physical path is now the UV share. It FAILs on the fixture (5.04 at `fast`). On `fast` and `standard` it mostly measures where the band cuts off the spectrum's near-k³ growth, not what the subtraction leaves [corrected 2026-12-22, phys5-docstrings].
 4. **Robust UV share (LOW).** `physical.uv_share` is the larger of two shares of |∫f| over the band:
    - the band's last ln k interval, ∫|f| over two trapezoid panels through its midpoint mode;
    - one more grid step beyond the band, ∫|f|.
@@ -56,7 +56,7 @@ Not touched: `docs/build/{PLAN,LEDGER,PROGRESS}.md`, `backend/audit/**` (physics
   - Reason: wiring P_T and χ into the API changes the RunResult contract and the R19 pages, which is P1-06's job. M6's f_Hz is a placeholder with no expansion history to today, so the route works in k only.
   - Pinning tests: `::test_gr_tensor_spectrum_is_2h2_over_pi2_in_de_sitter` and `::test_tensor_spectrum_on_kawai_kim_matches_next_to_leading_slow_roll`.
 - **[R5-PHYS-3] What the route shares with M4, stated, not hidden.**
-  - Shared: M2's raw background and coupling arrays; V3's quantisation (z² = a²Q/2, u → e^{−ikτ}/√k), which is anchored independently on P_T = 2H²/π² in de Sitter and on Stewart–Lyth to O(ε²) on the fixture; first order in the CS coupling (k g ~ 1e-12, helicity differencing is below double precision); and V3's adiabatic expansion code (`AdiabaticJ`), evaluated on the route's own background derivatives.
+  - Shared: M2's raw background and coupling arrays; V3's quantisation (z² = a²Q/2, u → e^{−ikτ}/√k), which is anchored independently on P_T = 2H²/π² in de Sitter and on Stewart–Lyth to O(ε²) on the fixture; first order in the CS coupling (k g is 4e-6 at the start, 1e-8 at horizon crossing and 2e-13 to 2e-11 at τ_end; differencing the helicities numerically would leave about 1 % in χ ≈ 2e-8) [corrected 2026-12-22, phys5-docstrings]; and V3's adiabatic expansion code (`AdiabaticJ`), evaluated on the route's own background derivatives.
   - Reason: these are conventions or analytic results with their own tests. The counterterm-scale blind spot follows from them, and is pinned.
   - Pinning tests: `::test_counterterm_scale_errors_below_the_budget_are_invisible_by_design` and `::test_the_counterterm_is_a_small_share_of_n_l_on_the_fast_band`.
 - **[R5-PHYS-4] The route's anomaly constant is V4 Eq. 1's N_χ/(24(4π)²) with N_χ = 3 and n_L = −Q_A, not Eq. 8's printed N_χ/(24·4π).**
@@ -89,7 +89,7 @@ Not touched: `docs/build/{PLAN,LEDGER,PROGRESS}.md`, `backend/audit/**` (physics
 - **`tests/unit/test_m4_physical.py::test_v4_cross_check_agrees_within_the_run_budget_on_kawai_kim`.** Assertions unchanged (≤ budget; `delta_Q_A_V4 ≈ delta_N_L` rel budget; `< 1e-6`). They now measure the independent route (5.4e-7). Added: `eq7_self_consistency < 1e-6`, so the old guarantee is kept on its new name. Docstring and comment updated.
 - **`tests/test_qcompass_adapter/test_adapter_matches_direct_pipeline_eta_b.yml`.** `audit_passed: 12` → `11`. `F_GB`, `audit_total`, `eta_B: NaN` and `eta_B_is_nan` are unchanged.
   - S5 PASS_S → PASS_P. Old value: ratio 1 − 7.9e-10, two evaluations of one ODE solution. New: 5.4e-7, the independent route, inside the 2.45e-3 budget.
-  - S6 PASS_P → FAIL. Old value: 3.8e-7, the start-time sensitivity, which is not what "adiabatic subtraction residual" means. New: 5.04, the share of the subtracted n_L at the band's UV end, i.e. what the fourth-order subtraction leaves.
+  - S6 PASS_P → FAIL. Old value: 3.8e-7, the start-time sensitivity, which is not what "adiabatic subtraction residual" means. New: 5.04, the share of the subtracted n_L at the band's UV end.
   - Every other verdict is identical (`backend/scripts/p104_measure.py fast`; the verdict table is in the evidence).
   - On `c4ddffc` (`git archive`, same script logic) the `fast` verdicts were S5 PASS_S (0.99999999921) and S6 PASS_P (3.77e-7), with `audit_passed` 12.
 

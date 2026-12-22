@@ -304,13 +304,23 @@ def traced(
 
 
 def mount_metrics_route(app: Any) -> None:
-    """Mount ``GET /metrics`` (Prometheus text format)."""
+    """Mount ``GET /metrics`` (Prometheus text format).
+
+    For an API key with the ``metrics`` scope (sec-api-2): the counters are
+    the whole deployment's. A scraper sends it as its bearer token
+    (Prometheus: ``authorization.credentials_file``). Issue one with
+    ``AuthStore().issue("ops", ["metrics"], ttl_seconds=None)``.
+    """
+    from fastapi import Depends
     from fastapi.responses import PlainTextResponse
+
+    from .principal import require_scope
 
     @app.get(
         "/metrics",
         response_class=PlainTextResponse,
         tags=["ops"],
+        dependencies=[Depends(require_scope("metrics"))],
         responses={
             200: {
                 "description": "Prometheus text exposition format.",

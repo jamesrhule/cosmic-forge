@@ -18,7 +18,8 @@ However the caller names the tenant (slug, or UUID in any letter case),
 ``Principal.tenant_id`` is that tenant's lowercase UUID, so one tenant is one
 key everywhere: compile shares, budgets, artifact directories.
 
-Scopes: ``read`` < ``run`` < ``qpu``, ``admin`` (``auth.ROLE_SCOPES``).
+Scopes: ``read`` < ``run`` < ``qpu``, ``admin`` (``auth.ROLE_SCOPES``), and
+``metrics``, which only an API key can have.
 """
 
 from __future__ import annotations
@@ -47,7 +48,7 @@ from .auth import (
 from .settings import is_dev
 from .supabase_auth import verify_supabase_token
 
-Scope = Literal["read", "run", "qpu", "admin"]
+Scope = Literal["read", "run", "qpu", "admin", "metrics"]
 DEV_TENANT = "dev"
 
 log = logging.getLogger(__name__)

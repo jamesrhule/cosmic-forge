@@ -15,6 +15,7 @@ problem before it counts as a run.
 from __future__ import annotations
 
 import math
+import os
 import re
 from typing import Any
 
@@ -22,16 +23,23 @@ from ..errors import ClassicalReferenceError
 
 Atoms = list[tuple[str, tuple[float, float, float]]]
 
-# Larger than any reference method here can treat; the worst such text takes a few seconds to build.
+# The API builds the molecule at submit, so no text may make that expensive. PySCF reads and
+# parses the basis set's file once for each different symbol, 0.01 to 0.02 s a time in the
+# largest sets, and to PySCF every label is a different symbol: 500 of them took 5 s. Labels
+# are removed first (_without_label), and with these two limits the most expensive text found
+# in any basis set PySCF has takes 0.14 s.
 MAX_ATOMS = 500
+MAX_SYMBOLS = 10
 
 # No two digit runs side by side: "\d+\.?\d*" takes a minute to refuse 40,000 digits.
 _NUMBER = re.compile(r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?")
 _REFERENCE = re.compile(r"\d{1,4}")
 # An element, a nuclear charge, or PySCF's labelled and ghost atoms: H1, H@2, X-H, GHOST.H.
-_SYMBOL = re.compile(r"[A-Za-z0-9][A-Za-z0-9@^_.:-]{0,31}")
+# Not X.e, which PySCF takes for xenon in one place and for a ghost in another.
+_SYMBOL = re.compile(r"(?![Xx][^A-Za-z]+[Ee])[A-Za-z0-9][A-Za-z0-9@^_.:-]{0,31}")
 # A name PySCF ships (6-311++G(d,p), def2-SVP, cc-pVDZ@2s1p): no line break, '/' or '.',
-# so never basis data and never a path.
+# so never basis data and never a path. The name of a file in the working directory still
+# fits; _names_a_file refuses that.
 _BASIS_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9 +*()@,_-]{0,63}")
 # Values on each line of a Z-matrix after the symbol: (reference, number) pairs.
 _ZMATRIX_VALUES = (0, 2, 4)
@@ -113,6 +121,70 @@ def _from_zmatrix(rows: list[list[str]]) -> Atoms:
     return atoms  # type: ignore[return-value]
 
 
+def _names_a_file(basis: str) -> bool:
+    """Whether PySCF would open a file for this name, and evaluate the numbers in it."""
+    name = basis[3:] if basis.lower().startswith("unc") else basis
+    return os.path.isfile(name.split("@")[0])
+
+
+def _without_label(symbol: str) -> str:
+    """'Rn12' and 'Rn@2' as 'Rn', 'X-H1' as 'X-H'. One basis set is used for every atom, so a
+    label changes nothing except how often PySCF reads that basis set."""
+    prefix = next((p for p in ("X-", "GHOST-") if symbol.startswith(p)), "")
+    return prefix + "".join(filter(str.isalpha, symbol[len(prefix):])).capitalize()
+
+
+def _holds_the_core(basis: str, element: str) -> bool:
+    """Whether ``basis`` can describe the innermost electrons of ``element``.
+
+    One electron at a bare nucleus has the energy -Z**2/2. A set for all
+    electrons gives at least 0.93 of it; one made for use with a core potential
+    has no such functions and gives 0.8 at most (measured over the 316 sets
+    PySCF 2.14.0 ships, for H, C, O, Si, Ti, Fe, Br, I and Au). The
+    relativistic sets for gold give 0.7: they are not right for the
+    non-relativistic methods here either.
+    """
+    import numpy as np
+    from pyscf import gto
+
+    z = int(gto.charge(element))
+    atom = gto.Mole()
+    atom.atom = [(element, (0.0, 0.0, 0.0))]
+    atom.basis = {element: [shell for shell in gto.basis.load(basis, element) if shell[0] == 0]}
+    atom.charge, atom.spin, atom.verbose = z - 1, 1, 0
+    atom.build(dump_input=False, parse_arg=False)
+    hamiltonian = atom.intor("int1e_kin") + atom.intor("int1e_nuc")
+    weights, vectors = np.linalg.eigh(atom.intor("int1e_ovlp"))
+    kept = weights > 1e-10
+    orthonormal = vectors[:, kept] / np.sqrt(weights[kept])
+    lowest = np.linalg.eigvalsh(orthonormal.T @ hamiltonian @ orthonormal)[0]
+    return bool(-2.0 * lowest / z**2 > 0.9)
+
+
+def _core_potentials(basis: str, elements: set[str]) -> dict[str, Any]:
+    """The effective core potential that ``basis`` comes with, for the elements that need one.
+
+    PySCF leaves it to the caller to ask for it, and warns on a log that is
+    switched off here: all electrons would go into valence functions.
+    """
+    from pyscf import gto
+
+    found: dict[str, Any] = {}
+    for element in sorted(elements):
+        try:
+            potential = gto.basis.load_ecp(basis, element)
+        except Exception:  # noqa: BLE001 - it knows no potential under this name
+            potential = None
+        if potential:
+            found[element] = potential
+        elif not _holds_the_core(basis, element):
+            raise InvalidMoleculeError("basis", (
+                f"for {element} this set needs a core potential PySCF does not have under its name, or a "
+                "relativistic method; choose another one, such as def2-svp"
+            ))
+    return found
+
+
 def build_molecule(geometry: str, basis: str | None, *, charge: int = 0, spin: int = 0) -> Any:
     """The built ``pyscf.gto.Mole``, or :class:`InvalidMoleculeError`.
 
@@ -122,13 +194,16 @@ def build_molecule(geometry: str, basis: str | None, *, charge: int = 0, spin: i
     from pyscf import gto
 
     atoms = parse_geometry(geometry)
-    if not isinstance(basis, str) or not _BASIS_NAME.fullmatch(basis):
+    if not isinstance(basis, str) or not _BASIS_NAME.fullmatch(basis) or _names_a_file(basis):
         raise InvalidMoleculeError("basis", "must be the name of a basis set, such as sto-3g or cc-pvdz")
     try:
-        symbols = [symbol for symbol, _ in gto.format_atom(atoms)]
+        symbols = [_without_label(symbol) for symbol, _ in gto.format_atom(atoms)]
         electrons = sum(int(gto.charge(symbol)) for symbol in symbols) - charge
     except Exception:  # noqa: BLE001 - PySCF raises KeyError, IndexError or RuntimeError for these
         raise InvalidMoleculeError("geometry", "an atom is not a chemical element") from None
+    if len(set(symbols)) > MAX_SYMBOLS:
+        msg = f"{len(set(symbols))} different elements or ghost atoms; at most {MAX_SYMBOLS} are accepted"
+        raise InvalidMoleculeError("geometry", msg)
     if len({xyz for _, xyz in atoms}) != len(atoms):
         raise InvalidMoleculeError("geometry", "two atoms are at the same place")
     if electrons < 1:
@@ -137,21 +212,35 @@ def build_molecule(geometry: str, basis: str | None, *, charge: int = 0, spin: i
         raise InvalidMoleculeError("spin", f"{electrons} electrons cannot have spin = 2S = {spin} (charge {charge})")
 
     mol = gto.Mole()
-    mol.atom = atoms
+    mol.atom = [(symbol, xyz) for symbol, (_, xyz) in zip(symbols, atoms, strict=True)]
     mol.basis = basis
     mol.charge = charge
     mol.spin = spin
     mol.verbose = 0
     try:
+        elements = {gto.mole._std_symbol(s) for s in symbols if gto.charge(s) > 0}
+        potentials = _core_potentials(basis, elements)
+        mol.ecp = {symbol: potentials[e] for symbol in symbols if (e := gto.mole._std_symbol(symbol)) in potentials}
         mol.build(dump_input=False, parse_arg=False)
-    except MemoryError:
+    except (MemoryError, InvalidMoleculeError):
         raise
     except Exception:  # noqa: BLE001 - BasisNotFoundError, or what PySCF's parsers raise for odd names
         msg = "PySCF has no basis set of that name for every element in the geometry"
         raise InvalidMoleculeError("basis", msg) from None
     if max(mol.nelec) > mol.nao:
         raise InvalidMoleculeError("basis", f"{mol.nao} orbitals cannot hold {max(mol.nelec)} electrons of one spin")
+    try:
+        mol.energy_nuc()  # PySCF's own limit for atoms that are too close, which every method meets
+    except RuntimeError:
+        raise InvalidMoleculeError("geometry", "two atoms are at almost the same place") from None
     return mol
 
 
-__all__ = ["MAX_ATOMS", "InvalidMoleculeError", "build_molecule", "parse_geometry"]
+def core_electrons(mol: Any) -> dict[str, int]:
+    """How many electrons of each element a core potential stands for; empty without one."""
+    from pyscf import gto
+
+    return {gto.mole._std_symbol(symbol): int(ecp[0]) for symbol, ecp in sorted(mol._ecp.items()) if ecp[0]}
+
+
+__all__ = ["MAX_ATOMS", "MAX_SYMBOLS", "InvalidMoleculeError", "build_molecule", "core_electrons", "parse_geometry"]
