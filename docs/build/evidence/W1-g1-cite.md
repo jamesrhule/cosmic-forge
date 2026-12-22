@@ -105,13 +105,19 @@ Heisenberg L = 10, open: -0.42580 per site; 1/4 - ln 2 = -0.44315
 | Command | Result |
 |---|---|
 | `pytest -q tests/test_citations.py tests/test_frontend_contract.py` (`backend/`) | exit 0: 93 passed |
-| `pytest -q -m "not slow" tests audit/agent --ignore=tests/unit` (`backend/`) | BACKEND |
+| `pytest -q -m "not slow" tests audit/agent --ignore=tests/unit` (`backend/`) | exit 1: 1054 passed, 1 xfailed, 2 failed; the two pass when run alone, exit 0 (see below) |
 | `pytest -q packages/qcompass-bench` | 49 of 49: 44 passed there; the 5 that need `packages/conftest.py`'s Postgres pass when it is loaded, exit 0 (the full `pytest packages` job runs in CI) |
 | `npx vitest run` | exit 0: 315 passed, 35 files |
 | `npx tsc --noEmit`, `npx eslint src/components`, `prettier --check` | exit 0, no errors |
 | `npx playwright test --project=chromium`, both production builds | 59 passed, 3 failed |
 
-The three failures are `cosmology-byte-identity`'s locked screenshots, which
+The two backend failures are wall-clock limits, on a machine shared with other
+lanes at load 23: `test_r4_3_one_tenant_cannot_hold_every_slot` ("compiling it
+did not finish within 10 s") and `test_l3_hung_handler_is_abandoned_…` (the
+handler had not started when its timeout came). Neither reads a file this
+branch changes. CI's backend job is the check.
+
+The three browser failures are `cosmology-byte-identity`'s locked screenshots, which
 this sandbox's Chromium never matches. Against a build of `9f0c97e` in the
 same browser:
 
