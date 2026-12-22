@@ -1,0 +1,182 @@
+"""The one Hamiltonian that every M13 solver gets.
+
+``problem`` is a molecule (``atom``, ``basis``, ``charge``, ``spin`` and
+optionally ``active_space``) or an ``fcidump``. Either way the solvers receive
+an :class:`FCIDUMP` in orthonormal orbitals, so that PySCF, block2, quimb and
+ipie solve the same problem and their energies can be compared.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from dataclasses import dataclass
+from itertools import combinations
+from typing import Any
+
+import numpy as np
+
+from ..errors import ClassicalReferenceError
+from ..m11_hamiltonians import FCIDUMP
+from .base import ClassicalReferenceResult, hash_payload, require, require_converged
+from .molecule import build_molecule, core_electrons
+
+Determinant = tuple[tuple[int, ...], tuple[int, ...]]
+"""The occupied orbitals with spin up, and those with spin down, in ascending order."""
+
+
+@dataclass(frozen=True)
+class ElectronicProblem:
+    """The Hamiltonian, what it is hashed by, and what is said about it next to an energy.
+
+    The Hartree-Fock determinant, or a good guess of it, fills the first orbitals.
+    """
+
+    hamiltonian: FCIDUMP
+    payload: dict[str, Any]
+    metadata: dict[str, Any]
+
+    @property
+    def electrons(self) -> tuple[int, int]:
+        h = self.hamiltonian
+        return (h.nelec + h.ms2) // 2, (h.nelec - h.ms2) // 2
+
+
+def hartree_fock_name(mol: Any) -> str:
+    """What ``pyscf.scf.RHF`` runs for this molecule: it chooses by the spin."""
+    return "RHF" if mol.spin == 0 else "ROHF"
+
+
+def active_window(mol: Any, active_space: Sequence[int] | None) -> tuple[int, int] | None:
+    """How many orbitals are frozen below the active ones and how many are active.
+
+    None when the active space is all of the molecule. Raises
+    :class:`ClassicalReferenceError` for one the molecule does not have.
+    """
+    if active_space is None:
+        return None
+    electrons, orbitals = active_space
+    frozen = int(mol.nelectron) - electrons
+    core = frozen // 2
+    require(
+        frozen >= 0 and frozen % 2 == 0 and core <= min(mol.nelec) and core + orbitals <= mol.nao
+        and max(mol.nelec) - core <= orbitals,
+        f"active_space: {electrons} electrons in {orbitals} orbitals is no active space of a molecule with "
+        f"{mol.nelectron} electrons (2S = {mol.spin}) in {mol.nao} orbitals",
+    )
+    return None if (core, orbitals) == (0, mol.nao) else (core, orbitals)
+
+
+def molecule_of(problem: dict[str, Any]) -> tuple[Any, dict[str, Any]]:
+    """The PySCF molecule, and what identifies the problem."""
+    atom, basis = problem.get("atom"), problem.get("basis", "sto-3g")
+    require(bool(atom), "problem['atom'] or problem['fcidump'] is required.")
+    charge, spin = int(problem.get("charge", 0)), int(problem.get("spin", 0))
+    # Without a magnetic field the sign of S_z changes nothing but which spin is called up.
+    mol = build_molecule(str(atom), basis, charge=charge, spin=abs(spin))
+    payload = {"atom": atom, "basis": basis, "charge": charge, "spin": spin}
+    if problem.get("active_space") is not None:
+        payload["active_space"] = list(problem["active_space"])
+    return mol, payload
+
+
+def electronic_problem(problem: dict[str, Any]) -> ElectronicProblem:
+    """The Hamiltonian of ``problem`` in Hartree-Fock orbitals, or of its FCIDUMP."""
+    if (dump := problem.get("fcidump")) is not None:
+        require(isinstance(dump, FCIDUMP), "problem['fcidump'] is an FCIDUMP, not a path.")
+        require(problem.get("active_space") is None, "An fcidump is an active space already.")
+        up, down = (dump.nelec + dump.ms2) / 2, (dump.nelec - dump.ms2) / 2
+        require(
+            up.is_integer() and 0 <= min(up, down) and max(up, down) <= dump.norb and dump.nelec > 0,
+            f"{dump.nelec} electrons with 2 S_z = {dump.ms2} do not fit in {dump.norb} orbitals.",
+        )
+        return ElectronicProblem(dump, {"fcidump": dump.model_dump()}, {
+            "n_electron": dump.nelec, "n_orbital": dump.norb,
+        })
+
+    try:
+        from pyscf import mcscf, scf
+    except ImportError as exc:  # pragma: no cover - optional
+        msg = "PySCF is not installed. `pip install qcompass-core[chem]` builds the integrals of a molecule."
+        raise ClassicalReferenceError(msg) from exc
+    mol, payload = molecule_of(problem)
+    core, orbitals = active_window(mol, problem.get("active_space")) or (0, int(mol.nao))
+    mf = scf.RHF(mol)
+    mf.verbose = 0
+    mf.kernel()
+    require_converged(mf, hartree_fock_name(mol))
+    electrons = (int(mol.nelec[0]) - core, int(mol.nelec[1]) - core)
+    space = mcscf.CASCI(mf, orbitals, electrons, ncore=core)
+    one, constant = space.get_h1cas()
+    # get_h2cas has one row and column for each pair of orbitals p >= q.
+    pair = np.zeros((orbitals, orbitals), dtype=int)
+    pair[np.tril_indices(orbitals)] = np.arange(orbitals * (orbitals + 1) // 2)
+    pair = np.maximum(pair, pair.T)
+    two = np.asarray(space.get_h2cas())[pair[:, :, None, None], pair]
+    metadata = {
+        "basis": payload["basis"], "n_electron": sum(electrons), "n_orbital": orbitals, "e_hf": float(mf.e_tot),
+    }
+    if ecp := core_electrons(mol):
+        metadata["core_electrons"] = ecp
+    dump = FCIDUMP.from_arrays(np.asarray(one), two, float(constant), electrons)
+    return ElectronicProblem(dump, payload, metadata)
+
+
+def first_determinant(problem: ElectronicProblem) -> tuple[Determinant, float]:
+    """The first orbitals filled, and the energy of that determinant."""
+    up, down = problem.electrons
+    one, two = problem.hamiltonian.arrays()
+    energy = problem.hamiltonian.nuclear_repulsion
+    density = np.zeros(len(one))
+    for count in (up, down):
+        energy += np.trace(one[:count, :count]) - np.einsum("ijji", two[:count, :count, :count, :count]) / 2
+        density[:count] += 1
+    energy += density @ np.einsum("iijj->ij", two) @ density / 2
+    return (tuple(range(up)), tuple(range(down))), float(energy)
+
+
+def dmrg_of_one_orbital(problem: ElectronicProblem) -> ClassicalReferenceResult | None:
+    """The answer for one orbital, where no DMRG program runs: it has one determinant."""
+    if problem.hamiltonian.norb > 1:
+        return None
+    return {
+        "hash": hash_payload(problem.payload | {"method": "dmrg"}),
+        "energy": first_determinant(problem)[1],
+        "metadata": problem.metadata | {"method": "DMRG", "computed_by": "the only determinant of one orbital"},
+    }
+
+
+def first_order_determinants(problem: ElectronicProblem, cutoff: float) -> dict[Determinant, float]:
+    """The determinants of the first-order (Møller-Plesset) wavefunction above ``cutoff``, unnormalised.
+
+    Where a solver starts or is guided from. The first one is
+    :func:`first_determinant` with amplitude 1, then they fall in size. A sign
+    belongs to creation operators in ascending order, spin up before spin down.
+    """
+    one, two = problem.hamiltonian.arrays()
+    n, counts = len(one), problem.electrons
+    coulomb = sum(np.einsum("pqkk->pq", two[:, :, :c, :c]) for c in counts)
+    energy = np.concatenate([
+        np.diag(one + coulomb - np.einsum("pkkq->pq", two[:, :c, :c, :])) for c in counts
+    ])
+    occupied = [i for i in range(2 * n) if i % n < counts[i // n]]
+    empty = [i for i in range(2 * n) if i % n >= counts[i // n]]
+
+    def repulsion(p: int, q: int, r: int, s: int) -> float:
+        same_spins = p // n == q // n and r // n == s // n
+        return float(two[p % n, q % n, r % n, s % n]) if same_spins else 0.0
+
+    found: dict[Determinant, float] = {}
+    for i, j in combinations(occupied, 2):
+        for a, b in combinations(empty, 2):
+            coupling = repulsion(i, a, j, b) - repulsion(i, b, j, a)
+            # Never divide by a gap that closes: this is a guess, not a perturbation series.
+            amplitude = -coupling / max(energy[a] + energy[b] - energy[i] - energy[j], 0.1)
+            if abs(amplitude) <= cutoff:
+                continue
+            after = sorted({*occupied, a, b} - {i, j})
+            # i, j are replaced by a, b: count the operators each one passes.
+            passed = occupied.index(i) + occupied.index(j) + after.index(a) + after.index(b)
+            split = [x for x in after if x < n], [x - n for x in after if x >= n]
+            found[tuple(split[0]), tuple(split[1])] = (-1) ** passed * float(amplitude)
+    reference, _ = first_determinant(problem)
+    return {reference: 1.0} | dict(sorted(found.items(), key=lambda item: -abs(item[1])))

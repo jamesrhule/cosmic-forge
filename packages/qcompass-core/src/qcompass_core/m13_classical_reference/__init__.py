@@ -1,14 +1,17 @@
 """M13 — Classical reference adapters.
 
-Soft-import wrappers around PySCF (HF / FCI), block2 (DMRG), quimb
-(MPS / TN), and ipie (AFQMC). Each adapter exposes a single
-:func:`compute` returning a uniform dict::
+PySCF (HF, FCI), block2 and quimb (DMRG) and ipie (AFQMC). Each adapter
+exposes a single :func:`compute` returning a uniform dict::
 
     {"hash": str, "energy": float, "metadata": dict[str, Any]}
 
 so plugins can attach a classical reference to their
 :class:`ProvenanceRecord` without coupling to the specific reference
-backend.
+backend. For a molecule all of them solve the Hamiltonian of
+:mod:`.problem`, for the lowest state with the given number of electrons of
+each spin, so their energies can be compared
+(``tests/test_m13_cross_check.py``). PySCF, quimb and ipie are imported when
+they are used; block2 runs in a separate process.
 """
 
 from __future__ import annotations

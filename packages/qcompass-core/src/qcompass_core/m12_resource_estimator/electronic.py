@@ -19,7 +19,7 @@ from dataclasses import dataclass
 import numpy as np
 import numpy.typing as npt
 
-from ..errors import ResourceEstimationError
+from ..errors import HamiltonianFormatError, ResourceEstimationError
 from ..m11_hamiltonians import FCIDUMP
 
 # The two-electron integrals are held in full: 8 bytes for each of norb^4, 0.8 GB
@@ -48,22 +48,10 @@ def integrals(dump: FCIDUMP) -> tuple[Array, Array]:
     if n > MAX_ORBITALS:
         msg = f"{n} orbitals; the integrals of at most {MAX_ORBITALS} are held in memory."
         raise ResourceEstimationError(msg)
-    one: Array = np.zeros((n, n))
-    two: Array = np.zeros((n, n, n, n))
-    for value, *indices in dump.integrals:
-        i, j, k, l_ = (x - 1 for x in indices)
-        if max(i, j, k, l_) >= n:
-            msg = f"An integral refers to orbital {max(indices)}; the header says there are {n}."
-            raise ResourceEstimationError(msg)
-        if k < 0 and l_ < 0:
-            if j < 0:
-                continue  # an orbital energy, which some programs write
-            one[i, j] = one[j, i] = value
-        else:
-            for p, q in ((i, j), (j, i)):
-                for r, s in ((k, l_), (l_, k)):
-                    two[p, q, r, s] = two[r, s, p, q] = value
-    return one, two
+    try:
+        return dump.arrays()
+    except HamiltonianFormatError as exc:
+        raise ResourceEstimationError(str(exc)) from exc
 
 
 def _weight(positions: Array) -> npt.NDArray[np.int64]:

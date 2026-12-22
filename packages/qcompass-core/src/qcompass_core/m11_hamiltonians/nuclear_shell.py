@@ -13,9 +13,11 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from ..errors import HamiltonianFormatError
+from . import _hdf5
 
 
 class NuclearShellHamiltonian(BaseModel):
@@ -83,64 +85,41 @@ class NuclearShellHamiltonian(BaseModel):
         return self
 
 
+_KIND = "nuclear_shell"
+_INLINE = "two_body_inline"
+
+
 def read_nuclear_shell_hdf5(path: str | Path) -> NuclearShellHamiltonian:
-    """Read a NuclearShellHamiltonian descriptor from HDF5.
+    """Read the descriptor; ``operator_keys`` names the operators in the file.
 
-    Mirrors :func:`read_lqcd_hdf5`. Required attrs: ``A``, ``Z``,
-    ``valence_space``, ``n_single_particle``. ``operator_keys`` is
-    populated from the file's group keys.
+    An inline matrix comes back inline. Otherwise ``two_body_matrix_path`` is
+    the file the descriptor names, or this file when it names none.
     """
-    p = Path(path)
-    if not p.exists():
-        msg = f"NuclearShell HDF5 file not found: {p}"
-        raise HamiltonianFormatError(msg)
-    try:
-        import h5py  # type: ignore[import-not-found]
-    except ImportError as exc:  # pragma: no cover - h5py base dep
-        msg = "h5py is required to read nuclear-shell HDF5."
-        raise HamiltonianFormatError(msg) from exc
-
-    try:
-        with h5py.File(str(p), "r") as f:
-            attrs = dict(f.attrs)
-            keys = list(f.keys())
-    except (OSError, ValueError) as exc:
-        msg = f"Could not open nuclear-shell HDF5 file {p}: {exc}"
-        raise HamiltonianFormatError(msg) from exc
-
-    for required in ("A", "Z", "valence_space", "n_single_particle"):
-        if required not in attrs:
-            msg = f"missing required attr {required!r} in {p}"
-            raise HamiltonianFormatError(msg)
-
-    return NuclearShellHamiltonian(
-        n_single_particle=int(attrs["n_single_particle"]),
-        valence_space=str(attrs["valence_space"]),
-        A=int(attrs["A"]),
-        Z=int(attrs["Z"]),
-        two_body_matrix_path=str(p),
-        operator_keys=keys,
-        metadata={
-            k: (v.tolist() if hasattr(v, "tolist") else v)
-            for k, v in attrs.items()
-        },
-    )
+    attributes, names, metadata = _hdf5.read_attributes(path, _KIND)
+    values: dict[str, Any] = attributes | {"metadata": metadata}
+    if "schema_version" in attributes and _INLINE in names:
+        names.remove(_INLINE)
+        values[_INLINE] = _hdf5.read_operators(path, [_INLINE])[_INLINE].tolist()
+    elif "schema_version" not in attributes or names:
+        values.setdefault("two_body_matrix_path", str(path))
+    return _hdf5.as_model(NuclearShellHamiltonian, path, values | {"operator_keys": names})
 
 
-def write_nuclear_shell_hdf5_stub(
-    model: NuclearShellHamiltonian, path: str | Path,
+def write_nuclear_shell_hdf5(
+    model: NuclearShellHamiltonian, path: str | Path, operators: _hdf5.Operators | None = None,
 ) -> None:
-    """Write the descriptor to an HDF5 file (attrs-only stub)."""
-    try:
-        import h5py  # type: ignore[import-not-found]
-    except ImportError as exc:  # pragma: no cover - h5py base dep
-        msg = "h5py is required to write nuclear-shell HDF5."
-        raise HamiltonianFormatError(msg) from exc
+    """Write the descriptor, its metadata, its inline matrix and the operators' arrays."""
+    arrays = dict(operators or {})
+    if _INLINE in arrays:
+        raise HamiltonianFormatError(f"{_INLINE!r} is the model's own matrix, not an operator's name")
+    if model.two_body_inline is not None:
+        arrays[_INLINE] = np.asarray(model.two_body_inline, dtype=np.float64)
+    attributes = {
+        name: getattr(model, name)
+        for name in ("A", "Z", "valence_space", "n_single_particle", "two_body_matrix_path")
+    }
+    _hdf5.write(path, _KIND, attributes, model.metadata, arrays)
 
-    p = Path(path)
-    p.parent.mkdir(parents=True, exist_ok=True)
-    with h5py.File(str(p), "w") as f:
-        f.attrs["A"] = model.A
-        f.attrs["Z"] = model.Z
-        f.attrs["valence_space"] = model.valence_space
-        f.attrs["n_single_particle"] = model.n_single_particle
+
+# The name before operators were written (PLAN P2-06); it stays for its callers.
+write_nuclear_shell_hdf5_stub = write_nuclear_shell_hdf5
