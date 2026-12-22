@@ -28,7 +28,7 @@ would hand text to PySCF.
 | critic-incidents | FIXED | Migration `20261222150000`. One open incident for the queue, no ids in it, resolved by the janitor once no job has been dead-lettered for 15 minutes. Rows the old janitor wrote lose their ids and are resolved. |
 | g1api-surrogate | FIXED | One check (`api_errors.unusable_json`) before anything uses the body: `validate_config` answers with a diagnostic, the other tools, `POST /api/runs` and the domain submit route with 422. |
 | g1api-verdict-502 | FIXED, both halves | The report is read with strict models, so any other shape is 502 naming the file. The pipeline ends its YAML with a seal (SHA-256 of the text above); a file in its shape without the seal is synthetic, one changed after sealing is 502. |
-| g1api-bad-database-url | FIXED | A value that is not a `postgresql://` URL psycopg can use is `DatabaseUrlInvalid`, a `DatabaseNotConfigured`: the API starts, `/readyz` and the routes are 503 with the marker and the reason, never the value. A SQLite URL, which was accepted, is refused too. |
+| g1api-bad-database-url | FIXED | Where the engine is made, a value that is not a `postgresql://` URL psycopg can use is `DatabaseUrlInvalid`, a `DatabaseNotConfigured`: the API starts, `/readyz` and the routes are 503 with the marker and the reason, never the value. A SQLite URL, which was accepted, is refused too. |
 | ops1-foreign-driver | FIXED | The same check in `qcompass_core.db`, as one `ArgumentError` with a fixed text; the CLI already prints that as one line and exits 1. |
 | g1api-run-404-code | FIXED | The error's code sets the status: 422 `INVALID_INPUT` for an id the database refuses, as on `/audit`; 404 `NOT_FOUND` for a run that is not there. |
 | g1res-scan-list-row | FIXED | Rows are decoded one at a time. The list returns the readable ones and the ids of the others in `unreadable`; `GET` of such a scan is 502, `DELETE` works. A scan the list could not return is 422 when it is saved. The recorded limit was exact for objects: 254 levels are stored and listed, 255 were stored and broke the list. |
@@ -82,8 +82,12 @@ kernel is `COMPUTATION_FAILED`, not an internal error.
    - Old: `compute_reference(GravityProblem.model_validate({..., "syk_dense": {"N": 5}}))`.
    - New: `qfull_grav.classical._majoranas(5)`.
    - Proof: the model refuses N = 5 now, before the kernel. The case is for a `ValueError` the kernel raises; it raises the same one, and the test's assertion is unchanged.
-3. `packages/qcompass-bench/tests/test_cli_without_database.py`: five URLs added to an existing parametrization; nothing changed.
-4. `backend/tests/test_verdict_api.py::test_a_broken_report_says_so_and_is_never_skipped`: nine contents added; nothing changed.
+3. `backend/tests/test_worker_queue.py::test_heartbeat_janitor_requeue_and_dead_letter`
+   - Old: an incident whose title holds the job's id: `… where title like %s", (f"%{job.id}%",)`, `assert error.startswith("dead-letter")`, `assert len(incidents) == 1 and "max_attempts=2" in incidents[0][1]`.
+   - New: `assert error == "dead-letter: lease expired after 2 attempt(s)"`, one incident in the whole table, with a body, holding neither the job's id nor the run's.
+   - Proof: the old assertion is critic-incidents itself, since anyone can read that table. The attempts are still asserted, on the job, where the tenant and the operator read them. The new assertion fails on the base.
+4. `packages/qcompass-bench/tests/test_cli_without_database.py`: five URLs added to an existing parametrization; nothing changed.
+5. `backend/tests/test_verdict_api.py::test_a_broken_report_says_so_and_is_never_skipped`: nine contents added; nothing changed.
 
 ### Removals with replacement
 
