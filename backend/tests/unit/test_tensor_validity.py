@@ -32,6 +32,7 @@ from ucgle_f1.m7_infer import couplings as coupling_mod
 from ucgle_f1.m7_infer.audit import run_audit, run_s10_ghost_bound
 from ucgle_f1.m7_infer.couplings import M3_TAU_END, M3_TAU_START, coupling_profile
 from ucgle_f1.m7_infer.pipeline import (
+    F_GB_refusal,
     PipelineResult,
     RunPipeline,
     _budget_total,
@@ -47,10 +48,11 @@ K_FAST = np.logspace(-1.0, 1.0, 8)
 Run = tuple[PipelineResult, RunResult]
 
 
-def _cfg(**couplings: float) -> RunConfig:
+def _cfg(potential: dict[str, Any] | None = None, **couplings: float) -> RunConfig:
     blob = json.loads(_FIXTURE.read_text())
     return RunConfig.model_validate({
         **blob["config"], "precision": "fast", "agent": None,
+        "potential": potential or blob["config"]["potential"],
         "couplings": {**blob["config"]["couplings"], **couplings},
     })
 
@@ -393,29 +395,61 @@ def test_a_mode_that_uses_up_its_evaluations_has_no_value() -> None:
     zero = lambda _t: np.zeros(2)  # noqa: E731
     res = solve_chiral_modes(ChiralSpectrumInputs(
         tau_grid=np.linspace(-5.0, -1.0, 11), A=zero, B=zero, C=fast, k_modes=np.array([1.0, 2.0]),
-        rtol=1e-6, atol=1e-8, unitarity_tol=1e-4, use_diffrax=False,
+        rtol=1e-6, atol=1e-8, unitarity_tol=1e-4, use_diffrax=False, refused=True,
     ))
     assert res.diverged is not None and "k = 1 " in res.diverged and "evaluations" in res.diverged
     assert np.all(np.isnan(res.F_GB_per_mode())) and np.all(np.isnan(res.unitarity_drift))
 
 
-@pytest.mark.parametrize(("precision", "k", "xi"), [("fast", 10.0, 1e7), ("standard", 100.0, 1e7), ("high", 0.001, 1e6)])
-def test_the_limit_is_far_from_a_valid_run(monkeypatch: pytest.MonkeyPatch, precision: str, k: float, xi: float) -> None:
-    from ucgle_f1.m7_infer.couplings import tensor_validity
+def test_no_published_run_meets_the_limit(monkeypatch: pytest.MonkeyPatch, run_with: Callable[..., Run]) -> None:
+    """With almost no evaluations allowed, a run that is refused stops and any other is as before.
 
-    cfg = _cfg(xi=xi)
+    The limit once held for every run, "5 times what a valid run needs". That was measured on the
+    shipped potential, and at ``high`` a ripple of 0.3 % on the slope needs more."""
+    as_before = run_with(xi=1.0e6)[1]
+    monkeypatch.setattr(chiral, "MAX_EVALUATIONS", 30)
+    monkeypatch.setattr(chiral, "MAX_EVALUATIONS_PER_RADIAN", 0)
+    cfg = _cfg(xi=1.0e6)
+    rr = build_run_result("x", cfg, RunPipeline(seed=0).run(cfg), audit_runner=run_audit)
+    assert rr.F_GB_refusal is None and rr.F_GB == as_before.F_GB and rr.F_GB > 0.0
+    assert rr.spectra.modes == as_before.spectra.modes and len(rr.spectra.sgwb.f_Hz) > 100
+
+    ghost = RunPipeline(seed=0).run(_cfg(xi=-1.0e14))
+    assert "after 30 evaluations" in str(ghost.modes.diverged)  # type: ignore[attr-defined]
+    assert "ghost" in (F_GB_refusal(ghost) or "")
+
+
+# (c, d) of 0.5 m² φ² + c m² cos(φ/d), precision, k: what the published modes need, by k and
+# by the potential. The last column is more than the old limit of 10,000 + 200 per radian.
+@pytest.mark.parametrize(("c", "d", "k", "needs"), [
+    (1.0e-4, 0.01, 1.0e-3, 14_000), (1.0e-3, 0.005, 1.0e-3, 30_000), (1.0e-3, 0.005, 0.08, 30_000),
+])
+def test_a_rippled_potential_is_solved_to_the_end(
+    monkeypatch: pytest.MonkeyPatch, c: float, d: float, k: float, needs: int,
+) -> None:
+    calls = 0
+    solve = chiral._ode_rhs
+
+    def counted(*args: Any) -> np.ndarray:
+        nonlocal calls
+        calls += 1
+        return solve(*args)
+
+    monkeypatch.setattr(chiral, "_ode_rhs", counted)
+    cfg = _cfg(potential={"kind": "custom", "customPython": "0.5*m**2*phi**2 + c*m**2*cos(phi/d)",
+                          "params": {"m": 6.0e-6, "phi0": 16.0, "c": c, "d": d}})
     prof = coupling_profile(cfg.potential, cfg.couplings, tau_start=M3_TAU_START)
     assert prof.arrays is not None
-    band = np.array([k])
-    v = tensor_validity(prof.arrays, band, M3_TAU_START, M3_TAU_END[precision])
-    assert max(v.max_delta_T, v.max_Delta, v.max_kg) < 1.0
-    monkeypatch.setattr(chiral, "MAX_EVALUATIONS", chiral.MAX_EVALUATIONS // 4)
-    monkeypatch.setattr(chiral, "MAX_EVALUATIONS_PER_RADIAN", chiral.MAX_EVALUATIONS_PER_RADIAN // 4)
+    band, end = np.array([k]), M3_TAU_END["high"]
+    assert coupling_mod.tensor_validity(prof.arrays, band, M3_TAU_START, end).problem() is None
     res = solve_chiral_modes(ChiralSpectrumInputs(
-        tau_grid=np.linspace(M3_TAU_START, M3_TAU_END[precision], 501), A=prof.A_of_tau, B=prof.B_of_tau,
-        C=prof.C_of_tau, k_modes=band, rtol=1e-10, atol=1e-12, unitarity_tol=np.inf, use_diffrax=False,
+        tau_grid=np.linspace(M3_TAU_START, end, 501), A=prof.A_of_tau, B=prof.B_of_tau, C=prof.C_of_tau,
+        k_modes=band, rtol=1e-10, atol=1e-12, use_diffrax=False,
     ))
-    assert res.diverged is None
+    assert res.diverged is None and calls > needs
+    cs, gb, second = coupling_mod.first_order_beta(prof.arrays, band, M3_TAU_START, end)
+    assert second < 2e-5
+    assert res.F_GB_per_mode()[0] == pytest.approx(float(abs(cs[0]) ** 2 + abs(gb[0]) ** 2), rel=4e-5, abs=0)
 
 
 def test_missing_validity_fails_closed(run_with: Callable[..., Run]) -> None:

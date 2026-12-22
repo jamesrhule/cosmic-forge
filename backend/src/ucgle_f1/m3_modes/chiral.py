@@ -79,13 +79,20 @@ _UNITARITY_TOL = 1e-12
 # before the squares overflow float64.
 DIVERGED_ABS2 = 1e100
 
-# One mode may evaluate the couplings this often: a base, and so much per radian of
-# the free wave. While |C| and |kg| are below 1, no precision needs more than 2,000
-# and 27 (``high``, k = 10³). Couplings far outside that range make a mode oscillate
-# or grow √|C| times faster than its free wave, and without a limit the solver
-# follows it for hours (xi = −1e14 at ``fast``: 2.5·10⁵ evaluations, then mpmath).
+# How often one mode of a ``refused`` run may evaluate the couplings: a base, and so much
+# per radian of the free wave. Couplings outside the valid range make a mode oscillate or
+# grow √|C| times faster than its free wave, and without a limit the solver follows it for
+# hours (xi = −1e14 at ``fast``: 2.5·10⁵ evaluations, then mpmath). A run that is not
+# refused has no limit. What its modes need is set by how fast the couplings vary, not by
+# k, and no number fits every potential: k = 10⁻³ at ``high`` takes 1,200 for the shipped
+# one and 16,000 with a ripple of 0.3 % on the slope. The samples of M2's trajectory bound
+# it, because the couplings are splines through them.
 MAX_EVALUATIONS = 10_000
 MAX_EVALUATIONS_PER_RADIAN = 200
+
+# A mode whose drift misses _UNITARITY_TOL is solved once more with this tolerance. That
+# meets it at every precision until |β|² is about 10³, where rounding alone exceeds it.
+_TIGHT_RTOL = 1e-12
 
 
 @dataclass
@@ -109,6 +116,10 @@ class ChiralSpectrumInputs:
     # pipeline passes a relaxed threshold for ``standard``/``fast``
     # precision; ``high`` keeps the spec default of 1e-12.
     unitarity_tol: float = _UNITARITY_TOL
+    # True when nothing of this result will be published, whatever M3 finds: the tensor
+    # sector is not valid, or was not checked. Each mode is then solved once, within
+    # MAX_EVALUATIONS.
+    refused: bool = False
 
 
 @dataclass
@@ -121,7 +132,8 @@ class ChiralModeResult:
     unitarity_drift: NDArray[np.float64]  # per-mode max |α|²−|β|²−1|
     # Why this result must not be used, when a mode grew past DIVERGED_ABS2 (its
     # α, β and drift are then the values where the integration stopped, a lower
-    # bound) or needed more than MAX_EVALUATIONS (it and the later modes are NaN).
+    # bound) or a refused run needed more than MAX_EVALUATIONS (that mode and the later
+    # ones are NaN).
     # ``pipeline.eta_B_refusal`` and ``F_GB_refusal`` refuse on it, and S10 fails.
     diverged: str | None = None
     # Why |β|² is not a result, or None. ``RunPipeline`` sets it from
@@ -198,7 +210,7 @@ def _bogoliubov(
 
 
 class _TooFast(Exception):
-    """A mode used up its evaluations (MAX_EVALUATIONS)."""
+    """A mode of a refused run used up its evaluations (MAX_EVALUATIONS)."""
 
 
 def _limited(limit: int) -> Callable[..., NDArray[np.complex128]]:
@@ -265,44 +277,47 @@ def solve_chiral_modes(inp: ChiralSpectrumInputs) -> ChiralModeResult:
         # Bunch–Davies start: α = 1, β = 0. ``bound`` is the first-order bound on |β|.
         dw2 = np.max(np.abs(A_g * k + B_g + C_g * k**2), axis=1)
         bound = float(np.trapezoid(dw2, inp.tau_grid) / (2.0 * k))
-        # scipy's LSODA / Radau do not accept complex y0; we use DOP853,
-        # which supports complex states natively. The event only stops a mode
-        # that diverges; it does not change the steps of one that does not.
         limit = MAX_EVALUATIONS + int(MAX_EVALUATIONS_PER_RADIAN * k * (tau_span[1] - tau_span[0]))
-        try:
-            sol = solve_ivp(
-                _limited(limit),
-                tau_span,
-                np.zeros(4, dtype=np.complex128),
-                method="DOP853",
-                args=(float(k), tau_span[0], inp.A, inp.B, inp.C),
-                rtol=inp.rtol,
-                atol=max(inp.atol * min(1.0, bound), float(np.finfo(float).tiny)),
-                events=grown,
-            )
-        except _TooFast:
-            for out in (alphas_p, betas_p, alphas_m, betas_m, drifts):
-                out[i:] = np.nan
-            diverged = diverged or (
-                f"M3 gave up on mode k = {k:.3g} after {limit} evaluations: the couplings drive it far "
-                "faster than its free wave"
-            )
-            break
-        if not sol.success:
-            raise RuntimeError(f"Chiral ODE failed at k={k}: {sol.message}")
+        rtol, atol = inp.rtol, inp.atol
+        while True:
+            # scipy's LSODA / Radau do not accept complex y0; we use DOP853,
+            # which supports complex states natively. The event only stops a mode
+            # that diverges; it does not change the steps of one that does not.
+            try:
+                sol = solve_ivp(
+                    _limited(limit) if inp.refused else _ode_rhs,
+                    tau_span,
+                    np.zeros(4, dtype=np.complex128),
+                    method="DOP853",
+                    args=(float(k), tau_span[0], inp.A, inp.B, inp.C),
+                    rtol=rtol,
+                    atol=max(atol * min(1.0, bound), float(np.finfo(float).tiny)),
+                    events=grown,
+                )
+            except _TooFast:
+                for out in (alphas_p, betas_p, alphas_m, betas_m, drifts):
+                    out[i:] = np.nan
+                gave_up = f"M3 gave up on mode k = {k:.3g} after {limit} evaluations of the couplings"
+                return ChiralModeResult(inp.k_modes, alphas_p, betas_p, alphas_m, betas_m, drifts,
+                                        diverged=diverged or gave_up)
+            if not sol.success:
+                raise RuntimeError(f"Chiral ODE failed at k={k}: {sol.message}")
 
-        stopped = sol.status == 1
-        y_end = sol.y_events[0][0] if stopped else sol.y[:, -1]
-        tau_stop = float(sol.t_events[0][0]) if stopped else tau_span[1]
-        # The phases _bogoliubov returns: α e^{-iks} and β e^{+iks}.
-        phase = np.exp(-1j * k * (tau_stop - tau_span[0]))
-        a_p, a_m = (complex((1.0 + y_end[j]) * phase) for j in (0, 2))
-        b_p, b_m = (complex(y_end[j] / phase) for j in (1, 3))
-        drift = _drift(a_p, b_p, a_m, b_m)
-        why = _divergence(float(k), a_p, b_p, a_m, b_m, tau_stop)
+            stopped = sol.status == 1
+            y_end = sol.y_events[0][0] if stopped else sol.y[:, -1]
+            tau_stop = float(sol.t_events[0][0]) if stopped else tau_span[1]
+            # The phases _bogoliubov returns: α e^{-iks} and β e^{+iks}.
+            phase = np.exp(-1j * k * (tau_stop - tau_span[0]))
+            a_p, a_m = (complex((1.0 + y_end[j]) * phase) for j in (0, 2))
+            b_p, b_m = (complex(y_end[j] / phase) for j in (1, 3))
+            drift = _drift(a_p, b_p, a_m, b_m)
+            why = _divergence(float(k), a_p, b_p, a_m, b_m, tau_stop)
+            if why is not None or inp.refused or drift <= _UNITARITY_TOL or rtol <= _TIGHT_RTOL:
+                break
+            rtol, atol = _TIGHT_RTOL, atol * _TIGHT_RTOL / rtol
         diverged = diverged or why
 
-        if why is None and drift > inp.unitarity_tol:
+        if why is None and not inp.refused and drift > inp.unitarity_tol:
             # Escalate to mpmath on this mode only.
             a_p, b_p, a_m, b_m, drift = _mpmath_refine(inp, float(k))
 

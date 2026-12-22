@@ -215,10 +215,9 @@ class RunPipeline:
             tensor_validity(profile.arrays, k_modes, M3_TAU_START, float(tau_grid[-1]))
             if self.coupling_model == "physical" and profile.arrays is not None else None
         )
-        if validity is not None and validity.problem() is not None:
-            # Nothing of M3 is published for this run (:func:`F_GB_refusal`), so no mode
-            # is worth 50 digits.
-            mode_inp.unitarity_tol = np.inf
+        # Nothing of M3 is published for such a run (:func:`F_GB_refusal`), so no mode is
+        # followed without a limit or worth 50 digits. Any other run is solved to the end.
+        mode_inp.refused = validity is None or validity.problem() is not None
         modes = solve_chiral_modes(mode_inp)
         times["M3"] = time.perf_counter() - t0
         if on_module is not None:
