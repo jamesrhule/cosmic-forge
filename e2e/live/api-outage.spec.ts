@@ -93,6 +93,10 @@ test.describe("the API goes away", () => {
       expect(home?.status()).toBe(200);
       await expect(page.getByText("Benchmarks unavailable")).toBeVisible();
       await expect(page.getByRole("button", { name: /Run simulation/ })).toBeVisible();
+      // The potential's preview asks once too, a moment after the form is there (P4-04).
+      await expect(
+        page.getByRole("status").filter({ hasText: "The compute API can't be reached" }),
+      ).toBeVisible();
       await expectSettled(page, asked, "/");
 
       for (const [path, title] of [
