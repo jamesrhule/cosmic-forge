@@ -397,15 +397,43 @@ def run_s12_horizon_crossing(pr: PipelineResult) -> AuditCheck:
                notes=f"{seen} of {len(k)} within M3's window")
 
 
+def primordial_chirality(ar: CouplingArrays, k: NDArray[np.float64]) -> NDArray[np.float64]:
+    """χ(k) = −πΘ/16 where the mode leaves the horizon, k = aH; Θ = −8Hf′/a.
+
+    The late-time power of 2007.08029's de Sitter modes (Eq. 2.20) is
+    |u_λ|² ∝ e^{−πλΘ/16}/|Γ(2 − iλΘ/16)|², whose first order in Θ this is. On a slow-roll
+    trajectory it is off by about a quarter of χ's change in an e-fold.
+    """
+    aH = ar.a * ar.H
+    return np.asarray(np.interp(np.log(k), np.log(aH), 0.5 * np.pi * ar.g * ar.a * ar.H))
+
+
 def run_s13_sgwb_chirality(pr: PipelineResult) -> AuditCheck:
-    name, refs = "SGWB chirality |χ| ≤ 1", ["2403.09373"]
+    """M6's chirality has the sign and size the Chern–Simons term gives (:func:`primordial_chirality`).
+
+    ``value`` is the largest difference over the published frequencies, relative to the
+    largest expected |χ|. |χ| ≤ 1 holds by definition, and is all that can be said about the
+    placeholder spectrum of a run without a physical one.
+    """
+    name, refs, tol = "SGWB chirality against its Chern–Simons source", ["2007.08029"], 0.10
     if (reason := F_GB_refusal(pr)) is not None:
         return _refused("S13", name, refs, "|β|²", reason)
-    chi = np.max(np.abs(pr.sgwb.chirality))  # type: ignore[attr-defined]
-    return _mk(
-        "S13", name, "PASS_R" if chi <= 1.0 + 1e-9 else "FAIL", value=float(chi),
-        references=refs,
-    )
+    sgwb, ar = pr.sgwb, pr.tensor_background
+    chi = np.asarray(sgwb.chirality, dtype=float)  # type: ignore[attr-defined]
+    if chi.size == 0:
+        return _refused("S13", name, refs, "χ(f)", str(sgwb.note))  # type: ignore[attr-defined]
+    largest_chi = float(np.max(np.abs(chi)))
+    if not largest_chi <= 1.0 + 1e-9:
+        return _mk("S13", name, "FAIL", value=largest_chi, tolerance=1.0, references=refs, notes="|χ| > 1")
+    f_end = getattr(sgwb, "f_end_Hz", None)
+    if sgwb.f_Hz_is_placeholder or ar is None or f_end is None:  # type: ignore[attr-defined]
+        return _mk("S13", name, "PASS_R", value=largest_chi, tolerance=1.0, references=refs,
+                   notes="only |χ| ≤ 1: the spectrum is M6's placeholder")
+    expected = primordial_chirality(ar, np.asarray(sgwb.f_Hz) / f_end * ar.a[-1] * ar.H[-1])  # type: ignore[attr-defined]
+    size = float(np.max(np.abs(expected)))
+    off = float(np.max(np.abs(chi - expected)))
+    return _mk("S13", name, "PASS_P" if off <= tol * size else "FAIL", value=off / size if size else off, tolerance=tol,
+               references=refs, notes=f"largest |χ| = {largest_chi:.3g}, expected {size:.3g}")
 
 
 def run_s14_validation_v2(pr: PipelineResult) -> AuditCheck:

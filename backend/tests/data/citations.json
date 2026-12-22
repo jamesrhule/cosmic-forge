@@ -636,9 +636,9 @@
     {
       "file": "backend/src/ucgle_f1/m7_infer/audit.py",
       "entry": "S13",
-      "id": "2403.09373",
-      "where": "Eqs. (39) to (43)",
-      "says": "The propagation equations of the right- and left-circular polarisations differ. The bound |χ| ≤ 1 is from the definition of χ, not from the paper.",
+      "id": "2007.08029",
+      "where": "Eqs. (2.9), (2.19) and (2.20)",
+      "says": "The two helicities' modes for a constant Θ in de Sitter space. Their late-time power differs by χ = -πΘ/16 to first order, which is our expansion of the Whittaker function; the paper does not print it.",
       "checked": "2026-12-22"
     },
     {

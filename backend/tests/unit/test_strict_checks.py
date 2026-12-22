@@ -13,6 +13,7 @@ from collections.abc import Callable
 from copy import copy
 from dataclasses import replace
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import numpy as np
@@ -20,6 +21,7 @@ import pytest
 
 from ucgle_f1.domain import AuditCheck, RunConfig
 from ucgle_f1.m5_boltzmann.ulysses_bridge import AsymmetryInputs, Transport, eta_B_from_delta_N_L
+from ucgle_f1.m6_gw.primordial import chiral_tensor_spectrum
 from ucgle_f1.m7_infer import audit
 from ucgle_f1.m7_infer.pipeline import PipelineResult, RunPipeline
 
@@ -55,13 +57,15 @@ def _changed(pr: PipelineResult, part: str, **values: Any) -> PipelineResult:
 SHIPPED = {
     "S1": "PASS_P", "S2": "PASS_P", "S3": "PASS_P", "S4": "PASS_P", "S5": "PASS_P",
     "S6": "FAIL", "S7": "PASS_P", "S8": "FAIL", "S9": "FAIL", "S10": "PASS_S",
-    "S11": "FAIL", "S12": "PASS_R", "S13": "PASS_R", "S14": "FAIL", "S15": "PASS_R",
+    "S11": "FAIL", "S12": "PASS_R", "S14": "FAIL", "S15": "PASS_R",
 }
 
 
 def test_the_shipped_configuration(pr: PipelineResult) -> None:
     checks = {c.id: c for c in audit.run_audit(pr)}
-    assert {i: c.verdict for i, c in checks.items()} == SHIPPED
+    # With M6's physical spectrum (P1-06) S13 is a comparison; its placeholder has only |χ| ≤ 1.
+    compared = not pr.sgwb.f_Hz_is_placeholder  # type: ignore[attr-defined]
+    assert {i: c.verdict for i, c in checks.items()} == {**SHIPPED, "S13": "PASS_P" if compared else "PASS_R"}
     for cid in ("S8", "S14"):
         assert checks[cid].value is None and "converged in the UV" in checks[cid].notes
     assert "subtraction scheme" in checks["S9"].notes
@@ -200,6 +204,27 @@ def test_s11_and_s12_are_about_every_mode(pr: PipelineResult) -> None:
     for beyond in (1.01 * float(ar.a[-1] * ar.H[-1]), 0.5 * float(ar.a[0] * ar.H[0])):
         missing = audit.run_s12_horizon_crossing(_changed(pr, "modes", k=np.append(k, beyond)))
         assert missing.verdict == "FAIL" and missing.value == len(k)
+
+
+def test_s13_checks_sign_and_size_of_the_chirality(pr: PipelineResult) -> None:
+    """The spectrum here is M6's own (``chiral_tensor_spectrum``), at the frequencies of its modes."""
+    ar = pr.tensor_background
+    assert ar is not None
+    end = float(ar.a[-1] * ar.H[-1])
+    k = np.geomspace(1e-20, 0.1, 9) * end
+    solved = chiral_tensor_spectrum(ar, k)
+
+    def verdict(chi: np.ndarray) -> AuditCheck:
+        return audit.run_s13_sgwb_chirality(replace(pr, sgwb=SimpleNamespace(  # type: ignore[arg-type]
+            f_Hz=k / end * 7.0, f_end_Hz=7.0, chirality=chi, f_Hz_is_placeholder=False, note="")))
+
+    right = verdict(solved.chi)
+    assert right.verdict == "PASS_P" and (right.value or 1.0) < 0.04
+    for wrong in (-solved.chi, 0.8 * solved.chi, np.zeros_like(k), solved.chi[::-1], np.full_like(k, 1.5)):
+        assert verdict(wrong).verdict == "FAIL"
+    # M6 could not compute a spectrum.
+    none = verdict(np.empty(0))
+    assert none.verdict == "FAIL" and none.value is None
 
 
 def test_s15_reads_the_shipped_bibliography(pr: PipelineResult, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

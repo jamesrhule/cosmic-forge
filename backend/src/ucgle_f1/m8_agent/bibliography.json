@@ -34,7 +34,7 @@
       "authors": ["T. Daniel", "L. Jenks", "S. Alexander"],
       "year": 2024,
       "journal": "Phys. Rev. D 109, 124012",
-      "role": "CS-GB gravitational-wave propagation; cited by S3 and S13"
+      "role": "CS-GB gravitational-wave propagation; cited by S3"
     },
     {
       "id": "GHOST",
@@ -68,7 +68,7 @@
     {"id": "S10", "refs": ["2007.08029", "1911.02657"]},
     {"id": "S11", "refs": []},
     {"id": "S12", "refs": []},
-    {"id": "S13", "refs": ["2403.09373"]},
+    {"id": "S13", "refs": ["2007.08029"]},
     {"id": "S14", "refs": ["1807.06209"]},
     {"id": "S15", "refs": ["1702.07689", "2007.08029", "2412.09490", "2403.09373", "1911.02657", "1807.06209"]},
     {"id": "A1", "refs": []},
