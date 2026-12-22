@@ -8,6 +8,8 @@
   deployed with (deploy/qcompass-worker-cpu.yaml). Their kernels' peak is
   measured here one or two sites below the largest size, in units of the
   dense matrix, which is what grows (x4 per site).
+
+Linux only, like the worker images: the cap is set from /proc.
 """
 
 from __future__ import annotations
@@ -31,8 +33,6 @@ from ucgle_f1.worker import _MEMORY_RESERVE_BYTES, HANDLERS, Worker
 REPO = Path(__file__).resolve().parents[2]
 MIB = 1 << 20
 GIB = 1 << 30
-
-pytestmark = pytest.mark.skipif(not sys.platform.startswith("linux"), reason="RLIMIT_AS is measured on Linux")
 
 
 def _enqueue(run_id: str, payload: dict[str, Any]) -> None:
