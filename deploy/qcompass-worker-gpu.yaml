@@ -3,8 +3,8 @@
 #
 # Built from docker/Dockerfile.cuda12 (--target worker). Idle GPUs cost
 # money, so minScale is ${GPU_MIN_INSTANCES}. The deploy workflow defaults it
-# to 0, and at 0 it neither builds nor deploys this service: gpu jobs wait in
-# the queue until it is raised. Placeholders as in qcompass-api.yaml.
+# to 0, and at 0 it neither builds nor deploys this service, so no gpu job
+# runs until it is raised. Placeholders as in qcompass-api.yaml.
 apiVersion: serving.knative.dev/v1
 kind: Service
 metadata:

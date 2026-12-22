@@ -235,6 +235,9 @@ answer `GET /healthz`: the API's process probe, and the worker's loop probe
 (`ucgle_f1.worker.serve_health`, on `$PORT`). The API's `GET /readyz` checks
 the database, storage and queue.
 
+Each worker service sets `QCOMPASS_WORKER_MEMORY` to its own memory limit
+(`4Gi`, `16Gi`). The worker measures what one job may use against it.
+
 Development-only anonymous access needs both `QCOMPASS_ENV=dev` and
 `QCOMPASS_DEV_ALLOW_ANONYMOUS=1`. Neither the images nor `deploy/` nor the
 workflow sets either, and `backend/tests/test_deploy_config.py` fails if one
