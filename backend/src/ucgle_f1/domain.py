@@ -530,7 +530,8 @@ class BenchmarkEntry(_Frozen):
     config: RunConfig
     # The η_B to compare with: the observed value or a synthetic number, as the
     # description says. Never a prediction of the cited paper (Decision 23).
-    expectedEta_B: float
+    # None: no published value to compare with.
+    expectedEta_B: float | None = None
 
 
 class BenchmarkIndex(_Frozen):

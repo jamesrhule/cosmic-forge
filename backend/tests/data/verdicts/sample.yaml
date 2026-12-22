@@ -1,3 +1,5 @@
+# Hand-written test data, not a verdict: no pipeline computed any row of it.
+synthetic: true
 generated_at: 2026-05-02T12:03:38.923Z
 reviewer: qcompass-verdict-bot
 rows:

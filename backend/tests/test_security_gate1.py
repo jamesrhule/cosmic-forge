@@ -152,8 +152,9 @@ def test_h1_principal_tenant_reaches_sync_endpoints(tenants: dict[str, Any]) -> 
         return {"tenant": active_tenant()}
 
     client = TestClient(app)
-    assert client.get("/who", headers=tenants["acme"]["headers"]).json() == {"tenant": "acme"}
-    assert client.get("/who", headers=tenants["globex"]["headers"]).json() == {"tenant": "globex"}
+    # The bound tenant is Principal.tenant_id: the tenant's UUID (authdb-tenantkey).
+    assert client.get("/who", headers=tenants["acme"]["headers"]).json() == {"tenant": tenants["acme"]["uuid"]}
+    assert client.get("/who", headers=tenants["globex"]["headers"]).json() == {"tenant": tenants["globex"]["uuid"]}
 
 
 def test_h1_legacy_runs_are_tenant_scoped(tenants: dict[str, Any]) -> None:
@@ -626,8 +627,8 @@ def test_l4_visualization_requires_a_run_of_the_callers_tenant(tenants: dict[str
             ) as ws:
                 ws.receive_bytes()
         assert closed.value.code == 1008
-    acme_root = tenants["artifacts"] / "qcompass" / "acme"
-    written = list(acme_root.rglob("*")) if acme_root.exists() else []
+    root = tenants["artifacts"] / "qcompass"  # every tenant's directory, whatever its name
+    written = list(root.rglob("*")) if root.exists() else []
     assert written == [], f"nothing is written for a run the caller doesn't own: {written}"
     ok = client.get("/api/qcompass/domains/hep/runs/run_acme_viz/visualization?max_frames=4", headers=acme)
     assert ok.status_code == 200 and ok.json()["n_frames"] >= 1
@@ -640,7 +641,8 @@ def test_l4_submit_returns_a_logical_sidecar_reference(tenants: dict[str, Any]) 
     assert resp.status_code == 202
     ref = resp.json()["provenanceSidecar"]
     run_id = resp.json()["runId"]
-    assert ref == f"qcompass/acme/cosmology/{run_id}.provenance.json"
+    # Per tenant UUID, not slug: a slug can be renamed and taken by another tenant.
+    assert ref == f"qcompass/{tenants['acme']['uuid']}/cosmology/{run_id}.provenance.json"
     assert str(tenants["artifacts"]) not in resp.text
     assert (tenants["artifacts"] / ref).is_file()
 
