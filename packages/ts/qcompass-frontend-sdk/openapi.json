@@ -254,6 +254,59 @@
         "title": "BenchmarkIndex",
         "type": "object"
       },
+      "BudgetComponent": {
+        "additionalProperties": false,
+        "description": "One computed term of the uncertainty budget.",
+        "properties": {
+          "id": {
+            "description": "What was varied, e.g. the k grid, a solver tolerance or one input.",
+            "title": "Id",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How the value was obtained; for an input without a stated uncertainty, that it is taken as exact.",
+            "title": "Note"
+          },
+          "term": {
+            "description": "The budget term this component enters.",
+            "enum": [
+              "statistical",
+              "gridSystematic",
+              "schemeSystematic",
+              "inputPropagation"
+            ],
+            "title": "Term",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Relative change of the lepton number, or null when it could not be computed (η_B is then refused).",
+            "title": "Value"
+          }
+        },
+        "required": [
+          "id",
+          "term",
+          "value"
+        ],
+        "title": "BudgetComponent",
+        "type": "object"
+      },
       "ChatMessage": {
         "additionalProperties": false,
         "properties": {
@@ -419,6 +472,118 @@
         "title": "ClassicalReference",
         "type": "object"
       },
+      "CmbSpectra": {
+        "additionalProperties": false,
+        "description": "Tensor contribution to the CMB spectra. A spectrum is null when not computed.",
+        "properties": {
+          "BB": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bb"
+          },
+          "EB": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Eb"
+          },
+          "EE": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ee"
+          },
+          "TB": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tb"
+          },
+          "TE": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Te"
+          },
+          "TT": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tt"
+          },
+          "ell": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Ell",
+            "type": "array"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ell",
+          "unit",
+          "source"
+        ],
+        "title": "CmbSpectra",
+        "type": "object"
+      },
       "Couplings": {
         "additionalProperties": false,
         "properties": {
@@ -519,6 +684,87 @@
           "kind"
         ],
         "title": "CreateScanRequest",
+        "type": "object"
+      },
+      "DetectorSensitivity": {
+        "additionalProperties": false,
+        "description": "A detector's published sensitivity next to the run's spectrum.",
+        "properties": {
+          "Omega_gw": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Omega Gw",
+            "type": "array"
+          },
+          "detector": {
+            "title": "Detector",
+            "type": "string"
+          },
+          "f_Hz": {
+            "items": {
+              "type": "number"
+            },
+            "title": "F Hz",
+            "type": "array"
+          },
+          "kind": {
+            "enum": [
+              "sensitivity",
+              "power-law-integrated"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "observation_years": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observation Years"
+          },
+          "snr": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Signal-to-noise ratio of this run's spectrum, computed from the curve.",
+            "title": "Snr"
+          },
+          "snr_threshold": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The signal-to-noise ratio a power-law-integrated curve is drawn for.",
+            "title": "Snr Threshold"
+          },
+          "source": {
+            "description": "Where the curve comes from: tool and version, or citation.",
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "detector",
+          "kind",
+          "f_Hz",
+          "Omega_gw",
+          "source"
+        ],
+        "title": "DetectorSensitivity",
         "type": "object"
       },
       "DomainEntry": {
@@ -855,6 +1101,34 @@
           "budget": {
             "$ref": "#/components/schemas/UncertaintyBudget"
           },
+          "path": {
+            "anyOf": [
+              {
+                "enum": [
+                  "ulysses",
+                  "analytic-fallback"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What turned the lepton number into η_B; null when the run did not record it.",
+            "title": "Path"
+          },
+          "path_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Version of the package on that path.",
+            "title": "Path Version"
+          },
           "refusal": {
             "anyOf": [
               {
@@ -887,6 +1161,30 @@
               }
             ],
             "title": "Value"
+          },
+          "washout_factor": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "η_B on this path over the analytic conversion without washout; null when not computed.",
+            "title": "Washout Factor"
+          },
+          "z_i": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "M1/T_reh, where the Boltzmann equations start; null when they were not solved.",
+            "title": "Z I"
           }
         },
         "required": [
@@ -1556,6 +1854,51 @@
         "title": "ProvenanceRecordExt",
         "type": "object"
       },
+      "PtaOverlap": {
+        "additionalProperties": false,
+        "description": "Pulsar-timing overlap reduction function, for the intensity only.",
+        "properties": {
+          "angle_deg": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Angle Deg",
+            "type": "array"
+          },
+          "cosmic_variance": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cosmic Variance"
+          },
+          "overlap": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Overlap",
+            "type": "array"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "angle_deg",
+          "overlap",
+          "source"
+        ],
+        "title": "PtaOverlap",
+        "type": "object"
+      },
       "ReadinessCheck": {
         "additionalProperties": false,
         "properties": {
@@ -1996,8 +2339,42 @@
       "RunSpectra": {
         "additionalProperties": false,
         "properties": {
+          "cmb": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CmbSpectra"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "detectors": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/DetectorSensitivity"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detectors"
+          },
           "modes": {
             "$ref": "#/components/schemas/ModeSpectrum"
+          },
+          "pta": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PtaOverlap"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "sgwb": {
             "$ref": "#/components/schemas/SgwbSpectrum"
@@ -2173,6 +2550,21 @@
             "title": "Omega Gw",
             "type": "array"
           },
+          "P_T": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Primordial tensor power at each f_Hz, both helicities; null while f_Hz is the placeholder.",
+            "title": "P T"
+          },
           "chirality": {
             "items": {
               "type": "number"
@@ -2197,6 +2589,30 @@
               }
             ],
             "title": "F Hz Is Placeholder"
+          },
+          "f_end_Hz": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Today's frequency of the horizon at the end of inflation, or null when not computed.",
+            "title": "F End Hz"
+          },
+          "f_reh_Hz": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Today's frequency of the mode that enters the horizon at reheating, or null when not computed.",
+            "title": "F Reh Hz"
           },
           "note": {
             "anyOf": [
@@ -2460,6 +2876,21 @@
       "UncertaintyBudget": {
         "additionalProperties": false,
         "properties": {
+          "components": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/BudgetComponent"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The computed components behind the four terms, or null when the terms are nominal constants.",
+            "title": "Components"
+          },
           "gridSystematic": {
             "title": "Gridsystematic",
             "type": "number"
@@ -2687,6 +3118,21 @@
             "title": "Frames",
             "type": "array"
           },
+          "manifest": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "$ref": "#/components/schemas/JsonValue"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The baked timeline's manifest: units, phase boundaries and transform_provenance. Null for synthetic frames.",
+            "title": "Manifest"
+          },
           "n_frames": {
             "title": "N Frames",
             "type": "integer"
@@ -2703,6 +3149,22 @@
             "description": "Where the frames come from, e.g. \"synthetic-bake\".",
             "title": "Source",
             "type": "string"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "baked",
+                  "not-baked"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whether the run has a baked timeline; with \"not-baked\" there are no frames. Null while the endpoint serves synthetic frames.",
+            "title": "Status"
           },
           "synthetic": {
             "description": "True when the frames are synthetic, not computed from the run.",
