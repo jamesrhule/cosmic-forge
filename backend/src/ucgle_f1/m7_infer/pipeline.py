@@ -108,6 +108,10 @@ class RunPipeline:
     # Relative tolerance of M4's mode equation. The budget's "mode tolerance" component
     # is what ten times it does to the lepton number.
     mode_rtol: float = MODE_RTOL
+    # P1-13: at ``high``, M3 runs on JAX where it is installed. The GPU worker's image has it,
+    # the CPU worker's has not. ``timing.m3_solver`` and ``m3_device`` name what ran. False
+    # keeps scipy, the reference ``gpu_check.py`` compares with.
+    modes_on_jax: bool = True
 
     def run(
         self,
@@ -158,6 +162,7 @@ class RunPipeline:
             # B and C = c_T² − 1 (parity-even, Gauss–Bonnet).
             profile = coupling_profile(potential, cfg.couplings, tau_start=float(tau_grid[0]))
             A, B, C = profile.A_of_tau, profile.B_of_tau, profile.C_of_tau
+            splines = profile.splines
             a_of_tau = profile.a_of_tau
         elif self.coupling_model == "schematic":
             # Diagnostic only (see ``coupling_model`` above): not physical.
@@ -174,7 +179,7 @@ class RunPipeline:
                 val = cfg.couplings.xi * 1.0e-4 * np.exp(-0.1 * abs(tau))
                 return np.array([val, val])
 
-            C = None
+            C = splines = None
 
             def a_of_tau(t: float) -> float:
                 return 1.0 / max(abs(t), 1e-6)
@@ -211,7 +216,8 @@ class RunPipeline:
             rtol=pp["rtol"],
             atol=pp["atol"],
             unitarity_tol=pp["utol"],
-            use_diffrax=False,  # portable default; JAX path opts in
+            use_diffrax=self.modes_on_jax and cfg.precision == "high" and splines is not None,
+            splines=splines,
         )
         validity = (
             tensor_validity(profile.arrays, k_modes, M3_TAU_START, float(tau_grid[-1]))
@@ -568,7 +574,8 @@ def build_run_result(
         audit=audit,
         spectra=spectra,
         timing=RunTiming(wall_seconds=sum(pr.module_seconds.values()),
-                         module_seconds=pr.module_seconds),
+                         module_seconds=pr.module_seconds,
+                         m3_solver=modes.solver, m3_device=modes.device),
         validation=ValidationReport(benchmarks=validation_benchmarks or []),
         createdAt=datetime.now(UTC),
     )

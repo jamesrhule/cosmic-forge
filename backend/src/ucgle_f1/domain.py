@@ -618,6 +618,12 @@ class EtaB(_Frozen):
 class RunTiming(_Frozen):
     wall_seconds: float
     module_seconds: dict[str, float]  # keyed by ModuleId
+    m3_solver: str | None = Field(default=None, description=(
+        "What integrated the tensor modes: diffrax Kvaerno5 (JAX) or scipy DOP853."
+    ))
+    m3_device: str | None = Field(default=None, description=(
+        "The device it ran on: cpu, or gpu and its name."
+    ))
 
 
 class ClassicalReference(_Frozen):

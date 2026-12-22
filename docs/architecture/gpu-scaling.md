@@ -1,53 +1,43 @@
-# GPU Scaling — Architecture Note (Tier 5)
+# GPU scaling
 
-Status: **Scaffold**. Workers are not yet running. This document defines the contract that future workers will implement, plus the decisions taken in the database scaffold.
+What runs on a GPU, how a run gets there and what is still unproved (P3-02, P3-07, P1-13).
 
-## Why a separate compute fabric
+## What the GPU does
 
-The TanStack Worker SSR runtime is fine for app logic but is fundamentally wrong for:
+One thing: M3, the 64 tensor modes of a cosmology run at `precision: high`. `m3_modes/diffrax_path.py` integrates them with diffrax's Kvaerno5 in float64 through JAX, eight neighbours in k at a time. The other modules, and the evaluation of the potential, run on the worker's CPUs.
 
-- long-running CPU work (>30 s)
-- any GPU workload (no native compute, no CUDA, no PyTorch)
-- workloads needing local scratch disk >256 MB
+The equation, the unknowns and the tolerances are the ones of the scipy path (`m3_modes/chiral.py`). A mode that misses the unitarity tolerance is solved again at a tighter one and then in 50 digits, on both paths. Every result names what ran: `timing.m3_solver` and `timing.m3_device`. A GPU worker whose JAX finds no GPU computes on the CPU, and the result says `cpu`.
 
-Therefore heavy work runs in **out-of-process workers** that pull from the Postgres job queue.
+| Precision          | Where JAX is installed              | Elsewhere    |
+| ------------------ | ----------------------------------- | ------------ |
+| `fast`, `standard` | scipy DOP853                        | scipy DOP853 |
+| `high`             | diffrax Kvaerno5, on the GPU if any | scipy DOP853 |
 
-## Job queue contract
-
-Source of truth: `public.jobs` (see migration `tier5_multitenant_jobs`).
-
-- Workers authenticate as `service_role`.
-- Workers call `claim_next_job(worker_id, classes[], lease_seconds)` — the function uses `FOR UPDATE SKIP LOCKED` so multiple workers safely poll in parallel.
-- Workers must call `complete_job(job_id, result, error)` before the lease expires, or the row stays in `running` and a janitor (TODO) requeues it.
+Only the CUDA image installs JAX (`docker/Dockerfile.cuda12`). A run whose tensor sector is refused stays on scipy at every precision: its modes are followed within a limit and nothing of them is published.
 
 ## Compute classes
 
-| `compute_class` | Backed by             | When to pick                      |
-| --------------- | --------------------- | --------------------------------- |
-| `cpu`           | shared CPU pool       | sims < 5 min, audits, viz baking  |
-| `gpu_small`     | 1× T4 / L4 worker     | medium grids, single-GPU          |
-| `gpu_large`     | 1× A100 / H100 worker | full-resolution sweeps, multi-GPU |
+`public.jobs` is the only queue. A worker claims the classes it was started with (`python -m qcompass_worker --classes …`), with a lease, a heartbeat and a janitor (`backend/src/ucgle_f1/worker.py`).
 
-Workers advertise the classes they can serve when calling `claim_next_job`. A `cpu` worker will never pick up a `gpu_large` job and vice versa.
+| `compute_class` | Worker                               | What is queued in it                                                            |
+| --------------- | ------------------------------------ | ------------------------------------------------------------------------------- |
+| `cpu`           | `qcompass-worker-cpu`                | everything else                                                                 |
+| `gpu_small`     | `qcompass-worker-gpu`, one NVIDIA L4 | cosmology runs at `high`, when it is running                                    |
+| `gpu_large`     | the same worker                      | nothing yet                                                                     |
+| `qpu`           | `qcompass-worker-qpu`                | jobs at quantum providers ([quantum hardware](../qcompass/quantum-hardware.md)) |
 
-## Scaling triggers
+`jobs.compute_class_for` is the one rule for every submit route. A run at `high` goes to `gpu_small` when `QCOMPASS_SERVED_CLASSES` names that class and the tenant's plan has GPU access, and to `cpu` otherwise. A class no worker serves is never chosen.
 
-Until a real autoscaler is wired, the operator scales manually. Future autoscaling signals:
+## Memory
 
-1. `queued` jobs older than `2× P50_runtime(class)` → scale up that class.
-2. Workers idle (no `claim_next_job` row > 5 min) → scale down.
-3. `attempts >= max_attempts` → page on-call (alert via `system_incidents`).
+A CPU job has an address-space cap. A GPU job cannot have one, because CUDA reserves address space for the whole device. The worker looks at what the job's process holds ten times a second and stops it with `JOB_OUT_OF_MEMORY` at the container's memory less its own and 1 GiB. The device's memory is JAX's to divide: it takes three quarters of it at the start, and M3 needs a few megabytes.
 
-## Deployment shape (pending)
+## What is measured and what is not
 
-Recommended initial topology:
+- **Correctness** is tested on JAX's CPU device in CI (`backend/tests/unit/test_m3_diffrax.py`): closed forms, scipy, a second solver, and all 64 modes of V2.
+- **Speed on an L4** is not measured. No GPU has run this code yet (`CI-PENDING`). `ucgle-f1 gpu-check` measures it, and every deploy of the GPU worker runs that check first ([deployment](../qcompass/deployment.md), "The GPU worker").
+- **It is probably not needed for speed.** M3 at `high` takes 26 seconds of one CPU core with scipy, a quarter of the whole run; the rest runs on the CPU in any case. On a GPU the modes take 57,000 steps one after the other, and its width does not shorten that (`docs/build/evidence/P1-13.md`).
 
-- **CPU pool**: 2× small instances on Cloud Run (auto-scale 0→10).
-- **GPU pool**: 1× reserved L4 instance on Modal/RunPod, hand-scaled.
-- All workers ship the same OCI image; entrypoint takes `--classes cpu,gpu_small` etc.
+## Scaling
 
-## Open questions
-
-- [ ] How does a worker stream progress back? **Decided:** Supabase Realtime broadcast on `run:<runId>` (see `src/lib/runProgressChannel.ts`).
-- [ ] Where does scratch storage live? Likely a per-job tmp dir + S3 for large artifacts.
-- [ ] Per-tenant quotas — enforce in `enqueueJob` (TODO) using `PLAN_LIMITS`.
+By hand: `GPU_MIN_INSTANCES` is 0 or 1, and the deploy does the rest. Signals for a later autoscaler: `queued` jobs older than twice the median runtime of their class, and workers without a claim for five minutes. A job that fails `max_attempts` times is dead-lettered with a row in `system_incidents`.

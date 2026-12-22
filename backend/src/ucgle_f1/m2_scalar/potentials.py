@@ -655,6 +655,23 @@ def float64_function(
     return fn
 
 
+def _on_the_host(fn: Callable[..., Any]) -> Callable[..., Any]:
+    """``fn``, a JAX function, computed on the CPU also where JAX has a GPU (P1-13).
+
+    The solvers of M2 and M4 call V and V′ one field value at a time, 10⁴ to 10⁵ times a
+    run, and use the number in Python: on a GPU each call would be a copy there and back.
+    """
+    import jax
+
+    host = jax.devices("cpu")[0]
+
+    def on_the_host(*args: Any) -> Any:
+        with jax.default_device(host):
+            return fn(*args)
+
+    return on_the_host
+
+
 # Sympy's own failures on a bounded expression: refusals, not 500s.
 _SYMPY_ERRORS = (TypeError, ArithmeticError, RecursionError, ValueError)
 _PARSE_ERRORS = (SyntaxError, ValueError, MemoryError, RecursionError)
@@ -832,7 +849,7 @@ def compile_potential(pot: Potential, *, cpu_allowance: float = 1.0) -> ScalarMo
             # and lambdify cannot print it (a KeyError, which used to be a 500).
             raise _reject("V or its derivatives are not finite (zoo, oo or nan)")
         code = (float64_function((phi, *params), e, backend) for e in (expr, Vp, Vpp))
-        return Vp, Vpp, *code
+        return Vp, Vpp, *(map(_on_the_host, code) if backend == "jax" else code)
 
     try:
         if pot.kind == "custom":

@@ -45,6 +45,11 @@ the samples are stored: `backend/posterior/README.md` and `docs/book/posterior.m
 pip install -e "backend[dev,jax,cosmo]"
 ```
 
+With the extra `jax` M3 solves its modes at `high` with diffrax's Kvaerno5, on the
+GPU if JAX finds one, and with scipy otherwise; `timing.m3_solver` and
+`timing.m3_device` of a result say which. `ucgle-f1 gpu-check` times a `high` run
+and compares the two (`docs/architecture/gpu-scaling.md`).
+
 Heavy optional backends (`ulysses`, `camb`, …) are pulled in by extras — see
 `pyproject.toml`. Some backends are not installed by any extra (PLAN R11; see
 `docs/qcompass/optional-backends.md`):

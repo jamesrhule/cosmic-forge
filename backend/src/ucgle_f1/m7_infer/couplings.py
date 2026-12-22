@@ -204,6 +204,7 @@ from ..m2_scalar import compile_potential
 from ..m2_scalar.natural import KK_N_E, kawai_kim_field, natural_phi_star
 from ..m2_scalar.potentials import RUN_CPU_ALLOWANCE, ScalarModel
 from ..m2_scalar.trajectory import Trajectory, field_taylor, solve_trajectory
+from ..m3_modes import CouplingSplines
 from ..m6_gw.primordial import X_START_SPECTRUM
 
 # M3's conformal-time window (pipeline τ-grid): start, and end per precision.
@@ -534,6 +535,11 @@ class CouplingProfile:
     def C_of_tau(self, tau: float) -> NDArray[np.float64]:
         v = self._at[2](tau)
         return np.array([v, v])
+
+    @property
+    def splines(self) -> CouplingSplines:
+        """A₊, B and C as the splines behind the three functions above (P1-13)."""
+        return CouplingSplines(self._A.x, np.stack([self._A.c, self._B.c, self._C.c]))
 
     def a_of_tau(self, tau: float) -> float:
         return float(np.exp(self._lna(tau)))

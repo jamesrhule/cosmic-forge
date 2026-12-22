@@ -409,6 +409,16 @@ jobs:
       - name: slow tests + audits
         working-directory: backend
         run: uv run --frozen pytest -q -m slow --deselect tests/unit/test_v2_known_gap.py::test_v2_eta_B_within_10_percent
+      # P1-13: the GPU path of M3 on JAX's CPU device, in an environment of its own. With
+      # JAX installed M2 computes with it too, and neither the CPU image nor the suites
+      # above do. Without JAX this selects no test, and pytest fails.
+      - name: the JAX path (CPU)
+        working-directory: backend
+        env:
+          UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/jax
+        run: |
+          ${{ env.UV_SYNC }} --extra jax
+          uv run --frozen pytest -q -m needs_jax
 
   packages:
     name: packages (qcompass-* + qfull-*)

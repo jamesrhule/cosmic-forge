@@ -1,7 +1,7 @@
 """The optional result fields Wave 2 added: a run fills them, a result stored before has none.
 
 The values have their own tests: ``test_m5_ulysses.py`` (P1-05), ``test_m6_sgwb.py`` (P1-06)
-and ``test_uncertainty_budget.py`` (P1-07).
+``test_uncertainty_budget.py`` (P1-07) and ``test_m3_diffrax.py`` (P1-13).
 """
 
 from __future__ import annotations
@@ -26,6 +26,8 @@ FIELDS = [
     "spectra.sgwb.P_T", "spectra.sgwb.f_reh_Hz", "spectra.sgwb.f_end_Hz",
     # P1-07
     "eta_B.budget_components",
+    # P1-13
+    "timing.m3_solver", "timing.m3_device",
 ]
 
 

@@ -11,8 +11,9 @@ is solved again with a tighter tolerance, and in mpmath (dps=50) when it then st
 the precision's own tolerance. In a run whose tensor sector is refused each mode is solved
 once and within a limit.
 
-Integrator: scipy's DOP853. The diffrax.Kvaerno5 path (``use_diffrax``) is
-P1-13 work; no run path selects it.
+Integrator: scipy's DOP853, or diffrax's Kvaerno5 through JAX (``use_diffrax``), which a run
+at ``high`` uses where JAX is installed (P1-13). Both solve the same equation at the same
+tolerances, and the result names the one that ran.
 """
 
 from __future__ import annotations
@@ -20,6 +21,7 @@ from __future__ import annotations
 from .chiral import (
     ChiralModeResult,
     ChiralSpectrumInputs,
+    CouplingSplines,
     F_GB,
     solve_chiral_modes,
 )
@@ -27,6 +29,7 @@ from .chiral import (
 __all__ = [
     "ChiralModeResult",
     "ChiralSpectrumInputs",
+    "CouplingSplines",
     "F_GB",
     "solve_chiral_modes",
 ]

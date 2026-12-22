@@ -3,7 +3,8 @@
 Currently a thin dispatcher: ``ucgle-f1 run <cfg.yaml>`` runs the
 pipeline and prints a one-line η_B summary. Everything heavier flows
 through M8 (``ucgle-f1-agent``). ``ucgle-f1 posterior <cfg.yaml> --out <dir>``
-samples the posterior of P1-09 (``m7_infer/posterior.py``).
+samples the posterior of P1-09 (``m7_infer/posterior.py``). ``ucgle-f1 gpu-check`` times
+a ``high`` run of V2 and checks it against scipy (P1-13, ``m7_infer/gpu_check.py``).
 """
 
 from __future__ import annotations
@@ -12,7 +13,7 @@ import argparse
 import json
 import sys
 
-from .m7_infer import posterior
+from .m7_infer import gpu_check, posterior
 from .m7_infer.hydra_cfg import load_config
 from .m7_infer.pipeline import RunPipeline, build_run_result
 
@@ -26,6 +27,9 @@ def main() -> None:
     run_p.add_argument("--audit", action="store_true", help="emit S1–S15 verdicts")
 
     posterior.add_arguments(sp.add_parser("posterior", help="Sample a posterior with bilby and Cobaya"))
+
+    gpu_check.add_arguments(sp.add_parser(
+        "gpu-check", help="Time a high-precision run of V2 and check its modes against scipy"))
 
     args = p.parse_args()
     if args.cmd == "run":
@@ -47,4 +51,6 @@ def main() -> None:
     if args.cmd == "posterior":
         posterior.main(args)
         return
+    if args.cmd == "gpu-check":
+        sys.exit(gpu_check.main(args))
     sys.exit(2)

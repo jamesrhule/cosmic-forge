@@ -57,11 +57,16 @@ The unitarity drift does not show such an error. Any solver that misses part
 of δω² still keeps |α|² − |β|² = 1, so a small drift is necessary and not
 sufficient. ``tests/unit/test_m3_convergence.py`` compares |β|² with closed
 forms and with the first-order integral instead.
+
+Two solvers integrate it: scipy's DOP853, one mode at a time, and on request
+(``use_diffrax``) diffrax's Kvaerno5 through JAX, on the GPU when there is one
+(``diffrax_path.py``). ``ChiralModeResult.solver`` and ``device`` say which ran.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
+from importlib.util import find_spec
 from typing import Any, Callable
 
 import numpy as np
@@ -95,6 +100,18 @@ MAX_EVALUATIONS_PER_RADIAN = 200
 _TIGHT_RTOL = 1e-12
 
 
+@dataclass(frozen=True)
+class CouplingSplines:
+    """A₊, B and C of :class:`ChiralSpectrumInputs` as cubic splines on common knots.
+
+    ``coefficients`` is (3, 4, n − 1) in scipy's layout: on interval i a coupling is
+    Σ_m c[m, i] (τ − knots[i])^(3 − m). A₋ = −A₊; B and C are the same for both helicities.
+    """
+
+    knots: NDArray[np.float64]
+    coefficients: NDArray[np.float64]
+
+
 @dataclass
 class ChiralSpectrumInputs:
     """Background + coupling inputs for the chiral mode ODE."""
@@ -111,7 +128,10 @@ class ChiralSpectrumInputs:
     # ``atol`` is in units of the first-order bound ∫|δω²|/(2k) dτ on |β|, up to 1.
     rtol: float = 1e-10
     atol: float = 1e-12
-    use_diffrax: bool = True
+    # Solve with diffrax's Kvaerno5 where JAX is installed. That needs the couplings as
+    # ``splines`` too, because JAX cannot call A, B and C while it integrates.
+    use_diffrax: bool = False
+    splines: CouplingSplines | None = None
     # Escalate to mpmath when the measured drift exceeds this. The
     # pipeline passes a relaxed threshold for ``standard``/``fast``
     # precision; ``high`` keeps the spec default of 1e-12.
@@ -140,6 +160,9 @@ class ChiralModeResult:
     # ``pipeline.F_GB_refusal``; F_GB is then NaN for every caller, scan cells
     # included. β itself stays readable, for S10.
     refusal: str | None = None
+    # What integrated the modes, and on which device: "cpu", or "gpu: " and its name.
+    solver: str = "scipy DOP853"
+    device: str = "cpu"
 
     def F_GB_per_mode(self) -> NDArray[np.float64]:
         """Helicity-averaged |β|² in M3's plane-wave basis (module docstring); NaN if refused."""
@@ -209,6 +232,11 @@ def _bogoliubov(
     return complex(alpha), complex(beta)
 
 
+def _scaled_atol(atol: float, bound: float) -> float:
+    """``ChiralSpectrumInputs.atol`` of a mode with the first-order bound ``bound`` on |β|."""
+    return max(atol * min(1.0, bound), float(np.finfo(float).tiny))
+
+
 class _TooFast(Exception):
     """A mode of a refused run used up its evaluations (MAX_EVALUATIONS)."""
 
@@ -237,6 +265,17 @@ def _drift(a_p: complex, b_p: complex, a_m: complex, b_m: complex) -> float:
     return float(np.max([d_p, d_m]))
 
 
+def _coefficients(k: float, y: NDArray[np.complex128], s_plus: float, s_minus: float,
+                  ) -> tuple[complex, complex, complex, complex]:
+    """α₊, β₊, α₋, β₋ of y = [α₊ − 1, β₊, α₋ − 1, β₋] at s = τ − τ_start of each helicity.
+
+    With the phases :func:`_bogoliubov` returns: α e^{−iks} and β e^{+iks}.
+    """
+    e_p, e_m = np.exp(-1j * k * s_plus), np.exp(-1j * k * s_minus)
+    return (complex((1.0 + y[0]) * e_p), complex(y[1] / e_p),
+            complex((1.0 + y[2]) * e_m), complex(y[3] / e_m))
+
+
 def _divergence(k: float, a_p: complex, b_p: complex, a_m: complex, b_m: complex,
                 tau: float) -> str | None:
     """The message for :attr:`ChiralModeResult.diverged`, or None within range."""
@@ -258,15 +297,18 @@ def solve_chiral_modes(inp: ChiralSpectrumInputs) -> ChiralModeResult:
     drifts = np.empty_like(inp.k_modes, dtype=np.float64)
     diverged: str | None = None
 
-    if inp.use_diffrax:
-        try:
-            return _solve_with_diffrax(inp)
-        except ImportError:
-            pass  # fall through to scipy
-
     # The couplings on the τ grid, for the size of their effect on each mode.
     A_g, B_g, C_g = (np.array([f(float(t)) for t in inp.tau_grid]) if f is not None else 0.0
                      for f in (inp.A, inp.B, inp.C))
+    # The first-order bound on |β|.
+    bounds = [
+        float(np.trapezoid(np.max(np.abs(A_g * k + B_g + C_g * k**2), axis=1), inp.tau_grid) / (2.0 * k))
+        for k in inp.k_modes
+    ]
+
+    # A refused run stays here: its modes are followed within MAX_EVALUATIONS.
+    if inp.use_diffrax and not inp.refused and jax_installed():
+        return _solve_with_diffrax(inp, np.array(bounds))
 
     def grown(_tau: float, y: NDArray[np.complex128], *_args: object) -> float:
         return float(np.max(np.abs(y)) - np.sqrt(DIVERGED_ABS2))
@@ -274,9 +316,7 @@ def solve_chiral_modes(inp: ChiralSpectrumInputs) -> ChiralModeResult:
     grown.terminal = True  # type: ignore[attr-defined]
 
     for i, k in enumerate(inp.k_modes):
-        # Bunch–Davies start: α = 1, β = 0. ``bound`` is the first-order bound on |β|.
-        dw2 = np.max(np.abs(A_g * k + B_g + C_g * k**2), axis=1)
-        bound = float(np.trapezoid(dw2, inp.tau_grid) / (2.0 * k))
+        # Bunch–Davies start: α = 1, β = 0.
         limit = MAX_EVALUATIONS + int(MAX_EVALUATIONS_PER_RADIAN * k * (tau_span[1] - tau_span[0]))
         rtol, atol = inp.rtol, inp.atol
         while True:
@@ -291,7 +331,7 @@ def solve_chiral_modes(inp: ChiralSpectrumInputs) -> ChiralModeResult:
                     method="DOP853",
                     args=(float(k), tau_span[0], inp.A, inp.B, inp.C),
                     rtol=rtol,
-                    atol=max(atol * min(1.0, bound), float(np.finfo(float).tiny)),
+                    atol=_scaled_atol(atol, bounds[i]),
                     events=grown,
                 )
             except _TooFast:
@@ -306,10 +346,8 @@ def solve_chiral_modes(inp: ChiralSpectrumInputs) -> ChiralModeResult:
             stopped = sol.status == 1
             y_end = sol.y_events[0][0] if stopped else sol.y[:, -1]
             tau_stop = float(sol.t_events[0][0]) if stopped else tau_span[1]
-            # The phases _bogoliubov returns: α e^{-iks} and β e^{+iks}.
-            phase = np.exp(-1j * k * (tau_stop - tau_span[0]))
-            a_p, a_m = (complex((1.0 + y_end[j]) * phase) for j in (0, 2))
-            b_p, b_m = (complex(y_end[j] / phase) for j in (1, 3))
+            s = tau_stop - tau_span[0]
+            a_p, b_p, a_m, b_m = _coefficients(float(k), y_end, s, s)
             drift = _drift(a_p, b_p, a_m, b_m)
             why = _divergence(float(k), a_p, b_p, a_m, b_m, tau_stop)
             if why is not None or inp.refused or drift <= _UNITARITY_TOL or rtol <= _TIGHT_RTOL:
@@ -338,92 +376,46 @@ def solve_chiral_modes(inp: ChiralSpectrumInputs) -> ChiralModeResult:
     )
 
 
-def _solve_with_diffrax(inp: ChiralSpectrumInputs) -> ChiralModeResult:
-    """JAX path with Kvaerno5 + PIDController. P1-13: ``float(t)`` fails on a traced
-    value, and it integrates h rather than (α, β), so its tolerances do not see weak
-    couplings (module docstring)."""
-    import diffrax  # noqa: F401
-    import jax
-    import jax.numpy as jnp
-    from diffrax import ODETerm, PIDController, SaveAt, diffeqsolve
-    from diffrax import Kvaerno5 as Solver
+def jax_installed() -> bool:
+    """Whether the optional extra ``jax`` is there. A JAX that does not import is an error."""
+    return find_spec("jax") is not None and find_spec("diffrax") is not None
 
-    tau_grid = jnp.asarray(inp.tau_grid, dtype=jnp.float64)
 
-    # diffrax integrates a pytree; we flatten the 4-vector into real parts.
-    def vf(t: float, y: jnp.ndarray, args: tuple[float]) -> jnp.ndarray:
-        k = args[0]
-        Av = jnp.asarray(inp.A(float(t)))
-        Bv = jnp.asarray(inp.B(float(t)))
-        Cv = jnp.asarray(inp.C(float(t))) if inp.C is not None else 0.0
-        omg2 = k * k * (1.0 + Cv) + Av * k + Bv
-        # y = [Re h+, Im h+, Re h+', Im h+', Re h-, Im h-, Re h-', Im h-']
-        return jnp.array([
-            y[2],
-            y[3],
-            -omg2[0] * y[0],
-            -omg2[0] * y[1],
-            y[6],
-            y[7],
-            -omg2[1] * y[4],
-            -omg2[1] * y[5],
-        ])
+def _solve_with_diffrax(inp: ChiralSpectrumInputs, bounds: NDArray[np.float64]) -> ChiralModeResult:
+    """:func:`solve_chiral_modes` on JAX (P1-13): the same tolerances, the same second try
+    for a mode whose drift misses _UNITARITY_TOL, and the same escalation after it."""
+    from . import diffrax_path
 
-    term = ODETerm(vf)
-    solver = Solver()
-    stepsize = PIDController(rtol=inp.rtol, atol=inp.atol)
-    saveat = SaveAt(t0=True, t1=True)
-
-    def _run_one(k: float) -> tuple[complex, complex, complex, complex, float]:
-        h0 = 1.0 / (2.0 * k) ** 0.5
-        hp0_imag = -((k / 2.0) ** 0.5)
-        y0 = jnp.array([h0, 0.0, 0.0, hp0_imag, h0, 0.0, 0.0, hp0_imag])
-        sol = diffeqsolve(
-            term,
-            solver,
-            t0=float(tau_grid[0]),
-            t1=float(tau_grid[-1]),
-            dt0=None,
-            y0=y0,
-            args=(float(k),),
-            stepsize_controller=stepsize,
-            saveat=saveat,
-            max_steps=200_000,
-        )
-        y_final = sol.ys[-1]
-        h_plus = complex(float(y_final[0]), float(y_final[1]))
-        hp_plus = complex(float(y_final[2]), float(y_final[3]))
-        h_minus = complex(float(y_final[4]), float(y_final[5]))
-        hp_minus = complex(float(y_final[6]), float(y_final[7]))
-
-        ap, bp = _bogoliubov(h_plus, hp_plus, k)
-        am, bm = _bogoliubov(h_minus, hp_minus, k)
-        return ap, bp, am, bm, _drift(ap, bp, am, bm)
-
-    _ = jax  # silence unused-import lint
-    alphas_p = np.empty_like(inp.k_modes, dtype=np.complex128)
-    betas_p = np.empty_like(inp.k_modes, dtype=np.complex128)
-    alphas_m = np.empty_like(inp.k_modes, dtype=np.complex128)
-    betas_m = np.empty_like(inp.k_modes, dtype=np.complex128)
-    drifts = np.empty_like(inp.k_modes, dtype=np.float64)
-    diverged: str | None = None
-    for i, k in enumerate(inp.k_modes):
-        ap, bp, am, bm, dr = _run_one(float(k))
-        alphas_p[i] = ap
-        betas_p[i] = bp
-        alphas_m[i] = am
-        betas_m[i] = bm
-        drifts[i] = dr
-        diverged = diverged or _divergence(float(k), ap, bp, am, bm, float(inp.tau_grid[-1]))
-
+    if inp.splines is None:
+        msg = "use_diffrax needs the couplings as splines: JAX cannot call A, B and C"
+        raise ValueError(msg)
+    tau_start, tau_end = float(inp.tau_grid[0]), float(inp.tau_grid[-1])
+    k_modes = np.asarray(inp.k_modes, dtype=np.float64)
+    found = np.empty((4, len(k_modes)), dtype=np.complex128)
+    drifts = np.empty(len(k_modes))
+    why: list[str | None] = [None] * len(k_modes)
+    device = ""
+    todo, rtol, atol = np.arange(len(k_modes)), inp.rtol, inp.atol
+    while todo.size:
+        done = diffrax_path.integrate(
+            inp.splines, k_modes[todo], tau_start, tau_end, rtol=rtol,
+            atol=np.array([_scaled_atol(atol, bounds[i]) for i in todo]), limit=float(np.sqrt(DIVERGED_ABS2)))
+        device = done.device
+        for i, y, tau in zip(todo, done.y, done.tau, strict=True):
+            k = float(k_modes[i])
+            found[:, i] = _coefficients(k, y, float(tau[0]) - tau_start, float(tau[1]) - tau_start)
+            drifts[i] = _drift(*map(complex, found[:, i]))
+            why[i] = _divergence(k, *map(complex, found[:, i]), float(np.min(tau)))
+        if rtol <= _TIGHT_RTOL:
+            break
+        todo = np.array([i for i in todo if why[i] is None and not drifts[i] <= _UNITARITY_TOL], dtype=int)
+        rtol, atol = _TIGHT_RTOL, atol * _TIGHT_RTOL / rtol
+    for i, k in enumerate(k_modes):
+        if why[i] is None and drifts[i] > inp.unitarity_tol:
+            *found[:, i], drifts[i] = _mpmath_refine(inp, float(k))
     return ChiralModeResult(
-        k=inp.k_modes,
-        alpha_plus=alphas_p,
-        beta_plus=betas_p,
-        alpha_minus=alphas_m,
-        beta_minus=betas_m,
-        unitarity_drift=drifts,
-        diverged=diverged,
+        inp.k_modes, *found, unitarity_drift=drifts, diverged=next(filter(None, why), None),
+        solver=diffrax_path.SOLVER, device=device,
     )
 
 

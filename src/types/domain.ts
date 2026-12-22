@@ -279,6 +279,9 @@ export interface RunResult {
   timing: {
     wall_seconds: number;
     module_seconds: Record<ModuleId, number>;
+    /** What integrated the tensor modes and on which device (P1-13); absent on older results. */
+    m3_solver?: string | null;
+    m3_device?: string | null;
   };
   validation: ValidationReport;
   createdAt: string;

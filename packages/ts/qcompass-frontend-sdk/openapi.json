@@ -2482,6 +2482,30 @@
       "RunTiming": {
         "additionalProperties": false,
         "properties": {
+          "m3_device": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The device it ran on: cpu, or gpu and its name.",
+            "title": "M3 Device"
+          },
+          "m3_solver": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What integrated the tensor modes: diffrax Kvaerno5 (JAX) or scipy DOP853.",
+            "title": "M3 Solver"
+          },
           "module_seconds": {
             "additionalProperties": {
               "type": "number"

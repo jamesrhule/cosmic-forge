@@ -1448,6 +1448,16 @@ export interface components {
         };
         /** RunTiming */
         RunTiming: {
+            /**
+             * M3 Device
+             * @description The device it ran on: cpu, or gpu and its name.
+             */
+            m3_device?: string | null;
+            /**
+             * M3 Solver
+             * @description What integrated the tensor modes: diffrax Kvaerno5 (JAX) or scipy DOP853.
+             */
+            m3_solver?: string | null;
             /** Module Seconds */
             module_seconds: {
                 [key: string]: number;

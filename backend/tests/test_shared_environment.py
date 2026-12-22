@@ -135,6 +135,18 @@ def test_ci_tests_with_every_extra_the_image_ships() -> None:
     assert "jax" not in tested - shipped
 
 
+def test_ci_runs_the_jax_path_in_an_environment_of_its_own() -> None:
+    """P1-13: the GPU image ships JAX, so the path it switches on is tested too."""
+    image = (REPO / "docker/Dockerfile.cuda12").read_text(encoding="utf-8")
+    assert "--extra jax" in image
+    ci = yaml.safe_load((REPO / ".github/workflows/ci.yml").read_text(encoding="utf-8"))
+    (step,) = [s for s in ci["jobs"]["backend-slow"]["steps"] if "needs_jax" in s.get("run", "")]
+    assert step["env"]["UV_PROJECT_ENVIRONMENT"] and step["working-directory"] == "backend"
+    sync, tests = step["run"].splitlines()
+    assert sync == "${{ env.UV_SYNC }} --extra jax"
+    assert tests == "uv run --frozen pytest -q -m needs_jax"
+
+
 def test_the_resource_estimators_telemetry_is_off_where_it_can_be_installed() -> None:
     """qdk reports to Microsoft unless QDK_PYTHON_TELEMETRY says no."""
     ci = yaml.safe_load((REPO / ".github/workflows/ci.yml").read_text(encoding="utf-8"))
