@@ -14,7 +14,7 @@ Prepared by lane G1-FE. No baseline is changed here: the coordinator takes the P
 
 **What changed, one line per change:**
 - `/`: 1440×2478 → 1440×1649. The form is 403 px wide instead of 40, the centre 719 instead of 1366, the action rail 316 instead of 32. Every difference is below y = 56; the header is identical. The page is shorter because the form's fields no longer wrap inside 40 px. The F1 card and "Active context" move with the narrower centre column. The selected potential and precision now show their highlight.
-- `/visualizer`: a badge on each of `f2-nieh-yan-demo`, `f3-large-N-demo`, `f5-resonance-demo` (y 369–439) and `f7-stacked-demo` (y 453–554), which makes those cards 28 px taller. Nothing above y = 369 differs.
+- `/visualizer`: a badge on each of `f2-nieh-yan-demo`, `f3-large-N-demo`, `f5-resonance-demo` (y 369–439) and `f7-stacked-demo` (y 453–554), which makes those cards 30 px taller. Nothing above y = 369 differs.
 - `/visualizer/kawai-kim-natural`: 0 pixels differ.
 
 **Nothing else moved.** The text of each page, compared node by node before and after:

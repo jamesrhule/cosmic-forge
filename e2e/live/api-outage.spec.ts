@@ -3,15 +3,14 @@
  * gate-live-7, r16-claims-3): what it shows is about the API, never a made-up
  * statement about runs.
  */
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import { LIVE_API_URL, LIVE_STACK_PIDFILE } from "./urls";
 
 test.describe("the API goes away", () => {
   test("killed mid-run and restarted: the page follows the run to its end", async ({ page }) => {
-    test.skip(!existsSync(LIVE_STACK_PIDFILE), "the API was not started by scripts/live_stack.py");
     await page.goto("/");
-    await page.locator("[data-panel]").first().waitFor(); // hydrated
+    await expect(page.locator("[data-panel]")).toHaveCount(3); // hydrated
     await page.locator("label[for=prec-fast]").click();
     await expect(page.locator("#prec-fast")).toHaveAttribute("aria-checked", "true");
     await page.getByRole("button", { name: /Run simulation/ }).click();
@@ -26,6 +25,7 @@ test.describe("the API goes away", () => {
         attributeFilter: ["data-status"],
       });
     });
+    // scripts/live_stack.py kills the API (SIGKILL) and starts it again; the worker goes on.
     process.kill(Number(readFileSync(LIVE_STACK_PIDFILE, "utf8")), "SIGHUP");
     await expect(page.getByTestId("workbench-run-reconnecting")).toBeVisible({ timeout: 10_000 });
     await expect(status).toHaveAttribute("data-status", "completed", { timeout: 240_000 });

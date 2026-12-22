@@ -74,7 +74,7 @@ Base `9f0c97e`, with `origin/build/w1-g1-api` merged at `f647482` for its contra
 
 ## Contracts for other lanes
 
-- **Loading data in a view:** `useServiceData(load, scope, deps)` from `@/hooks/use-service-data`, then `ServiceErrorPanel` for `state: "error"`. `LiteratureCompareSheet` (G1-RESULTS and G1-CITE are editing it) still turns a failed load into an empty list; see the structured result.
+- **Loading data in a view:** `useServiceData(load, scope, deps)` from `@/hooks/use-service-data`, then `ServiceErrorPanel` for `state: "error"`. `LiteratureCompareSheet` (G1-RESULTS and G1-CITE are editing it) still shows "No literature references for this observable." when the request fails; the diff is in the structured result.
 - **`ServiceError.apiCode`** holds the API's own `detail.code`. 401 is `UNAUTHORIZED`, 403 is `FORBIDDEN` (both were `UNAUTHORIZED`), 429 without a plan code `RATE_LIMITED`, 5xx `SERVER_ERROR`.
 - **A new fixture** needs `"synthetic": true` when it holds a result, or an entry with a reason in `syntheticFixtures.test.ts`.
 - **P4-04** replaces the NOT_FOUND at the top of `services/visualizer.ts::getVisualization` with the engine's timelines, and must not read the bucket for a run the worker didn't write.
