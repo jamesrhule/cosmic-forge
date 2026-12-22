@@ -449,7 +449,7 @@ class _Builder:
         func = node.func
         allowed = isinstance(func, ast.Name) and (func.id in _SAFE_FUNCTIONS or func.id == _RATIONAL)
         if not allowed or not isinstance(func, ast.Name):
-            raise _reject(f"call to '{ast.dump(func)}' not allowed")
+            raise _reject(f"call to '{ast.unparse(func)}' not allowed")
         if node.keywords:
             raise _reject(f"{func.id}() takes no keyword arguments")
         if func.id == _RATIONAL:
@@ -522,7 +522,11 @@ def _within_cpu_time(seconds: float, doing: str, block: Callable[[], _T]) -> _T:
 
     def watch() -> None:
         while not finished.wait(_CPU_CHECK_INTERVAL):
-            if clock() > end:
+            try:
+                late = clock() > end
+            except OSError:  # the watched thread has ended, and its clock with it
+                return
+            if late:
                 with lock:
                     # The block's thread is stopped here (it needs the GIL), and
                     # the exception lands where it resumes.

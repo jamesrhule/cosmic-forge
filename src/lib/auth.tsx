@@ -21,6 +21,7 @@ import {
 } from "react";
 import type { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
+import { endSession } from "@/integrations/supabase/endSession";
 import { lovable } from "@/integrations/lovable";
 import { clearProfileCache, getProfile, type Profile } from "@/lib/profiles";
 import { enforceRateLimit, LIMITS } from "@/lib/rateLimit";
@@ -71,27 +72,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setProfile(p);
   }, []);
 
+  const showSignedOut = useCallback(() => {
+    setSession(null);
+    onSession(null);
+    setRoles([]);
+    setRolesFor(null);
+    setProfile(null);
+    clearProfileCache();
+  }, []);
+
   useEffect(() => {
     let mounted = true;
 
     // 1. Subscribe FIRST so we never miss a state change.
     const { data: sub } = supabase.auth.onAuthStateChange((_event, next) => {
       if (!mounted) return;
+      if (!next?.user) return showSignedOut();
       setSession(next);
       onSession(next);
-      if (next?.user) {
-        // Defer reads out of the auth callback to avoid re-entrant
-        // supabase calls.
-        setTimeout(() => {
-          void fetchRoles(next.user.id);
-          void fetchProfile(next.user.id);
-        }, 0);
-      } else {
-        setRoles([]);
-        setRolesFor(null);
-        setProfile(null);
-        clearProfileCache();
-      }
+      // Defer reads out of the auth callback to avoid re-entrant
+      // supabase calls.
+      setTimeout(() => {
+        void fetchRoles(next.user.id);
+        void fetchProfile(next.user.id);
+      }, 0);
     });
 
     // 2. Then resolve the existing session.
@@ -110,7 +114,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       mounted = false;
       sub.subscription.unsubscribe();
     };
-  }, [fetchRoles, fetchProfile]);
+  }, [fetchRoles, fetchProfile, showSignedOut]);
 
   const value = useMemo<AuthContextValue>(
     () => ({
@@ -152,8 +156,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return { error: null };
       },
       signOut: async () => {
-        clearProfileCache();
-        await supabase.auth.signOut();
+        const token = session?.access_token;
+        showSignedOut();
+        await endSession(token);
       },
       claimAdmin: async (email) => {
         // Hard rate-limit: 3 attempts/hour per identity, plus the
@@ -193,7 +198,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         await fetchProfile(session.user.id);
       },
     }),
-    [session, roles, rolesFor, profile, loading, fetchRoles, fetchProfile],
+    [session, roles, rolesFor, profile, loading, fetchRoles, fetchProfile, showSignedOut],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

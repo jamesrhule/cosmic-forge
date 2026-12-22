@@ -1,0 +1,1097 @@
+{
+  "amo": {
+    "$defs": {
+      "MISParams": {
+        "additionalProperties": false,
+        "description": "MIS toy problem on a small graph (encoded as adjacency list).",
+        "properties": {
+          "n_nodes": {
+            "maximum": 12,
+            "minimum": 2,
+            "title": "N Nodes",
+            "type": "integer"
+          },
+          "edges": {
+            "items": {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "integer"
+                }
+              ],
+              "type": "array"
+            },
+            "title": "Edges",
+            "type": "array"
+          }
+        },
+        "required": ["n_nodes"],
+        "title": "MISParams",
+        "type": "object"
+      },
+      "RydbergParams": {
+        "additionalProperties": false,
+        "description": "Rydberg-array parameters.",
+        "properties": {
+          "L": {
+            "description": "Number of atoms.",
+            "maximum": 14,
+            "minimum": 2,
+            "title": "L",
+            "type": "integer"
+          },
+          "blockade_radius": {
+            "default": 1.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Blockade Radius",
+            "type": "number"
+          },
+          "detuning": {
+            "default": 0.0,
+            "title": "Detuning",
+            "type": "number"
+          },
+          "rabi": {
+            "default": 1.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Rabi",
+            "type": "number"
+          },
+          "geometry": {
+            "default": "chain",
+            "enum": ["chain", "ring"],
+            "title": "Geometry",
+            "type": "string"
+          }
+        },
+        "required": ["L"],
+        "title": "RydbergParams",
+        "type": "object"
+      }
+    },
+    "additionalProperties": false,
+    "properties": {
+      "kind": {
+        "enum": ["rydberg_ground_state", "mis_toy"],
+        "title": "Kind",
+        "type": "string"
+      },
+      "backend_preference": {
+        "default": "auto",
+        "enum": ["classical", "bloqade", "bloqade_analog", "pulser", "auto"],
+        "title": "Backend Preference",
+        "type": "string"
+      },
+      "shots": {
+        "default": 1024,
+        "minimum": 1,
+        "title": "Shots",
+        "type": "integer"
+      },
+      "seed": {
+        "default": 0,
+        "title": "Seed",
+        "type": "integer"
+      },
+      "rydberg_ground_state": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/RydbergParams"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "mis_toy": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/MISParams"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      }
+    },
+    "required": ["kind"],
+    "title": "AMOProblem",
+    "type": "object"
+  },
+  "chemistry": {
+    "additionalProperties": false,
+    "description": "Typed payload for ``Manifest.problem`` when ``domain='chemistry'``.",
+    "properties": {
+      "molecule": {
+        "description": "Either a registered name (H2, LiH, N2, FeMoco_toy) or a free-form label paired with an explicit ``geometry``.",
+        "title": "Molecule",
+        "type": "string"
+      },
+      "basis": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "Basis set; falls back to MOLECULE_REGISTRY default when None.",
+        "title": "Basis"
+      },
+      "active_space": {
+        "anyOf": [
+          {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "type": "array"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "(n_electrons, n_orbitals) — None to skip active-space restriction.",
+        "title": "Active Space"
+      },
+      "backend_preference": {
+        "default": "auto",
+        "enum": ["classical", "sqd", "dice", "auto"],
+        "title": "Backend Preference",
+        "type": "string"
+      },
+      "reference": {
+        "anyOf": [
+          {
+            "enum": ["FCI", "DMRG", "CCSD(T)"],
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "Classical reference method; falls back to the registered default.",
+        "title": "Reference"
+      },
+      "shots": {
+        "default": 10000,
+        "minimum": 1,
+        "title": "Shots",
+        "type": "integer"
+      },
+      "seed": {
+        "default": 0,
+        "title": "Seed",
+        "type": "integer"
+      },
+      "geometry": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "PySCF atom string. Required for non-registered molecules.",
+        "title": "Geometry"
+      },
+      "fcidump_path": {
+        "anyOf": [
+          {
+            "format": "path",
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "Path to an FCIDUMP file (used by FeMoco_toy).",
+        "title": "Fcidump Path"
+      },
+      "charge": {
+        "default": 0,
+        "title": "Charge",
+        "type": "integer"
+      },
+      "spin": {
+        "default": 0,
+        "description": "2 * S_z (signed).",
+        "title": "Spin",
+        "type": "integer"
+      }
+    },
+    "required": ["molecule"],
+    "title": "ChemistryProblem",
+    "type": "object"
+  },
+  "condmat": {
+    "$defs": {
+      "FrustratedParams": {
+        "additionalProperties": false,
+        "properties": {
+          "L": {
+            "minimum": 4,
+            "title": "L",
+            "type": "integer"
+          },
+          "J1": {
+            "default": 1.0,
+            "title": "J1",
+            "type": "number"
+          },
+          "J2": {
+            "default": 0.5,
+            "title": "J2",
+            "type": "number"
+          },
+          "lattice": {
+            "default": "chain",
+            "enum": ["chain", "triangular"],
+            "title": "Lattice",
+            "type": "string"
+          }
+        },
+        "required": ["L"],
+        "title": "FrustratedParams",
+        "type": "object"
+      },
+      "HeisenbergParams": {
+        "additionalProperties": false,
+        "properties": {
+          "L": {
+            "minimum": 2,
+            "title": "L",
+            "type": "integer"
+          },
+          "J": {
+            "default": 1.0,
+            "title": "J",
+            "type": "number"
+          },
+          "Jz": {
+            "default": 1.0,
+            "title": "Jz",
+            "type": "number"
+          },
+          "boundary": {
+            "default": "open",
+            "enum": ["open", "periodic"],
+            "title": "Boundary",
+            "type": "string"
+          }
+        },
+        "required": ["L"],
+        "title": "HeisenbergParams",
+        "type": "object"
+      },
+      "HubbardParams": {
+        "additionalProperties": false,
+        "properties": {
+          "L": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "title": "L",
+            "type": "array"
+          },
+          "U": {
+            "default": 4.0,
+            "title": "U",
+            "type": "number"
+          },
+          "t": {
+            "default": 1.0,
+            "title": "T",
+            "type": "number"
+          },
+          "n_electrons": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "N Electrons"
+          }
+        },
+        "required": ["L"],
+        "title": "HubbardParams",
+        "type": "object"
+      },
+      "OtocParams": {
+        "additionalProperties": false,
+        "description": "Loschmidt-echo OTOC parameters.",
+        "properties": {
+          "L": {
+            "description": "Number of sites / qubits.",
+            "minimum": 4,
+            "title": "L",
+            "type": "integer"
+          },
+          "n_steps": {
+            "default": 20,
+            "minimum": 1,
+            "title": "N Steps",
+            "type": "integer"
+          },
+          "dt": {
+            "default": 0.1,
+            "exclusiveMinimum": 0.0,
+            "title": "Dt",
+            "type": "number"
+          },
+          "operator_site": {
+            "default": 0,
+            "minimum": 0,
+            "title": "Operator Site",
+            "type": "integer"
+          }
+        },
+        "required": ["L"],
+        "title": "OtocParams",
+        "type": "object"
+      }
+    },
+    "additionalProperties": false,
+    "description": "Typed payload for ``Manifest.problem`` when ``domain='condmat'``.",
+    "properties": {
+      "kind": {
+        "enum": ["hubbard", "heisenberg", "frustrated", "otoc"],
+        "title": "Kind",
+        "type": "string"
+      },
+      "backend_preference": {
+        "default": "auto",
+        "enum": ["classical", "ibm", "analog", "auto"],
+        "title": "Backend Preference",
+        "type": "string"
+      },
+      "shots": {
+        "default": 1024,
+        "minimum": 1,
+        "title": "Shots",
+        "type": "integer"
+      },
+      "seed": {
+        "default": 0,
+        "title": "Seed",
+        "type": "integer"
+      },
+      "hubbard": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/HubbardParams"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "heisenberg": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/HeisenbergParams"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "frustrated": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/FrustratedParams"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "otoc": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/OtocParams"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      }
+    },
+    "required": ["kind"],
+    "title": "CondMatProblem",
+    "type": "object"
+  },
+  "gravity": {
+    "$defs": {
+      "JTParams": {
+        "additionalProperties": false,
+        "description": "Jackiw-Teitelboim gravity matrix-model parameters.",
+        "properties": {
+          "matrix_size": {
+            "description": "N for the random matrix.",
+            "maximum": 64,
+            "minimum": 4,
+            "title": "Matrix Size",
+            "type": "integer"
+          },
+          "ensemble": {
+            "default": "GUE",
+            "enum": ["GUE", "GOE", "GSE"],
+            "title": "Ensemble",
+            "type": "string"
+          },
+          "seed": {
+            "default": 0,
+            "title": "Seed",
+            "type": "integer"
+          }
+        },
+        "required": ["matrix_size"],
+        "title": "JTParams",
+        "type": "object"
+      },
+      "SYKParams": {
+        "additionalProperties": false,
+        "description": "Sachdev-Ye-Kitaev model parameters (Majorana, q=4 random couplings).",
+        "properties": {
+          "N": {
+            "description": "Number of Majorana fermions.",
+            "maximum": 14,
+            "minimum": 4,
+            "title": "N",
+            "type": "integer"
+          },
+          "q": {
+            "default": 4,
+            "maximum": 8,
+            "minimum": 2,
+            "title": "Q",
+            "type": "integer"
+          },
+          "J": {
+            "default": 1.0,
+            "description": "Coupling scale.",
+            "exclusiveMinimum": 0.0,
+            "title": "J",
+            "type": "number"
+          },
+          "seed": {
+            "default": 0,
+            "title": "Seed",
+            "type": "integer"
+          }
+        },
+        "required": ["N"],
+        "title": "SYKParams",
+        "type": "object"
+      },
+      "SparseSYKParams": {
+        "additionalProperties": false,
+        "description": "Sparsified SYK (Xu-Susskind 2020) — keeps O(N) random couplings.",
+        "properties": {
+          "N": {
+            "maximum": 20,
+            "minimum": 4,
+            "title": "N",
+            "type": "integer"
+          },
+          "q": {
+            "default": 4,
+            "maximum": 8,
+            "minimum": 2,
+            "title": "Q",
+            "type": "integer"
+          },
+          "sparsity": {
+            "default": 0.3,
+            "description": "Fraction of dense-SYK couplings retained.",
+            "exclusiveMinimum": 0.0,
+            "maximum": 1.0,
+            "title": "Sparsity",
+            "type": "number"
+          },
+          "seed": {
+            "default": 0,
+            "title": "Seed",
+            "type": "integer"
+          }
+        },
+        "required": ["N"],
+        "title": "SparseSYKParams",
+        "type": "object"
+      }
+    },
+    "additionalProperties": false,
+    "description": "``Manifest.problem`` payload for ``domain='gravity'``.",
+    "properties": {
+      "kind": {
+        "enum": ["syk_dense", "syk_sparse", "jt_matrix"],
+        "title": "Kind",
+        "type": "string"
+      },
+      "backend_preference": {
+        "default": "auto",
+        "enum": ["classical", "ibm", "ionq", "auto"],
+        "title": "Backend Preference",
+        "type": "string"
+      },
+      "shots": {
+        "default": 1024,
+        "minimum": 1,
+        "title": "Shots",
+        "type": "integer"
+      },
+      "seed": {
+        "default": 0,
+        "title": "Seed",
+        "type": "integer"
+      },
+      "is_learned_hamiltonian": {
+        "default": false,
+        "description": "True when the operator was fit / inferred. Forces provenance_warning to be non-empty (audit S-grav-1).",
+        "title": "Is Learned Hamiltonian",
+        "type": "boolean"
+      },
+      "provenance_warning": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "REQUIRED when is_learned_hamiltonian=True. Surfaced prominently by the frontend visualiser.",
+        "title": "Provenance Warning"
+      },
+      "syk_dense": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/SYKParams"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "syk_sparse": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/SparseSYKParams"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "jt_matrix": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/JTParams"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      }
+    },
+    "required": ["kind"],
+    "title": "GravityProblem",
+    "type": "object"
+  },
+  "hep": {
+    "$defs": {
+      "SU2Params": {
+        "additionalProperties": false,
+        "description": "Toy SU(2) lattice gauge structural payload.",
+        "properties": {
+          "L": {
+            "minimum": 2,
+            "title": "L",
+            "type": "integer"
+          },
+          "g": {
+            "default": 1.0,
+            "title": "G",
+            "type": "number"
+          }
+        },
+        "required": ["L"],
+        "title": "SU2Params",
+        "type": "object"
+      },
+      "SchwingerParams": {
+        "additionalProperties": false,
+        "description": "Schwinger 1+1D parameters (Kogut-Susskind staggered fermions).",
+        "properties": {
+          "L": {
+            "maximum": 20,
+            "minimum": 2,
+            "title": "L",
+            "type": "integer"
+          },
+          "m": {
+            "default": 0.0,
+            "description": "Bare fermion mass.",
+            "title": "M",
+            "type": "number"
+          },
+          "g": {
+            "default": 1.0,
+            "description": "Gauge coupling.",
+            "title": "G",
+            "type": "number"
+          },
+          "theta": {
+            "default": 0.0,
+            "description": "θ-angle.",
+            "title": "Theta",
+            "type": "number"
+          }
+        },
+        "required": ["L"],
+        "title": "SchwingerParams",
+        "type": "object"
+      },
+      "ZNParams": {
+        "additionalProperties": false,
+        "description": "Z_N lattice gauge structural payload (no kernel yet).",
+        "properties": {
+          "N": {
+            "minimum": 2,
+            "title": "N",
+            "type": "integer"
+          },
+          "Lx": {
+            "minimum": 2,
+            "title": "Lx",
+            "type": "integer"
+          },
+          "Ly": {
+            "minimum": 2,
+            "title": "Ly",
+            "type": "integer"
+          }
+        },
+        "required": ["N", "Lx", "Ly"],
+        "title": "ZNParams",
+        "type": "object"
+      }
+    },
+    "additionalProperties": false,
+    "description": "``Manifest.problem`` payload for ``domain='hep'``.",
+    "properties": {
+      "kind": {
+        "enum": ["schwinger", "zN", "su2_toy"],
+        "title": "Kind",
+        "type": "string"
+      },
+      "backend_preference": {
+        "default": "auto",
+        "enum": ["classical", "ibm", "ionq", "scadapt_vqe", "auto"],
+        "title": "Backend Preference",
+        "type": "string"
+      },
+      "shots": {
+        "default": 1024,
+        "minimum": 1,
+        "title": "Shots",
+        "type": "integer"
+      },
+      "seed": {
+        "default": 0,
+        "title": "Seed",
+        "type": "integer"
+      },
+      "schwinger": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/SchwingerParams"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "zN": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/ZNParams"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "su2_toy": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/SU2Params"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      }
+    },
+    "required": ["kind"],
+    "title": "HEPProblem",
+    "type": "object"
+  },
+  "nuclear": {
+    "$defs": {
+      "EffectiveHamiltonianParams": {
+        "additionalProperties": false,
+        "description": "Toy effective-Hamiltonian descriptor for hypothetical-particle searches.\n\nPROMPT 5 v2 mandates a scaffold (no fitted physics): the search\nname + a small set of phenomenological knobs the audit can pin\ndeterministic ground-state energies against.\n\nFor ``heavy_neutrino_mixing``: ``mixing_angle`` controls the\noff-diagonal coupling between the active and heavy state.\nFor ``sterile_neutrino_oscillation``: ``mass_splitting`` and\n``oscillation_frequency`` set the two-state oscillation.",
+        "properties": {
+          "search": {
+            "enum": ["heavy_neutrino_mixing", "sterile_neutrino_oscillation"],
+            "title": "Search",
+            "type": "string"
+          },
+          "mixing_angle": {
+            "default": 0.05,
+            "description": "Effective off-diagonal coupling (radians).",
+            "title": "Mixing Angle",
+            "type": "number"
+          },
+          "mass_splitting": {
+            "default": 1.0,
+            "description": "ΔM between active + hypothetical state.",
+            "title": "Mass Splitting",
+            "type": "number"
+          },
+          "oscillation_frequency": {
+            "default": 0.0,
+            "description": "Time-averaging frequency for sterile-oscillation toys; 0 = static effective Hamiltonian.",
+            "title": "Oscillation Frequency",
+            "type": "number"
+          },
+          "notes": {
+            "default": "",
+            "title": "Notes",
+            "type": "string"
+          }
+        },
+        "required": ["search"],
+        "title": "EffectiveHamiltonianParams",
+        "type": "object"
+      },
+      "NCSMParams": {
+        "additionalProperties": false,
+        "description": "Few-body no-core shell-model matrix-element parameters.",
+        "properties": {
+          "N_max": {
+            "description": "Truncation parameter.",
+            "minimum": 2,
+            "title": "N Max",
+            "type": "integer"
+          },
+          "bodies": {
+            "default": 2,
+            "maximum": 4,
+            "minimum": 2,
+            "title": "Bodies",
+            "type": "integer"
+          },
+          "operator": {
+            "default": "E1",
+            "enum": ["E1", "M1", "E2"],
+            "title": "Operator",
+            "type": "string"
+          }
+        },
+        "required": ["N_max"],
+        "title": "NCSMParams",
+        "type": "object"
+      },
+      "ZeroNuBBToyParams": {
+        "additionalProperties": false,
+        "description": "1+1D 0νββ toy parameters (Chernyshev et al. 2026).",
+        "properties": {
+          "L": {
+            "description": "Lattice sites (small for ED).",
+            "maximum": 8,
+            "minimum": 2,
+            "title": "L",
+            "type": "integer"
+          },
+          "g_GT": {
+            "default": 1.0,
+            "description": "Gamow-Teller coupling.",
+            "title": "G Gt",
+            "type": "number"
+          },
+          "g_F": {
+            "default": 0.5,
+            "description": "Fermi coupling.",
+            "title": "G F",
+            "type": "number"
+          },
+          "notes": {
+            "default": "",
+            "title": "Notes",
+            "type": "string"
+          }
+        },
+        "required": ["L"],
+        "title": "ZeroNuBBToyParams",
+        "type": "object"
+      }
+    },
+    "additionalProperties": false,
+    "properties": {
+      "kind": {
+        "enum": ["zero_nu_bb_toy", "ncsm_matrix_element", "effective_hamiltonian"],
+        "title": "Kind",
+        "type": "string"
+      },
+      "backend_preference": {
+        "default": "auto",
+        "enum": ["classical", "ibm", "ionq", "auto"],
+        "title": "Backend Preference",
+        "type": "string"
+      },
+      "shots": {
+        "default": 1024,
+        "minimum": 1,
+        "title": "Shots",
+        "type": "integer"
+      },
+      "seed": {
+        "default": 0,
+        "title": "Seed",
+        "type": "integer"
+      },
+      "zero_nu_bb_toy": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/ZeroNuBBToyParams"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "ncsm_matrix_element": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/NCSMParams"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "effective_hamiltonian": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/EffectiveHamiltonianParams"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      }
+    },
+    "required": ["kind"],
+    "title": "NuclearProblem",
+    "type": "object"
+  },
+  "statmech": {
+    "$defs": {
+      "IsingMetropolisParams": {
+        "additionalProperties": false,
+        "description": "Quantum Metropolis on a transverse-field Ising chain.",
+        "properties": {
+          "L": {
+            "description": "Chain length.",
+            "maximum": 12,
+            "minimum": 2,
+            "title": "L",
+            "type": "integer"
+          },
+          "J": {
+            "default": 1.0,
+            "title": "J",
+            "type": "number"
+          },
+          "h": {
+            "default": 0.5,
+            "description": "Transverse field strength.",
+            "title": "H",
+            "type": "number"
+          },
+          "beta": {
+            "default": 1.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Beta",
+            "type": "number"
+          }
+        },
+        "required": ["L"],
+        "title": "IsingMetropolisParams",
+        "type": "object"
+      },
+      "QAEParams": {
+        "additionalProperties": false,
+        "description": "Quantum amplitude estimation against a known integrand.",
+        "properties": {
+          "integrand": {
+            "default": "bell",
+            "enum": ["bell", "gaussian", "indicator"],
+            "title": "Integrand",
+            "type": "string"
+          },
+          "n_samples": {
+            "default": 4096,
+            "minimum": 128,
+            "title": "N Samples",
+            "type": "integer"
+          },
+          "truth": {
+            "default": 0.5,
+            "description": "Closed-form expectation the estimator targets.",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Truth",
+            "type": "number"
+          }
+        },
+        "title": "QAEParams",
+        "type": "object"
+      },
+      "TFDParams": {
+        "additionalProperties": false,
+        "description": "Thermofield-double preparation parameters.",
+        "properties": {
+          "L": {
+            "maximum": 10,
+            "minimum": 2,
+            "title": "L",
+            "type": "integer"
+          },
+          "beta": {
+            "default": 1.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Beta",
+            "type": "number"
+          },
+          "J": {
+            "default": 1.0,
+            "title": "J",
+            "type": "number"
+          }
+        },
+        "required": ["L"],
+        "title": "TFDParams",
+        "type": "object"
+      }
+    },
+    "additionalProperties": false,
+    "properties": {
+      "kind": {
+        "enum": ["qae", "metropolis_ising", "tfd"],
+        "title": "Kind",
+        "type": "string"
+      },
+      "backend_preference": {
+        "default": "auto",
+        "enum": ["classical", "ibm", "ionq", "auto"],
+        "title": "Backend Preference",
+        "type": "string"
+      },
+      "shots": {
+        "default": 1024,
+        "minimum": 1,
+        "title": "Shots",
+        "type": "integer"
+      },
+      "seed": {
+        "default": 0,
+        "title": "Seed",
+        "type": "integer"
+      },
+      "qae": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/QAEParams"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "metropolis_ising": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/IsingMetropolisParams"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "tfd": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/TFDParams"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      }
+    },
+    "required": ["kind"],
+    "title": "StatmechProblem",
+    "type": "object"
+  }
+}
