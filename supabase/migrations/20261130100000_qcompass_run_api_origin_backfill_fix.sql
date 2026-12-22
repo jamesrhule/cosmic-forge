@@ -39,37 +39,51 @@
 --    finished_at and error it had, in
 --    public._qcompass_job_cancel_20261130100000 for the down migration.
 --
+-- When it runs (Wave 2, lane W2-BASE, ops5-backfill-reapply). The missing
+-- enqueue event says "planted" about main-era rows only. An operator may
+-- prune job_events, and then the API's own runs and queued jobs have none
+-- either; running this file again took them for planted ones. So:
+--   * with its bookkeeping tables in place this file has done its work, and
+--     running it again changes nothing;
+--   * its down hands over, in public._qcompass_origin_verified_20261130100000,
+--     the ids of the 'api' runs and the queued or running jobs it had left
+--     standing. Applying it again leaves those alone, judges every other row
+--     by its event as the first time, and drops that table.
+-- Since 20261031200100 and 20261102120000 no client can add to either kind.
+--
 -- Additive and idempotent (R13); the inverse is
 -- down/20261130100000_qcompass_run_api_origin_backfill_fix.down.sql, which
 -- marks the recorded runs 'api' again and gives the recorded jobs back
 -- their status, finished_at and error.
 
-create table if not exists public._qcompass_origin_reset_20261130100000 (
-  run_id text primary key,
-  tenant_id uuid,
-  reset_at timestamptz not null default now()
-);
-alter table public._qcompass_origin_reset_20261130100000 enable row level security;
-revoke all on table public._qcompass_origin_reset_20261130100000 from public;
-revoke all on table public._qcompass_origin_reset_20261130100000 from anon, authenticated;
-grant select on table public._qcompass_origin_reset_20261130100000 to service_role;
-
-create table if not exists public._qcompass_job_cancel_20261130100000 (
-  job_id uuid primary key,
-  previous_status text not null,
-  previous_finished_at timestamptz,
-  previous_error text,
-  cancelled_at timestamptz not null default now()
-);
-alter table public._qcompass_job_cancel_20261130100000 enable row level security;
-revoke all on table public._qcompass_job_cancel_20261130100000 from public;
-revoke all on table public._qcompass_job_cancel_20261130100000 from anon, authenticated;
-grant select on table public._qcompass_job_cancel_20261130100000 to service_role;
-
 do $$
 declare
   n bigint;
 begin
+  if to_regclass('public._qcompass_origin_reset_20261130100000') is not null then
+    return;  -- applied
+  end if;
+
+  create table public._qcompass_origin_reset_20261130100000 (
+    run_id text primary key,
+    tenant_id uuid,
+    reset_at timestamptz not null default now()
+  );
+  create table public._qcompass_job_cancel_20261130100000 (
+    job_id uuid primary key,
+    previous_status text not null,
+    previous_finished_at timestamptz,
+    previous_error text,
+    cancelled_at timestamptz not null default now()
+  );
+  -- As the down migration writes it; empty the first time.
+  create table if not exists public._qcompass_origin_verified_20261130100000 (
+    object text not null check (object in ('run', 'job')),
+    ref text not null,
+    tenant_id uuid not null,
+    primary key (object, ref)
+  );
+
   -- Runs as the owner, so runs_origin_guard (20261102120000) lets it through.
   with reset as (
     update public.runs r
@@ -80,11 +94,14 @@ begin
           where e.run_id = r.id and e.tenant_id = r.tenant_id
             and e.type = 'status' and e.payload->>'status' = 'queued'
        )
+       and not exists (
+         select 1 from public._qcompass_origin_verified_20261130100000 v
+          where v.object = 'run' and v.ref = r.id and v.tenant_id = r.tenant_id
+       )
     returning r.id, r.tenant_id
   )
   insert into public._qcompass_origin_reset_20261130100000 (run_id, tenant_id)
-  select id, tenant_id from reset
-  on conflict (run_id) do nothing;
+  select id, tenant_id from reset;
   get diagnostics n = row_count;
   if n > 0 then
     raise notice 'runs.origin: % run(s) marked api without the API''s enqueue event set back to client; qcompass_forged_row_report lists them', n;
@@ -99,12 +116,15 @@ begin
           where e.job_id = j.id and e.tenant_id = j.tenant_id
             and e.type = 'status' and e.payload->>'status' = 'queued'
        )
+       and not exists (
+         select 1 from public._qcompass_origin_verified_20261130100000 v
+          where v.object = 'job' and v.ref = j.id::text and v.tenant_id = j.tenant_id
+       )
        for update of j
   ), recorded as (
     insert into public._qcompass_job_cancel_20261130100000
            (job_id, previous_status, previous_finished_at, previous_error)
     select id, status, finished_at, error from planted
-    on conflict (job_id) do nothing
     returning job_id
   )
   update public.jobs j
@@ -116,4 +136,16 @@ begin
   if n > 0 then
     raise notice 'jobs: % queued or running job(s) without the API''s enqueue event cancelled (kept; listed in public._qcompass_job_cancel_20261130100000)', n;
   end if;
+
+  drop table public._qcompass_origin_verified_20261130100000;
 end $$;
+
+alter table public._qcompass_origin_reset_20261130100000 enable row level security;
+revoke all on table public._qcompass_origin_reset_20261130100000 from public;
+revoke all on table public._qcompass_origin_reset_20261130100000 from anon, authenticated;
+grant select on table public._qcompass_origin_reset_20261130100000 to service_role;
+
+alter table public._qcompass_job_cancel_20261130100000 enable row level security;
+revoke all on table public._qcompass_job_cancel_20261130100000 from public;
+revoke all on table public._qcompass_job_cancel_20261130100000 from anon, authenticated;
+grant select on table public._qcompass_job_cancel_20261130100000 to service_role;

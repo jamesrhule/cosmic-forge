@@ -168,9 +168,17 @@ def _admins(url: str) -> list[str]:
     return [str(r[0]) for r in _sql(url, "select user_id from public.user_roles where role = 'admin'")]
 
 
-def test_the_first_confirmed_user_claims_admin_with_a_real_token(db: str) -> None:
+def _name_first_admin(url: str, *emails: str) -> None:
+    """What the operator does before anyone can claim (20261222100000)."""
+    for email in emails:
+        _sql(url, "insert into public.first_admin_nominees (email) values (%s)", email)
+
+
+def test_a_named_confirmed_user_claims_admin_with_a_real_token(db: str) -> None:
     """The token has no top-level email_verified, so this always answered false."""
     ada = _user(db, "Ada@Example.test")
+    assert _claim(db, ada, "ada@example.test", "ada@example.TEST") is False  # confirmed, and nobody named her
+    _name_first_admin(db, "ada@example.test", "bob@example.test")
     assert _claim(db, ada, "ada@example.test", "ada@example.TEST") is True
     assert _admins(db) == [ada]
     # The bootstrap window is closed for the next one.
@@ -180,6 +188,8 @@ def test_the_first_confirmed_user_claims_admin_with_a_real_token(db: str) -> Non
 
 
 def test_an_unconfirmed_user_never_claims_admin_whatever_the_token_says(db: str) -> None:
+    # Named, so that the confirmation is what refuses them.
+    _name_first_admin(db, "mallory@example.test", "eve@example.test", "ceo@example.test")
     mallory = _user(db, "mallory@example.test", confirmed=False)
     # user_metadata is the user's own to edit; a top-level claim was trusted before.
     assert _claim(db, mallory, "mallory@example.test", "mallory@example.test", email_verified=True) is False
@@ -221,6 +231,7 @@ def test_the_email_source_migration_is_reversible(db: str) -> None:
         assert _claim(db, ada, "ada@example.test", "ada@example.test") is False, "down restores main's version"
         assert _claim(db, ada, "ada@example.test", "ada@example.test", email_verified=True) is True
         _sql(db, "delete from public.user_roles where role = 'admin'")
+    _name_first_admin(db, "ada@example.test")
     assert _claim(db, ada, "ada@example.test", "ada@example.test") is True
 
 
