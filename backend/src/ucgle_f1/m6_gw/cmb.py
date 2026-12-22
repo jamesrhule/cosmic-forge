@@ -8,8 +8,8 @@ they are computed once per process. The spectra are then
     C_ℓ^XB = (π/4) ∫ d ln q χ(q) P_T(q) Δ_X,ℓ(q) Δ_B,ℓ(q)       XB = TB, EB
 
 with √((ℓ+2)!/(ℓ−2)!) for each T. CAMB returns the first four only; TB and EB need a
-chiral background (arXiv:0705.3701, Sec. 2). For TT, EE, BB and TE this sum is CAMB's own answer
-to 1e-7 (``tests/unit/test_m6_cmb.py``). The sign of TB and EB is that of χ = (P_R −
+chiral background (arXiv:0705.3701, Sec. 3). For TT, EE, BB and TE this sum is CAMB's own answer
+to 1e-6, and TB and EB have the zeros that paper describes (``tests/unit/test_m6_cmb.py``). The sign of TB and EB is that of χ = (P_R −
 P_L)/(P_R + P_L) with CAMB's signs of Δ_E and Δ_B; another polarisation convention flips
 both.
 
@@ -28,6 +28,7 @@ from numpy.typing import NDArray
 
 from ..domain import CmbSpectra
 from ..m1_background.reheating import T0_K
+from .detectors import six_digits
 
 if TYPE_CHECKING:
     from .sgwb import PrimordialPower
@@ -49,14 +50,14 @@ class Transfer(NamedTuple):
 
 
 @lru_cache(maxsize=1)
-def transfer_functions() -> Transfer | None:
+def transfer_functions(tau: float = TAU) -> Transfer | None:
     """CAMB's tensor transfer functions, or None without the ``cosmo`` extra."""
     try:
         import camb
     except ImportError:
         return None
     p = camb.CAMBparams()
-    p.set_cosmology(H0=H0, ombh2=OMBH2, omch2=OMCH2, tau=TAU, TCMB=T0_K)
+    p.set_cosmology(H0=H0, ombh2=OMBH2, omch2=OMCH2, tau=tau, TCMB=T0_K)
     p.WantScalars, p.WantTensors = False, True
     p.max_l_tensor, p.max_eta_k_tensor = L_MAX, 2.5 * L_MAX
     data = camb.get_results(p).get_cmb_transfer_data("tensor")
@@ -96,7 +97,7 @@ def tensor_cmb(power: PrimordialPower) -> CmbSpectra | None:
         return None
     ell = t.ell[keep]
     to_D = ell * (ell + 1.0) / (2.0 * math.pi) * (T0_K * 1e6) ** 2
-    spectra = {s: (to_D * c[keep]).tolist() for s, c in tensor_spectra(P_T, chi, t).items()}
+    spectra = {s: six_digits(to_D * c[keep]) for s, c in tensor_spectra(P_T, chi, t).items()}
     return CmbSpectra(
         ell=ell.tolist(), unit="ℓ(ℓ+1)C_ℓ/2π in μK²",
         source=f"CAMB {t.version} tensor transfer functions with the run's P_T(k) and χ(k); Planck 2018 parameters "

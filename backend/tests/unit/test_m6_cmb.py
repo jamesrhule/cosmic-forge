@@ -53,6 +53,20 @@ def test_tb_and_eb_measure_the_chirality(transfer: cmb.Transfer) -> None:
         assert np.all(np.abs(correlation) < 1.0) and np.max(np.abs(correlation)) > 0.1
 
 
+def test_tb_and_eb_have_the_shape_published_for_a_chiral_background() -> None:
+    """arXiv:0705.3701, Sec. 4.1 and Fig. 1 (no reionisation): TB changes sign once, "around ℓ ∼ 70",
+    EB several times, and EB is far smaller than BB and EE would suggest."""
+    t = cmb.transfer_functions(0.0)
+    cmb.transfer_functions.cache_clear()
+    assert t is not None
+    one = np.ones_like(t.q)
+    c = cmb.tensor_spectra(one, one, t)
+    (zero,) = np.nonzero(np.diff(np.sign(c["TB"])))[0]
+    assert 65 <= t.ell[zero] < t.ell[zero + 1] <= 85
+    assert np.count_nonzero(np.diff(np.sign(c["EB"]))) > 2
+    assert np.max(np.abs(c["EB"]) / np.sqrt(c["EE"] * c["BB"])) < 0.25
+
+
 def _power(f_min: float) -> PrimordialPower:
     def flat(ln_f: NDArray[np.float64]) -> NDArray[np.float64]:
         return np.column_stack([np.full_like(ln_f, math.log(1e-10)), np.full_like(ln_f, 0.5)])

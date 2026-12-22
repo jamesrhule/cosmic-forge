@@ -64,6 +64,11 @@ def power_law_integrated(f: NDArray[np.float64], h2_Omega_s: NDArray[np.float64]
     return np.asarray(np.max(curves, axis=0))
 
 
+def six_digits(values: NDArray[np.float64]) -> list[float]:
+    """For a stored result: far more digits than any of these numbers has."""
+    return [float(f"{v:.6g}") for v in values]
+
+
 def detector_curves(f_gw: NDArray[np.float64], h2_Omega_gw: NDArray[np.float64]) -> list[DetectorSensitivity]:
     """For every detector its sensitivity and power-law-integrated curve, with this run's SNR."""
     out = []
@@ -73,7 +78,7 @@ def detector_curves(f_gw: NDArray[np.float64], h2_Omega_gw: NDArray[np.float64])
         for kind, values, threshold in (("sensitivity", om, None),
                                         ("power-law-integrated", power_law_integrated(f, om, years), SNR_THRESHOLD)):
             out.append(DetectorSensitivity(
-                detector=row["detector"], kind=kind, f_Hz=row["f_Hz"], Omega_gw=values.tolist(), source=row["source"],
+                detector=row["detector"], kind=kind, f_Hz=row["f_Hz"], Omega_gw=six_digits(values), source=row["source"],
                 observation_years=years, snr_threshold=threshold, snr=snr))
     return out
 

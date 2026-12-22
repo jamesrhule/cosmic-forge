@@ -185,6 +185,34 @@
       "doi": "10.1063/1.168740",
       "source": "https://arxiv.org/abs/cond-mat/9809163",
       "checked": "2026-12-22"
+    },
+    "0705.3701": {
+      "title": "Probing polarization states of primordial gravitational waves with CMB anisotropies",
+      "source": "https://arxiv.org/abs/0705.3701",
+      "checked": "2026-12-22"
+    },
+    "0911.1955": {
+      "title": "The Temperature of the Cosmic Microwave Background",
+      "doi": "10.1088/0004-637X/707/2/916",
+      "source": "https://arxiv.org/abs/0911.1955",
+      "checked": "2026-12-22"
+    },
+    "1310.5300": {
+      "title": "Sensitivity curves for searches for gravitational-wave backgrounds",
+      "doi": "10.1103/PhysRevD.88.124032",
+      "source": "https://arxiv.org/abs/1310.5300",
+      "checked": "2026-12-22"
+    },
+    "1407.4785": {
+      "title": "Blue-tilted Tensor Spectrum and Thermal History of the Universe",
+      "source": "https://arxiv.org/abs/1407.4785",
+      "checked": "2026-12-22"
+    },
+    "1803.01038": {
+      "title": "Primordial gravitational waves, precisely: The role of thermodynamics in the Standard Model",
+      "doi": "10.1088/1475-7516/2018/05/035",
+      "source": "https://arxiv.org/abs/1803.01038",
+      "checked": "2026-12-22"
     }
   },
   "uses": [
@@ -981,6 +1009,86 @@
       "id": "2607.15666",
       "where": "p. 28",
       "says": "CMB-S4, \"to be funded jointly by the DOE and the NSF\", \"was cancelled\". Not the agencies' own statement.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "backend/src/ucgle_f1/m1_background/reheating.py",
+      "entry": "T0_K",
+      "id": "0911.1955",
+      "where": "abstract",
+      "says": "The CMB temperature is 2.72548 ± 0.00057 K; the engine uses 2.7255 K.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "backend/src/ucgle_f1/m1_background/reheating.py",
+      "entry": "_FIT",
+      "id": "1803.01038",
+      "where": "Appendix C, Eqs. for T ≥ 120 MeV and T < 120 MeV, and the table of coefficients",
+      "says": "Fitting functions for g_*ρ(T) and g_*s(T) of the Standard Model up to 10^16 GeV. Against the paper's own table (standardmodel2018.dat) they differ by at most 4.2 % (g_*ρ) and 2.5 % (g_*s), at 0.185 GeV.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "backend/tests/unit/test_m6_redshift.py",
+      "entry": "SAIKAWA_SHIRAI",
+      "id": "1803.01038",
+      "where": "Sec. A (supplementary material): ancillary file transferfunction.dat, columns 2 and 3; ancillary file standardmodel2018.dat, columns 1, 2 and 4",
+      "says": "h²Ω_gw/P_T of the full numerical solution at ten frequencies, and g_*ρ and g_*s at both ends of the table.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "backend/tests/unit/test_m6_sgwb.py",
+      "entry": "test_a_gradual_decay_with_the_same_entropy_changes_it_by_22_percent_at_most",
+      "id": "1407.4785",
+      "where": "Sec. 2, the fitting functions below the definition of k_R",
+      "says": "T_2²(x) = (1 − 0.22 x^1.5 + 0.65 x²)^−1 for a mode that enters the horizon while the inflaton decays, x = k/k_R.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "backend/src/ucgle_f1/m6_gw/detectors.py",
+      "entry": "power_law_integrated",
+      "id": "1310.5300",
+      "where": "Sec. III",
+      "says": "The construction of power-law integrated curves as the envelope of the power laws that reach a given signal-to-noise ratio.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "backend/src/ucgle_f1/m6_gw/data/detectors.json",
+      "entry": "pulsar timing array",
+      "id": "1310.5300",
+      "where": "Sec. III, pulsar timing array",
+      "says": "White timing noise P_n = 2 Δt σ² with σ = 100 ns and a cadence of 20 per year for every pulsar, which the paper calls ambitious.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "backend/src/ucgle_f1/m6_gw/cmb.py",
+      "entry": "A_S",
+      "id": "1807.06209",
+      "where": "Table 2, column TT,TE,EE+lowE+lensing",
+      "says": "H_0 = 67.36, Ω_b h² = 0.02237, Ω_c h² = 0.1200, τ = 0.0544, and 10^9 A_s = 2.100 at 0.05/Mpc.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "backend/src/ucgle_f1/m6_gw/cmb.py",
+      "entry": "tensor_spectra",
+      "id": "0705.3701",
+      "where": "Sec. 3",
+      "says": "TB and EB of a circularly polarised background are the integrals of TT to TE with P^L − P^R in place of P^L + P^R. The paper's sign is opposite to χ here.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "backend/tests/unit/test_m6_cmb.py",
+      "entry": "test_tb_and_eb_have_the_shape_published_for_a_chiral_background",
+      "id": "0705.3701",
+      "where": "Sec. 4.1 and Fig. 1",
+      "says": "Without reionisation TB changes sign once, around ℓ ∼ 70, and EB several times; EB is extremely small compared with what BB and EE suggest.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "backend/src/ucgle_f1/m6_gw/sgwb.py",
+      "entry": "_note",
+      "id": "2110.00483",
+      "where": "abstract",
+      "says": "r_0.05 < 0.036 at 95% confidence.",
       "checked": "2026-12-22"
     }
   ]

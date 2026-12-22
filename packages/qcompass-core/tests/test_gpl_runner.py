@@ -141,16 +141,12 @@ def test_a_tool_out_of_time_is_stopped_with_its_children(tmp_path: Path) -> None
 @pytest.mark.usefixtures("runners")
 def test_a_killed_client_leaves_no_tool_behind(tmp_path: Path) -> None:
     pid_file = tmp_path / "pid"
-    client = subprocess.Popen(
-        [
-            sys.executable,
-            "-c",
-            "import sys; from qcompass_core.gpl_runner import GplTool, run_gpl_tool;"
-            "run_gpl_tool(GplTool('stand-in', {'stand-in': '1.0'}), 'hang',"
-            " {'pid_file': sys.argv[1]}, timeout=600)",
-            str(pid_file),
-        ]
+    call = (
+        "import sys; from qcompass_core.gpl_runner import GplTool, run_gpl_tool;"
+        "run_gpl_tool(GplTool('stand-in', {'stand-in': '1.0'}), 'hang',"
+        " {'pid_file': sys.argv[1]}, timeout=600)"
     )
+    client = subprocess.Popen([sys.executable, "-c", call, str(pid_file)])
     try:
         deadline = time.monotonic() + 60
         while not (pid_file.exists() and pid_file.read_text()):

@@ -34,8 +34,8 @@ from .background import G_STAR_SM, M_PL_GEV
 
 # CMB temperature today, arXiv:0911.1955 (abstract).
 T0_K = 2.7255
-T0_GEV = T0_K * physical_constants["Boltzmann constant in eV/K"][0] * 1e-9
-HBAR_GEV_S = physical_constants["reduced Planck constant in eV s"][0] * 1e-9
+T0_GEV: float = T0_K * physical_constants["Boltzmann constant in eV/K"][0] * 1e-9
+HBAR_GEV_S: float = physical_constants["reduced Planck constant in eV s"][0] * 1e-9
 # 100 km/s/Mpc in 1/s, with the parsec of IAU 2015 Resolution B2.
 H100_PER_S = 1.0e5 / (3.0856775814913673e22)
 
@@ -68,7 +68,7 @@ _S_FIT = (1.0419, 1.034, 0.456426, 0.0595249)
 
 
 def _species(x: float, c: tuple[float, float, float, float]) -> float:
-    return math.exp(-c[0] * x) * (1.0 + c[1] * x + c[2] * x**2 + c[3] * x**3)
+    return float(math.exp(-c[0] * x) * (1.0 + c[1] * x + c[2] * x**2 + c[3] * x**3))
 
 
 def degrees_of_freedom(T_GeV: float) -> tuple[float, float]:
@@ -85,9 +85,9 @@ def degrees_of_freedom(T_GeV: float) -> tuple[float, float]:
     def total(fit: tuple[float, float, float, float, float, tuple[float, ...]],
               fermion: tuple[float, float, float, float], boson: tuple[float, float, float, float]) -> float:
         constant, neutrinos, power, electron, muon, bosons = fit
-        return (constant + neutrinos * photons**power + electron * _species(_ME / T_GeV, fermion)
-                + muon * _species(_MMU / T_GeV, fermion)
-                + sum(w * _species(m / T_GeV, boson) for w, m in zip(bosons, _BOSONS, strict=True)))
+        return float(constant + neutrinos * photons**power + electron * _species(_ME / T_GeV, fermion)
+                     + muon * _species(_MMU / T_GeV, fermion)
+                     + sum(w * _species(m / T_GeV, boson) for w, m in zip(bosons, _BOSONS, strict=True)))
 
     return total(_RHO, _F_RHO, _B_RHO), total(_S, _F_S, _B_S)
 

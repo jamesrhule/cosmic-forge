@@ -17,7 +17,7 @@ PYTRANSPORT = GplTool("pytransport", {"pytransport": "3.0.0"})
 @pytest.mark.parametrize(("pot", "phi0"), [
     (Potential(kind="natural", params={"f_a": 8.7, "Lambda": 7.1154e-3}), 14.0),
     (Potential(kind="starobinsky", params={"M": 1.0e-5}), 5.5),
-    (Potential(kind="hilltop", params={"V0": 1.0e-12, "mu": 10.0 * M_PL_GEV}), 3.0),  # mu in GeV
+    (Potential(kind="hilltop", params={"V0": 1.0e-12, "mu": 10.0 * M_PL_GEV}), 5.0),  # mu in GeV
 ], ids=lambda v: getattr(v, "kind", ""))
 def test_m2s_trajectory_is_pytransports(pot: Potential, phi0: float) -> None:
     engine = pot.engine()

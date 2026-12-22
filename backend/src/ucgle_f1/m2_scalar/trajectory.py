@@ -49,8 +49,8 @@ import numpy as np
 from numpy.typing import NDArray
 from scipy.integrate import solve_ivp
 
-from ..domain import Potential
-from .potentials import HILLTOP_P_DEFAULT, ScalarModel, compile_potential
+from ..domain import HILLTOP_P_DEFAULT, Potential
+from .potentials import ScalarModel, compile_potential
 
 
 def potential_args(model: ScalarModel, params: dict[str, float]) -> tuple[float, ...]:

@@ -59,7 +59,7 @@ class PipelineResult:
     scalar_model: object
     modes: object
     anomaly: object
-    sgwb: object
+    sgwb: SGWBResult
     eta_B: float
     module_seconds: dict[str, float] = field(default_factory=dict)
     config: RunConfig | None = None
@@ -435,7 +435,7 @@ def build_run_result(
     f_gb_refusal = F_GB_refusal(pr)
 
     modes = pr.modes  # type: ignore[assignment]
-    sgwb = pr.sgwb  # type: ignore[assignment]
+    sgwb = pr.sgwb
 
     audit_checks = audit_runner(pr) if audit_runner is not None else []
     passed = sum(1 for c in audit_checks if c.verdict.startswith("PASS"))

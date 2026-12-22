@@ -153,7 +153,7 @@ def reheating_transfer(y: NDArray[np.float64]) -> NDArray[np.float64]:
     """
     x = 2.0 * np.asarray(y, dtype=float)
     h, dh = 3.0 * spherical_jn(1, x) / x, -3.0 * spherical_jn(2, x) / x
-    return (y * h) ** 2 + (h + y * dh) ** 2
+    return np.asarray((y * h) ** 2 + (h + y * dh) ** 2)
 
 
 def omega_gw(f_Hz: NDArray[np.float64], P_T: NDArray[np.float64], history: ExpansionHistory) -> NDArray[np.float64]:
@@ -161,7 +161,7 @@ def omega_gw(f_Hz: NDArray[np.float64], P_T: NDArray[np.float64], history: Expan
     f_reh = history.f_reh_Hz
     entry = [history.T_reh_GeV if f >= f_reh else horizon_temperature(float(f)) for f in f_Hz]
     today = np.array([h2_omega_radiation_era(T) for T in entry])
-    return P_T / 24.0 * reheating_transfer(f_Hz / f_reh) * today
+    return np.asarray(P_T / 24.0 * reheating_transfer(f_Hz / f_reh) * today)
 
 
 def compute_sgwb(
@@ -177,7 +177,7 @@ def compute_sgwb(
     try:
         history = ExpansionHistory(float(arrays.H[-1]), T_reh_GeV)
         power = primordial_power(arrays, history)
-    except (ValueError, RuntimeError) as exc:
+    except (ValueError, RuntimeError, ArithmeticError) as exc:
         return SGWBResult(note=f"The gravitational-wave spectrum is not computed: {exc}.")
     f = GRID_HZ[(GRID_HZ >= power.f_min) & (GRID_HZ <= power.f_max)]
     P_T, chi = power(f)
