@@ -31,10 +31,13 @@ seeds do. Without DVC: `ucgle-f1 posterior configs/posterior_v2.yaml --out <dire
 
 ## Where the samples are stored
 
-| Remote  | Where                                                                    | Used by                                                                                      |
-| ------- | ------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------- |
-| `local` | `.dvc-local/` in the checkout; the default                               | CI (job `gpl runners`) and one machine                                                       |
+| Remote  | Where                                                        | Used by                                                                                       |
+| ------- | ------------------------------------------------------------ | --------------------------------------------------------------------------------------------- |
+| `local` | `.dvc-local/` in the checkout; the default                   | CI (job `gpl runners`) and one machine                                                        |
 | `store` | the private bucket `dvc-store` of the environment's Supabase | `dvc push -r store`, `dvc pull -r store`, with `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` |
+
+A lost remote is made again: `dvc repro --force`, then `dvc push`. Where another processor gives
+other files, commit the new `dvc.lock` and `summary.json` with them.
 
 Without the two variables, `store` ends with `BLOCKED-ON-JAMES:<name>` and exit code 3, and
 everything else works. The images hold no DVC and no Cobaya (PLAN R11), so this is a step for a
