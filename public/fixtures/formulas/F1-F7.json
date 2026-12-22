@@ -13,21 +13,21 @@
           "id": "S1",
           "name": "Causality and well-posedness",
           "verdict": "PASS_R",
-          "references": ["1702.07689"],
+          "references": [],
           "notes": "Standard."
         },
         {
           "id": "S2",
           "name": "Dimensional consistency of EFT",
           "verdict": "PASS_R",
-          "references": ["2007.08029"],
+          "references": [],
           "notes": "Standard."
         },
         {
           "id": "S3",
           "name": "Renormalization scheme stability",
           "verdict": "PASS_R",
-          "references": ["2412.09490"],
+          "references": ["2007.08029"],
           "notes": "Standard."
         },
         {
@@ -41,14 +41,14 @@
           "id": "S5",
           "name": "Tensor mode chirality positivity",
           "verdict": "PASS_R",
-          "references": ["2403.09373"],
+          "references": [],
           "notes": "Standard."
         },
         {
           "id": "S6",
           "name": "Bogoliubov drift bounded",
           "verdict": "PASS_R",
-          "references": ["2412.09490"],
+          "references": [],
           "notes": "Standard."
         },
         {
@@ -62,35 +62,35 @@
           "id": "S8",
           "name": "Backreaction below 10\u207b\u00b3 \u00d7 \u03c1_inf",
           "verdict": "PASS_R",
-          "references": ["2403.09373"],
+          "references": [],
           "notes": "Standard."
         },
         {
           "id": "S9",
           "name": "Reheating temperature \u2264 M_\u22c6",
           "verdict": "PASS_R",
-          "references": ["1702.07689"],
+          "references": [],
           "notes": "Standard."
         },
         {
           "id": "S10",
           "name": "B \u2212 L washout below thermal floor",
           "verdict": "PASS_R",
-          "references": ["2007.08029"],
+          "references": [],
           "notes": "Standard."
         },
         {
           "id": "S11",
           "name": "CP asymmetry budget closes",
           "verdict": "PASS_R",
-          "references": ["2412.09490"],
+          "references": [],
           "notes": "Standard."
         },
         {
           "id": "S12",
           "name": "SGWB \u03a9GW within LISA upper limits",
           "verdict": "PASS_R",
-          "references": ["2403.09373"],
+          "references": [],
           "notes": "Standard."
         },
         {
@@ -104,7 +104,7 @@
           "id": "S14",
           "name": "Numerical convergence on grid refinement",
           "verdict": "PASS_R",
-          "references": ["2412.09490"],
+          "references": [],
           "notes": "Standard."
         },
         {

@@ -4,7 +4,7 @@ domain: chemistry
 kind: bundled_manifest
 description: |
   N2 / cc-pVDZ at equilibrium (1.0975 Å). CCSD(T) reference;
-  chemical-accuracy target (1.6 mHa).
+  tolerance is chemical accuracy (1.6 mHa).
 qcompass_simulation: chemistry
 payload_inline:
   molecule: N2
@@ -24,5 +24,9 @@ budget:
   target: -109.276
   tolerance: 1.6e-3
   relative: false
-  notes: NIST CCCBDB CCSD(T) literature value within chemical accuracy.
+  notes: >-
+    Not a literature value: we found no source for this target. PySCF
+    2.14.0 CCSD(T) at this geometry gives -109.27912 Ha with all
+    electrons correlated, as the plugin runs it (3.1 mHa lower, outside
+    the tolerance), and -109.27523 Ha with the two core orbitals frozen.
 references: []

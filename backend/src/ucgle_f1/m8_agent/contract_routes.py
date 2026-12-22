@@ -7,7 +7,8 @@
   Nothing is packaged as a stand-in: with no report the answer is 404, so
   no invented verdict is ever shown as the latest (R7, R18).
 - ``GET /api/qcompass/literature/lattice-qcd`` and ``/nuclear``: reference
-  values for the compare-to-literature sheets.
+  values for the compare-to-literature sheets. Each row is a number its paper
+  prints; ``tests/data/citations.json`` records where.
 
 Shapes are the frontend's (``src/services/qcompass/*.ts``); verdicts use
 ``qcompass_core.wire.VerdictSample``.

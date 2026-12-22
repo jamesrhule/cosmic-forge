@@ -3,7 +3,8 @@
  *
  * Opened from a row in <ParticleObservablesTable> or
  * <NuclearObservablesTable>. Overlays measured value with literature
- * references and a sigma score (color-blind safe: color + stroke).
+ * references and their distance in σ. The sheet does not know which system
+ * the run is, so it gives the distance and no verdict on it.
  *
  * @example
  *   <LiteratureCompareSheet observable="chiral_condensate" measured={...} corpus="lattice-qcd" />
@@ -40,25 +41,9 @@ function sigma(measuredValue: number, ref: LiteratureReference, measuredUnc: num
   return Math.abs(measuredValue - ref.value) / denom;
 }
 
-function sigmaTone(s: number): { color: string; pattern: string; label: string } {
-  // Color-blind safe: color + stroke pattern + text label.
-  if (s < 1)
-    return {
-      color: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300",
-      pattern: "border-l-4 border-emerald-500",
-      label: "consistent",
-    };
-  if (s < 2)
-    return {
-      color: "bg-amber-500/15 text-amber-700 dark:text-amber-300",
-      pattern: "border-l-4 border-dashed border-amber-500",
-      label: "tension",
-    };
-  return {
-    color: "bg-red-500/15 text-red-700 dark:text-red-300",
-    pattern: "border-l-4 border-dotted border-red-500",
-    label: "discrepant",
-  };
+/** Digits to show: every one the paper prints, and at least `Sci`'s three. */
+function publishedDigits(value: number): number {
+  return Math.max(3, value.toExponential().split("e")[0].replace(/\D/g, "").length);
 }
 
 export function LiteratureCompareSheet({
@@ -88,6 +73,10 @@ export function LiteratureCompareSheet({
           <SheetTitle>Literature comparison</SheetTitle>
           <SheetDescription>
             <span className="font-mono text-xs">{observableLabel}</span>
+            <span className="mt-1 block text-xs">
+              Each published value is for the system its row names. The distance in σ tests the run
+              only if the run is that system.
+            </span>
           </SheetDescription>
         </SheetHeader>
 
@@ -111,21 +100,21 @@ export function LiteratureCompareSheet({
 
           {refs.map((r) => {
             const s = sigma(measured.value, r, measured.uncertainty);
-            const tone = sigmaTone(s);
             const delta = measured.value - r.value;
             return (
               <div
                 key={r.arxiv_id + r.source_label}
-                className={`rounded p-3 text-sm ${tone.pattern} ${tone.color}`}
+                className="rounded border border-l-4 p-3 text-sm"
               >
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <div className="font-medium">{r.source_label}</div>
-                  <Badge variant="outline" className="font-mono text-[10px]">
-                    {tone.label} · {s.toFixed(2)}σ
+                  <Badge variant="outline" className="shrink-0 font-mono text-[10px]">
+                    {s.toFixed(2)}σ apart
                   </Badge>
                 </div>
                 <div className="mt-1 font-mono text-xs">
-                  <Sci value={r.value} /> ± <Sci value={r.uncertainty} /> {r.units}
+                  <Sci value={r.value} sig={publishedDigits(r.value)} /> ±{" "}
+                  <Sci value={r.uncertainty} /> {r.units}
                   <span className="ml-2 text-muted-foreground">
                     (Δ = <Sci value={delta} />)
                   </span>

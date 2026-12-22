@@ -43,7 +43,7 @@
         "verdict": "PASS_R",
         "value": 0.0165,
         "tolerance": 0.5,
-        "references": ["1702.07689"],
+        "references": [],
         "notes": "Causality and well-posedness satisfied within target tolerance."
       },
       {
@@ -52,7 +52,7 @@
         "verdict": "PASS_P",
         "value": 0.0967,
         "tolerance": 0.5,
-        "references": ["2007.08029"],
+        "references": [],
         "notes": "Dimensional consistency of EFT satisfied within target tolerance."
       },
       {
@@ -61,7 +61,7 @@
         "verdict": "PASS_P",
         "value": 0.0347,
         "tolerance": 0.5,
-        "references": ["2412.09490"],
+        "references": ["2007.08029"],
         "notes": "Renormalization scheme stability satisfied within target tolerance."
       },
       {
@@ -79,7 +79,7 @@
         "verdict": "PASS_S",
         "value": 0.0107,
         "tolerance": 0.5,
-        "references": ["2403.09373"],
+        "references": [],
         "notes": "Tensor mode chirality positivity satisfied within target tolerance."
       },
       {
@@ -88,7 +88,7 @@
         "verdict": "PASS_S",
         "value": 0.0857,
         "tolerance": 0.5,
-        "references": ["2412.09490"],
+        "references": [],
         "notes": "Bogoliubov drift bounded satisfied within target tolerance."
       },
       {
@@ -106,7 +106,7 @@
         "verdict": "PASS_S",
         "value": 0.0817,
         "tolerance": 0.5,
-        "references": ["2403.09373"],
+        "references": [],
         "notes": "Backreaction below 10\u207b\u00b3 \u00d7 \u03c1_inf satisfied within target tolerance."
       },
       {
@@ -115,7 +115,7 @@
         "verdict": "PASS_S",
         "value": 0.074,
         "tolerance": 0.5,
-        "references": ["1702.07689"],
+        "references": [],
         "notes": "Reheating temperature \u2264 M_\u22c6 satisfied within target tolerance."
       },
       {
@@ -124,7 +124,7 @@
         "verdict": "PASS_S",
         "value": 0.0546,
         "tolerance": 0.5,
-        "references": ["2007.08029"],
+        "references": [],
         "notes": "B \u2212 L washout below thermal floor satisfied within target tolerance."
       },
       {
@@ -133,7 +133,7 @@
         "verdict": "PASS_S",
         "value": 0.0983,
         "tolerance": 0.5,
-        "references": ["2412.09490"],
+        "references": [],
         "notes": "CP asymmetry budget closes satisfied within target tolerance."
       },
       {
@@ -142,7 +142,7 @@
         "verdict": "PASS_S",
         "value": 0.0389,
         "tolerance": 0.5,
-        "references": ["2403.09373"],
+        "references": [],
         "notes": "SGWB \u03a9GW within LISA upper limits satisfied within target tolerance."
       },
       {
@@ -160,7 +160,7 @@
         "verdict": "PASS_S",
         "value": 0.0839,
         "tolerance": 0.5,
-        "references": ["2412.09490"],
+        "references": [],
         "notes": "Numerical convergence on grid refinement satisfied within target tolerance."
       },
       {
