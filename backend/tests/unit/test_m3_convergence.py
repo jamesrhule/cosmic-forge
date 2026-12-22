@@ -36,7 +36,7 @@ _FIXTURE = (
 )
 # The pipeline's own settings (``RunPipeline.run``): unitarity_tol, rtol, atol.
 LADDER = {
-    "fast": {"unitarity_tol": 1e-4, "rtol": 1e-6, "atol": 1e-8},
+    "fast": {"unitarity_tol": 1e-4, "rtol": 1e-8, "atol": 1e-10},
     "standard": {"unitarity_tol": 1e-4, "rtol": 1e-8, "atol": 1e-10},
     "high": {"unitarity_tol": 1e-12, "rtol": 1e-10, "atol": 1e-12},
 }

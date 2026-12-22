@@ -6,8 +6,10 @@ Solves (per mode k, per helicity σ = ±1):
 
 with ``A_σ`` from the Chern-Simons coupling and ``B_σ``, ``C_σ`` from the
 Gauss-Bonnet coupling, as an equation for the Bogoliubov coefficients
-(α_k, β_k) themselves, and escalates a mode to mpmath (dps=50) when its
-unitarity drift ``||α|² − |β|² − 1|`` exceeds the precision's tolerance.
+(α_k, β_k) themselves. A mode whose unitarity drift ``||α|² − |β|² − 1|`` is above 1e-12
+is solved again with a tighter tolerance, and in mpmath (dps=50) when it then still exceeds
+the precision's own tolerance. In a run whose tensor sector is refused each mode is solved
+once and within a limit.
 
 Integrator: scipy's DOP853. The diffrax.Kvaerno5 path (``use_diffrax``) is
 P1-13 work; no run path selects it.

@@ -71,3 +71,21 @@ def test_a_quadrature_library_that_is_wrong_is_flagged_and_refuses_eta_b(
     assert pr.anomaly.quad_flag is True
     reason = eta_B_refusal(pr)
     assert reason is not None and "quadrature" in reason, reason
+
+
+@pytest.mark.parametrize("library", ["scipy", "mpmath"])
+def test_a_quadrature_library_that_returns_nan_is_flagged(
+    monkeypatch: pytest.MonkeyPatch, library: str,
+) -> None:
+    """phys1-quad-nan: NaN > 1e-8 is False, so a NaN used to pass."""
+    import mpmath
+
+    from ucgle_f1.m4_anomaly import anomaly as m4
+
+    if library == "scipy":
+        monkeypatch.setattr(m4, "scipy_quad", lambda *_a, **_k: (float("nan"), 0.0))
+    else:
+        monkeypatch.setattr(mpmath, "quad", lambda *_a, **_k: mpmath.nan)
+    lk = np.linspace(-3.0, 3.0, 64)
+    rel, flag = quad_cross_check(lk, np.exp(-lk**2))
+    assert np.isnan(rel) and flag is True

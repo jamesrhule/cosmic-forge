@@ -42,6 +42,7 @@ values:
     mass_dimension: 0
     tolerance: 0
     printed: "ε ≈ ε_v"
+    reading: "the coefficient of ε_v"
     where: "Eq. (234), p. 63"
     says: "The Hubble and potential slow-roll parameters agree in slow roll."
   quadratic_r_times_N:

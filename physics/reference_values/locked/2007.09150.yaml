@@ -12,3 +12,11 @@ values:
     printed: "g_{*,s}(t_rec) = 43/11"
     where: "Eq. (13) and the text after it, p. 5"
     says: "Entropic effective degrees of freedom at present; Eq. (13) is Y_B = η_B · 45 ζ(3)/(π⁴ g_{*,s})."
+  normalisation_factor:
+    value: "0.013"
+    unit: "1"
+    mass_dimension: 0
+    tolerance: 3.84e-2
+    printed: "η_B = 28/79 · 1/27 N_{B−L} = 0.013 N_{B−L}"
+    where: "Eq. (14), p. 5"
+    says: "Baryons per photon today from B − L per photon in the hot plasma. The tolerance is half of the last printed digit."

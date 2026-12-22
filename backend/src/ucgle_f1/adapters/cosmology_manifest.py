@@ -33,7 +33,12 @@ from ..domain import (
 from ..domain import (
     Potential as _Potential,
 )
-from ..domain import potential_forms_text, potential_params_json_schema
+from ..domain import (
+    INPUT_UNCERTAINTIES_DOC,
+    input_uncertainty_errors,
+    potential_forms_text,
+    potential_params_json_schema,
+)
 from ..domain import (
     Reheating as _Reheating,
 )
@@ -97,6 +102,13 @@ class CosmologyManifest(BaseModel):
     couplings: CosmologyCouplings
     reheating: CosmologyReheating
     precision: Precision = "standard"
+    inputUncertainties: dict[str, float] | None = Field(default=None, description=INPUT_UNCERTAINTIES_DOC)
+
+    @model_validator(mode="after")
+    def _known_inputs(self) -> CosmologyManifest:
+        if errors := input_uncertainty_errors(self.potential, self.inputUncertainties):
+            raise ValueError("; ".join(errors))
+        return self
 
 
 def from_run_config(cfg: _RunConfig) -> CosmologyManifest:
@@ -106,6 +118,7 @@ def from_run_config(cfg: _RunConfig) -> CosmologyManifest:
         couplings=CosmologyCouplings(**cfg.couplings.model_dump()),
         reheating=CosmologyReheating(**cfg.reheating.model_dump()),
         precision=cfg.precision,
+        inputUncertainties=cfg.inputUncertainties,
     )
 
 
@@ -122,4 +135,5 @@ def to_run_config(manifest: CosmologyManifest) -> _RunConfig:
         reheating=_Reheating(**manifest.reheating.model_dump()),
         precision=manifest.precision,
         agent=None,
+        inputUncertainties=manifest.inputUncertainties,
     )

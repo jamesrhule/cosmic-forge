@@ -7,7 +7,7 @@ What this benchmark predicts, for which experiment, and which result would exclu
 
 - Natural inflation, V = Λ⁴ (1 − cos φ/f_a), with f_a = {{f_a}} M_Pl.
 - Λ = {{Lambda}} M_Pl, fixed by the scalar amplitude A_s = {{A_s}} at N_e = {{N_e}} e-folds before the end of inflation. A_s, f_a and N_e are inputs, taken from arXiv:1702.07689 (p. 2).
-- The Gauss–Bonnet coupling is off. That paper reports that a coupling with δ < 0 tends to lower the tensor-to-scalar ratio. The engine does not compute the effect of the coupling on the background, so this memo says nothing about δ ≠ 0.
+- The Gauss–Bonnet coupling is off. That paper reports that a coupling with δ < 0 tends to lower the tensor-to-scalar ratio. A run of the engine leaves out the effect of the coupling on the background, so this memo says nothing about δ ≠ 0.
 
 ## What the engine computes
 
@@ -38,7 +38,7 @@ At N_e = {{N_low}} the ratio is r = {{r_low}}. The number of e-folds depends on 
 
 ### LEGEND-1000
 
-- **No prediction.** The engine has no neutrino masses, mixings or phases, and computes no effective Majorana mass m_ββ. The input M1, the mass of the lightest right-handed neutrino, enters no result.
+- **No prediction.** The engine predicts no neutrino mass, mixing or phase, and computes no effective Majorana mass m_ββ. For the washout, M5 takes the oscillation parameters from ULYSSES and assumes normal ordering and a massless lightest neutrino. The input M1, the common mass of the right-handed neutrinos, enters that washout only.
 - LEGEND-1000 aims at a ⁷⁶Ge half-life of {{half_life}} yr (99.7% CL discovery sensitivity), which it converts to m_ββ of {{m_bb_low}} to {{m_bb_high}} meV (arXiv:2107.11462, abstract). With the units restored the other way, that half-life is a decay rate ln 2/T½ = {{rate_year}} per year, or {{rate_gev}} GeV.
 - Gravitational leptogenesis assumes heavy right-handed Majorana neutrinos (arXiv:2007.08029, Sec. 2.2), so it allows neutrinoless double-beta decay. It does not say at what rate. A signal at LEGEND-1000, or none, neither confirms nor excludes this benchmark.
 

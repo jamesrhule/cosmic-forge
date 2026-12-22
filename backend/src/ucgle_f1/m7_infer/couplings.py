@@ -76,19 +76,21 @@ the ones that give Kawai & Kim's tensor coefficients are
   f_a/M_PL_GEV here): f(φ) = theta_grav·φ/f̂_a, so theta_grav/f̂_a = −γ/2
   = −1/2 for γ = 1.
 * ``M_star``, ``M1`` (GeV) and ``S_E2`` (dimensionless): the EFT cutoff,
-  the lightest right-handed neutrino mass and the sphaleron coefficient
-  of the boxed F1 estimate. They do not enter the tensor action, so they
-  have no counterpart in −(1/16)ξ_KK R²_GB + (1/16)ϑ RR̃, and the M1–M6
-  chain does not read them.
+  the right-handed neutrinos' mass and the sphaleron coefficient of the
+  boxed F1 estimate. They do not enter the tensor action, so they have no
+  counterpart in −(1/16)ξ_KK R²_GB + (1/16)ϑ RR̃. M5 reads ``M1``, as the
+  common mass of the three right-handed neutrinos (P1-05); the M1–M6 chain
+  does not read the other two.
 
 With these values |½Hξ̇_KK| = 1.72 and |½ξ̈_KK| = 2.10 at the end of
 inflation on M2's trajectory: order one, as in the paper's Fig. 1, and far
 outside the first order in the couplings used below (:class:`TensorValidity`
 refuses such a run). ``tests/unit/test_kk_mapping.py`` evaluates ξ_KK
 independently and checks the map, the values and both signs. Two more
-differences matter for a comparison with the paper, both P1-08 work: M2's
+differences matter for a comparison with the paper: M2's
 background has no GB back-reaction (their Eq. 7), and the growth they report
 happens after ε = 1, where M3 and M4 stop at every precision.
+``benchmarks/kawai_kim.py`` has both, and the paper's own ξ (P1-08).
 
 Canonical mode and first-order coefficients
 -------------------------------------------
@@ -110,10 +112,10 @@ read |β|² ≈ (C/4)² without being excited; at ξ = 1e7, k = 10 that is 9.1e-
 against 9.3e-15 in the basis of ω itself (``m3_modes/chiral.py``,
 ``tests/unit/test_m3_basis.py``). With the default couplings F_GB is
 Chern–Simons mixing only: 2.80588e-17 with ξ = 0.0085 and with ξ = 0.
-Including −a″/a needs the M3 basis change tracked with P1-07. M4 does not
-depend on it: since P1-04 it solves the canonical tensor modes, −z″/z
-included, on the full trajectory (``m4_anomaly/physical.py``,
-``CouplingArrays``).
+With −a″/a, |β|² would measure the expansion's own particle creation, not the
+couplings, and outside the horizon it is undefined. M4 needs no such choice:
+since P1-04 it solves the canonical tensor modes, −z″/z included, on the full
+trajectory (``m4_anomaly/physical.py``, ``CouplingArrays``).
 
 In e-folds (′ = aH d/dN, ℋ = aH, ε = −Ḣ/H²) both B and A_λ use the
 same operator 𝒪[y] ≡ ½y″ + ℋy′ = a²H² [ ½ y_NN + ½(3 − ε) y_N ]:
@@ -131,10 +133,13 @@ first-order coefficients above, nor in M3's or M4's output. The pipeline
 therefore computes the extrema over everything a run evaluates; outside the
 range S10 fails, F_GB is not published and η_B is refused. The first-order
 GB terms make F_GB wrong by about 2·max(|δ_T|, |Δ|) (measured 0.50 % at
-ξ = 1e7 and 5.2 % at ξ = 1e8 on the benchmark potential;
-``tests/unit/test_tensor_validity.py``), which enters the run's uncertainty
-budget. The first-order CS terms are good up to the ghost limit: at |k g| =
-0.96, where the V4 route starts its lowest mode, F_GB is within 1e-4 and
+ξ = 1e7 and 5.2 % at ξ = 1e8 on the benchmark potential). That rule is too small
+where the derivatives of δ_T count: 0.95 % against a measured 1.25 % for Starobinsky,
+ξ = 1.38e8, to τ = −10⁻³. The run therefore takes the larger of the rule and the
+change of the first-order integral for |β|² when the exact coefficients replace the
+first-order ones (:func:`_gauss_bonnet_truncation`; 1.25 % there), and it enters the
+uncertainty budget (``tests/unit/test_tensor_validity.py``). The first-order
+CS terms are good up to the ghost limit: at |k g| = 0.96, where the V4 route starts its lowest mode, F_GB is within 1e-4 and
 M4's per-mode bracket within 2e-5 of the exact two-helicity solutions (same
 test file), so |k g| < 1 is the only condition on them.
 
@@ -168,9 +173,8 @@ Grids. The τ and k grids are the pipeline's (pre-existing) M3 design; they
 are not taken from the paper. A Bunch–Davies start needs k|τ_start| ≫ 1
 for every mode; with τ_start = −5 that holds only for k ≫ 0.2, so on the
 ``fast`` grid (k ∈ [0.1, 10]) the two lowest modes start with k|τ| < 1,
-and on ``high`` (k ∈ [10⁻³, 10³]) 25 of 64 do. Choosing grids with
-k_min|τ_start| ≫ 1 changes every frozen-audit number and is P1-07 work
-(LEDGER routing from W1 PHYS3). M4 is not affected: since P1-04 it starts
+and on ``high`` (k ∈ [10⁻³, 10³]) 25 of 64 do. S11 fails on that, and says how
+many. M4 is not affected: since P1-04 it starts
 each of its own modes in the adiabatic vacuum at k/(aH) = 100, on the full
 trajectory, independently of M3's τ grid.
 
@@ -186,18 +190,20 @@ gauge scaling of the coefficients.
 
 from __future__ import annotations
 
+from bisect import bisect_right
 from dataclasses import dataclass
 
 import numpy as np
 from numpy.typing import NDArray
 from scipy.interpolate import CubicSpline
+from scipy.special import hankel1e
 
 from ..domain import Couplings, Potential
 from ..m1_background.background import M_PL_GEV
 from ..m2_scalar import compile_potential
 from ..m2_scalar.natural import KK_N_E, kawai_kim_field, natural_phi_star
-from ..m2_scalar.potentials import RUN_CPU_ALLOWANCE
-from ..m2_scalar.trajectory import Trajectory, solve_trajectory
+from ..m2_scalar.potentials import RUN_CPU_ALLOWANCE, ScalarModel
+from ..m2_scalar.trajectory import Trajectory, field_taylor, solve_trajectory
 from ..m6_gw.primordial import X_START_SPECTRUM
 
 # M3's conformal-time window (pipeline τ-grid): start, and end per precision.
@@ -208,6 +214,9 @@ M3_TAU_END: dict[str, float] = {"fast": -1.0, "standard": -1.0e-1, "high": -1.0e
 # M3_TAU_END["high"]. |β|² and M4's physical ΔN_L (P1-04) are independent of
 # it; M4's legacy proxy and M6's placeholder f_Hz are not.
 A_END_H_END: float = -1.0 / M3_TAU_END["high"]
+# M2's trajectory as the couplings and M4 read it: samples, and the ODE tolerance.
+TRAJECTORY_SAMPLES = 20001
+TRAJECTORY_RTOL = 1e-12
 
 
 def initial_field(pot: Potential) -> float:
@@ -258,10 +267,13 @@ class CouplingArrays:
     Delta: NDArray[np.float64]
     g: NDArray[np.float64]
     a_end_H_end: float
+    # (A_1…A_6, G_0…G_6) at the end of inflation, dʲ ln a/dτʲ and dʲ g/dτʲ, for the UV
+    # terms of the scheme difference (``m4_anomaly.adiabatic.uv_terms``); None when
+    # V′ has no expansion there. From the field equations, not from these samples.
+    end_derivatives: tuple[tuple[float, ...], tuple[float, ...]] | None = None
 
 
-# The largest relative error of F_GB from the first-order GB terms that is
-# accepted: S9's own bound on a run's uncertainty.
+# The largest relative error of F_GB from the first-order GB terms that is accepted.
 MAX_TRUNCATION = 1e-2
 
 
@@ -281,7 +293,7 @@ class TensorValidity:
     max_delta_T: float      # largest |G_T − 1|
     max_Delta: float        # largest |F_T − G_T|
     max_kg: float           # largest |k g|
-    truncation: float       # 2·max(|G_T − 1|, |F_T − G_T|) on M3's τ-window
+    truncation: float       # relative error of F_GB from the first-order GB terms (module docstring)
 
     def summary(self) -> str:
         return (f"smallest G_T {self.min_G_T:.4g}, F_T {self.min_F_T:.4g}; "
@@ -305,6 +317,125 @@ class TensorValidity:
         return None
 
 
+def _plane_wave_integral(tau: NDArray[np.float64], f: NDArray[np.float64] | NDArray[np.complex128],
+                         k: NDArray[np.float64]) -> NDArray[np.complex128]:
+    """∫ f_k(τ) e^{−2ikτ} dτ per k, f (k by τ) linear between the samples and the phase exact.
+
+    The trajectory's samples do not resolve the phase of the highest modes.
+    """
+    h = np.diff(tau)
+    x = 2.0 * k[:, None] * h
+    small = x < 1e-3
+    t = np.where(small, 1.0, x)
+    flat = np.where(small, 1.0 - 0.5j * x - x**2 / 6.0, (1.0 - np.exp(-1j * t)) / (1j * t))
+    slope = np.where(small, 0.5 - 1j * x / 3.0 - x**2 / 8.0, (flat - np.exp(-1j * t)) / (1j * t))
+    start = np.exp(-2j * k[:, None] * tau[:-1])
+    return np.sum(start * h * (f[:, :-1] * flat + np.diff(f, axis=1) * slope), axis=1)
+
+
+def first_order_beta(
+    ar: CouplingArrays, k: NDArray[np.float64], tau_start: float, tau_end: float,
+) -> tuple[NDArray[np.complex128], NDArray[np.complex128], float]:
+    """M3's β_k to first order in the couplings, without M3's solver.
+
+    β = (i/2k) ∫ δω² e^{−2ik(τ−τ_start)} dτ with δω² = λkA + (k²C + B). Returned are the
+    Chern–Simons part for λ = +1, the Gauss–Bonnet part, and the largest ∫|δω²|/2k dτ of the
+    band, which is the size of what the first order leaves out. The parts add in β, so
+
+        |β₊|² − |β₋|² = 4 Re(β_CS β_GB*),   ½(|β₊|² + |β₋|²) = |β_CS|² + |β_GB|²:
+
+    the helicities differ only when both terms are there, and F_GB is quadratic in ξ above
+    its ξ = 0 value. S2 and S3 hold the run to that (``audit.py``).
+
+    δω² is the splines M3 integrates. It is taken as linear between the samples and between
+    those and their midpoints, and the two integrals are extrapolated: a ripple of the
+    potential that M3 resolves would otherwise be off by its curvature, up to 2 %.
+    """
+    aH = ar.a * ar.H
+    near = ar.tau > tau_start - 1.0
+    inside = (ar.tau > tau_start) & (ar.tau < tau_end)
+    splines = [CubicSpline(ar.tau[near], y[near]) for y in (
+        _op(ar.g, ar.N, aH, ar.eps), -_op(ar.delta_T, ar.N, aH, ar.eps), ar.Delta)]
+
+    def integrals(tau: NDArray[np.float64]) -> tuple[NDArray[np.complex128], float]:
+        A, B, C = (spline(tau) for spline in splines)
+        cs, gb = k[:, None] * A, k[:, None] ** 2 * C + B
+        bound = float(np.max(np.trapezoid(np.abs(cs) + np.abs(gb), tau, axis=1) / (2.0 * k)))
+        return np.array([0.5j / k * _plane_wave_integral(tau - tau_start, f, k) for f in (cs, gb)]), bound
+
+    samples = np.concatenate([[tau_start], ar.tau[inside], [tau_end]])
+    halved = np.sort(np.concatenate([samples, 0.5 * (samples[1:] + samples[:-1])]))
+    (coarse, _), (fine, bound) = integrals(samples), integrals(halved)
+    cs, gb = fine + (fine - coarse) / 3.0
+    return cs, gb, bound
+
+
+# k/(aH) from which on a tensor mode is followed in :func:`first_order_chirality`, and where it
+# is taken as frozen. A ripple of ω radians per e-fold acts at k/(aH) = ω/2; the trajectory's
+# samples, 0.003 e-folds apart, do not resolve one of 600.
+_CHIRALITY_X = (300.0, 1.0e-3)
+
+
+def first_order_chirality(ar: CouplingArrays, k: NDArray[np.float64]) -> NDArray[np.float64]:
+    """χ(k) = Σλ|h_λ|²/Σ|h_λ|² at the end of inflation, to first order in the Chern–Simons term.
+
+    Without M6's solver, for modes that are frozen by then. With z_λ² ∝ a²(1 − λkg) and
+    h_λ = h₀ + λh₁ the mode equation gives (a²h₁′)′ + k²a²h₁ = k g′ a²h₀′, hence, from the vacuum on,
+
+        χ = 2 Re(h₁/h₀) = k g(τ_e) + 2 Im ∫ k g′ a² h₀ h₀′ dτ    (h₀(τ_e) real).
+
+    g′ is the trajectory's, so a step or a ripple of the potential counts where it acts. h₀ is
+    the free mode of power-law inflation at the ε with which the mode leaves the horizon,
+    h₀ ∝ x^ν H_ν(x) with x = k|τ| and ν = 3/2 + ε/(1 − ε), for which
+
+        2a² h₀h₀′ = (π/2) x H_ν(x) H_{ν−1}(x)    (→ i(1 + i/x)e^{2ix} for ε → 0).
+
+    For constant g′a this is (π/2) f′H/a, the first order of 2007.08029's Eq. 2.20: −πΘ/16. What it
+    leaves out is the change of ε around the crossing: 2 to 3 % of the largest χ for the last
+    published modes, k = 0.1 a_end H_end, and under 1 % for k below a thousandth of a_end H_end
+    (``tests/unit/test_strict_checks.py``).
+    """
+    aH = ar.a * ar.H
+    ln_aH = np.log(aH)
+    slope = aH * CubicSpline(ar.N, ar.g)(ar.N, 1)  # g′
+    eps = np.interp(np.log(k), ln_aH, ar.eps)
+    first, frozen = (np.minimum(np.searchsorted(ln_aH, np.log(k / x)), len(ln_aH) - 1) for x in _CHIRALITY_X)
+    chi = np.empty(len(k))
+    for i, (kk, nu, lo, hi) in enumerate(zip(k, 1.5 + eps / (1.0 - eps), first, frozen, strict=True)):
+        tau = ar.tau[lo : hi + 1]
+        x = -kk * tau
+        u = np.linspace(np.log(x[-1]), np.log(x[0]), 160)  # the kernel without its phase is smooth in ln x
+        kernel = -0.5j * np.pi * np.exp(u) * hankel1e(nu, np.exp(u)) * hankel1e(nu - 1.0, np.exp(u))
+        f = kk * slope[lo : hi + 1] * CubicSpline(u, kernel)(np.log(x))
+        # Before the first sample the mode is in its adiabatic vacuum: the integral's end-point term.
+        before = 0.5j / kk * f[0] * np.exp(2j * x[0])
+        chi[i] = (_plane_wave_integral(tau, f[None, :], np.array([kk]))[0] + before).real + kk * ar.g[hi]
+    return chi
+
+
+def _gauss_bonnet_truncation(ar: CouplingArrays, k: NDArray[np.float64],
+                             window: NDArray[np.bool_]) -> float:
+    """How far the first-order GB coefficients put F_GB off, from the coefficients themselves.
+
+    |β_k|² ∝ |∫ δω² e^{−2ikτ} dτ|² to first order in δω², once with M3's
+    δω² = k² Δ + B and once with the exact k² Δ/Q − (z″/z − a″/a), Q = 1 + δ_T, z² ∝ a² Q.
+    Returns Σ_k of the difference over Σ_k of the first (the CS part is left out: with
+    it F_GB is larger and the relative error smaller).
+    """
+    aH = ar.a * ar.H
+    Q = 1.0 + ar.delta_T
+    if not np.all(Q[window] > 0.0):
+        return 0.0  # a ghost, which TensorValidity.problem reports
+    op = _op(ar.delta_T, ar.N, aH, ar.eps)
+    lnQ1 = aH * CubicSpline(ar.N, ar.delta_T)(ar.N, 1) / Q
+    first, exact = (
+        np.abs(_plane_wave_integral(ar.tau[window], k[:, None] ** 2 * C[window] + B[window], k) / k) ** 2
+        for C, B in ((ar.Delta, -op), (ar.Delta / Q, 0.25 * lnQ1**2 - op / Q))
+    )
+    total = float(np.sum(first))
+    return float(np.sum(np.abs(exact - first))) / total if total > 0.0 else 0.0
+
+
 def tensor_validity(arrays: CouplingArrays, k_modes: NDArray[np.float64], tau_start: float,
                     tau_end: float, x_start: float = X_START_SPECTRUM) -> TensorValidity:
     """:class:`TensorValidity` for M3's window [τ_start, τ_end] and the k band."""
@@ -317,7 +448,8 @@ def tensor_validity(arrays: CouplingArrays, k_modes: NDArray[np.float64], tau_st
     min_q = min_p = np.inf
     max_kg = 0.0
     first = len(ar.N) - 1
-    for k in np.asarray(k_modes, dtype=float):
+    band = np.asarray(k_modes, dtype=float)
+    for k in band:
         reached = (ar.tau >= tau_start) | (k <= x_start * aH)
         i = int(np.argmax(reached))
         first = min(first, i)
@@ -330,8 +462,10 @@ def tensor_validity(arrays: CouplingArrays, k_modes: NDArray[np.float64], tau_st
         min_Q=min_q, min_P=min_p,
         max_delta_T=float(np.max(np.abs(ar.delta_T[first:]))),
         max_Delta=float(np.max(np.abs(ar.Delta[first:]))), max_kg=max_kg,
-        truncation=2.0 * float(max(np.max(np.abs(ar.delta_T[window])),
-                                   np.max(np.abs(ar.Delta[window])))),
+        truncation=max(
+            2.0 * float(max(np.max(np.abs(ar.delta_T[window])), np.max(np.abs(ar.Delta[window])))),
+            _gauss_bonnet_truncation(ar, band, window),
+        ),
     )
 
 
@@ -343,13 +477,29 @@ def kawai_kim_equivalents(phi: float, f_a: float, *, delta: float = -1.0,
     with φ_KK = π f_a − φ. The record behind the P1-08 comparison; no run path
     uses it. ``phi`` and ``f_a`` in M_Pl, 0 ≤ φ ≤ π f_a.
     """
-    t = float(np.exp(kawai_kim_field(phi, f_a)))
-    # E₂(i t) = 1 − 24 Σ n qⁿ/(1 − qⁿ), q = e^{−2πt} (t ≥ 1 here: q < 2e-3).
-    n = np.arange(1.0, 9.0)
-    qn = np.exp(-2.0 * np.pi * t * n)
-    E2 = 1.0 - 24.0 * float(np.sum(n * qn / (1.0 - qn)))
-    xi_kk_prime = -delta * (1.0 - (np.pi / 3.0) * t * E2)
+    from .benchmarks.kawai_kim import coupling_derivatives  # the one place ξ_KK′ is written
+
+    xi_kk_prime = coupling_derivatives(kawai_kim_field(phi, f_a), delta)[0]
     return float(-xi_kk_prime / 8.0), -gamma / 2.0
+
+
+class _Pointwise:
+    """A CubicSpline at one point: scipy's own value without its call overhead.
+
+    M3's solver asks for one point at a time, 2·10³ to 8·10⁵ times a run
+    (``TensorBackground.values`` does the same for M4's columns).
+    """
+
+    def __init__(self, spline: CubicSpline) -> None:
+        self._knots: list[float] = spline.x.tolist()
+        self._pieces: list[list[float]] = spline.c.T.tolist()
+
+    def __call__(self, t: float) -> float:
+        t = float(t)
+        i = min(max(bisect_right(self._knots, t) - 1, 0), len(self._pieces) - 1)
+        c3, c2, c1, c0 = self._pieces[i]
+        x = t - self._knots[i]
+        return c0 + c1 * x + c2 * (x * x) + c3 * (x * x * x)
 
 
 @dataclass
@@ -370,16 +520,19 @@ class CouplingProfile:
     # P1-04: the full-window arrays M4 builds its tensor background from.
     arrays: CouplingArrays | None = None
 
+    def __post_init__(self) -> None:
+        self._at = tuple(map(_Pointwise, (self._A, self._B, self._C)))
+
     def A_of_tau(self, tau: float) -> NDArray[np.float64]:
-        v = float(self._A(tau))
+        v = self._at[0](tau)
         return np.array([+v, -v])
 
     def B_of_tau(self, tau: float) -> NDArray[np.float64]:
-        v = float(self._B(tau))
+        v = self._at[1](tau)
         return np.array([v, v])
 
     def C_of_tau(self, tau: float) -> NDArray[np.float64]:
-        v = float(self._C(tau))
+        v = self._at[2](tau)
         return np.array([v, v])
 
     def a_of_tau(self, tau: float) -> float:
@@ -393,22 +546,49 @@ def _op(y: NDArray[np.float64], N: NDArray[np.float64], aH: NDArray[np.float64],
     return aH**2 * (0.5 * s(N, 2) + 0.5 * (3.0 - eps) * s(N, 1))
 
 
+def _end_derivatives(
+    model: ScalarModel, params: dict[str, float], phi: float, dphi_dt: float, a_end: float, f_phi: float,
+) -> tuple[tuple[float, ...], tuple[float, ...]] | None:
+    """:attr:`CouplingArrays.end_derivatives`: ln a and g = f_φ φ̇/a, with d/dτ = a d/dt."""
+    try:
+        pd, H = field_taylor(model, params, phi, dphi_dt, order=8)
+    except ValueError:
+        return None
+    a, inv_a = np.array([a_end]), np.array([1.0 / a_end])
+    for n in range(len(H) - 1):
+        a, inv_a = (np.append(a, np.convolve(a, H)[n] / (n + 1)),
+                    np.append(inv_a, -np.convolve(inv_a, H)[n] / (n + 1)))
+
+    def chain(series: NDArray[np.float64], count: int) -> tuple[float, ...]:
+        out = [float(series[0])]
+        for _ in range(count - 1):
+            series = np.convolve(a, series[1:] * np.arange(1, len(series)))[: len(series) - 1]
+            out.append(float(series[0]))
+        return tuple(out)
+
+    return chain(np.convolve(a, H)[: len(a)], 6), chain(f_phi * np.convolve(pd, inv_a)[: len(a)], 7)
+
+
 def coupling_profile(
     pot: Potential,
     couplings: Couplings,
     tau_start: float = M3_TAU_START,
     *,
     a_end_H_end: float = A_END_H_END,
+    n_out: int = TRAJECTORY_SAMPLES,
+    rtol: float = TRAJECTORY_RTOL,
 ) -> CouplingProfile:
     """Build the physical coupling profile for one RunConfig.
 
     ``a_end_H_end`` is exposed only so the gauge scaling in the module
     docstring can be tested; the pipeline always uses ``A_END_H_END``.
+    ``n_out`` and ``rtol`` are M2's samples and tolerance: the uncertainty budget
+    builds the background a second time with half and ten times them (P1-07).
     """
     pot = pot.engine()  # M2's units (no-op for a converted potential)
     model = compile_potential(pot, cpu_allowance=RUN_CPU_ALLOWANCE)
     params = dict(pot.params)
-    tr = solve_trajectory(model, params, initial_field(pot), N_after_end=0.0, n_out=20001)
+    tr = solve_trajectory(model, params, initial_field(pot), N_after_end=0.0, n_out=n_out, rtol=rtol)
     if tr.N_end_inflation is None:
         msg = "potential did not end inflation within N_max; cannot place M3's window"
         raise ValueError(msg)
@@ -448,7 +628,10 @@ def coupling_profile(
         _A=CubicSpline(t, Ap[keep]), _B=CubicSpline(t, Bv[keep]), _C=CubicSpline(t, Cv[keep]),
         _lna=CubicSpline(t, np.log(a[keep])),
         arrays=CouplingArrays(N=N, tau=tau, a=a, H=H, eps=eps, delta_T=delta, Delta=Cv, g=g,
-                              a_end_H_end=float(a_end_H_end)),
+                              a_end_H_end=float(a_end_H_end),
+                              end_derivatives=_end_derivatives(
+                                  model, params, float(tr.phi[m][-1]), float(H[-1] * x[-1]),
+                                  float(a[-1]), f_phi)),
     )
 
 
@@ -461,6 +644,8 @@ __all__ = [
     "CouplingProfile",
     "TensorValidity",
     "coupling_profile",
+    "first_order_beta",
+    "first_order_chirality",
     "initial_field",
     "kawai_kim_equivalents",
     "tensor_validity",

@@ -1,9 +1,9 @@
-"""P1-04 measurements on the Kawai–Kim configuration (evidence for docs/build/evidence/P1-04.md).
+"""P1-04 and P1-07 measurements on the Kawai–Kim configuration (docs/build/evidence/P1-04.md, P1-07.md).
 
 Runs the default pipeline on the ``kawai-kim-natural`` fixture's config at the
 requested precisions and prints one JSON object per precision: M4's ΔN_L, the
-independent V4 route, the diagnostics behind ``eta_B_refusal`` and the S1–S15
-verdicts. With ``--mutations`` it also re-runs M4's physical path with one
+independent V4 route, the diagnostics behind ``eta_B_refusal``, every component of
+the uncertainty budget, the S1–S15 verdicts and the time. With ``--mutations`` it also re-runs M4's physical path with one
 ingredient perturbed at a time (the mutations of
 ``tests/unit/test_m4_v4_route.py``) and prints the V4 disagreement of each.
 
@@ -31,6 +31,7 @@ from ucgle_f1.m4_anomaly import physical
 from ucgle_f1.m4_anomaly.v4_route import relative_disagreement, spectral_lepton_number
 from ucgle_f1.m6_gw.primordial import chiral_tensor_spectrum
 from ucgle_f1.m7_infer.audit import run_audit
+from ucgle_f1.m7_infer.budget import components
 from ucgle_f1.m7_infer.couplings import M3_TAU_START, coupling_profile
 from ucgle_f1.m7_infer.pipeline import RunPipeline, _budget_total, eta_B_refusal
 
@@ -88,9 +89,9 @@ def _f(x: float | None) -> float | None:
 
 def measure(precision: str) -> dict[str, object]:
     cfg = config(precision)
-    t0 = time.perf_counter()
+    t0, c0 = time.perf_counter(), time.process_time()
     pr = RunPipeline(seed=0).run(cfg)
-    wall = time.perf_counter() - t0
+    wall, cpu = time.perf_counter() - t0, time.process_time() - c0
     an = pr.anomaly
     checks = {c.id: (c.verdict, c.value) for c in run_audit(pr)}
     return {
@@ -100,7 +101,8 @@ def measure(precision: str) -> dict[str, object]:
         "delta_N_L": an.delta_N_L,
         "delta_N_L_V4_route": an.delta_Q_A_V4,
         "v4_rel_disagreement": an.v4_rel_disagreement,
-        "budget_total": _budget_total(pr).total,
+        "budget": _budget_total(pr).model_dump(),
+        "budget_components": {c.id: c.value for c in components(pr)},
         "eq7_self_consistency": an.eq7_self_consistency,
         "normalisation_residual": an.normalisation_residual,
         "start_sensitivity": an.start_sensitivity,
@@ -114,6 +116,7 @@ def measure(precision: str) -> dict[str, object]:
         "audit_passed": sum(1 for v, _ in checks.values() if v.startswith("PASS")),
         "module_seconds": pr.module_seconds,
         "wall_seconds": wall,
+        "cpu_seconds": cpu,
     }
 
 

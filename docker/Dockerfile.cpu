@@ -36,7 +36,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     UV_PYTHON_DOWNLOADS=never \
     UV_PROJECT_ENVIRONMENT=/opt/qcompass/.venv
 # No system packages: every locked dependency ships a manylinux/pure-Python
-# wheel, and the numerical wheels vendor their own BLAS/OpenMP runtimes.
+# wheel (the one sdist, progressbar, is pure Python), and the
+# numerical wheels vendor their own BLAS/OpenMP runtimes.
 WORKDIR /opt/qcompass
 COPY pyproject.toml uv.lock README.md NOTICE ./
 COPY backend backend
@@ -45,7 +46,7 @@ COPY workers workers
 COPY supabase/migrations supabase/migrations
 # The API, the worker and every domain plugin, without dev tooling.
 ARG QPU=
-RUN uv sync --frozen --no-dev --all-packages --extra qcompass --extra viz --extra cosmo ${QPU} \
+RUN uv sync --frozen --no-dev --all-packages --extra qcompass --extra viz --extra boltzmann --extra cosmo ${QPU} \
     && rm -rf /root/.cache
 
 # ── runtime: no compilers, unprivileged user ─────────────────────────

@@ -83,6 +83,12 @@
       "source": "https://arxiv.org/abs/1904.10246",
       "checked": "2026-12-22"
     },
+    "1911.02657": {
+      "title": "Gravitational leptogenesis with kination and gravitational reheating",
+      "doi": "10.1088/1475-7516/2020/01/016",
+      "source": "https://arxiv.org/abs/1911.02657",
+      "checked": "2026-12-22"
+    },
     "1912.01132": {
       "title": "Big-Bang Nucleosynthesis After Planck",
       "doi": "10.1088/1475-7516/2020/03/010",
@@ -196,6 +202,18 @@
       "title": "Introduction to the Bethe ansatz II",
       "doi": "10.1063/1.168740",
       "source": "https://arxiv.org/abs/cond-mat/9809163",
+      "checked": "2026-12-22"
+    },
+    "2301.05722": {
+      "title": "ULYSSES, Universal LeptogeneSiS Equation Solver: version 2",
+      "doi": "10.1016/j.cpc.2023.108834",
+      "source": "https://arxiv.org/abs/2301.05722",
+      "checked": "2026-12-22"
+    },
+    "hep-ph/0401240": {
+      "title": "Leptogenesis for Pedestrians",
+      "doi": "10.1016/j.aop.2004.02.003",
+      "source": "https://arxiv.org/abs/hep-ph/0401240",
       "checked": "2026-12-22"
     },
     "0705.3701": {
@@ -609,7 +627,15 @@
       "entry": "V5",
       "id": "2403.09373",
       "where": "abstract",
-      "says": "Propagation of gravitational waves in CS-GB gravity. We did not find a ghost bound in it (LEDGER, Decision 23).",
+      "says": "Propagation of gravitational waves in CS-GB gravity. We did not find a ghost bound in it (LEDGER, Decision 23), and no check cites it for one.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "backend/src/ucgle_f1/m8_agent/bibliography.json",
+      "entry": "GHOST",
+      "id": "1911.02657",
+      "where": "Eqs. (2.13) to (2.16)",
+      "says": "The condition that no helicity is a ghost below the Planck mass.",
       "checked": "2026-12-22"
     },
     {
@@ -673,15 +699,23 @@
       "entry": "S6",
       "id": "2007.08029",
       "where": "Eqs. (3.15) to (3.21)",
-      "says": "The adiabatic subtraction of <RR̃> whose remainder the check measures.",
+      "says": "The adiabatic subtraction of <RR̃>, and the Λ² and ln Λ terms that the fourth order leaves. The check measures how much of n_L sits at the UV end of the run's band, which on a band outside the horizon is not that remainder.",
       "checked": "2026-12-22"
     },
     {
       "file": "backend/src/ucgle_f1/m7_infer/audit.py",
       "entry": "S8",
-      "id": "1807.06209",
-      "where": "Table 2, column TT,TE,EE+lowE+lensing",
-      "says": "Ω_b h² = 0.02237 ± 0.00015, from which the observed η_B ≈ 6.1e-10 follows. The band around it is our own.",
+      "id": "1702.07689",
+      "where": "p. 4, text after Eq. (20)",
+      "says": "The sphaleron conversion factor n_B/n_L = -28/79.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "backend/src/ucgle_f1/m7_infer/audit.py",
+      "entry": "S8",
+      "id": "2007.08029",
+      "where": "text before Eq. (2.31)",
+      "says": "n_B = -28/79 n_L, with the standard sphalerons above the electroweak scale.",
       "checked": "2026-12-22"
     },
     {
@@ -695,17 +729,17 @@
     {
       "file": "backend/src/ucgle_f1/m7_infer/audit.py",
       "entry": "S10",
-      "id": "2403.09373",
-      "where": "abstract",
-      "says": "Propagation of gravitational waves in CS-GB gravity. We did not find a ghost bound in it (LEDGER, Decision 23); P1-08 sets this reference.",
+      "id": "1911.02657",
+      "where": "Eqs. (2.13) to (2.16)",
+      "says": "A helicity becomes a ghost at k_phys = 8H/Θ, which must not lie below the cutoff of the theory; with the Planck mass as cutoff, Θ ≲ H/M_Pl.",
       "checked": "2026-12-22"
     },
     {
       "file": "backend/src/ucgle_f1/m7_infer/audit.py",
       "entry": "S13",
-      "id": "2403.09373",
-      "where": "Eqs. (39) to (43)",
-      "says": "The propagation equations of the right- and left-circular polarisations differ. The bound |χ| ≤ 1 is from the definition of χ, not from the paper.",
+      "id": "2007.08029",
+      "where": "Eqs. (2.9), (2.19) and (2.20)",
+      "says": "The two helicities' modes for a constant Θ in de Sitter space. Their late-time power differs by χ = -πΘ/16 to first order, which is our expansion of the Whittaker function; the paper does not print it.",
       "checked": "2026-12-22"
     },
     {
@@ -713,7 +747,7 @@
       "entry": "S14",
       "id": "1807.06209",
       "where": "Table 2, column TT,TE,EE+lowE+lensing",
-      "says": "Ω_b h² = 0.02237 ± 0.00015, from which the observed η_B ≈ 6.1e-10 follows. The band around it is our own.",
+      "says": "Ω_b h² = 0.02237 ± 0.00015, from which the observed η_B ≈ 6.1e-10 follows, which the check compares with.",
       "checked": "2026-12-22"
     },
     {
@@ -721,7 +755,7 @@
       "entry": "S15",
       "id": "1702.07689",
       "where": "title page",
-      "says": "One of the five papers the other checks cite, which S15 lists.",
+      "says": "One of the six papers the other checks cite, which S15 lists.",
       "checked": "2026-12-22"
     },
     {
@@ -729,7 +763,7 @@
       "entry": "S15",
       "id": "2007.08029",
       "where": "title page",
-      "says": "One of the five papers the other checks cite, which S15 lists.",
+      "says": "One of the six papers the other checks cite, which S15 lists.",
       "checked": "2026-12-22"
     },
     {
@@ -737,7 +771,7 @@
       "entry": "S15",
       "id": "2412.09490",
       "where": "title page",
-      "says": "One of the five papers the other checks cite, which S15 lists.",
+      "says": "One of the six papers the other checks cite, which S15 lists.",
       "checked": "2026-12-22"
     },
     {
@@ -745,7 +779,15 @@
       "entry": "S15",
       "id": "2403.09373",
       "where": "title page",
-      "says": "One of the five papers the other checks cite, which S15 lists.",
+      "says": "One of the six papers the other checks cite, which S15 lists.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "backend/src/ucgle_f1/m7_infer/audit.py",
+      "entry": "S15",
+      "id": "1911.02657",
+      "where": "title page",
+      "says": "One of the six papers the other checks cite, which S15 lists.",
       "checked": "2026-12-22"
     },
     {
@@ -753,7 +795,7 @@
       "entry": "S15",
       "id": "1807.06209",
       "where": "title page",
-      "says": "One of the five papers the other checks cite, which S15 lists.",
+      "says": "One of the six papers the other checks cite, which S15 lists.",
       "checked": "2026-12-22"
     },
     {
@@ -1013,6 +1055,14 @@
       "checked": "2026-12-22"
     },
     {
+      "file": "physics/reference_values/locked/2007.09150.yaml",
+      "entry": "normalisation_factor",
+      "id": "2007.09150",
+      "where": "Eq. (14), p. 5",
+      "says": "Baryons per photon today from B − L per photon in the hot plasma. The tolerance is half of the last printed digit. Printed: η_B = 28/79 · 1/27 N_{B−L} = 0.013 N_{B−L}.",
+      "checked": "2026-12-22"
+    },
+    {
       "file": "physics/reference_values/locked/2008.12619.yaml",
       "entry": "r_five_sigma",
       "id": "2008.12619",
@@ -1242,6 +1292,54 @@
       "id": "2607.15666",
       "where": "p. 28",
       "says": "CMB-S4, \"to be funded jointly by the DOE and the NSF\", \"was cancelled\". Not the agencies' own statement.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "backend/src/ucgle_f1/m5_boltzmann/ulysses_bridge.py",
+      "entry": "",
+      "id": "1702.07689",
+      "where": "after Eq. (20), p. 4",
+      "says": "n_B/n_L = −28/79; the observed baryon density corresponds to n_L/s ≈ 2.4 × 10⁻¹⁰.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "backend/src/ucgle_f1/m5_boltzmann/ulysses_bridge.py",
+      "entry": "",
+      "id": "2007.08029",
+      "where": "after Eq. (2.24), p. 6, and before Eq. (2.31), p. 7",
+      "says": "With three heavy right-handed neutrinos of a common mass M_R, N_{R−L} = −3 below M_R. n_B = −28/79 n_L.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "backend/src/ucgle_f1/m5_boltzmann/ulysses_bridge.py",
+      "entry": "",
+      "id": "2007.09150",
+      "where": "Eqs. (13) and (14), p. 5",
+      "says": "Y_B = η_B · 45 ζ(3)/(π⁴ g_{*,s}) with g_{*,s} = 43/11; η_B = 28/79 · 1/27 N_{B−L} = 0.013 N_{B−L}.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "backend/src/ucgle_f1/m5_boltzmann/ulysses_bridge.py",
+      "entry": "",
+      "id": "2301.05722",
+      "where": "before Eq. (9), p. 9",
+      "says": "T_ew ≈ 131.7 GeV, the temperature of sphaleron decoupling.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "backend/src/ucgle_f1/m5_boltzmann/ulysses_bridge.py",
+      "entry": "",
+      "id": "1807.06209",
+      "where": "Eq. (63b)",
+      "says": "Σm_ν < 0.12 eV (95 %, TT,TE,EE+lowE+lensing+BAO).",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "backend/src/ucgle_f1/m5_boltzmann/ulysses_bridge.py",
+      "entry": "",
+      "id": "hep-ph/0401240",
+      "where": "Eqs. (130), (131) and (136), pp. 35 and 36",
+      "says": "ΔW(z) ≃ (ω/z²)(M_1/10¹⁰ GeV)(m̄/eV)² with ω ≃ 0.186; from z_B on it multiplies the asymmetry by exp(−(ω/z_B)(M_1/10¹⁰ GeV)(m̄/eV)²).",
       "checked": "2026-12-22"
     },
     {
