@@ -459,3 +459,4 @@ on 4 CPUs shared with other lanes.
 - After: the same command, 7 passed, exit 0.
 - Checker suites on the fixed code: `test_r5_caps_round3.py test_r5_caps_round4.py test_r5_caps_potential_bounds.py` 286 passed, exit 0; `test_r4_api_potential_caps.py test_potential_vectors.py test_frontend_potential_configs.py test_security_gate1_worker.py unit/test_m2.py` 154 passed, exit 0.
 - sympy 1.14.0, mpmath 1.3.0, numpy 2.2.6, Python 3.13.
+- F3 before (`8343894` sources, new tests): `pytest -q tests/test_r5_caps_round4.py -k f3`: 3 failed, exit 1. After: 3 passed, exit 0. The seven checker files together: 405 passed, exit 0.

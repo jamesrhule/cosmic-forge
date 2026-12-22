@@ -132,7 +132,41 @@ def test_f1_merged_surds_never_reach_a_primality_test_of_a_huge_integer(route: s
     assert seconds < 6.0, (route, seconds)
 
 
-@pytest.mark.parametrize("mu", [16.5, 20.0])
+def _symbolic_surds(n: int, term: str) -> list[str]:
+    """``term`` for n distinct 30-digit primes P: (53*P**-33)**A stays below float64's
+    range, and equal symbolic exponents merge the bases into one long integer."""
+    primes = [sp.nextprime(10**29 + 7 * i * 10**27) for i in range(1, n + 1)]
+    return [term.format(P=p, i=i) for i, p in enumerate(primes, 1)]
+
+
+@pytest.mark.parametrize(("name", "source"), [
+    ("quotient", f"V0*phi**2/(1+{'+'.join(_symbolic_surds(12, '(53*{P}**-33)**A*phi**{i}'))})"),
+    ("tanh", f"tanh({'+'.join(_symbolic_surds(36, '(53*{P}**-33)**A*phi**{i}'))})"),
+])
+def test_f3_symbolic_exponents_reach_no_primality_test_of_a_huge_integer(
+    name: str, source: str,
+) -> None:
+    """Accepted or refused, but soon: sympy asks its questions in a random order."""
+    assert len(source) <= 4096
+    _out, seconds = _compiled_in_a_child(source, limit=30)
+    assert seconds < 9.0, (name, seconds)
+
+
+def test_f3_the_primality_test_is_sympys_own_outside_the_limits() -> None:
+    from sympy.ntheory.primetest import isprime
+
+    from ucgle_f1.m2_scalar import exact_powers
+
+    long = 2**4423 - 1  # a Mersenne prime of 4423 bits
+    assert isprime(long)
+    with exact_powers.limited_powers():
+        assert isprime(2**2203 - 1) and not isprime(2**2203 + 1)
+        with pytest.raises(exact_powers.TooManyDigits):
+            isprime(long)
+    assert isprime(long)
+
+
+@pytest.mark.parametrize("mu", [16.5, 20.0, 60.0])
 def test_f2_a_second_derivative_too_costly_to_evaluate_is_no_reason_to_refuse(mu: float) -> None:
     """V'' overflows float64 near the bump, and exp(-exp(exp(mu))) in mpmath needs
     millions of digits of ln 2. V and V' are finite, and the run uses no V''."""

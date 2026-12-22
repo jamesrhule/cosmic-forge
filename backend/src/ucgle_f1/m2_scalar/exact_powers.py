@@ -23,8 +23,13 @@ the integer about to be computed is known.
   float64's range the power is left as it is written, which has the same value
   and is what sympy itself does when it finds nothing to pull out.
 
-Both apply only within :func:`limited_powers`, on the thread that entered it:
-the two methods are sympy's own everywhere else.
+* The primality test itself refuses an integer that long, too. Sympy also asks
+  it about the base of a power with a symbolic exponent (``n**a``, whose equal
+  exponents merge the bases just as well), through assumption queries made in a
+  random order.
+
+All of it applies only within :func:`limited_powers`, on the thread that entered
+it: the functions are sympy's own everywhere else.
 """
 
 from __future__ import annotations
@@ -38,6 +43,7 @@ from contextlib import contextmanager
 
 import sympy as sp
 from sympy.core.cache import clear_cache
+from sympy.ntheory import factor_, primetest
 
 # 30,000 digits: far beyond any constant the caps accept (1000), and computed
 # in well under a millisecond.
@@ -109,3 +115,21 @@ def _limit(cls: type[sp.Rational]) -> None:
 
 _limit(sp.Rational)
 _limit(sp.Integer)
+
+
+def _limit_primality_test() -> None:
+    original: Callable[[int], bool] = primetest.isprime
+
+    @functools.wraps(original)
+    def isprime(n: int) -> bool:
+        # (Raised, not answered "unknown": is_prime and is_composite would then
+        # ask each other without end.)
+        if _THREAD.limited and int(n).bit_length() > MAX_ROOT_BASE_BITS:
+            raise TooManyDigits
+        return original(n)
+
+    primetest.isprime = isprime  # Integer._eval_is_prime imports it at each call
+    factor_.isprime = isprime
+
+
+_limit_primality_test()

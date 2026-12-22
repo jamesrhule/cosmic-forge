@@ -134,11 +134,12 @@ and distance-from-1 floors (R5-2), `tanh`'s disk and pole bounds (R5-3),
 
 | ID | Finding | Fix |
 |---|---|---|
-| F1 | MEDIUM, two routes: surds with one exponent merge into one root, their bases multiply, and sympy tests the merged integer (up to 40,000 bits) for primality in one C call. `exp` of a sum of logs was a regression against `12f8b50`; the chain rule reached it on every version. | `exact_powers.py` refuses a fractional power of an integer longer than `MAX_ROOT_BASE_BITS` (4096 bits; no constant the caps accept is longer than 3322). The statement that exact powers were the only long C calls was not true; this was the other one found. |
+| F1 | MEDIUM, two routes: surds with one exponent merge into one root, their bases multiply, and sympy tests the merged integer (up to 40,000 bits) for primality in one C call. `exp` of a sum of logs was a regression against `12f8b50`; the chain rule reached it on every version. | `exact_powers.py` refuses a fractional power of an integer longer than `MAX_ROOT_BASE_BITS` (4096 bits; no constant the caps accept is longer than 3322). The statement that exact powers were the only long C calls was not true; this and F3 were the others found. |
 | F2 | LOW: the mpmath evaluation of a V'' that overflows float64 had no limit. | One CPU second; what cannot be shown cheaply to be infinite is accepted, because the run never evaluates V''. |
 
 Pinned by `test_r5_caps_round4.py::test_f1_*` (5 routes; 4 hang on `ebbaca9`) and `::test_f2_*` (both hang there).
-Left as residuals: a literal Fermi step about 0.007 wide is refused although the same step with parameters is accepted; V' that becomes NaN later in the run fails in the worker with an unclear message; three NITs in the linter and these notes (usability re-check of `ebbaca9`).
+**F3**, from the check of F1 (rated MEDIUM by that verifier's brief, LOW by LOOP §5.4, fixed without a further review round): sympy also tests the base of `n**a` with a symbolic exponent for primality, through assumption queries it makes in a random order. An accepted potential could then block the worker's own compile for about a minute before it was refused; the submit check stops at 10 s. No wrong number was shown and nobody else's work was affected. The limit now sits in the primality test itself. The verifier's nine payloads, up to 60 s of CPU before, take 1.1 to 3.2 s (three runs each). Pinned by `::test_f3_*`. A V'' whose exponent is beyond mpmath's reach is accepted, too (F2).
+Left as residuals: a compile near these limits can pass at submit and be refused in the worker, because sympy's query order is random; one refusal shows Python's raw "4300 digits" message; a literal Fermi step about 0.007 wide is refused although the same step with parameters is accepted; V' that becomes NaN later in the run fails in the worker with an unclear message; three NITs in the linter and these notes (usability re-check of `ebbaca9`).
 
 ## Decision-by-build (proposed)
 

@@ -219,9 +219,11 @@ def _value_without_overflow(symbols: tuple[sp.Symbol, ...], expr: sp.Expr, *args
                 return type(exc).__name__
 
     try:
-        return potentials._within_cpu_time(_OVERFLOW_CHECK_SECONDS, "evaluating", value)
+        result = potentials._within_cpu_time(_OVERFLOW_CHECK_SECONDS, "evaluating", value)
     except ValueError:
         return 0.0
+    # An exponent beyond even mpmath's reach is not a value shown to be infinite.
+    return 0.0 if result == "OverflowError" else result
 
 
 def _is_finite(value: Any) -> bool:
