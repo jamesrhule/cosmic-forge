@@ -1,0 +1,25 @@
+QCompass
+Copyright QCompass authors
+
+This repository is distributed under the MIT licence. It contains code adapted
+from the projects below (PLAN R11). Each keeps its own licence, next to the
+code; the files say what was changed.
+
+QREChem
+  https://github.com/Argonne-QIS/QREChem
+  commit 72cbcec64576e4c2923eed183fc7de202434e2aa (2023-05-30)
+  Copyright 2023 Argonne National Laboratory
+  Apache License 2.0
+  packages/qcompass-core/src/qcompass_core/m12_resource_estimator/_vendor/qrechem/
+
+TFermion
+  https://github.com/PabloAMC/TFermion
+  commit 32ef119c69f74638cf852e0f69722945e3519df4 (2022-07-20)
+  Copyright 2021 The TFermion Authors.
+  TFermion was created and developed on 27/10/2021 by:
+  Pablo Antonio Moreno Casares (Universidad Complutense de Madrid)
+  Roberto Campos Ortiz (Universidad Complutense de Madrid)
+  Apache License 2.0
+  packages/qcompass-core/src/qcompass_core/m12_resource_estimator/_vendor/tfermion/
+  The numbers of its parameters/ and results/ files that
+  packages/qcompass-core/tests/test_m12.py compares with are its authors' too.
