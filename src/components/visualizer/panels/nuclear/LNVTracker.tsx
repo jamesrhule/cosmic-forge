@@ -42,7 +42,7 @@ export function LNVTracker({ frames, frame }: LNVTrackerProps) {
     <PanelShell
       title={structured ? "LNV tracker (ΔL, ΔB, rate)" : "LNV indicator"}
       empty={!structured && !indicator}
-      bodyClassName="grid grid-rows-[auto_1fr] gap-2 p-2"
+      bodyClassName="grid grid-rows-[auto_minmax(0,1fr)] gap-2 p-2"
       caption={
         indicator && !structured ? (
           <>
@@ -84,33 +84,36 @@ export function LNVTracker({ frames, frame }: LNVTrackerProps) {
       ) : (
         <>
           <div className="text-[11px] text-muted-foreground">0 → τ</div>
-          <svg
-            viewBox={`0 0 ${Math.max(1, frames.length)} 1`}
-            preserveAspectRatio="none"
-            className="h-full w-full"
-            role="img"
-            aria-label="LNV tracker"
-          >
-            {frames.map((f, i) => (
-              <rect
-                key={i}
-                x={i}
-                y={0}
-                width={0.92}
-                height={1}
-                fill={
-                  f.lnv_indicator === null
-                    ? "transparent"
-                    : f.lnv_indicator > 0.5
-                      ? "hsl(0 70% 55%)"
-                      : "hsl(220 10% 80%)"
-                }
-                fillOpacity={0.8}
-                stroke={f.tau === frame?.tau ? "currentColor" : "none"}
-                strokeWidth={0.04}
-              />
-            ))}
-          </svg>
+          {/* Placed absolutely: WebKit sizes an svg in a grid row by its viewBox, over the caption. */}
+          <div className="relative min-h-0">
+            <svg
+              viewBox={`0 0 ${Math.max(1, frames.length)} 1`}
+              preserveAspectRatio="none"
+              className="absolute inset-0 h-full w-full"
+              role="img"
+              aria-label="LNV tracker"
+            >
+              {frames.map((f, i) => (
+                <rect
+                  key={i}
+                  x={i}
+                  y={0}
+                  width={0.92}
+                  height={1}
+                  fill={
+                    f.lnv_indicator === null
+                      ? "transparent"
+                      : f.lnv_indicator > 0.5
+                        ? "hsl(0 70% 55%)"
+                        : "hsl(220 10% 80%)"
+                  }
+                  fillOpacity={0.8}
+                  stroke={f.tau === frame?.tau ? "currentColor" : "none"}
+                  strokeWidth={0.04}
+                />
+              ))}
+            </svg>
+          </div>
         </>
       )}
     </PanelShell>

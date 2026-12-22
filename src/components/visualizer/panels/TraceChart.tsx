@@ -27,7 +27,9 @@ export function TraceChart({
     </text>
   );
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img" aria-label={label}>
+    // No taller than a panel leaves room for: in one as wide as the page the lower half of
+    // the curve was below its edge.
+    <svg viewBox={`0 0 ${W} ${H}`} className="h-auto max-h-60 w-full" role="img" aria-label={label}>
       <path
         d={`M ${LEFT} ${PAD} V ${H - PAD} H ${W - PAD}`}
         fill="none"

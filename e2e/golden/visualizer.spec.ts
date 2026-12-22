@@ -61,6 +61,20 @@ for (const [domain, run] of DOMAINS)
     await expect(surface).toBeVisible();
     await expect(page.getByTestId("synthetic-fixture-label")).toBeVisible();
     await still(page);
+    // What a panel draws stays inside it: an image would freeze the fault, not find it.
+    const out = await surface.evaluate((root) =>
+      [...root.querySelectorAll("svg, canvas, table")].flatMap((drawing) => {
+        const panel = drawing.closest(".overflow-hidden");
+        if (!panel) return [];
+        const [d, p] = [drawing.getBoundingClientRect(), panel.getBoundingClientRect()];
+        return d.bottom > p.bottom + 1 || d.right > p.right + 1
+          ? [
+              `${drawing.getAttribute("aria-label") ?? drawing.tagName}: ${d.bottom - p.bottom} px below`,
+            ]
+          : [];
+      }),
+    );
+    expect(out).toEqual([]);
     await expect(surface).toHaveScreenshot(`${domain}.png`, {
       mask: [surface.locator("canvas")],
       maxDiffPixelRatio: 0.002,

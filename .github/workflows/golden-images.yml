@@ -3,6 +3,7 @@ name: golden images
 # P4-05: writes the visualizer's golden images on CI's own browsers (chromium, firefox,
 # webkit) and commits them to this branch, as e2e-baselines.yml does for the locked
 # cosmology pages. It touches e2e/golden/images and nothing else. Deleted with P4-05.
+# Run 2: the estimator trace and the lepton-number indicator stay inside their panels.
 
 on:
   push:
