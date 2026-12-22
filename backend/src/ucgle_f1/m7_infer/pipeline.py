@@ -189,7 +189,7 @@ class RunPipeline:
         # DOP853 path finishes in a few seconds; high precision widens it to
         # [1e-3, 1e3], i.e. up to the mode that crosses the horizon at the end
         # of inflation. Every precision stops there or earlier: the growth
-        # Kawai & Kim report comes after it, so no precision reproduces V2 (P1-08).
+        # Kawai & Kim report comes after it. ``benchmarks/kawai_kim.py`` solves it.
         precision_ladder = {
             "fast":     {"nk": 8,  "k_lo": -1.0, "k_hi": 1.0,
                          "utol": 1e-4,  "rtol": 1e-6,  "atol": 1e-8},
@@ -418,8 +418,8 @@ def eta_B_refusal(pr: PipelineResult) -> str | None:
 
     n_L a³ is taken as conserved from the end of inflation to T_reh, which it is not for
     modes that re-enter the horizon in between (``m4_anomaly/physical.py``, "Reheating").
-    The budget's "reheating" component is that difference, so η_B stays refused until
-    it is settled (P1-08).
+    The budget's "reheating" component is that difference, and it alone refuses η_B while
+    the band re-enters before T_reh.
     """
     if (tensor := _tensor_refusal(pr)) is not None:
         return tensor

@@ -303,4 +303,5 @@ def test_s8_s14_do_not_publish_a_refused_eta_b(pr: PipelineResult) -> None:
         c = checks[cid]
         assert c.verdict == "FAIL" and c.value is None
         assert "UV" in c.notes
-        assert c.references == ["1807.06209"]  # our own wide bands; the observed η_B (Planck 2018) lies inside both
+    assert checks["S14"].references == ["1807.06209"]                # the observed η_B (Planck 2018)
+    assert checks["S8"].references == ["1702.07689", "2007.08029"]   # both print n_B = −28/79 n_L

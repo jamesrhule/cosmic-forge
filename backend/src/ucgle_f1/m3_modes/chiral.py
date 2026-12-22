@@ -34,8 +34,11 @@ is a coupling-induced mixing measure, and three things limit what it says
 * It contains the Chern–Simons part. With the default couplings it is only
   that: 2.80588e-17 at ξ = 0.0085 and at ξ = 0.
 
-A start and projection in the basis of ω belongs with the comparison to that paper
-(P1-08). The uncertainty budget does not need it: M3 does not enter the lepton number.
+That paper's own modes, started in the basis of ω, are in
+``m7_infer/benchmarks/kawai_kim.py``. M3 keeps the plane-wave basis: outside the horizon,
+where most of its band ends, ω² < 0 and the basis of ω has no β. S11 fails while a mode of
+the band starts out there. The uncertainty budget does not need M3: it does not enter the
+lepton number.
 
 How it is solved
 ----------------

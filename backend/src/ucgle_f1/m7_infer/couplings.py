@@ -87,9 +87,10 @@ inflation on M2's trajectory: order one, as in the paper's Fig. 1, and far
 outside the first order in the couplings used below (:class:`TensorValidity`
 refuses such a run). ``tests/unit/test_kk_mapping.py`` evaluates ξ_KK
 independently and checks the map, the values and both signs. Two more
-differences matter for a comparison with the paper, both P1-08 work: M2's
+differences matter for a comparison with the paper: M2's
 background has no GB back-reaction (their Eq. 7), and the growth they report
 happens after ε = 1, where M3 and M4 stop at every precision.
+``benchmarks/kawai_kim.py`` has both, and the paper's own ξ (P1-08).
 
 Canonical mode and first-order coefficients
 -------------------------------------------
@@ -111,10 +112,10 @@ read |β|² ≈ (C/4)² without being excited; at ξ = 1e7, k = 10 that is 9.1e-
 against 9.3e-15 in the basis of ω itself (``m3_modes/chiral.py``,
 ``tests/unit/test_m3_basis.py``). With the default couplings F_GB is
 Chern–Simons mixing only: 2.80588e-17 with ξ = 0.0085 and with ξ = 0.
-Including −a″/a needs the M3 basis change tracked with P1-08. M4 does not
-depend on it: since P1-04 it solves the canonical tensor modes, −z″/z
-included, on the full trajectory (``m4_anomaly/physical.py``,
-``CouplingArrays``).
+With −a″/a, |β|² would measure the expansion's own particle creation, not the
+couplings, and outside the horizon it is undefined. M4 needs no such choice:
+since P1-04 it solves the canonical tensor modes, −z″/z included, on the full
+trajectory (``m4_anomaly/physical.py``, ``CouplingArrays``).
 
 In e-folds (′ = aH d/dN, ℋ = aH, ε = −Ḣ/H²) both B and A_λ use the
 same operator 𝒪[y] ≡ ½y″ + ℋy′ = a²H² [ ½ y_NN + ½(3 − ε) y_N ]:
@@ -171,9 +172,8 @@ Grids. The τ and k grids are the pipeline's (pre-existing) M3 design; they
 are not taken from the paper. A Bunch–Davies start needs k|τ_start| ≫ 1
 for every mode; with τ_start = −5 that holds only for k ≫ 0.2, so on the
 ``fast`` grid (k ∈ [0.1, 10]) the two lowest modes start with k|τ| < 1,
-and on ``high`` (k ∈ [10⁻³, 10³]) 25 of 64 do. Choosing grids with
-k_min|τ_start| ≫ 1 changes every frozen-audit number and goes with M3's basis
-(P1-08). M4 is not affected: since P1-04 it starts
+and on ``high`` (k ∈ [10⁻³, 10³]) 25 of 64 do. S11 fails on that, and says how
+many. M4 is not affected: since P1-04 it starts
 each of its own modes in the adiabatic vacuum at k/(aH) = 100, on the full
 trajectory, independently of M3's τ grid.
 

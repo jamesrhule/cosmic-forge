@@ -95,7 +95,8 @@ charge at the end of inflation, diluted to T_reh. The V4 route makes the same
 step, so ``v4_rel_disagreement`` cannot see it. The uncertainty budget carries
 the charge lost that way (``uncertainty.charge_lost_by_reheating``), so η_B stays
 refused until either the bracket is evaluated at T_reh or the lepton number is
-shown to be fixed earlier (P1-08).
+shown to be fixed earlier. Neither is done: at T_reh the formula leaves almost nothing of
+this band, and we found no statement in V2 to V4 of when the charge is fixed.
 
 The energy left at τ_end bounds T_reh: (π²/30) g_* T_reh⁴ ≤ 3 H_end²
 (:func:`check_reheating_temperature`). M4 refuses a run above it.

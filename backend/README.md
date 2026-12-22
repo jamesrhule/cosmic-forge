@@ -53,11 +53,12 @@ Heavy optional backends (`ulysses`, `camb`, …) are pulled in by extras — see
 
 ## Audit invariants
 
-- **S1–S15** live under `backend/audit/physics/` — one pytest file
-  exercises every check through the full M1–M7 pipeline. Tests
-  assert that the audit harness is structurally well-formed (verdicts
-  are valid literals, references resolve against the shipped
-  bibliography); a `FAIL` verdict is the harness telling the agent
+- **S1–S15** are computed by `src/ucgle_f1/m7_infer/audit.py` for every run.
+  Each compares the run with something it was not computed from, and can
+  fail (`tests/unit/test_strict_checks.py`). On the shipped configuration
+  S6, S8, S9, S11 and S14 fail, each with its reason in the notes.
+  `backend/audit/physics/` runs them through the full M1–M7 pipeline and
+  is frozen (`golden.lock`). A `FAIL` verdict tells the agent
   that its run does not meet that check — it is
   part of normal operation, not a bug.
 - **A1–A6** live under `backend/audit/agent/` — agent-orchestrator
