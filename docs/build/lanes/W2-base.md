@@ -125,14 +125,14 @@ and its row in `test_db_privileges.py`. Take the next free second of your own bl
 | Ticket | Extra | Brings | In CI's jobs now |
 |---|---|---|---|
 | P1-05 | `boltzmann` | ulysses 3.0.2 | no: importing it breaks the suite until P1-05 guards the import (below) |
-| P1-06 | `cosmo` | camb 2.0.5 | see "CI environment" |
-| P1-09 | `infer` | bilby 2.8.2, dynesty 3.1.0 | see "CI environment" |
+| P1-06 | `cosmo` | camb 2.0.5 | yes |
+| P1-09 | `infer` | bilby 2.8.2, dynesty 3.1.0 | yes |
 | P1-11 | root group `book` | sphinx 9.1.1, myst-nb 1.4.0, sphinx-book-theme 1.4.0 | no: only the book's job needs it |
-| P1-13 | `jax` | jax 0.12.0.1, diffrax 0.7.2 | see "CI environment" |
+| P1-13 | `jax` | jax 0.12.0.1, diffrax 0.7.2 | no: `compile_potential` computes with JAX when it can import it, so every test would leave the NumPy path that ships (decision 12) |
 | P2-01 | `qcompass-worker[qpu]` | every provider SDK, ionq-core 0.2.0 among them; moto and flask in the router's `dev` | no |
 | P2-04 | `qcompass-router[transforms]` | five Qiskit addons, pytket 2.18.6, pytket-qiskit 0.79.0 | no: Qiskit makes qfull-condmat's placeholder path reachable; P2-04 guards it first (R7) |
-| P2-05 | `ft` of `qcompass-core`, `qcompass-router`, `qcompass` | qdk 1.35.0 | see "CI environment" |
-| P2-06 | `tn`, `afqmc` of `qcompass-core` | quimb 1.15.0 with cotengra 0.7.5 and networkx; ipie 0.7.1 | see "CI environment" |
+| P2-05 | `ft` of `qcompass-core`, `qcompass-router`, `qcompass` | qdk 1.35.0 | yes |
+| P2-06 | `tn`, `afqmc` of `qcompass-core` | quimb 1.15.0 with cotengra 0.7.5 and networkx; ipie 0.7.1 | yes |
 | P4-03, P4-04 | `package.json` | 3dmol 3.0.0; zarrita 0.7.7, @zarrita/storage 0.2.1 | yes |
 | P4-05 | root group `dev` | pytest-mpl 0.19.0 | yes |
 
@@ -184,6 +184,10 @@ Left out:
     are P1-05's. `RunSpectra.detectors`, `pta` and `cmb`, and `SgwbSpectrum.P_T`, `f_reh_Hz` and `f_end_Hz` are P1-06's.
     `VisualizationResponse.status` and `manifest` are P4-04's. A ticket that fills one takes it out of `UNFILLED` in
     `test_run_result_optional_fields.py`.
+12. **CI's environment is what the CPU image ships, plus extras that change nothing until a ticket uses them.** `infer`, `cosmo`, `tn`,
+    `afqmc` and `ft` are in `UV_SYNC` now, so P1-06, P1-09, P2-05 and P2-06 need no edit there. `boltzmann`, `transforms` and `jax` are not:
+    each switches a code path by being importable. The images are unchanged but for the telemetry variable: the ticket that uses an
+    extra adds it to `docker/Dockerfile.cpu`. *Pinned by* `test_ci_tests_with_every_extra_the_image_ships`.
 
 ### Corrected tests
 
@@ -237,7 +241,11 @@ Left out:
 - **P2-05.** `QDK_PYTHON_TELEMETRY=none` is set in CI and in both images. Set it before the import in the adapter too: with the
   variable unset the library tried to reach Microsoft from this machine as soon as it was imported.
 - **P2-06.** `gpl-runners/block2`; `pkg:pypi/block2` is already allowed. Decision 5 makes the adapter's autoray workaround unnecessary.
-- **Lane res-backend, LOW.** With `ucgle_f1[highprec]` (gmpy2, python-flint) sympy and mpmath use other number types, and nine tests of
-  the custom-potential limits fail (`test_r5_caps_potential_bounds.py`, `test_r5_caps_round3.py`). No image and no CI job installs that
-  extra. Either make the limits hold there or refuse custom potentials when it is installed.
+- **P1-13.** Its CPU proof needs a job of its own with `--extra jax`; do not add it to `UV_SYNC`. With JAX installed, M2's
+  `compile_potential` uses JAX for every potential (`potentials.py`, "Prefer JAX backend"), and the import counts against the 10 s limit
+  of the submit check: under load two of the time-limit tests of `test_r5_caps_round3.py` failed there and pass without JAX.
+- **Lane res-backend, LOW.** With `ucgle_f1[highprec]` (gmpy2, python-flint) sympy and mpmath use other number types. Six tests of the
+  custom-potential limits then fail (five in `test_r5_caps_potential_bounds.py`, `test_a_measured_size_is_tight`), and `mu*tanh(phi**r)`
+  runs past 30 s of CPU instead of being refused. No image and no CI job installs that extra. Either make the limits hold there or
+  refuse custom potentials when it is installed.
 - **Everyone.** `scripts/gen_sdk_types.sh` after the merge, not a hand-merge of the two generated files.

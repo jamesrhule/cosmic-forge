@@ -121,6 +121,20 @@ def test_the_backend_neither_imports_nor_requires_hydra_or_orjson() -> None:
         assert not re.search(r"^\s*(?:import|from) (?:hydra|orjson)\b", text, re.M), path
 
 
+def test_ci_tests_with_every_extra_the_image_ships() -> None:
+    """An extra can switch code paths by being importable, so a path that ships
+    must be one the suites run on. JAX does so today: with it installed,
+    ``compile_potential`` computes with JAX and no longer with NumPy."""
+    image = (REPO / "docker/Dockerfile.cpu").read_text(encoding="utf-8")
+    (sync,) = re.findall(r"^RUN uv sync (.*?)(?:&&|\Z)", image, re.M | re.S)
+    ci = yaml.safe_load((REPO / ".github/workflows/ci.yml").read_text(encoding="utf-8"))
+    shipped, tested = (
+        set(re.findall(r"--extra ([\w-]+)", text)) for text in (sync, ci["env"]["UV_SYNC"])
+    )
+    assert shipped and shipped <= tested, shipped - tested
+    assert "jax" not in tested - shipped
+
+
 def test_the_resource_estimators_telemetry_is_off_where_it_can_be_installed() -> None:
     """qdk reports to Microsoft unless QDK_PYTHON_TELEMETRY says no."""
     ci = yaml.safe_load((REPO / ".github/workflows/ci.yml").read_text(encoding="utf-8"))

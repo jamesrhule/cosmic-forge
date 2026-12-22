@@ -27,7 +27,14 @@ env:
   PYTHON_VERSION: "3.12"
   GITLEAKS_VERSION: "8.28.0"
   GITLEAKS_SHA256: "a65b5253807a68ac0cafa4414031fd740aeb55f54fb7e55f386acb52e6a840eb"
-  UV_SYNC: uv sync --frozen --all-packages --extra dev --extra qcompass --extra viz --group dev
+  # Every Python job's environment. It holds what docker/Dockerfile.cpu ships
+  # and the Wave 2 extras that change nothing until a ticket uses them. Left out
+  # because installing them changes what runs (docs/build/lanes/W2-base.md):
+  # `boltzmann` (P1-05), `transforms` (P2-04) and `jax` (P1-13).
+  UV_SYNC: >-
+    uv sync --frozen --all-packages --group dev
+    --extra dev --extra qcompass --extra viz
+    --extra infer --extra cosmo --extra tn --extra afqmc --extra ft
   # qdk (qcompass-core[ft]) reports its use to Microsoft unless told not to.
   QDK_PYTHON_TELEMETRY: none
 
