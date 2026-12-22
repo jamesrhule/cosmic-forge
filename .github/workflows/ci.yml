@@ -546,6 +546,19 @@ jobs:
 
   # The site release-please publishes, built with the same locked tools.
   # --strict fails on a nav entry without a page and on a broken link.
+  # JAMES DECISION 24: the detector curves of arXiv:2002.04615 come from Zenodo record
+  # 3689582 (CC BY 4.0), pinned by DOI and SHA-256. The committed tables must be what
+  # the script makes of it, and each curve the envelope of the record's own noise data.
+  # Not required on main: it needs zenodo.org.
+  detector-curves:
+    name: detector curves (Zenodo record)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - run: python3 -I scripts/plisc_data.py fetch "$RUNNER_TEMP/plisc"
+      - run: python3 -I scripts/plisc_data.py check "$RUNNER_TEMP/plisc"
+
   docs-site:
     name: docs site
     runs-on: ubuntu-24.04
