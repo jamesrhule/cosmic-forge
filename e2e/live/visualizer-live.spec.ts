@@ -110,9 +110,23 @@ test("from the worker to the browser in under 150 ms", async ({ page, request },
   const { frames, first, p95, said } = latency(messages);
   info.annotations.push({ type: "latency", description: said });
   console.log(said);
-  expect(messages.at(-1)!.payload).toMatchObject({ status: "baked", frames_dropped: 0 });
-  // The couplings of every place, then the modes as they are integrated.
+  const end = messages.at(-1)!.payload;
+  expect(end.status).toBe("baked");
+  // The couplings of every place, then the modes as they are integrated. On a quick machine
+  // the second message of a place can overtake its first: the newest wins, and it is counted.
+  // It is not how the latency is met: few are, and the last word on every place has come.
   expect(frames).toBeGreaterThan(300);
+  expect(end.frames_dropped).toBeLessThan(0.05 * frames);
+  const newest = new Map(
+    messages.filter((m) => m.type === "frame").map((m) => [m.frame, m.payload]),
+  );
+  const baked = (await (
+    await request.get(
+      `${LIVE_API_URL}/api/qcompass/domains/cosmology.ucglef1/runs/${runId}/visualization?max_frames=4096`,
+    )
+  ).json()) as { frames: unknown[] };
+  expect(newest.size).toBe(baked.frames.length);
+  expect(baked.frames.map((_, i) => newest.get(i))).toEqual(baked.frames);
   expect(first).toBeGreaterThan(-5); // one clock
   expect(p95, said).toBeLessThan(LATENCY_MS);
 });

@@ -102,3 +102,21 @@ def test_the_comparison_finds_a_changed_number_a_missing_field_and_a_changed_rea
     changed = json.loads(json.dumps(run))
     changed["F_GB"] *= 1 + 1e-9
     assert gen.differences("r", changed, run) == []
+
+
+def test_a_residual_is_compared_on_the_scale_it_is_judged_by() -> None:
+    """Two of CI's runners gave S1 = 3.3e-16 and 4.4e-16, S5 = 1.81e-7 and 1.70e-7: rounding, both far below
+    their tolerances. Any other number, and a residual that has grown, is still a difference."""
+    run = _run("kawai-kim-natural")
+    checks = {c["id"]: i for i, c in enumerate(run["audit"]["checks"])}
+
+    def after(check: str, value: float) -> list[str]:
+        changed = json.loads(json.dumps(run))
+        changed["audit"]["checks"][checks[check]]["value"] = value
+        return gen.differences("r", changed, run)
+
+    assert after("S1", 4.440892098500626e-16) == after("S5", 1.7023668704500256e-07) == []
+    assert len(after("S1", 2e-14)) == len(after("S5", 1e-5)) == 1, "a residual that has grown"
+    for check in ("S2", "S3", "S6", "S9", "S10", "S13"):
+        value = run["audit"]["checks"][checks[check]]["value"]
+        assert len(after(check, value * 1.001)) == 1, f"{check} is a result, not a residual"
