@@ -301,3 +301,11 @@ The recheck of `434ff1e` left one LOW and one NIT; both are fixed here.
 Tests, each failing on `434ff1e`: `test_an_attempt_that_lost_its_lease_does_not_send_the_job_again[no]` (two jobs at the provider), `test_two_attempts_are_charged_to_the_tenant_once`, `test_cancelling_the_run_stops_the_job_at_the_provider` (the priority), `test_a_token_the_provider_does_not_know_again_is_sent_once`, `test_of_two_attempts_that_saw_nothing_held_one_goes_on`.
 
 Corrected test: `test_submission_contract.py::test_a_refused_repetition_says_nothing_about_the_first`. Old: the scripted provider did not recognise tokens (`idempotent` False) and the submission was repeated all the same. New: it does (`idempotent` True). The assertions are unchanged. Why: `submit` allowed a repetition "only where `idempotent` holds" by its docstring and did not check it; now it does.
+
+After the merge (router-qpu-manifest, router-live-upload, r4-3-load):
+
+- **The `qpu` worker has a manifest and a deploy job.** `deploy/qcompass-worker-qpu.yaml`, job `gcp-qpu` of `deploy.yml`, off while `QPU_MIN_INSTANCES` is 0, like the GPU worker. It gets the provider keys that Secret Manager has, and names them in the summary. Decision: a worker that is always on costs money, so it is James's variable that starts it (R8). *Pinned by* `backend/tests/test_deploy_qpu_worker.py`.
+- **live-providers.yml keeps a recording also when a later check fails**, and never one that the secret scan has not passed.
+- Corrected tests:
+  - `test_security_gate1_deploy_r3b.py::test_gcp_credentials_come_from_the_target_environment`: old `gcp_jobs = {"gcp", "gcp-gpu"}`, new with `"gcp-qpu"`. The new job is held to the same rules; every other job still may not read a GCP secret.
+  - `test_r4_api_capacity_and_scan.py::test_r4_3_one_tenant_cannot_hold_every_slot`: old: the product's compile limit of 10 s applied while the test holds each compile for 4 s; new: 60 s in this test. The assertions are unchanged. It failed in four lanes at a load of 10 to 18 on 4 CPUs, never in CI; the limit has its own tests in `test_api3_submit_checks.py`.
