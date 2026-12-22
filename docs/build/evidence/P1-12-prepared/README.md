@@ -13,7 +13,7 @@ It needs P1-06 merged: S13 is then a comparison (PASS_P). Without it S13 reads P
 
 | | Before | After |
 |---|---|---|
-| `physics_dir_hash` | `42805c73538df5eb0f9eb109ead9a541253d5371d71eac5ea04be0ffaf8e92dd` | `a44879a7c54004e709858ab1da0d5e57a2892a9123b6d13e7cb0c03c7223ca24` |
+| `physics_dir_hash` | `42805c73538df5eb0f9eb109ead9a541253d5371d71eac5ea04be0ffaf8e92dd` | `a4d11c6428a892affcb85f64d46c48f84a2129263a2aa7ea789c16f555de318d` |
 | `pytest audit -m "not slow"` | 94 passed, 1 deselected | 95 passed, 1 deselected |
 | `pytest audit -m slow` | 1 passed | 1 passed |
 

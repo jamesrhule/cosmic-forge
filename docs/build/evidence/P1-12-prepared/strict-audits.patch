@@ -82,7 +82,7 @@ index c98d0c1..6dd5dab 100644
  def audit_checks(kawai_kim_pipeline):  # type: ignore[no-untyped-def]
      return {c.id: c for c in run_audit(kawai_kim_pipeline)}
 diff --git a/backend/audit/golden.lock b/backend/audit/golden.lock
-index 7c47a74..f2dcdc7 100644
+index 7c47a74..66fc8fc 100644
 --- a/backend/audit/golden.lock
 +++ b/backend/audit/golden.lock
 @@ -30,7 +30,7 @@ ignore:
@@ -90,7 +90,7 @@ index 7c47a74..f2dcdc7 100644
  
  # Hash of `backend/audit/physics/` (PROMPT 0 v2 freeze target).
 -physics_dir_hash: 42805c73538df5eb0f9eb109ead9a541253d5371d71eac5ea04be0ffaf8e92dd
-+physics_dir_hash: a44879a7c54004e709858ab1da0d5e57a2892a9123b6d13e7cb0c03c7223ca24
++physics_dir_hash: a4d11c6428a892affcb85f64d46c48f84a2129263a2aa7ea789c16f555de318d
  
  # Historical: hash of the entire `backend/audit/` tree under the
  # v1 freeze contract. Preserved for archaeology; not enforced.
@@ -109,7 +109,7 @@ diff --git a/backend/tests/data/kawai_kim_v2.yaml b/backend/audit/physics/fixtur
 similarity index 94%
 rename from backend/tests/data/kawai_kim_v2.yaml
 rename to backend/audit/physics/fixtures/kawai_kim_v2.yaml
-index fab56fb..66b29a1 100644
+index 19f5aba..e454ec1 100644
 --- a/backend/tests/data/kawai_kim_v2.yaml
 +++ b/backend/audit/physics/fixtures/kawai_kim_v2.yaml
 @@ -3,9 +3,6 @@
@@ -369,7 +369,7 @@ index 666b4c2..337bf02 100644
  # - η_B is not computable yet (P1-04: RunResult η_B is refused, NaN). The
  #   fixture's η_B 6.1e-10 is synthetic (Decision 13) and equals the observed
 diff --git a/backend/scripts/kk_figures.py b/backend/scripts/kk_figures.py
-index a858b16..10d87d3 100644
+index a54e7de..ee59ce2 100644
 --- a/backend/scripts/kk_figures.py
 +++ b/backend/scripts/kk_figures.py
 @@ -5,7 +5,7 @@
@@ -382,7 +382,7 @@ index a858b16..10d87d3 100644
  """
  
 diff --git a/backend/scripts/p108_measure.py b/backend/scripts/p108_measure.py
-index 1af165d..2417811 100644
+index 1dde318..d0643b2 100644
 --- a/backend/scripts/p108_measure.py
 +++ b/backend/scripts/p108_measure.py
 @@ -3,7 +3,7 @@
@@ -394,7 +394,7 @@ index 1af165d..2417811 100644
  from ``ucgle_f1.m7_infer.benchmarks.kawai_kim`` and, for the gap, from the default pipeline on
  the shipped configuration. Nothing here is fitted, and no cutoff is scanned: Eq. 17 is
  evaluated at the paper's own cutoff and at the validity bound, over time and without an
-@@ -122,7 +122,7 @@ def gap(precision: str) -> None:
+@@ -141,7 +141,7 @@ def gap(precision: str) -> None:
  
  
  def main() -> None:
@@ -404,7 +404,7 @@ index 1af165d..2417811 100644
      lepton_number(paper)
      for precision in sys.argv[1:]:
 diff --git a/backend/tests/unit/test_kawai_kim_benchmark.py b/backend/tests/unit/test_kawai_kim_benchmark.py
-index bd58d4e..46aa13e 100644
+index 5ed3610..eb817ad 100644
 --- a/backend/tests/unit/test_kawai_kim_benchmark.py
 +++ b/backend/tests/unit/test_kawai_kim_benchmark.py
 @@ -21,7 +21,7 @@ from scipy.integrate import solve_ivp
