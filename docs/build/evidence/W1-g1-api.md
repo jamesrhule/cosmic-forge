@@ -83,15 +83,23 @@ Suites on `dc1c9c8` (this branch with `build/w1-foundations` at `9f0c97e` merged
 |---|---|---|
 | backend fast, part 1 | `pytest -q -m "not slow" tests --ignore=tests/unit` | 1100 passed, 1 deselected, 1 xfailed (V2 η_B), **2 failed**, exit 1 (below) |
 | backend fast, part 2 | `pytest -q -m "not slow" audit tests/unit` | 316 passed, 2 deselected, exit 0 |
+| backend slow | `pytest -q -m slow` | 3 passed, 1419 deselected, exit 0 |
+| packages | `pytest packages -q --import-mode=importlib` | 404 passed, 7 skipped, exit 0 |
+| live workbench | `LIVE_WEB_ORIGIN=http://127.0.0.1:14312 LIVE_API_PORT=18791 LIVE_WEB_PORT=14312 bunx playwright test -c playwright.live.config.ts` | 4 passed, exit 0 |
 | vitest | `bun run test` | 34 files, 310 passed, exit 0 |
 | types, lint, format | `bunx tsc --noEmit`, `bun run lint`, `bunx prettier --check packages/ts`, `ruff check packages` | exit 0 each (15 lint warnings, all there before) |
 | SDK types | `scripts/gen_sdk_types.sh --check` | match, exit 0 |
 | R19 | `scripts/check_r19.sh` | 9 PNGs match |
+| test ratchet | `scripts/test_ratchet.py` | OK: python 1831, typescript 500, `py-skip` 127 (stored: 128), exit 0 |
 
-**The two failures are wall-clock limits under load.** Both tests pass alone, 5 of 5, at load 14 to 18.
+The first live run failed 3 of 4, by its command: the web port was moved without
+`LIVE_WEB_ORIGIN`, so the API's CORS allowlist refused the browser's origin (in
+the trace). The row above is the rerun with the origin set.
 
-- `test_security_gate1.py::test_l3_hung_handler_is_abandoned_and_the_job_fails_with_job_timeout`: the flake described under "Suites" below.
-- `test_r4_api_capacity_and_scan.py::test_r4_3_one_tenant_cannot_hold_every_slot`: its last line, the other tenant's compile, passed the 10 s limit ("compiling it did not finish within 10 s"); the test itself holds each compile for 4 s. The assertions this lane's change bears on (429 at once, `RATE_LIMITED`, `Retry-After`) held in the same run.
+**The two failures in part 1 are wall-clock limits under load.** Both tests pass alone, 5 of 5, at load 14 to 18.
+
+- `test_security_gate1.py::test_l3_hung_handler_is_abandoned_and_the_job_fails_with_job_timeout`: the flake described under "Suites" below. The whole file, three times side by side on this branch and on `build/w1-foundations` without it (`9f0c97e`): 1 failure in 3 on each, the same test. The diff for it is in the lane notes.
+- `test_r4_api_capacity_and_scan.py::test_r4_3_one_tenant_cannot_hold_every_slot`: its last line, the other tenant's compile, passed the 10 s limit ("compiling it did not finish within 10 s"); the test itself holds each compile for 4 s. The assertions this lane's change bears on (429 at once, `RATE_LIMITED`, `Retry-After`) held in the same run, and the whole file passes when run with `test_security_gate1.py`.
 
 ## Suites
 

@@ -149,7 +149,9 @@ A8's existing assertions are unchanged. Two tests were added to it.
 
 ## Diffs for files this lane doesn't own
 
-Tried on a copy of `dc1c9c8`'s sources (not on this branch): 36 probe requests
+The two API diffs (`qcompass_routes.py` with `api_models.py`, and `api_errors.py`)
+were tried on a copy of `dc1c9c8`'s sources, not on this branch. The prompt's is
+text only and was not run. 36 probe requests
 (each non-object part of a scan, four non-object manifests in eight domains, a
 lone surrogate) give 20 failures without the diffs and none with them. The 180
 fast tests of `test_api3_submit_checks`, `test_api_hardening` and the lane's
@@ -196,6 +198,21 @@ chat, identity and tools files pass with them.
 +            payload=body.payload or {},
 +            provenance=body.provenance or {},
          )
+```
+
+`test_security_gate1.py::test_l3_hung_handler_is_abandoned_and_the_job_fails_with_job_timeout`
+(the worker's owner, G1-RESULTS). The handler has 0.5 s to start and reach
+Postgres, which a loaded machine misses, on this branch and on
+`build/w1-foundations` alike. Every assertion stays. With two busy loops running
+beside it: 5 of 5 pass with the diff, 2 of 5 without.
+
+```diff
+-        payload={"domain": "chemistry", "manifest": {}, "gates": str(tmp_path), "sleep": 2}, label="run_hang",
++        payload={"domain": "chemistry", "manifest": {}, "gates": str(tmp_path), "sleep": 5}, label="run_hang",
+-                    job_timeout_seconds=0.5, poll_seconds=0.05)
++                    job_timeout_seconds=2, poll_seconds=0.05)
+-    time.sleep(3)  # past the handler's sleep: a surviving handler would write now
++    time.sleep(6)  # past the handler's sleep: a surviving handler would write now
 ```
 
 `api_errors.py` (no lane; LOW, g1api-surrogate-500):
