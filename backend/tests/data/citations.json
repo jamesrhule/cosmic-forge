@@ -43,6 +43,12 @@
       "source": "https://arxiv.org/abs/1301.2598",
       "checked": "2026-12-22"
     },
+    "1310.5300": {
+      "title": "Sensitivity curves for searches for gravitational-wave backgrounds",
+      "doi": "10.1103/PhysRevD.88.124032",
+      "source": "https://arxiv.org/abs/1310.5300",
+      "checked": "2026-12-22"
+    },
     "1411.0020": {
       "title": "Matrix product states for Hamiltonian lattice gauge theories",
       "source": "https://arxiv.org/abs/1411.0020",
@@ -1202,6 +1208,34 @@
       "id": "2002.04615",
       "where": "App. A.1 (definition of the power-law-integrated sensitivity), Sec. A.2 (response fit of LISA) and A.3 (LISA's noise)",
       "says": "LISA: arm length 2.5e9 m, position noise 1.5e-11 m, acceleration noise 3e-15 m/s2 with their frequency factors, response (3/10)/(1 + 0.54 (f/f*)^2). The transfer frequency c/(2 pi L) is 19.09 mHz.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "docs/novelty_note.md",
+      "id": "1310.5300",
+      "where": "Sec. III",
+      "says": "The construction of power-law-integrated sensitivity curves as the envelope of the power laws that reach a given signal-to-noise ratio.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "docs/novelty_note.md",
+      "id": "2002.04615",
+      "where": "Fig. 1 and App. A.1",
+      "says": "The curves shown are this paper's; it names 1310.5300 for the method.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "docs/novelty_note.md",
+      "id": "10.5281/zenodo.3689582",
+      "where": "title page of the record",
+      "says": "The record the curves are taken from.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "docs/accuracy_contract.md",
+      "id": "2002.04615",
+      "where": "Fig. 1 and Sec. 3.2",
+      "says": "Source of the published detector curves.",
       "checked": "2026-12-22"
     }
   ]

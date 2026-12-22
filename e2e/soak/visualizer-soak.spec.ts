@@ -15,7 +15,7 @@
 import { decode } from "@msgpack/msgpack";
 import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { connect } from "node:net";
 import { expect, test } from "@playwright/test";
 import { LIVE_API_URL, LIVE_SOAK_FILE, LIVE_STACK_PIDFILE } from "../live/urls";
@@ -109,8 +109,10 @@ const median = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.len
 test(`streaming for ${SECONDS} s grows nothing`, async ({ page }, info) => {
   await expect.poll(() => existsSync(LIVE_SOAK_FILE), { timeout: 60_000 }).toBe(true);
   const run = readFileSync(LIVE_SOAK_FILE, "utf8");
-  const started = Date.now();
   await page.goto(`/visualizer/${run}`);
+  await expect(page.getByTestId("visualizer-no-timeline")).toContainText("not finished");
+  writeFileSync(`${LIVE_SOAK_FILE}.go`, "");
+  const started = Date.now();
   const live = page.getByTestId("live-run-control");
   await expect(live).toContainText("Streaming", { timeout: 60_000 });
   const fast = viewer(run, true);

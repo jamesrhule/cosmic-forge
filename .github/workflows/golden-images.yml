@@ -1,0 +1,43 @@
+name: golden images
+
+# P4-05: writes the visualizer's golden images on CI's own browsers (chromium, firefox,
+# webkit) and commits them to this branch, as e2e-baselines.yml does for the locked
+# cosmology pages. It touches e2e/golden/images and nothing else. Deleted with P4-05.
+
+on:
+  push:
+    branches: [build/w2-viz]
+    paths: [.github/workflows/golden-images.yml]
+
+permissions:
+  contents: write
+
+jobs:
+  write:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ github.ref_name }}
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: "1.4.4"
+          no-cache: true
+      - run: bun install --frozen-lockfile
+      - run: bunx playwright install --with-deps chromium firefox webkit
+      - name: write the images, then compare a second run with them
+        run: |
+          bunx playwright test --project=golden-chromium --project=golden-firefox --project=golden-webkit --update-snapshots
+          bunx playwright test --project=golden-chromium --project=golden-firefox --project=golden-webkit --retries=0
+      - name: the panels follow the alignment
+        run: bunx playwright test e2e/visualizer-compare.spec.ts
+      - name: commit the images
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add e2e/golden/images
+          git diff --cached --quiet && exit 0
+          git commit -m "test(P4-05): the visualizer's golden images, from CI's browsers"
+          git push origin "HEAD:${{ github.ref_name }}"

@@ -1,4 +1,4 @@
-import { defineConfig, devices } from "@playwright/test";
+import { defineConfig, devices, type PlaywrightTestConfig } from "@playwright/test";
 import { DEFAULT_URL, DOMAINS_URL } from "./e2e/urls";
 
 /**
@@ -9,6 +9,30 @@ import { DEFAULT_URL, DOMAINS_URL } from "./e2e/urls";
  *
  * CI: `bunx playwright test`. Locally: `bun run test:e2e`.
  */
+const BROWSERS: Array<{ name: string; use: PlaywrightTestConfig["use"] }> = [
+  {
+    name: "chromium",
+    use: {
+      ...devices["Desktop Chrome"],
+      viewport: { width: 1440, height: 900 },
+      // Sandboxes with a preinstalled Chromium of a different revision set
+      // PW_CHROMIUM_PATH; CI uses the browser `playwright install` fetched.
+      launchOptions: process.env.PW_CHROMIUM_PATH
+        ? { executablePath: process.env.PW_CHROMIUM_PATH }
+        : {},
+    },
+  },
+  {
+    name: "firefox",
+    use: { ...devices["Desktop Firefox"], viewport: { width: 1440, height: 900 } },
+  },
+  {
+    name: "webkit",
+    use: { ...devices["Desktop Safari"], viewport: { width: 1440, height: 900 } },
+  },
+];
+const GOLDEN = "golden/**";
+
 export default defineConfig({
   testDir: "./e2e",
   // The live-API specs need a local API, worker and Postgres; they have their
@@ -35,26 +59,14 @@ export default defineConfig({
     screenshot: "only-on-failure",
   },
   projects: [
-    {
-      name: "chromium",
-      use: {
-        ...devices["Desktop Chrome"],
-        viewport: { width: 1440, height: 900 },
-        // Sandboxes with a preinstalled Chromium of a different revision set
-        // PW_CHROMIUM_PATH; CI uses the browser `playwright install` fetched.
-        launchOptions: process.env.PW_CHROMIUM_PATH
-          ? { executablePath: process.env.PW_CHROMIUM_PATH }
-          : {},
-      },
-    },
-    {
-      name: "firefox",
-      use: { ...devices["Desktop Firefox"], viewport: { width: 1440, height: 900 } },
-    },
-    {
-      name: "webkit",
-      use: { ...devices["Desktop Safari"], viewport: { width: 1440, height: 900 } },
-    },
+    ...BROWSERS.map((b) => ({ ...b, testIgnore: ["live/**", "soak/**", GOLDEN] })),
+    // The visualizer's golden images (P4-05) are kept apart from the R19 baselines.
+    ...BROWSERS.map((b) => ({
+      ...b,
+      name: `golden-${b.name}`,
+      testMatch: GOLDEN,
+      snapshotPathTemplate: `{testDir}/golden/images/${b.name}/{arg}{ext}`,
+    })),
   ],
   webServer: {
     command: "bash scripts/e2e_serve.sh",

@@ -547,6 +547,26 @@
         "select"
       ]
     },
+    "detectors.f_Hz": {
+      "unit": "Hz",
+      "source": "ucgle_f1.m8_agent.detector_sensitivity.curve_csv",
+      "display": [
+        "identity",
+        "select",
+        "log10"
+      ],
+      "note": "Published, not computed here: arXiv:2002.04615."
+    },
+    "detectors.h2_Omega": {
+      "unit": "1 (h²Ω)",
+      "source": "ucgle_f1.m8_agent.detector_sensitivity.curve_csv",
+      "display": [
+        "identity",
+        "select",
+        "log10"
+      ],
+      "note": "Published, not computed here: arXiv:2002.04615. Drawn only beside physical frequencies."
+    },
     "configurator.potential": {
       "unit": "M_Pl⁴",
       "source": "ucgle_f1.m8_agent.potential_preview",

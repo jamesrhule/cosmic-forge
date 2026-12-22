@@ -156,6 +156,10 @@ _RESULTS = (
     _q("results.energy_difference", "as the energies", "ucgle_f1.m8_agent.comparisons"),
     _q("results.literature.delta", "as the observable", "ucgle_f1.m8_agent.comparisons"),
     _q("results.literature.sigma", "standard deviations", "ucgle_f1.m8_agent.comparisons"),
+    _q("detectors.f_Hz", "Hz", "ucgle_f1.m8_agent.detector_sensitivity.curve_csv", "log10",
+       note="Published, not computed here: arXiv:2002.04615."),
+    _q("detectors.h2_Omega", "1 (h²Ω)", "ucgle_f1.m8_agent.detector_sensitivity.curve_csv", "log10",
+       note="Published, not computed here: arXiv:2002.04615. Drawn only beside physical frequencies."),
     _q("configurator.potential", "M_Pl⁴", "ucgle_f1.m8_agent.potential_preview", "linear-scale"),
 )
 

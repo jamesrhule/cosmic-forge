@@ -6,7 +6,8 @@ a job's process uses (``JobQueue.store_live``). It runs on the soak's throwaway 
 only, started by ``scripts/live_stack.py`` when ``LIVE_SOAK_SECONDS`` is set, and the
 run it streams for never gets a result.
 
-``--seconds``, ``--fps``; the run's id goes to the file ``--out``, before the first frame.
+``--seconds``, ``--fps``; the run's id goes to the file ``--out``, and the first frame waits
+until the spec, whose page is open by then, has made ``<out>.go``.
 """
 
 from __future__ import annotations
@@ -49,6 +50,13 @@ def main() -> int:
     assert queue.set_run_status(run_id, "running", **lease)
     args.out.write_text(run_id, encoding="utf-8")
 
+    go, waited = args.out.with_name(args.out.name + ".go"), time.monotonic()
+    while not go.exists():
+        if time.monotonic() - waited > 1200.0 or not queue.heartbeat(job.id, worker, 60, attempt=job.attempts):
+            raise SystemExit("nobody came to watch")
+        for _ in range(20):
+            if not go.exists():
+                time.sleep(0.5)
     seq = 0
 
     def message(slot: int, type_: str, payload: dict, tau: float = 0.0) -> tuple[int, int, bytes]:
