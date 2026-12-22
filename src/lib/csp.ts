@@ -1,7 +1,8 @@
 /**
  * Security headers, Content-Security-Policy included, for every SSR /
  * server-route / server-fn response (applied by the request middleware in
- * `src/start.ts`).
+ * `src/start.ts`), and for what TanStack Start answers before it runs that
+ * middleware (`src/server.ts`).
  *
  * Production `script-src` has no 'unsafe-inline'. TanStack Start streams its
  * bootstrap and hydration data as inline `<script>`s, so each response gets a

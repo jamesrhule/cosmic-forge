@@ -79,6 +79,39 @@ test.describe("signed in through Supabase", () => {
     await expect(page).toHaveURL(/\/login\?/);
   });
 
+  // g1pass-chat-after-signout: on a shared computer the next user read it, and
+  // their next question sent it to the model.
+  test("the assistant's conversation ends with the session of the user who had it", async ({
+    page,
+  }) => {
+    const QUESTION = "What is wrong with my unpublished run?";
+    const conversation = page.getByRole("log", { name: "Assistant conversation" });
+    const ask = async (question: string) => {
+      await page.getByRole("textbox", { name: "Message the assistant" }).fill(question);
+      const request = page.waitForRequest(`${LIVE_API_URL}/v1/chat`);
+      await page.getByRole("button", { name: "Send message" }).click();
+      return ((await request).postDataJSON() as { messages: Array<{ content: string }> }).messages;
+    };
+    await page.goto(`/login?redirect=${encodeURIComponent(RUNS)}`);
+    await signIn(page, user("ana"), /\/domains\/chemistry\.molecular\/runs$/);
+    await page.getByRole("button", { name: "Open assistant" }).click();
+    await ask(QUESTION);
+    await expect(conversation).toContainText("The assistant isn't set up on this server yet.");
+
+    await page.reload(); // it is hers: a reload keeps it
+    await page.getByRole("button", { name: "Open assistant" }).click();
+    await expect(conversation).toContainText(QUESTION);
+    await page.keyboard.press("Escape");
+
+    await page.getByRole("button", { name: "Sign out" }).click();
+    await page.goto(`/login?redirect=${encodeURIComponent(RUNS)}`);
+    await signIn(page, user("admin"), /\/domains\/chemistry\.molecular\/runs$/);
+    await page.getByRole("button", { name: "Open assistant" }).click();
+    await expect(conversation).toContainText("No conversation yet.");
+    expect((await ask("hello")).map((m) => m.content)).toEqual(["hello"]);
+    expect(await page.evaluate(() => JSON.stringify(window.localStorage))).not.toContain(QUESTION);
+  });
+
   test("a user with no tenant is told what to do", async ({ page }) => {
     await page.goto(`/login?redirect=${encodeURIComponent(RUNS)}`);
     await signIn(page, user("nobody"), /\/domains\/chemistry\.molecular\/runs$/);
@@ -100,6 +133,28 @@ test.describe("the verdict page on the live API", () => {
     await expect(page.getByTestId("verdict-none")).toHaveText(
       "No verdict report has been published yet.",
     );
+  });
+
+  // g1fe-verdict-404: "Admin only" is a statement about the user's roles.
+  test("an admin whose roles can't be read is told that, and Retry reads them", async ({
+    page,
+  }) => {
+    const roles = "**/rest/v1/user_roles**";
+    await page.route(roles, (route) =>
+      route.fulfill({
+        status: 500,
+        headers: { "access-control-allow-origin": "*" },
+        json: { message: "canceling statement due to timeout" },
+      }),
+    );
+    await page.goto(`/login?redirect=${encodeURIComponent("/admin/verdict")}`);
+    await signIn(page, user("admin"), /\/admin\/verdict$/);
+    const error = page.getByTestId("verdict-access-error");
+    await expect(error).toContainText("Couldn't check your access");
+    await expect(page.getByTestId("verdict-blocked")).toHaveCount(0);
+    await page.unroute(roles);
+    await error.getByRole("button", { name: "Retry" }).click();
+    await expect(page.getByTestId("verdict-none")).toBeVisible();
   });
 
   test("a user without the admin role is stopped before the API is asked", async ({ page }) => {

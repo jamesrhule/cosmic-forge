@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { useAuth } from "@/lib/auth";
+import { useAuth as useApiAuth } from "@/store/auth";
 
 const searchSchema = z.object({
   redirect: z.string().optional().default("/"),
@@ -34,6 +35,8 @@ function LoginRoute() {
   const navigate = useNavigate();
   const { user, signInWithPassword, signUp, signInWithGoogle, claimAdmin, requestPasswordReset } =
     useAuth();
+  // The API said so just now, not only in the link that led here.
+  const refused = useApiAuth((s) => s.tenantError?.code === "UNAUTHORIZED");
 
   const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [email, setEmail] = useState("");
@@ -159,7 +162,7 @@ function LoginRoute() {
           <p className="text-xs text-muted-foreground">UCGLE-F1 Workbench · authoring access</p>
         </CardHeader>
         <CardContent className="space-y-4">
-          {again && user ? (
+          {again && user && refused ? (
             <p role="status" className="text-xs text-muted-foreground">
               The compute API no longer accepts your session. Sign in again to continue.
             </p>

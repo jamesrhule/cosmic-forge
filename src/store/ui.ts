@@ -71,7 +71,18 @@ export type AssistantContextChip =
       frameIndex: number;
     };
 
+/**
+ * One conversation, and whose it is. It belongs to the caller who had it (a
+ * signed-in user, a pasted API key, or a visitor who is signed out) and ends
+ * when that caller goes: `belongTo`, which `AuthProvider` calls with every
+ * session it learns of. Nothing of it is left for whoever uses the browser
+ * next, on the screen, in storage or in what is sent to the model.
+ */
 interface ChatState {
+  /** `callerKey` of its caller (`@/lib/tenantSession`); null until one is known. */
+  owner: string | null;
+  /** This is who calls now. Another caller's conversation ends. */
+  belongTo: (owner: string) => void;
   open: boolean;
   width: number;
   unread: number;
@@ -117,6 +128,16 @@ const newId = () =>
 export const DEFAULT_MODEL_ID =
   DATA_SOURCE === "api" ? "claude-sonnet-4-6" : "llama-3.1-8b-instruct-q4";
 
+/** A conversation nobody has started. Its id is made by `ensureConversationId`. */
+const NO_CONVERSATION = {
+  conversationId: "",
+  messages: [],
+  draft: "",
+  contextChips: [],
+  unread: 0,
+  isStreaming: false,
+} satisfies Partial<ChatState>;
+
 /** `messages` with the last assistant message replaced by `change(it)`. */
 function changeLastAssistant(
   messages: ChatMessage[],
@@ -139,19 +160,21 @@ const noopStorage: Storage = {
 export const useChat = create<ChatState>()(
   persist(
     (set, get) => ({
+      owner: null,
       open: false,
       width: 450,
-      unread: 0,
-      contextChips: [],
-      // Generated lazily: Cloudflare Workers forbid random values at module
+      // No conversation id: Cloudflare Workers forbid random values at module
       // scope, and this store is created when the module loads during SSR.
-      conversationId: "",
-      messages: [],
+      ...NO_CONVERSATION,
       selectedModelId: DEFAULT_MODEL_ID,
-      draft: "",
-      isStreaming: false,
       modelManagerOpen: false,
 
+      belongTo: (owner) => {
+        const was = get().owner;
+        if (was === owner) return;
+        // With no owner yet, what is there was typed on this page just now.
+        set(was === null ? { owner } : { owner, ...NO_CONVERSATION });
+      },
       setOpen: (open) => {
         set({ open });
         if (open) set({ unread: 0 });
@@ -204,18 +227,28 @@ export const useChat = create<ChatState>()(
       storage: createJSONStorage(() =>
         typeof window === "undefined" ? noopStorage : window.localStorage,
       ),
-      // Persist only the long-lived conversation state. Transient flags
+      // Persist only the long-lived conversation state, with its owner. Flags
       // (`open`, `isStreaming`, `unread`, drafts, context chips, model
       // manager) reset on reload — they don't make sense after a refresh.
+      // Nothing is stored before the owner is known: it could not be told later.
       partialize: (s) => ({
-        conversationId: s.conversationId,
-        messages: s.messages,
+        owner: s.owner,
+        conversationId: s.owner === null ? "" : s.conversationId,
+        messages: s.owner === null ? [] : s.messages,
         selectedModelId: s.selectedModelId,
       }),
-      // v2: v1 stored the llama id every build then started with; there has been
-      // no way to choose a model, so nothing a user picked is lost.
-      version: 2,
-      migrate: (stored) => ({ ...(stored as ChatState), selectedModelId: DEFAULT_MODEL_ID }),
+      // v3: a stored conversation says whose it is, and each scripted answer in
+      // it says that it is one. In v1 and v2 neither could be told afterwards,
+      // so those conversations are dropped, not guessed at. (v2: v1 stored the
+      // llama id every build then started with; there has been no way to choose
+      // a model, so nothing a user picked is lost.)
+      version: 3,
+      migrate: () => ({
+        owner: null,
+        conversationId: "",
+        messages: [],
+        selectedModelId: DEFAULT_MODEL_ID,
+      }),
     },
   ),
 );

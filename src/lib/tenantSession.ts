@@ -46,6 +46,9 @@ function callerOf(session: SessionLike): Caller {
   };
 }
 
+/** Who calls: `user:<id>`, `api-key` or `anonymous`. Never the credential itself. */
+export const callerKey = (session: SessionLike): string => callerOf(session).key;
+
 export async function currentCaller(): Promise<Caller> {
   try {
     const { data } = await supabase.auth.getSession();
@@ -113,11 +116,17 @@ async function load(caller: Caller): Promise<void> {
   };
   try {
     const tenants = await fetchTenants(caller);
-    commit({ tenants, tenantStatus: "ready", tenantId: chooseTenant(tenants, caller.userId) });
+    commit({
+      tenants,
+      tenantStatus: "ready",
+      tenantError: null,
+      tenantId: chooseTenant(tenants, caller.userId),
+      listings: useAuth.getState().listings + 1,
+    });
   } catch (err) {
     const error = toServiceError(err);
     if (error.code === "UNAUTHORIZED" && caller === ANONYMOUS) {
-      commit({ tenantStatus: "signed-out" });
+      commit({ tenantStatus: "signed-out", tenantError: null });
     } else {
       commit({ tenantStatus: "error", tenantError: error });
     }
@@ -167,7 +176,11 @@ export async function reselectTenant(): Promise<void> {
 export function onSession(session: SessionLike): void {
   if (DATA_SOURCE !== "api") return;
   const caller = callerOf(session);
-  if (useAuth.getState().caller === caller.key) return; // a token refresh, a tab focus
+  const { caller: was, tenantStatus } = useAuth.getState();
+  // The same caller again (a token refresh, a tab focus): nothing to do, unless
+  // their tenants could not be listed. Then this may be the session that can:
+  // the user has just signed in again because the API refused the last one.
+  if (was === caller.key && tenantStatus !== "error") return;
   if (caller === ANONYMOUS) {
     useAuth.getState().signOut();
     useAuth.setState({ caller: ANONYMOUS.key });

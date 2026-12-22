@@ -1,0 +1,14 @@
+# Locked: SHA256SUMS pins this file, and each value has its record in
+# backend/tests/data/citations.json. physics/reference_values/README.md says how to change one.
+paper: "2007.09150"
+title: "ULYSSES: Universal LeptogeneSiS Equation Solver"
+read: "PDF from export.arxiv.org, 2026-12-22"
+values:
+  entropic_degrees_of_freedom_today:
+    value: "43/11"
+    unit: "1"
+    mass_dimension: 0
+    tolerance: 0
+    printed: "g_{*,s}(t_rec) = 43/11"
+    where: "Eq. (13) and the text after it, p. 5"
+    says: "Entropic effective degrees of freedom at present; Eq. (13) is Y_B = η_B · 45 ζ(3)/(π⁴ g_{*,s})."

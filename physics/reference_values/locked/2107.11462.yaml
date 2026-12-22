@@ -1,0 +1,30 @@
+# Locked: SHA256SUMS pins this file, and each value has its record in
+# backend/tests/data/citations.json. physics/reference_values/README.md says how to change one.
+paper: "2107.11462"
+title: "LEGEND-1000 Preconceptual Design Report"
+read: "PDF from export.arxiv.org, 2026-12-22"
+values:
+  half_life:
+    value: "1.3e28"
+    unit: "yr"
+    mass_dimension: -1
+    tolerance: 0
+    printed: "1.3 × 10²⁸ yr (99.7% CL discovery)"
+    where: "Table IV, p. 35, and Sec. on sensitivity, p. 83"
+    says: "Discovery sensitivity in the ⁷⁶Ge half-life with 10 yr of live time."
+  m_bb_low:
+    value: "9"
+    unit: "meV"
+    mass_dimension: 1
+    tolerance: 0
+    printed: "9–21 meV"
+    where: "abstract and p. 7"
+    says: "Lower end of the effective Majorana mass range of that half-life, over the nuclear matrix elements considered."
+  m_bb_high:
+    value: "21"
+    unit: "meV"
+    mass_dimension: 1
+    tolerance: 0
+    printed: "9–21 meV"
+    where: "abstract and p. 7"
+    says: "Upper end of the same range."

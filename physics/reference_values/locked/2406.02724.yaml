@@ -1,0 +1,22 @@
+# Locked: SHA256SUMS pins this file, and each value has its record in
+# backend/tests/data/citations.json. physics/reference_values/README.md says how to change one.
+paper: "2406.02724"
+title: "The LiteBIRD mission to explore cosmic inflation"
+read: "PDF from export.arxiv.org, 2026-12-22"
+values:
+  r_uncertainty:
+    value: "0.001"
+    unit: "1"
+    mass_dimension: 0
+    tolerance: 0
+    printed: "δr = 0.001, including systematic errors and margin"
+    where: "abstract, p. 3"
+    says: "Goal for the total uncertainty on the tensor-to-scalar ratio."
+  r_five_sigma:
+    value: "0.01"
+    unit: "1"
+    mass_dimension: 0
+    tolerance: 0
+    printed: "If r ≥ 0.01 … a >5σ detection in the ℓ = 2–10 and ℓ = 11–200 ranges separately"
+    where: "abstract, p. 3"
+    says: "Smallest r for which the mission expects a 5σ detection in each multipole range."
