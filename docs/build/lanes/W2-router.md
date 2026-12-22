@@ -86,3 +86,80 @@ Evidence, with the provider table: `docs/build/evidence/P2-01.md`.
 - IQM's `:mock` and Quantinuum's syntax checker do not simulate, so the live test checks their job's life and not its counts. H2-1E is refused live: nobody publishes the price of its eHQC in a form this repository has.
 - IBM's own SDK repeats a submission after a 5xx. It says that IBM's API makes this safe. That is IBM's word; nothing here tests it.
 - `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` are set in this sandbox. They were not used and not looked at. The tests delete every provider variable before they run.
+
+## P2-02: prices and bills
+
+Evidence: `docs/build/evidence/P2-02.md`.
+
+| Part of the ticket | State |
+|---|---|
+| A seed price is never labelled live | done; the first fix |
+| Live refresh where providers publish prices | Amazon's price list (Braket, QuEra) and IonQ's own quote per job. The other providers publish nothing a machine can read here |
+| Quarterly seed review | done: a workflow opens the task as an issue. CI-PENDING, it has not run on GitHub |
+| Estimate against bill, per job | done on replica recordings and on Microsoft's two real Azure statements (both $0) |
+| Free-tier ledgers per account in Postgres | existed (P3-01); they now renew and are used |
+| Live reconciliation | BLOCKED-ON-JAMES: the keys of P2-01, and a cap above 0. Without a paid job there is no bill |
+
+### Defects found and fixed
+
+- **The "live" price was the seed.** `_merge_live` copied any top-level number or text of the answer onto every backend. Amazon's real list gave the seed's prices, SV1 at $0 among them before P2-01, marked live. 31 of the 37 new tests failed on that code.
+- **Two price addresses were invented.** Neither IBM's nor IQM's appears in the vendor's SDK. The third, Azure's retail-price API, exists but could not be read from here. All three are gone.
+- **An offline refresh overwrote a live price** with the seed's, in the table all workers share.
+- **A cached copy of an old seed won over the package's seed** for a day after each release.
+- **Free tiers never renewed, and nothing used them up.** `consume()` had no caller outside tests.
+- **Azure's $200 credit sent the router to Azure** although nobody has confirmed that we have it.
+- **A job found again after a lost answer showed an estimate of $0** in `qpu_jobs`.
+
+### What the recordings show
+
+- In Azure's cost record, `amountBilled` is a quantity. Microsoft's recording of the H2-1 emulator says 11.1, of HQC, and a total of $0.00.
+- The seed assumes 5 HQC per circuit for Quantinuum. That job, three qubits and 500 shots, used 11.1. The estimate now says that gates and shots add to it. No such job can be sent: the price has no source.
+- Amazon's list has the free simulator hour as an ordinary entry at $0, and still prices retired devices.
+
+### Decisions (proposals for a Decision-by-build number)
+
+1. **A price is live only if that backend's own rates were read, whole, from the provider's document.** Anything not understood (zero, another currency or unit, tiers, a missing fee) leaves that backend on the seed. *Pinned by* `test_pricing_live.py`, on an excerpt of Amazon's real list.
+2. **Only a bill lowers what is held.** A bill in USD replaces the reservation. Usage at list prices is our arithmetic: it can raise the amount and never lowers it. Credits and other currencies are recorded and not converted. *Why:* the cap must not open on a number no provider stated. *Cost:* Braket jobs stay at the estimate until somebody enters the invoice (`reconcile settle`); SV1 holds $0.075 where a short job costs $0.00375. *Pinned by* `test_what_an_answer_does_to_a_reservation` and `test_usage_at_our_rates_does_not_lower_what_is_held`.
+3. **The bill's columns are in `qpu_spend_ledger`** (R20): a second table would hold the same job, estimate and settlement again.
+4. **Bills are read by one hourly job of the platform, not by a job per run.** A queued job holds one of the tenant's slots, and a bill can take days. Such jobs belong to a tenant without members that `qcompass_enqueue_platform_job` creates. *Pinned by* `test_a_platform_job_is_nobodys_and_waits_once`.
+5. **A free tier's balance is computed, never reset.** Every use has the day it comes back. *Pinned by* `test_free_tier.py`, in memory and in Postgres.
+6. **A credit that expires covers nothing until a person states its first day.** This changes routing: Azure is no longer preferred by default. *Pinned by* `test_the_router_does_not_route_on_a_credit_nobody_confirmed`.
+7. **IonQ is asked for its price before each hardware job.** In credits, or 0, it is no price, and the job is refused. This makes IonQ's Forte usable within the cap; it had no price before. *Pinned by* `test_bills.py`.
+8. **Four Braket devices and DM1 are priced and can be used:** Forte Enterprise 1, IQM Emerald, Rigetti Cepheus 1 and AQT IBEX Q1. Nobody here has a source for their fidelity, so the seed has null and the router takes the kind's prior.
+9. **AWS Cost Explorer is not called.** It would give Braket's real cost per task (tasks are tagged `qcompass`), but each request is probably charged, and AWS's price page is out of reach here.
+
+### Corrected tests
+
+| Test | Old | New | Why the old one was wrong |
+|---|---|---|---|
+| `test_p002_unification.py::test_live_refresh_overrides_seed_rates` | the answer `{"per_second_usd": 3.2}` for `ibm`; `cost.live is True`, `cost.usd == 3.2`, `pricing_basis == "per_second"` | Amazon's real list with SV1 at 3.2; the same assertions, `pricing_basis == "per_minute"` | no provider answers like that. The test held the defect in place: any number in any document became a live price |
+| `test_p002_unification.py::test_router_reports_live_pricing` | the answer `{"per_second_usd": 1.0}` for `ibm`; `free_tier == "ibm_open"`, `live_pricing is True` | Amazon's list with SV1 at 0.05; `free_tier == "aws_braket"`, `live_pricing is True`, and the cost, 0.05 | the same |
+| `test_cassette_labels.py::test_there_is_a_replica_for_every_provider_and_target` | eight names | the same eight, and the seven recordings of a bill | recordings were added; still an exact comparison |
+| `test_replica_server.py::test_hardware_counts_come_from_the_provider` | the replica always billed 0.5 | the test asks the replica for 0.5; assertions unchanged | the replica now prices a job by its gates |
+| `test_qpu_migration.py::test_an_empty_table_goes_and_a_used_one_waits` | rolls back `20261223100000` | rolls back `20261223100100` first, then it; assertions unchanged | migrations roll back from the newest down |
+| `test_db_privileges.py` (matrix) | | `router_free_tier_usage`, `qcompass_qpu_bills_due`, `qcompass_enqueue_platform_job` | new objects need their row |
+
+### Removals with replacement
+
+| Removed | Replaced by |
+|---|---|
+| `_merge_live`, `_DEFAULT_ENDPOINTS` | `price_lists.SOURCES` and one parser per document |
+| the addresses for IBM, IQM and Azure | nothing: no address was known to work. The quarterly review gives those prices to a person |
+| `LivePricing._fetch_live`, which only raised `NotImplementedError` | `PricingEngine.refresh_live` |
+| `FreeTierLedger` in `pricing.py` | the same class in `free_tier.py`, still importable from `pricing` |
+| the stored balance of a free tier | allowance less open uses. `units` keeps its values |
+
+### What others need
+
+- **Whoever deploys the workers.** `QCOMPASS_PRICING_LIVE=1` on the `cpu` worker turns the daily read of Amazon's public list on; without it the seed is used and says so. The hourly job runs on the `qpu` worker.
+- **P2-03.** `select public.qcompass_enqueue_platform_job('calibration.refresh', 'cpu')` from a `cron.schedule` line, a kind in `JOB_KINDS` and a handler: `qpu_billing.py` is the pattern. The router still offers retired devices (`ionq/aria`, `azure/ionq_aria`, two on Braket); the drift gate is the place to leave them out.
+- **Coordinator, "BLOCKED-ON-JAMES".** For real bills: `IONQ_API_KEY`, the `AZURE_*` names, `IBM_QUANTUM_TOKEN` and `IBM_QUANTUM_INSTANCE`, the `AWS_*` names, and `QCOMPASS_MAX_LIVE_SPEND_USD` above 0 with `DATABASE_URL`. Facts only James has: whether Azure's credit exists and since when, and the first year of the AWS account (the free simulator hour).
+- **Coordinator, for LESSONS.** *A test that feeds a parser an invented document can hold a defect in place.* The live-price tests passed since P0-02 on `{"per_second_usd": 3.2}`, which no provider sends.
+
+### Remaining
+
+- **No estimate has been compared with a bill of ours.** The replica's amounts are invented; Microsoft's two statements are for free targets.
+- **Braket, QuEra, IQM and Pasqal state no cost per job.** Their bills have to be read by a person and entered.
+- **IBM, Azure Quantinuum, IQM and Pasqal prices have never been compared with a source.** The vendors' pages cannot be reached from this sandbox. A search says that IBM's page lists $96 a minute, which is the seed's $1.60 a second, and that IQM's lists pay-as-you-go from $0.30 a second, which the seed's $0.50 a credit cannot be compared with. Second-hand, so neither is recorded as a source, and none of these prices can be spent.
+- **IBM's free window of 28 days is second-hand too.** IBM's own remaining minutes replace our count after each job.
+- `reconcile settle` changes the cap, not the tenant's budget.
