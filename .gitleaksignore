@@ -15,3 +15,7 @@ e6afe486e8fd100e103354e0f37103b3ece95b09:packages/qcompass-bench/tests/test_repo
 # signature, no project ref. The test checks that a legacy HS256 key is refused.
 # CI scans every fetched branch, so the lane-branch commit stays findable.
 2c67b1ae7538af865a7edf4600d5659a76688321:backend/tests/test_staging_db.py:jwt:32
+# Not a secret: a comment that lists finding ids of docs/build/PROGRESS.md
+# (lane G1-RESULTS). The rule takes "...api-...-500," before an id for a key
+# assignment. The comment is reworded; the pushed commit stays findable.
+3113e6654037c8d917b37d4517393cd6b65bcdd1:backend/tests/test_domain_results.py:generic-api-key:311

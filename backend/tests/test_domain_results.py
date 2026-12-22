@@ -308,7 +308,7 @@ def test_a_manifest_for_another_domain_is_refused_at_submit(api) -> None:  # typ
     assert "'chemistry'" in resp.json()["detail"]["message"]
 
 
-# ── g1api-submit-500, g1api-scans-500, g1api-validation-500 (handed over by G1-API) ──
+# ── malformed bodies, handed over by lane G1-API (500s that are 422s now) ──
 
 
 def _refused(client: Any, url: str, headers: dict[str, str], body: Any) -> dict[str, Any]:
