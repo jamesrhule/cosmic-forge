@@ -51,11 +51,11 @@ secrets.
 
 ### GitHub environment variables (public values)
 
-| Variable                                                                         | Used for                                                                  |
-| -------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `VITE_SUPABASE_PROJECT_ID` | Workbench sign-in (Supabase Auth)                                         |
-| `QCOMPASS_API_URL` (optional)                                                    | API URL for a Worker-only deploy when the GCP job is skipped              |
-| `GPU_MIN_INSTANCES` (optional, default `0`)                                      | Minimum GPU workers. At `0` no L4 runs and `gpu_*` jobs wait in the queue |
+| Variable                                                                         | Used for                                                             |
+| -------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `VITE_SUPABASE_PROJECT_ID` | Workbench sign-in (Supabase Auth)                                    |
+| `QCOMPASS_API_URL` (optional)                                                    | API URL for a Worker-only deploy when the GCP job is skipped         |
+| `GPU_MIN_INSTANCES` (optional, default `0`)                                      | Minimum GPU workers. At `0` none is built or deployed and no L4 runs |
 
 The remaining frontend flags per environment are committed in
 `deploy/web/staging.env` and `deploy/web/production.env`. `VITE_API_URL` is
@@ -293,28 +293,29 @@ restored from an Actions cache another workflow can write. No job or workflow
 - `e2e-live` (ci.yml): the workbench built with `VITE_API_URL` against a
   local API and worker completes a cosmology run and a chemistry run with no
   fixture reads (P4-02).
-- The CUDA image is linted, not built, in CI (it is large). It is built when
-  the deploy workflow runs.
+- The CUDA image is linted, not built, in CI (it is large), and it has not
+  been built anywhere yet. The deploy workflow builds it once
+  `GPU_MIN_INSTANCES` is above 0.
 
 ## The CUDA image and R11
 
-`BLOCKED-ON-JAMES:cuda-image-r11`. `release-please.yml`'s `publish-docker`
-publishes only `ghcr.io/jamesrhule/qcompass-runtime:cpu` until James answers:
+The CUDA image is never published (LEDGER Decision-by-build 5).
+`release-please.yml`'s `publish-docker` publishes only
+`ghcr.io/jamesrhule/qcompass-runtime:cpu`. The CUDA image is built from
+`nvidia/cuda:12.6.3-cudnn-runtime-ubuntu24.04` (NVIDIA's CUDA runtime and
+cuDNN libraries, under NVIDIA's CUDA and cuDNN licence agreements) and adds,
+from `uv.lock` through ucgle_f1's `cuda12` extra, jax-cuda12-plugin and
+jax-cuda12-pjrt 0.12.0.1 (Apache-2.0) and 13 `nvidia-*-cu12` wheels
+(`LicenseRef-NVIDIA-Proprietary`). R11 allows only permissive or
+weak-copyleft code in distributed container images.
 
-> May `ghcr.io/jamesrhule/qcompass-runtime:cuda12` be published? It is built
-> from `nvidia/cuda:12.6.3-cudnn-runtime-ubuntu24.04` (NVIDIA's CUDA runtime
-> and cuDNN libraries, under NVIDIA's CUDA and cuDNN licence agreements) and
-> adds, from `uv.lock` through ucgle_f1's `cuda12` extra, jax-cuda12-plugin and
-> jax-cuda12-pjrt 0.12.0.1 (Apache-2.0) and 13 `nvidia-*-cu12` wheels
-> (`LicenseRef-NVIDIA-Proprietary`). R11 allows only permissive or
-> weak-copyleft code in distributed container images. **Yes**: record the
-> exception to R11, then remove the `exclude` from `publish-docker`'s matrix.
-> **No**: the public cuda12 image stays unpublished.
-
-`docker/Dockerfile.cuda12` stays (R2). `deploy.yml` still builds it into the
+`docker/Dockerfile.cuda12` stays (R2). `deploy.yml` builds it into the
 environment's own Artifact Registry and runs it as `qcompass-worker-gpu` in
-James's Cloud Run project. That image is not distributed to anyone else, so
-it is left as it is unless James says otherwise.
+the same Cloud Run project; it goes nowhere else. That is a job of its own
+(`gcp-gpu`), after the API is up. Nothing waits for it, so a CUDA build that
+fails does not hold back the API, the CPU worker or the workbench. While
+`GPU_MIN_INSTANCES` is 0 the job builds and deploys nothing; if an earlier
+deploy left a GPU worker, it sets that one to 0 instances.
 
 ## Run it locally
 

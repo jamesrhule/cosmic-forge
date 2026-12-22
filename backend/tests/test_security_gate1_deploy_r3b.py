@@ -318,20 +318,24 @@ def test_gcp_credentials_come_from_the_target_environment() -> None:
     """The deployer, its WIF provider and the project are environment secrets
     of the job's GitHub environment, so staging and production can hold
     different service accounts (docs/qcompass/deployment.md) with no new
-    secret name."""
+    secret name. Two jobs deploy to GCP: the API with the CPU worker, and the
+    GPU worker on its own (critic-cuda-build)."""
     wf = _wf()
-    gcp = wf["jobs"]["gcp"]
-    assert gcp["environment"] == wf["env"]["TARGET_ENV"]
-    text = json.dumps(gcp)
-    for name in (
-        "GCP_SERVICE_ACCOUNT",
-        "GCP_WORKLOAD_IDENTITY_PROVIDER",
-        "GCP_PROJECT_ID",
-        "GCP_REGION",
-    ):
-        assert f"secrets.{name}" in text, name
+    gcp_jobs = {"gcp", "gcp-gpu"}
+    for job_name in gcp_jobs:
+        job = wf["jobs"][job_name]
+        assert job["environment"] == wf["env"]["TARGET_ENV"], job_name
+        assert job["permissions"] == {"contents": "read", "id-token": "write"}, job_name
+        text = json.dumps(job)
+        for name in (
+            "GCP_SERVICE_ACCOUNT",
+            "GCP_WORKLOAD_IDENTITY_PROVIDER",
+            "GCP_PROJECT_ID",
+            "GCP_REGION",
+        ):
+            assert f"secrets.{name}" in text, f"{job_name}: {name}"
     for other, job in wf["jobs"].items():
-        if other != "gcp":
+        if other not in gcp_jobs:
             assert "secrets.GCP_" not in json.dumps(job), f"{other} reads a GCP secret"
 
 

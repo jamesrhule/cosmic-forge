@@ -6,7 +6,10 @@ name: deploy
 # not start other workflows), or by hand.
 #
 #   GCP (Cloud Run, Workload Identity Federation): images built from
-#   docker/Dockerfile.{cpu,cuda12}, services from deploy/*.yaml.
+#   docker/Dockerfile.{cpu,cuda12}, services from deploy/*.yaml. The GPU
+#   worker has its own job, which nothing waits for: the CUDA image is large
+#   and has never been built (P3-07 CI-PENDING), and it is built and deployed
+#   only while GPU_MIN_INSTANCES is above 0.
 #   Cloudflare Workers: the workbench, built with VITE_API_URL set to that
 #   environment's API and the flags in deploy/web/<environment>.env.
 #
@@ -104,6 +107,7 @@ jobs:
       contents: read
       id-token: write # Workload Identity Federation
     outputs:
+      ready: ${{ steps.gcpcheck.outputs.ready }}
       api_url: ${{ steps.urls.outputs.api_url }}
     steps:
       # Case-sensitive repeat of the job's `if` (see the top of this file).
@@ -207,14 +211,12 @@ jobs:
           args=(--build-arg "VERSION=${GITHUB_REF_NAME}" --build-arg "REVISION=${GITHUB_SHA}")
           docker build -f docker/Dockerfile.cpu --target api "${args[@]}" -t "$repo/qcompass-api:$tag" .
           docker build -f docker/Dockerfile.cpu --target worker "${args[@]}" -t "$repo/qcompass-worker:cpu-$tag" .
-          docker build -f docker/Dockerfile.cuda12 --target worker "${args[@]}" -t "$repo/qcompass-worker:gpu-$tag" .
-          for image in "qcompass-api:$tag" "qcompass-worker:cpu-$tag" "qcompass-worker:gpu-$tag"; do
+          for image in "qcompass-api:$tag" "qcompass-worker:cpu-$tag"; do
             docker push "$repo/$image"
           done
           {
             echo "api=$repo/qcompass-api:$tag"
             echo "worker_cpu=$repo/qcompass-worker:cpu-$tag"
-            echo "worker_gpu=$repo/qcompass-worker:gpu-$tag"
           } >> "$GITHUB_OUTPUT"
 
       - name: deploy Cloud Run services
@@ -225,20 +227,17 @@ jobs:
           GCP_REGION: ${{ secrets.GCP_REGION }}
           GCP_SERVICE_ACCOUNT: ${{ secrets.GCP_SERVICE_ACCOUNT }}
           QCOMPASS_CORS_ORIGINS: ${{ secrets.QCOMPASS_CORS_ORIGINS || vars.QCOMPASS_CORS_ORIGINS }}
-          GPU_MIN_INSTANCES: ${{ vars.GPU_MIN_INSTANCES || '0' }}
           IMAGE_API: ${{ steps.images.outputs.api }}
           IMAGE_WORKER_CPU: ${{ steps.images.outputs.worker_cpu }}
-          IMAGE_WORKER_GPU: ${{ steps.images.outputs.worker_gpu }}
         run: |
           deploy() { # <yaml> <image>
-            IMAGE="$2" envsubst '${IMAGE} ${GCP_SERVICE_ACCOUNT} ${QCOMPASS_ENV} ${QCOMPASS_CORS_ORIGINS} ${GPU_MIN_INSTANCES}' \
+            IMAGE="$2" envsubst '${IMAGE} ${GCP_SERVICE_ACCOUNT} ${QCOMPASS_ENV} ${QCOMPASS_CORS_ORIGINS}' \
               < "$1" > "rendered-$(basename "$1")"
             gcloud run services replace "rendered-$(basename "$1")" \
               --project "$GCP_PROJECT_ID" --region "$GCP_REGION" --quiet
           }
           deploy deploy/qcompass-api.yaml "$IMAGE_API"
           deploy deploy/qcompass-worker-cpu.yaml "$IMAGE_WORKER_CPU"
-          deploy deploy/qcompass-worker-gpu.yaml "$IMAGE_WORKER_GPU"
 
       - name: API URL
         if: steps.gcpcheck.outputs.ready == 'true'
@@ -252,6 +251,100 @@ jobs:
           curl -fsS --retry 10 --retry-delay 6 --retry-all-errors "$url/healthz"
           echo "api_url=$url" >> "$GITHUB_OUTPUT"
           echo "### Cloud Run (${TARGET_ENV}): deployed — API $url" >> "$GITHUB_STEP_SUMMARY"
+
+  # The CUDA image and the GPU worker, apart from the API: no other job needs
+  # this one, so whatever fails here (a build, the runner's disk, the L4
+  # quota) leaves the API, the CPU worker and the workbench deployed.
+  gcp-gpu:
+    name: cloud run GPU worker (${{ inputs.environment || (startsWith(github.ref, 'refs/tags/') && 'production') || 'staging' }})
+    needs: [gcp]
+    if: >-
+      ${{ !cancelled() && needs.gcp.result == 'success' && needs.gcp.outputs.ready == 'true'
+      && ((inputs.environment || (startsWith(github.ref, 'refs/tags/') && 'production') || 'staging') == 'staging'
+      || ((inputs.environment || (startsWith(github.ref, 'refs/tags/') && 'production') || 'staging') == 'production'
+      && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/qcompass-v')))) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    environment: ${{ inputs.environment || (startsWith(github.ref, 'refs/tags/') && 'production') || 'staging' }}
+    permissions:
+      contents: read
+      id-token: write # Workload Identity Federation
+    steps:
+      # Case-sensitive repeat of the job's `if` (see the top of this file).
+      - name: production only from main or a qcompass-v tag
+        run: |
+          if [ "$TARGET_ENV" != staging ] \
+            && [ "$GITHUB_REF" != refs/heads/main ] \
+            && [[ "$GITHUB_REF" != refs/tags/qcompass-v* ]]; then
+            echo "::error::${TARGET_ENV} deploys only from refs/heads/main or refs/tags/qcompass-v* (exact case), not ${GITHUB_REF}"
+            exit 1
+          fi
+
+      # A step, not the job's `if`: that cannot read an environment's variables.
+      - name: is a GPU worker wanted
+        id: gpu
+        env:
+          GPU_MIN_INSTANCES: ${{ vars.GPU_MIN_INSTANCES || '0' }}
+        run: |
+          if ! [[ "$GPU_MIN_INSTANCES" =~ ^[0-9]+$ ]]; then
+            echo "::error::GPU_MIN_INSTANCES must be a whole number"
+            exit 1
+          fi
+          if [ "$GPU_MIN_INSTANCES" -eq 0 ]; then
+            echo "wanted=false" >> "$GITHUB_OUTPUT"
+            echo "### GPU worker (${TARGET_ENV}): not built or deployed (GPU_MIN_INSTANCES is 0)" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "wanted=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
+
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+
+      # Skipping the deploy alone would leave a GPU that an earlier deploy
+      # started running, and billed, after the variable goes back to 0.
+      - name: stop a GPU worker left by an earlier deploy
+        if: steps.gpu.outputs.wanted == 'false'
+        env:
+          GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
+          GCP_REGION: ${{ secrets.GCP_REGION }}
+        run: |
+          found="$(gcloud run services list --project "$GCP_PROJECT_ID" --region "$GCP_REGION" \
+            --filter 'metadata.name=qcompass-worker-gpu' --format 'value(metadata.name)')"
+          if [ -n "$found" ]; then
+            gcloud run services update qcompass-worker-gpu --min-instances 0 \
+              --project "$GCP_PROJECT_ID" --region "$GCP_REGION" --quiet
+            echo "The existing GPU worker is set to 0 instances." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      # Pushed to the environment's own registry only, never published
+      # (LEDGER Decision-by-build 5: the image carries NVIDIA's libraries).
+      - name: build, push and deploy the GPU worker
+        if: steps.gpu.outputs.wanted == 'true'
+        env:
+          QCOMPASS_ENV: ${{ env.TARGET_ENV }}
+          GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
+          GCP_REGION: ${{ secrets.GCP_REGION }}
+          GCP_SERVICE_ACCOUNT: ${{ secrets.GCP_SERVICE_ACCOUNT }}
+          GPU_MIN_INSTANCES: ${{ vars.GPU_MIN_INSTANCES }}
+        run: |
+          gcloud auth configure-docker "${GCP_REGION}-docker.pkg.dev" --quiet
+          export IMAGE="${GCP_REGION}-docker.pkg.dev/${GCP_PROJECT_ID}/qcompass/qcompass-worker:gpu-${GITHUB_SHA::12}"
+          docker build -f docker/Dockerfile.cuda12 --target worker \
+            --build-arg "VERSION=${GITHUB_REF_NAME}" --build-arg "REVISION=${GITHUB_SHA}" -t "$IMAGE" .
+          docker push "$IMAGE"
+          envsubst '${IMAGE} ${GCP_SERVICE_ACCOUNT} ${QCOMPASS_ENV} ${GPU_MIN_INSTANCES}' \
+            < deploy/qcompass-worker-gpu.yaml > rendered-qcompass-worker-gpu.yaml
+          gcloud run services replace rendered-qcompass-worker-gpu.yaml \
+            --project "$GCP_PROJECT_ID" --region "$GCP_REGION" --quiet
+          echo "### GPU worker (${TARGET_ENV}): deployed, at least ${GPU_MIN_INSTANCES} running" >> "$GITHUB_STEP_SUMMARY"
 
   # SEC-M2: the workbench is built and deployed in separate jobs. The build
   # runs third-party code (vite, its plugins), so it runs in a job with no
