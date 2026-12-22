@@ -60,7 +60,7 @@ Values are those of the shipped configuration at `fast`.
 | S12 | always passed | every mode crosses the horizon during the run's inflation | PASS_R, 8 of 8 |
 | S13 | \|χ\| ≤ 1, true by definition | χ(f) has the sign and size of its Chern–Simons source, −πΘ/16 at horizon crossing, to 10 % | PASS_P, 1.1 % with P1-06 |
 | S14 | 1e-14 < \|η_B\| < 1e-7 | within 10 % of the observed 6.1e-10 | FAIL: η_B is refused |
-| S15 | always passed | every paper a check cites is in the shipped bibliography | PASS_R, 5 papers |
+| S15 | always passed | every paper a check cites is in the shipped bibliography | PASS_R, 6 papers |
 
 Two verdicts of the shipped configuration changed: S11 (PASS to FAIL) and, once P1-06 is in, S13 (PASS_R to PASS_P). 10 of 15 pass, where 11 did.
 

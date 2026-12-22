@@ -2,6 +2,12 @@
 
 **UNREVIEWED PROBE RESULTS (Decision 23): short read-only probes from 2026-12-21, not independently re-derived. Statements about other authors' papers record what our probes found or could not reproduce; they are not findings about those papers.**
 
+**Superseded for P1-08 by [`../../P1-08.md`](../../P1-08.md) (2026-12-22).** Three statements below came from choices these probes made, not from the paper's equations:
+
+- *"δ up to 0.4 still exits inflation"* (`run8.py`) keeps Λ at its δ = 0 value. With Λ found again for each δ, as the paper does, none exists above δ = 0.227. The paper says 0.2.
+- *The amplitude 1.7e16 at 20m* (`run3.py`) is read before t = 1e7 and in another normalisation of the modes than Eq. 13. Read as in Fig. 2, ours is half of the figure's, at every k.
+- *Eq. 18's coefficient −1 against our −2* is that normalisation again: Eq. 13 prints 1/(2√ω), which halves |h|².
+
 These are the scripts behind the P1-07, P1-08 and P1-10 notes in `../scout.json`. They are committed so that a reader can check the numbers. They are not the evidence for P1-08: its step 11 replaces them with `backend/scripts/p108_measure.py`.
 
 V2 is arXiv:1702.07689 (Kawai & Kim) and V3 is arXiv:2007.08029 (Kamada, Kume, Yamada). Units: M_Pl = 1.

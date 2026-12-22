@@ -20,6 +20,7 @@ from typing import Any
 
 import numpy as np
 import yaml
+from scipy.optimize import brentq
 
 from ucgle_f1.domain import RunConfig
 from ucgle_f1.m7_infer.audit import OBSERVED_ETA_B, run_audit
@@ -48,6 +49,18 @@ def delta_limits() -> tuple[float, float]:
             edge(0.2, 0.3, lambda d: kk.normalised_mass(d) is not None))
 
 
+def mass_from_the_solved_field() -> float:
+    """m with A_s = H²/(8π²·½(φ̇/H)²) on the solution, not slow roll's V/(24π²ε_V)."""
+    def ratio(m: float) -> float:
+        sol = kk._inflation(kk.DELTA * m * m)
+        end = float(sol.y[3, -1])
+        s = brentq(lambda x: sol.sol(x)[3] - (end - kk.KK_N_E), 0.0, sol.t[-1])
+        _, p, h, _ = sol.sol(s)
+        return float((h * m) ** 2 / (4.0 * math.pi**2 * (p / h) ** 2) / kk.KK_A_S - 1.0)
+
+    return float(brentq(ratio, 5.0e-6, 5.5e-6, xtol=1e-14))
+
+
 def mechanism(paper: dict[str, Any]) -> None:
     text, figures = paper["text"], paper["figures"]
     print(f"{'quantity':<46} {'paper':>12} {'computed':>14} {'':>9}")
@@ -56,6 +69,8 @@ def mechanism(paper: dict[str, Any]) -> None:
     row("m = Lambda^2/f, text (~)", text["mass"], bg.m)
     row("m, from the spacing of Fig. 2's points", 2.0 * figures["fig2_right"]["k_step"], bg.m)
     row("onset of B/A < 0, t", text["onset"], bg.onset or math.nan, 6)
+    other = kk.background(m=mass_from_the_solved_field(), t_end=2.0e6)
+    print(f"   with A_s from the solved field instead of slow roll: m = {other.m:.5g}, onset {other.onset:.6g}")
     for name, read in figures["fig1"].items():
         ratio = kk.background(float(name), t_end=6.5e6).ratio(np.linspace(0.0, 6.5e6, 26001))
         for what, value in (("start", ratio[0]), ("max", ratio.max()), ("min", ratio.min())):

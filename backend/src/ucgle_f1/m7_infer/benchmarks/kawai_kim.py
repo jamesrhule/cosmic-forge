@@ -40,7 +40,7 @@ from numpy.typing import NDArray
 from scipy.integrate import solve_ivp
 from scipy.optimize import brentq
 
-from ...m2_scalar.natural import KK_A_S, KK_F_A, KK_N_E, natural_epsilon, natural_phi_end, natural_phi_star
+from ...m2_scalar.natural import KK_A_S, KK_F_A, KK_N_E, natural_epsilon, natural_phi_star
 
 Array = NDArray[np.float64]
 
