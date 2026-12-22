@@ -193,6 +193,30 @@
       "checked": "2026-12-22"
     },
     {
+      "file": "packages/qfull-condmat/README.md",
+      "entry": "",
+      "id": "cond-mat/9809163",
+      "where": "Eq. (13) and Table I",
+      "says": "Ground-state energy per site of the infinite periodic spin-1/2 chain: (E_A - E_F)/JN = -ln 2 with E_F/JN = 1/4.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "packages/qfull-condmat/src/qfull_cm/audit/test_s_cm_2.py",
+      "entry": "",
+      "id": "cond-mat/9809163",
+      "where": "Eq. (13) and Table I",
+      "says": "Ground-state energy per site of the infinite periodic spin-1/2 chain: (E_A - E_F)/JN = -ln 2 with E_F/JN = 1/4.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "packages/qfull-condmat/src/qfull_cm/instances/heisenberg_chain_10.yaml",
+      "entry": "",
+      "id": "cond-mat/9809163",
+      "where": "Eq. (13) and Table I",
+      "says": "Ground-state energy per site of the infinite periodic spin-1/2 chain: (E_A - E_F)/JN = -ln 2 with E_F/JN = 1/4.",
+      "checked": "2026-12-22"
+    },
+    {
       "file": "packages/qcompass-bench/src/qcompass_bench/manifests/condmat/otoc-loschmidt.yaml",
       "entry": "",
       "id": "2506.10191",

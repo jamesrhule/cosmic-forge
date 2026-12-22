@@ -38,8 +38,8 @@ class MoleculeDefaults(BaseModel):
     notes: str = ""
 
 
-# Geometry strings are PySCF-format. Bond lengths are equilibrium
-# values from standard sources (NIST CCCBDB / Reiher 2017).
+# Geometry strings are PySCF-format. The bond lengths are this package's
+# choice, near equilibrium, and are not cited from a source.
 MOLECULE_REGISTRY: dict[str, MoleculeDefaults] = {
     "H2": MoleculeDefaults(
         geometry="H 0 0 0; H 0 0 0.74",

@@ -1,8 +1,8 @@
 """S-cm-2: Heisenberg L=10 ED matches the canonical ground state.
 
-Bethe-ansatz limit for the isotropic chain: −0.4438 per site;
-finite-size open boundaries shift this slightly. We assert the
-energy-per-site is in [-0.50, -0.40] (well-known band for L=10).
+The infinite periodic isotropic chain has 1/4 - ln 2 = -0.4431 per site
+(cond-mat/9809163, Eq. 13). Ten sites with open ends have -0.4258; we
+assert that the energy per site is in [-0.50, -0.40].
 """
 
 from __future__ import annotations
