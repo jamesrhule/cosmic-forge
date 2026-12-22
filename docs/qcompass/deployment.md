@@ -57,8 +57,8 @@ secrets.
 | `QCOMPASS_API_URL` (optional)                                                    | API URL for a Worker-only deploy when the GCP job is skipped                                                                                                                                                           |
 | `GPU_MIN_INSTANCES` (optional, default `0`)                                      | Minimum GPU workers. At `0` none is built or deployed and no L4 runs; at most the `maxScale` of `deploy/qcompass-worker-gpu.yaml` (1)                                                                                  |
 | `QPU_MIN_INSTANCES` (optional, default `0`)                                      | Minimum workers for jobs at quantum providers, their bills and the daily calibration read. At `0` none is built or deployed; at most the `maxScale` of `deploy/qcompass-worker-qpu.yaml` (2). An instance is always on |
-| `QCOMPASS_SERVED_CLASSES` (optional, default `cpu`)                              | The compute classes a worker serves, for the API: `cpu,qpu` with a QPU worker. The GPU classes are not set here, the deploy adds them itself                                                                           |
 | `QCOMPASS_MAX_LIVE_SPEND_USD`, `QCOMPASS_FREE_PLAN_PROVIDERS` (optional)         | Given to that worker: the cap on what all live quantum jobs may cost (default `0`) and the providers whose free plan is in use ([quantum hardware](quantum-hardware.md))                                               |
+| `QCOMPASS_SERVED_CLASSES` (optional, default `cpu`)                              | The compute classes a worker serves, for the API: `cpu,qpu` with a QPU worker. The GPU classes are not set here, the deploy adds them itself                                                                           |
 
 The remaining frontend flags per environment are committed in
 `deploy/web/staging.env` and `deploy/web/production.env`. `VITE_API_URL` is
@@ -135,7 +135,8 @@ one must be able to touch nothing in production.
   `iam.serviceAccountUser`), on the production secrets or on the image
   repository production deploys from; its `roles/run.developer` then goes on
   each staging service rather than on the project, so those services must
-  exist before its first deploy. It then also needs `run.services.list` on the
+  exist before its first deploy, and so must the Cloud Run job
+  `qcompass-gpu-check` if a GPU worker is deployed. It then also needs `run.services.list` on the
   project, in a custom role with that one permission: `gcp-gpu` and
   `gcp-qpu` list the services to find a worker that an earlier deploy left
   running, and that call is made on the project, not on a service. The listing lets the staging

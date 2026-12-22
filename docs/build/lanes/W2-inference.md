@@ -76,3 +76,70 @@ Cobaya's licence asks, as CAMB's does, that results published with it go to arXi
 - **Object storage.** `dvc push -r store` against a real Supabase project: `BLOCKED-ON-JAMES:SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`. Unknown until then: whether Storage answers a missing object with HTTP 400, as the test's server does. DVC treats any status from 400 on as missing, so a 404 works too.
 - **CI.** The jobs `gpl runners` and `backend (slow audits)` have to confirm the runs on their machines. A processor that rounds differently gives other chains; the tests then allow the scatter of two seeds.
 - **What the posterior is not.** It is not an inference about the baryon asymmetry. That needs an η_B the engine publishes and a design for its term.
+
+## P1-13: the GPU path
+
+Evidence: `docs/build/evidence/P1-13.md`. How it works: `docs/architecture/gpu-scaling.md` and "The GPU worker" in `docs/qcompass/deployment.md`.
+
+### What exists now
+
+| PLAN asks for | Where |
+|---|---|
+| diffrax Kvaerno5 with `jax_enable_x64` | `m3_modes/diffrax_path.py`; `chiral.solve_chiral_modes` calls it for `use_diffrax` |
+| on the `gpu_small` class for `precision='high'` | `jobs.compute_class_for` for both submit routes; `RunPipeline` uses JAX at `high` where it is installed, which is the CUDA image |
+| correctness on CPU JAX in CI | `tests/unit/test_m3_diffrax.py`, a step of the job `backend (slow audits)` |
+| a high-precision V2 run on one L4 in under 10 minutes | `ucgle-f1 gpu-check`, which every deploy of the GPU worker runs first. **Not run yet:** `BLOCKED-ON-JAMES` |
+
+Before this ticket the path crashed on its first step (`float()` of a traced value), nothing selected it and no test ran it.
+
+**Merge `build/w2-physics` first.** This ticket changes M3 as P1-07 left it. P1-07 was not in `build/w2-integration` when the work was done (last looked at 23:21 UTC), so `build/w2-physics` @ `9ff2cab` is merged into this branch. That merge had one conflict, the extras in `docker/Dockerfile.cpu`: `boltzmann` and `${QPU}` are both kept.
+
+### Decisions
+
+Numbers are proposals; the coordinator numbers them in the ledger.
+
+1. **P113-1. The JAX path solves the same equation, in the same unknowns, at the same tolerances as scipy.** α − 1 and β, not h: with h the tolerances do not see weak couplings (P1-04). The second try at a tighter tolerance and the 50-digit escalation are the same too. *Pinned by* `test_the_high_band_of_v2_agrees_with_scipy_and_with_the_first_order_integral`, `test_strong_couplings_agree_with_scipy`, `test_a_mode_above_the_drift_tolerance_is_solved_again_and_then_escalated`.
+2. **P113-2. Kvaerno5's stages are solved in one Newton step.** The equation is linear, so one step is the solution. diffrax's own root finder iterates to a tolerance on the derivative. For a mode that grows outside the horizon rounding never gets there: k = 10⁻³ at ξ = 1e6 did not end in 30,000 steps and takes 500 now. *Pinned by* `test_a_mode_that_grows_outside_the_horizon_does_not_stall`.
+3. **P113-3. Eight modes at a time.** A batch takes the steps of its slowest mode, and the steps grow like k. All 64 at once would be six times the work, which counts on a CPU; one by one 4.5 times the steps in sequence, which counts on a GPU. *Pinned by* `test_the_modes_do_not_depend_on_their_batch` (that it changes nothing).
+4. **P113-4. Every result says what ran**: `timing.m3_solver` and `timing.m3_device`. JAX without a usable GPU computes on the CPU with a warning in the log, and the result says `cpu`. A missing JAX is a fallback to scipy, labelled; a JAX that fails is an error. *Pinned by* `test_the_result_says_when_jax_did_not_run`, `test_run_result_optional_fields.py`.
+5. **P113-5. A refused run stays on scipy.** Nothing of its modes is published and scipy follows each within `MAX_EVALUATIONS` (P1-07). *Pinned by* `test_the_result_says_when_jax_did_not_run`.
+6. **P113-6. The class of a run is the first of its classes that a worker serves and the tenant's plan allows; the last resort of `high` is `cpu`.** This closes `g1res-class-rule`. The rule read only `/api/runs`' config, so the workbench's `high` runs would have stayed on `cpu`. A plan without GPU access keeps `high`: with a GPU worker it would otherwise lose what it has today (R2). A class nobody serves is refused before anything is written, as before (Decision-by-build 87). *Pinned by* `test_the_class_of_a_run_is_one_that_a_worker_serves`, `test_only_a_cosmology_run_has_a_gpu_class`.
+7. **P113-7. The API learns of the GPU classes when the worker is there.** `gcp-gpu` sets `QCOMPASS_SERVED_CLASSES` on the API as its last step, and every deploy of the API takes them out again. The rest of the value is a variable of the GitHub environment, because a value set on the service by hand, as the QPU worker's page asked for, was gone after the next deploy. *Pinned by* `test_the_api_queues_gpu_work_only_while_a_gpu_worker_is_deployed`.
+8. **P113-8. A GPU worker goes into service only after V2 at `high` ran on the L4 from the same image**, within ten minutes and with every |β|² within 2e-6 of scipy's. One Cloud Run task, one attempt, at most 30 minutes, only with `GPU_MIN_INSTANCES` above 0, which is James's yes to paying for a GPU. *Pinned by* `test_the_worker_goes_into_service_only_after_a_timed_run_on_an_l4`, `test_gpu_check.py`.
+9. **P113-9. A GPU job is bounded by what it holds** (Decision-by-build 88 left this open). The worker reads the job's anonymous memory ten times a second and stops it with `JOB_OUT_OF_MEMORY` 1 GiB before the container is full. Address space that is only reserved does not count. *Pinned by* `test_a_gpu_job_over_the_memory_limit_is_stopped_and_one_that_only_reserves_is_not`.
+10. **P113-10. Potentials are evaluated on the CPU, also where JAX has a GPU.** M2's JAX functions are called one field value at a time, 10⁴ to 10⁵ times a run. *Pinned by* `test_m3_uses_the_accelerator_and_the_potentials_do_not`, with two CPU devices standing in for a CPU and a GPU.
+11. **P113-11. JAX stays out of `UV_SYNC` and the CPU image** (Decision-by-build 132). Its tests are deselected, and reported so, where it is not installed; the CI step that asks for them fails if it finds none. *Pinned by* `test_ci_runs_the_jax_path_in_an_environment_of_its_own`.
+
+### Corrected tests
+
+None. `test_gpu_jobs_are_not_capped_by_address_space` keeps its assertions; its docstring no longer announces this ticket. `test_high_precision_runs_on_cpu_from_both_routes_and_every_plan` is unchanged and still the default deployment.
+
+### Removals with replacement
+
+| Removed | Replaced by |
+|---|---|
+| `chiral._solve_with_diffrax` as it was (h as the unknown, one mode at a time, couplings called from Python) | the same name over `diffrax_path.integrate`. The old one could not run |
+| `use_diffrax=True` as the default of `ChiralSpectrumInputs` | `False`. The JAX path needs the couplings as splines, which a caller with functions does not have; every caller set it already |
+| `jobs._CLASS_FOR_PRECISION` | `jobs._CLASSES_FOR_PRECISION`, an order of preference |
+| `docs/architecture/gpu-scaling.md`'s scaffold text ("Workers are not yet running", open questions since answered) | the same page, as it works now |
+
+### Shared files
+
+- `.github/workflows/ci.yml`: one step at the end of `backend-slow`, "the JAX path (CPU)": `UV_SYNC` with `--extra jax` into an environment of its own, then `pytest -m needs_jax`.
+- `.github/workflows/deploy.yml`: in `gcp`, `QCOMPASS_SERVED_CLASSES` from the environment's variable; in `gcp-gpu`, the check before the worker is replaced and the update of the API after it.
+- `deploy/qcompass-api.yaml`: `QCOMPASS_SERVED_CLASSES`.
+- `openapi.json`, the generated SDK and `src/types/domain.ts`: `RunTiming.m3_solver` and `m3_device`, both optional.
+- No dependency changed, so `uv.lock` and `bun.lock` are unchanged.
+
+### What others need
+
+- **P4-03 and whoever shows a run's timing.** `timing.m3_solver` and `m3_device` are on the wire and nothing shows them yet: cosmology pages may not change before P4-03 (R19).
+- **`build/w2-viz`.** It changes `jobs.py`, `worker.py` and `pipeline.py` too. My edits are `compute_class_for` and the start of `enqueue_run`; `_out_of_memory`, `_watched_memory_bytes` and four lines of `_wait_child`; and three arguments of `ChiralSpectrumInputs`. A bake that a GPU worker asks for is queued as `cpu`, which is right.
+- **P4-07 (scans).** `compute_class_for` knows the configs of the two run routes. A scan's config needs a line in `run_precision` if its cells are to use the GPU.
+
+### Remaining
+
+- **The L4.** `BLOCKED-ON-JAMES:GCP_PROJECT_ID,GCP_REGION,GCP_WORKLOAD_IDENTITY_PROVIDER,GCP_SERVICE_ACCOUNT`, the three Secret Manager secrets, a quota of two L4 in a region that has them, and `GPU_MIN_INSTANCES` = 1. The CUDA image has never been built either.
+- **The GPU is probably not needed for speed.** See the numbers in the evidence. If James does not want to pay for one, nothing is lost: `high` stays on the CPU worker.
+- **Jobs queued for the GPU when it is switched off** wait for ever. The deployment page has the statement that moves them to `cpu`.
+- **A visible Gauss–Bonnet coupling** (P1-07's note: ξ = 1.38e8, 21 minutes in 50-digit arithmetic) escalates on the GPU path as well, on the worker's CPU. V2 does not.

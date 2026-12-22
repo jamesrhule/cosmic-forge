@@ -17,10 +17,13 @@ import pytest
 from scipy.interpolate import CubicSpline
 from test_m3_convergence import _FIXTURE, LADDER, _first_order, _hankel_beta2, _profile
 
-from ucgle_f1.domain import RunConfig
+from ucgle_f1.domain import RunConfig, RunResult
+from ucgle_f1.jobs import JobQueue
 from ucgle_f1.m3_modes import ChiralModeResult, ChiralSpectrumInputs, CouplingSplines, chiral, solve_chiral_modes
 from ucgle_f1.m7_infer.couplings import M3_TAU_END, M3_TAU_START, CouplingProfile
 from ucgle_f1.m7_infer.pipeline import RunPipeline, build_run_result
+from ucgle_f1.m8_agent.auth import get_auth_store
+from ucgle_f1.worker import Worker
 
 pytestmark = pytest.mark.needs_jax
 
@@ -267,13 +270,26 @@ def _config(precision: str) -> RunConfig:
 
 
 @pytest.mark.slow
-def test_a_high_run_of_v2_goes_through_jax() -> None:
-    cfg = _config("high")
-    result = build_run_result("p113", cfg, RunPipeline().run(cfg))
+def test_a_high_run_of_v2_goes_through_a_gpu_worker(monkeypatch: pytest.MonkeyPatch) -> None:
+    """All of PLAN P1-13 but the GPU: queued, claimed as ``gpu_small``, computed, stored."""
+    monkeypatch.setenv("QCOMPASS_SERVED_CLASSES", "cpu,gpu_small")
+    queue, tenant = JobQueue(), get_auth_store().ensure_tenant("acme")
+    config = _config("high").model_dump(mode="json")
+    queue.enqueue_run(
+        run_id="run_p113", tenant_uuid=tenant, kind="ucgle_f1.run", payload={"config": config}, label="p113",
+        config={"domain": "cosmology", "kind": "ucgle_f1.run", **config}, enforce_limits=False,
+    )
+    assert queue.claim("cpu-worker", ["cpu"]) is None
+    assert Worker(queue, ("gpu_small",)).run_once()
+    result = RunResult.model_validate(queue.result("run_p113", tenant_uuid=tenant))
     assert (result.timing.m3_solver, result.timing.m3_device) == ("diffrax Kvaerno5", "cpu")
     assert len(result.spectra.modes.k) == 64 and result.F_GB_refusal is None
-    # The value P1-07 records for scipy at ``high`` (docs/build/evidence/P1-13.md).
+    # scipy's value at ``high`` (docs/build/evidence/P1-13.md).
     assert result.F_GB == pytest.approx(7.570661e-15, rel=2e-6)
+    verdicts = {c.id: c.verdict for c in result.audit.checks}
+    # Unitarity, the couplings' limits and symmetries, the ghost bound and the chirality.
+    assert all(verdicts[check].startswith("PASS") for check in ("S1", "S2", "S3", "S10", "S13")), verdicts
+    assert result.eta_B.refusal                 # it completes; V2's η_B stays refused
 
 
 def test_the_other_precisions_stay_on_scipy() -> None:
