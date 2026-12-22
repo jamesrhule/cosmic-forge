@@ -73,8 +73,8 @@ adapter.cancel(handle)
   classical bit first), or atom by atom for analog programs. IonQ's ideal
   simulator returns probabilities only, and then `counts` is `None`.
 - **Errors.** `SubmitRejected`: the provider created nothing. `SubmitUnknown`:
-  it may have; use `find()` with the same `client_token`, and submit again only
-  if `adapter.idempotent`.
+  it may have; use `find()` with the same `client_token`, and submit again with it
+  only if `adapter.idempotent`. A repetition that is refused is `SubmitUnknown` too.
 - **A Braket simulator is billed for the time it runs**, and Braket has no time limit for
   one. `handle.metadata["max_runtime_s"]` says when to `cancel()` it: one minute is
   reserved. The QCompass worker does that; code that calls `submit()` itself has to.

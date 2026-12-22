@@ -172,6 +172,25 @@ def test_anything_else_may_have_made_one(scripted: Scripted, error: BaseExceptio
         scripted.submit("x", 1, "simulator")
 
 
+@pytest.mark.parametrize("refusal", [_http(400), _http(429), SubmitRejected("no")])
+def test_a_refused_repetition_says_nothing_about_the_first(scripted: Scripted, refusal: BaseException) -> None:
+    """The answer of the first was lost, so its job may exist and what was reserved for it stays."""
+    guard = scripted._guard = SpendGuard()
+    scripted.raises = TimeoutError("t")
+    with pytest.raises(SubmitUnknown):
+        scripted.submit("x", 1, "simulator", client_token="t-1")
+    scripted.raises = refusal
+    with pytest.raises(SubmitUnknown, match="an earlier one with this token may exist"):
+        scripted.submit("x", 1, "simulator", client_token="t-1")
+    assert guard.held("t-1") is not None
+    # One that was never sent before is refused, and its money is free, as ever.
+    with pytest.raises(SubmitRejected):
+        scripted.submit("x", 1, "simulator", client_token="t-2")
+    assert guard.held("t-2") is None
+    with pytest.raises(SubmitRejected):  # and a refused one leaves nothing in doubt
+        scripted.submit("x", 1, "simulator", client_token="t-2")
+
+
 @pytest.mark.parametrize("shots", [0, -1, 1.5, True, "10", 1_000_001])
 def test_shots_are_a_sensible_whole_number(scripted: Scripted, shots: Any) -> None:
     with pytest.raises(UnsupportedProgram, match="shots"):

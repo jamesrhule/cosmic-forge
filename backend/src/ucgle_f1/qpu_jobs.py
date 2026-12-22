@@ -7,11 +7,11 @@ waits for a provider, with one exception.
 
 **One submission, never two.** ``public.qpu_jobs`` gets its row, with the token
 the provider is sent, before the provider is called; the token is the same for
-every attempt at one queue job. If an attempt finds the row already there, its
-answer was lost: the job is looked up by its token. Only where the provider
-itself refuses to create a second job for the same token (``adapter.idempotent``)
-is it sent again. Otherwise the run fails, an incident is opened, and the money
-stays reserved.
+every attempt at one queue job, and the job's price is held under it before it is
+sent. When an answer was lost, or an attempt finds the price held already, the job is
+looked up by its token. Only where the provider itself refuses to create a second job
+for the same token (``adapter.idempotent``) is it sent again. If neither gives the
+job's id, the run fails, an incident is opened, and the money stays reserved.
 
 **Writes.** A run's status, result and events go through the worker process
 like every handler's (``worker.py``). The two tables of this module are written
@@ -79,6 +79,9 @@ _UNCONFIRMED = (
     "The provider did not confirm the job. It was not sent a second time, because that could run "
     "and bill it twice."
 )
+_UNCONFIRMED_TWICE = (
+    "The provider did not confirm the job, and asking again did not help. It may run, and be billed."
+)
 _NO_RESULT = "The provider ended the job without a result."
 
 PROGRAM_KINDS = ("openqasm", "analog")
@@ -137,20 +140,19 @@ class QpuStore:
         self.engine = engine or get_engine()
 
     def begin(self, job: Job, *, token: str, provider: str, backend: str, shots: int,
-              program_sha256: str, origin: str) -> bool:
-        """Create the row before the provider is called; False if it was there already."""
+              program_sha256: str, origin: str) -> None:
+        """Create the row before the provider is called, unless an earlier attempt did."""
         with self.engine.begin() as conn:
-            created = conn.execute(
+            conn.execute(
                 text(
                     "insert into public.qpu_jobs (tenant_id, run_id, provider, backend, client_token, "
                     "shots, program_sha256, origin) values (cast(:tenant as uuid), :run, "
                     ":provider, :backend, :token, :shots, :sha, :origin) "
-                    "on conflict (client_token) do nothing returning id"
+                    "on conflict (client_token) do nothing"
                 ),
                 {"tenant": job.tenant_id, "run": job.run_id, "provider": provider, "backend": backend,
                  "token": token, "shots": shots, "sha": program_sha256, "origin": origin},
-            ).first()
-        return created is not None
+            )
 
     def get(self, *, qpu_job_id: str | None = None, token: str | None = None) -> dict[str, Any] | None:
         where = "id = cast(:id as uuid)" if qpu_job_id is not None else "client_token = :token"
@@ -166,7 +168,7 @@ class QpuStore:
     def submitted(self, token: str, handle: JobHandle, *, first: bool) -> None:
         """The provider has the job: keep its id, whatever became of our lease.
 
-        If this attempt is the ``first``, no job was there before it sent one.
+        If this submission is the ``first``, no job was there before it.
         """
         sent = handle.metadata.get("sent_at") if first else None
         ago = None if sent is None else (datetime.now(UTC) - datetime.fromisoformat(sent)).total_seconds()
@@ -343,7 +345,7 @@ def handle_qpu_submit(ctx: JobContext) -> dict[str, Any]:
     ctx.queue.set_run_status(ctx.run_id, "running")
     _emit(ctx, "submitting", provider=provider, backend=backend)
     adapter, token = _adapter(provider, store.engine, job.tenant_id), client_token(job.id)
-    first = store.begin(
+    store.begin(
         job, token=token, provider=provider, backend=backend, shots=max(1, int(shots)),
         program_sha256=_sha256(source), origin=adapter.origin,
     )
@@ -354,27 +356,28 @@ def handle_qpu_submit(ctx: JobContext) -> dict[str, Any]:
         return _answer(row["id"], row["provider_job_id"])
     if row["state"] != "submitting":  # or ended the job, and died before it could say so
         _ended(row)
+    # A job is sent only after its price is held. While none is, no attempt has sent one.
+    first = _guard(store.engine, job.tenant_id).held(token) is None
     handle: JobHandle | None = None
     try:
-        if not first:
-            handle = _look_up(adapter, source, shots, backend, token)
-            if handle is None and not adapter.idempotent:
-                raise SubmitUnknown("an earlier attempt's answer was lost")
-        if handle is None:
+        if first:
             handle = adapter.submit(source, shots, backend, client_token=token)
     except SubmitUnknown as exc:
         log.warning("qpu job %s: submission not confirmed: %s", row["id"], traced(exc))
-        handle = _look_up(adapter, source, shots, backend, token)
+        first = False
     except Exception as exc:  # nothing was created (see CloudAdapter.submit)
         log.warning("qpu job %s: not submitted: %s", row["id"], traced(exc))
         problem = _problem(exc)
         store.end(token, "failed", error=f"{problem.code}: {problem}")
         raise ServiceError(problem.code, str(problem)) from None  # type: ignore[arg-type]
+    if not first:
+        handle = _recover(adapter, source, shots, backend, token)
     if handle is None:
-        store.end(token, "unknown", error=_UNCONFIRMED)
+        reason = _UNCONFIRMED_TWICE if adapter.idempotent else _UNCONFIRMED
+        store.end(token, "unknown", error=reason)
         store.incident(row["id"], "A provider did not confirm a submission. The job may exist and may be "
-                                  "billed; its price stays reserved and it was not sent again.")
-        raise ServiceError("UPSTREAM_FAILURE", _UNCONFIRMED)
+                                  "billed; its price stays reserved.")
+        raise ServiceError("UPSTREAM_FAILURE", reason)
     store.submitted(token, handle, first=first)
     store.poll_later(job, row["id"], poll_delay(0), timed=_limit(handle.metadata) is not None)
     _keep_calibration(store, adapter, handle, token)
@@ -413,12 +416,24 @@ def _keep_calibration(store: QpuStore, adapter: CloudAdapter, handle: JobHandle,
         log.warning("no calibration of %s/%s for a job: %s", handle.provider, device, traced(exc))
 
 
-def _look_up(adapter: CloudAdapter, source: str, shots: int, backend: str, token: str) -> JobHandle | None:
-    """The job an earlier submission created, if the provider can say."""
+def _recover(adapter: CloudAdapter, source: str, shots: int, backend: str, token: str) -> JobHandle | None:
+    """The job of a submission nobody confirmed, or None if the provider does not say.
+
+    It is sent again only where the provider recognises the token, and so makes no second
+    one: without the job's id nothing can stop it, and a simulator costs what it runs.
+    Whatever goes wrong here says nothing about the first submission.
+    """
     try:
-        return adapter.find(source, shots, backend, token)
-    except Exception as exc:  # unanswered is not "there is none"; neither is sent again
+        handle = adapter.find(source, shots, backend, token)
+    except Exception as exc:  # unanswered is not "there is none"
         log.warning("could not look up a submission at %s: %s", adapter.name, traced(exc))
+        handle = None
+    if handle is not None or not adapter.idempotent:
+        return handle
+    try:
+        return adapter.submit(source, shots, backend, client_token=token)
+    except Exception as exc:
+        log.warning("could not repeat a submission at %s: %s", adapter.name, traced(exc))
         return None
 
 

@@ -164,12 +164,13 @@ models inside mqt-core with fixed figures.
 
 ## When something goes wrong
 
-The worker never sends a job twice to be safe. It writes the job and its token to
-`public.qpu_jobs` first, and looks the job up by that token if the answer was lost.
+The worker writes the job and its token to `public.qpu_jobs`, and holds its price, before
+it sends the job. If the answer was lost, or the worker died, it asks for the job by that
+token. It never makes a second one.
 
-- **Braket and Azure Quantum** recognise the token. If the worker died, the next attempt
-  sends the job again, which is safe. If only the answer was lost, Azure is asked for the
-  job; Braket cannot be asked, and the run fails.
+- **Braket and Azure Quantum** recognise the token, so the job is sent again with it and
+  the first one comes back. Azure is asked for it before that. If this fails too, the run
+  fails.
 - **IBM, IonQ and Pasqal** can be searched for it. If the job is not found, the run
   fails.
 - **IQM** neither takes a token nor lists jobs. The run fails.

@@ -184,10 +184,11 @@ def test_the_log_never_repeats_what_an_sdk_said() -> None:
 # ── at most once ───────────────────────────────────────────────────────────
 
 
-def _kill_the_first_attempt(queue: JobQueue, tenant: str) -> str:
-    """The provider has the job; the worker's child died before it could write its id."""
+def _kill_the_first_attempt(queue: JobQueue, tenant: str, *, where: str = "answer") -> str:
+    """The worker's child dies: the provider has the job, and nobody here its id. Or, with
+    ``where="connect"``, before anything was sent."""
     run_id = _send(queue, tenant)
-    files.say("answer", "die")
+    files.say(where, "die")
     job = queue.claim("dying", ("qpu",))
     assert job is not None
     worker = _worker(queue, worker_id="dying")
@@ -195,7 +196,7 @@ def _kill_the_first_attempt(queue: JobQueue, tenant: str) -> str:
     worker._complete = lambda *a, **k: True  # type: ignore[method-assign]
     worker._fail = lambda *a, **k: None  # type: ignore[method-assign]
     worker._execute_job(job)
-    assert len(files.created()) == 1 and _row(run_id)["state"] == "submitting"
+    assert len(files.created()) == (where == "answer") and _row(run_id)["state"] == "submitting"
     _sql("update public.jobs set locked_until = now() - interval '1 second' where run_id = %s", run_id)
     return run_id
 
@@ -226,9 +227,8 @@ def test_a_token_the_provider_honours_makes_sending_again_safe(queue: JobQueue, 
     files.say("find", "cannot")
     files.say("idempotent", "yes")
     assert _now(queue, _worker(queue))
-    # This provider keeps both files; that they carry one token is what matters.
-    assert {j["token"] for j in files.created()} == {_row(run_id)["client_token"]}
-    row = _row(run_id)
+    row, (job,) = _row(run_id), files.created()
+    assert job["token"] == row["client_token"] and row["handle"]["job_id"] == job["id"]
     assert row["state"] == "submitted" and _spent() == pytest.approx(GARNET_10)
     assert row["idle_at"] == row["created_at"], "it may be the first attempt's job, and run since then"
 
@@ -243,6 +243,69 @@ def test_a_lost_answer_is_looked_up_at_once(queue: JobQueue, tenant: str, found:
     assert _status(queue, run_id) == ("running" if found else "failed")
     if found:
         assert float(_row(run_id)["estimate_usd"]) == GARNET_10, "its price is what was reserved, not 0"
+
+
+def test_a_lost_answer_is_asked_for_again_where_the_token_makes_that_safe(queue: JobQueue, tenant: str) -> None:
+    """Braket lists no jobs by token, and without its id nobody could stop a simulator there."""
+    files.say("idempotent", "yes")
+    files.say("find", "cannot")
+    files.say("answer", "lose")
+    run_id, worker = _send(queue, tenant, backend="sv1"), _worker(queue)
+    assert _now(queue, worker)
+    row, (job,) = _row(run_id), files.created()
+    assert (row["state"], row["handle"]["job_id"]) == ("submitted", job["id"])
+    assert row["idle_at"] == row["created_at"], "it runs since the first submission, not since the second"
+    assert _spent() == pytest.approx(0.075) and _sql("select * from public.system_incidents") == []
+    _pass_time(DURATION_LIMIT_S)
+    files.say("word", "running")
+    assert _now(queue, worker) and files.created()[0]["stopped"] is True
+
+
+@pytest.mark.parametrize(("before", "then"), [
+    ("worker died", "refuse"), ("worker died", "lose"), ("worker died", "no key"),
+    ("answer lost", "refuse"), ("answer lost", "lose"),
+])
+def test_a_repetition_that_fails_says_nothing_about_the_first_submission(
+    queue: JobQueue, tenant: str, monkeypatch: pytest.MonkeyPatch, before: str, then: str,
+) -> None:
+    """The first one's job is there, and is billed."""
+    get_auth_store().upsert_budget("acme", 5.0)
+    files.say("idempotent", "yes")
+    files.say("find", "cannot")
+    if before == "worker died":
+        run_id = _kill_the_first_attempt(queue, tenant)
+        files.say("answer", then)
+        if then == "no key":
+            monkeypatch.delenv("AWS_REGION")
+    else:
+        run_id = _send(queue, tenant)
+        files.say("answer", f"lose,{then}")
+    assert _now(queue, _worker(queue)) and len(files.created()) == 1
+    assert (_row(run_id)["state"], _status(queue, run_id)) == ("unknown", "failed")
+    assert _why(queue, run_id) == ("UPSTREAM_FAILURE: The provider did not confirm the job, and asking again "
+                                   "did not help. It may run, and be billed.")
+    budget = get_auth_store().get_budget("acme")
+    assert _spent() == pytest.approx(GARNET_10), "the money of a job that may exist is not free"
+    assert budget is not None and budget.spent_usd == pytest.approx(GARNET_10)
+    assert _sql("select count(*) from public.system_incidents") == [(1,)]
+
+
+@pytest.mark.parametrize("cap", ["1", "0"])
+def test_an_attempt_that_died_before_it_sent_anything_leaves_no_doubt(
+    queue: JobQueue, tenant: str, monkeypatch: pytest.MonkeyPatch, cap: str,
+) -> None:
+    """The money is reserved before a job is sent. None is held, so there is no job."""
+    files.say("find", "cannot")
+    run_id = _kill_the_first_attempt(queue, tenant, where="connect")
+    monkeypatch.setenv("QCOMPASS_MAX_LIVE_SPEND_USD", cap)
+    assert _now(queue, _worker(queue))
+    row = _row(run_id)
+    if cap == "1":
+        assert len(files.created()) == 1 and row["state"] == "submitted" and row["idle_at"] > row["created_at"]
+    else:
+        assert files.created() == [] and row["state"] == "failed"
+        assert _why(queue, run_id).startswith("BUDGET_EXCEEDED: This deployment's")
+    assert _sql("select * from public.system_incidents") == []
 
 
 def test_an_attempt_that_died_after_recording_the_job_only_queues_the_poll(queue: JobQueue, tenant: str) -> None:

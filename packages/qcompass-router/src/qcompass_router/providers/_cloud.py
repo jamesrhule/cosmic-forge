@@ -126,7 +126,10 @@ class CloudAdapter(ProviderAdapter):
     ) -> JobHandle:
         """Send ``circuit`` once, within the live-spend cap; return its handle.
 
-        ``client_token`` names the job for :meth:`find`; one is made if absent.
+        ``client_token`` names the job for :meth:`find`; one is made if absent. With the
+        token of a submission nobody confirmed this is a repetition (only where
+        :attr:`idempotent` holds): it reserves nothing twice, and if it is refused that says
+        nothing about the first, so it is a :class:`SubmitUnknown` too.
 
         Raises ``ImportError`` (no SDK), :class:`MissingCredentials`,
         :class:`CalibrationDrift`, :class:`UnsupportedProgram`,
@@ -149,21 +152,22 @@ class CloudAdapter(ProviderAdapter):
             or spend.quote(self.name, target, backend, shots,
                            published=self._guard.published(self.name, backend))
         )
+        repeated = self._guard.held(token) is not None
         held = self._guard.reserve(
             token, price, provider=self.name, backend=backend, origin=self.origin,
         )
         sent_at = self._now().isoformat()  # the job cannot have started before
         try:
             job_id, extra = self._send(connection, program, shots, target, token)
-        except SubmitRejected:
-            self._guard.release(token)
+        except SubmitRejected as exc:
+            self._created_nothing(token, repeated, exc)
             raise
         except SubmitUnknown:
             raise
         except Exception as exc:
             status = self._http_status(exc)
             if status is not None and _REFUSED_FROM <= status < _REFUSED_TO and status not in _AMBIGUOUS:
-                self._guard.release(token)
+                self._created_nothing(token, repeated, exc)
                 msg = f"{self.name} refused the job (HTTP {status})."
                 raise SubmitRejected(msg) from exc
             msg = f"{self.name} did not confirm the job ({type(exc).__name__}); it may exist."
@@ -171,6 +175,13 @@ class CloudAdapter(ProviderAdapter):
         described = {"sent_at": sent_at, "estimate_usd": str(held), "estimate_basis": price.basis,
                      "rates": dict(price.rates), **extra}
         return self._handle(program, shots, backend, target, token, job_id, described)
+
+    def _created_nothing(self, token: str, repeated: bool, exc: Exception) -> None:
+        """The provider refused this submission: give its money back, if no other was sent before."""
+        if repeated:
+            msg = f"{self.name} refused to repeat a submission; the job of an earlier one with this token may exist."
+            raise SubmitUnknown(msg) from exc
+        self._guard.release(token)
 
     def _drifting(self, backend: str) -> frozenset[str]:
         """The devices of ``backend``'s family not to use; an error if that is all of them."""

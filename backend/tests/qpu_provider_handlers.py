@@ -2,8 +2,9 @@
 
 For ``test_qpu_jobs.py``. The handlers run in the job's child process, so the
 provider's state is the directory ``QPU_TEST_PROVIDER``: one JSON file per job it
-created, ``answer`` (what the next submission does), ``word`` (the state it
-reports), ``bill`` (what it says a job cost, as JSON; it has not said without one) and
+created, ``answer`` (what the next submission does, or the next ones with a comma between
+them), ``idempotent`` (it knows a token again), ``connect`` (what reaching it does), ``word``
+(the state it reports), ``bill`` (what it says a job cost, as JSON; it has not said without one) and
 ``calibration`` (the two-qubit error of its one device now, or a word for an error).
 Everything between the two, ``CloudAdapter.submit`` with the spend cap
 included, is the real code.
@@ -67,16 +68,23 @@ def _adapter_class() -> Any:
         def _describe(self, program: object) -> dict[str, Any]:
             return {}
 
+        def _connect(self, target: str) -> None:
+            if _heard("connect", "ok") == "die":
+                say("connect", "ok")
+                os._exit(9)  # nothing is reserved yet, and nothing sent
+
         def _send(self, connection: Any, program: Any, shots: int, target: str, token: str) -> Any:
-            answer = _heard("answer", "ok")
-            say("answer", "ok")
+            answer, _, later = _heard("answer", "ok").partition(",")
+            say("answer", later or "ok")
             if answer == "refuse":
                 error = RuntimeError("account 123456789012 says no")
                 error.status_code = 400  # type: ignore[attr-defined]
                 raise error
+            known = [j["id"] for j in created() if self.idempotent and j["token"] == token]
             number = len(created()) + 1
-            arn = f"arn:aws:braket:us-east-1:123456789012:quantum-task/{number}"
-            say(f"job-{number}.json", json.dumps({"token": token, "id": arn, "shots": shots, "stopped": False}))
+            arn = known[0] if known else f"arn:aws:braket:us-east-1:123456789012:quantum-task/{number}"
+            if not known:
+                say(f"job-{number}.json", json.dumps({"token": token, "id": arn, "shots": shots, "stopped": False}))
             if answer == "die":
                 os._exit(9)  # the worker's child is gone; the job is not
             if answer == "hang":
