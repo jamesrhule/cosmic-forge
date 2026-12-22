@@ -6,7 +6,8 @@
   (``data/verdicts/*.yaml`` or ``QCOMPASS_VERDICT_DIR``), not under the
   frontend's public static files.
 - ``GET /api/qcompass/literature/lattice-qcd`` and ``/nuclear``: reference
-  values for the compare-to-literature sheets.
+  values for the compare-to-literature sheets. Each row is a number its paper
+  prints; ``tests/data/citations.json`` records where.
 
 Shapes are the frontend's (``src/services/qcompass/*.ts``); verdicts use
 ``qcompass_core.wire.VerdictSample``.
