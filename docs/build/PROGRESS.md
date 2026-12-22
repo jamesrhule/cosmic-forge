@@ -33,9 +33,9 @@ Statuses: DONE | IN-PROGRESS | CI-PENDING | BLOCKED-ON-JAMES:<x> | OPEN-WITH-GAP
 | W2 | P1-11 | OPEN | | |
 | W2 | P1-12 | OPEN | | |
 | W2 | P1-13 | OPEN | | |
-| W2 | P2-01 | OPEN | | |
-| W2 | P2-02 | OPEN | | |
-| W2 | P2-03 | OPEN | | |
+| W2 | P2-01 | BLOCKED-ON-JAMES | evidence/P2-01.md | All seven adapters submit, poll, cancel and read back through the real SDKs, inside a cumulative spending cap (default 0) and at most once. No job of ours has run at a provider: 0 of 8 live recordings. Closes with the keys in the GitHub environment `live` and one run of live-providers.yml |
+| W2 | P2-02 | BLOCKED-ON-JAMES | evidence/P2-02.md | Prices with named sources, hourly reconciliation of what a job cost, a quarterly review of the price seed. The live half needs the same keys and the invoices of Braket, QuEra, IQM and Pasqal |
+| W2 | P2-03 | DONE | evidence/P2-03.md | A daily job reads each provider’s calibration into Postgres; the drift gate is replayed on 1,027 recorded device-days. No provider has been read by us yet |
 | W2 | P2-04 | OPEN | | |
 | W2 | P2-05 | OPEN | | |
 | W2 | P2-06 | OPEN | | |
@@ -276,6 +276,14 @@ LOW and NIT items no review round is started for (LOOP §5.4). The first lane of
 | rb-surrogate-scan | NIT | Saving a scan with half a surrogate pair is refused with a message about nesting (qcompass_routes.py). | W3, first lane | OPEN |
 | rb-s6-record | NIT | The citation record of check S6 contradicts its corrected docstring (backend/tests/data/citations.json). | W2, P1-07 | OPEN |
 | p108-hilltop-default | LOW | The Configurator's hilltop default cannot run in the engine (its trajectory starts too late); new values need a source. | W3, first lane | OPEN |
+| router-budget-period | LOW | A tenant’s monthly budget never renews: nothing resets spent_usd, so it acts as a lifetime budget (qpu_jobs._charge). It refuses, it does not overspend, and no public route reaches it yet. | W3, first lane | OPEN |
+| router-circuit-size | LOW | Declared qubits and classical bits of a program have no limit; a huge number ends in a panic of Qiskit’s parser and not in INVALID_INPUT (providers/circuits.py). Before a public route for quantum jobs exists. | W3, P2-08 | OPEN |
+| router-azure-counts | LOW | Counts of IonQ hardware on Azure: the rounding tolerance grows with the shots, so from about 500,000 shots any probabilities pass as counts (azure.py, _whole). The target is refused today for want of a price. | W3, first lane | OPEN |
+| router-azure-replay | LOW | The replay of Microsoft’s Azure recordings does not compare request bodies. | W3, first lane | OPEN |
+| router-live-upload | LOW | live-providers.yml uploads no recording when a later assertion fails, so a paid job’s exchange would be lost. Before its first run with keys. | W2, coordinator | FIXED |
+| router-credit-comment | NIT | The price seed’s comment on Azure’s credit still says that it affects routing. | W3, first lane | OPEN |
+| router-qpu-manifest | LOW | No manifest in deploy/ serves the class qpu, so the daily calibration and the hourly reconciliation would wait in the queue on a deployment. | W2, coordinator | FIXED |
+| r4-3-load | LOW | test_r4_3_one_tenant_cannot_hold_every_slot depends on machine load: it holds a compile for 4 s of the product’s 10 s limit and failed that way in four lanes; never yet in CI. | W2, coordinator | FIXED |
 
 ## Gate 0 status (W0 PR #3, head 5afedb5)
 - [x] MERGE-MAP accounts for every conflicted file (50/50).
@@ -322,7 +330,7 @@ Each value is entered in the GitHub environment `staging` (now) and in `producti
 | `AZURE_QUANTUM_SUBSCRIPTION_ID`, `AZURE_QUANTUM_RESOURCE_GROUP`, `AZURE_QUANTUM_WORKSPACE`, `AZURE_QUANTUM_LOCATION` | Azure portal → the Quantum workspace → Overview | router (Azure), M12 QRE |
 | `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_CLIENT_SECRET` | Microsoft Entra ID → App registrations → the app → Overview; Certificates & secrets → client secret | router (Azure) |
 | `IONQ_API_KEY` | cloud.ionq.com → Settings → **API Keys** | router (IonQ) |
-| `IQM_TOKEN`, `IQM_SERVER_URL` | resonance.meetiqm.com → Account → API tokens; the device's server URL | router (IQM) |
+| `IQM_TOKEN`, `IQM_SERVER_URL` | resonance.iqm.tech → Account → API tokens; `IQM_SERVER_URL` is `https://resonance.iqm.tech` | router (IQM) |
 | `PASQAL_PROJECT_ID`, `PASQAL_USERNAME`, `PASQAL_PASSWORD` | portal.pasqal.cloud → Projects → project ID; the Pasqal Cloud login | router (Pasqal) |
 | `ANTHROPIC_API_KEY` | Anthropic Console → **API Keys** | agent (default provider, P5-01) |
 | `OPENAI_API_KEY` | platform.openai.com → **API keys** | agent (OpenAI provider) |
@@ -340,7 +348,7 @@ These are not secrets; the build sets them:
 - GCP:
   - L4 GPU quota in `GCP_REGION`;
   - `GPU_MIN_INSTANCES` ≥ 1 for `gpu_*` jobs. Each warm L4 Cloud Run instance bills while idle.
-- Quantum provider accounts with billing: IBM Quantum, AWS Braket, Azure Quantum, IonQ, IQM, Pasqal. Each provider's live tests and jobs stay on cassettes until then.
+- Quantum provider accounts with billing: IBM Quantum, AWS Braket, Azure Quantum, IonQ, IQM, Pasqal. Each provider's live tests and jobs stay on recordings until then. Later, for P2-02: the invoices of Braket, QuEra, IQM and Pasqal, entered with `python -m qcompass_router.reconcile settle`.
 - Stripe products and prices for the Pro and Team plans (`STRIPE_PRICE_*` above).
 
 ### 3. Account and repository settings only James can click
@@ -359,6 +367,12 @@ These are not secrets; the build sets them:
   - Settings → Environments → `staging` → Deployment branches and tags: **Selected branches**, branch `main`.
 
   Until then any branch can run its own code with the staging `DATABASE_URL` and service-role key. Trade-off: the before-merge dispatch route (`docs/build/evidence/W1-staging-db.md`) stops working. See `docs/qcompass/deployment.md` and LEDGER "[R5-OPS merged, 2026-11-30]".
+- `live-environment` (found 2026-12-22, P2-01): create the GitHub environment `live` (Settings → Environments), limited to the branch `main`. It needs:
+  - the provider keys of the table above (IBM, AWS, Azure, IonQ, IQM, Pasqal) as environment secrets; any subset works, and a provider without its keys reports so and is skipped;
+  - for the two paid targets also the secret `DATABASE_URL` and the variable `QCOMPASS_MAX_LIVE_SPEND_USD`: 0.075 covers one Braket simulator job, 1.30 more one QuEra job of 100 shots;
+  - the variable `QCOMPASS_FREE_PLAN_PROVIDERS=iqm` if the IQM account is on the free Starter plan.
+
+  Then Actions → **live-providers** → Run workflow. That run closes P2-01.
 - GCP project setup:
   - an Artifact Registry repo `qcompass`;
   - Secret Manager entries `DATABASE_URL`, `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`;

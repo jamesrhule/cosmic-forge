@@ -123,6 +123,9 @@ def test_r4_3_one_tenant_cannot_hold_every_slot(
     another tenant still gets a slot. On 0c4848f there was no per-tenant share:
     acme's third took a third slot."""
     monkeypatch.setattr(potentials, "compile_potential", helpers.slow_real_compile)
+    # The slots are the subject, not the compile limit: on a busy machine the held
+    # compiles passed the product's 10 s and the test failed for that.
+    monkeypatch.setattr(check, "CUSTOM_COMPILE_TIMEOUT_SECONDS", 60.0)
     pot = Potential(**_custom())
     acme = get_auth_store().ensure_tenant("acme")  # Principal.tenant_id, the route's key (authdb-tenantkey)
     held: list[BaseException | None] = []

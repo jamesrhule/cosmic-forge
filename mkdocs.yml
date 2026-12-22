@@ -48,6 +48,7 @@ exclude_docs: |
 nav:
   - Home: index.md
   - Optional backends: optional-backends.md
+  - Quantum hardware: quantum-hardware.md
   - Deployment: deployment.md
 
 markdown_extensions:

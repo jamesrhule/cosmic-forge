@@ -76,3 +76,48 @@ Detector and pulsar-timing tables (backend/src/ucgle_f1/m6_gw/data)
 detectors.json holds numbers computed by CosmoGW 0.0.40 (GPL), PTAfast 0.0.2 (MIT)
 and GWBird 0.1.0 (MIT), which ran as a separate process (gpl-runners/gw). No code or
 data file of these packages is in QCompass. The file names the tool behind every curve.
+
+Files in this repository
+------------------------
+
+This repository contains the following third-party files, unchanged unless it says
+otherwise.
+
+Test recordings (packages/qcompass-router/tests/cassettes/upstream). They are
+used by tests only and are in no published package or image.
+
+- test_job_submit_ionq_100_shots.yaml
+- test_plugins_submit_qiskit_to_quantinuum_h2_1e_passthrough.yaml
+    from https://github.com/microsoft/azure-quantum-python, commit
+    55ecf54c19339788c7c9f55b9bb4ddd7a73695ff (azure-quantum_v3.5.0),
+    azure-quantum/tests/unit/recordings.
+    Copyright (c) Microsoft Corporation. MIT licence.
+
+- dap6bu0pqrnc739at7i0_details.json
+- dap6bu0pqrnc739at7i0_results.json
+    from https://github.com/Qiskit/qiskit-ibm-runtime, release 0.53.0,
+    test/unit/backwards_compatibility/resources (recorded at commit d3d1b8b).
+    (C) Copyright IBM 2026. Apache-2.0 licence.
+
+Both licences are beside the files, in LICENSE.azure-quantum-python and
+LICENSE.qiskit-ibm-runtime.
+
+- ibm-heron-daily-2026.csv
+- ibm-kingston-2026-08.csv
+    made from "Qiskit Calibration Drift" by phanerozoic (collected by
+    github.com/CharlesCNorton/qiskit-calibration-drift, as its card says),
+    https://huggingface.co/datasets/phanerozoic/qiskit-calibration-drift, revision
+    91e201f4fa4f80a7e15ac0aef693b23ab0d73343, data/train-00000-of-00001.parquet.
+    CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/). Changed: one state a
+    day was put together from its events, T1 and T2 of before 2026-05-08 were
+    converted from seconds, and the first file holds medians only
+    (packages/qcompass-router/tests/import_calibration_history.py). The figures are
+    IBM Quantum's calibration data, read by the dataset's author through IBM's API.
+
+Published prices (packages/qcompass-router/tests/cassettes/published). Used by
+tests only and in no published package or image.
+
+- aws-braket-20260911124410.json
+    an excerpt of the AWS Price List file for Amazon Braket, a public file at
+    pricing.us-east-1.amazonaws.com. AWS states no licence; the file says that it
+    is "for informational purposes only".

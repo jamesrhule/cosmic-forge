@@ -31,6 +31,7 @@ sys.stdout.write(re.sub(r"\\$\\{{([A-Z_]+)\\}}", lambda m: os.environ.get(m[1], 
 FAKE = """#!/usr/bin/env bash
 echo "$(basename "$0") $*" >> "$CALLS"
 if [ -n "$BROKEN" ] && [[ "$(basename "$0") $*" == *"$BROKEN"* ]]; then echo "broken: $BROKEN" >&2; exit 1; fi
+if [ "$1 $2" = "secrets describe" ] && [ -n "$SECRET_MANAGER" ] && [[ " $SECRET_MANAGER " != *" $3 "* ]]; then exit 1; fi
 case "$*" in
   *"services describe"*) echo https://api.example.test ;;
   *"services list"*) printf '%s' "$GPU_SERVICE" ;;
@@ -39,7 +40,8 @@ esac
 
 
 def _job(tmp_path: Path, name: str, needs: dict[str, Any], *, gpu_min: str | None = None,
-         broken: str = "", gpu_service: str = "") -> dict[str, Any]:
+         broken: str = "", gpu_service: str = "", variables: dict[str, str] | None = None,
+         secret_manager: str = "") -> dict[str, Any]:
     """Run one deploy.yml job on a push to main, as the runner would.
 
     Returns its result, its outputs, the docker/gcloud calls it made and the
@@ -52,7 +54,7 @@ def _job(tmp_path: Path, name: str, needs: dict[str, Any], *, gpu_min: str | Non
     names = set(re.findall(r"secrets\.(\w+)", str(job)))
     ctx |= {
         "secrets": {n: f"fake-{n}" for n in names},
-        "vars": {} if gpu_min is None else {"GPU_MIN_INSTANCES": gpu_min},
+        "vars": {**({} if gpu_min is None else {"GPU_MIN_INSTANCES": gpu_min}), **(variables or {})},
         "steps": {},
     }
     if not _truthy(_evaluate(str(job["if"]), ctx)):
@@ -89,6 +91,7 @@ def _job(tmp_path: Path, name: str, needs: dict[str, Any], *, gpu_min: str | Non
                 **{k: resolve(v) for k, v in (step.get("env") or {}).items()},
                 "PATH": f"{work / 'bin'}{os.pathsep}{os.environ['PATH']}",
                 "CALLS": str(work / "calls"), "BROKEN": broken, "GPU_SERVICE": gpu_service,
+                "SECRET_MANAGER": secret_manager,
                 "GITHUB_REF": "refs/heads/main", "GITHUB_REF_NAME": "main", "GITHUB_SHA": "a" * 40,
                 "GITHUB_OUTPUT": str(output), "GITHUB_STEP_SUMMARY": str(work / "summary"),
             },

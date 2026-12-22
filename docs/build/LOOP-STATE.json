@@ -1,5 +1,5 @@
 {
-  "closed": 22,
+  "closed": 25,
   "openFindings": [
     "base-down-alone",
     "base-down-vouches",
@@ -37,12 +37,17 @@
     "rb-s6-record",
     "rb-surrogate-scan",
     "rb-wrapped-key",
+    "router-azure-counts",
+    "router-azure-replay",
+    "router-budget-period",
+    "router-circuit-size",
+    "router-credit-comment",
     "w2fe-cut-answer",
     "w2fe-new-admin",
     "w2fe-offline-session",
     "w2fe-owner-test",
     "w2fe-slow-listing"
   ],
-  "evidence": "62fd1984457f2f3e3d51e661e8be700a62622dc4d0de885a9736cec9d3222e1c",
+  "evidence": "d2571ab5f62f3c47e3f7964fc90709d83f362aa014222d65893a416049661ed1",
   "stall": 0
 }

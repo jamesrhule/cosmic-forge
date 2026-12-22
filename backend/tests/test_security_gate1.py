@@ -871,7 +871,9 @@ def test_sf1_sf2_queue_migration_is_reversible() -> None:
             )}
 
     assert "_job_id uuid, _worker_id text, _result jsonb, _error text" in procs()
-    # 20261102105000 and 20261221100000 replace these bodies too, so they are rolled back first.
+    # 20261102105000, 20261221100000 and 20261222150000 replace these bodies too, so they are
+    # rolled back first.
+    rollback("20261222150000", url)
     rollback("20261221100000", url)
     rollback("20261102105000", url)
     rollback("20261031200300", url)
@@ -881,7 +883,8 @@ def test_sf1_sf2_queue_migration_is_reversible() -> None:
             body = conn.execute("select prosrc from pg_proc where proname = 'reap_expired_jobs'").fetchone()[0]
         assert "job_events" not in body, "down restores the 20261031180000 janitor"
     finally:
-        assert apply_migrations(url) == ["20261031200300", "20261102105000", "20261221100000"]
+        assert apply_migrations(url) == [
+            "20261031200300", "20261102105000", "20261221100000", "20261222150000"]
     assert procs() == {
         "_job_id uuid, _result jsonb, _error text",
         "_job_id uuid, _worker_id text, _result jsonb, _error text",

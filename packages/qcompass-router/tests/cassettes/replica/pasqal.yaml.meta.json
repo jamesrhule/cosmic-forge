@@ -1,0 +1,15 @@
+{
+  "job_id": "969733ac-ebe1-5501-ba1b-d8a8290bcbf1",
+  "kind": "replica",
+  "note": "SYNTHETIC. Our adapter and the provider's SDK against replica.py, a loopback stand-in with a seeded simulator. Not a provider's answer.",
+  "packages": {
+    "pasqal-cloud": "0.24.0",
+    "pulser": "1.10.0"
+  },
+  "provider": "pasqal",
+  "recorded_on": "2026-12-22",
+  "sha256": "ed235514eb100d56782751d7311670abec3b9dfad635750451ee18c2e27ff62e",
+  "shots": 200,
+  "synthetic": true,
+  "target": "EMU_FREE"
+}

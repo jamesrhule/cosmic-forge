@@ -8,6 +8,7 @@ Offline only: live pricing is exercised through an injected stub client
 from __future__ import annotations
 
 import importlib.util
+import json
 import ssl
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -29,6 +30,7 @@ from qcompass_router.pricing import FreeTierLedger, PricingEngine, _FreeTierBuck
 from qcompass_router.providers import (
     AzureAdapter,
     AzureQuantumAdapter,
+    BraketAdapter,
     IBMAdapter,
     IBMRuntimeAdapter,
     IonQAdapter,
@@ -336,17 +338,30 @@ def _client_returning(status: int, body: dict) -> MagicMock:  # type: ignore[typ
     return client
 
 
+def _price_list(sv1_per_minute: str) -> dict:  # type: ignore[type-arg]
+    """AWS's real price list (tests/cassettes/published) with another price for SV1."""
+    (path,) = (Path(__file__).parent / "cassettes" / "published").glob("aws-braket-*[0-9].json")
+    offer = json.loads(path.read_text(encoding="utf-8"))
+    for sku, product in offer["products"].items():
+        about = product["attributes"]
+        if about.get("version") == "SV1" and about["operation"] == "CompleteTask":
+            for term in offer["terms"]["OnDemand"][sku].values():
+                for dimension in term["priceDimensions"].values():
+                    dimension["pricePerUnit"] = {"USD": sv1_per_minute}
+    return offer
+
+
 def test_live_refresh_overrides_seed_rates(tmp_path: Path) -> None:
     engine = PricingEngine(
         cache_dir=tmp_path / "cache",
-        client_factory=lambda: _client_returning(200, {"per_second_usd": 3.2}),
+        client_factory=lambda: _client_returning(200, _price_list("3.2")),
     )
-    engine.refresh_live(["ibm"])
-    cost = engine.estimate("ibm", "ibm_kingston", None, 1024)
+    engine.refresh_live(["braket"])
+    cost = engine.estimate("braket", "sv1", None, 1024)
     assert cost.live is True
     assert cost.source == "live"
     assert cost.usd == pytest.approx(3.2)
-    assert cost.pricing_basis == "per_second"
+    assert cost.pricing_basis == "per_minute"
     assert cost.cache_age_s >= 0
 
 
@@ -371,21 +386,22 @@ def test_refresh_without_opt_in_stays_offline(tmp_path: Path, monkeypatch: pytes
 
 
 def test_router_reports_live_pricing(tmp_path: Path) -> None:
-    class _IBM(IBMAdapter):
+    class _Braket(BraketAdapter):
         def is_available(self) -> bool:  # type: ignore[override]
             return True
 
     engine = PricingEngine(
         cache_dir=tmp_path / "cache",
-        client_factory=lambda: _client_returning(200, {"per_second_usd": 1.0}),
+        client_factory=lambda: _client_returning(200, _price_list("0.05")),
     )
-    engine.refresh_live(["ibm"])
-    decision = Router(providers=[_IBM()], pricing=engine).decide(RouterRequest(
+    engine.refresh_live(["braket"])
+    decision = Router(providers=[_Braket()], pricing=engine).decide(RouterRequest(
         circuit_qasm=SMALL_QASM, shots=1024, budget_usd=50.0, min_fidelity=0.95,
     ))
-    assert decision.provider == "ibm"
+    assert (decision.provider, decision.backend) == ("braket", "sv1")
+    assert decision.cost_estimate_usd == pytest.approx(0.05)
     assert decision.calibration is not None
-    assert decision.calibration["free_tier"] == "ibm_open"
+    assert decision.calibration["free_tier"] == "aws_braket"
     assert decision.calibration["live_pricing"] is True
 
 
