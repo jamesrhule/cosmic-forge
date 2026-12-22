@@ -26,7 +26,7 @@ Numbers are proposals; the coordinator numbers them in the ledger.
 2. **GW-2. One runner for CosmoGW, PTAfast and GWBird, one for PyTransport.** The first three resolve together (38 packages, with py3nj overridden out: only PTAfast's tensor, vector and scalar modules use it, and it needs gfortran). `healpy` stays as the example the README and the tests refer to.
 3. **GW-3. The product computes from a committed table, never from a runner.** `python gpl-runners/gw/tables.py` writes it with tool versions and settings; `test_gw_runner.py` recomputes it in CI and compares to 1e-3.
 4. **GW-4. Reheating is instant at the run's T_reh, after w = 0 (Decision-by-build 22).** The transfer function then has a closed form. A decay at a constant rate that ends with the same entropy gives at most 22 % less, near 1.15 f_reh, and the same far from it; that solution agrees with the published fit of arXiv:1407.4785 to 2 % for f ≤ f_reh. The note states the 22 %. *Pinned by* `test_m6_sgwb.py`.
-5. **GW-5. Horizon entry is taken in pure radiation at that temperature.** Against the full numerical solution of arXiv:1803.01038 this is right to 0.2 % above 1e-5 Hz and high by up to 7.5 % at 2.5 nHz (QCD transition). The verifier measured that over the paper's whole file; the ten frequencies of the test give 6.3 % at 3 nHz, and the docstring of `sgwb.py` still says that ("Remaining"). Nothing is corrected for it (R6). *Pinned by* `test_omega_gw_matches_the_published_transfer_function`.
+5. **GW-5. Horizon entry is taken in pure radiation at that temperature.** Against the full numerical solution of arXiv:1803.01038 this is right to 0.2 % above 1e-5 Hz and high by up to 7.5 % at 2.5 nHz (QCD transition). That is the largest over the paper's whole file, and the test holds it. Nothing is corrected for it (R6). *Pinned by* `test_omega_gw_matches_the_published_transfer_function`.
 6. **GW-6. g*(T) comes from the fitting functions of arXiv:1803.01038, not from `G_STAR_SM` = 106.75.** At T_reh = 1.5e9 GeV it is 104.85. M4 is unaffected: g* cancels there. The ULYSSES table the scouting pass proposed gives no origin for its numbers.
 7. **GW-7. The spectrum ends at f_end/10.** Above it a mode is not frozen at the end of inflation, so P_T there is not a primordial power. A run whose trajectory starts late or whose T_reh is low fills a part of the grid and says which. See GW-18 for its detectors.
 8. **GW-8. `Omega_gw` is h²Ω_gw everywhere,** so that it does not depend on H₀. The field's description says so.
@@ -89,10 +89,21 @@ Numbers are proposals; the coordinator numbers them in the ledger.
 - The circular-polarisation sensitivity of LISA and Taiji (CosmoGW's Ξ) and GWBird's V mode are not in the table. With |χ| ~ 1e-8 no detector comes near; the wire has no field for them.
 - Two-field backgrounds run in the PyTransport runner; M2 has no two-field potential to send there.
 - `physics/sympy_harness` has no derivation of the k → f mapping. It is checked numerically against CosmoGW and M4 here.
-- LOW and NIT findings of the verification, not fixed because they are in lines this repair did not touch:
-  - `sgwb.py` docstring, and `test_omega_gw_matches_the_published_transfer_function`: the largest error against arXiv:1803.01038 is 7.5 % (2.5 nHz), and 1.3 % at 0.71 µHz, not 6.3 % and 1.2 %. Add those two frequencies to the test.
-  - `cmb.py`: `max_eta_k_tensor` = 2.5·ℓ_max makes BB low by 1.4 % at ℓ = 400 and 5.7 % at ℓ = 600. Use 5·ℓ_max and compare with a more accurate CAMB run.
-  - `reheating.py`: a T_reh below today's CMB temperature is accepted, and one below a few MeV gets no remark that nucleosynthesis excludes it.
-  - `NOTICE`: no test holds CAMB's notices in it and in the images, and `scripts/licence_allowlist.toml` has no entry for camb (Decision-by-build 3).
-  - `cmb.py`: the sign convention of TB and EB is not on the wire, and no test pins the sign.
 - The images were not built here (no Docker daemon): CI-PENDING for `container images` and `gpl runners` on GitHub. Every command of the latter ran here.
+
+## Second further round, by the coordinator (g2-gw-features, 2026-12-22)
+
+The recheck of `eff6e78` left one MEDIUM: for a potential with a sharp feature the modes started at k/(aH) = 100, too late, and χ was wrong by up to 46 % of its largest value while S13 passed.
+
+| What | Now |
+|---|---|
+| Start of a mode | read off the trajectory: a feature that varies ω radians per e-fold is in step with the phase 2kτ of \|h\|² at k/(aH) = ω/2, and the mode starts at 3ω (`primordial.feature_rate`, `sgwb.Feature`). χ is then within 1e-4 of a start at 1200 for d = 0.1 to 0.002 |
+| A feature the trajectory does not resolve | refused before any mode is solved, with the rate and what the trajectory resolves (165 radians per e-fold). M2 gives 330 samples per e-fold; beyond half a radian between two samples the coefficients themselves, second derivatives, are off by more than 0.3 % |
+| A narrow feature between the interpolation points | seen on the trajectory, so the polynomial is not used (nine of 56 bumps passed it with χ up to 4 % off) |
+| Cost | 2.8 s of CPU for the shipped configuration, 14 to 17 s with a small feature, at most about two minutes for the sharpest one that is resolved. The CMB integral is left out, with a note, where a spline through 300 modes cannot follow the spectrum |
+| A mode that fails | refuses M6, not the run |
+| The other findings | the stated error against arXiv:1803.01038 is the largest of its whole file (7.5 % at 2.5 nHz, 1.3 % from 1e-7 Hz up); CAMB's cut-off is 5 ℓ_max (BB was 5.7 % low at ℓ = 600); T_reh below today's CMB temperature is refused, and below 4.1 MeV (arXiv:1511.00672) the note says that nucleosynthesis excludes it; the sign convention of TB and EB is on the wire; a test holds CAMB's notices in NOTICE and in both images; the licence gate has camb's entry (Decision-by-build 3) |
+
+Decisions: **GW-18** the start and the refusal come from the rate of the coefficients along the trajectory (pinned by `test_the_rate_of_a_feature_is_read_off_the_trajectory`, `test_the_chirality_of_a_sharp_feature_is_started_early_enough`, `test_a_feature_the_trajectory_does_not_resolve_gives_no_spectrum`); **GW-19**, which replaces the statement of 14 to 24 s: the cost above. GW-5's numbers are 7.5 % and 1.3 %.
+
+Corrected tests: `test_m6_redshift.py::test_omega_gw_matches_the_published_transfer_function`: old maximum 1.063 ± 2e-3 over ten frequencies and 1.2e-2 above 5e-8 Hz; new 1.0754 ± 1e-3 and 1.35e-2 with the two worst frequencies of the paper's file added. The old ones held only because the worst points were not among the ten.

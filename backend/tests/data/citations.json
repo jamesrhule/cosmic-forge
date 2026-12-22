@@ -218,6 +218,12 @@
       "title": "The NANOGrav 15-year Data Set: Observations and Timing of 68 Millisecond Pulsars",
       "source": "https://arxiv.org/abs/2306.16217",
       "checked": "2026-12-22"
+    },
+    "1511.00672": {
+      "title": "Bounds on very low reheating scenarios after Planck",
+      "doi": "10.1103/PhysRevD.92.123534",
+      "source": "https://arxiv.org/abs/1511.00672",
+      "checked": "2026-12-22"
     }
   },
   "uses": [
@@ -1262,6 +1268,14 @@
       "id": "2306.16217",
       "where": "title and abstract",
       "says": "The 15-year data set has 68 millisecond pulsars.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "backend/src/ucgle_f1/m6_gw/sgwb.py",
+      "entry": "T_REH_MIN_BBN_GEV",
+      "id": "1511.00672",
+      "where": "abstract",
+      "says": "A lower bound of 4.1 MeV (95 %) on the reheating temperature from Big Bang nucleosynthesis; 4.3 MeV from Planck data for light neutrinos.",
       "checked": "2026-12-22"
     }
   ]
