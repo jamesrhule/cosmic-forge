@@ -91,7 +91,6 @@ def test_the_reference_energy_is_the_one_at_the_geometry_the_tests_use() -> None
 
 @pytest.mark.needs_pyscf
 def test_pyscf_agrees_with_it() -> None:
-    pytest.importorskip("pyscf")
     from pyscf.gto import basis
 
     from qfull_chem import compute_reference, load_instance
