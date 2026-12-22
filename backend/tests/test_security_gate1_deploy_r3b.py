@@ -318,10 +318,10 @@ def test_gcp_credentials_come_from_the_target_environment() -> None:
     """The deployer, its WIF provider and the project are environment secrets
     of the job's GitHub environment, so staging and production can hold
     different service accounts (docs/qcompass/deployment.md) with no new
-    secret name. Two jobs deploy to GCP: the API with the CPU worker, and the
-    GPU worker on its own (critic-cuda-build)."""
+    secret name. Three jobs deploy to GCP: the API with the CPU worker, and the
+    GPU and QPU workers on their own (critic-cuda-build, router-qpu-manifest)."""
     wf = _wf()
-    gcp_jobs = {"gcp", "gcp-gpu"}
+    gcp_jobs = {"gcp", "gcp-gpu", "gcp-qpu"}
     for job_name in gcp_jobs:
         job = wf["jobs"][job_name]
         assert job["environment"] == wf["env"]["TARGET_ENV"], job_name

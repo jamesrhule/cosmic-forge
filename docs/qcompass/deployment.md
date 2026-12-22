@@ -51,11 +51,13 @@ secrets.
 
 ### GitHub environment variables (public values)
 
-| Variable                                                                         | Used for                                                                                                                              |
-| -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `VITE_SUPABASE_PROJECT_ID` | Workbench sign-in (Supabase Auth)                                                                                                     |
-| `QCOMPASS_API_URL` (optional)                                                    | API URL for a Worker-only deploy when the GCP job is skipped                                                                          |
-| `GPU_MIN_INSTANCES` (optional, default `0`)                                      | Minimum GPU workers. At `0` none is built or deployed and no L4 runs; at most the `maxScale` of `deploy/qcompass-worker-gpu.yaml` (1) |
+| Variable                                                                         | Used for                                                                                                                                                                                                               |
+| -------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `VITE_SUPABASE_PROJECT_ID` | Workbench sign-in (Supabase Auth)                                                                                                                                                                                      |
+| `QCOMPASS_API_URL` (optional)                                                    | API URL for a Worker-only deploy when the GCP job is skipped                                                                                                                                                           |
+| `GPU_MIN_INSTANCES` (optional, default `0`)                                      | Minimum GPU workers. At `0` none is built or deployed and no L4 runs; at most the `maxScale` of `deploy/qcompass-worker-gpu.yaml` (1)                                                                                  |
+| `QPU_MIN_INSTANCES` (optional, default `0`)                                      | Minimum workers for jobs at quantum providers, their bills and the daily calibration read. At `0` none is built or deployed; at most the `maxScale` of `deploy/qcompass-worker-qpu.yaml` (2). An instance is always on |
+| `QCOMPASS_MAX_LIVE_SPEND_USD`, `QCOMPASS_FREE_PLAN_PROVIDERS` (optional)         | Given to that worker: the cap on what all live quantum jobs may cost (default `0`) and the providers whose free plan is in use ([quantum hardware](quantum-hardware.md))                                               |
 
 The remaining frontend flags per environment are committed in
 `deploy/web/staging.env` and `deploy/web/production.env`. `VITE_API_URL` is
@@ -133,9 +135,9 @@ one must be able to touch nothing in production.
   repository production deploys from; its `roles/run.developer` then goes on
   each staging service rather than on the project, so those services must
   exist before its first deploy. It then also needs `run.services.list` on the
-  project, in a custom role with that one permission: `gcp-gpu` lists the
-  services to find a GPU worker that an earlier deploy left running, and that
-  call is made on the project, not on a service. The listing lets the staging
+  project, in a custom role with that one permission: `gcp-gpu` and
+  `gcp-qpu` list the services to find a worker that an earlier deploy left
+  running, and that call is made on the project, not on a service. The listing lets the staging
   deployer read the production services' settings, though not change them;
   their secrets are references there, never values.
 - **Provider attribute mapping** (the values come from GitHub's OIDC token):
@@ -333,6 +335,12 @@ fails does not hold back the API, the CPU worker or the workbench. While
 `GPU_MIN_INSTANCES` is 0 the job builds and deploys nothing; if an earlier
 deploy left a GPU worker, it sets that one to 0 instances.
 
+The worker for quantum providers works the same way: its own job (`gcp-qpu`),
+the variable `QPU_MIN_INSTANCES`, the image of the CPU worker with the provider
+SDKs. The job gives it each provider key of
+[quantum hardware](quantum-hardware.md) that Secret Manager has under that name,
+and names them in its summary. The service account needs access to them.
+
 ## The GPU worker
 
 It is put into service only after its image has done what it is for. The job
@@ -344,12 +352,14 @@ differs from scipy's by more than 2e-6. Its log holds the device, the driver
 and the seconds of each module as one line of JSON. The task is billed for its
 minutes, at most 30, on every deploy with `GPU_MIN_INSTANCES` above 0.
 
-Then the job sets `QCOMPASS_SERVED_CLASSES` on the API to
-`cpu,gpu_small,gpu_large`. The API queues a high-precision cosmology run in
-`gpu_small` only while that class is in the variable and the tenant's plan has
-GPU access; otherwise a CPU worker computes the same with scipy
-(`jobs.compute_class_for`). Every deploy starts the API with `cpu` again, so
-until the GPU worker is checked, high precision goes to the CPU.
+Then the job adds `gpu_small` and `gpu_large` to `QCOMPASS_SERVED_CLASSES` on
+the API. The API queues a high-precision cosmology run in `gpu_small` only
+while that class is in the variable and the tenant's plan has GPU access;
+otherwise a CPU worker computes the same with scipy
+(`jobs.compute_class_for`). Every deploy starts the API with the environment
+variable's own value, `cpu` unless it is set, so until the GPU worker is
+checked, high precision goes to the CPU. Do not put the GPU classes into the
+environment variable: the API would queue work before a worker is there.
 
 Before setting `GPU_MIN_INSTANCES` back to 0, look for jobs that still wait
 for it. Nothing would claim them afterwards, and each holds one of its

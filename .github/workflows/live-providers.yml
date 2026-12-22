@@ -100,15 +100,18 @@ jobs:
           grep -qx 'ready=true' ready.txt || exit 0
           uv run --frozen --no-sync pytest -c pyproject.toml -m live -q -s \
             packages/qcompass-router/tests/providers/test_live.py
+      # Also when a check above failed: the job may have been paid for, and what the
+      # provider answered is what the failure is about. Never without the scan.
       - name: no secret in the recording (gitleaks)
-        if: steps.pair.outputs.ready == 'true'
+        id: scan
+        if: ${{ !cancelled() && steps.pair.outputs.ready == 'true' }}
         run: |
           curl -sSL -o gitleaks.tgz "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
           echo "${GITLEAKS_SHA256}  gitleaks.tgz" | sha256sum -c -
           tar xzf gitleaks.tgz gitleaks
           ./gitleaks dir packages/qcompass-router/tests/cassettes/live --redact --no-banner --exit-code 1
       - name: keep the recording
-        if: steps.pair.outputs.ready == 'true'
+        if: ${{ !cancelled() && steps.scan.outcome == 'success' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: live-${{ matrix.provider }}
