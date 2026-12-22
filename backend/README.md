@@ -17,7 +17,7 @@ React project.
 | M2 | `ucgle_f1.m2_scalar`       | Scalar EOM (sympy → JAX / numpy)                  |
 | M3 | `ucgle_f1.m3_modes`        | Chiral tensor modes + F_GB (diffrax, Bogoliubov)  |
 | M4 | `ucgle_f1.m4_anomaly`      | ⟨RR̃⟩ → ΔN_L (adiabatic subtraction)              |
-| M5 | `ucgle_f1.m5_boltzmann`    | ULYSSES bridge → η_B                              |
+| M5 | `ucgle_f1.m5_boltzmann`    | ΔN_L → η_B with ULYSSES (extra `boltzmann`)       |
 | M6 | `ucgle_f1.m6_gw`           | SGWB + interferometry (cosmoGW/PTAfast/GWBird)    |
 | M7 | `ucgle_f1.m7_infer`        | Hydra/OmegaConf configs + Cobaya/bilby inference  |
 | M8 | `ucgle_f1.m8_agent`        | Agent orchestrator (FastAPI + MCP tools)          |

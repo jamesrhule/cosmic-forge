@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 import subprocess
 import sys
 from dataclasses import replace
@@ -26,12 +27,14 @@ import pytest
 from scipy.integrate import quad
 from scipy.special import kn
 
+from ucgle_f1 import m5_boltzmann
 from ucgle_f1.domain import RunConfig, RunResult
+from ucgle_f1.jobs import _dumps
 from ucgle_f1.m5_boltzmann import AsymmetryInputs, Transport, eta_B_from_delta_N_L, transport
 from ucgle_f1.m5_boltzmann import ulysses_bridge as bridge
 from ucgle_f1.m5_boltzmann import ulysses_model as model
 from ucgle_f1.m7_infer.pipeline import PipelineResult, RunPipeline, build_run_result, eta_B_refusal
-from ucgle_f1.jobs import _dumps
+from ucgle_f1.m8_agent.runs import OBSERVED_ETA_B
 
 pytestmark = pytest.mark.needs_ulysses
 
@@ -70,8 +73,8 @@ def test_ulysses_and_the_fallback_agree_in_the_degenerate_regime(z_i: float, tol
     assert result.washout_factor_spectators is not None
     assert abs(result.washout_factor_spectators - 1.0) <= tolerance
     # "Degenerate": one mass for all three.
-    m = model.UCGLE_F1(Y_L, z_i * T_REH, T_REH)
-    assert m.M1 == m.M2 == m.M3
+    m = m5_boltzmann.UCGLE_F1(Y_L, z_i * T_REH, T_REH)
+    assert isinstance(m, model.ulysses.ULSBase) and m.M1 == m.M2 == m.M3
 
 
 def test_at_the_default_configuration_the_washout_is_not_small() -> None:
@@ -178,6 +181,9 @@ def test_the_washout_does_not_depend_on_what_the_configuration_need_not_say() ->
 def test_the_conversion_is_the_derivations() -> None:
     assert bridge.S_OVER_N_GAMMA_TODAY == pytest.approx(7.04, abs=5e-3)  # 0802.2962 Eq. 1.2
     assert _fallback() == pytest.approx(-(28.0 / 79.0) * 7.0394 * Y_L, rel=1e-5)
+    # Kawai & Kim turn the observed baryon density back into n_L/s ≈ 2.4e-10 (after Eq. 20).
+    y_observed = OBSERVED_ETA_B / abs(_fallback(1.0))
+    assert round(y_observed * 1e10, 1) == 2.4
     # ULYSSES's own factor, 0.013 (2007.09150 Eq. 14), is ours rounded to three digits.
     m = model.UCGLE_F1(Y_L, 1e10, T_REH)
     assert round(m.normfact, 3) == model.ulysses.ULSBase().normfact == 0.013
@@ -339,6 +345,13 @@ def test_a_ulysses_that_is_installed_but_broken_is_an_error(monkeypatch: pytest.
     monkeypatch.setitem(sys.modules, "odeintw", None)  # one of its dependencies
     with pytest.raises(ModuleNotFoundError, match="odeintw"):
         _run(20.0)
+
+
+@pytest.mark.parametrize("image", ["Dockerfile.cpu", "Dockerfile.cuda12"])
+def test_the_images_have_ulysses(image: str) -> None:
+    """Without it every run would take the fallback, and nothing would fail."""
+    (sync,) = re.findall(r"^RUN uv sync (.*?)&&", (REPO / "docker" / image).read_text(), re.M | re.S)
+    assert "--extra boltzmann" in sync
 
 
 def test_the_refusal_rule_reads_m5(pr: PipelineResult) -> None:

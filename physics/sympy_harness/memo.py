@@ -179,7 +179,7 @@ def benchmark_memo() -> Memo:
     }
     outcomes: tuple[Prediction | NoPrediction, ...] = (
         litebird,
-        NoPrediction("LEGEND-1000", "the engine has no neutrino masses or mixings and computes no m_ββ"),
+        NoPrediction("LEGEND-1000", "the engine takes neutrino masses and mixings as inputs and computes no m_ββ"),
         Prediction("CMB-S4", tensor, s4_limit, margin=1.0),
     )
     return Memo("kawai-kim-natural", values, outcomes, (tensor, hubble, scale, mass, period, rate))
