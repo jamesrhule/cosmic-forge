@@ -40,6 +40,11 @@ function sigma(measuredValue: number, ref: LiteratureReference, measuredUnc: num
   return Math.abs(measuredValue - ref.value) / denom;
 }
 
+/** Digits to show: every one the paper prints, and at least `Sci`'s three. */
+function publishedDigits(value: number): number {
+  return Math.max(3, value.toExponential().split("e")[0].replace(/\D/g, "").length);
+}
+
 function sigmaTone(s: number): { color: string; pattern: string; label: string } {
   // Color-blind safe: color + stroke pattern + text label.
   if (s < 1)
@@ -88,6 +93,10 @@ export function LiteratureCompareSheet({
           <SheetTitle>Literature comparison</SheetTitle>
           <SheetDescription>
             <span className="font-mono text-xs">{observableLabel}</span>
+            <span className="mt-1 block text-xs">
+              Each published value is for the system its row names. The σ score compares two
+              numbers; it tests the run only if the run is that system.
+            </span>
           </SheetDescription>
         </SheetHeader>
 
@@ -125,7 +134,8 @@ export function LiteratureCompareSheet({
                   </Badge>
                 </div>
                 <div className="mt-1 font-mono text-xs">
-                  <Sci value={r.value} /> ± <Sci value={r.uncertainty} /> {r.units}
+                  <Sci value={r.value} sig={publishedDigits(r.value)} /> ±{" "}
+                  <Sci value={r.uncertainty} /> {r.units}
                   <span className="ml-2 text-muted-foreground">
                     (Δ = <Sci value={delta} />)
                   </span>

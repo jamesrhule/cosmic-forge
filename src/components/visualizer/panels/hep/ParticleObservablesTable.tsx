@@ -4,51 +4,21 @@
  * Renders the per-frame `particle_obs` block with units, value,
  * uncertainty, and a "compare to literature" affordance that reads the
  * lattice-QCD references through the literature service (the compute API
- * with `VITE_API_URL`, the bundled fixture otherwise; P4-02) and surfaces the
- * matching observable's first reference value.
+ * with `VITE_API_URL`, the bundled fixture otherwise; P4-02) and shows every
+ * published value of the observable with its system and its paper.
  */
 
 import { useEffect, useState } from "react";
+import { ArxivLink } from "@/components/arxiv-link";
 import { getLatticeQCDReferences, type LiteratureReference } from "@/services/qcompass/literature";
 import type { HepFrame, ParticleObservable } from "../types";
-
-interface LiteratureEntry {
-  system: string;
-  value: number;
-  uncertainty: number;
-  unit: string;
-  method: string;
-  reference: string;
-}
-
-interface LiteratureBundle {
-  schema_version: number;
-  description: string;
-  observables: Record<string, LiteratureEntry>;
-}
 
 interface Props {
   frame: HepFrame | null;
 }
 
-/** The service's reference list → one entry per observable (first listed wins). */
-function toBundle(refs: LiteratureReference[]): LiteratureBundle {
-  const observables: Record<string, LiteratureEntry> = {};
-  for (const r of refs) {
-    observables[r.observable] ??= {
-      system: r.source_label,
-      value: r.value,
-      uncertainty: r.uncertainty,
-      unit: r.units,
-      method: r.notes ?? "",
-      reference: `arXiv:${r.arxiv_id}`,
-    };
-  }
-  return { schema_version: 1, description: "lattice-QCD references", observables };
-}
-
 export function ParticleObservablesTable({ frame }: Props) {
-  const [literature, setLiterature] = useState<LiteratureBundle | null>(null);
+  const [literature, setLiterature] = useState<LiteratureReference[] | null>(null);
   const [showCompare, setShowCompare] = useState(false);
 
   useEffect(() => {
@@ -56,7 +26,7 @@ export function ParticleObservablesTable({ frame }: Props) {
     let cancelled = false;
     getLatticeQCDReferences()
       .then((refs) => {
-        if (!cancelled) setLiterature(toBundle(refs));
+        if (!cancelled) setLiterature(refs);
       })
       .catch(() => undefined);
     return () => {
@@ -94,7 +64,7 @@ export function ParticleObservablesTable({ frame }: Props) {
           </thead>
           <tbody>
             {entries.map(([name, obs]) => {
-              const lit = literature?.observables?.[name];
+              const published = (literature ?? []).filter((r) => r.observable === name);
               return (
                 <tr key={name} className="border-t border-border/50">
                   <td className="py-1">{name}</td>
@@ -108,7 +78,14 @@ export function ParticleObservablesTable({ frame }: Props) {
                   </td>
                   {showCompare ? (
                     <td className="text-xs text-muted-foreground">
-                      {lit ? `${lit.value} ± ${lit.uncertainty} ${lit.unit}` : "—"}
+                      {published.length === 0
+                        ? "—"
+                        : published.map((r) => (
+                            <div key={r.arxiv_id + r.source_label} title={r.notes}>
+                              {`${r.value} ± ${r.uncertainty} ${r.units}`} · {r.source_label}{" "}
+                              <ArxivLink id={r.arxiv_id} showIcon={false} />
+                            </div>
+                          ))}
                     </td>
                   ) : null}
                 </tr>
@@ -118,7 +95,9 @@ export function ParticleObservablesTable({ frame }: Props) {
         </table>
       )}
       {showCompare && literature ? (
-        <div className="text-[10px] text-muted-foreground italic">{literature.description}</div>
+        <div className="text-[10px] text-muted-foreground italic">
+          Published values, each for the system it names.
+        </div>
       ) : null}
     </div>
   );
