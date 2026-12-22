@@ -19,7 +19,7 @@ something here.
 
 ## P4-03
 
-16,848 pixels differ, in three of the six panels. Two causes:
+16,835 pixels differ, in three of the six panels. Two causes:
 
 1. **Phase space (top left): the points have their colour.** They were black, although the panel colours each mode by its chirality
    (`src/lib/visualizerColors.ts`). The material asked for per-vertex colours that the sphere does not have, which multiplies every colour
@@ -30,8 +30,8 @@ something here.
    ten, so on the k axis "10^-3", "10^0" and "10^1" each stood at two places, and labels overlapped on the frequency axis. The ticks are
    now the powers of ten in range, at most eight. The curves and bars are where they were.
 
-Besides these, 13 pixels at two rounded corners (the badge and the n_B box) differ by antialiasing. That is a render-to-render variant which
-the base build has too (LEDGER, "[Decision 23 applied]", R19).
+An earlier render of this branch differed by 13 more pixels, antialiasing at two rounded corners (the badge and the n_B box); the final one
+does not. That is a render-to-render variant which the base build has too (LEDGER, "[Decision 23 applied]", R19).
 
 The text of each page, compared node by node before and after:
 

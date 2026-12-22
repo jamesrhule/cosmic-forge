@@ -5,13 +5,13 @@ Cut from `build/w2-integration` @ `de607f3`. Visual changes to the locked cosmol
 
 ## P4-03: rich domain views
 
-Evidence: `docs/build/evidence/P4-03.md`.
+Status: DONE. Evidence: `docs/build/evidence/P4-03.md`.
 
 | Item | State | Where |
 |---|---|---|
 | No coming-online card | done: the component is deleted, all five uses replaced | `src/components/results/**`, `src/routes/domains/$domain/visualizer.$id.tsx` |
 | A Result component per domain | done, eight (cosmology too) | `src/components/results/<domain>/`, `DomainResult.tsx` |
-| The merged panels for every domain | done; two gravity panels, seven panels that drew nothing repaired | `src/components/visualizer/panels/**` |
+| The merged panels for every domain | done; gravity shows its spectrum too; six panels got their colours back | `src/components/visualizer/panels/**` |
 | 3Dmol, client-side only | done | `src/components/results/chemistry/Molecule3D.tsx` |
 | cite-cuore-sigma | CLOSED | `LiteratureCompareSheet.tsx`, `LiteratureReference.system` |
 | phys1-sgwb-two-runs | CLOSED | `src/components/sgwb-plot.tsx` |
@@ -25,8 +25,8 @@ Evidence: `docs/build/evidence/P4-03.md`.
 - Its three API-mode defects (missing observables, model domain and learned flag; the H₂ energy; the observable's shape) were already closed
   by G1-RESULTS (`m8_agent/domain_results.py`). The f2, f3, f5 and f7 demo badges came with rebaseline (c).
 - It names four domains without a Result. Cosmology had none either: an API build showed its runs with the same card.
-- It missed that the theme's `oklch()` colours were wrapped in `hsl()`. That is no colour, so seven lines, bars and point sets were not
-  drawn at all: energy convergence, determinant weights, orbital flow, chiral condensate, ΔL, shells without energies, g².
+- It missed that the theme's `oklch()` colours were wrapped in `hsl()` in six panels. That is no colour: the lines (energy convergence,
+  orbital flow, chiral condensate, ΔL) were not drawn at all, and the bars and points (determinant weights, shells, g²) were black.
 
 ### Decisions (proposals for a Decision-by-build number)
 
@@ -73,8 +73,10 @@ Evidence: `docs/build/evidence/P4-03.md`.
    is reachable from a model's data, and the geometry is parsed here first (`src/lib/results/geometry.ts`, the Cartesian half of
    `qcompass_core…molecule`). A Z-matrix or ghost atom is reported as not drawn. No orbital or density is drawn: the engine returns none
    (P2-07). *Pinned by* `molecule.test.tsx`.
-9. **The scrubber of a domain timeline starts at its last frame.** That is the state the run's result is about, and the newest frame of a
-   live stream. It used to start at the first, where a convergence plot has one point.
+9. **The visualizer tab offers completed runs, and a timeline opens at its last frame.** A failed run has nothing to visualize. The last
+   frame is the state the run's result is about, and the newest of a live stream; the scrubber used to start at the first, where a
+   convergence plot has one point. *Pinned by* `domain-results.spec.ts` "the visualizer tab offers the completed runs, …" and "chart lines
+   and bars have a colour the browser can draw".
 10. **The bundled benchmark catalogue has the API's configurations.** Its natural-potential entries (and the matching `gb-off-control` run
     and artefact configs) held f = 7e16 GeV, which the engine refuses; they now have the paper's values (Decision 15). "Adshead-Martinec-
     Wyman" was called "pure CS coupling" with ξ = 0.0042; ξ is now 0 and the text says that it is not the paper's model.
@@ -107,6 +109,18 @@ Coverage is kept or raised in each.
 | `public/fixtures/visualizations/{0nbb-1plus1d-toy,zN-toy}.json` | `ovbb-1plus1d.json` (renamed), `zN-lattice.json`, under the ids of their runs |
 | "Start the backend with `cosmic-forge-viz serve`…" on an empty timeline | "No frames are stored for this run. What it computed is on its result page." |
 | the caption "ΔE_final" (it was last minus first, computed in the browser) | the first and last energy |
+
+### Shared and other lanes' files touched
+
+- `package.json`, `bun.lock`: taken byte for byte from `origin/build/w2-base` @ `d2189b8` (3dmol, zarrita, @zarrita/storage), because the
+  base lane was not merged yet. The merge has nothing to reconcile.
+- `openapi.json` and the generated SDK types: `RunSummary.synthetic`, `LiteratureReference.system`. Regenerate after the merge with
+  `scripts/gen_sdk_types.sh`; don't merge by hand.
+- `packages/qcompass-core/…/wire.py` (`RunSummary.synthetic`), `m8_agent/contract_routes.py` (`LiteratureReference.system`),
+  `m8_agent/domain_results.py` (`generated_numbers`, one rule for both responses), `m8_agent/qcompass_routes.py` (one line in `list_runs`),
+  `jobs.py` (`RunRecord.result_method`, read by `list_runs` in the same query), `m8_agent/data/literature/lattice-qcd.json`, a docstring in
+  `m8_agent/tools/simulator.py`. `domain_results.py`, `qcompass_routes.py` and `contract_routes.py` are edited by lane res-backend too, in
+  other lines.
 
 ### What others need
 
