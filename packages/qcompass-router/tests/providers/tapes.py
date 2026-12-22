@@ -18,6 +18,7 @@ import json
 import re
 from collections.abc import Iterator
 from contextlib import contextmanager
+from datetime import UTC, datetime
 from importlib import metadata
 from pathlib import Path
 from typing import Any
@@ -158,6 +159,10 @@ def record(kind: str, name: str, *, secrets: tuple[str, ...], about: dict[str, A
     text = scrub(json.dumps(sidecar, indent=2, sort_keys=True), secrets)
     check_clean(text, secrets)
     path.with_name(path.name + ".meta.json").write_text(text + "\n", encoding="utf-8")
+
+
+def today() -> str:
+    return datetime.now(UTC).date().isoformat()
 
 
 def versions(*names: str) -> dict[str, str]:

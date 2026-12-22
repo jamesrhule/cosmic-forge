@@ -18,7 +18,8 @@ line with the environment an adapter needs, then serves until it is stopped.
 ``POST /_replica/next`` ``{"provider": "ionq", "answer": "lost"}`` makes the
 next submission go wrong: ``lost`` creates the job and drops the connection,
 ``error`` answers 500 after creating it, ``refuse`` answers 400 and creates
-nothing. ``{"provider": …, "hold": true}`` keeps jobs queued until released.
+nothing. ``{"provider": …, "hold": true}`` keeps jobs queued until released, and
+``"quick": true`` finishes them before they are first looked at.
 """
 
 from __future__ import annotations
@@ -47,6 +48,7 @@ app = Flask(__name__)
 _jobs: dict[str, dict[str, dict[str, Any]]] = {}
 _next: dict[str, str] = {}
 _held: set[str] = set()
+_quick: set[str] = set()
 _blobs: dict[str, bytes] = {}
 _base = ""
 _ibm_recorded: Path | None = None
@@ -68,7 +70,8 @@ def _create(provider: str, job_id: str, job: dict[str, Any]) -> Response | None:
     wanted = _next.pop(provider, "")
     if wanted == "refuse":
         return _json({"message": "refused by the replica", "error": "refused"}, 400)
-    _provider(provider)[job_id] = {"id": job_id, "polls": 0, "cancelled": False, **job}
+    _provider(provider)[job_id] = {
+        "id": job_id, "polls": 2 if provider in _quick else 0, "cancelled": False, **job}
     if wanted == "error":
         return _json({"message": "the replica failed after creating the job"}, 500)
     if wanted == "lost":
@@ -111,8 +114,9 @@ def _set_next() -> Response:
     body = request.get_json()
     if "answer" in body:
         _next[body["provider"]] = body["answer"]
-    if "hold" in body:
-        (_held.add if body["hold"] else _held.discard)(body["provider"])
+    for word, chosen in (("hold", _held), ("quick", _quick)):
+        if word in body:
+            (chosen.add if body[word] else chosen.discard)(body["provider"])
     return _json({})
 
 

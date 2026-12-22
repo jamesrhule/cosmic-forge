@@ -2,10 +2,7 @@
 
 from __future__ import annotations
 
-import json
 import os
-import urllib.request
-from typing import Any
 
 import pytest
 from qcompass_core.errors import BackendUnavailableError
@@ -21,27 +18,20 @@ from qcompass_router.job_protocol import (
 from qcompass_router.providers import IBMAdapter, IonQAdapter, IQMAdapter
 from qcompass_router.spend import SpendGuard
 
-from .jobs import ASYMMETRIC, BELL, JOBS, distribution, finish, token
+from .jobs import ASYMMETRIC, BELL, JOBS, SERVICE, ask, distribution, finish, tell, token
 
-# The provider each job of JOBS reaches, as the replica counts them.
-SERVICE = {"azure-ionq": "azure", "azure-quantinuum": "azure", "quera": "braket"}
 # One per service: what goes wrong is the service's, not the program's.
 SERVICES = ("ibm", "braket", "azure-ionq", "ionq", "iqm", "pasqal")
 
 
-def _ask(base: str, path: str, body: dict[str, Any] | None = None) -> dict[str, Any]:
-    data = None if body is None else json.dumps(body).encode()
-    request = urllib.request.Request(f"{base}{path}", data, {"Content-Type": "application/json"})
-    with urllib.request.urlopen(request, timeout=30) as response:
-        return dict(json.load(response))
-
-
 def _created(base: str, name: str) -> int:
-    return int(_ask(base, f"/_replica/created?provider={SERVICE.get(name, name)}")["created"])
+    return int(ask(base, f"/_replica/created?provider={SERVICE.get(name, name)}")["created"])
 
 
-def _next(base: str, name: str, **wanted: Any) -> None:
-    _ask(base, "/_replica/next", {"provider": SERVICE.get(name, name), **wanted})
+@pytest.fixture(autouse=True)
+def _at_its_own_pace(replica: str) -> None:
+    for name in SERVICES:
+        tell(replica, name, quick=False, hold=False)
 
 
 @pytest.mark.parametrize("name", [n for n in JOBS if n not in ("quera", "pasqal")])
@@ -60,7 +50,7 @@ def test_qubits_and_bits_keep_their_places(name: str, replica: str) -> None:
 def test_a_queued_job_is_cancelled_and_has_no_result(name: str, replica: str) -> None:
     job = JOBS[name]
     adapter = job.adapter()
-    _next(replica, name, hold=True)
+    tell(replica, name, hold=True)
     try:
         handle = adapter.submit(job.program, 50, job.backend)
         assert adapter.status(handle).state is JobState.QUEUED
@@ -69,14 +59,14 @@ def test_a_queued_job_is_cancelled_and_has_no_result(name: str, replica: str) ->
         assert adapter.cancel(handle).state is JobState.CANCELLED
         assert adapter.cancel(handle).state is JobState.CANCELLED, "asking twice is harmless"
     finally:
-        _next(replica, name, hold=False)
+        tell(replica, name, hold=False)
 
 
 @pytest.mark.parametrize("name", SERVICES)
 def test_a_refused_job_costs_nothing_and_leaves_nothing(name: str, replica: str) -> None:
     job, guard = JOBS[name], SpendGuard()
     before = _created(replica, name)
-    _next(replica, name, answer="refuse")
+    tell(replica, name, answer="refuse")
     with pytest.raises(SubmitRejected, match="HTTP 400"):
         job.adapter(guard=guard).submit(job.program, 50, job.backend)
     assert _created(replica, name) == before and guard.spent("replica") == 0
@@ -88,7 +78,7 @@ def test_a_lost_answer_never_makes_a_second_job(name: str, replica: str) -> None
     job, guard = JOBS[name], SpendGuard()
     adapter, sent = job.adapter(guard=guard), token(f"lost-{name}")
     before = _created(replica, name)
-    _next(replica, name, answer="lost")
+    tell(replica, name, answer="lost")
     if name == "azure-ionq":
         # The SDK repeats the PUT itself; the job's id is in its address.
         handle = adapter.submit(job.program, 50, job.backend, client_token=sent)
@@ -133,7 +123,7 @@ def test_a_server_error_after_the_job_was_created_is_not_a_refusal(name: str, re
     job, guard = JOBS[name], SpendGuard()
     adapter, sent = job.adapter(guard=guard), token(f"error-{name}")
     before = _created(replica, name)
-    _next(replica, name, answer="error")
+    tell(replica, name, answer="error")
     if name == "ibm":
         # IBM's SDK repeats a POST after a 5xx: "the IBM Quantum API guarantees
         # that retrying on specific 5xx errors is safe" (api/session.py). The

@@ -65,6 +65,9 @@ _FREE_PLANS: Mapping[str, str] = MappingProxyType({
     "iqm": "IQM Resonance Starter plan (free, up to 30 credits a month)",
 })
 
+# No cap is larger than this: a value beyond it is a typing error.
+_LARGEST_CAP = Decimal(1_000_000)
+
 # A simulator billed by the minute is stopped after this long (the poll handler
 # cancels it), so one minute is what it can cost.
 DURATION_LIMIT_S = 60
@@ -87,7 +90,7 @@ def live_spend_cap(env: Mapping[str, str] | None = None) -> Decimal:
         cap = Decimal(raw)
     except InvalidOperation:
         cap = Decimal("NaN")
-    if not cap.is_finite() or cap < 0:
+    if not cap.is_finite() or not 0 <= cap <= _LARGEST_CAP:
         msg = f"{CAP_ENV} is not an amount in USD, so no live job is sent."
         raise SpendRefused(msg)
     return cap
@@ -113,7 +116,8 @@ def quote(
     source = str(entry.raw.get("price_source") or "") if entry is not None else ""
     if entry is None or not source:
         return SpendQuote(None, f"no published price for {provider}/{target}")
-    usd = Decimal(repr(pricing_stub.estimate_entry(entry.raw, shots)[0]))
+    # The seed's arithmetic is binary; a millionth of a dollar is exact enough.
+    usd = Decimal(repr(pricing_stub.estimate_entry(entry.raw, shots)[0])).quantize(Decimal("0.000001"))
     return SpendQuote(usd, source)
 
 
@@ -193,7 +197,7 @@ class SpendGuard:
         """Give the reservation back. Only when the provider created nothing."""
         if self._engine is None:
             with self._lock:
-                if token in self._memory:
+                if token in self._memory and self._memory[token].state == "reserved":
                     self._memory[token].state = "released"
             return
         self._execute(

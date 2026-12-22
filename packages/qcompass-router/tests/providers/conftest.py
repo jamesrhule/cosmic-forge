@@ -22,8 +22,8 @@ import pytest
 HERE = Path(__file__).resolve().parent
 SDKS = ("qiskit", "qiskit_aer", "qiskit_ibm_runtime", "braket.aws", "azure.quantum", "ionq_core",
         "iqm.iqm_client", "pulser", "pasqal_cloud", "pennylane_lightning")
-NEEDS_SDKS = ("test_circuits.py", "test_replicas.py", "test_replica_server.py",
-              "test_local_simulators.py", "test_upstream_recordings.py", "test_live.py")
+NEEDS_SDKS = ("test_circuits.py", "test_replicas.py", "test_replica_server.py", "test_worker.py",
+              "test_local_simulators.py", "test_upstream_recordings.py")
 
 
 def _there(module: str) -> bool:
@@ -34,9 +34,15 @@ def _there(module: str) -> bool:
 
 
 MISSING = [m for m in SDKS if not _there(m)]
-collect_ignore = list(NEEDS_SDKS) if MISSING else []
+# test_live.py sends a real job. It is collected only for a named provider.
+LIVE = os.environ.get("QCOMPASS_LIVE_PROVIDER", "").strip()
+collect_ignore = [*(NEEDS_SDKS if MISSING else ()), *(() if LIVE else ("test_live.py",))]
 if MISSING and os.environ.get("QCOMPASS_REQUIRE_PROVIDER_SDKS") == "1":
     raise RuntimeError(f"QCOMPASS_REQUIRE_PROVIDER_SDKS=1, but {', '.join(MISSING)} cannot be imported")
+
+
+def pytest_configure(config: pytest.Config) -> None:
+    config.addinivalue_line("markers", "live: sends a job to a real provider (live-providers.yml only)")
 
 
 def pytest_report_header() -> str | None:
@@ -62,6 +68,12 @@ def _no_account(monkeypatch: pytest.MonkeyPatch, request: pytest.FixtureRequest)
             monkeypatch.delenv(name)
     # Without it boto3 would look for a role on the machine's metadata address.
     monkeypatch.setenv("AWS_EC2_METADATA_DISABLED", "true")
+
+
+@pytest.fixture
+def provider() -> str:
+    """The provider this run of ``test_live.py`` is for."""
+    return LIVE
 
 
 @pytest.fixture(scope="session")

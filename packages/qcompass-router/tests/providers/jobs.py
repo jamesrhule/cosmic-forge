@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import json
 import time
+import urllib.request
 from dataclasses import dataclass
 from typing import Any
 
@@ -63,6 +65,22 @@ def token(name: str) -> str:
     Plain words: a UUID after ``clientToken`` looks like a key to gitleaks.
     """
     return f"test-job-{name}"
+
+
+# The service a job of JOBS reaches, as the replica counts them.
+SERVICE = {"azure-ionq": "azure", "azure-quantinuum": "azure", "quera": "braket"}
+
+
+def ask(base: str, path: str, body: dict[str, Any] | None = None) -> dict[str, Any]:
+    """One request to the running replica's own controls."""
+    data = None if body is None else json.dumps(body).encode()
+    request = urllib.request.Request(f"{base}{path}", data, {"Content-Type": "application/json"})
+    with urllib.request.urlopen(request, timeout=30) as response:
+        return dict(json.load(response))
+
+
+def tell(base: str, name: str, **wanted: Any) -> None:
+    ask(base, "/_replica/next", {"provider": SERVICE.get(name, name), **wanted})
 
 
 def finish(adapter: Any, handle: JobHandle, *, every_s: float = 0.0, limit_s: float = 60.0) -> list[str]:

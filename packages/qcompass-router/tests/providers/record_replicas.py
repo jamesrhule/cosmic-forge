@@ -12,7 +12,6 @@ import os
 import subprocess
 import sys
 import warnings
-from datetime import date
 from pathlib import Path
 
 if __package__ in (None, ""):  # run as a script
@@ -37,7 +36,7 @@ def main() -> None:
         for name, job in JOBS.items():
             about = {
                 "provider": job.adapter.name, "target": job.backend, "shots": job.shots,
-                "packages": tapes.versions(*job.packages), "recorded_on": date.today().isoformat(),
+                "packages": tapes.versions(*job.packages), "recorded_on": tapes.today(),
                 "note": "SYNTHETIC. Our adapter and the provider's SDK against replica.py, a "
                         "loopback stand-in with a seeded simulator. Not a provider's answer.",
             }

@@ -1,0 +1,119 @@
+name: live-providers
+
+# One small job at each quantum provider itself (P2-01, PLAN R8): an entangled
+# pair on the provider's simulator, or on the least busy IBM Heron of an instance
+# IBM calls free. It is the only place where this repository calls a provider.
+#
+# The keys are secrets of the GitHub environment `live`, by the names of PLAN
+# Part 6. Each is given to its own provider's steps only. A provider whose keys
+# are missing reports BLOCKED-ON-JAMES:<NAME> and its job succeeds without calling
+# anybody.
+#
+# Money: QCOMPASS_MAX_LIVE_SPEND_USD (a variable of the environment `live`,
+# default 0) caps what all runs together may cost. The adapter reserves a job's
+# price in public.qpu_spend_ledger before it sends it, so the two paid targets
+# (Braket SV1, QuEra Aquila) also need DATABASE_URL. QCOMPASS_FREE_PLAN_PROVIDERS
+# is `iqm` when the IQM account is on the free Starter plan; IQM's API does not say.
+#
+# Each run records its exchange with the provider, without keys, tokens or account
+# ids (tests/providers/tapes.py refuses to write one that still holds a key), and
+# uploads it. It becomes a fixture by pull request into
+# packages/qcompass-router/tests/cassettes/live.
+
+on:
+  workflow_dispatch:
+    inputs:
+      provider:
+        description: "one provider, or all"
+        type: choice
+        default: all
+        options: [all, ibm, braket, azure-ionq, azure-quantinuum, ionq, iqm, quera, pasqal]
+  schedule:
+    - cron: "23 4 * * 1"
+
+permissions:
+  contents: read
+
+# Runs share one spending cap and one IBM allowance.
+concurrency:
+  group: live-providers
+  cancel-in-progress: false
+
+env:
+  # As in ci.yml.
+  UV_VERSION: "0.11.32"
+  PYTHON_VERSION: "3.12"
+  GITLEAKS_VERSION: "8.28.0"
+  GITLEAKS_SHA256: "a65b5253807a68ac0cafa4414031fd740aeb55f54fb7e55f386acb52e6a840eb"
+  QDK_PYTHON_TELEMETRY: none
+
+jobs:
+  live:
+    name: live (${{ matrix.provider }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    environment: live
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        provider: ${{ fromJSON(inputs.provider && inputs.provider != 'all' && format('["{0}"]', inputs.provider) || '["ibm","braket","azure-ionq","azure-quantinuum","ionq","iqm","quera","pasqal"]') }}
+    env:
+      QCOMPASS_LIVE_PROVIDER: ${{ matrix.provider }}
+      QCOMPASS_MAX_LIVE_SPEND_USD: ${{ vars.QCOMPASS_MAX_LIVE_SPEND_USD || '0' }}
+      QCOMPASS_FREE_PLAN_PROVIDERS: ${{ vars.QCOMPASS_FREE_PLAN_PROVIDERS }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+      - run: uv python install ${{ env.PYTHON_VERSION }}
+      - run: uv sync --frozen --all-packages --group dev --extra dev --extra qcompass --extra qpu --extra lightning
+      - name: one entangled pair, if the keys are there
+        id: pair
+        env:
+          IBM_QUANTUM_TOKEN: ${{ matrix.provider == 'ibm' && secrets.IBM_QUANTUM_TOKEN || '' }}
+          IBM_QUANTUM_INSTANCE: ${{ matrix.provider == 'ibm' && secrets.IBM_QUANTUM_INSTANCE || '' }}
+          AWS_ACCESS_KEY_ID: ${{ contains(fromJSON('["braket","quera"]'), matrix.provider) && secrets.AWS_ACCESS_KEY_ID || '' }}
+          AWS_SECRET_ACCESS_KEY: ${{ contains(fromJSON('["braket","quera"]'), matrix.provider) && secrets.AWS_SECRET_ACCESS_KEY || '' }}
+          AWS_REGION: ${{ contains(fromJSON('["braket","quera"]'), matrix.provider) && secrets.AWS_REGION || '' }}
+          DATABASE_URL: ${{ contains(fromJSON('["braket","quera"]'), matrix.provider) && secrets.DATABASE_URL || '' }}
+          AZURE_QUANTUM_SUBSCRIPTION_ID: ${{ startsWith(matrix.provider, 'azure-') && secrets.AZURE_QUANTUM_SUBSCRIPTION_ID || '' }}
+          AZURE_QUANTUM_RESOURCE_GROUP: ${{ startsWith(matrix.provider, 'azure-') && secrets.AZURE_QUANTUM_RESOURCE_GROUP || '' }}
+          AZURE_QUANTUM_WORKSPACE: ${{ startsWith(matrix.provider, 'azure-') && secrets.AZURE_QUANTUM_WORKSPACE || '' }}
+          AZURE_QUANTUM_LOCATION: ${{ startsWith(matrix.provider, 'azure-') && secrets.AZURE_QUANTUM_LOCATION || '' }}
+          AZURE_CLIENT_ID: ${{ startsWith(matrix.provider, 'azure-') && secrets.AZURE_CLIENT_ID || '' }}
+          AZURE_TENANT_ID: ${{ startsWith(matrix.provider, 'azure-') && secrets.AZURE_TENANT_ID || '' }}
+          AZURE_CLIENT_SECRET: ${{ startsWith(matrix.provider, 'azure-') && secrets.AZURE_CLIENT_SECRET || '' }}
+          IONQ_API_KEY: ${{ matrix.provider == 'ionq' && secrets.IONQ_API_KEY || '' }}
+          IQM_TOKEN: ${{ matrix.provider == 'iqm' && secrets.IQM_TOKEN || '' }}
+          IQM_SERVER_URL: ${{ matrix.provider == 'iqm' && secrets.IQM_SERVER_URL || '' }}
+          PASQAL_PROJECT_ID: ${{ matrix.provider == 'pasqal' && secrets.PASQAL_PROJECT_ID || '' }}
+          PASQAL_USERNAME: ${{ matrix.provider == 'pasqal' && secrets.PASQAL_USERNAME || '' }}
+          PASQAL_PASSWORD: ${{ matrix.provider == 'pasqal' && secrets.PASQAL_PASSWORD || '' }}
+        run: |
+          set -o pipefail
+          uv run --frozen --no-sync python packages/qcompass-router/tests/providers/live_ready.py \
+            "$QCOMPASS_LIVE_PROVIDER" | tee ready.txt
+          sed 's/^/- /' ready.txt >> "$GITHUB_STEP_SUMMARY"
+          grep -qx 'ready=true' ready.txt || exit 0
+          uv run --frozen --no-sync pytest -c pyproject.toml -m live -q -s \
+            packages/qcompass-router/tests/providers/test_live.py
+      - name: no secret in the recording (gitleaks)
+        if: steps.pair.outputs.ready == 'true'
+        run: |
+          curl -sSL -o gitleaks.tgz "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  gitleaks.tgz" | sha256sum -c -
+          tar xzf gitleaks.tgz gitleaks
+          ./gitleaks dir packages/qcompass-router/tests/cassettes/live --redact --no-banner --exit-code 1
+      - name: keep the recording
+        if: steps.pair.outputs.ready == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: live-${{ matrix.provider }}
+          path: |
+            packages/qcompass-router/tests/cassettes/live/*.yaml
+            packages/qcompass-router/tests/cassettes/live/*.meta.json
+          if-no-files-found: error
+          retention-days: 30
