@@ -23,6 +23,12 @@
       "source": "https://arxiv.org/abs/astro-ph/0409513",
       "checked": "2026-12-22"
     },
+    "astro-ph/0202094": {
+      "title": "Cosmological parameter estimation and the inflationary cosmology",
+      "doi": "10.1103/PhysRevD.66.023515",
+      "source": "https://arxiv.org/abs/astro-ph/0202094",
+      "checked": "2026-12-22"
+    },
     "10.1038/s41586-025-09526-6": {
       "title": "Observation of constructive interference at the edge of quantum ergodicity",
       "source": "https://www.nature.com/nature-index/article/10.1038/s41586-025-09526-6",
@@ -63,6 +69,12 @@
       "title": "Planck 2018 results. VI. Cosmological parameters",
       "doi": "10.1051/0004-6361/201833910",
       "source": "https://arxiv.org/abs/1807.06209",
+      "checked": "2026-12-22"
+    },
+    "1807.06211": {
+      "title": "Planck 2018 results. X. Constraints on inflation",
+      "doi": "10.1051/0004-6361/201833887",
+      "source": "https://arxiv.org/abs/1807.06211",
       "checked": "2026-12-22"
     },
     "1904.10246": {
@@ -185,18 +197,6 @@
       "doi": "10.1063/1.168740",
       "source": "https://arxiv.org/abs/cond-mat/9809163",
       "checked": "2026-12-22"
-    },
-    "1807.06211": {
-      "title": "Planck 2018 results. X. Constraints on inflation",
-      "doi": "10.1051/0004-6361/201833887",
-      "source": "https://arxiv.org/abs/1807.06211",
-      "checked": "2026-12-22"
-    },
-    "astro-ph/0202094": {
-      "title": "Cosmological parameter estimation and the inflationary cosmology",
-      "doi": "10.1103/PhysRevD.66.023515",
-      "source": "https://arxiv.org/abs/astro-ph/0202094",
-      "checked": "2026-12-22"
     }
   },
   "uses": [
@@ -205,6 +205,56 @@
       "id": "astro-ph/0409513",
       "where": "Eqs. 4 and 8, p. 8",
       "says": "z of a pixel centre: 1 - i²/(3 Nside²) in the north polar cap, 4/3 - 2i/(3 Nside) in the equatorial belt, southern half by symmetry.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "backend/configs/posterior_v2.yaml",
+      "entry": "ln10As",
+      "id": "1807.06209",
+      "where": "Table 2, TT,TE,EE+lowE+lensing",
+      "says": "ln(10^10 A_s) at k = 0.05/Mpc in base ΛCDM.",
+      "printed": "3.044 ± 0.014",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "backend/configs/posterior_v2.yaml",
+      "entry": "n_s",
+      "id": "1807.06209",
+      "where": "Table 2, TT,TE,EE+lowE+lensing",
+      "says": "n_s at k = 0.05/Mpc in base ΛCDM.",
+      "printed": "0.9649 ± 0.0042",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "backend/configs/posterior_v2.yaml",
+      "entry": "log10_f_a",
+      "id": "1807.06211",
+      "where": "Table 5, p. 18",
+      "says": "The prior of natural inflation: 0.3 < log10(f/M_Pl) < 2.5.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "backend/configs/posterior_v2.yaml",
+      "entry": "N_e",
+      "id": "1807.06211",
+      "where": "Sec. 4.2",
+      "says": "\"an uncertainty in the number of e-folds of 50 < N_* < 60\", for predictions at k = 0.002/Mpc.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "backend/configs/posterior_v2.yaml",
+      "entry": "bicep_keck",
+      "id": "2110.00483",
+      "where": "Fig. 4, first panel",
+      "says": "L/L_peak of r_0.05, read from the figure's vector file by backend/scripts/bk18_figure.py. The text gives r = 0.014 +0.010 -0.011, r < 0.036 at 95 % and L_0/L_peak = 0.46.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "backend/src/ucgle_f1/m2_scalar/observables.py",
+      "entry": "",
+      "id": "astro-ph/0202094",
+      "where": "Eqs. 36, 37 and 39, p. 8",
+      "says": "ln A_S, n_S - 1 and ln A_T to second order in the horizon-flow parameters at k = aH, with C = γ_E + ln 2 - 2.",
       "checked": "2026-12-22"
     },
     {
@@ -1153,56 +1203,6 @@
       "id": "2607.15666",
       "where": "p. 28",
       "says": "CMB-S4, \"to be funded jointly by the DOE and the NSF\", \"was cancelled\". Not the agencies' own statement.",
-      "checked": "2026-12-22"
-    },
-    {
-      "file": "backend/configs/posterior_v2.yaml",
-      "entry": "ln10As",
-      "id": "1807.06209",
-      "where": "Table 2, TT,TE,EE+lowE+lensing",
-      "says": "ln(10^10 A_s) at k = 0.05/Mpc in base ΛCDM.",
-      "printed": "3.044 ± 0.014",
-      "checked": "2026-12-22"
-    },
-    {
-      "file": "backend/configs/posterior_v2.yaml",
-      "entry": "n_s",
-      "id": "1807.06209",
-      "where": "Table 2, TT,TE,EE+lowE+lensing",
-      "says": "n_s at k = 0.05/Mpc in base ΛCDM.",
-      "printed": "0.9649 ± 0.0042",
-      "checked": "2026-12-22"
-    },
-    {
-      "file": "backend/configs/posterior_v2.yaml",
-      "entry": "log10_f_a",
-      "id": "1807.06211",
-      "where": "Table 5, p. 18",
-      "says": "The prior of natural inflation: 0.3 < log10(f/M_Pl) < 2.5.",
-      "checked": "2026-12-22"
-    },
-    {
-      "file": "backend/configs/posterior_v2.yaml",
-      "entry": "N_e",
-      "id": "1807.06211",
-      "where": "Sec. 4.2",
-      "says": "\"an uncertainty in the number of e-folds of 50 < N_* < 60\", for predictions at k = 0.002/Mpc.",
-      "checked": "2026-12-22"
-    },
-    {
-      "file": "backend/configs/posterior_v2.yaml",
-      "entry": "bicep_keck",
-      "id": "2110.00483",
-      "where": "Fig. 4, first panel",
-      "says": "L/L_peak of r_0.05, read from the figure's vector file by backend/scripts/bk18_figure.py. The text gives r = 0.014 +0.010 -0.011, r < 0.036 at 95 % and L_0/L_peak = 0.46.",
-      "checked": "2026-12-22"
-    },
-    {
-      "file": "backend/src/ucgle_f1/m2_scalar/observables.py",
-      "entry": "",
-      "id": "astro-ph/0202094",
-      "where": "Eqs. 36, 37 and 39, p. 8",
-      "says": "ln A_S, n_S - 1 and ln A_T to second order in the horizon-flow parameters at k = aH, with C = γ_E + ln 2 - 2.",
       "checked": "2026-12-22"
     }
   ]
