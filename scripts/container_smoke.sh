@@ -15,7 +15,8 @@
 #      submits an H2/STO-3G chemistry run, the worker container computes it,
 #      and the API returns it completed with a classical-reference hash;
 #   6. quimb and ipie compute in the worker image and agree with PySCF, and
-#      block2 (GPL) is not there (P2-06, PLAN R11).
+#      block2 (GPL) is not there (P2-06, PLAN R11);
+#   7. every circuit transform runs in the worker image (P2-04).
 set -euo pipefail
 API_IMAGE="${1:?api image}"
 WORKER_IMAGE="${2:?worker image}"

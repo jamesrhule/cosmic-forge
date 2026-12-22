@@ -299,6 +299,14 @@ def test_a_circuit_no_transform_can_improve_is_left_as_it_is() -> None:
         assert (record.fidelity_loss, record.error_bound, record.sampling_overhead, record.circuits) == (0, 0, 1, 1)
 
 
+def test_a_transform_that_costs_accuracy_has_to_beat_a_compiler() -> None:
+    """Merging the gates of a pair halves the circuit as sent, and any compiler does it too."""
+    circuit = evolution(4, 3)
+    out, record = one(circuit, "aqc_tensor", target_fidelity=0.999)
+    assert out is circuit and not record.applied
+    assert "the result is not shallower" in record.notes and "after compiling" in record.notes
+
+
 def test_a_circuit_read_as_counts_says_what_the_others_need() -> None:
     _, records = apply_transforms(evolution(4, 2), ["mpf", "obp", "cutting"])
     assert all(not r.applied and "read as counts has none" in r.notes for r in records)
