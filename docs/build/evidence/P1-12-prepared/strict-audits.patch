@@ -82,7 +82,7 @@ index c98d0c1..6dd5dab 100644
  def audit_checks(kawai_kim_pipeline):  # type: ignore[no-untyped-def]
      return {c.id: c for c in run_audit(kawai_kim_pipeline)}
 diff --git a/backend/audit/golden.lock b/backend/audit/golden.lock
-index 7c47a74..66fc8fc 100644
+index 7c47a74..9e0ed4b 100644
 --- a/backend/audit/golden.lock
 +++ b/backend/audit/golden.lock
 @@ -30,7 +30,7 @@ ignore:
@@ -90,7 +90,7 @@ index 7c47a74..66fc8fc 100644
  
  # Hash of `backend/audit/physics/` (PROMPT 0 v2 freeze target).
 -physics_dir_hash: 42805c73538df5eb0f9eb109ead9a541253d5371d71eac5ea04be0ffaf8e92dd
-+physics_dir_hash: a4d11c6428a892affcb85f64d46c48f84a2129263a2aa7ea789c16f555de318d
++physics_dir_hash: f4997e9309c497e50a28a81444c88b165e6ebcb73ebbef9c06ed2fda3ba03541
  
  # Historical: hash of the entire `backend/audit/` tree under the
  # v1 freeze contract. Preserved for archaeology; not enforced.
@@ -209,7 +209,7 @@ index fc7bc1a..52c0af6 100644
 +    assert left.anomaly.delta_N_L == pytest.approx(-right.anomaly.delta_N_L, rel=1e-6, abs=0)
 +    assert np.sign(other.anomaly.delta_N_L) == np.sign(right.anomaly.delta_N_L)
 diff --git a/backend/audit/physics/test_s_checks.py b/backend/audit/physics/test_s_checks.py
-index 8a4513d..49f1966 100644
+index 8a4513d..d0eb137 100644
 --- a/backend/audit/physics/test_s_checks.py
 +++ b/backend/audit/physics/test_s_checks.py
 @@ -1,9 +1,10 @@
@@ -236,7 +236,7 @@ index 8a4513d..49f1966 100644
  import pytest
  
  BIB = json.loads(
-@@ -19,68 +21,75 @@ BIB = json.loads(
+@@ -19,68 +21,76 @@ BIB = json.loads(
  )
  KNOWN_ARXIV = {b["arxivId"] for b in BIB["benchmarks"]}
  
@@ -251,7 +251,8 @@ index 8a4513d..49f1966 100644
 +    "S6": ("FAIL", ""),
 +    "S7": ("PASS_P", ""),
 +    "S8": ("FAIL", "not converged in the UV"),
-+    "S9": ("FAIL", "subtraction scheme"),
++    # A size with ULYSSES, "not computed" without: the drift alarm's environment has none.
++    "S9": ("FAIL", "washout"),
 +    "S10": ("PASS_S", "G_T"),
 +    "S11": ("FAIL", "2 of M3's 8 modes start outside the horizon"),
 +    "S12": ("PASS_R", "within M3's window"),

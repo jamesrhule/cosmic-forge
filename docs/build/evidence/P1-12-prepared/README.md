@@ -13,11 +13,11 @@ It needs P1-06 merged: S13 is then a comparison (PASS_P). Without it S13 reads P
 
 | | Before | After |
 |---|---|---|
-| `physics_dir_hash` | `42805c73538df5eb0f9eb109ead9a541253d5371d71eac5ea04be0ffaf8e92dd` | `a4d11c6428a892affcb85f64d46c48f84a2129263a2aa7ea789c16f555de318d` |
+| `physics_dir_hash` | `42805c73538df5eb0f9eb109ead9a541253d5371d71eac5ea04be0ffaf8e92dd` | `f4997e9309c497e50a28a81444c88b165e6ebcb73ebbef9c06ed2fda3ba03541` |
 | `pytest audit -m "not slow"` | 94 passed, 1 deselected | 95 passed, 1 deselected |
 | `pytest audit -m slow` | 1 passed | 1 passed |
 
-Run on a scratch merge of this branch with `build/w2-physics-gw` @ `1680c0e`, which was not pushed. If the files change before P1-12 lands, compute the hash again.
+Run on a scratch merge of this branch with `build/w2-physics-gw` @ `1680c0e`, which was not pushed, and once more with ULYSSES and CAMB blocked, as in the drift alarm's environment (`audit/physics`: 33 passed, 1 deselected). If the files change before P1-12 lands, compute the hash again.
 
 ## What changes, file by file
 

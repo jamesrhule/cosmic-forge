@@ -68,7 +68,7 @@ def test_the_shipped_configuration(pr: PipelineResult) -> None:
     assert {i: c.verdict for i, c in checks.items()} == {**SHIPPED, "S13": "PASS_P" if compared else "PASS_R"}
     for cid in ("S8", "S14"):
         assert checks[cid].value is None and "converged in the UV" in checks[cid].notes
-    assert "subtraction scheme" in checks["S9"].notes
+    assert "washout" in checks["S9"].notes    # its size, or "not computed" where ULYSSES is not installed
     assert checks["S6"].value == pytest.approx(5.04, rel=1e-2)
     assert "2 of M3's 8 modes start outside the horizon" in checks["S11"].notes
 
