@@ -42,7 +42,6 @@ from scipy.interpolate import BarycentricInterpolator
 from scipy.special import spherical_jn
 
 from ..domain import CmbSpectra, DetectorSensitivity, PtaOverlap
-from ..m1_background.background import M_PL_GEV
 from ..m1_background.reheating import (
     ExpansionHistory,
     h2_omega_radiation_era,
@@ -198,11 +197,10 @@ def _note(history: ExpansionHistory, power: PrimordialPower, curves: list[Detect
         f"T_reh = {T:.3g} GeV, instant reheating there and the Standard Model's g*(T). A gradual decay "
         f"would lower it by up to 22 % near f_reh = {history.f_reh_Hz:.3g} Hz.",
     ]
-    if curves:
-        best = max(curves, key=lambda c: c.snr or 0.0)
-        text.append(
-            f"Largest signal-to-noise ratio: {best.snr:.2g} ({best.detector}, {best.observation_years:g} yr)."
-            + (" None of the listed detectors would see it." if (best.snr or 0.0) < 1.0 else ""))
+    best = max(curves, key=lambda c: c.snr or 0.0)
+    text.append(
+        f"Largest signal-to-noise ratio: {best.snr:.2g} ({best.detector}, {best.observation_years:g} yr)."
+        + (" None of the listed detectors would see it." if (best.snr or 0.0) < 1.0 else ""))
     f_pivot = K_PIVOT * SPEED_OF_LIGHT_MPC_PER_S / (2.0 * math.pi)
     if power.f_min <= f_pivot <= power.f_max:
         r = float(power(np.array([f_pivot]))[0][0]) / A_S

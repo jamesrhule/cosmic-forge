@@ -45,6 +45,7 @@ def test_omega_gw_today_matches_cosmogw_to_one_percent(case: dict) -> None:
     f = np.array([horizon_frequency(T)])
     omega = omega_gw(f, np.array([24.0]), late)
     np.testing.assert_allclose(omega, case["h2_Omega"][:1], rtol=1e-2)
+    np.testing.assert_allclose(omega, h2_omega_radiation_era(T), rtol=1e-9)
 
 
 # arXiv:1803.01038, ancillary file transferfunction.dat: f [Hz], h²Ω_gw/P_T of the full
