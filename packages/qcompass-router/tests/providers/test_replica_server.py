@@ -79,22 +79,25 @@ def test_a_lost_answer_never_makes_a_second_job(name: str, replica: str) -> None
     adapter, sent = job.adapter(guard=guard), token(f"lost-{name}")
     before = _created(replica, name)
     tell(replica, name, answer="lost")
-    if name == "azure-ionq":
-        # The SDK repeats the PUT itself; the job's id is in its address.
-        handle = adapter.submit(job.program, 50, job.backend, client_token=sent)
+    if name in ("azure-ionq", "braket"):
+        # The SDKs repeat the request themselves, with the same token. How boto3
+        # notices the loss depends on when the connection closed: it either
+        # repeats at once, or gives up, and then the adapter's caller repeats.
+        assert adapter.idempotent
+        try:
+            handle = adapter.submit(job.program, 50, job.backend, client_token=sent)
+        except SubmitUnknown:
+            handle = adapter.submit(job.program, 50, job.backend, client_token=sent)
     else:
+        assert not adapter.idempotent
         with pytest.raises(SubmitUnknown, match="may exist"):
             adapter.submit(job.program, 50, job.backend, client_token=sent)
-        if name in ("braket", "iqm"):  # neither can look a token up
+        if name == "iqm":  # it takes no token, so the job is lost, and not repeated
             with pytest.raises(OperationNotSupported):
                 adapter.find(job.program, 50, job.backend, sent)
-        if name == "iqm":  # and IQM takes none, so the job is lost, and not repeated
-            assert not adapter.idempotent and _created(replica, name) == before + 1
+            assert _created(replica, name) == before + 1
             return
-        if name == "braket":
-            handle = adapter.submit(job.program, 50, job.backend, client_token=sent)
-        else:
-            handle = adapter.find(job.program, 50, job.backend, sent)
+        handle = adapter.find(job.program, 50, job.backend, sent)
     assert _created(replica, name) == before + 1
     assert handle is not None and handle.client_token == sent
     finish(adapter, handle)

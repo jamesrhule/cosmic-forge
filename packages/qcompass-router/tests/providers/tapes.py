@@ -114,7 +114,7 @@ def _token() -> str:
                        for p in parts), "AA"])
 
 
-def _recorder(secrets: Mapping[str, str], record_mode: str) -> Any:
+def _recorder(secrets: Mapping[str, str], record_mode: str, leaked: list[str]) -> Any:
     import vcr
     import yaml
 
@@ -145,9 +145,16 @@ def _recorder(secrets: Mapping[str, str], record_mode: str) -> Any:
 
         @staticmethod
         def serialize(value: Any) -> str:
-            out = yaml.safe_dump(value, sort_keys=True, width=1000)
-            check_clean(out, secrets)
-            return str(out)
+            out = str(yaml.safe_dump(value, sort_keys=True, width=1000))
+            try:
+                check_clean(out, secrets)
+            except NotClean as exc:
+                # Not raised here: vcrpy saves before it takes its patches off,
+                # and an error in between leaves them on until some later test
+                # is running when the garbage collector removes them.
+                leaked.append(str(exc))
+                return ""
+            return out
 
     recorder = vcr.VCR(
         record_mode=record_mode, before_record_request=request,
@@ -163,7 +170,7 @@ def _recorder(secrets: Mapping[str, str], record_mode: str) -> Any:
 @contextmanager
 def replay(kind: str, name: str, *, root: Path = CASSETTES) -> Iterator[Any]:
     """Answer every request from ``cassettes/<kind>/<name>.yaml``; anything else is an error."""
-    with _recorder({}, "none").use_cassette(str(root / kind / f"{name}.yaml")) as cassette:
+    with _recorder({}, "none", []).use_cassette(str(root / kind / f"{name}.yaml")) as cassette:
         yield cassette
 
 
@@ -179,8 +186,12 @@ def record(
     path = root / kind / f"{name}.yaml"
     path.unlink(missing_ok=True)
     found: dict[str, Any] = {}
-    with _recorder(secrets, "all").use_cassette(str(path)):
+    leaked: list[str] = []
+    with _recorder(secrets, "all", leaked).use_cassette(str(path)):
         yield found
+    if leaked:
+        path.unlink()
+        raise NotClean(leaked[0])
     sidecar = {
         "kind": kind, "synthetic": kind == "replica", **about, **found,
         "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),

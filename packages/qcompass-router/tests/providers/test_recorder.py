@@ -76,6 +76,8 @@ def test_a_recording_with_a_key_in_it_is_not_written(replica: str, tmp_path: Pat
     """A key in a form nobody thought of: the file is refused, not published."""
     from unittest import mock
 
+    from botocore.awsrequest import AWSHTTPConnection, AWSHTTPConnectionPool
+
     job = JOBS["ionq"]
     (tmp_path / "live").mkdir()
     with (
@@ -85,3 +87,6 @@ def test_a_recording_with_a_key_in_it_is_not_written(replica: str, tmp_path: Pat
     ):
         job.adapter().submit(job.program, 10, job.backend, client_token=token("leak"))
     assert list((tmp_path / "live").iterdir()) == []
+    # vcrpy's patches are off again. When this error was raised while vcrpy saved,
+    # they stayed on, and came off in the middle of another test's replay.
+    assert AWSHTTPConnectionPool.ConnectionCls is AWSHTTPConnection
