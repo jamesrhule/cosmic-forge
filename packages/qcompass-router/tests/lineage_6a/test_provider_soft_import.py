@@ -66,7 +66,7 @@ def test_cloud_adapters_unavailable_without_creds() -> None:
         (IBMRuntimeAdapter(), "qiskit_ibm_runtime"),
         (BraketAdapter(), "braket.aws"),
         (AzureQuantumAdapter(), "azure.quantum"),
-        (IonQNativeAdapter(), "ionq"),
+        (IonQNativeAdapter(), "ionq_core"),
         (IQMAdapter(), "iqm.iqm_client"),
         (QueRaAdapter(), "bloqade.analog"),
         (PasqalAdapter(), "pulser"),

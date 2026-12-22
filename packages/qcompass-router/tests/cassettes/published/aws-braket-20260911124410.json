@@ -1,0 +1,2126 @@
+{
+ "disclaimer": "This pricing list is for informational purposes only. All prices are subject to the additional terms included in the pricing pages on http://aws.amazon.com. All Free Tier prices are also subject to the terms included at https://aws.amazon.com/free/",
+ "formatVersion": "v1.0",
+ "offerCode": "AmazonBraket",
+ "products": {
+  "25PKTKXFJFCXHQMR": {
+   "attributes": {
+    "computeType": "Accelerated Computing Instances",
+    "instanceType": "ml.g6.24xlarge-training",
+    "location": "US West (Oregon)",
+    "locationType": "AWS Region",
+    "memory": "384",
+    "operation": "Managed-Jobs",
+    "regionCode": "us-west-2",
+    "servicecode": "AmazonBraket",
+    "servicename": "Amazon Braket",
+    "usagetype": "USW2-Job-ExecutionDuration-ml.g6.24xlarge",
+    "vcpu": "96"
+   },
+   "productFamily": "Braket Managed Jobs Instance",
+   "sku": "25PKTKXFJFCXHQMR"
+  },
+  "2A973KHSJD97VMR9": {
+   "attributes": {
+    "devicename": "Ankaa-3",
+    "location": "US West (N. California)",
+    "locationType": "AWS Region",
+    "operation": "Task",
+    "provider": "Rigetti",
+    "regionCode": "us-west-1",
+    "servicecode": "AmazonBraket",
+    "servicename": "Amazon Braket",
+    "usagetype": "USW1-Task-Rigetti-Ankaa-3"
+   },
+   "productFamily": "Quantum Task",
+   "sku": "2A973KHSJD97VMR9"
+  },
+  "2EVHU4PB4P248XW2": {
+   "attributes": {
+    "deviceName": "IBEX-Q1",
+    "deviceProvider": "AQT",
+    "location": "EU (Stockholm)",
+    "locationType": "AWS Region",
+    "operation": "Managed-Jobs",
+    "regionCode": "eu-north-1",
+    "servicecode": "AmazonBraket",
+    "servicename": "Amazon Braket",
+    "type": "Task",
+    "usagetype": "EUN1-Job-QPU-Task-AQT-IBEX-Q1"
+   },
+   "productFamily": "Braket Managed Jobs QPU Task",
+   "sku": "2EVHU4PB4P248XW2"
+  },
+  "2ZC8QVMZYGT7GW7A": {
+   "attributes": {
+    "devicename": "Ankaa-3",
+    "location": "US West (N. California)",
+    "locationType": "AWS Region",
+    "operation": "ReservationEnd",
+    "provider": "Rigetti",
+    "regionCode": "us-west-1",
+    "servicecode": "AmazonBraket",
+    "servicename": "Amazon Braket",
+    "usagetype": "USW1-Reservation-Rigetti-Ankaa-3"
+   },
+   "productFamily": "Quantum Reservation",
+   "sku": "2ZC8QVMZYGT7GW7A"
+  },
+  "2ZYRGDUBATP6TPB4": {
+   "attributes": {
+    "deviceName": "Ankaa-2",
+    "deviceProvider": "Rigetti",
+    "location": "US West (N. California)",
+    "locationType": "AWS Region",
+    "operation": "Managed-Jobs",
+    "regionCode": "us-west-1",
+    "servicecode": "AmazonBraket",
+    "servicename": "Amazon Braket",
+    "type": "Task Shot",
+    "usagetype": "USW1-Job-QPU-Task-Shot-Rigetti-Ankaa-2"
+   },
+   "productFamily": "Braket Managed Jobs QPU Task Shot",
+   "sku": "2ZYRGDUBATP6TPB4"
+  },
+  "32RY7QEHS8HYAQ5R": {
+   "attributes": {
+    "devicename": "Aspen-M-2",
+    "location": "US West (N. California)",
+    "locationType": "AWS Region",
+    "operation": "CompleteTask",
+    "provider": "Rigetti",
+    "regionCode": "us-west-1",
+    "servicecode": "AmazonBraket",
+    "servicename": "Amazon Braket",
+    "usagetype": "USW1-Task-Shot-Rigetti-Aspen-M-2"
+   },
+   "productFamily": "Quantum Task-Shot",
+   "sku": "32RY7QEHS8HYAQ5R"
+  },
+  "32XB2X34HEUC6NFZ": {
+   "attributes": {
+    "location": "US West (Oregon)",
+    "locationType": "AWS Region",
+    "operation": "Managed-Jobs",
+    "regionCode": "us-west-2",
+    "servicecode": "AmazonBraket",
+    "servicename": "Amazon Braket",
+    "simulatorName": "Density Matrix",
+    "usagetype": "USW2-Job-Simulator-Task-ExecutionDuration-DM1",
+    "version": "DM1"
+   },
+   "productFamily": "Braket Managed Jobs Simulator Task",
+   "sku": "32XB2X34HEUC6NFZ"
+  },
+  "3DKVXUFAM6TF364V": {
+   "attributes": {
+    "location": "US West (N. California)",
+    "locationType": "AWS Region",
+    "operation": "CompleteTask",
+    "operationOutcome": "Completed",
+    "product-type": "DensityMatrix",
+    "productType": "DensityMatrix",
+    "regionCode": "us-west-1",
+    "servicecode": "AmazonBraket",
+    "servicename": "Amazon Braket",
+    "usagetype": "USW1-Completed-Task-ExecutionDuration-DM1",
+    "version": "DM1"
+   },
+   "productFamily": "Simulator Task",
+   "sku": "3DKVXUFAM6TF364V"
+  },
+  "3RYKWJEQWQKJCE2Y": {
+   "attributes": {
+    "devicename": "Ankaa-2",
+    "location": "US West (N. California)",
+    "locationType": "AWS Region",
+    "operation": "Task",
+    "provider": "Rigetti",
+    "regionCode": "us-west-1",
+    "servicecode": "AmazonBraket",
+    "servicename": "Amazon Braket",
+    "usagetype": "USW1-Task-Rigetti-Ankaa-2"
+   },
+   "productFamily": "Quantum Task",
+   "sku": "3RYKWJEQWQKJCE2Y"
+  },
+  "3UJ66P3JKUXX5HV9": {
+   "attributes": {
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "FailedTask",
+    "operationOutcome": "Rehearsal-Completed",
+    "product-type": "TensorNetwork",
+    "productType": "TensorNetwork",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonBraket",
+    "servicename": "Amazon Braket",
+    "usagetype": "USE1-Rehearsal-Completed-Task-ExecutionDuration-TN1",
+    "version": "TN1"
+   },
+   "productFamily": "Simulator Task",
+   "sku": "3UJ66P3JKUXX5HV9"
+  },
+  "3XD4W48D3PAGSHEB": {
+   "attributes": {
+    "location": "US West (Oregon)",
+    "locationType": "AWS Region",
+    "operation": "FailedTask",
+    "operationOutcome": "Rehearsal-Completed",
+    "product-type": "TensorNetwork",
+    "productType": "TensorNetwork",
+    "regionCode": "us-west-2",
+    "servicecode": "AmazonBraket",
+    "servicename": "Amazon Braket",
+    "usagetype": "USW2-Rehearsal-Completed-Task-ExecutionDuration-TN1",
+    "version": "TN1"
+   },
+   "productFamily": "Simulator Task",
+   "sku": "3XD4W48D3PAGSHEB"
+  },
+  "429GQEGVS8NECEYK": {
+   "attributes": {
+    "devicename": "Harmony",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CompleteTask",
+    "provider": "IonQ",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonBraket",
+    "servicename": "Amazon Braket",
+    "usagetype": "USE1-Task-Shot-IonQ-Harmony"
+   },
+   "productFamily": "Quantum Task-Shot",
+   "sku": "429GQEGVS8NECEYK"
+  },
+  "4RMV84Q4ZF6GTNYT": {
+   "attributes": {
+    "devicename": "Forte-1",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "Task",
+    "provider": "IonQ",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonBraket",
+    "servicename": "Amazon Braket",
+    "usagetype": "USE1-Task-IonQ-Forte-1"
+   },
+   "productFamily": "Quantum Task",
+   "sku": "4RMV84Q4ZF6GTNYT"
+  },
+  "5B922AVWQMF3QBF5": {
+   "attributes": {
+    "devicename": "Aria-2",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CompleteTask",
+    "provider": "IonQ",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonBraket",
+    "servicename": "Amazon Braket",
+    "usagetype": "USE1-Task-Shot-IonQ-Aria-2"
+   },
+   "productFamily": "Quantum Task-Shot",
+   "sku": "5B922AVWQMF3QBF5"
+  },
+  "67Z628QH2GY4QF6X": {
+   "attributes": {
+    "devicename": "Aria-1",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CompleteTask",
+    "provider": "IonQ",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonBraket",
+    "servicename": "Amazon Braket",
+    "usagetype": "USE1-Task-Shot-IonQ-Aria-1"
+   },
+   "productFamily": "Quantum Task-Shot",
+   "sku": "67Z628QH2GY4QF6X"
+  },
+  "7724BVYNXRFGRHVV": {
+   "attributes": {
+    "devicename": "IonQdevice",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CompleteTask",
+    "provider": "IonQ",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonBraket",
+    "servicename": "Amazon Braket",
+    "usagetype": "USE1-Task-Shot"
+   },
+   "productFamily": "Quantum Task-Shot",
+   "sku": "7724BVYNXRFGRHVV"
+  },
+  "7K3TMZTWQS6P7UAH": {
+   "attributes": {
+    "devicename": "Cepheus-1-108Q",
+    "location": "US West (N. California)",
+    "locationType": "AWS Region",
+    "operation": "CompleteTask",
+    "provider": "Rigetti",
+    "regionCode": "us-west-1",
+    "servicecode": "AmazonBraket",
+    "servicename": "Amazon Braket",
+    "usagetype": "USW1-Task-Shot-Rigetti-Cepheus-1-108Q"
+   },
+   "productFamily": "Quantum Task-Shot",
+   "sku": "7K3TMZTWQS6P7UAH"
+  },
+  "8445RA7G5SWMD5E7": {
+   "attributes": {
+    "devicename": "Aspen-M-2",
+    "location": "US West (N. California)",
+    "locationType": "AWS Region",
+    "operation": "Task",
+    "provider": "Rigetti",
+    "regionCode": "us-west-1",
+    "servicecode": "AmazonBraket",
+    "servicename": "Amazon Braket",
+    "usagetype": "USW1-Task-Rigetti-Aspen-M-2"
+   },
+   "productFamily": "Quantum Task",
+   "sku": "8445RA7G5SWMD5E7"
+  },
+  "9AFGTKUUCBBPG35K": {
+   "attributes": {
+    "devicename": "Forte-1",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CompleteTask",
+    "provider": "IonQ",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonBraket",
+    "servicename": "Amazon Braket",
+    "usagetype": "USE1-Task-Shot-IonQ-Forte-1"
+   },
+   "productFamily": "Quantum Task-Shot",
+   "sku": "9AFGTKUUCBBPG35K"
+  },
+  "A7HQMN88BCK2HEYA": {
+   "attributes": {
+    "devicename": "IonQdevice",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "Task",
+    "provider": "IonQ",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonBraket",
+    "servicename": "Amazon Braket",
+    "usagetype": "USE1-Task"
+   },
+   "productFamily": "Quantum Task",
+   "sku": "A7HQMN88BCK2HEYA"
+  },
+  "BCZZDSMFWF4UBGYV": {
+   "attributes": {
+    "location": "EU (London)",
+    "locationType": "AWS Region",
+    "operation": "CompleteTask",
+    "operationOutcome": "Completed",
+    "product-type": "TensorNetwork",
+    "productType": "TensorNetwork",
+    "regionCode": "eu-west-2",
+    "servicecode": "AmazonBraket",
+    "servicename": "Amazon Braket",
+    "usagetype": "EUW2-Completed-Task-ExecutionDuration-TN1",
+    "version": "TN1"
+   },
+   "productFamily": "Simulator Task",
+   "sku": "BCZZDSMFWF4UBGYV"
+  },
+  "BFFATQUE6NPJKW3W": {
+   "attributes": {
+    "devicename": "Cepheus-1-108Q",
+    "location": "US West (N. California)",
+    "locationType": "AWS Region",
+    "operation": "Task",
+    "provider": "Rigetti",
+    "regionCode": "us-west-1",
+    "servicecode": "AmazonBraket",
+    "servicename": "Amazon Braket",
+    "usagetype": "USW1-Task-Rigetti-Cepheus-1-108Q"
+   },
+   "productFamily": "Quantum Task",
+   "sku": "BFFATQUE6NPJKW3W"
+  },
+  "BX8BZQ6EEH2DQ2BA": {
+   "attributes": {
+    "devicename": "Aspen-11",
+    "location": "US West (N. California)",
+    "locationType": "AWS Region",
+    "operation": "Task",
+    "provider": "Rigetti",
+    "regionCode": "us-west-1",
+    "servicecode": "AmazonBraket",
+    "servicename": "Amazon Braket",
+    "usagetype": "USW1-Task-Rigetti-Aspen-11"
+   },
+   "productFamily": "Quantum Task",
+   "sku": "BX8BZQ6EEH2DQ2BA"
+  },
+  "C7DXPG23VFDD54ER": {
+   "attributes": {
+    "devicename": "Aspen-10",
+    "location": "US West (N. California)",
+    "locationType": "AWS Region",
+    "operation": "Task",
+    "provider": "Rigetti",
+    "regionCode": "us-west-1",
+    "servicecode": "AmazonBraket",
+    "servicename": "Amazon Braket",
+    "usagetype": "USW1-Task-Rigetti-Aspen-10"
+   },
+   "productFamily": "Quantum Task",
+   "sku": "C7DXPG23VFDD54ER"
+  },
+  "CWQB385Q7FYCYESV": {
+   "attributes": {
+    "location": "Any",
+    "locationType": "AWS Region",
+    "operation": "",
+    "operationOutcome": "Completed",
+    "product-type": "Managed-Simulators",
+    "productType": "Managed-Simulators",
+    "regionCode": "",
+    "servicecode": "AmazonBraket",
+    "servicename": "Amazon Braket",
+    "usagetype": "Global-Simulators-Task",
+    "version": "MS1"
+   },
+   "productFamily": "Simulator Task",
+   "sku": "CWQB385Q7FYCYESV"
+  },
+  "CXVVTVTYZPPB9UGZ": {
+   "attributes": {
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CompleteTask",
+    "operationOutcome": "Completed",
+    "product-type": "StateVector",
+    "productType": "StateVector",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonBraket",
+    "servicename": "Amazon Braket",
+    "usagetype": "USE1-Completed-Task-ExecutionDuration-SV1",
+    "version": "SV1"
+   },
+   "productFamily": "Simulator Task",
+   "sku": "CXVVTVTYZPPB9UGZ"
+  },
+  "DH6AG47QXQN3RNRG": {
+   "attributes": {
+    "devicename": "IBEX-Q1",
+    "location": "EU (Stockholm)",
+    "locationType": "AWS Region",
+    "operation": "Task",
+    "provider": "AQT",
+    "regionCode": "eu-north-1",
+    "servicecode": "AmazonBraket",
+    "servicename": "Amazon Braket",
+    "usagetype": "EUN1-Task-AQT-IBEX-Q1"
+   },
+   "productFamily": "Quantum Task",
+   "sku": "DH6AG47QXQN3RNRG"
+  },
+  "DX5TAQVX7KNYQFPM": {
+   "attributes": {
+    "devicename": "Ankaa-3",
+    "location": "US West (N. California)",
+    "locationType": "AWS Region",
+    "operation": "CompleteTask",
+    "provider": "Rigetti",
+    "regionCode": "us-west-1",
+    "servicecode": "AmazonBraket",
+    "servicename": "Amazon Braket",
+    "usagetype": "USW1-Task-Shot-Rigetti-Ankaa-3"
+   },
+   "productFamily": "Quantum Task-Shot",
+   "sku": "DX5TAQVX7KNYQFPM"
+  },
+  "DY2X6TZWMBTAAE3P": {
+   "attributes": {
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "Managed-Jobs",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonBraket",
+    "servicename": "Amazon Braket",
+    "usagetype": "USE1-Job-VolumeUsage",
+    "volumeType": "General Purpose (SSD) Storage"
+   },
+   "productFamily": "Braket Managed Jobs Volume",
+   "sku": "DY2X6TZWMBTAAE3P"
+  },
+  "EGTMR82QVQUR4XVE": {
+   "attributes": {
+    "devicename": "Forte-Enterprise-1",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "Task",
+    "provider": "IonQ",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonBraket",
+    "servicename": "Amazon Braket",
+    "usagetype": "USE1-Task-IonQ-Forte-Enterprise-1"
+   },
+   "productFamily": "Quantum Task",
+   "sku": "EGTMR82QVQUR4XVE"
+  },
+  "EJKT6P96ETTFQP9H": {
+   "attributes": {
+    "devicename": "Aspen-11",
+    "location": "US West (N. California)",
+    "locationType": "AWS Region",
+    "operation": "CompleteTask",
+    "provider": "Rigetti",
+    "regionCode": "us-west-1",
+    "servicecode": "AmazonBraket",
+    "servicename": "Amazon Braket",
+    "usagetype": "USW1-Task-Shot-Rigetti-Aspen-11"
+   },
+   "productFamily": "Quantum Task-Shot",
+   "sku": "EJKT6P96ETTFQP9H"
+  },
+  "F38C4UJA3KEQH9BS": {
+   "attributes": {
+    "location": "US West (N. California)",
+    "locationType": "AWS Region",
+    "operation": "CompleteTask",
+    "operationOutcome": "Completed",
+    "product-type": "StateVector",
+    "productType": "StateVector",
+    "regionCode": "us-west-1",
+    "servicecode": "AmazonBraket",
+    "servicename": "Amazon Braket",
+    "usagetype": "USW1-Completed-Task-ExecutionDuration-SV1",
+    "version": "SV1"
+   },
+   "productFamily": "Simulator Task",
+   "sku": "F38C4UJA3KEQH9BS"
+  },
+  "H3HJF7J8JTTNC698": {
+   "attributes": {
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CompleteTask",
+    "operationOutcome": "Completed",
+    "product-type": "TensorNetwork",
+    "productType": "TensorNetwork",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonBraket",
+    "servicename": "Amazon Braket",
+    "usagetype": "USE1-Completed-Task-ExecutionDuration-TN1",
+    "version": "TN1"
+   },
+   "productFamily": "Simulator Task",
+   "sku": "H3HJF7J8JTTNC698"
+  },
+  "H599NH5U4N8D7RKN": {
+   "attributes": {
+    "location": "US West (Oregon)",
+    "locationType": "AWS Region",
+    "operation": "CompleteTask",
+    "operationOutcome": "Completed",
+    "product-type": "DensityMatrix",
+    "productType": "DensityMatrix",
+    "regionCode": "us-west-2",
+    "servicecode": "AmazonBraket",
+    "servicename": "Amazon Braket",
+    "usagetype": "USW2-Completed-Task-ExecutionDuration-DM1",
+    "version": "DM1"
+   },
+   "productFamily": "Simulator Task",
+   "sku": "H599NH5U4N8D7RKN"
+  },
+  "H8A6PGUT46HY5QAQ": {
+   "attributes": {
+    "devicename": "Garnet",
+    "location": "EU (Stockholm)",
+    "locationType": "AWS Region",
+    "operation": "CompleteTask",
+    "provider": "IQM",
+    "regionCode": "eu-north-1",
+    "servicecode": "AmazonBraket",
+    "servicename": "Amazon Braket",
+    "usagetype": "EUN1-Task-Shot-IQM-Garnet"
+   },
+   "productFamily": "Quantum Task-Shot",
+   "sku": "H8A6PGUT46HY5QAQ"
+  },
+  "HGDDMJAXDWFZVV85": {
+   "attributes": {
+    "devicename": "Ankaa-2",
+    "location": "US West (N. California)",
+    "locationType": "AWS Region",
+    "operation": "CompleteTask",
+    "provider": "Rigetti",
+    "regionCode": "us-west-1",
+    "servicecode": "AmazonBraket",
+    "servicename": "Amazon Braket",
+    "usagetype": "USW1-Task-Shot-Rigetti-Ankaa-2"
+   },
+   "productFamily": "Quantum Task-Shot",
+   "sku": "HGDDMJAXDWFZVV85"
+  },
+  "KKVBF52D4Y3KQXQ8": {
+   "attributes": {
+    "devicename": "Aria-1",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "Task",
+    "provider": "IonQ",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonBraket",
+    "servicename": "Amazon Braket",
+    "usagetype": "USE1-Task-IonQ-Aria-1"
+   },
+   "productFamily": "Quantum Task",
+   "sku": "KKVBF52D4Y3KQXQ8"
+  },
+  "M7Q2VA83REC4ZYTT": {
+   "attributes": {
+    "devicename": "Emerald",
+    "location": "EU (Stockholm)",
+    "locationType": "AWS Region",
+    "operation": "CompleteTask",
+    "provider": "IQM",
+    "regionCode": "eu-north-1",
+    "servicecode": "AmazonBraket",
+    "servicename": "Amazon Braket",
+    "usagetype": "EUN1-Task-Shot-IQM-Emerald"
+   },
+   "productFamily": "Quantum Task-Shot",
+   "sku": "M7Q2VA83REC4ZYTT"
+  },
+  "MKFWTP442XJ6URSY": {
+   "attributes": {
+    "devicename": "Aspen-10",
+    "location": "US West (N. California)",
+    "locationType": "AWS Region",
+    "operation": "CompleteTask",
+    "provider": "Rigetti",
+    "regionCode": "us-west-1",
+    "servicecode": "AmazonBraket",
+    "servicename": "Amazon Braket",
+    "usagetype": "USW1-Task-Shot-Rigetti-Aspen-10"
+   },
+   "productFamily": "Quantum Task-Shot",
+   "sku": "MKFWTP442XJ6URSY"
+  },
+  "NP8FA9PZM6C4EFFV": {
+   "attributes": {
+    "devicename": "Aspen-M",
+    "location": "US West (N. California)",
+    "locationType": "AWS Region",
+    "operation": "CompleteTask",
+    "provider": "Rigetti",
+    "regionCode": "us-west-1",
+    "servicecode": "AmazonBraket",
+    "servicename": "Amazon Braket",
+    "usagetype": "USW1-Task-Shot-Rigetti-Aspen-M"
+   },
+   "productFamily": "Quantum Task-Shot",
+   "sku": "NP8FA9PZM6C4EFFV"
+  },
+  "NWE3K3GD7QT5NTYZ": {
+   "attributes": {
+    "location": "EU (London)",
+    "locationType": "AWS Region",
+    "operation": "CompleteTask",
+    "operationOutcome": "Completed",
+    "product-type": "StateVector",
+    "productType": "StateVector",
+    "regionCode": "eu-west-2",
+    "servicecode": "AmazonBraket",
+    "servicename": "Amazon Braket",
+    "usagetype": "EUW2-Completed-Task-ExecutionDuration-SV1",
+    "version": "SV1"
+   },
+   "productFamily": "Simulator Task",
+   "sku": "NWE3K3GD7QT5NTYZ"
+  },
+  "P8ZYSU4REGYP76BG": {
+   "attributes": {
+    "devicename": "Aquila",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "Task",
+    "provider": "QuEra",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonBraket",
+    "servicename": "Amazon Braket",
+    "usagetype": "USE1-Task-QuEra-Aquila"
+   },
+   "productFamily": "Quantum Task",
+   "sku": "P8ZYSU4REGYP76BG"
+  },
+  "PBEYB52CYNWJC8CX": {
+   "attributes": {
+    "devicename": "Garnet",
+    "location": "EU (Stockholm)",
+    "locationType": "AWS Region",
+    "operation": "Task",
+    "provider": "IQM",
+    "regionCode": "eu-north-1",
+    "servicecode": "AmazonBraket",
+    "servicename": "Amazon Braket",
+    "usagetype": "EUN1-Task-IQM-Garnet"
+   },
+   "productFamily": "Quantum Task",
+   "sku": "PBEYB52CYNWJC8CX"
+  },
+  "QZZ8TGTCFFKPP5JV": {
+   "attributes": {
+    "location": "US West (Oregon)",
+    "locationType": "AWS Region",
+    "operation": "CompleteTask",
+    "operationOutcome": "Completed",
+    "product-type": "StateVector",
+    "productType": "StateVector",
+    "regionCode": "us-west-2",
+    "servicecode": "AmazonBraket",
+    "servicename": "Amazon Braket",
+    "usagetype": "USW2-Completed-Task-ExecutionDuration-SV1",
+    "version": "SV1"
+   },
+   "productFamily": "Simulator Task",
+   "sku": "QZZ8TGTCFFKPP5JV"
+  },
+  "RAKCYRZ6Q7T5KK27": {
+   "attributes": {
+    "devicename": "Forte-Enterprise-1",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CompleteTask",
+    "provider": "IonQ",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonBraket",
+    "servicename": "Amazon Braket",
+    "usagetype": "USE1-Task-Shot-IonQ-Forte-Enterprise-1"
+   },
+   "productFamily": "Quantum Task-Shot",
+   "sku": "RAKCYRZ6Q7T5KK27"
+  },
+  "SUU5S4YFCACRSD8U": {
+   "attributes": {
+    "devicename": "Emerald",
+    "location": "EU (Stockholm)",
+    "locationType": "AWS Region",
+    "operation": "Task",
+    "provider": "IQM",
+    "regionCode": "eu-north-1",
+    "servicecode": "AmazonBraket",
+    "servicename": "Amazon Braket",
+    "usagetype": "EUN1-Task-IQM-Emerald"
+   },
+   "productFamily": "Quantum Task",
+   "sku": "SUU5S4YFCACRSD8U"
+  },
+  "TXHQMRY8UK9ASE6T": {
+   "attributes": {
+    "devicename": "Aria-2",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "Task",
+    "provider": "IonQ",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonBraket",
+    "servicename": "Amazon Braket",
+    "usagetype": "USE1-Task-IonQ-Aria-2"
+   },
+   "productFamily": "Quantum Task",
+   "sku": "TXHQMRY8UK9ASE6T"
+  },
+  "UM6Q9HDESW6FYXPC": {
+   "attributes": {
+    "location": "US West (Oregon)",
+    "locationType": "AWS Region",
+    "operation": "CompleteTask",
+    "operationOutcome": "Completed",
+    "product-type": "TensorNetwork",
+    "productType": "TensorNetwork",
+    "regionCode": "us-west-2",
+    "servicecode": "AmazonBraket",
+    "servicename": "Amazon Braket",
+    "usagetype": "USW2-Completed-Task-ExecutionDuration-TN1",
+    "version": "TN1"
+   },
+   "productFamily": "Simulator Task",
+   "sku": "UM6Q9HDESW6FYXPC"
+  },
+  "UXQZH4YDXE2HAHGC": {
+   "attributes": {
+    "devicename": "Aspen-M-1",
+    "location": "US West (N. California)",
+    "locationType": "AWS Region",
+    "operation": "Task",
+    "provider": "Rigetti",
+    "regionCode": "us-west-1",
+    "servicecode": "AmazonBraket",
+    "servicename": "Amazon Braket",
+    "usagetype": "USW1-Task-Rigetti-Aspen-M-1"
+   },
+   "productFamily": "Quantum Task",
+   "sku": "UXQZH4YDXE2HAHGC"
+  },
+  "V6XMRUT4HA4Q84ZG": {
+   "attributes": {
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CompleteTask",
+    "operationOutcome": "Completed",
+    "product-type": "DensityMatrix",
+    "productType": "DensityMatrix",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonBraket",
+    "servicename": "Amazon Braket",
+    "usagetype": "USE1-Completed-Task-ExecutionDuration-DM1",
+    "version": "DM1"
+   },
+   "productFamily": "Simulator Task",
+   "sku": "V6XMRUT4HA4Q84ZG"
+  },
+  "V9THQ9UH7AZRGYSH": {
+   "attributes": {
+    "devicename": "Aspen-M-1",
+    "location": "US West (N. California)",
+    "locationType": "AWS Region",
+    "operation": "CompleteTask",
+    "provider": "Rigetti",
+    "regionCode": "us-west-1",
+    "servicecode": "AmazonBraket",
+    "servicename": "Amazon Braket",
+    "usagetype": "USW1-Task-Shot-Rigetti-Aspen-M-1"
+   },
+   "productFamily": "Quantum Task-Shot",
+   "sku": "V9THQ9UH7AZRGYSH"
+  },
+  "VGDFDTDW62FCQXW2": {
+   "attributes": {
+    "location": "EU (London)",
+    "locationType": "AWS Region",
+    "operation": "FailedTask",
+    "operationOutcome": "Rehearsal-Completed",
+    "product-type": "TensorNetwork",
+    "productType": "TensorNetwork",
+    "regionCode": "eu-west-2",
+    "servicecode": "AmazonBraket",
+    "servicename": "Amazon Braket",
+    "usagetype": "EUW2-Rehearsal-Completed-Task-ExecutionDuration-TN1",
+    "version": "TN1"
+   },
+   "productFamily": "Simulator Task",
+   "sku": "VGDFDTDW62FCQXW2"
+  },
+  "WGREWEJZ93539RR7": {
+   "attributes": {
+    "devicename": "Harmony",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "Task",
+    "provider": "IonQ",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonBraket",
+    "servicename": "Amazon Braket",
+    "usagetype": "USE1-Task-IonQ-Harmony"
+   },
+   "productFamily": "Quantum Task",
+   "sku": "WGREWEJZ93539RR7"
+  },
+  "X87P4HN56SWJTVZT": {
+   "attributes": {
+    "location": "EU (London)",
+    "locationType": "AWS Region",
+    "operation": "CompleteTask",
+    "operationOutcome": "Completed",
+    "product-type": "DensityMatrix",
+    "productType": "DensityMatrix",
+    "regionCode": "eu-west-2",
+    "servicecode": "AmazonBraket",
+    "servicename": "Amazon Braket",
+    "usagetype": "EUW2-Completed-Task-ExecutionDuration-DM1",
+    "version": "DM1"
+   },
+   "productFamily": "Simulator Task",
+   "sku": "X87P4HN56SWJTVZT"
+  },
+  "XDD62KTKBKFYDC2S": {
+   "attributes": {
+    "devicename": "Aspen-M",
+    "location": "US West (N. California)",
+    "locationType": "AWS Region",
+    "operation": "Task",
+    "provider": "Rigetti",
+    "regionCode": "us-west-1",
+    "servicecode": "AmazonBraket",
+    "servicename": "Amazon Braket",
+    "usagetype": "USW1-Task-Rigetti-Aspen-M"
+   },
+   "productFamily": "Quantum Task",
+   "sku": "XDD62KTKBKFYDC2S"
+  },
+  "ZDU4AJJYKZGH2Q9Q": {
+   "attributes": {
+    "devicename": "IBEX-Q1",
+    "location": "EU (Stockholm)",
+    "locationType": "AWS Region",
+    "operation": "CompleteTask",
+    "provider": "AQT",
+    "regionCode": "eu-north-1",
+    "servicecode": "AmazonBraket",
+    "servicename": "Amazon Braket",
+    "usagetype": "EUN1-Task-Shot-AQT-IBEX-Q1"
+   },
+   "productFamily": "Quantum Task-Shot",
+   "sku": "ZDU4AJJYKZGH2Q9Q"
+  },
+  "ZQAAY5DGXKZPZD5R": {
+   "attributes": {
+    "devicename": "Aquila",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CompleteTask",
+    "provider": "QuEra",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonBraket",
+    "servicename": "Amazon Braket",
+    "usagetype": "USE1-Task-Shot-QuEra-Aquila"
+   },
+   "productFamily": "Quantum Task-Shot",
+   "sku": "ZQAAY5DGXKZPZD5R"
+  }
+ },
+ "publicationDate": "2026-09-11T12:44:10Z",
+ "terms": {
+  "OnDemand": {
+   "25PKTKXFJFCXHQMR": {
+    "25PKTKXFJFCXHQMR.JRTCKXETXF": {
+     "effectiveDate": "2026-08-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "25PKTKXFJFCXHQMR.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.139 per minute for running a Braket Job (ml.g6.24xlarge-training) in US West (Oregon) Region",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1390000000"
+       },
+       "rateCode": "25PKTKXFJFCXHQMR.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "minutes"
+      }
+     },
+     "sku": "25PKTKXFJFCXHQMR",
+     "termAttributes": {}
+    }
+   },
+   "2A973KHSJD97VMR9": {
+    "2A973KHSJD97VMR9.JRTCKXETXF": {
+     "effectiveDate": "2026-08-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "2A973KHSJD97VMR9.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.30 per task for Rigetti-Ankaa-3 in US West (N. California) Region",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.3000000000"
+       },
+       "rateCode": "2A973KHSJD97VMR9.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Quantum-Task"
+      }
+     },
+     "sku": "2A973KHSJD97VMR9",
+     "termAttributes": {}
+    }
+   },
+   "2EVHU4PB4P248XW2": {
+    "2EVHU4PB4P248XW2.JRTCKXETXF": {
+     "effectiveDate": "2026-08-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "2EVHU4PB4P248XW2.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.30 per Job Task for AQT-IBEX-Q1 in EU (Stockholm) Region",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.3000000000"
+       },
+       "rateCode": "2EVHU4PB4P248XW2.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Quantum-Task"
+      }
+     },
+     "sku": "2EVHU4PB4P248XW2",
+     "termAttributes": {}
+    }
+   },
+   "2ZC8QVMZYGT7GW7A": {
+    "2ZC8QVMZYGT7GW7A.JRTCKXETXF": {
+     "effectiveDate": "2026-08-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "2ZC8QVMZYGT7GW7A.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$5750.00 per hour for Rigetti-Ankaa-3 device in US West (N. California) Region",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "5750.0000000000"
+       },
+       "rateCode": "2ZC8QVMZYGT7GW7A.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "hours"
+      }
+     },
+     "sku": "2ZC8QVMZYGT7GW7A",
+     "termAttributes": {}
+    }
+   },
+   "2ZYRGDUBATP6TPB4": {
+    "2ZYRGDUBATP6TPB4.JRTCKXETXF": {
+     "effectiveDate": "2026-08-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "2ZYRGDUBATP6TPB4.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.00090  per Job Task Shot for Rigetti-Ankaa-2 device in US West (N. California) Region",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0009000000"
+       },
+       "rateCode": "2ZYRGDUBATP6TPB4.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Quantum-Shot"
+      }
+     },
+     "sku": "2ZYRGDUBATP6TPB4",
+     "termAttributes": {}
+    }
+   },
+   "32RY7QEHS8HYAQ5R": {
+    "32RY7QEHS8HYAQ5R.JRTCKXETXF": {
+     "effectiveDate": "2026-08-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "32RY7QEHS8HYAQ5R.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.00035 per-shot for Rigetti-Aspen-M-2 in US West (N. California) Region",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0003500000"
+       },
+       "rateCode": "32RY7QEHS8HYAQ5R.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Quantum-Shot"
+      }
+     },
+     "sku": "32RY7QEHS8HYAQ5R",
+     "termAttributes": {}
+    }
+   },
+   "32XB2X34HEUC6NFZ": {
+    "32XB2X34HEUC6NFZ.JRTCKXETXF": {
+     "effectiveDate": "2026-08-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "32XB2X34HEUC6NFZ.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.075 per minute for Job Simulator (DM1) Task in US West (Oregon) Region",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0750000000"
+       },
+       "rateCode": "32XB2X34HEUC6NFZ.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "minutes"
+      }
+     },
+     "sku": "32XB2X34HEUC6NFZ",
+     "termAttributes": {}
+    }
+   },
+   "3DKVXUFAM6TF364V": {
+    "3DKVXUFAM6TF364V.JRTCKXETXF": {
+     "effectiveDate": "2026-08-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "3DKVXUFAM6TF364V.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.075 per minute for Simulator (DM1) in US West (N. California) Region",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0750000000"
+       },
+       "rateCode": "3DKVXUFAM6TF364V.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "minutes"
+      }
+     },
+     "sku": "3DKVXUFAM6TF364V",
+     "termAttributes": {}
+    }
+   },
+   "3RYKWJEQWQKJCE2Y": {
+    "3RYKWJEQWQKJCE2Y.JRTCKXETXF": {
+     "effectiveDate": "2026-08-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "3RYKWJEQWQKJCE2Y.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.30  per-task for Rigetti-Ankaa-2 device in US West (N. California) Region",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.3000000000"
+       },
+       "rateCode": "3RYKWJEQWQKJCE2Y.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Quantum-Task"
+      }
+     },
+     "sku": "3RYKWJEQWQKJCE2Y",
+     "termAttributes": {}
+    }
+   },
+   "3UJ66P3JKUXX5HV9": {
+    "3UJ66P3JKUXX5HV9.JRTCKXETXF": {
+     "effectiveDate": "2026-08-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "3UJ66P3JKUXX5HV9.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.275 per minute for Simulator(TN1) in US East (N. Virginia) Region",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.2750000000"
+       },
+       "rateCode": "3UJ66P3JKUXX5HV9.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "minutes"
+      }
+     },
+     "sku": "3UJ66P3JKUXX5HV9",
+     "termAttributes": {}
+    }
+   },
+   "3XD4W48D3PAGSHEB": {
+    "3XD4W48D3PAGSHEB.JRTCKXETXF": {
+     "effectiveDate": "2026-08-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "3XD4W48D3PAGSHEB.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.275 per minute for Simulator(TN1) in US West (Oregon) Region",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.2750000000"
+       },
+       "rateCode": "3XD4W48D3PAGSHEB.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "minutes"
+      }
+     },
+     "sku": "3XD4W48D3PAGSHEB",
+     "termAttributes": {}
+    }
+   },
+   "429GQEGVS8NECEYK": {
+    "429GQEGVS8NECEYK.JRTCKXETXF": {
+     "effectiveDate": "2026-08-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "429GQEGVS8NECEYK.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.01 per-shot for IonQ-IonQdevice in US East (N. Virginia) Region",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0100000000"
+       },
+       "rateCode": "429GQEGVS8NECEYK.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Quantum-Shot"
+      }
+     },
+     "sku": "429GQEGVS8NECEYK",
+     "termAttributes": {}
+    }
+   },
+   "4RMV84Q4ZF6GTNYT": {
+    "4RMV84Q4ZF6GTNYT.JRTCKXETXF": {
+     "effectiveDate": "2026-08-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "4RMV84Q4ZF6GTNYT.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.30 per-task for IonQ-Forte-1 in US East (N. Virginia) Region",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.3000000000"
+       },
+       "rateCode": "4RMV84Q4ZF6GTNYT.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Quantum-Task"
+      }
+     },
+     "sku": "4RMV84Q4ZF6GTNYT",
+     "termAttributes": {}
+    }
+   },
+   "5B922AVWQMF3QBF5": {
+    "5B922AVWQMF3QBF5.JRTCKXETXF": {
+     "effectiveDate": "2026-08-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "5B922AVWQMF3QBF5.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.03 per-shot for IonQ-Aria-1 in US East (N. Virginia) Region",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0300000000"
+       },
+       "rateCode": "5B922AVWQMF3QBF5.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Quantum-Shot"
+      }
+     },
+     "sku": "5B922AVWQMF3QBF5",
+     "termAttributes": {}
+    }
+   },
+   "67Z628QH2GY4QF6X": {
+    "67Z628QH2GY4QF6X.JRTCKXETXF": {
+     "effectiveDate": "2026-08-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "67Z628QH2GY4QF6X.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.03 per-shot for IonQ-Aria-1 in US East (N. Virginia) Region",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0300000000"
+       },
+       "rateCode": "67Z628QH2GY4QF6X.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Quantum-Shot"
+      }
+     },
+     "sku": "67Z628QH2GY4QF6X",
+     "termAttributes": {}
+    }
+   },
+   "7724BVYNXRFGRHVV": {
+    "7724BVYNXRFGRHVV.JRTCKXETXF": {
+     "effectiveDate": "2026-08-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "7724BVYNXRFGRHVV.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.01 per-shot for IonQ-IonQdevice in US East (N. Virginia) Region",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0100000000"
+       },
+       "rateCode": "7724BVYNXRFGRHVV.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Quantum-Shot"
+      }
+     },
+     "sku": "7724BVYNXRFGRHVV",
+     "termAttributes": {}
+    }
+   },
+   "7K3TMZTWQS6P7UAH": {
+    "7K3TMZTWQS6P7UAH.JRTCKXETXF": {
+     "effectiveDate": "2026-08-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "7K3TMZTWQS6P7UAH.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.000425 per shot for Rigetti-Cepheus-1-108Q in US West (N. California) Region",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0004250000"
+       },
+       "rateCode": "7K3TMZTWQS6P7UAH.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Quantum-Shot"
+      }
+     },
+     "sku": "7K3TMZTWQS6P7UAH",
+     "termAttributes": {}
+    }
+   },
+   "8445RA7G5SWMD5E7": {
+    "8445RA7G5SWMD5E7.JRTCKXETXF": {
+     "effectiveDate": "2026-08-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "8445RA7G5SWMD5E7.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.30 per-task for Rigetti-Aspen-M-2 in US West (N. California) Region",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.3000000000"
+       },
+       "rateCode": "8445RA7G5SWMD5E7.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Quantum-Task"
+      }
+     },
+     "sku": "8445RA7G5SWMD5E7",
+     "termAttributes": {}
+    }
+   },
+   "9AFGTKUUCBBPG35K": {
+    "9AFGTKUUCBBPG35K.JRTCKXETXF": {
+     "effectiveDate": "2026-08-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "9AFGTKUUCBBPG35K.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.08 per-shot for IonQ-Forte-1 in US East (N. Virginia) Region",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0800000000"
+       },
+       "rateCode": "9AFGTKUUCBBPG35K.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Quantum-Shot"
+      }
+     },
+     "sku": "9AFGTKUUCBBPG35K",
+     "termAttributes": {}
+    }
+   },
+   "A7HQMN88BCK2HEYA": {
+    "A7HQMN88BCK2HEYA.JRTCKXETXF": {
+     "effectiveDate": "2026-08-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "A7HQMN88BCK2HEYA.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.30 per-task for IonQ-IonQdevice in US East (N. Virginia) Region",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.3000000000"
+       },
+       "rateCode": "A7HQMN88BCK2HEYA.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Quantum-Task"
+      }
+     },
+     "sku": "A7HQMN88BCK2HEYA",
+     "termAttributes": {}
+    }
+   },
+   "BCZZDSMFWF4UBGYV": {
+    "BCZZDSMFWF4UBGYV.JRTCKXETXF": {
+     "effectiveDate": "2026-08-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "BCZZDSMFWF4UBGYV.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.275 per minute for Simulator(TN1) in EU (London) Region",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.2750000000"
+       },
+       "rateCode": "BCZZDSMFWF4UBGYV.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "minutes"
+      }
+     },
+     "sku": "BCZZDSMFWF4UBGYV",
+     "termAttributes": {}
+    }
+   },
+   "BFFATQUE6NPJKW3W": {
+    "BFFATQUE6NPJKW3W.JRTCKXETXF": {
+     "effectiveDate": "2026-08-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "BFFATQUE6NPJKW3W.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.30 per task for Rigetti-Cepheus-1-108Q in US West (N. California) Region",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.3000000000"
+       },
+       "rateCode": "BFFATQUE6NPJKW3W.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Quantum-Task"
+      }
+     },
+     "sku": "BFFATQUE6NPJKW3W",
+     "termAttributes": {}
+    }
+   },
+   "BX8BZQ6EEH2DQ2BA": {
+    "BX8BZQ6EEH2DQ2BA.JRTCKXETXF": {
+     "effectiveDate": "2026-08-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "BX8BZQ6EEH2DQ2BA.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.30 per-task for Rigetti-Aspen-11 in US West (N. California) Region",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.3000000000"
+       },
+       "rateCode": "BX8BZQ6EEH2DQ2BA.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Quantum-Task"
+      }
+     },
+     "sku": "BX8BZQ6EEH2DQ2BA",
+     "termAttributes": {}
+    }
+   },
+   "C7DXPG23VFDD54ER": {
+    "C7DXPG23VFDD54ER.JRTCKXETXF": {
+     "effectiveDate": "2026-08-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "C7DXPG23VFDD54ER.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.30 per-task for Rigetti-Aspen-10 in US West (N. California) Region",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.3000000000"
+       },
+       "rateCode": "C7DXPG23VFDD54ER.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Quantum-Task"
+      }
+     },
+     "sku": "C7DXPG23VFDD54ER",
+     "termAttributes": {}
+    }
+   },
+   "CWQB385Q7FYCYESV": {
+    "CWQB385Q7FYCYESV.A429C66SYZ": {
+     "effectiveDate": "2026-08-01T00:00:00Z",
+     "offerTermCode": "A429C66SYZ",
+     "priceDimensions": {
+      "CWQB385Q7FYCYESV.A429C66SYZ.HZX83385D6": {
+       "appliesTo": [
+        "X87P4HN56SWJTVZT",
+        "NWE3K3GD7QT5NTYZ",
+        "BCZZDSMFWF4UBGYV",
+        "DRSVSNPKPAH4AAAN",
+        "RFH35VPZAWWS2T6G",
+        "V846BEZ4K6XK3KWB",
+        "VGDFDTDW62FCQXW2",
+        "V6XMRUT4HA4Q84ZG",
+        "CXVVTVTYZPPB9UGZ",
+        "H3HJF7J8JTTNC698",
+        "8QVZRTUHPRCS6XTR",
+        "YQHUFFXMK2UPHCW6",
+        "HSPS8MNHUFYHMFW4",
+        "3UJ66P3JKUXX5HV9",
+        "3DKVXUFAM6TF364V",
+        "F38C4UJA3KEQH9BS",
+        "556NVEKB7TN76BUX",
+        "G7PJYN7PFPQYPTF6",
+        "H599NH5U4N8D7RKN",
+        "QZZ8TGTCFFKPP5JV",
+        "UM6Q9HDESW6FYXPC",
+        "32XB2X34HEUC6NFZ",
+        "P78773Z4785NBPK3",
+        "6G6HS45KV36XCRG4",
+        "3XD4W48D3PAGSHEB"
+       ],
+       "beginRange": "0",
+       "description": "Global rate for Simulators-Task",
+       "endRange": "60",
+       "pricePerUnit": {
+        "USD": "0.0000000000"
+       },
+       "rateCode": "CWQB385Q7FYCYESV.A429C66SYZ.HZX83385D6",
+       "unit": "minutes"
+      }
+     },
+     "sku": "CWQB385Q7FYCYESV",
+     "termAttributes": {
+      "Restriction": "Limited SKU Usage"
+     }
+    }
+   },
+   "CXVVTVTYZPPB9UGZ": {
+    "CXVVTVTYZPPB9UGZ.JRTCKXETXF": {
+     "effectiveDate": "2026-08-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "CXVVTVTYZPPB9UGZ.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.075 per minute for Simulator(SV1) in US East (N. Virginia) Region",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0750000000"
+       },
+       "rateCode": "CXVVTVTYZPPB9UGZ.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "minutes"
+      }
+     },
+     "sku": "CXVVTVTYZPPB9UGZ",
+     "termAttributes": {}
+    }
+   },
+   "DH6AG47QXQN3RNRG": {
+    "DH6AG47QXQN3RNRG.JRTCKXETXF": {
+     "effectiveDate": "2026-08-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "DH6AG47QXQN3RNRG.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.30 per task for AQT-IBEX-Q1 in EU (Stockholm) Region",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.3000000000"
+       },
+       "rateCode": "DH6AG47QXQN3RNRG.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Quantum-Task"
+      }
+     },
+     "sku": "DH6AG47QXQN3RNRG",
+     "termAttributes": {}
+    }
+   },
+   "DX5TAQVX7KNYQFPM": {
+    "DX5TAQVX7KNYQFPM.JRTCKXETXF": {
+     "effectiveDate": "2026-08-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "DX5TAQVX7KNYQFPM.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0009 per shot for Rigetti-Ankaa-3 in US West (N. California) Region",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0009000000"
+       },
+       "rateCode": "DX5TAQVX7KNYQFPM.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Quantum-Shot"
+      }
+     },
+     "sku": "DX5TAQVX7KNYQFPM",
+     "termAttributes": {}
+    }
+   },
+   "DY2X6TZWMBTAAE3P": {
+    "DY2X6TZWMBTAAE3P.JRTCKXETXF": {
+     "effectiveDate": "2026-08-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "DY2X6TZWMBTAAE3P.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.14 per GB-month of provisioned storage for a Braket Job in US East (N. Virginia) Region",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1400000000"
+       },
+       "rateCode": "DY2X6TZWMBTAAE3P.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "DY2X6TZWMBTAAE3P",
+     "termAttributes": {}
+    }
+   },
+   "EGTMR82QVQUR4XVE": {
+    "EGTMR82QVQUR4XVE.JRTCKXETXF": {
+     "effectiveDate": "2026-08-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "EGTMR82QVQUR4XVE.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.30 per task for IonQ-Forte-Enterprise-1 in US East (N. Virginia) Region",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.3000000000"
+       },
+       "rateCode": "EGTMR82QVQUR4XVE.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Quantum-Task"
+      }
+     },
+     "sku": "EGTMR82QVQUR4XVE",
+     "termAttributes": {}
+    }
+   },
+   "EJKT6P96ETTFQP9H": {
+    "EJKT6P96ETTFQP9H.JRTCKXETXF": {
+     "effectiveDate": "2026-08-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "EJKT6P96ETTFQP9H.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.00035 per-shot for Rigetti-Aspen-11 in US West (N. California) Region",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0003500000"
+       },
+       "rateCode": "EJKT6P96ETTFQP9H.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Quantum-Shot"
+      }
+     },
+     "sku": "EJKT6P96ETTFQP9H",
+     "termAttributes": {}
+    }
+   },
+   "F38C4UJA3KEQH9BS": {
+    "F38C4UJA3KEQH9BS.JRTCKXETXF": {
+     "effectiveDate": "2026-08-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "F38C4UJA3KEQH9BS.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.075 per minute for Simulator(SV1) in US West (N. California) Region",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0750000000"
+       },
+       "rateCode": "F38C4UJA3KEQH9BS.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "minutes"
+      }
+     },
+     "sku": "F38C4UJA3KEQH9BS",
+     "termAttributes": {}
+    }
+   },
+   "H3HJF7J8JTTNC698": {
+    "H3HJF7J8JTTNC698.JRTCKXETXF": {
+     "effectiveDate": "2026-08-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "H3HJF7J8JTTNC698.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.275 per minute for Simulator(TN1) in US East (N. Virginia) Region",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.2750000000"
+       },
+       "rateCode": "H3HJF7J8JTTNC698.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "minutes"
+      }
+     },
+     "sku": "H3HJF7J8JTTNC698",
+     "termAttributes": {}
+    }
+   },
+   "H599NH5U4N8D7RKN": {
+    "H599NH5U4N8D7RKN.JRTCKXETXF": {
+     "effectiveDate": "2026-08-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "H599NH5U4N8D7RKN.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.075 per minute for Simulator (DM1) in US West (Oregon) Region",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0750000000"
+       },
+       "rateCode": "H599NH5U4N8D7RKN.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "minutes"
+      }
+     },
+     "sku": "H599NH5U4N8D7RKN",
+     "termAttributes": {}
+    }
+   },
+   "H8A6PGUT46HY5QAQ": {
+    "H8A6PGUT46HY5QAQ.JRTCKXETXF": {
+     "effectiveDate": "2026-08-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "H8A6PGUT46HY5QAQ.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.00145 per-shot for IQM-Garnet device in EU North (Stockholm) Region",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0014500000"
+       },
+       "rateCode": "H8A6PGUT46HY5QAQ.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Quantum-Shot"
+      }
+     },
+     "sku": "H8A6PGUT46HY5QAQ",
+     "termAttributes": {}
+    }
+   },
+   "HGDDMJAXDWFZVV85": {
+    "HGDDMJAXDWFZVV85.JRTCKXETXF": {
+     "effectiveDate": "2026-08-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "HGDDMJAXDWFZVV85.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.00090 per-shot for Rigetti-Ankaa-2 device in US West (N. California) Region",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0009000000"
+       },
+       "rateCode": "HGDDMJAXDWFZVV85.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Quantum-Shot"
+      }
+     },
+     "sku": "HGDDMJAXDWFZVV85",
+     "termAttributes": {}
+    }
+   },
+   "KKVBF52D4Y3KQXQ8": {
+    "KKVBF52D4Y3KQXQ8.JRTCKXETXF": {
+     "effectiveDate": "2026-08-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "KKVBF52D4Y3KQXQ8.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.30 per-task for IonQ-Aria-1 in US East (N. Virginia) Region",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.3000000000"
+       },
+       "rateCode": "KKVBF52D4Y3KQXQ8.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Quantum-Task"
+      }
+     },
+     "sku": "KKVBF52D4Y3KQXQ8",
+     "termAttributes": {}
+    }
+   },
+   "M7Q2VA83REC4ZYTT": {
+    "M7Q2VA83REC4ZYTT.JRTCKXETXF": {
+     "effectiveDate": "2026-08-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "M7Q2VA83REC4ZYTT.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0016 per shot for IQM-Emerald in EU (Stockholm) Region",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0016000000"
+       },
+       "rateCode": "M7Q2VA83REC4ZYTT.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Quantum-Shot"
+      }
+     },
+     "sku": "M7Q2VA83REC4ZYTT",
+     "termAttributes": {}
+    }
+   },
+   "MKFWTP442XJ6URSY": {
+    "MKFWTP442XJ6URSY.JRTCKXETXF": {
+     "effectiveDate": "2026-08-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "MKFWTP442XJ6URSY.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.00035 per-shot for Rigetti-Aspen-10 in US West (N. California) Region",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0003500000"
+       },
+       "rateCode": "MKFWTP442XJ6URSY.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Quantum-Shot"
+      }
+     },
+     "sku": "MKFWTP442XJ6URSY",
+     "termAttributes": {}
+    }
+   },
+   "NP8FA9PZM6C4EFFV": {
+    "NP8FA9PZM6C4EFFV.JRTCKXETXF": {
+     "effectiveDate": "2026-08-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "NP8FA9PZM6C4EFFV.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.00035 per-shot for Rigetti-Aspen-M in US West (N. California) Region",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0003500000"
+       },
+       "rateCode": "NP8FA9PZM6C4EFFV.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Quantum-Shot"
+      }
+     },
+     "sku": "NP8FA9PZM6C4EFFV",
+     "termAttributes": {}
+    }
+   },
+   "NWE3K3GD7QT5NTYZ": {
+    "NWE3K3GD7QT5NTYZ.JRTCKXETXF": {
+     "effectiveDate": "2026-08-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "NWE3K3GD7QT5NTYZ.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.075 per minute for Simulator(SV1) in EU (London) Region",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0750000000"
+       },
+       "rateCode": "NWE3K3GD7QT5NTYZ.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "minutes"
+      }
+     },
+     "sku": "NWE3K3GD7QT5NTYZ",
+     "termAttributes": {}
+    }
+   },
+   "P8ZYSU4REGYP76BG": {
+    "P8ZYSU4REGYP76BG.JRTCKXETXF": {
+     "effectiveDate": "2026-08-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "P8ZYSU4REGYP76BG.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.3 per-task for QuEra-Aquila in US East (N. Virginia) Region",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.3000000000"
+       },
+       "rateCode": "P8ZYSU4REGYP76BG.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Quantum-Task"
+      }
+     },
+     "sku": "P8ZYSU4REGYP76BG",
+     "termAttributes": {}
+    }
+   },
+   "PBEYB52CYNWJC8CX": {
+    "PBEYB52CYNWJC8CX.JRTCKXETXF": {
+     "effectiveDate": "2026-08-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "PBEYB52CYNWJC8CX.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.30 per-task for IQM-Garnet device in EU North (Stockholm) Region",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.3000000000"
+       },
+       "rateCode": "PBEYB52CYNWJC8CX.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Quantum-Task"
+      }
+     },
+     "sku": "PBEYB52CYNWJC8CX",
+     "termAttributes": {}
+    }
+   },
+   "QZZ8TGTCFFKPP5JV": {
+    "QZZ8TGTCFFKPP5JV.JRTCKXETXF": {
+     "effectiveDate": "2026-08-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "QZZ8TGTCFFKPP5JV.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.075 per minute for Simulator(SV1) in US West (Oregon) Region",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0750000000"
+       },
+       "rateCode": "QZZ8TGTCFFKPP5JV.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "minutes"
+      }
+     },
+     "sku": "QZZ8TGTCFFKPP5JV",
+     "termAttributes": {}
+    }
+   },
+   "RAKCYRZ6Q7T5KK27": {
+    "RAKCYRZ6Q7T5KK27.JRTCKXETXF": {
+     "effectiveDate": "2026-08-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "RAKCYRZ6Q7T5KK27.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.08 per shot for IonQ-Forte-Enterprise-1 in US East (N. Virginia) Region",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0800000000"
+       },
+       "rateCode": "RAKCYRZ6Q7T5KK27.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Quantum-Shot"
+      }
+     },
+     "sku": "RAKCYRZ6Q7T5KK27",
+     "termAttributes": {}
+    }
+   },
+   "SUU5S4YFCACRSD8U": {
+    "SUU5S4YFCACRSD8U.JRTCKXETXF": {
+     "effectiveDate": "2026-08-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "SUU5S4YFCACRSD8U.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.30 per task for IQM-Emerald in EU (Stockholm) Region",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.3000000000"
+       },
+       "rateCode": "SUU5S4YFCACRSD8U.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Quantum-Task"
+      }
+     },
+     "sku": "SUU5S4YFCACRSD8U",
+     "termAttributes": {}
+    }
+   },
+   "TXHQMRY8UK9ASE6T": {
+    "TXHQMRY8UK9ASE6T.JRTCKXETXF": {
+     "effectiveDate": "2026-08-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "TXHQMRY8UK9ASE6T.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.30 per-task for IonQ-Aria-1 in US East (N. Virginia) Region",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.3000000000"
+       },
+       "rateCode": "TXHQMRY8UK9ASE6T.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Quantum-Task"
+      }
+     },
+     "sku": "TXHQMRY8UK9ASE6T",
+     "termAttributes": {}
+    }
+   },
+   "UM6Q9HDESW6FYXPC": {
+    "UM6Q9HDESW6FYXPC.JRTCKXETXF": {
+     "effectiveDate": "2026-08-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "UM6Q9HDESW6FYXPC.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.275 per minute for Simulator(TN1) in US West (Oregon) Region",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.2750000000"
+       },
+       "rateCode": "UM6Q9HDESW6FYXPC.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "minutes"
+      }
+     },
+     "sku": "UM6Q9HDESW6FYXPC",
+     "termAttributes": {}
+    }
+   },
+   "UXQZH4YDXE2HAHGC": {
+    "UXQZH4YDXE2HAHGC.JRTCKXETXF": {
+     "effectiveDate": "2026-08-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "UXQZH4YDXE2HAHGC.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.30 per-task for Rigetti-Aspen-M-1 in US West (N. California) Region",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.3000000000"
+       },
+       "rateCode": "UXQZH4YDXE2HAHGC.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Quantum-Task"
+      }
+     },
+     "sku": "UXQZH4YDXE2HAHGC",
+     "termAttributes": {}
+    }
+   },
+   "V6XMRUT4HA4Q84ZG": {
+    "V6XMRUT4HA4Q84ZG.JRTCKXETXF": {
+     "effectiveDate": "2026-08-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "V6XMRUT4HA4Q84ZG.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.075 per minute for Simulator (DM1) in US East (N. Virginia) Region",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0750000000"
+       },
+       "rateCode": "V6XMRUT4HA4Q84ZG.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "minutes"
+      }
+     },
+     "sku": "V6XMRUT4HA4Q84ZG",
+     "termAttributes": {}
+    }
+   },
+   "V9THQ9UH7AZRGYSH": {
+    "V9THQ9UH7AZRGYSH.JRTCKXETXF": {
+     "effectiveDate": "2026-08-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "V9THQ9UH7AZRGYSH.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.00035 per-shot for Rigetti-Aspen-M-1 in US West (N. California) Region",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0003500000"
+       },
+       "rateCode": "V9THQ9UH7AZRGYSH.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Quantum-Shot"
+      }
+     },
+     "sku": "V9THQ9UH7AZRGYSH",
+     "termAttributes": {}
+    }
+   },
+   "VGDFDTDW62FCQXW2": {
+    "VGDFDTDW62FCQXW2.JRTCKXETXF": {
+     "effectiveDate": "2026-08-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "VGDFDTDW62FCQXW2.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.275 per minute for Simulator (TN1) in EU (London) Region",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.2750000000"
+       },
+       "rateCode": "VGDFDTDW62FCQXW2.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "minutes"
+      }
+     },
+     "sku": "VGDFDTDW62FCQXW2",
+     "termAttributes": {}
+    }
+   },
+   "WGREWEJZ93539RR7": {
+    "WGREWEJZ93539RR7.JRTCKXETXF": {
+     "effectiveDate": "2026-08-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "WGREWEJZ93539RR7.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.30 per-task for IonQ-IonQdevice in US East (N. Virginia) Region",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.3000000000"
+       },
+       "rateCode": "WGREWEJZ93539RR7.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Quantum-Task"
+      }
+     },
+     "sku": "WGREWEJZ93539RR7",
+     "termAttributes": {}
+    }
+   },
+   "X87P4HN56SWJTVZT": {
+    "X87P4HN56SWJTVZT.JRTCKXETXF": {
+     "effectiveDate": "2026-08-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "X87P4HN56SWJTVZT.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.075 per minute for Simulator (DM1) in EU (London) Region",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0750000000"
+       },
+       "rateCode": "X87P4HN56SWJTVZT.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "minutes"
+      }
+     },
+     "sku": "X87P4HN56SWJTVZT",
+     "termAttributes": {}
+    }
+   },
+   "XDD62KTKBKFYDC2S": {
+    "XDD62KTKBKFYDC2S.JRTCKXETXF": {
+     "effectiveDate": "2026-08-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "XDD62KTKBKFYDC2S.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.30 per-task for Rigetti-Aspen-M in US West (N. California) Region",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.3000000000"
+       },
+       "rateCode": "XDD62KTKBKFYDC2S.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Quantum-Task"
+      }
+     },
+     "sku": "XDD62KTKBKFYDC2S",
+     "termAttributes": {}
+    }
+   },
+   "ZDU4AJJYKZGH2Q9Q": {
+    "ZDU4AJJYKZGH2Q9Q.JRTCKXETXF": {
+     "effectiveDate": "2026-08-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "ZDU4AJJYKZGH2Q9Q.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0235 per shot for AQT-IBEX-Q1 in EU (Stockholm) Region",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0235000000"
+       },
+       "rateCode": "ZDU4AJJYKZGH2Q9Q.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Quantum-Shot"
+      }
+     },
+     "sku": "ZDU4AJJYKZGH2Q9Q",
+     "termAttributes": {}
+    }
+   },
+   "ZQAAY5DGXKZPZD5R": {
+    "ZQAAY5DGXKZPZD5R.JRTCKXETXF": {
+     "effectiveDate": "2026-08-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "ZQAAY5DGXKZPZD5R.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.01 per-shot for QuEra-Aquila in US East (N. Virginia) Region",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0100000000"
+       },
+       "rateCode": "ZQAAY5DGXKZPZD5R.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Quantum-Shot"
+      }
+     },
+     "sku": "ZQAAY5DGXKZPZD5R",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ "version": "20260911124410"
+}

@@ -1,0 +1,15 @@
+{
+  "job_id": "arn:aws:braket:us-east-1:000000000000:quantum-task/df16fa7e-3269-5d88-81e3-cfc715a34114",
+  "kind": "replica",
+  "note": "SYNTHETIC. Our adapter and the provider's SDK against replica.py, a loopback stand-in with a seeded simulator. Not a provider's answer.",
+  "packages": {
+    "amazon-braket-sdk": "1.127.7",
+    "boto3": "1.43.123"
+  },
+  "provider": "braket",
+  "recorded_on": "2026-12-22",
+  "sha256": "03866ccda17020eba25137dcfe3feaa6db4c80bbaa5c46c8a06c5a975df5deba",
+  "shots": 200,
+  "synthetic": true,
+  "target": "sv1"
+}

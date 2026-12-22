@@ -21,8 +21,9 @@ def test_braket_pricing_uses_per_shot_and_per_task() -> None:
 
 
 def test_quera_per_shot() -> None:
+    # AWS price list of 2026-09-11: $0.30 per task and $0.01 per shot.
     cost = pricing_stub.estimate("quera", "aquila", 200)
-    assert math.isclose(cost, 200 * 0.01, rel_tol=1e-9)
+    assert math.isclose(cost, 0.30 + 200 * 0.01, rel_tol=1e-9)
 
 
 def test_unknown_pair_raises_keyerror() -> None:

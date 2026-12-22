@@ -1,0 +1,164 @@
+interactions:
+- request:
+    body: '{"containerName": "job-3c903e3c-a7c8-58b4-aa79-489d4cb1a06b"}'
+    headers:
+      Content-Type:
+      - application/json
+    method: POST
+    uri: http://127.0.0.1:5601/azure/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/replica/providers/Microsoft.Quantum/workspaces/replica/storage/sasUri?api-version=2026-01-15-preview
+  response:
+    body:
+      string: '{"sasUri":"http://127.0.0.1:5601/azure-blob/job-3c903e3c-a7c8-58b4-aa79-489d4cb1a06b?sv=replica&sig=SCRUBBED"}
+
+        '
+    headers:
+      Content-Type:
+      - application/json
+    status:
+      code: 200
+      message: OK
+- request:
+    body: '{"gateset": "qis", "qubits": 2, "circuit": [{"gate": "h", "target": 0}, {"gate": "cnot", "control": 0, "target": 1}]}'
+    headers:
+      Content-Type:
+      - application/octet-stream
+      x-ms-blob-type:
+      - BlockBlob
+    method: PUT
+    uri: http://127.0.0.1:5601/azure-blob/job-3c903e3c-a7c8-58b4-aa79-489d4cb1a06b/inputData?sv=replica&sig=SCRUBBED
+  response:
+    body:
+      string: ''
+    headers:
+      Content-Type:
+      - text/html; charset=utf-8
+      ETag:
+      - '"0"'
+      Last-Modified:
+      - Tue, 22 Dec 2026 00:00:00 GMT
+    status:
+      code: 201
+      message: CREATED
+- request:
+    body: '{"name": "qcompass-test-job-azure-ionq", "containerUri": "http://127.0.0.1:5601/azure-blob/job-3c903e3c-a7c8-58b4-aa79-489d4cb1a06b?sv=replica&sig=SCRUBBED", "inputDataFormat": "ionq.circuit.v1", "outputDataFormat": "ionq.quantum-results.v1", "inputDataUri": "http://127.0.0.1:5601/azure-blob/job-3c903e3c-a7c8-58b4-aa79-489d4cb1a06b/inputData", "providerId": "IonQ", "target": "ionq.simulator", "inputParams": {"shots": 200}, "itemType": "Job"}'
+    headers:
+      Content-Type:
+      - application/json
+    method: PUT
+    uri: http://127.0.0.1:5601/azure/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/replica/providers/Microsoft.Quantum/workspaces/replica/jobs/3c903e3c-a7c8-58b4-aa79-489d4cb1a06b?api-version=2026-01-15-preview
+  response:
+    body:
+      string: '{"beginExecutionTime":null,"cancellationTime":null,"containerUri":"http://127.0.0.1:5601/azure-blob/job-3c903e3c-a7c8-58b4-aa79-489d4cb1a06b?sv=replica&sig=SCRUBBED","costEstimate":null,"creationTime":"2026-12-22T00:00:00Z","endExecutionTime":null,"errorData":null,"id":"3c903e3c-a7c8-58b4-aa79-489d4cb1a06b","inputDataFormat":"ionq.circuit.v1","inputDataUri":"http://127.0.0.1:5601/azure-blob/job-3c903e3c-a7c8-58b4-aa79-489d4cb1a06b/inputData?sv=replica&sig=SCRUBBED","inputParams":{"shots":200},"isCancelling":false,"itemType":"Job","jobType":"QuantumComputing","metadata":null,"name":"qcompass-test-job-azure-ionq","outputDataFormat":"ionq.quantum-results.v1","outputDataUri":"http://127.0.0.1:5601/azure-blob/job-3c903e3c-a7c8-58b4-aa79-489d4cb1a06b/rawOutputData?sv=replica&sig=SCRUBBED","providerId":"IonQ","status":"Waiting","tags":[],"target":"ionq.simulator"}
+
+        '
+    headers:
+      Content-Type:
+      - application/json
+    status:
+      code: 201
+      message: CREATED
+- request:
+    body: null
+    headers: {}
+    method: GET
+    uri: http://127.0.0.1:5601/azure/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/replica/providers/Microsoft.Quantum/workspaces/replica/jobs/3c903e3c-a7c8-58b4-aa79-489d4cb1a06b?api-version=2026-01-15-preview
+  response:
+    body:
+      string: '{"beginExecutionTime":null,"cancellationTime":null,"containerUri":"http://127.0.0.1:5601/azure-blob/job-3c903e3c-a7c8-58b4-aa79-489d4cb1a06b?sv=replica&sig=SCRUBBED","costEstimate":null,"creationTime":"2026-12-22T00:00:00Z","endExecutionTime":null,"errorData":null,"id":"3c903e3c-a7c8-58b4-aa79-489d4cb1a06b","inputDataFormat":"ionq.circuit.v1","inputDataUri":"http://127.0.0.1:5601/azure-blob/job-3c903e3c-a7c8-58b4-aa79-489d4cb1a06b/inputData?sv=replica&sig=SCRUBBED","inputParams":{"shots":200},"isCancelling":false,"itemType":"Job","jobType":"QuantumComputing","metadata":null,"name":"qcompass-test-job-azure-ionq","outputDataFormat":"ionq.quantum-results.v1","outputDataUri":"http://127.0.0.1:5601/azure-blob/job-3c903e3c-a7c8-58b4-aa79-489d4cb1a06b/rawOutputData?sv=replica&sig=SCRUBBED","providerId":"IonQ","status":"Waiting","tags":[],"target":"ionq.simulator"}
+
+        '
+    headers:
+      Content-Type:
+      - application/json
+    status:
+      code: 200
+      message: OK
+- request:
+    body: null
+    headers: {}
+    method: GET
+    uri: http://127.0.0.1:5601/azure/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/replica/providers/Microsoft.Quantum/workspaces/replica/jobs/3c903e3c-a7c8-58b4-aa79-489d4cb1a06b?api-version=2026-01-15-preview
+  response:
+    body:
+      string: '{"beginExecutionTime":null,"cancellationTime":null,"containerUri":"http://127.0.0.1:5601/azure-blob/job-3c903e3c-a7c8-58b4-aa79-489d4cb1a06b?sv=replica&sig=SCRUBBED","costEstimate":null,"creationTime":"2026-12-22T00:00:00Z","endExecutionTime":null,"errorData":null,"id":"3c903e3c-a7c8-58b4-aa79-489d4cb1a06b","inputDataFormat":"ionq.circuit.v1","inputDataUri":"http://127.0.0.1:5601/azure-blob/job-3c903e3c-a7c8-58b4-aa79-489d4cb1a06b/inputData?sv=replica&sig=SCRUBBED","inputParams":{"shots":200},"isCancelling":false,"itemType":"Job","jobType":"QuantumComputing","metadata":null,"name":"qcompass-test-job-azure-ionq","outputDataFormat":"ionq.quantum-results.v1","outputDataUri":"http://127.0.0.1:5601/azure-blob/job-3c903e3c-a7c8-58b4-aa79-489d4cb1a06b/rawOutputData?sv=replica&sig=SCRUBBED","providerId":"IonQ","status":"Executing","tags":[],"target":"ionq.simulator"}
+
+        '
+    headers:
+      Content-Type:
+      - application/json
+    status:
+      code: 200
+      message: OK
+- request:
+    body: null
+    headers: {}
+    method: GET
+    uri: http://127.0.0.1:5601/azure/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/replica/providers/Microsoft.Quantum/workspaces/replica/jobs/3c903e3c-a7c8-58b4-aa79-489d4cb1a06b?api-version=2026-01-15-preview
+  response:
+    body:
+      string: '{"beginExecutionTime":null,"cancellationTime":null,"containerUri":"http://127.0.0.1:5601/azure-blob/job-3c903e3c-a7c8-58b4-aa79-489d4cb1a06b?sv=replica&sig=SCRUBBED","costEstimate":{"currencyCode":"USD","estimatedTotal":0.0,"events":[]},"creationTime":"2026-12-22T00:00:00Z","endExecutionTime":"2026-12-22T00:00:00Z","errorData":null,"id":"3c903e3c-a7c8-58b4-aa79-489d4cb1a06b","inputDataFormat":"ionq.circuit.v1","inputDataUri":"http://127.0.0.1:5601/azure-blob/job-3c903e3c-a7c8-58b4-aa79-489d4cb1a06b/inputData?sv=replica&sig=SCRUBBED","inputParams":{"shots":200},"isCancelling":false,"itemType":"Job","jobType":"QuantumComputing","metadata":null,"name":"qcompass-test-job-azure-ionq","outputDataFormat":"ionq.quantum-results.v1","outputDataUri":"http://127.0.0.1:5601/azure-blob/job-3c903e3c-a7c8-58b4-aa79-489d4cb1a06b/rawOutputData?sv=replica&sig=SCRUBBED","providerId":"IonQ","status":"Succeeded","tags":[],"target":"ionq.simulator"}
+
+        '
+    headers:
+      Content-Type:
+      - application/json
+    status:
+      code: 200
+      message: OK
+- request:
+    body: null
+    headers: {}
+    method: GET
+    uri: http://127.0.0.1:5601/azure/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/replica/providers/Microsoft.Quantum/workspaces/replica/jobs/3c903e3c-a7c8-58b4-aa79-489d4cb1a06b?api-version=2026-01-15-preview
+  response:
+    body:
+      string: '{"beginExecutionTime":null,"cancellationTime":null,"containerUri":"http://127.0.0.1:5601/azure-blob/job-3c903e3c-a7c8-58b4-aa79-489d4cb1a06b?sv=replica&sig=SCRUBBED","costEstimate":{"currencyCode":"USD","estimatedTotal":0.0,"events":[]},"creationTime":"2026-12-22T00:00:00Z","endExecutionTime":"2026-12-22T00:00:00Z","errorData":null,"id":"3c903e3c-a7c8-58b4-aa79-489d4cb1a06b","inputDataFormat":"ionq.circuit.v1","inputDataUri":"http://127.0.0.1:5601/azure-blob/job-3c903e3c-a7c8-58b4-aa79-489d4cb1a06b/inputData?sv=replica&sig=SCRUBBED","inputParams":{"shots":200},"isCancelling":false,"itemType":"Job","jobType":"QuantumComputing","metadata":null,"name":"qcompass-test-job-azure-ionq","outputDataFormat":"ionq.quantum-results.v1","outputDataUri":"http://127.0.0.1:5601/azure-blob/job-3c903e3c-a7c8-58b4-aa79-489d4cb1a06b/rawOutputData?sv=replica&sig=SCRUBBED","providerId":"IonQ","status":"Succeeded","tags":[],"target":"ionq.simulator"}
+
+        '
+    headers:
+      Content-Type:
+      - application/json
+    status:
+      code: 200
+      message: OK
+- request:
+    body: '{"containerName": "job-3c903e3c-a7c8-58b4-aa79-489d4cb1a06b", "blobName": "rawOutputData"}'
+    headers:
+      Content-Type:
+      - application/json
+    method: POST
+    uri: http://127.0.0.1:5601/azure/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/replica/providers/Microsoft.Quantum/workspaces/replica/storage/sasUri?api-version=2026-01-15-preview
+  response:
+    body:
+      string: '{"sasUri":"http://127.0.0.1:5601/azure-blob/job-3c903e3c-a7c8-58b4-aa79-489d4cb1a06b/rawOutputData?sv=replica&sig=SCRUBBED"}
+
+        '
+    headers:
+      Content-Type:
+      - application/json
+    status:
+      code: 200
+      message: OK
+- request:
+    body: null
+    headers: {}
+    method: GET
+    uri: http://127.0.0.1:5601/azure-blob/job-3c903e3c-a7c8-58b4-aa79-489d4cb1a06b/rawOutputData?sv=replica&sig=SCRUBBED
+  response:
+    body:
+      string: '{"histogram": {"0": 0.5, "3": 0.5}}'
+    headers:
+      Content-Range:
+      - bytes 0-34/35
+      Content-Type:
+      - application/octet-stream
+      ETag:
+      - '"0"'
+      Last-Modified:
+      - Tue, 22 Dec 2026 00:00:00 GMT
+      x-ms-blob-type:
+      - BlockBlob
+    status:
+      code: 206
+      message: PARTIAL CONTENT
+version: 1

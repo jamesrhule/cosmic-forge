@@ -1,0 +1,14 @@
+{
+  "job_id": "8a323869-a167-54d8-b9e3-ae2f8dec5234",
+  "kind": "replica",
+  "note": "SYNTHETIC. Our adapter and the provider's SDK against replica.py, a loopback stand-in with a seeded simulator. Not a provider's answer.",
+  "packages": {
+    "azure-quantum": "3.12.0"
+  },
+  "provider": "azure",
+  "recorded_on": "2026-12-22",
+  "sha256": "00fde61f7b666771199af8a0f8be0ac0c770db07b3d01c4d6a1fae6e1badb277",
+  "shots": 200,
+  "synthetic": true,
+  "target": "quantinuum.sim.h2-1sc"
+}

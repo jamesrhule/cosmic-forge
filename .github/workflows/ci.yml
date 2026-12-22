@@ -467,6 +467,55 @@ jobs:
         run: uv run --frozen ruff check packages
 
   # ── Not required on main ────────────────────────────────────────────
+  # The seven quantum providers' real SDKs (P2-01), which the other jobs leave
+  # out because Qiskit alone switches qfull-condmat's code path. The adapters run
+  # against replicas, the SDKs' own simulators and other projects' recordings;
+  # nothing here calls a provider (live-providers.yml does).
+  providers:
+    name: providers (real SDKs, no provider)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16.4
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
+      # A provider SDK that cannot be imported fails the job.
+      QCOMPASS_REQUIRE_PROVIDER_SDKS: "1"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+      - run: uv python install ${{ env.PYTHON_VERSION }}
+      - run: uv sync --frozen --all-packages --group dev --extra dev --extra qcompass --extra qpu --extra lightning
+      - name: licence gate over the provider SDKs
+        run: uv run --frozen --no-sync python scripts/licence_gate.py python
+      - name: adapters, router and worker
+        run: uv run --frozen --no-sync pytest -c pyproject.toml packages/qcompass-router -q
+
+  # The worker image of the class `qpu` (plan-author correction 3): every SDK
+  # imports beside the worker, and a Braket program runs on Amazon's simulator.
+  qpu-image:
+    name: qpu worker image (build · smoke)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: build
+        run: |
+          docker build -f docker/Dockerfile.cpu --target worker --build-arg QPU="--extra qpu" \
+            --build-arg REVISION=${{ github.sha }} -t qcompass-worker-qpu:ci .
+      - name: smoke test
+        run: docker run --rm --network none -i --entrypoint python qcompass-worker-qpu:ci - < scripts/qpu_image_smoke.py
+
   # The V2 gap (JAMES DECISION 23): runs the one test the slow audits leave out
   # and records what it says. Green while the test fails on its own assertion;
   # red when it passes (P1-08 can close) or could not measure anything.

@@ -1,0 +1,457 @@
+interactions:
+- request:
+    body: grant_type=urn%3Aibm%3Aparams%3Aoauth%3Agrant-type%3Aapikey&apikey=replica-ibm-quantum-token&response_type=cloud_iam
+    headers:
+      Content-Type:
+      - application/x-www-form-urlencoded
+    method: POST
+    uri: http://127.0.0.1:5601/ibm-iam/identity/token
+  response:
+    body:
+      string: '{"access_token":"REPLAYED-TOKEN","expiration":4102444800,"expires_in":3600,"refresh_token":"REPLAYED-TOKEN","scope":"ibm openid","token_type":"Bearer"}
+
+        '
+    headers:
+      Content-Type:
+      - application/json
+    status:
+      code: 200
+      message: OK
+- request:
+    body: '{"query": "service_name:quantum-computing", "fields": ["crn", "service_plan_unique_id", "name", "doc", "tags"]}'
+    headers:
+      content-type:
+      - application/json
+    method: POST
+    uri: http://127.0.0.1:5601/ibm-search/v3/resources/search?limit=100
+  response:
+    body:
+      string: '{"items":[{"crn":"crn:v1:bluemix:public:quantum-computing:us-east:a/replica:replica-instance::","doc":{"extensions":["ibm_manila"]},"name":"replica","service_plan_unique_id":"replica-plan","tags":[]}]}
+
+        '
+    headers:
+      Content-Type:
+      - application/json
+    status:
+      code: 200
+      message: OK
+- request:
+    body: null
+    headers: {}
+    method: GET
+    uri: http://127.0.0.1:5601/ibm-catalog/replica-plan
+  response:
+    body:
+      string: '{"metadata":{"pricing":{"type":"free"}},"overview_ui":{"en":{"display_name":"Open"}}}
+
+        '
+    headers:
+      Content-Type:
+      - application/json
+    status:
+      code: 200
+      message: OK
+- request:
+    body: grant_type=urn%3Aibm%3Aparams%3Aoauth%3Agrant-type%3Aapikey&apikey=replica-ibm-quantum-token&response_type=cloud_iam
+    headers:
+      Content-Type:
+      - application/x-www-form-urlencoded
+    method: POST
+    uri: http://127.0.0.1:5601/ibm-iam/identity/token
+  response:
+    body:
+      string: '{"access_token":"REPLAYED-TOKEN","expiration":4102444800,"expires_in":3600,"refresh_token":"REPLAYED-TOKEN","scope":"ibm openid","token_type":"Bearer"}
+
+        '
+    headers:
+      Content-Type:
+      - application/json
+    status:
+      code: 200
+      message: OK
+- request:
+    body: null
+    headers: {}
+    method: GET
+    uri: http://127.0.0.1:5601/ibm/experimental/backends?include_mocks=True
+  response:
+    body:
+      string: '{"devices":[{"name":"ibm_manila","queue_length":3,"status":{"name":"online"}},{"name":"ibm_fez","queue_length":3,"status":{"name":"online"}}]}
+
+        '
+    headers:
+      Content-Type:
+      - application/json
+    status:
+      code: 200
+      message: OK
+- request:
+    body: null
+    headers: {}
+    method: GET
+    uri: http://127.0.0.1:5601/ibm/experimental/backends?include_mocks=True
+  response:
+    body:
+      string: '{"devices":[{"name":"ibm_manila","queue_length":3,"status":{"name":"online"}},{"name":"ibm_fez","queue_length":3,"status":{"name":"online"}}]}
+
+        '
+    headers:
+      Content-Type:
+      - application/json
+    status:
+      code: 200
+      message: OK
+- request:
+    body: null
+    headers: {}
+    method: GET
+    uri: http://127.0.0.1:5601/ibm/experimental/backends/ibm_manila/configuration
+  response:
+    body:
+      string: '{"acquisition_latency":[],"allow_q_object":true,"backend_name":"ibm_manila","backend_version":"1.2.6","basis_gates":["cx","id","rz","sx","x"],"channels":{"acquire0":{"operates":{"qubits":[0]},"purpose":"acquire","type":"acquire"},"acquire1":{"operates":{"qubits":[1]},"purpose":"acquire","type":"acquire"},"acquire2":{"operates":{"qubits":[2]},"purpose":"acquire","type":"acquire"},"acquire3":{"operates":{"qubits":[3]},"purpose":"acquire","type":"acquire"},"acquire4":{"operates":{"qubits":[4]},"purpose":"acquire","type":"acquire"},"d0":{"operates":{"qubits":[0]},"purpose":"drive","type":"drive"},"d1":{"operates":{"qubits":[1]},"purpose":"drive","type":"drive"},"d2":{"operates":{"qubits":[2]},"purpose":"drive","type":"drive"},"d3":{"operates":{"qubits":[3]},"purpose":"drive","type":"drive"},"d4":{"operates":{"qubits":[4]},"purpose":"drive","type":"drive"},"m0":{"operates":{"qubits":[0]},"purpose":"measure","type":"measure"},"m1":{"operates":{"qubits":[1]},"purpose":"measure","type":"measure"},"m2":{"operates":{"qubits":[2]},"purpose":"measure","type":"measure"},"m3":{"operates":{"qubits":[3]},"purpose":"measure","type":"measure"},"m4":{"operates":{"qubits":[4]},"purpose":"measure","type":"measure"},"u0":{"operates":{"qubits":[0,1]},"purpose":"cross-resonance","type":"control"},"u1":{"operates":{"qubits":[1,0]},"purpose":"cross-resonance","type":"control"},"u2":{"operates":{"qubits":[1,2]},"purpose":"cross-resonance","type":"control"},"u3":{"operates":{"qubits":[2,1]},"purpose":"cross-resonance","type":"control"},"u4":{"operates":{"qubits":[2,3]},"purpose":"cross-resonance","type":"control"},"u5":{"operates":{"qubits":[3,2]},"purpose":"cross-resonance","type":"control"},"u6":{"operates":{"qubits":[3,4]},"purpose":"cross-resonance","type":"control"},"u7":{"operates":{"qubits":[4,3]},"purpose":"cross-resonance","type":"control"}},"clops":2819,"clops_h":"None","clops_v":2819,"conditional":false,"conditional_latency":[],"coords":[[1,2],[2,2],[3,2],[4,2],[5,2]],"coupling_map":[[0,1],[1,0],[1,2],[2,1],[2,3],[3,2],[3,4],[4,3]],"credits_required":true,"default_rep_delay":250.0,"description":"5
+        qubit device","discriminators":["hw_qmfk","linear_discriminator","quadratic_discriminator"],"dt":0.2222222222222222,"dtm":0.2222222222222222,"dynamic_reprate_enabled":true,"gates":[{"coupling_map":[[0],[1],[2],[3],[4]],"name":"id","parameters":[],"qasm_def":"gate id q { U(0, 0, 0) q; }"},{"coupling_map":[[0],[1],[2],[3],[4]],"name":"rz","parameters":["theta"],"qasm_def":"gate rz(theta) q { U(0, 0, theta) q; }"},{"coupling_map":[[0],[1],[2],[3],[4]],"name":"sx","parameters":[],"qasm_def":"gate sx q { U(pi/2, 3*pi/2, pi/2) q; }"},{"coupling_map":[[0],[1],[2],[3],[4]],"name":"x","parameters":[],"qasm_def":"gate x q { U(pi, 0, pi) q; }"},{"coupling_map":[[0,1],[1,0],[1,2],[2,1],[2,3],[3,2],[3,4],[4,3]],"name":"cx","parameters":[],"qasm_def":"gate cx q0, q1 { CX q0, q1; }"},{"name":"reset","parameters":null,"qasm_def":null}],"hamiltonian":{"description":"Qubits are modeled as Duffing oscillators. In this case, the system includes higher energy states, i.e. not just |0> and |1>. The Pauli
+        operators are generalized via the following set of transformations:\n\n$(\\mathbb{I}-\\sigma_{i}^z)/2 \\rightarrow O_i \\equiv b^\\dagger_{i} b_{i}$,\n\n$\\sigma_{+} \\rightarrow b^\\dagger$,\n\n$\\sigma_{-} \\rightarrow b$,\n\n$\\sigma_{i}^X \\rightarrow b^\\dagger_{i} + b_{i}$.\n\nQubits are coupled through resonator buses. The provided Hamiltonian has been projected into the zero excitation subspace of the resonator buses leading to an effective qubit-qubit flip-flop interaction. The qubit resonance frequencies in the Hamiltonian are the cavity dressed frequencies and not exactly what is returned by the backend defaults, which also includes the dressing due to the qubit-qubit interactions.\n\nQuantities are returned in angular frequencies, with units 2*pi*GHz.\n\nWARNING: Currently not all system Hamiltonian information is available to the public, missing values have been replaced with 0.\n","h_latex":"\\begin{align} \\mathcal{H}/\\hbar = & \\sum_{i=0}^{4}\\left(\\frac{\\omega_{q,i}}{2}(\\mathbb{I}-\\sigma_i^{z})+\\frac{\\Delta_{i}}{2}(O_i^2-O_i)+\\Omega_{d,i}D_i(t)\\sigma_i^{X}\\right)
+        \\\\ & + J_{0,1}(\\sigma_{0}^{+}\\sigma_{1}^{-}+\\sigma_{0}^{-}\\sigma_{1}^{+}) + J_{1,2}(\\sigma_{1}^{+}\\sigma_{2}^{-}+\\sigma_{1}^{-}\\sigma_{2}^{+}) + J_{2,3}(\\sigma_{2}^{+}\\sigma_{3}^{-}+\\sigma_{2}^{-}\\sigma_{3}^{+}) + J_{3,4}(\\sigma_{3}^{+}\\sigma_{4}^{-}+\\sigma_{3}^{-}\\sigma_{4}^{+}) \\\\ & + \\Omega_{d,0}(U_{0}^{(0,1)}(t))\\sigma_{0}^{X} + \\Omega_{d,1}(U_{1}^{(1,0)}(t)+U_{2}^{(1,2)}(t))\\sigma_{1}^{X} \\\\ & + \\Omega_{d,2}(U_{3}^{(2,1)}(t)+U_{4}^{(2,3)}(t))\\sigma_{2}^{X} + \\Omega_{d,3}(U_{6}^{(3,4)}(t)+U_{5}^{(3,2)}(t))\\sigma_{3}^{X} \\\\ & + \\Omega_{d,4}(U_{7}^{(4,3)}(t))\\sigma_{4}^{X} \\\\ \\end{align}","h_str":["_SUM[i,0,4,wq{i}/2*(I{i}-Z{i})]","_SUM[i,0,4,delta{i}/2*O{i}*O{i}]","_SUM[i,0,4,-delta{i}/2*O{i}]","_SUM[i,0,4,omegad{i}*X{i}||D{i}]","jq0q1*Sp0*Sm1","jq0q1*Sm0*Sp1","jq1q2*Sp1*Sm2","jq1q2*Sm1*Sp2","jq2q3*Sp2*Sm3","jq2q3*Sm2*Sp3","jq3q4*Sp3*Sm4","jq3q4*Sm3*Sp4","omegad1*X0||U0","omegad0*X1||U1","omegad2*X1||U2","omegad1*X2||U3","omegad3*X2||U4","omegad4*X3||U6","omegad2*X3||U5","omegad3*X4||U7"],"osc":{},"qub":{"0":3,"1":3,"2":3,"3":3,"4":3},"vars":{"delta0":-2.1653453348252345,"delta1":-2.169482392636701,"delta2":-2.1523131973287386,"delta3":-2.158766696668494,"delta4":-2.1495256907311115,"jq0q1":0.011845444218797994,"jq1q2":0.01196783968906386,"jq2q3":0.01240211395601237,"jq3q4":0.01218691037040823,"omegad0":0.9537132427085399,"omegad1":0.8125407307858323,"omegad2":1.039376041950564,"omegad3":0.8951192202073989,"omegad4":0.9133517255217689,"wq0":31.179405260046938,"wq1":30.397253343722692,"wq2":31.65027066777074,"wq3":31.107830898829153,"wq4":31.825452533599748}},"local":false,"max_experiments":300,"max_shots":100000,"meas_kernels":["hw_qmfk"],"meas_levels":[1,2],"meas_lo_range":[[6.663170819,7.663170819],[6.783276284,7.783276284],[6.718945583,7.718945583000001],[6.610101402000001,7.610101402000001],[6.8468927090000005,7.8468927090000005]],"meas_map":[[0,1,2,3,4]],"measure_esp_enabled":false,"memory":true,"multi_meas_enabled":true,"n_qubits":5,"n_registers":1,"n_uchannels":8,"online_date":"2021-04-28T04:00:00+00:00","open_pulse":true,"parallel_compilation":true,"parametric_pulses":["gaussian","gaussian_square","gaussian_square_drag","drag","constant"],"processor_type":{"family":"Falcon","revision":"5.11","segment":"L"},"quantum_volume":32,"qubit_channel_mapping":[["m0","u1","d0","u0"],["m1","u2","d1","u3","u1","u0"],["d2","u2","u5","m2","u4","u3"],["m3","u6","u7","u5","u4","d3"],["u7","m4","d4","u6"]],"qubit_lo_range":[[4.462356469801913,5.462356469801913],[4.337873126070111,5.337873126070111],[4.537297026972137,5.537297026972137],[4.450965056415457,5.450965056415457],[4.565178086858884,5.565178086858884]],"rep_delay_range":[0.0,500.0],"rep_times":[1000.0],"sample_name":"family:
+        Falcon, revision: 5.11, segment: L","simulator":false,"supported_features":["qobj","parameters","qasm3"],"supported_instructions":["cx","id","delay","measure","reset","rz","sx","x","if_else","for_loop","switch_case"],"timing_constraints":{"acquire_alignment":16,"granularity":16,"min_length":64,"pulse_alignment":16},"u_channel_lo":[[{"q":1,"scale":[1.0,0.0]}],[{"q":0,"scale":[1.0,0.0]}],[{"q":2,"scale":[1.0,0.0]}],[{"q":1,"scale":[1.0,0.0]}],[{"q":3,"scale":[1.0,0.0]}],[{"q":2,"scale":[1.0,0.0]}],[{"q":4,"scale":[1.0,0.0]}],[{"q":3,"scale":[1.0,0.0]}]],"uchannels_enabled":true,"url":"None"}
+
+        '
+    headers:
+      Content-Type:
+      - application/json
+    status:
+      code: 200
+      message: OK
+- request:
+    body: null
+    headers: {}
+    method: GET
+    uri: http://127.0.0.1:5601/ibm/experimental/backends/ibm_manila/properties
+  response:
+    body:
+      string: '{"backend_name":"ibm_manila","backend_version":"1.2.6","gates":[{"gate":"id","name":"id0","parameters":[{"date":"2024-05-27T04:32:35-03:00","name":"gate_error","unit":"","value":0.00015506593900605392},{"date":"2024-05-27T04:32:35-03:00","name":"gate_length","unit":"ns","value":35.55555555555556}],"qubits":[0]},{"gate":"id","name":"id1","parameters":[{"date":"2024-05-27T04:33:46-03:00","name":"gate_error","unit":"","value":0.000392193487309583},{"date":"2024-05-27T04:33:46-03:00","name":"gate_length","unit":"ns","value":35.55555555555556}],"qubits":[1]},{"gate":"id","name":"id2","parameters":[{"date":"2024-05-27T04:32:35-03:00","name":"gate_error","unit":"","value":0.0007458158897263205},{"date":"2024-05-27T04:32:35-03:00","name":"gate_length","unit":"ns","value":35.55555555555556}],"qubits":[2]},{"gate":"id","name":"id3","parameters":[{"date":"2024-05-27T04:33:46-03:00","name":"gate_error","unit":"","value":0.00021221916498544087},{"date":"2024-05-27T04:33:46-03:00","name":"gate_length","unit":"ns","value":35.55555555555556}],"qubits":[3]},{"gate":"id","name":"id4","parameters":[{"date":"2024-05-27T04:32:35-03:00","name":"gate_error","unit":"","value":0.0003538722158551261},{"date":"2024-05-27T04:32:35-03:00","name":"gate_length","unit":"ns","value":35.55555555555556}],"qubits":[4]},{"gate":"rz","name":"rz0","parameters":[{"date":"2024-05-27T15:27:23-03:00","name":"gate_error","unit":"","value":0},{"date":"2024-05-27T15:27:23-03:00","name":"gate_length","unit":"ns","value":0}],"qubits":[0]},{"gate":"rz","name":"rz1","parameters":[{"date":"2024-05-27T15:27:23-03:00","name":"gate_error","unit":"","value":0},{"date":"2024-05-27T15:27:23-03:00","name":"gate_length","unit":"ns","value":0}],"qubits":[1]},{"gate":"rz","name":"rz2","parameters":[{"date":"2024-05-27T15:27:23-03:00","name":"gate_error","unit":"","value":0},{"date":"2024-05-27T15:27:23-03:00","name":"gate_length","unit":"ns","value":0}],"qubits":[2]},{"gate":"rz","name":"rz3","parameters":[{"date":"2024-05-27T15:27:23-03:00","name":"gate_error","unit":"","value":0},{"date":"2024-05-27T15:27:23-03:00","name":"gate_length","unit":"ns","value":0}],"qubits":[3]},{"gate":"rz","name":"rz4","parameters":[{"date":"2024-05-27T15:27:23-03:00","name":"gate_error","unit":"","value":0},{"date":"2024-05-27T15:27:23-03:00","name":"gate_length","unit":"ns","value":0}],"qubits":[4]},{"gate":"sx","name":"sx0","parameters":[{"date":"2024-05-27T04:32:35-03:00","name":"gate_error","unit":"","value":0.00015506593900605392},{"date":"2024-05-27T04:32:35-03:00","name":"gate_length","unit":"ns","value":35.55555555555556}],"qubits":[0]},{"gate":"sx","name":"sx1","parameters":[{"date":"2024-05-27T04:33:46-03:00","name":"gate_error","unit":"","value":0.000392193487309583},{"date":"2024-05-27T04:33:46-03:00","name":"gate_length","unit":"ns","value":35.55555555555556}],"qubits":[1]},{"gate":"sx","name":"sx2","parameters":[{"date":"2024-05-27T04:32:35-03:00","name":"gate_error","unit":"","value":0.0007458158897263205},{"date":"2024-05-27T04:32:35-03:00","name":"gate_length","unit":"ns","value":35.55555555555556}],"qubits":[2]},{"gate":"sx","name":"sx3","parameters":[{"date":"2024-05-27T04:33:46-03:00","name":"gate_error","unit":"","value":0.00021221916498544087},{"date":"2024-05-27T04:33:46-03:00","name":"gate_length","unit":"ns","value":35.55555555555556}],"qubits":[3]},{"gate":"sx","name":"sx4","parameters":[{"date":"2024-05-27T04:32:35-03:00","name":"gate_error","unit":"","value":0.0003538722158551261},{"date":"2024-05-27T04:32:35-03:00","name":"gate_length","unit":"ns","value":35.55555555555556}],"qubits":[4]},{"gate":"x","name":"x0","parameters":[{"date":"2024-05-27T04:32:35-03:00","name":"gate_error","unit":"","value":0.00015506593900605392},{"date":"2024-05-27T04:32:35-03:00","name":"gate_length","unit":"ns","value":35.55555555555556}],"qubits":[0]},{"gate":"x","name":"x1","parameters":[{"date":"2024-05-27T04:33:46-03:00","name":"gate_error","unit":"","value":0.000392193487309583},{"date":"2024-05-27T04:33:46-03:00","name":"gate_length","unit":"ns","value":35.55555555555556}],"qubits":[1]},{"gate":"x","name":"x2","parameters":[{"date":"2024-05-27T04:32:35-03:00","name":"gate_error","unit":"","value":0.0007458158897263205},{"date":"2024-05-27T04:32:35-03:00","name":"gate_length","unit":"ns","value":35.55555555555556}],"qubits":[2]},{"gate":"x","name":"x3","parameters":[{"date":"2024-05-27T04:33:46-03:00","name":"gate_error","unit":"","value":0.00021221916498544087},{"date":"2024-05-27T04:33:46-03:00","name":"gate_length","unit":"ns","value":35.55555555555556}],"qubits":[3]},{"gate":"x","name":"x4","parameters":[{"date":"2024-05-27T04:32:35-03:00","name":"gate_error","unit":"","value":0.0003538722158551261},{"date":"2024-05-27T04:32:35-03:00","name":"gate_length","unit":"ns","value":35.55555555555556}],"qubits":[4]},{"gate":"cx","name":"cx4_3","parameters":[{"date":"2024-05-27T04:49:03-03:00","name":"gate_error","unit":"","value":0.005696275468624307},{"date":"2024-05-27T04:49:03-03:00","name":"gate_length","unit":"ns","value":298.66666666666663}],"qubits":[4,3]},{"gate":"cx","name":"cx3_4","parameters":[{"date":"2024-05-27T04:49:03-03:00","name":"gate_error","unit":"","value":0.005696275468624307},{"date":"2024-05-27T04:49:03-03:00","name":"gate_length","unit":"ns","value":334.22222222222223}],"qubits":[3,4]},{"gate":"cx","name":"cx2_3","parameters":[{"date":"2024-05-27T04:47:35-03:00","name":"gate_error","unit":"","value":0.011354122839193792},{"date":"2024-05-27T04:47:35-03:00","name":"gate_length","unit":"ns","value":355.55555555555554}],"qubits":[2,3]},{"gate":"cx","name":"cx3_2","parameters":[{"date":"2024-05-27T04:47:35-03:00","name":"gate_error","unit":"","value":0.011354122839193792},{"date":"2024-05-27T04:47:35-03:00","name":"gate_length","unit":"ns","value":391.1111111111111}],"qubits":[3,2]},{"gate":"cx","name":"cx1_2","parameters":[{"date":"2024-05-27T04:46:07-03:00","name":"gate_error","unit":"","value":0.01394038580879381},{"date":"2024-05-27T04:46:07-03:00","name":"gate_length","unit":"ns","value":469.3333333333333}],"qubits":[1,2]},{"gate":"cx","name":"cx2_1","parameters":[{"date":"2024-05-27T04:46:07-03:00","name":"gate_error","unit":"","value":0.01394038580879381},{"date":"2024-05-27T04:46:07-03:00","name":"gate_length","unit":"ns","value":504.88888888888886}],"qubits":[2,1]},{"gate":"cx","name":"cx0_1","parameters":[{"date":"2024-05-27T04:44:40-03:00","name":"gate_error","unit":"","value":0.008827712070629129},{"date":"2024-05-27T04:44:40-03:00","name":"gate_length","unit":"ns","value":277.3333333333333}],"qubits":[0,1]},{"gate":"cx","name":"cx1_0","parameters":[{"date":"2024-05-27T04:44:40-03:00","name":"gate_error","unit":"","value":0.008827712070629129},{"date":"2024-05-27T04:44:40-03:00","name":"gate_length","unit":"ns","value":312.88888888888886}],"qubits":[1,0]},{"gate":"reset","name":"reset0","parameters":[{"date":"2024-05-27T15:27:23-03:00","name":"gate_length","unit":"ns","value":5514.666666666666}],"qubits":[0]},{"gate":"reset","name":"reset1","parameters":[{"date":"2024-05-27T15:27:23-03:00","name":"gate_length","unit":"ns","value":5514.666666666666}],"qubits":[1]},{"gate":"reset","name":"reset2","parameters":[{"date":"2024-05-27T15:27:23-03:00","name":"gate_length","unit":"ns","value":5514.666666666666}],"qubits":[2]},{"gate":"reset","name":"reset3","parameters":[{"date":"2024-05-27T15:27:23-03:00","name":"gate_length","unit":"ns","value":5514.666666666666}],"qubits":[3]},{"gate":"reset","name":"reset4","parameters":[{"date":"2024-05-27T15:27:23-03:00","name":"gate_length","unit":"ns","value":5514.666666666666}],"qubits":[4]}],"general":[{"date":"2024-05-27T15:27:23-03:00","name":"jq_01","unit":"GHz","value":0.0018852610005410154},{"date":"2024-05-27T15:27:23-03:00","name":"zz_01","unit":"GHz","value":-4.756484075054853e-05},{"date":"2024-05-27T15:27:23-03:00","name":"jq_12","unit":"GHz","value":0.0019047408446458852},{"date":"2024-05-27T15:27:23-03:00","name":"zz_12","unit":"GHz","value":-6.33099737463569e-05},{"date":"2024-05-27T15:27:23-03:00","name":"jq_23","unit":"GHz","value":0.0019738577408883492},{"date":"2024-05-27T15:27:23-03:00","name":"zz_23","unit":"GHz","value":-4.836037402432575e-05},{"date":"2024-05-27T15:27:23-03:00","name":"jq_34","unit":"GHz","value":0.0019396070264683506},{"date":"2024-05-27T15:27:23-03:00","name":"zz_34","unit":"GHz","value":-4.954684818882286e-05}],"general_qlists":[],"last_update_date":"2024-05-27T15:27:23-03:00","qubits":[[{"date":"2024-05-27T04:30:14-03:00","name":"T1","unit":"us","value":131.5286444531517},{"date":"2024-05-27T04:31:21-03:00","name":"T2","unit":"us","value":102.20390054827382},{"date":"2024-05-27T15:27:23-03:00","name":"frequency","unit":"GHz","value":4.962356469801913},{"date":"2024-05-27T15:27:23-03:00","name":"anharmonicity","unit":"GHz","value":-0.3446254135384113},{"date":"2024-05-27T04:29:32-03:00","name":"readout_error","unit":"","value":0.0353},{"date":"2024-05-27T04:29:32-03:00","name":"prob_meas0_prep1","unit":"","value":0.05479999999999996},{"date":"2024-05-27T04:29:32-03:00","name":"prob_meas1_prep0","unit":"","value":0.0158},{"date":"2024-05-27T04:29:32-03:00","name":"readout_length","unit":"ns","value":5351.11111111111}],[{"date":"2024-05-27T04:30:14-03:00","name":"T1","unit":"us","value":124.53550487905082},{"date":"2024-05-27T04:31:59-03:00","name":"T2","unit":"us","value":79.01470497124718},{"date":"2024-05-27T15:27:23-03:00","name":"frequency","unit":"GHz","value":4.837873126070111},{"date":"2024-05-27T15:27:23-03:00","name":"anharmonicity","unit":"GHz","value":-0.34528384673896295},{"date":"2024-05-27T04:29:32-03:00","name":"readout_error","unit":"","value":0.02190000000000003},{"date":"2024-05-27T04:29:32-03:00","name":"prob_meas0_prep1","unit":"","value":0.03159999999999996},{"date":"2024-05-27T04:29:32-03:00","name":"prob_meas1_prep0","unit":"","value":0.0122},{"date":"2024-05-27T04:29:32-03:00","name":"readout_length","unit":"ns","value":5351.11111111111}],[{"date":"2024-05-27T04:30:14-03:00","name":"T1","unit":"us","value":158.6152374677565},{"date":"2024-05-27T04:31:21-03:00","name":"T2","unit":"us","value":25.150897893938303},{"date":"2024-05-27T15:27:23-03:00","name":"frequency","unit":"GHz","value":5.037297026972137},{"date":"2024-05-27T15:27:23-03:00","name":"anharmonicity","unit":"GHz","value":-0.3425512844367907},{"date":"2024-05-27T04:29:32-03:00","name":"readout_error","unit":"","value":0.09640000000000004},{"date":"2024-05-27T04:29:32-03:00","name":"prob_meas0_prep1","unit":"","value":0.12260000000000004},{"date":"2024-05-27T04:29:32-03:00","name":"prob_meas1_prep0","unit":"","value":0.0702},{"date":"2024-05-27T04:29:32-03:00","name":"readout_length","unit":"ns","value":5351.11111111111}],[{"date":"2024-05-27T04:30:14-03:00","name":"T1","unit":"us","value":179.10281957277218},{"date":"2024-05-27T04:31:59-03:00","name":"T2","unit":"us","value":54.36101156476186},{"date":"2024-05-27T15:27:23-03:00","name":"frequency","unit":"GHz","value":4.950965056415457},{"date":"2024-05-27T15:27:23-03:00","name":"anharmonicity","unit":"GHz","value":-0.34357839075695296},{"date":"2024-05-27T04:29:32-03:00","name":"readout_error","unit":"","value":0.014399999999999968},{"date":"2024-05-27T04:29:32-03:00","name":"prob_meas0_prep1","unit":"","value":0.0204},{"date":"2024-05-27T04:29:32-03:00","name":"prob_meas1_prep0","unit":"","value":0.008399999999999963},{"date":"2024-05-27T04:29:32-03:00","name":"readout_length","unit":"ns","value":5351.11111111111}],[{"date":"2024-05-27T04:30:14-03:00","name":"T1","unit":"us","value":144.67316223194067},{"date":"2024-05-27T04:31:21-03:00","name":"T2","unit":"us","value":40.33233257275118},{"date":"2024-05-27T15:27:23-03:00","name":"frequency","unit":"GHz","value":5.065178086858884},{"date":"2024-05-27T15:27:23-03:00","name":"anharmonicity","unit":"GHz","value":-0.3421076389828771},{"date":"2024-05-27T04:29:32-03:00","name":"readout_error","unit":"","value":0.01859999999999995},{"date":"2024-05-27T04:29:32-03:00","name":"prob_meas0_prep1","unit":"","value":0.02839999999999998},{"date":"2024-05-27T04:29:32-03:00","name":"prob_meas1_prep0","unit":"","value":0.0088},{"date":"2024-05-27T04:29:32-03:00","name":"readout_length","unit":"ns","value":5351.11111111111}]]}
+
+        '
+    headers:
+      Content-Type:
+      - application/json
+    status:
+      code: 200
+      message: OK
+- request:
+    body: null
+    headers: {}
+    method: GET
+    uri: http://127.0.0.1:5601/ibm/experimental/backends?include_mocks=True
+  response:
+    body:
+      string: '{"devices":[{"name":"ibm_manila","queue_length":3,"status":{"name":"online"}},{"name":"ibm_fez","queue_length":3,"status":{"name":"online"}}]}
+
+        '
+    headers:
+      Content-Type:
+      - application/json
+    status:
+      code: 200
+      message: OK
+- request:
+    body: null
+    headers: {}
+    method: GET
+    uri: http://127.0.0.1:5601/ibm/experimental/instances/usage
+  response:
+    body:
+      string: '{"usage_consumed_seconds":0,"usage_limit_reached":false,"usage_limit_seconds":600}
+
+        '
+    headers:
+      Content-Type:
+      - application/json
+    status:
+      code: 200
+      message: OK
+- request:
+    body: null
+    headers: {}
+    method: GET
+    uri: http://127.0.0.1:5601/ibm/experimental/backends/ibm_manila/status
+  response:
+    body:
+      string: '{"backend_version":"1.0.0","length_queue":3,"state":true,"status":"active"}
+
+        '
+    headers:
+      Content-Type:
+      - application/json
+    status:
+      code: 200
+      message: OK
+- request:
+    body: '{"program_id": "executor", "params": {"schema_version": "v2.0", "quantum_program": {"shots": 200, "circuits": {"b64_data": "eJwL9Az29gwRYmJjZIAAxoJCKEuGgTeNgQPIYAViJqggExKbDUQkZxYll2aW6Boamxib2b9U/B3ioitRXVvICNbIyMgINi6ZEawPyE1mwAQggxihGBsIinJPLEkFGcScBhXisP8JsQriCjyagyPgmqljEROmPrCZzgiLQAQLAzuyLBbbfFMTi0uLIDogwUKCDhaQDkZIKAPxfyCAuo2pEBbYDIX/oQAsxMzAzsiQmJecmZOT+B8JQA1nh0pB7UbiMqFywS4shDkTErIg/yLczgQAdspMyg==", "qpy_version": 18, "num_programs": 1}, "items": [{"item_type": "circuit", "circuit_arguments": {"data": "eJwDAAAAAAE=", "shape": [0], "dtype": "f64"}, "shape": [], "chunk_size": "auto"}], "semantic_role": "sampler_v2", "meas_level": "classified", "passthrough_data": {"post_processor": {"version": "v0.1", "twirling": false, "meas_type": "classified", "shots": 200, "circuits_metadata": [{}], "options": {"default_shots": 4096, "dynamical_decoupling": {"enable": false, "sequence_type": "XX", "extra_slack_distribution": "middle", "scheduling_method": "alap", "skip_reset_qubits":
+      false}, "execution": {"init_qubits": true, "rep_delay": null, "scheduler_timing": false, "stretch_values": false, "meas_type": "classified"}, "twirling": {"enable_gates": false, "enable_measure": false, "group": "pauli", "num_randomizations": "auto", "shots_per_randomization": "auto", "strategy": "active-accum"}, "max_execution_time": null, "simulator": {"angle_decimals": 5, "layer_noise_model": null, "seed_simulator": null, "warn_absent": true}, "experimental": {}, "environment": {"log_level": "WARNING", "job_tags": ["qcompass-test-job-ibm"], "private": false, "max_execution_time": null, "image": null}}}}}, "options": {"init_qubits": true, "rep_delay": null, "scheduler_timing": false, "stretch_values": false, "experimental": {}}}, "log_level": "WARNING", "backend": "ibm_manila", "tags": ["qcompass-test-job-ibm"]}'
+    headers:
+      Content-Type:
+      - application/json
+    method: POST
+    uri: http://127.0.0.1:5601/ibm/experimental/jobs
+  response:
+    body:
+      string: '{"backend":"ibm_manila","id":"replica67715b74e4825"}
+
+        '
+    headers:
+      Content-Type:
+      - application/json
+    status:
+      code: 200
+      message: OK
+- request:
+    body: grant_type=urn%3Aibm%3Aparams%3Aoauth%3Agrant-type%3Aapikey&apikey=replica-ibm-quantum-token&response_type=cloud_iam
+    headers:
+      Content-Type:
+      - application/x-www-form-urlencoded
+    method: POST
+    uri: http://127.0.0.1:5601/ibm-iam/identity/token
+  response:
+    body:
+      string: '{"access_token":"REPLAYED-TOKEN","expiration":4102444800,"expires_in":3600,"refresh_token":"REPLAYED-TOKEN","scope":"ibm openid","token_type":"Bearer"}
+
+        '
+    headers:
+      Content-Type:
+      - application/json
+    status:
+      code: 200
+      message: OK
+- request:
+    body: '{"query": "service_name:quantum-computing", "fields": ["crn", "service_plan_unique_id", "name", "doc", "tags"]}'
+    headers:
+      content-type:
+      - application/json
+    method: POST
+    uri: http://127.0.0.1:5601/ibm-search/v3/resources/search?limit=100
+  response:
+    body:
+      string: '{"items":[{"crn":"crn:v1:bluemix:public:quantum-computing:us-east:a/replica:replica-instance::","doc":{"extensions":["ibm_manila"]},"name":"replica","service_plan_unique_id":"replica-plan","tags":[]}]}
+
+        '
+    headers:
+      Content-Type:
+      - application/json
+    status:
+      code: 200
+      message: OK
+- request:
+    body: null
+    headers: {}
+    method: GET
+    uri: http://127.0.0.1:5601/ibm-catalog/replica-plan
+  response:
+    body:
+      string: '{"metadata":{"pricing":{"type":"free"}},"overview_ui":{"en":{"display_name":"Open"}}}
+
+        '
+    headers:
+      Content-Type:
+      - application/json
+    status:
+      code: 200
+      message: OK
+- request:
+    body: grant_type=urn%3Aibm%3Aparams%3Aoauth%3Agrant-type%3Aapikey&apikey=replica-ibm-quantum-token&response_type=cloud_iam
+    headers:
+      Content-Type:
+      - application/x-www-form-urlencoded
+    method: POST
+    uri: http://127.0.0.1:5601/ibm-iam/identity/token
+  response:
+    body:
+      string: '{"access_token":"REPLAYED-TOKEN","expiration":4102444800,"expires_in":3600,"refresh_token":"REPLAYED-TOKEN","scope":"ibm openid","token_type":"Bearer"}
+
+        '
+    headers:
+      Content-Type:
+      - application/json
+    status:
+      code: 200
+      message: OK
+- request:
+    body: null
+    headers: {}
+    method: GET
+    uri: http://127.0.0.1:5601/ibm/experimental/backends?include_mocks=True
+  response:
+    body:
+      string: '{"devices":[{"name":"ibm_manila","queue_length":3,"status":{"name":"online"}},{"name":"ibm_fez","queue_length":3,"status":{"name":"online"}}]}
+
+        '
+    headers:
+      Content-Type:
+      - application/json
+    status:
+      code: 200
+      message: OK
+- request:
+    body: null
+    headers: {}
+    method: GET
+    uri: http://127.0.0.1:5601/ibm/experimental/jobs/replica67715b74e4825?exclude_params=true
+  response:
+    body:
+      string: '{"backend":"ibm_manila","cost":600,"created":"2026-12-22T00:00:00Z","id":"replica67715b74e4825","program":{"id":"executor"},"state":{"status":"Queued"},"status":"Queued","tags":["qcompass-test-job-ibm"],"user_id":"SCRUBBED"}
+
+        '
+    headers:
+      Content-Type:
+      - application/json
+    status:
+      code: 200
+      message: OK
+- request:
+    body: null
+    headers: {}
+    method: GET
+    uri: http://127.0.0.1:5601/ibm/experimental/backends/ibm_manila/configuration
+  response:
+    body:
+      string: '{"acquisition_latency":[],"allow_q_object":true,"backend_name":"ibm_manila","backend_version":"1.2.6","basis_gates":["cx","id","rz","sx","x"],"channels":{"acquire0":{"operates":{"qubits":[0]},"purpose":"acquire","type":"acquire"},"acquire1":{"operates":{"qubits":[1]},"purpose":"acquire","type":"acquire"},"acquire2":{"operates":{"qubits":[2]},"purpose":"acquire","type":"acquire"},"acquire3":{"operates":{"qubits":[3]},"purpose":"acquire","type":"acquire"},"acquire4":{"operates":{"qubits":[4]},"purpose":"acquire","type":"acquire"},"d0":{"operates":{"qubits":[0]},"purpose":"drive","type":"drive"},"d1":{"operates":{"qubits":[1]},"purpose":"drive","type":"drive"},"d2":{"operates":{"qubits":[2]},"purpose":"drive","type":"drive"},"d3":{"operates":{"qubits":[3]},"purpose":"drive","type":"drive"},"d4":{"operates":{"qubits":[4]},"purpose":"drive","type":"drive"},"m0":{"operates":{"qubits":[0]},"purpose":"measure","type":"measure"},"m1":{"operates":{"qubits":[1]},"purpose":"measure","type":"measure"},"m2":{"operates":{"qubits":[2]},"purpose":"measure","type":"measure"},"m3":{"operates":{"qubits":[3]},"purpose":"measure","type":"measure"},"m4":{"operates":{"qubits":[4]},"purpose":"measure","type":"measure"},"u0":{"operates":{"qubits":[0,1]},"purpose":"cross-resonance","type":"control"},"u1":{"operates":{"qubits":[1,0]},"purpose":"cross-resonance","type":"control"},"u2":{"operates":{"qubits":[1,2]},"purpose":"cross-resonance","type":"control"},"u3":{"operates":{"qubits":[2,1]},"purpose":"cross-resonance","type":"control"},"u4":{"operates":{"qubits":[2,3]},"purpose":"cross-resonance","type":"control"},"u5":{"operates":{"qubits":[3,2]},"purpose":"cross-resonance","type":"control"},"u6":{"operates":{"qubits":[3,4]},"purpose":"cross-resonance","type":"control"},"u7":{"operates":{"qubits":[4,3]},"purpose":"cross-resonance","type":"control"}},"clops":2819,"clops_h":"None","clops_v":2819,"conditional":false,"conditional_latency":[],"coords":[[1,2],[2,2],[3,2],[4,2],[5,2]],"coupling_map":[[0,1],[1,0],[1,2],[2,1],[2,3],[3,2],[3,4],[4,3]],"credits_required":true,"default_rep_delay":250.0,"description":"5
+        qubit device","discriminators":["hw_qmfk","linear_discriminator","quadratic_discriminator"],"dt":0.2222222222222222,"dtm":0.2222222222222222,"dynamic_reprate_enabled":true,"gates":[{"coupling_map":[[0],[1],[2],[3],[4]],"name":"id","parameters":[],"qasm_def":"gate id q { U(0, 0, 0) q; }"},{"coupling_map":[[0],[1],[2],[3],[4]],"name":"rz","parameters":["theta"],"qasm_def":"gate rz(theta) q { U(0, 0, theta) q; }"},{"coupling_map":[[0],[1],[2],[3],[4]],"name":"sx","parameters":[],"qasm_def":"gate sx q { U(pi/2, 3*pi/2, pi/2) q; }"},{"coupling_map":[[0],[1],[2],[3],[4]],"name":"x","parameters":[],"qasm_def":"gate x q { U(pi, 0, pi) q; }"},{"coupling_map":[[0,1],[1,0],[1,2],[2,1],[2,3],[3,2],[3,4],[4,3]],"name":"cx","parameters":[],"qasm_def":"gate cx q0, q1 { CX q0, q1; }"},{"name":"reset","parameters":null,"qasm_def":null}],"hamiltonian":{"description":"Qubits are modeled as Duffing oscillators. In this case, the system includes higher energy states, i.e. not just |0> and |1>. The Pauli
+        operators are generalized via the following set of transformations:\n\n$(\\mathbb{I}-\\sigma_{i}^z)/2 \\rightarrow O_i \\equiv b^\\dagger_{i} b_{i}$,\n\n$\\sigma_{+} \\rightarrow b^\\dagger$,\n\n$\\sigma_{-} \\rightarrow b$,\n\n$\\sigma_{i}^X \\rightarrow b^\\dagger_{i} + b_{i}$.\n\nQubits are coupled through resonator buses. The provided Hamiltonian has been projected into the zero excitation subspace of the resonator buses leading to an effective qubit-qubit flip-flop interaction. The qubit resonance frequencies in the Hamiltonian are the cavity dressed frequencies and not exactly what is returned by the backend defaults, which also includes the dressing due to the qubit-qubit interactions.\n\nQuantities are returned in angular frequencies, with units 2*pi*GHz.\n\nWARNING: Currently not all system Hamiltonian information is available to the public, missing values have been replaced with 0.\n","h_latex":"\\begin{align} \\mathcal{H}/\\hbar = & \\sum_{i=0}^{4}\\left(\\frac{\\omega_{q,i}}{2}(\\mathbb{I}-\\sigma_i^{z})+\\frac{\\Delta_{i}}{2}(O_i^2-O_i)+\\Omega_{d,i}D_i(t)\\sigma_i^{X}\\right)
+        \\\\ & + J_{0,1}(\\sigma_{0}^{+}\\sigma_{1}^{-}+\\sigma_{0}^{-}\\sigma_{1}^{+}) + J_{1,2}(\\sigma_{1}^{+}\\sigma_{2}^{-}+\\sigma_{1}^{-}\\sigma_{2}^{+}) + J_{2,3}(\\sigma_{2}^{+}\\sigma_{3}^{-}+\\sigma_{2}^{-}\\sigma_{3}^{+}) + J_{3,4}(\\sigma_{3}^{+}\\sigma_{4}^{-}+\\sigma_{3}^{-}\\sigma_{4}^{+}) \\\\ & + \\Omega_{d,0}(U_{0}^{(0,1)}(t))\\sigma_{0}^{X} + \\Omega_{d,1}(U_{1}^{(1,0)}(t)+U_{2}^{(1,2)}(t))\\sigma_{1}^{X} \\\\ & + \\Omega_{d,2}(U_{3}^{(2,1)}(t)+U_{4}^{(2,3)}(t))\\sigma_{2}^{X} + \\Omega_{d,3}(U_{6}^{(3,4)}(t)+U_{5}^{(3,2)}(t))\\sigma_{3}^{X} \\\\ & + \\Omega_{d,4}(U_{7}^{(4,3)}(t))\\sigma_{4}^{X} \\\\ \\end{align}","h_str":["_SUM[i,0,4,wq{i}/2*(I{i}-Z{i})]","_SUM[i,0,4,delta{i}/2*O{i}*O{i}]","_SUM[i,0,4,-delta{i}/2*O{i}]","_SUM[i,0,4,omegad{i}*X{i}||D{i}]","jq0q1*Sp0*Sm1","jq0q1*Sm0*Sp1","jq1q2*Sp1*Sm2","jq1q2*Sm1*Sp2","jq2q3*Sp2*Sm3","jq2q3*Sm2*Sp3","jq3q4*Sp3*Sm4","jq3q4*Sm3*Sp4","omegad1*X0||U0","omegad0*X1||U1","omegad2*X1||U2","omegad1*X2||U3","omegad3*X2||U4","omegad4*X3||U6","omegad2*X3||U5","omegad3*X4||U7"],"osc":{},"qub":{"0":3,"1":3,"2":3,"3":3,"4":3},"vars":{"delta0":-2.1653453348252345,"delta1":-2.169482392636701,"delta2":-2.1523131973287386,"delta3":-2.158766696668494,"delta4":-2.1495256907311115,"jq0q1":0.011845444218797994,"jq1q2":0.01196783968906386,"jq2q3":0.01240211395601237,"jq3q4":0.01218691037040823,"omegad0":0.9537132427085399,"omegad1":0.8125407307858323,"omegad2":1.039376041950564,"omegad3":0.8951192202073989,"omegad4":0.9133517255217689,"wq0":31.179405260046938,"wq1":30.397253343722692,"wq2":31.65027066777074,"wq3":31.107830898829153,"wq4":31.825452533599748}},"local":false,"max_experiments":300,"max_shots":100000,"meas_kernels":["hw_qmfk"],"meas_levels":[1,2],"meas_lo_range":[[6.663170819,7.663170819],[6.783276284,7.783276284],[6.718945583,7.718945583000001],[6.610101402000001,7.610101402000001],[6.8468927090000005,7.8468927090000005]],"meas_map":[[0,1,2,3,4]],"measure_esp_enabled":false,"memory":true,"multi_meas_enabled":true,"n_qubits":5,"n_registers":1,"n_uchannels":8,"online_date":"2021-04-28T04:00:00+00:00","open_pulse":true,"parallel_compilation":true,"parametric_pulses":["gaussian","gaussian_square","gaussian_square_drag","drag","constant"],"processor_type":{"family":"Falcon","revision":"5.11","segment":"L"},"quantum_volume":32,"qubit_channel_mapping":[["m0","u1","d0","u0"],["m1","u2","d1","u3","u1","u0"],["d2","u2","u5","m2","u4","u3"],["m3","u6","u7","u5","u4","d3"],["u7","m4","d4","u6"]],"qubit_lo_range":[[4.462356469801913,5.462356469801913],[4.337873126070111,5.337873126070111],[4.537297026972137,5.537297026972137],[4.450965056415457,5.450965056415457],[4.565178086858884,5.565178086858884]],"rep_delay_range":[0.0,500.0],"rep_times":[1000.0],"sample_name":"family:
+        Falcon, revision: 5.11, segment: L","simulator":false,"supported_features":["qobj","parameters","qasm3"],"supported_instructions":["cx","id","delay","measure","reset","rz","sx","x","if_else","for_loop","switch_case"],"timing_constraints":{"acquire_alignment":16,"granularity":16,"min_length":64,"pulse_alignment":16},"u_channel_lo":[[{"q":1,"scale":[1.0,0.0]}],[{"q":0,"scale":[1.0,0.0]}],[{"q":2,"scale":[1.0,0.0]}],[{"q":1,"scale":[1.0,0.0]}],[{"q":3,"scale":[1.0,0.0]}],[{"q":2,"scale":[1.0,0.0]}],[{"q":4,"scale":[1.0,0.0]}],[{"q":3,"scale":[1.0,0.0]}]],"uchannels_enabled":true,"url":"None"}
+
+        '
+    headers:
+      Content-Type:
+      - application/json
+    status:
+      code: 200
+      message: OK
+- request:
+    body: null
+    headers: {}
+    method: GET
+    uri: http://127.0.0.1:5601/ibm/experimental/jobs/replica67715b74e4825?exclude_params=true
+  response:
+    body:
+      string: '{"backend":"ibm_manila","cost":600,"created":"2026-12-22T00:00:00Z","id":"replica67715b74e4825","program":{"id":"executor"},"state":{"status":"Running"},"status":"Running","tags":["qcompass-test-job-ibm"],"user_id":"SCRUBBED"}
+
+        '
+    headers:
+      Content-Type:
+      - application/json
+    status:
+      code: 200
+      message: OK
+- request:
+    body: null
+    headers: {}
+    method: GET
+    uri: http://127.0.0.1:5601/ibm/experimental/jobs/replica67715b74e4825?exclude_params=true
+  response:
+    body:
+      string: '{"backend":"ibm_manila","cost":600,"created":"2026-12-22T00:00:00Z","id":"replica67715b74e4825","program":{"id":"executor"},"state":{"status":"Completed"},"status":"Completed","tags":["qcompass-test-job-ibm"],"user_id":"SCRUBBED"}
+
+        '
+    headers:
+      Content-Type:
+      - application/json
+    status:
+      code: 200
+      message: OK
+- request:
+    body: null
+    headers: {}
+    method: GET
+    uri: http://127.0.0.1:5601/ibm/experimental/jobs/replica67715b74e4825?exclude_params=true
+  response:
+    body:
+      string: '{"backend":"ibm_manila","cost":600,"created":"2026-12-22T00:00:00Z","id":"replica67715b74e4825","program":{"id":"executor"},"state":{"status":"Completed"},"status":"Completed","tags":["qcompass-test-job-ibm"],"user_id":"SCRUBBED"}
+
+        '
+    headers:
+      Content-Type:
+      - application/json
+    status:
+      code: 200
+      message: OK
+- request:
+    body: null
+    headers: {}
+    method: GET
+    uri: http://127.0.0.1:5601/ibm/experimental/jobs/replica67715b74e4825?exclude_params=true
+  response:
+    body:
+      string: '{"backend":"ibm_manila","cost":600,"created":"2026-12-22T00:00:00Z","id":"replica67715b74e4825","program":{"id":"executor"},"state":{"status":"Completed"},"status":"Completed","tags":["qcompass-test-job-ibm"],"user_id":"SCRUBBED"}
+
+        '
+    headers:
+      Content-Type:
+      - application/json
+    status:
+      code: 200
+      message: OK
+- request:
+    body: null
+    headers: {}
+    method: GET
+    uri: http://127.0.0.1:5601/ibm/experimental/jobs/replica67715b74e4825?exclude_params=true
+  response:
+    body:
+      string: '{"backend":"ibm_manila","cost":600,"created":"2026-12-22T00:00:00Z","id":"replica67715b74e4825","program":{"id":"executor"},"state":{"status":"Completed"},"status":"Completed","tags":["qcompass-test-job-ibm"],"user_id":"SCRUBBED"}
+
+        '
+    headers:
+      Content-Type:
+      - application/json
+    status:
+      code: 200
+      message: OK
+- request:
+    body: null
+    headers: {}
+    method: GET
+    uri: http://127.0.0.1:5601/ibm/experimental/jobs/replica67715b74e4825/results
+  response:
+    body:
+      string: '{"data":[{"metadata":{"scheduler_timing":null,"stretch_values":null},"results":{"c":{"data":"eJwBMgDN/8AzMDzwwMDDw88zzwA//8gMwDAz8DPD83wwzAAADz8TD8A88w8wzMwAwzMPA8wPNA8wafcVOQ==","dtype":"bool","shape":[200,2]}}}],"metadata":{"chunk_timing":[]},"passthrough_data":{"post_processor":{"circuits_metadata":[{}],"meas_type":"classified","options":{"default_shots":4096,"dynamical_decoupling":{"enable":false,"extra_slack_distribution":"middle","scheduling_method":"alap","sequence_type":"XX","skip_reset_qubits":false},"environment":{"image":null,"job_tags":["qcompass-test-job-ibm"],"log_level":"WARNING","max_execution_time":null,"private":false},"execution":{"init_qubits":true,"meas_type":"classified","rep_delay":null,"scheduler_timing":false,"stretch_values":false},"experimental":{},"max_execution_time":null,"simulator":{"angle_decimals":5,"layer_noise_model":null,"seed_simulator":null,"warn_absent":true},"twirling":{"enable_gates":false,"enable_measure":false,"group":"pauli","num_randomizations":"auto","shots_per_randomization":"auto","strategy":"active-accum"}},"shots":200,"twirling":false,"version":"v0.1"}},"schema_version":"v2.0","semantic_role":"sampler_v2"}
+
+        '
+    headers:
+      Content-Type:
+      - application/json
+    status:
+      code: 200
+      message: OK
+- request:
+    body: null
+    headers: {}
+    method: GET
+    uri: http://127.0.0.1:5601/ibm/experimental/jobs/replica67715b74e4825/results
+  response:
+    body:
+      string: '{"data":[{"metadata":{"scheduler_timing":null,"stretch_values":null},"results":{"c":{"data":"eJwBMgDN/8AzMDzwwMDDw88zzwA//8gMwDAz8DPD83wwzAAADz8TD8A88w8wzMwAwzMPA8wPNA8wafcVOQ==","dtype":"bool","shape":[200,2]}}}],"metadata":{"chunk_timing":[]},"passthrough_data":{"post_processor":{"circuits_metadata":[{}],"meas_type":"classified","options":{"default_shots":4096,"dynamical_decoupling":{"enable":false,"extra_slack_distribution":"middle","scheduling_method":"alap","sequence_type":"XX","skip_reset_qubits":false},"environment":{"image":null,"job_tags":["qcompass-test-job-ibm"],"log_level":"WARNING","max_execution_time":null,"private":false},"execution":{"init_qubits":true,"meas_type":"classified","rep_delay":null,"scheduler_timing":false,"stretch_values":false},"experimental":{},"max_execution_time":null,"simulator":{"angle_decimals":5,"layer_noise_model":null,"seed_simulator":null,"warn_absent":true},"twirling":{"enable_gates":false,"enable_measure":false,"group":"pauli","num_randomizations":"auto","shots_per_randomization":"auto","strategy":"active-accum"}},"shots":200,"twirling":false,"version":"v0.1"}},"schema_version":"v2.0","semantic_role":"sampler_v2"}
+
+        '
+    headers:
+      Content-Type:
+      - application/json
+    status:
+      code: 200
+      message: OK
+- request:
+    body: null
+    headers: {}
+    method: GET
+    uri: http://127.0.0.1:5601/ibm/experimental/jobs/replica67715b74e4825/metrics
+  response:
+    body:
+      string: '{"usage":{"qpu_charge_time_seconds":1,"quantum_seconds":1,"status":"completed"}}
+
+        '
+    headers:
+      Content-Type:
+      - application/json
+    status:
+      code: 200
+      message: OK
+version: 1

@@ -127,6 +127,9 @@ def test_package_stores_migration_is_reversible_without_data_loss() -> None:
             " wall_seconds, provenance_hash, ok) values ('chemistry', 'keep-me', '0.2.0', now(), 1, 'h', true)"
         )
         conn.execute("insert into public.router_pricing_cache (provider) values ('ibm')")
+    # Two later ones add columns to tables this migration created: newest first.
+    rollback("20261223100200", url)
+    rollback("20261223100100", url)
     rollback("20261031170000", url)
     try:
         with psycopg.connect(url) as conn:
@@ -140,7 +143,7 @@ def test_package_stores_migration_is_reversible_without_data_loss() -> None:
         assert kept == [("keep-me",)], "R13: rollback must not drop data"
         assert priced == [("ibm",)]
     finally:
-        assert apply_migrations(url) == ["20261031170000"]
+        assert apply_migrations(url) == ["20261031170000", "20261223100100", "20261223100200"]
         restate_grants(url)
         with psycopg.connect(url, autocommit=True) as conn:
             for t in ("router_calibration_daily", "router_calibration_devices",
@@ -166,7 +169,9 @@ def test_worker_queue_migration_is_reversible_without_data_loss() -> None:
             (tenant,),
         )
     # 20261031200300, 20261102105000 and 20261221100000 replace functions this
-    # migration created (and add overloads of them): roll them back first, newest first.
+    # migration created (and add overloads of them), and 20261222150000 replaces one of
+    # them again: roll them back first, newest first.
+    rollback("20261222150000", url)
     rollback("20261221100000", url)
     rollback("20261102105000", url)
     rollback("20261031200300", url)
@@ -180,7 +185,7 @@ def test_worker_queue_migration_is_reversible_without_data_loss() -> None:
             assert conn.execute("select to_regproc('public.heartbeat_job')").fetchone()[0] is None
     finally:
         assert apply_migrations(url) == [
-            "20261031180000", "20261031200300", "20261102105000", "20261221100000"]
+            "20261031180000", "20261031200300", "20261102105000", "20261221100000", "20261222150000"]
         restate_grants(url)
         with psycopg.connect(url, autocommit=True) as conn:
             conn.execute("drop table if exists public._deprecated_job_events_20261031180000 cascade")

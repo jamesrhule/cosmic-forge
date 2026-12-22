@@ -7,6 +7,7 @@ that defers all SDK references to method bodies.
 
 from __future__ import annotations
 
+from .analog import AnalogProgram, blockade_pair
 from .azure import AzureAdapter
 from .base import (
     KIND_FIDELITY_PRIOR,
@@ -17,6 +18,7 @@ from .base import (
     ProviderKind,
 )
 from .braket import BraketAdapter
+from .circuits import Expectation, GateProgram
 from .ibm import IBMAdapter
 from .ionq import IonQAdapter
 from .iqm import IQMAdapter
@@ -59,10 +61,13 @@ __all__ = [
     "ALL_ADAPTERS",
     "KIND_FIDELITY_PRIOR",
     "KIND_QUEUE_PRIOR_S",
+    "AnalogProgram",
     "AzureAdapter",
     "AzureQuantumAdapter",
     "BackendInfo",
     "BraketAdapter",
+    "Expectation",
+    "GateProgram",
     "IBMAdapter",
     "IBMRuntimeAdapter",
     "IQMAdapter",
@@ -76,6 +81,7 @@ __all__ = [
     "ProviderKind",
     "QueRaAdapter",
     "QueraAdapter",
+    "blockade_pair",
     "default_adapters",
     "list_providers",
 ]
