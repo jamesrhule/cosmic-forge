@@ -134,6 +134,57 @@ def _without_label(symbol: str) -> str:
     return prefix + "".join(filter(str.isalpha, symbol[len(prefix):])).capitalize()
 
 
+def _holds_the_core(basis: str, element: str) -> bool:
+    """Whether ``basis`` can describe the innermost electrons of ``element``.
+
+    One electron at a bare nucleus has the energy -Z**2/2. A set for all
+    electrons gives at least 0.93 of it; one made for use with a core potential
+    has no such functions and gives 0.8 at most (measured over the 316 sets
+    PySCF 2.14.0 ships, for H, C, O, Si, Ti, Fe, Br, I and Au). The
+    relativistic sets for gold give 0.7: they are not right for the
+    non-relativistic methods here either.
+    """
+    import numpy as np
+    from pyscf import gto
+
+    z = int(gto.charge(element))
+    atom = gto.Mole()
+    atom.atom = [(element, (0.0, 0.0, 0.0))]
+    atom.basis = {element: [shell for shell in gto.basis.load(basis, element) if shell[0] == 0]}
+    atom.charge, atom.spin, atom.verbose = z - 1, 1, 0
+    atom.build(dump_input=False, parse_arg=False)
+    hamiltonian = atom.intor("int1e_kin") + atom.intor("int1e_nuc")
+    weights, vectors = np.linalg.eigh(atom.intor("int1e_ovlp"))
+    kept = weights > 1e-10
+    orthonormal = vectors[:, kept] / np.sqrt(weights[kept])
+    lowest = np.linalg.eigvalsh(orthonormal.T @ hamiltonian @ orthonormal)[0]
+    return bool(-2.0 * lowest / z**2 > 0.9)
+
+
+def _core_potentials(basis: str, elements: set[str]) -> dict[str, Any]:
+    """The effective core potential that ``basis`` comes with, for the elements that need one.
+
+    PySCF leaves it to the caller to ask for it, and warns on a log that is
+    switched off here: all electrons would go into valence functions.
+    """
+    from pyscf import gto
+
+    found: dict[str, Any] = {}
+    for element in sorted(elements):
+        try:
+            potential = gto.basis.load_ecp(basis, element)
+        except Exception:  # noqa: BLE001 - it knows no potential under this name
+            potential = None
+        if potential:
+            found[element] = potential
+        elif not _holds_the_core(basis, element):
+            raise InvalidMoleculeError("basis", (
+                f"for {element} this set needs a core potential PySCF does not have under its name, or a "
+                "relativistic method; choose another one, such as def2-svp"
+            ))
+    return found
+
+
 def build_molecule(geometry: str, basis: str | None, *, charge: int = 0, spin: int = 0) -> Any:
     """The built ``pyscf.gto.Mole``, or :class:`InvalidMoleculeError`.
 
@@ -167,8 +218,11 @@ def build_molecule(geometry: str, basis: str | None, *, charge: int = 0, spin: i
     mol.spin = spin
     mol.verbose = 0
     try:
+        elements = {gto.mole._std_symbol(s) for s in symbols if gto.charge(s) > 0}
+        potentials = _core_potentials(basis, elements)
+        mol.ecp = {symbol: potentials[e] for symbol in symbols if (e := gto.mole._std_symbol(symbol)) in potentials}
         mol.build(dump_input=False, parse_arg=False)
-    except MemoryError:
+    except (MemoryError, InvalidMoleculeError):
         raise
     except Exception:  # noqa: BLE001 - BasisNotFoundError, or what PySCF's parsers raise for odd names
         msg = "PySCF has no basis set of that name for every element in the geometry"
@@ -182,4 +236,11 @@ def build_molecule(geometry: str, basis: str | None, *, charge: int = 0, spin: i
     return mol
 
 
-__all__ = ["MAX_ATOMS", "MAX_SYMBOLS", "InvalidMoleculeError", "build_molecule", "parse_geometry"]
+def core_electrons(mol: Any) -> dict[str, int]:
+    """How many electrons of each element a core potential stands for; empty without one."""
+    from pyscf import gto
+
+    return {gto.mole._std_symbol(symbol): int(ecp[0]) for symbol, ecp in sorted(mol._ecp.items()) if ecp[0]}
+
+
+__all__ = ["MAX_ATOMS", "MAX_SYMBOLS", "InvalidMoleculeError", "build_molecule", "core_electrons", "parse_geometry"]

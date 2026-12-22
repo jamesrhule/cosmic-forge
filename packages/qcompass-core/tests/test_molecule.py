@@ -138,23 +138,27 @@ def _atoms(symbols: list[str], n: int = 500) -> str:
     return "; ".join(f"{symbols[i % len(symbols)]}{i + 1} {i % 10} {i // 10 % 10} {i // 100}.5" for i in range(n))
 
 
-@pytest.mark.parametrize(("geometry", "charge", "built"), [
-    (_atoms(["Rn"]), 0, True),
-    (_atoms(["Rn"]), -10_000_000, False),
-    # As many elements as are accepted, heavy ones.
-    (_atoms(["Rn", "At", "Po", "Bi", "Pb", "Tl", "Hg", "Au", "Pt", "Ir"]), 0, True),
-    ("Rn\nRn 1 1.5\nRn 2 1.5 1 100\n" + "\n".join(
-        f"Rn{i} {i - 1} 1.5 {i - 2} 100 {i - 3} 60" for i in range(4, 501)), 0, True),
-], ids=["labels", "labels-and-charge", "ten-elements", "z-matrix"])
-def test_the_most_expensive_molecule_is_cheap_to_build(geometry: str, charge: int, built: bool) -> None:
+@pytest.mark.parametrize(("geometry", "basis", "charge", "built"), [
+    (_atoms(["Xe"]), "ano-rcc", 0, True),
+    (_atoms(["Xe"]), "ano-rcc", -10_000_000, False),
+    # As many elements as are accepted, the heaviest this set is right for.
+    (_atoms(["Xe", "I", "Te", "Sb", "Sn", "In", "Cd", "Ag", "Pd", "Rh"]), "ano-rcc", 0, True),
+    # The same with a core potential each.
+    (_atoms(["Rn", "At", "Po", "Bi", "Pb", "Tl", "Hg", "Au", "Pt", "Ir"]), "def2-qzvpp", 0, True),
+    ("Xe\nXe 1 1.5\nXe 2 1.5 1 100\n" + "\n".join(
+        f"Xe{i} {i - 1} 1.5 {i - 2} 100 {i - 3} 60" for i in range(4, 501)), "ano-rcc", 0, True),
+], ids=["labels", "labels-and-charge", "ten-elements", "ten-core-potentials", "z-matrix"])
+def test_the_most_expensive_molecule_is_cheap_to_build(
+    geometry: str, basis: str, charge: int, built: bool,
+) -> None:
     """The API builds it at submit. PySCF read the basis set once for every label: about 5 s."""
     build_molecule(H2, "ano-rcc")  # imports PySCF
     started = time.process_time()
     if built:
-        assert build_molecule(geometry, "ano-rcc", charge=charge).natm == 500
+        assert build_molecule(geometry, basis, charge=charge).natm == 500
     else:
         with pytest.raises(InvalidMoleculeError, match="cannot hold"):
-            build_molecule(geometry, "ano-rcc", charge=charge)
+            build_molecule(geometry, basis, charge=charge)
     assert time.process_time() - started < 1.5
 
 

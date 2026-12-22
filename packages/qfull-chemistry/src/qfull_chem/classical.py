@@ -27,6 +27,7 @@ from qcompass_core.errors import ClassicalReferenceError
 from qcompass_core.m13_classical_reference import (
     InvalidMoleculeError,
     build_molecule,
+    core_electrons,
     require_converged,
 )
 
@@ -169,6 +170,7 @@ def _ccsd_t(problem: ChemistryProblem, canonical_hash: str) -> ClassicalOutcome:
             "e_hf": e_hf,
             "e_ccsd_corr": float(e_corr_ccsd),
             "e_t_correction": e_t,
+            **({"core_electrons": core} if (core := core_electrons(mol)) else {}),
         },
         method_used="CCSD(T)",
         warning=None,
