@@ -104,7 +104,7 @@ export function LatticeWithBondColors({ frame }: LatticeWithBondColorsProps) {
             <mesh key={s.index} position={[s.x - centre[0], s.y - centre[1], s.z]}>
               <sphereGeometry args={[0.18, 18, 14]} />
               <meshStandardMaterial
-                color={s.spin === null ? "#94a3b8" : s.spin > 0 ? "#fbbf24" : "#3b82f6"}
+                color={!s.spin ? "#94a3b8" : s.spin > 0 ? "#fbbf24" : "#3b82f6"}
               />
             </mesh>
           ))}

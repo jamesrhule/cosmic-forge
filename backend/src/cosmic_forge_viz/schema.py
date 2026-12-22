@@ -7,6 +7,8 @@ and router-branch ``cosmic_forge_viz``):
   the router-branch wire contract, which mirrors the frontend types in
   ``src/types/visualizer.ts`` (cosmology) and ``src/types/manifest.ts``
   (other domains).
+* A quantity a frame may lack is ``None`` by default, never 0: a real run
+  computes some of them only (P4-04, R7).
 * The agent-branch additions are kept: gravity and statmech frames,
   ``HepFrame.particle_obs``, ``NuclearFrame.model_domain``, the
   chemistry Slater flow matrix, and the ``VisualizationTimeline``
@@ -18,6 +20,8 @@ from __future__ import annotations
 from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
+
+from .accuracy_contract import CONTRACT_VERSION
 
 DomainName = Literal[
     "cosmology",
@@ -76,7 +80,10 @@ class _ModeSample(BaseModel):
     h_plus_im: float
     h_minus_re: float
     h_minus_im: float
-    alpha_sq_minus_beta_sq: float
+    chirality: float | None = Field(
+        default=None, description="(|h₊|² − |h₋|²)/(|h₊|² + |h₋|²), computed with the mode.",
+    )
+    alpha_sq_minus_beta_sq: float | None = None
     in_tachyonic_window: bool = False
     kk_level: int | None = None
 
@@ -86,31 +93,43 @@ class _SgwbSnapshot(BaseModel):
     f_Hz: list[float]
     Omega_gw: list[float]
     chirality: list[float]
+    stage: str | None = Field(default=None, description="What moment the spectrum is for.")
+    mean_chirality: float | None = None
+    f_Hz_is_placeholder: bool | None = None
+    note: str | None = None
 
 
 class _AnomalyIntegrand(BaseModel):
     model_config = ConfigDict(extra="forbid")
     k: list[float]
     integrand: list[float]
-    running_integral: list[float]
-    cutoff: float
+    running_integral: list[float] = Field(
+        description="Accumulated up to each k; the unit is the manifest's (a real run: the share of the band).",
+    )
+    cutoff: float | None = None
 
 
 class _LeptonFlow(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    chiral_gw: float
-    anomaly: float
-    delta_N_L: float
-    eta_B_running: float
+    chiral_gw: float | None = None
+    anomaly: float | None = None
+    delta_N_L: float | None = None
+    eta_B_running: float | None = None
+    links: list[float] | None = Field(
+        default=None, description="Relative widths of the three links, 0 to 1; None where they have no common unit.",
+    )
 
 
 class CosmologyFrame(BaseFrame):
     domain: Literal["cosmology"] = "cosmology"
-    t_cosmic_seconds: float = 0.0
+    t_cosmic_seconds: float | None = None
+    tau_conformal: float | None = None
     modes: list[_ModeSample] = Field(default_factory=list)
-    B_plus: float = 0.0
-    B_minus: float = 0.0
-    xi_dot_H: float = 0.0
+    A_plus: float | None = None
+    A_minus: float | None = None
+    B_plus: float | None = None
+    B_minus: float | None = None
+    xi_dot_H: float | None = None
     sgwb_snapshot: _SgwbSnapshot | None = None
     anomaly_integrand: _AnomalyIntegrand | None = None
     lepton_flow: _LeptonFlow | None = None
@@ -163,7 +182,7 @@ class _LatticeSite(BaseModel):
     x: float
     y: float
     z: float = 0.0
-    spin: float = 0.0
+    spin: float | None = None
 
 
 class _Bond(BaseModel):
@@ -202,8 +221,8 @@ class CondmatFrame(BaseFrame):
 class _Plaquette(BaseModel):
     model_config = ConfigDict(extra="forbid")
     cell: tuple[int, int, int]
-    flux: float
-    energy: float = 0.0
+    flux: float | None = None
+    energy: float | None = None
 
 
 class ParticleObservableEntry(BaseModel):
@@ -220,8 +239,8 @@ class ParticleObservableEntry(BaseModel):
 class HepFrame(BaseFrame):
     domain: Literal["hep"] = "hep"
     plaquettes: list[_Plaquette] = Field(default_factory=list)
-    chiral_condensate: float = 0.0
-    string_tension: float = 0.0
+    chiral_condensate: float | None = None
+    string_tension: float | None = None
     particle_obs: dict[str, ParticleObservableEntry] = Field(default_factory=dict)
 
 
@@ -232,14 +251,14 @@ class _ShellOccupation(BaseModel):
     model_config = ConfigDict(extra="forbid")
     shell: str
     n: float
-    energy_MeV: float = 0.0
+    energy_MeV: float | None = None
 
 
 class _LnvTracker(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    delta_L: float
-    delta_B: float
-    rate: float
+    delta_L: float | None = None
+    delta_B: float | None = None
+    rate: float | None = None
 
 
 class NuclearFrame(BaseFrame):
@@ -260,7 +279,10 @@ class _AtomPosition(BaseModel):
     x: float
     y: float
     z: float = 0.0
-    rydberg: bool = False
+    rydberg: bool | None = Field(
+        default=None, description="A definite state; None for a superposition, whose ``occupation`` says how much.",
+    )
+    occupation: float | None = None
 
 
 class _BlockadeRadius(BaseModel):
@@ -304,8 +326,8 @@ class GravityFrame(BaseFrame):
 
 class StatmechFrame(BaseFrame):
     domain: Literal["statmech"] = "statmech"
-    estimate: float = 0.0
-    sigma: float = 0.0
+    estimate: float | None = None
+    sigma: float | None = None
     truth: float | None = None
     history: list[float] = Field(default_factory=list)
 
@@ -328,6 +350,11 @@ class VisualizationManifest(BaseModel):
     """For cosmology runs: F1..F7. None for other domains."""
     bake_uri: str | None = None
     """Zarr store URI when `baker.bake_timeline` has been called."""
+    contract_version: int = CONTRACT_VERSION
+    transform_provenance: list[dict[str, Any]] = Field(
+        default_factory=list,
+        description="What was done to the engine's numbers before they were served (accuracy_contract.TransformStep).",
+    )
     metadata: dict[str, Any] = Field(default_factory=dict)
 
 

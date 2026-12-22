@@ -97,6 +97,8 @@ class LeptogenesisSimulation:
 
     def __init__(self, *, seed: int = 0, artifacts_root: Path | str | None = None):
         self._seed = int(seed)
+        # The raw module outputs by run id, for the visualizer's export; not part of a result.
+        self._pipelines: dict[str, Any] = {}
         self._artifacts_root = (
             Path(artifacts_root)
             if artifacts_root is not None
@@ -125,6 +127,7 @@ class LeptogenesisSimulation:
     def run(self, instance: CosmologyInstance, backend: object) -> CosmologyResult:
         t0 = time.perf_counter()
         pr = RunPipeline(seed=self._seed).run(instance.cfg)
+        self._pipelines[instance.run_id] = pr
         run_result = build_run_result(
             run_id=instance.run_id,
             cfg=instance.cfg,
@@ -176,6 +179,12 @@ class LeptogenesisSimulation:
             "wall_seconds": result.wall_seconds,
             "provenance_sidecar": str(result.sidecar_path),
         }
+
+    def viz_arrays(self, instance: CosmologyInstance, result: CosmologyResult) -> dict[str, Any]:
+        """What the visualizer draws of this run (``qcompass_core.viz``, ``ucgle_f1.viz_export``)."""
+        from ..viz_export import cosmology_source
+
+        return cosmology_source(self._pipelines[instance.run_id])
 
     @classmethod
     def manifest_schema(cls) -> dict[str, Any]:

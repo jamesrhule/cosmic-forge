@@ -72,26 +72,26 @@ def _heisenberg(p: HeisenbergParams, canonical_hash: str) -> ClassicalOutcome:
     return _heisenberg_dmrg(p, canonical_hash)
 
 
+def bond_terms(p: HeisenbergParams) -> list[tuple[int, int, list[tuple[float, np.ndarray, np.ndarray]]]]:
+    """The XXZ chain, bond by bond: (site i, site j, [(coefficient, operator at i, operator at j)])."""
+    sx = np.array([[0.0, 0.5], [0.5, 0.0]])
+    sy_imag = np.array([[0.0, -0.5], [0.5, 0.0]])  # imag part of S^y
+    sz = np.array([[0.5, 0.0], [0.0, -0.5]])
+    pairs = [(i, i + 1) for i in range(p.L - 1)]
+    if p.boundary == "periodic":
+        pairs.append((p.L - 1, 0))
+    # (-i)(i) on the imaginary parts of S^y S^y.
+    terms = [(p.J, sx, sx), (-p.J, sy_imag, sy_imag), (p.Jz, sz, sz)]
+    return [(i, j, terms) for i, j in pairs]
+
+
 def _heisenberg_ed(p: HeisenbergParams) -> tuple[float, dict[str, Any]]:
     """Build the XXZ Hamiltonian as a dense (2^L × 2^L) matrix."""
     L = p.L
     dim = 1 << L
     H = np.zeros((dim, dim), dtype=np.float64)
-
-    sx = np.array([[0.0, 0.5], [0.5, 0.0]])
-    sy_imag = np.array([[0.0, -0.5], [0.5, 0.0]])  # imag part of S^y
-    sz = np.array([[0.5, 0.0], [0.0, -0.5]])
-
-    pairs = [(i, i + 1) for i in range(L - 1)]
-    if p.boundary == "periodic":
-        pairs.append((L - 1, 0))
-
-    for i, j in pairs:
-        for op_a, op_b, coef in (
-            (sx, sx, p.J),
-            (sy_imag, sy_imag, -p.J),  # (-i)(i) on imaginary parts
-            (sz, sz, p.Jz),
-        ):
+    for i, j, terms in bond_terms(p):
+        for coef, op_a, op_b in terms:
             ops: list[np.ndarray] = [np.eye(2)] * L
             ops[i] = op_a
             ops[j] = op_b

@@ -1,8 +1,8 @@
 """Synthetic frame generators.
 
-Used by the test suite, the CLI ``demo``/``bake`` commands, the
-visualizer empty state, and the M8 qcompass visualization route until
-real run output is baked (P4-04). Output is deterministic for a given
+Used by the test suite, the CLI ``demo``/``bake`` commands, the bundled
+fixtures and the standalone dev server; never for a run the API computed
+(``cosmic_forge_viz.real``). Output is deterministic for a given
 (domain, seed, total_frames, options) tuple. Everything produced here
 is synthetic: manifests carry ``metadata["synthetic"] = True`` and
 timelines carry ``synthetic = True`` (R7).
@@ -14,7 +14,9 @@ import math
 import random
 import zlib
 from collections.abc import Iterable
+from typing import Any
 
+from .accuracy_contract import TransformStep
 from .formulas import (
     active_terms_for_variant,
     default_active_terms,
@@ -44,6 +46,15 @@ DOMAINS: tuple[str, ...] = (
 def stable_seed(text: str) -> int:
     """Process-independent seed from a string (``hash()`` is salted per process)."""
     return zlib.crc32(text.encode("utf-8")) & 0xFFFFFFFF
+
+
+def generated_step(domain: str) -> dict[str, Any]:
+    """The one transform-provenance step of a synthetic timeline: it was made up."""
+    prefix = "cosmology" if domain == "cosmology" else domain
+    return TransformStep(
+        quantity=prefix, op="generate", by="cosmic_forge_viz.fixtures.synthesize_frames",
+        detail="Synthetic: no engine computed these numbers.",
+    ).as_json()
 
 
 def _rng(seed: int) -> random.Random:
@@ -457,6 +468,7 @@ def synthesize_manifest(
         frame_count=total_frames,
         formula_variant=formula_variant,
         bake_uri=None,
+        transform_provenance=[generated_step(domain)],
         metadata={"phases": list(progression(domain)), "seed": seed, "synthetic": True},
     )
 
