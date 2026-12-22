@@ -213,3 +213,117 @@ still has to confirm the image change.
   electrons) was not done after 25 minutes of CPU time. A run that reaches the worker's limit (3600 s) ends without an energy.
 - The two AFQMC tests add 5 to 6 minutes to the CI job `packages` on idle CPUs (it takes 2 to 3 now; its limit is 30).
 - block2 needs about 1.2 GB on disk in the job `gpl runners`.
+
+## P2-04: transforms with real add-ons
+
+Evidence: `docs/build/evidence/P2-04.md`. Status: **DONE**, merged with `build/w2-integration` at `4f69ea8`. The CI job
+`container images (build · smoke)` still has to confirm the image change.
+
+### What exists now
+
+| | |
+|---|---|
+| `qcompass_router.transforms` | `pytket`, `aqc_tensor`, `obp`, `mpf`, `cutting` on the libraries' real interfaces. Before, none of the four did anything; `cutting` said "applied" and had not |
+| `transforms.program.Program` | what to run when the answer is no single circuit, and how to read the values from the counts of any provider |
+| `TransformRecord` | `applied`, `error_bound`, `sampling_overhead`, `circuits`, two-qubit and compiled depths, the libraries' versions. Every number is measured |
+| `Router.plan` | the decision and the program to submit. `decide` threw the transformed circuit away |
+| `error_mitigation_config`, `enqueue_qpu_job(error_mitigation_config=…)` | the records travel with the transformed circuit through `qpu.submit` into the run's provenance |
+| `qcompass_bench.circuits`, `scripts/transform_depths.py` | three manifests as circuits, and the recorded measurements |
+| placeholders | in all five plugins a placeholder's energy is no `quantum_energy`; "auto" takes no placeholder path (condmat, hep, nuclear) |
+
+### Decisions (proposals for a Decision-by-build number)
+
+1. **SCIENCE-22. A record says what happened, and counts a gain only against a compiler.**
+   - *Decision.* `applied` is true only when the program changed. Depths are given as the adapters send the circuit and
+     after Qiskit's default compiler. A transform that costs accuracy or shots is kept only if it also wins after compiling.
+     `fidelity_loss` is what was reached, `error_bound` null where nobody knows one (MPF).
+   - *Why.* R7. Measured on unoptimised circuits, pytket halves them; Qiskit's compiler does the same for nothing.
+   - *Pinned by.* `test_a_circuit_no_transform_can_improve_is_left_as_it_is`, `test_aqc_records_the_fidelity_it_reached`,
+     `test_pytket_gives_the_same_circuit_with_fewer_two_qubit_layers`.
+2. **SCIENCE-23. Observables are needed for three of the five transforms, and a program of several circuits is a type of its own.**
+   - *Decision.* MPF, OBP and cutting are not maps from a circuit to a circuit. They return a `Program`. Without
+     observables they do nothing and say so. `apply_transforms` still returns a circuit where that is the whole answer.
+   - *Why.* A shorter circuit whose observable changed is a wrong answer to the old question.
+   - *Pinned by.* `test_a_circuit_read_as_counts_says_what_the_others_need`, `test_transforms_chain_and_their_bounds_carry_the_weights`.
+3. **SCIENCE-24. OBP's own truncation is not used.** It drops terms it reports as kept (evidence, "Two defects"). The
+   add-on moves one slice at a time; dropping and counting is done here. *Pinned by*
+   `test_obp_moves_an_expectation_value_by_no_more_than_it_records`,
+   `test_obp_s_own_budgets_are_not_used_because_they_are_wrong`, which fails when upstream repairs it.
+4. **SCIENCE-25. Transforms run before the job is queued, in a worker.** `qpu.submit` gets the finished circuit and the
+   records. *Why.* An attempt that is repeated must send the same program, and compiling takes minutes. *Pinned by*
+   `test_the_provenance_keeps_what_was_done_to_the_program`.
+5. **SCIENCE-26. The automatic stack is `obp`, `pytket`, `cutting`.** It was `cutting`, `obp`. *Why.* Cutting has to be last, and for
+   a circuit read as counts only pytket can do anything; the adapters other than IBM's send a circuit without optimising it.
+   *Pinned by* `test_the_router_shortens_a_circuit_too_deep_for_every_device`.
+6. **SCIENCE-27. "auto" takes no path whose kernel is a placeholder, and no plugin returns a placeholder's energy.**
+   - *Decision.* Each kernel's name is a constant, `KERNEL`; `qcompass_core.quantum_path` decides. A ticket that builds a real
+     kernel gives it a name, and "auto" takes it again. An explicit `ibm` still runs and says that nothing ran there.
+   - *Why.* Qiskit in the image switches condmat, hep and nuclear to `ibm`. The API and the bench already withheld the
+     number; the plugin's result and its sidecar file did not.
+   - *Pinned by.* `test_a_placeholder_quantum_path_never_reports_a_quantum_result` (every plugin and preference),
+     `test_resolve_path_hubbard_auto_falls_back`, `test_auto_takes_no_path_that_computes_nothing` (hep, nuclear).
+7. **SCIENCE-28. The bench circuits are written well.** Even bonds before odd ones; the time, the start and the
+   observables are chosen here, because the manifests have none. The Schwinger circuit has the electric field that the plugin's
+   kernel lacks (P2-09). *Pinned by* `test_the_circuits_are_written_well_before_they_are_measured`,
+   `test_the_schwinger_hamiltonian_gives_the_paper_s_vacuum`.
+8. **SCIENCE-29. The four add-ons and pytket stay as PLAN names them (R10), although their upstream ends.** mpf, obp, cutting and utils are archived
+   at the beginning of 2027; `qiskit-addon-aqc-tensor` 0.3.2 of 2026-12-11 is the last release under that name and goes
+   on as `qiskit-aqc`. The scouting pass did not see the second. All work today and are pinned; look again when
+   Qiskit 3 comes, when `qiskit-ibm-runtime` moves the module obp imports (its warning says it will), or at an advisory. `pytket-qiskit` is the
+   bridge between the two, not named in PLAN.
+
+### Corrected tests
+
+| Test | Old | New |
+|---|---|---|
+| `test_gate0_restorations.py::test_module_apply_forwards_kwargs_to_addon` (3 cases → 6) | patched a stand-in with `cut_wires(circuit, **kwargs)`, `backpropagate(circuit, **kwargs)`, `trotter_circuit(circuit, **kwargs)`, and `assert seen == {"custom_option": 3}` | the real functions with a spy: each keyword reaches the one that takes it, and the call works. The old ones do not exist or have other signatures (`backpropagate(observables, slices, *, …)`, `cut_wires(circuit, /)`; mpf has no `trotter_circuit`), so the test passed while no transform ran |
+| `…::test_module_apply_forwards_named_parameters_like_6b` (3 → 4) | `assert seen == named` on the same stand-in | a named parameter changes the result, for all four, and the record has its value |
+| `…::test_aqc_tensor_apply_forwards_kwargs_to_optimise` | `assert out == "compiled"` from a stand-in `optimise` | the keywords arrive in SciPy's `minimize`; the add-on has no `optimise` and keeps its objective in a submodule |
+| `test_domain_result_labels.py::test_a_placeholder_quantum_path_never_reports_a_quantum_result` | a run that took the classical path had to be gravity or statmech | or "auto" (SCIENCE-27). Added: `stored["quantum_energy"] is None` |
+| `qfull-condmat …::test_resolve_path_hubbard_auto_falls_back` | `in {"ibm", "classical"}`, true for every environment | with the SDKs importable: classical while the kernel is a placeholder, `ibm` and `analog` once it has a name |
+
+Both copies of A-router-6 keep their tests and have three new ones with the real add-ons. No skip marker was added.
+
+### Removals with replacement
+
+| Removed | Replaced by |
+|---|---|
+| `transforms._common.call_first`, which looked for functions by name | the real calls in each module |
+| `apply_mpf`'s default `order=4` | `order=2`, that of the formula given, as the add-on means it |
+| `fidelity_loss = 1 - target_fidelity` | the fidelity reached |
+| `auto_select_transforms`' lists, in an order that cannot run (`mpf` last) | the same thresholds, `mpf` first, `cutting` last, and `pytket` |
+| `Router._transform_records` | `Router._transformed`, which also keeps the circuit |
+
+### Shared files changed
+
+- `docker/Dockerfile.cpu`, `docker/Dockerfile.cuda12`: `--extra transforms`. The merge with P2-01 had a conflict in
+  that line; `${QPU}` is kept.
+- `.github/workflows/ci.yml`: `--extra transforms` in `UV_SYNC` and in the job `providers`, whose environment runs the same
+  router tests; the two comments that said why it was left out.
+- `scripts/container_smoke.sh`: step 7 runs all five transforms in the worker image.
+- `scripts/python_audit_exceptions.toml`: the review of orjson that its entry asked for. obp needs `qiskit-ibm-runtime`, which brings
+  orjson (one critical advisory, no fixed release) into every image. The transforms never call it
+  (`test_the_transforms_never_reach_orjson`).
+- `packages/qcompass-router/pyproject.toml`: mypy's list of untyped modules. No lock changed.
+- `packages/qcompass-router/src/qcompass_router/{router,decision,__init__}.py` and `backend/src/ucgle_f1/qpu_jobs.py`
+  (lane router; its tickets were merged when this was done): the diff is in the ticket's result.
+- `backend/tests/data/citations.json`: two uses of arXiv:2308.04481.
+
+### What others need
+
+- **P2-07 to P2-11.** Set `KERNEL` to the new kernel's name. To send a circuit: `Router.plan(…, circuit=Expectation(…),
+  transforms=[…])`, one `enqueue_qpu_job` for each of `program.circuits()`, and `program.expectation_values(counts)`. No
+  plugin calls it yet, and there is no parent run that gathers the jobs of one program.
+- **P2-08.** The OTOC manifest's signal has not crossed the chain at t = 2 (0.99998), and the plugin's kernel starts from a
+  state that does not move. For hardware choose a later time or a nearer site.
+- **P2-14.** `bench_circuits()` can go into the nightly run; `mqt_bench.py` still calls a signature that mqt-bench 2.4 does not have.
+- **Frontend.** `transforms_applied` on the wire is still null; the records are in `error_mitigation_config`, which the
+  provenance panel shows as JSON. If names are listed, take those with `applied`.
+
+### Remaining
+
+- Nothing here needs James. CI-PENDING: `container images (build · smoke)`.
+- Some cut circuits measure or reset a qubit before the end. Every cloud adapter refuses those (`circuits.gate_program`),
+  so a cut program runs only on the local simulator; its record says how many. IBM's devices could run them.
+- MPF assumes short enough steps and has no error bound; nothing here checks the assumption for a user's circuit.
+- `aqc_tensor` took 20 s to 2 minutes on the bench circuits, on a machine shared with three other lanes. It gives up after 120 s unless told otherwise.

@@ -6,6 +6,8 @@ import math
 from typing import Any
 
 from ..decision import TransformRecord
+from ..job_protocol import UnsupportedProgram
+from ..providers import circuits
 from ._common import Outcome, run_addon_transform
 from .program import CutPart, NotApplicable, Part, Program
 
@@ -32,8 +34,10 @@ def apply_cutting(
     measurement basis). Other keywords are fields of the
     add-on's ``OptimizationParameters`` (``max_backjumps``, ``gate_lo``, ``wire_lo``). Every
     experiment of the decomposition is made, none is drawn at random, so the result is
-    exact but for the statistical error. Some experiments measure a qubit before the end;
-    an adapter that only sends final measurements refuses those.
+    exact but for the statistical error.
+
+    Some experiments measure or reset a qubit before the end. The cloud adapters send
+    final measurements only and refuse those; the local simulator runs them.
     """
 
     def _call(program: Program) -> Outcome:
@@ -50,10 +54,14 @@ def apply_cutting(
         }
         limits = (max_sampling_overhead, max_experiments)
         cut = [_cut(part, max_subcircuit_width, search, limits) for part in parts]
+        out = program.with_parts(piece for piece, _ in cut)
+        early = sum(not _only_final_measurements(c) for c in out.circuits())
         return Outcome(
-            program.with_parts(piece for piece, _ in cut),
+            out,
             sampling_overhead=max(overhead for _, overhead in cut),
-            notes=f"At most {max_subcircuit_width} qubits at a time.",
+            notes=f"At most {max_subcircuit_width} qubits at a time."
+            + (f" {early} circuits measure or reset a qubit before the end: no cloud adapter sends those."
+               if early else ""),
             for_depth=False,
         )
 
@@ -63,6 +71,14 @@ def apply_cutting(
          "max_experiments": max_experiments, "seed": seed, **addon_kwargs},
         needs=("qiskit_addon_cutting",), call=_call, observables=observables,
     )
+
+
+def _only_final_measurements(circuit: Any) -> bool:
+    try:
+        circuits._only_final_measurements(circuit)
+    except UnsupportedProgram:
+        return False
+    return True
 
 
 def _cut(

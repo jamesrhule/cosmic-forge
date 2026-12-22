@@ -1,7 +1,7 @@
 """The bench circuits are the manifests' problems, and what the transforms do to them is recorded (P2-04).
 
 ``docs/build/evidence/P2-04-depths.json`` is written by ``scripts/transform_depths.py``.
-Its rows are measured again here, except the four minutes of approximate compiling.
+Its rows are measured again here, except the three minutes of approximate compiling.
 """
 
 from __future__ import annotations
@@ -111,7 +111,7 @@ def test_the_circuits_are_written_well_before_they_are_measured() -> None:
         SparsePauliOp.from_sparse_list(bonds, num_qubits=10),
         synthesis=SuzukiTrotter(order=2, reps=chain.steps), time=chain.time,
     ), inplace=True)
-    ours, careless = (as_program(c).depths[1].sent_two_qubit for c in (chain.circuit, along))
+    ours, careless = (as_program(c).depths[1].two_qubit for c in (chain.circuit, along))
     assert (ours, careless) == (123, 963)
 
 

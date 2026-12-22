@@ -180,7 +180,7 @@ needs, and the API and worker images have it.
 | `aqc_tensor` | qiskit-addon-aqc-tensor | better with an `ansatz`, a shallower circuit to start from | a circuit for almost the same state | the fidelity it records; minutes from about ten qubits |
 | `obp` | qiskit-addon-obp | `observables` | a shorter circuit, larger observables | at most `threshold` of error; more bases to measure |
 | `mpf` | qiskit-addon-mpf | `observables`, `family` (the circuit for any number of steps) and `steps` | several shallow circuits with weights | shots; no error bound |
-| `cutting` | qiskit-addon-cutting | `observables` | many narrow circuits | shots, exponentially in the number of cuts |
+| `cutting` | qiskit-addon-cutting | `observables` | many narrow circuits | shots, exponentially in the number of cuts; some circuits measure before the end, which only the local simulator runs |
 
 `mpf` has to be the first and `cutting` the last. The result is a circuit where that
 is the whole answer, and otherwise a `Program`: run each of its `circuits()` and give

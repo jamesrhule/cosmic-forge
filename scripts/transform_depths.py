@@ -127,7 +127,7 @@ def fewer_steps(bench: BenchCircuit) -> list[dict[str, Any]]:
     for steps in (1, 2, 3, 5, 10, bench.steps):
         program = as_program(bench.family(steps), bench.observables)
         out.append({
-            "circuit": bench.id, "steps": steps, "compiled_two_qubit_depth": program.depths[1].sent_two_qubit,
+            "circuit": bench.id, "steps": steps, "compiled_two_qubit_depth": program.depths[1].two_qubit,
             "error": max(abs(v - e) for v, e in zip(values(program), exact, strict=True)),
         })
     return out

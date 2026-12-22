@@ -78,7 +78,7 @@ def circuit_depth(circuit: Any) -> int:
     with contextlib.suppress(Exception):
         from .program import as_program
 
-        return as_program(circuit).depths[0].sent
+        return as_program(circuit).depths[0].total
     if isinstance(circuit, str):
         return qasm_depth(circuit)
     # A circuit whose depth() raises falls through to len(); best effort.
@@ -92,12 +92,12 @@ def circuit_depth(circuit: Any) -> int:
         return 0
 
 
-@dataclass(frozen=True, order=True)
+@dataclass(frozen=True)
 class Depths:
     """How deep the deepest circuit of a program is (see the module docstring)."""
 
-    sent: int
-    sent_two_qubit: int
+    total: int
+    two_qubit: int
 
     @staticmethod
     def of(circuit: Any) -> Depths:
@@ -122,7 +122,7 @@ def _bodies(program: Program) -> list[Any]:
 def compiled(program: Program) -> Depths:
     """The deepest circuit of ``program`` after Qiskit's default compiler."""
     each = [Depths.of(_compile(c, basis=COMPILED_BASIS, level=2)) for c in _bodies(program)]
-    return Depths(max(d.sent for d in each), max(d.sent_two_qubit for d in each))
+    return Depths(max(d.total for d in each), max(d.two_qubit for d in each))
 
 
 def measure(program: Program) -> Depths:
@@ -130,7 +130,7 @@ def measure(program: Program) -> Depths:
     from ..providers.circuits import BASIS
 
     each = [Depths.of(_compile(c, basis=BASIS, level=0)) for c in _bodies(program)]
-    return Depths(max(d.sent for d in each), max(d.sent_two_qubit for d in each))
+    return Depths(max(d.total for d in each), max(d.two_qubit for d in each))
 
 
 @contextmanager
@@ -192,11 +192,11 @@ def run_addon_transform(
         after = more.pop("after", before)
         return TransformRecord(
             name=name, parameters=plain, notes=notes, runtime_ms=ms[0], versions=versions,
-            depth_before=before[0].sent, depth_after=after[0].sent,
-            two_qubit_depth_before=before[0].sent_two_qubit, two_qubit_depth_after=after[0].sent_two_qubit,
-            compiled_depth_before=before[1].sent, compiled_depth_after=after[1].sent,
-            compiled_two_qubit_depth_before=before[1].sent_two_qubit,
-            compiled_two_qubit_depth_after=after[1].sent_two_qubit,
+            depth_before=before[0].total, depth_after=after[0].total,
+            two_qubit_depth_before=before[0].two_qubit, two_qubit_depth_after=after[0].two_qubit,
+            compiled_depth_before=before[1].total, compiled_depth_after=after[1].total,
+            compiled_two_qubit_depth_before=before[1].two_qubit,
+            compiled_two_qubit_depth_after=after[1].two_qubit,
             **more,
         )
 
@@ -250,11 +250,11 @@ def _distribution(module: str) -> str:
 
 def _shallower(before: Depths, after: Depths) -> bool:
     """Two-qubit layers count first: most of a device's error is in them."""
-    return (after.sent_two_qubit, after.sent) < (before.sent_two_qubit, before.sent)
+    return (after.two_qubit, after.total) < (before.two_qubit, before.total)
 
 
 def _layers(d: Depths) -> str:
-    return f"{d.sent} layers, {d.sent_two_qubit} of two-qubit gates"
+    return f"{d.total} layers, {d.two_qubit} of two-qubit gates"
 
 
 def _said(exc: Exception) -> str:

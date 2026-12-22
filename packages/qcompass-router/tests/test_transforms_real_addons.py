@@ -22,6 +22,7 @@ from qiskit import QuantumCircuit
 from qiskit.quantum_info import SparsePauliOp, Statevector
 
 from qcompass_router import LocalAerAdapter, Router, RouterRequest, apply_transforms
+from qcompass_router.job_protocol import UnsupportedProgram
 from qcompass_router.providers.circuits import Expectation, gate_program, to_openqasm2
 from qcompass_router.router import DEFAULT_AUTO_TRANSFORMS
 from qcompass_router.transforms import Program, auto_select_transforms, circuit_depth
@@ -235,6 +236,14 @@ def test_cutting_gives_narrow_circuits_whose_results_add_up() -> None:
     assert max(c.num_qubits for c in program.circuits()) == 2 < circuit.num_qubits
     # γ² = (1 + 2 sin θ)² for a gate of angle θ.
     assert record.error_bound == 0.0 and record.sampling_overhead == pytest.approx((1 + 2 * np.sin(0.9)) ** 2)
+    # Two of the six experiments of a cut gate measure in the middle; the adapters refuse them.
+    refused = 0
+    for each in program.circuits():
+        try:
+            gate_program(each)
+        except UnsupportedProgram:
+            refused += 1
+    assert refused > 0 and f" {refused} circuits measure or reset a qubit before the end" in record.notes
     shots = 20_000
     values = np.array(program.expectation_values(depths.sample(program.circuits(), shots)))
     truth = exact(circuit, asked)
