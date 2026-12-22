@@ -409,3 +409,64 @@ Coverage is kept or raised in each.
 - The live view was never used against a real Supabase project: with its pooler each look is a round trip, so the latency there is the network's.
 - WebSocket viewers per tenant are not limited. Each costs a place in a list and a socket, and each run watched costs one reader (about 40 small queries a second).
 - The seam between M2 and M1 (decision 13) and the synthetic demos are as P4-04 left them.
+
+## Repair after the verification
+
+Evidence: `docs/build/evidence/P4-04.md`, "Repair after the verification"; the replay's socket in `docs/build/evidence/P4-05.md`.
+
+| Finding | State |
+|---|---|
+| P4-04 MEDIUM: an OTOC run's export has no bound | closed, and the same for the other plugins' exports (41) |
+| P4-04 MEDIUM: OTOC frames repeat the history; the API unpacks all of it for every request | closed (42) |
+| P4-04 MEDIUM: the Result page raises Ω_GW below 10⁻²⁵ | closed, with the source check over the whole app (43) |
+| P4-04 MEDIUM: the bundled assistant gives the old made-up results | closed (44) |
+| P4-05 LOW: the 60 s limit on a socket covers live frames only | closed: the lines were touched anyway. Every message goes through one function with that limit |
+| P4-04 LOW: with two runs the phase-space legend states run A's colour scale only | open, "Remaining" |
+| P4-05 NIT: a job stands between `docs-site` and its comment in `ci.yml` | open, "Remaining" |
+
+### Decisions (proposals for a Decision-by-build number)
+
+41. **What follows a run has 120 seconds, and each export a bound of its own.** (narrows 11: this work is still not counted by the tenant's plan, which is why it must be short.) An OTOC run is drawn at 128 times at
+    most and says so in its notes; a sparse solver stops after 500 restarts and the page says that the lowest states lie too close together. The limit is a constant of the worker, not a setting. *Pinned by*
+    `test_export_bounds.py`, `test_viz_timelines.py::test_what_follows_a_run_has_a_time_limit_of_its_own`.
+42. **A timeline has at most 8 MiB unpacked,** for every plan. The plans' own limits (10 MiB to 1 GiB) count what a store takes packed and stay as they are; no timeline an engine makes comes near either. A larger one is not kept, and the page says why.
+    *Pinned by* `test_export_bounds.py`, `test_viz_timelines.py::test_a_timeline_no_server_should_unpack_is_neither_baked_nor_opened`, `test_viz_docs.py`.
+43. **The page never puts a number of its own in place of a served one:** no floor, no ceiling, no `?? 0`. A value without a logarithm is left out of a logarithmic plot. *Pinned by* `accuracyContract.test.ts`, which reads the whole app but `store/`,
+    and `detector-curves.test.tsx`.
+44. **The offline assistant's answers are written from the bundled files,** and each says that it is scripted. They stay flagged synthetic: no model wrote them. *Pinned by* `chatTranscripts.test.ts`,
+    `test_cosmology_fixtures.py::test_the_offline_assistant_says_what_the_files_say`.
+
+### Corrected tests
+
+| Test | Old | New | Why the old one was wrong |
+|---|---|---|---|
+| `chatDrawer.test.tsx` "… Summarise the audit" | `findByText(/All 15 audit checks pass/)` | `findByText(/12 of 15 audit checks pass/)` | it pinned the made-up audit of a run whose own file has 12 of 15 and a blocking failure |
+| `chatOwner.test.tsx` "while it is written, when it is cut off, …" | "All 15 audit checks" after 100 lines, "tolerance band" not yet | "12 of 15 audit checks" after 25 lines, "This answer is scripted" not yet | the same text. A line is a word now and was a letter, so an answer takes about four seconds and not ten |
+| `accuracyContract.test.ts` | a list of views; `Math.max` and `Math.min` allowed with any argument | the whole app but `store/`; names are followed; a constant bound or stand-in is refused; five more examples it must find | it let the clamp of `sgwb-plot.tsx` through |
+
+### Removals with replacement
+
+| Removed | Replaced by |
+|---|---|
+| the floor of 10⁻²⁵ in `sgwb-plot.tsx` | `onLogAxis`, as in the visualizer's panel |
+| the nine scripted answers with made-up results | the same nine tools, from the files. The report is the JSON file that exists, not "a PDF"; the suggestion is the scan the engine's own `suggest_next_parameter_scan` makes, without a promise about the audit |
+
+### Shared and other lanes' files touched
+
+- `packages/qfull-condmat/src/qfull_cm/viz_arrays.py`, `packages/qfull-amo/src/qfull_amo/viz_arrays.py`, `packages/qfull-statmech/src/qfull_stat/viz_arrays.py`: the exports only, no kernel.
+- `backend/src/ucgle_f1/worker.py`: `TIMELINE_SECONDS`, `Worker(timeline_seconds=…)`, four lines in `_wait_child`, one `except` in `handle_viz_bake`.
+- No lock, `pyproject.toml`, `package.json`, workflow, migration or SDK change.
+
+### What others need
+
+- **P2-06 to P2-11.** `viz_arrays` must be short whatever the inputs: look for each number of the manifest without an upper limit (`n_steps`, `n_samples`) and each iterative solver. Frames that repeat a history are fine while their
+  number is fixed. `test_export_bounds.py` is the place for the test.
+- **Coordinator, for LESSONS.** "Work after the paid part has no limit: an export or a cache fill that repeats a computation step by step, or a reader that unpacks all to show a part." Caught by `test_export_bounds.py` and the worker's own limit.
+
+### Remaining
+
+- LOW: with two runs overlaid each run's points are coloured on its own scale, and the phase-space legend states run A's only (`panel-phase-space.tsx`).
+- NIT: `.github/workflows/ci.yml`: the comment of `docs-site` stands above `detector-curves`.
+- `packages/qcompass-bench/…/manifests/cosmology/gb-off-control.yaml` says that the ξ = 0 run "asserts F_GB → 0". The engine gives 2.04·10⁻¹⁶ with and without ξ. The file is not this lane's.
+- The golden images can't be compared here: they are CI's browsers' pictures, and this machine's Chromium draws text differently (the cosmology ones, whose panels the
+  repair did not touch, differ here as well). The markup of the four changed panels is the same as before for every bundled timeline.
