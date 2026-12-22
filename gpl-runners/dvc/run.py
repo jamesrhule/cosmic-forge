@@ -6,7 +6,7 @@ The arguments are DVC's own. What this adds:
 
 * no telemetry, no update check, and no configuration but the repository's, so that the machine's
   other DVC settings do not decide where data goes;
-* the remote ``store``, the private bucket ``run-artifacts`` of the Supabase project in
+* the remote ``store``, the private bucket ``dvc-store`` of the Supabase project in
   ``SUPABASE_URL``, with ``SUPABASE_SERVICE_ROLE_KEY``. The key is in a file only this user can
   read, for as long as the command runs, and out of the environment of the stages DVC starts.
 """
@@ -20,17 +20,18 @@ from pathlib import Path
 
 STORE = """\
 ['remote "store"']
-    url = {url}/storage/v1/object/run-artifacts/dvc
+    url = {url}/storage/v1/object/dvc-store
     auth = custom
     custom_auth_header = Authorization
     password = Bearer {key}
+    verify = true
 """
 
 
 def main(arguments: list[str]) -> int:
     url = os.environ.pop("SUPABASE_URL", "").rstrip("/")
     key = os.environ.pop("SUPABASE_SERVICE_ROLE_KEY", "")
-    if "store" in arguments and not (url and key):
+    if {"store", "-rstore", "--remote=store"} & set(arguments) and not (url and key):
         missing = "SUPABASE_SERVICE_ROLE_KEY" if url else "SUPABASE_URL"
         print(f"BLOCKED-ON-JAMES:{missing} (the DVC remote 'store')", file=sys.stderr)
         return 3

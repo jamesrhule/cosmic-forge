@@ -73,6 +73,20 @@ def test_a_chain_that_does_not_converge_is_an_error() -> None:
         run_posterior(replace(REQUEST, max_samples=60))
 
 
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"start": {"x": "lambda: __import__('os').system('true')", "y": -2.0}},
+        {"step": {"x": "1.0*2", "y": 0.01}},
+        {"prior_bounds": {"x y": (0.0, 1.0)}, "start": None, "step": None},
+    ],
+)
+def test_text_never_reaches_cobaya(change: dict[str, object]) -> None:
+    """It evaluates a string where a number or a function may stand."""
+    with pytest.raises(GplToolError, match="could not convert string to float|not a parameter's name"):
+        run_posterior(replace(REQUEST, **change))
+
+
 def test_a_likelihood_that_is_not_a_number_stops_the_run() -> None:
     with pytest.raises(ValueError, match="not a number"):
         run_posterior(replace(REQUEST, log_likelihood=lambda x, y: math.nan))

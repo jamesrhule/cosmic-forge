@@ -189,7 +189,7 @@ def test_the_store_is_the_private_bucket_and_the_key_stays_out_of_reach(
     assert "DVC_NO_ANALYTICS=1" in environment and "SUPABASE" not in environment
 
     pushed = dvc("push", "-r", "store", "backend/large/dvc.yaml", env=secrets)
-    prefix = "/storage/v1/object/run-artifacts/dvc/files/md5/"
+    prefix = "/storage/v1/object/dvc-store/files/md5/"
     assert len(server.objects) == 2 and server.refused == []
     for path, body in server.objects.items():
         assert path.startswith(prefix)
@@ -200,12 +200,20 @@ def test_the_store_is_the_private_bucket_and_the_key_stays_out_of_reach(
     pulled = dvc("pull", "-r", "store", "backend/large/dvc.yaml", env=secrets)
     assert (project / "backend/large/large.txt").read_text(encoding="utf-8") == "0123456789\n"
 
-    # Neither on the terminal nor in a file of the project.
-    assert not [text for run in (said, pushed, pulled) for text in (run.stdout, run.stderr) if KEY in text]
-    assert not [p for p in project.rglob("*") if p.is_file() and KEY.encode() in p.read_bytes()]
-
+    # A wrong key is an error, not a store without the objects.
     dvc("push", "-r", "store", "backend/large/dvc.yaml", env=secrets | {"SUPABASE_SERVICE_ROLE_KEY": "wrong"}, code=1)
     assert server.refused
+
+    # An object that is not what the lock names is not taken.
+    (project / "backend/large/large.txt").unlink()
+    shutil.rmtree(project / ".dvc/cache")
+    server.objects |= dict.fromkeys(server.objects, b"something else")
+    pulled_wrong = dvc("pull", "-r", "store", "backend/large/dvc.yaml", env=secrets, code=1)
+    assert not (project / "backend/large/large.txt").exists()
+
+    # Neither on the terminal nor in a file of the project.
+    assert not [text for run in (said, pushed, pulled, pulled_wrong) for text in (run.stdout, run.stderr) if KEY in text]
+    assert not [p for p in project.rglob("*") if p.is_file() and KEY.encode() in p.read_bytes()]
 
 
 @pytest.mark.parametrize(("env", "missing"), [

@@ -29,11 +29,14 @@ def mcmc(
     names = list(bounds)
     params: dict[str, dict[str, object]] = {}
     for name, (low, high) in bounds.items():
-        params[name] = {"prior": {"min": low, "max": high}}
+        # Cobaya evaluates text it finds where a number or a function may stand.
+        if not name.isidentifier():
+            raise ValueError(f"not a parameter's name: {name!r}")
+        params[name] = {"prior": {"min": float(low), "max": float(high)}}
         if start:
-            params[name]["ref"] = start[name]
+            params[name]["ref"] = float(start[name])
         if step:
-            params[name]["proposal"] = step[name]
+            params[name]["proposal"] = float(step[name])
     info = {
         "likelihood": {
             "client": {
