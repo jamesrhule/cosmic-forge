@@ -1,4 +1,4 @@
-"""S-cm-2: Heisenberg L=10 ED matches the canonical ground state.
+"""S-cm-2: the exact-diagonalisation energy of the open L=10 Heisenberg chain.
 
 The infinite periodic isotropic chain has 1/4 - ln 2 = -0.4431 per site
 (cond-mat/9809163, Eq. 13). Ten sites with open ends have -0.4258; we
