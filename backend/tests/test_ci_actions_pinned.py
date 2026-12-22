@@ -123,7 +123,7 @@ def test_jobs_and_dependency_review_settings_are_unchanged() -> None:
         # Only what gpl-runners/ may lock; test_gpl_boundary.py keeps these out
         # of every other lock.
         "allow-dependencies-licenses": (
-            "pkg:pypi/healpy, pkg:pypi/cosmogw, pkg:pypi/py-bobyqa, pkg:pypi/pygit2,"
+            "pkg:pypi/healpy, pkg:pypi/cosmogw, pkg:pypi/pytransport, pkg:pypi/py-bobyqa, pkg:pypi/pygit2,"
             " pkg:pypi/grandalf, pkg:pypi/asyncssh, pkg:pypi/dulwich, pkg:pypi/block2"
         ),
     }

@@ -68,9 +68,10 @@ highprec = [
   "python-flint>=0.6",
 ]
 # Multi-field scalar backend adapter.
-# PyTransport 3.0 (github.com/Zer095/PyTransport3.0) is not published to
-# any package index, so it cannot be a resolvable extra; install it by
-# hand — see docs/qcompass/optional-backends.md. The extra stays (empty)
+# PyTransport 3.0 (github.com/Zer095/PyTransport3.0) has GPL-3.0-or-later
+# notices in 12 of its source files, so no extra installs it (PLAN R11):
+# gpl-runners/pytransport runs it as a separate process for
+# m2_scalar.trajectory.solve_trajectory_pytransport. The extra stays (empty)
 # so `pip install ucgle_f1[multifield]` keeps working.
 multifield = []
 # ULYSSES Boltzmann backend.
@@ -79,30 +80,18 @@ multifield = []
 boltzmann = [
   "ulysses>=3.0.2,<4",
 ]
-# Cosmology / GW output stack.
-# CAMB's code is LGPL-3.0-or-later (weak copyleft) with extra conditions on
-# publications (LICENCE.txt), and portions based on COSMICS, whose 1995 M.I.T.
-# licence (LICENCE.txt points to it) allows use, modification and distribution
-# for any purpose if its notice and disclaimer stay on every copy. P1-06
-# re-checks both before wiring CAMB (R10, R11); James rules on the arXiv
-# condition (BLOCKED-ON-JAMES licence-ruling:camb, docs/build/lanes/W0-deps.md).
-# classy (CLASS) is not installed by this extra: neither its PyPI release nor
-# its repository grants any licence (no licence file, metadata or statement
-# beyond a citation request), so R11 cannot be met. Nothing imports it; P1-06
-# names it optional next to CAMB and checks its licence before wiring it.
+# CMB spectra of the tensor modes (m6_gw/cmb.py). CAMB's code is
+# LGPL-3.0-or-later (weak copyleft, R11) with extra conditions on publications and
+# notices; NOTICE has them, and the images carry it (LEDGER, Decision-by-build 3).
+# classy (CLASS) is LGPL-3.0-or-later since 3.4.5.0. It is not in this extra: it has
+# no Linux wheel, PLAN names it optional, and nothing imports it.
 cosmo = [
   "camb>=1.5",
 ]
 # The extra stays (empty) so `pip install ucgle_f1[gw]` keeps working.
-# No extra installs GPL code (PLAN R11):
-# - CosmoGW (github.com/CosmoGW/CosmoGW) is GPL-licensed, and PTAfast
-#   (github.com/reggiebernardo/PTAfast, MIT) hard-requires healpy
-#   (GPL-2.0-only). Their separate-process runner is delivered by P1-06;
-#   until then M6 uses its labelled placeholder path. m6_gw.sgwb keeps its
-#   soft `import CosmoGW`: if you install CosmoGW yourself, it is imported
-#   into your own process (and that branch still returns the placeholder).
-# - GWBird (github.com/ilariacaporali/GWBird) is not on any package
-#   index; P1-06 checks its licence and pins it.
+# CosmoGW is GPL, and PTAfast and GWBird (MIT) import healpy (GPL-2.0-only), so
+# no extra installs them (PLAN R11). gpl-runners/gw runs them as a separate
+# process; M6 computes with the table they produced (m6_gw/data).
 # See docs/qcompass/optional-backends.md.
 gw = []
 # Inference backends. bilby + dynesty (MIT) run in-process. Cobaya
@@ -238,7 +227,6 @@ warn_redundant_casts = true
 module = [
   "jax.*", "jaxlib.*", "diffrax.*", "equinox.*",
   "ulysses.*", "camb.*", "classy.*",
-  "CosmoGW.*", "PTAfast.*", "GWBird.*", "PyTransport.*",
   "cobaya.*", "bilby.*", "dynesty.*",
   "ollama.*", "llama_cpp.*", "vllm.*",
   "docker.*", "numba.*",
