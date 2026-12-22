@@ -26,6 +26,10 @@ jobs:
     name: visualizer soak (10 minutes)
     runs-on: ubuntu-24.04
     timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        leak: [page, server]
     services:
       postgres:
         image: postgres:16.4
@@ -37,7 +41,7 @@ jobs:
           --health-interval 5s --health-timeout 5s --health-retries 20
     env:
       TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
-      LIVE_SOAK_SECONDS: "260"
+      LIVE_SOAK_SECONDS: "600"
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
@@ -52,4 +56,12 @@ jobs:
           no-cache: true
       - run: bun install --frozen-lockfile
       - run: bunx playwright install --with-deps chromium
-      - run: bunx playwright test -c playwright.soak.config.ts diag | grep DIAG
+      - run: |
+          if [ "${{ matrix.leak }}" = page ]; then
+            sed -i 's|    this.frames\[message.frame\] = frame;|    ((globalThis as unknown as { kept: unknown[] }).kept ??= []).push(frame);\n&|' src/lib/visualizer/liveTimeline.ts
+          else
+            sed -i 's|^        for entry in entries:|&\n            globals().setdefault("KEPT", []).append(bytearray(entry.data))|' backend/src/cosmic_forge_viz/stream.py
+          fi
+          git diff --stat; git diff src backend | grep '^+'
+          git diff --quiet && exit 3
+          bunx playwright test -c playwright.soak.config.ts
