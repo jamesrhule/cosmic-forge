@@ -20,37 +20,23 @@ dependencies = []
 [tool.uv]
 package = false
 managed = true
-# amazon-braket-sdk>=1.115 pins antlr4-python3-runtime==4.13.2 while
-# omegaconf (ucgle_f1 config loading) pins antlr4-python3-runtime==4.9.*,
-# so the Braket extra cannot share an environment with the cosmology
-# backend. Declared here so the lock resolves both forks.
-#
-# Every other extra that pulls amazon-braket-sdk (directly, or through
-# bloqade-analog) conflicts with ucgle-f1 for the same reason: the first
-# Braket SDK without GHSA-g697-2xrc-gc46 (1.117.0) needs
-# amazon-braket-default-simulator>=1.32.0, which pins antlr4 4.13.2, and
-# hydra-core 1.3.8 (the latest stable) still pins 4.9.*. Without these
-# declarations the lock satisfied them next to ucgle-f1 with the vulnerable
-# amazon-braket-sdk 1.88.1. Braket environments run without the cosmology
-# backend (plan-author correction 3: P2-01's separate CI job, lock fork and
-# qpu worker image).
+# hydra-core 1.3.8 (the latest stable) pins antlr4-python3-runtime 4.9.*, and
+# every amazon-braket-sdk without GHSA-g697-2xrc-gc46 (1.117.0 and later) pins
+# 4.13.2 through amazon-braket-default-simulator. Nothing imports hydra-core,
+# so it is the extra ucgle-f1[hydra] and only that extra conflicts with the
+# extras that pull Braket (directly, or through bloqade-analog). The backend,
+# the worker and every provider SDK share one environment (plan-author
+# correction 3: Braket runs in production).
+# packages/qcompass/tests/test_shared_environment.py holds the lock to that.
 conflicts = [
-  [{ package = "ucgle-f1" }, { package = "qcompass-router", extra = "braket" }],
-  [{ package = "ucgle-f1" }, { package = "qcompass-router", extra = "quera" }],
-  [{ package = "ucgle-f1" }, { package = "qfull-hep", extra = "ionq" }],
-  [{ package = "ucgle-f1" }, { package = "qfull-nuclear", extra = "ionq" }],
-  [{ package = "ucgle-f1" }, { package = "qfull-amo", extra = "bloqade-analog" }],
-  [{ package = "ucgle-f1" }, { package = "qfull-amo", extra = "bloqade-digital" }],
-  [{ package = "ucgle-f1" }, { package = "qfull-condmat", extra = "analog" }],
-  # The worker depends on ucgle-f1, so it inherits every ucgle-f1 conflict
-  # (correction 3: P2-01 builds the qpu worker image without Hydra).
-  [{ package = "qcompass-worker" }, { package = "qcompass-router", extra = "braket" }],
-  [{ package = "qcompass-worker" }, { package = "qcompass-router", extra = "quera" }],
-  [{ package = "qcompass-worker" }, { package = "qfull-hep", extra = "ionq" }],
-  [{ package = "qcompass-worker" }, { package = "qfull-nuclear", extra = "ionq" }],
-  [{ package = "qcompass-worker" }, { package = "qfull-amo", extra = "bloqade-analog" }],
-  [{ package = "qcompass-worker" }, { package = "qfull-amo", extra = "bloqade-digital" }],
-  [{ package = "qcompass-worker" }, { package = "qfull-condmat", extra = "analog" }],
+  [{ package = "ucgle-f1", extra = "hydra" }, { package = "qcompass-router", extra = "braket" }],
+  [{ package = "ucgle-f1", extra = "hydra" }, { package = "qcompass-router", extra = "quera" }],
+  [{ package = "ucgle-f1", extra = "hydra" }, { package = "qcompass-worker", extra = "qpu" }],
+  [{ package = "ucgle-f1", extra = "hydra" }, { package = "qfull-hep", extra = "ionq" }],
+  [{ package = "ucgle-f1", extra = "hydra" }, { package = "qfull-nuclear", extra = "ionq" }],
+  [{ package = "ucgle-f1", extra = "hydra" }, { package = "qfull-amo", extra = "bloqade-analog" }],
+  [{ package = "ucgle-f1", extra = "hydra" }, { package = "qfull-amo", extra = "bloqade-digital" }],
+  [{ package = "ucgle-f1", extra = "hydra" }, { package = "qfull-condmat", extra = "analog" }],
 ]
 # Security floors for transitive dependencies no member declares directly.
 # Each is the first release that fixes every high/critical advisory the
@@ -73,6 +59,13 @@ constraint-dependencies = [
   # GHSA-h35f-9h28-mq5c (moderate, 83.0.0), GHSA-xmj3-9gf7-h52w (low,
   # 84.1.0). Via pyscf.
   "setuptools>=84.1.0",
+  # Not a security floor. pennylane (every release up to 0.45.1) pins
+  # autoray==0.8.4. With it, quimb's DMRG crashes on cotengra 0.8.3 ("'numpy.
+  # ndarray' object has no attribute 'get_function'") and does not finish on
+  # 0.8.0 to 0.8.2; on 0.7.5, LiH/STO-3G agrees with FCI within 1e-10 Ha
+  # (P2-06, docs/build/evidence/W2-BASE-SHARED.md). Drop this line when
+  # pennylane accepts a newer autoray.
+  "cotengra<0.8",
 ]
 
 [tool.uv.sources]
@@ -138,6 +131,16 @@ dev = [
   # (>=21.14.9) need packaging>=26.3 while every current iqm-client caps
   # packaging<25, which would downgrade qcompass-router[iqm] to iqm-client 20.
   "bandit>=1.7",
+  # Golden-image tests of the baked figures (P4-05; BSD).
+  "pytest-mpl>=0.19",
+]
+# The Jupyter Book (P1-11). 1.0.4.post1 is the last Jupyter Book that runs
+# MyST-NB; version 2 is a rewrite on Node without it, and it downloads its theme
+# while it builds.
+book = [
+  "jupyter-book==1.0.4.post1",
+  "myst-nb>=1.4,<2",
+  "ipykernel>=6",
 ]
 
 # Workspace-wide tool config. Each member can override.
