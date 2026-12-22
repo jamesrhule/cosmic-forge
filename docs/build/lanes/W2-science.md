@@ -96,7 +96,7 @@ and got more. Skip markers in the repository: 126, one fewer than the ratchet's 
 
 ## P2-06: core completion
 
-Evidence: `docs/build/evidence/P2-06.md`. Status: **DONE**, base `0bedfdf`. The CI job `container images (build · smoke)`
+Evidence: `docs/build/evidence/P2-06.md`. Status: **DONE**, base `0bedfdf`, merged with `c9c7659`. The CI job `container images (build · smoke)`
 still has to confirm the image change.
 
 ### What exists now
@@ -167,7 +167,7 @@ still has to confirm the image change.
 | `test_molecule.py` `_COMPUTES` | `{"scf", "cc", "fci"}` | and `"mcscf"`, which takes a computed molecule and reads no text (its source was read) |
 
 `test_s_chem_3.py` keeps its assertion and has a second test, against published values. Skip markers in the repository:
-122, five fewer than the ratchet's 127.
+121 with P1-06 merged, six fewer than the ratchet's 127.
 
 ### Removals with replacement
 
@@ -188,6 +188,8 @@ still has to confirm the image change.
   the unused marker `needs_block2` and mypy's `block2.*`, `pyblock2.*`. No dependency and no lock changed (`uv lock --check`).
 - `gpl-runners/block2/{pyproject.toml,uv.lock}` are new; the job `gpl runners` picks them up by itself.
 - `backend/tests/data/citations.json`: two papers and three uses at the end of their lists.
+- The merge with P1-06 had conflicts in `NOTICE`, `citations.json`, both Dockerfiles, `optional-backends.md` and
+  `gpl-runners/README.md`. Both sides are kept in each: the images have `--extra cosmo --extra ft --extra tn --extra afqmc`.
 - `backend/src/ucgle_f1/m8_agent/domain_results.py` (`_chemistry_note`), `scripts/gen_domain_results.py` (a DMRG run) and
   the regenerated `api-runs.json`.
 
@@ -199,7 +201,9 @@ still has to confirm the image change.
 - **P2-09.** When the Schwinger kernel gets its electric field, S-hep-4's chain needs the same terms. They are long-range
   ZZ pairs, which `SpinHamiltonian` holds.
 - **P2-10.** The runner solves molecules only. For the 0νββ toy use quimb as S-nuc-4 does, or add an operation to `run.py`.
-- **P1-06.** `base-runner-path` and `base-runner-orphan` in `gpl_runner.py` are untouched.
+- **Lane api (worker).** A job that hits its memory limit inside OpenBLAS ends as `JOB_CRASHED` instead of
+  `JOB_OUT_OF_MEMORY`: OpenBLAS prints "Memory allocation still failed after 10 retries" and exits with 1. Seen once in six runs of
+  `test_worker_memory.py::test_a_real_domain_job_runs_under_the_cap[180-failed]`, so that test can fail in CI.
 - **Coordinator.** `gen_domain_results.py` must be run again if another lane changed a plugin's output.
 
 ### Remaining
