@@ -101,6 +101,15 @@ def test_cloud_run_services_are_production_safe(service: Path) -> None:
     assert container["ports"] == [{"name": "http1", "containerPort": 8080}]
 
 
+def test_worker_services_state_the_memory_a_job_is_measured_against() -> None:
+    """critic-worker-memory: the worker caps a job at what this leaves it."""
+    for name in ("qcompass-worker-cpu", "qcompass-worker-gpu"):
+        doc = yaml.safe_load((REPO / "deploy" / f"{name}.yaml").read_text(encoding="utf-8"))
+        (container,) = doc["spec"]["template"]["spec"]["containers"]
+        env = {e["name"]: e.get("value") for e in container["env"]}
+        assert env["QCOMPASS_WORKER_MEMORY"] == container["resources"]["limits"]["memory"], name
+
+
 def test_worker_services_poll_with_cpu_always_allocated() -> None:
     for name, classes in (
         ("qcompass-worker-cpu", "cpu"),

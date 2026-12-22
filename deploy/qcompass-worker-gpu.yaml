@@ -2,9 +2,9 @@
 # on one NVIDIA L4 (P3-07; PLAN Part 4).
 #
 # Built from docker/Dockerfile.cuda12 (--target worker). Idle GPUs cost
-# money, so minScale is ${GPU_MIN_INSTANCES} (the deploy workflow defaults it
-# to 0: no GPU instance runs, and gpu jobs wait in the queue, until it is
-# raised). Placeholders as in qcompass-api.yaml.
+# money, so minScale is ${GPU_MIN_INSTANCES}. The deploy workflow defaults it
+# to 0, and at 0 it neither builds nor deploys this service: gpu jobs wait in
+# the queue until it is raised. Placeholders as in qcompass-api.yaml.
 apiVersion: serving.knative.dev/v1
 kind: Service
 metadata:
@@ -59,6 +59,10 @@ spec:
                 secretKeyRef:
                   name: SUPABASE_SERVICE_ROLE_KEY
                   key: latest
+            # What one job may use is measured against this (critic-worker-memory):
+            # always the memory limit below.
+            - name: QCOMPASS_WORKER_MEMORY
+              value: 16Gi
           resources:
             limits:
               cpu: "4"

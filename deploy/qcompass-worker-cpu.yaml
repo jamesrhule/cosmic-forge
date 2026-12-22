@@ -55,6 +55,10 @@ spec:
                 secretKeyRef:
                   name: SUPABASE_SERVICE_ROLE_KEY
                   key: latest
+            # What one job may use is measured against this (critic-worker-memory):
+            # always the memory limit below.
+            - name: QCOMPASS_WORKER_MEMORY
+              value: 4Gi
           resources:
             limits:
               cpu: "2"
