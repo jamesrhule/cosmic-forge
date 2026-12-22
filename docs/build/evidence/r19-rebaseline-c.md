@@ -28,3 +28,21 @@ Prepared by lane G1-FE. No baseline is changed here: the coordinator takes the P
 **Images** (`r19-rebaseline-c/`): `chromium-<page>-{before,after,diff}.png` for the two pages. In the diffs red marks a changed pixel.
 
 **Until the PNGs are replaced** the six comparisons above are red on this branch. `scripts/check_r19.sh` stays green: it checks that nobody touched the PNGs.
+
+## Applied on 2026-12-22
+
+- Source: CI's own browsers, run 50980426983's `playwright (chromium · firefox · webkit)` job 157387092161 on `343042f` (Decision-by-build 2). The artifact store was not reachable from the build session, so a temporary CI step printed the six renders into the job log; each was decoded and matched its SHA-256. The step is removed again.
+- In that job exactly these six comparisons failed, and 201 tests passed. In each browser the three attempts were byte-identical.
+- The hand-over from G1-PHYS is in the same change: `src/lib/validity.ts` no longer says "Configuration is physically admissible." Only the badge's tooltip holds that text, so it changes no pixel.
+- I looked at the Chromium and Firefox renders of `/` and the WebKit render of `/visualizer`: the form, centre and rail are readable, all seven demo runs carry the badge, and nothing else moved.
+
+| Baseline | Old | New |
+|---|---|---|
+| `chromium/cosmology-default.png` | `c74c9586e545d47e…` | `c4e4ad8928e472c1…` |
+| `chromium/cosmology-visualizer-index.png` | `e5d5adc8cab2a5db…` | `32e83c0f1afd9480…` |
+| `firefox/cosmology-default.png` | `7400cf5b4651f42b…` | `751c4412db3ad49d…` |
+| `firefox/cosmology-visualizer-index.png` | `eadae03291102aee…` | `73c59987137edf81…` |
+| `webkit/cosmology-default.png` | `45e5183c99d439b7…` | `d310c1f95978bee7…` |
+| `webkit/cosmology-visualizer-index.png` | `00f6df5d69474bdb…` | `1a82a498ba11686e…` |
+
+The three `cosmology-visualizer-kawai-kim-natural.png` are unchanged.
