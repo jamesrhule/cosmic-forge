@@ -60,11 +60,10 @@ constraint-dependencies = [
   # 84.1.0). Via pyscf.
   "setuptools>=84.1.0",
   # Not a security floor. pennylane (every release up to 0.45.1) pins
-  # autoray==0.8.4. With it, quimb's DMRG crashes on cotengra 0.8.3 ("'numpy.
-  # ndarray' object has no attribute 'get_function'") and does not finish on
-  # 0.8.0 to 0.8.2; on 0.7.5, LiH/STO-3G agrees with FCI within 1e-10 Ha
-  # (P2-06, docs/build/evidence/W2-BASE-SHARED.md). Drop this line when
-  # pennylane accepts a newer autoray.
+  # autoray==0.8.4. With it, quimb's DMRG of LiH/STO-3G is not done after 90 s
+  # on cotengra 0.8.0, 0.8.2 or 0.8.3; on 0.7.5 it takes 6 s and agrees with FCI
+  # within 1e-10 Ha (P2-06, docs/build/evidence/W2-BASE-SHARED.md). Drop this
+  # line when pennylane accepts a newer autoray.
   "cotengra<0.8",
 ]
 

@@ -157,12 +157,15 @@ Left out:
    - *Pinned by.* `test_shared_environment.py`: one export with all of it holds one antlr4 (4.13.2) and no hydra-core; `hydra` with
      `braket` is refused.
 5. **`cotengra<0.8` in the lock, instead of a patch in the quimb adapter or a conflict between `tn` and `lightning`.** pennylane
-   pins autoray 0.8.4. quimb's DMRG for LiH then crashes on cotengra 0.8.3 and does not finish on 0.8.0 to 0.8.2, and is right on
-   0.7.5 (4.4e-11 Ha from FCI). P2-06 needs neither the patch nor the conflict the scouting pass proposed.
+   pins autoray 0.8.4. quimb's DMRG for LiH is then not done after 90 s on cotengra 0.8.0, 0.8.2 and 0.8.3 (the scouting probe also
+   saw a crash), and takes 6 s on 0.7.5, within 1e-10 Ha of FCI. P2-06 needs neither the patch nor the conflict the scouting pass
+   proposed.
 6. **The book is built with Sphinx, MyST-NB and the book theme, without Jupyter Book's wrapper (R10 substitution).** jupyter-book
-   1.0.4.post1, the last release that runs MyST-NB, needs Sphinx 7 and docutils below 0.22, which has GHSA-c3cf-rq9c-2hg9 (high). The
-   required dependency review refused it when run on this branch's real dependency graph. Version 2 is a rewrite on Node without
-   MyST-NB. The engine and the page format are the same; a book page with an executed cell that imports the engine builds with `-W`.
+   1.0.4.post1, the last release that runs MyST-NB, needs Sphinx 7 and docutils 0.21, which has GHSA-c3cf-rq9c-2hg9 (high). The
+   required dependency review refuses that release as an addition: checked on this branch's real dependency graph at `4c17f29`.
+   This is not a cure for the advisory. The docutils 0.22.4 that Sphinx 9.1 needs has it too; it passes because `main` already locks
+   it, and it is a reviewed exception (only the book's own source reaches docutils). Version 2 is a rewrite on Node without MyST-NB. The
+   engine and the page format are the same; a book page with an executed cell that imports the engine builds with `-W`.
    `docs/book/conf.py` takes `extensions = ["myst_nb"]`, `html_theme = "sphinx_book_theme"`,
    `nb_execution_raise_on_error = True`; the command is `sphinx-build -W -b html`.
 7. **One client for GPL tools, in `qcompass_core.gpl_runner`.** `qcompass-core` is the lowest layer, so the engine and every plugin can
@@ -176,7 +179,9 @@ Left out:
    its assertion, is skipped or is not found. *Pinned by* `test_known_gap_job.py`, which also fails if anything else is deselected.
 9. **The advisory audit reads every lock from PyPI, not one environment.** uv's own `uv audit` is experimental and asks osv.dev, which
    this machine cannot reach. PyPI's record has no severity, so every advisory fails unless `python_audit_exceptions.toml` names it with
-   a reason. An exception fails when PyPI lists another fixed release or the package leaves the locks.
+   a reason that starts with GitHub's severity. Eight are named; one is critical and two are high (orjson, no fixed release), one is
+   high (docutils). Only pillow (moderate) is in an image. An exception fails when PyPI lists another fixed release or the package
+   leaves the locks.
 10. **The site's nav lists only pages that exist.** Fifteen pages were promised and none was written; P6-02 owns them and their list is a
     comment in `mkdocs.yml`. Package READMEs were not pulled in: the backend's names the papers Decision 23 keeps off the site.
 11. **The wire fields.** `UncertaintyBudget.components` is a list of `{id, term, value, note}`, so that a component that could not be
@@ -220,6 +225,9 @@ Left out:
 
   The licence gate also wants a ledger entry for its new exception, `python:dynesty` (MIT; its wheel's `licenses/LICENSE`, no licence
   field in METADATA).
+- **Reviewer, R11: `qiskit-addon-mpf` 0.3.0.** GitHub's dependency data calls it `Apache-2.0 AND GPL-3.0-only`. Its metadata, LICENSE
+  and all 51 source files say Apache-2.0. The GPL is one sentence in its README about TeNPy's licence before 1.0.4; the lock has TeNPy
+  1.1.1 (Apache-2.0). The dependency review accepts the expression, because its deny list matches single licences.
 - **P1-05.** Installing `boltzmann` stops the whole backend suite at collection: importing ulysses 3.0.2 raises `SyntaxError: invalid
   escape sequence '\m'` under the suite's warnings-as-errors, and `except ImportError` does not catch it. Import it lazily and guarded,
   then add `--extra boltzmann` to `UV_SYNC` in `ci.yml` and to `docker/Dockerfile.cpu`.

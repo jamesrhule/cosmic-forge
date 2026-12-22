@@ -101,7 +101,7 @@ def test_iqm_client_never_falls_back() -> None:
 
 
 def test_quimb_gets_a_cotengra_that_works_with_pennylanes_autoray() -> None:
-    """pennylane pins autoray 0.8.4. With it, quimb's DMRG crashes or never ends on
+    """pennylane pins autoray 0.8.4. With it, quimb's DMRG does not finish on
     cotengra 0.8 (docs/build/evidence/W2-BASE-SHARED.md)."""
     locked = _locked()
     if locked["autoray"] == {(0, 8, 4)}:
