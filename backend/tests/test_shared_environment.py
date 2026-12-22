@@ -16,6 +16,7 @@ from collections import defaultdict
 from pathlib import Path
 
 import pytest
+import yaml
 
 REPO = Path(__file__).resolve().parents[2]
 
@@ -110,3 +111,13 @@ def test_the_backend_neither_imports_nor_requires_hydra_or_orjson() -> None:
     for path in (p for root in roots for p in root.rglob("*.py")):
         text = path.read_text(encoding="utf-8")
         assert not re.search(r"^\s*(?:import|from) (?:hydra|orjson)\b", text, re.M), path
+
+
+def test_the_resource_estimators_telemetry_is_off_where_it_can_be_installed() -> None:
+    """qdk reports to Microsoft unless QDK_PYTHON_TELEMETRY says no."""
+    ci = yaml.safe_load((REPO / ".github/workflows/ci.yml").read_text(encoding="utf-8"))
+    assert ci["env"]["QDK_PYTHON_TELEMETRY"] == "none"
+    for image in ("Dockerfile.cpu", "Dockerfile.cuda12"):
+        text = (REPO / "docker" / image).read_text(encoding="utf-8")
+        runtime = text.split(" AS runtime\n")[1].split("\nFROM ")[0]
+        assert re.search(r"^    QDK_PYTHON_TELEMETRY=none \\$", runtime, re.M), image
