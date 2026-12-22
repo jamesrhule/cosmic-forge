@@ -7,39 +7,22 @@
  * an API error. Every failure reaches callers as the app's `ServiceError`
  * (P3-05/P3-06 envelope via `errorFromResponse`).
  *
- * Auth: the Supabase session's access token, or, behind
- * `FEATURES.qcompassAuth`, the API key and tenant held in `@/store/auth`
- * (sent as `Authorization` and `X-QCompass-Tenant`).
+ * Auth: the Supabase session's access token or, behind
+ * `FEATURES.qcompassAuth`, the API key held in `@/store/auth`, plus the
+ * caller's tenant (`@/lib/tenantSession`).
  */
-import { QcompassClient, QcompassError, streamRun, type SseEvent } from "@qcompass/frontend-sdk";
-import { API_BASE_URL, DATA_SOURCE, FEATURES } from "@/config/features";
-import { supabase } from "@/integrations/supabase/client";
-import { getAuthSnapshot } from "@/store/auth";
+import { QcompassClient, streamRun, type SseEvent } from "@qcompass/frontend-sdk";
+import { API_BASE_URL, DATA_SOURCE } from "@/config/features";
+import { toServiceError } from "@/lib/apiErrors";
+import { requestHeaders, reselectTenant } from "@/lib/tenantSession";
+import { setReconnecting } from "@/store/run-connection";
 import { ServiceError } from "@/types/domain";
-import { errorFromResponse } from "@/lib/apiErrors";
 
-export { DATA_SOURCE };
+export { DATA_SOURCE, toServiceError };
 
 /** True when services must use the API (and must not read fixtures). */
 export function usesApi(): boolean {
   return DATA_SOURCE === "api";
-}
-
-export async function authHeaders(): Promise<Record<string, string>> {
-  const headers: Record<string, string> = {};
-  try {
-    const { data } = await supabase.auth.getSession();
-    const token = data.session?.access_token;
-    if (token) headers.Authorization = `Bearer ${token}`;
-  } catch {
-    /* Supabase not configured (BLOCKED-ON-JAMES:VITE_SUPABASE_URL): anonymous */
-  }
-  if (FEATURES.qcompassAuth) {
-    const { token, tenantId } = getAuthSnapshot();
-    if (token) headers.Authorization = `Bearer ${token}`;
-    if (tenantId) headers["X-QCompass-Tenant"] = tenantId;
-  }
-  return headers;
 }
 
 let client: QcompassClient | null = null;
@@ -52,24 +35,8 @@ export function sdkClient(): QcompassClient {
       "VITE_API_URL is not set; this build reads bundled fixtures",
     );
   }
-  client ??= new QcompassClient({ baseUrl: API_BASE_URL, headers: authHeaders });
+  client ??= new QcompassClient({ baseUrl: API_BASE_URL, headers: requestHeaders });
   return client;
-}
-
-/** Map any SDK/network failure to the app's ServiceError shape. */
-export function toServiceError(err: unknown): ServiceError {
-  if (err instanceof ServiceError) return err;
-  if (err instanceof QcompassError) {
-    const body = typeof err.body === "string" ? err.body : JSON.stringify(err.body ?? "");
-    return errorFromResponse(err.status, body || err.message);
-  }
-  if (err instanceof Error && err.name === "AbortError") {
-    return new ServiceError("STREAM_ABORTED", err.message);
-  }
-  return new ServiceError(
-    "UPSTREAM_FAILURE",
-    `Compute API unreachable: ${err instanceof Error ? err.message : String(err)}`,
-  );
 }
 
 /** Run one SDK call with the shared client; errors become ServiceError. */
@@ -77,7 +44,10 @@ export async function api<T>(call: (c: QcompassClient) => Promise<T>): Promise<T
   try {
     return await call(sdkClient());
   } catch (err) {
-    throw toServiceError(err);
+    const error = toServiceError(err);
+    // The user left the selected tenant, or it is gone: choose again.
+    if (error.code === "NOT_FOUND" && error.message.startsWith("no tenant ")) void reselectTenant();
+    throw error;
   }
 }
 
@@ -92,17 +62,54 @@ export async function* apiStream<E = SseEvent>(
   }
 }
 
-/** How many times one run stream reconnects after `STREAM_ABORTED`. */
+/** Connections in a row that bring no new event before a run stream gives up. */
 export const MAX_STREAM_RECONNECTS = 20;
+const RECONNECT_BASE_MS = 500;
+const RECONNECT_MAX_MS = 15_000;
+
+/** 0.5 s, 1 s, 2 s … at most 15 s, spread out so that pages don't return in step. */
+function reconnectDelay(attempt: number): number {
+  const ms = Math.min(RECONNECT_BASE_MS * 2 ** (attempt - 1), RECONNECT_MAX_MS);
+  return ms * (0.75 + Math.random() / 4);
+}
+
+function pause(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve) => {
+    if (signal?.aborted) return resolve();
+    const done = () => {
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", done);
+      resolve();
+    };
+    const timer = setTimeout(done, ms);
+    signal?.addEventListener("abort", done);
+  });
+}
+
+/** The connection or the server failed; the same call may work in a moment. */
+function isTransient(err: unknown): boolean {
+  const code = err instanceof ServiceError ? err.code : null;
+  return code === "UPSTREAM_FAILURE" || code === "SERVER_ERROR" || code === "RATE_LIMITED";
+}
 
 /**
  * A run's event stream (`GET /api/qcompass/domains/{domain}/runs/{id}/stream`)
- * that outlives the API's stream bounds (SF1). The API ends a stream with
- * `error {code: "STREAM_ABORTED"}` then `end` after its idle or overall
- * limit; while `isOver()` says the run has not ended, this reconnects and
- * skips the events it already delivered (every connection replays the run's
- * events from the start). `history` is yielded once; `end` and the
- * `STREAM_ABORTED` error are consumed here. Errors become ServiceError.
+ * that outlives its connections. A run goes on in the worker while the API
+ * restarts or the network drops, so a lost connection says nothing about the
+ * run: while `isOver()` says the run has not ended, this reconnects and skips
+ * the events it already delivered (every connection replays the run's events
+ * from the start).
+ *
+ * - The API bounds its streams (SF1): `error {code: "STREAM_ABORTED"}` then
+ *   `end`. It reconnects at once.
+ * - The connection drops, is refused, or closes without `end` (gate-live-5):
+ *   it reconnects with backoff, and `useReconnecting(runId)` is true meanwhile.
+ * - After `MAX_STREAM_RECONNECTS` connections in a row without a new event it
+ *   throws `STREAM_ABORTED`, which means "lost sight of the run", never that
+ *   the run failed.
+ *
+ * `history` is yielded once; `end` and the `STREAM_ABORTED` error are consumed
+ * here. Errors that a retry can't cure (401, 404) are thrown as ServiceError.
  *
  * Replays are recognised by event id where the stream carries one (SSE
  * `id:`): job_events ids come from a sequence, not commit order, so a replay
@@ -116,32 +123,70 @@ export async function* runEventStream(
   signal?: AbortSignal,
 ): AsyncGenerator<SseEvent> {
   let delivered = 0;
+  let historySent = false;
+  let fruitless = 0;
   const seen = new Set<string>();
-  for (let attempt = 0; ; attempt++) {
-    let aborted = false;
-    let index = 0;
-    for await (const ev of apiStream((c) => streamRun(c, domain, runId, signal))) {
-      if (ev.event === "end") break;
-      const code = (ev.data as { code?: unknown } | null | undefined)?.code;
-      if (ev.event === "error" && code === "STREAM_ABORTED") {
-        aborted = true;
-        continue;
+  try {
+    for (;;) {
+      let bounded = false;
+      let ended = false;
+      let index = 0;
+      try {
+        for await (const ev of apiStream((c) => streamRun(c, domain, runId, signal))) {
+          setReconnecting(runId, false);
+          if (ev.event === "end") {
+            ended = true;
+            break;
+          }
+          const code = (ev.data as { code?: unknown } | null | undefined)?.code;
+          if (ev.event === "error" && code === "STREAM_ABORTED") {
+            bounded = true;
+            continue;
+          }
+          if (ev.event === "history") {
+            if (!historySent) yield ev;
+            historySent = true;
+            continue;
+          }
+          if (ev.id !== undefined && ev.id !== "") {
+            if (seen.has(ev.id)) continue; // replayed by the new connection
+            seen.add(ev.id);
+          } else {
+            if (index++ < delivered) continue; // replayed by the new connection
+            delivered++;
+          }
+          fruitless = 0;
+          yield ev;
+        }
+      } catch (err) {
+        if (signal?.aborted || !isTransient(err)) throw err;
       }
-      if (ev.event === "history") {
-        if (attempt === 0) yield ev;
-        continue;
+      if (signal?.aborted || (ended && !bounded)) return;
+
+      // The run may have ended while nobody was listening. If even that can't
+      // be asked, keep waiting: an unreachable API says nothing about the run.
+      let wait = !bounded;
+      for (let asked = false; !asked; wait = true) {
+        if (++fruitless > MAX_STREAM_RECONNECTS) {
+          throw new ServiceError(
+            "STREAM_ABORTED",
+            `Lost the connection to run ${runId}. The run is not affected; it may still be going.`,
+          );
+        }
+        if (wait) {
+          setReconnecting(runId, true);
+          await pause(reconnectDelay(fruitless), signal);
+          if (signal?.aborted) return;
+        }
+        try {
+          if (await isOver()) return;
+          asked = true;
+        } catch (err) {
+          if (!isTransient(err)) throw err;
+        }
       }
-      if (ev.id !== undefined && ev.id !== "") {
-        if (seen.has(ev.id)) continue; // replayed by the new connection
-        seen.add(ev.id);
-        yield ev;
-        continue;
-      }
-      if (index++ < delivered) continue; // replayed by the new connection
-      delivered++;
-      yield ev;
     }
-    if (!aborted || signal?.aborted || attempt >= MAX_STREAM_RECONNECTS) return;
-    if (await isOver()) return;
+  } finally {
+    setReconnecting(runId, false);
   }
 }

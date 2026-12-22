@@ -6,6 +6,7 @@
  */
 import { useState } from "react";
 import { useAuth } from "@/store/auth";
+import { useAuth as useSession } from "@/lib/auth";
 import { TokenInput } from "./TokenInput";
 import { TenantPicker } from "./TenantPicker";
 import { Button } from "@/components/ui/button";
@@ -14,8 +15,17 @@ import { Badge } from "@/components/ui/badge";
 export function QCompassAuthStrip() {
   const token = useAuth((s) => s.token);
   const tenantId = useAuth((s) => s.tenantId);
-  const signOut = useAuth((s) => s.signOut);
+  const forget = useAuth((s) => s.signOut);
+  const { user, signOut: endSession } = useSession();
   const [tokenOpen, setTokenOpen] = useState(false);
+
+  // Ends whichever identity the calls use: the API key if one is set, else
+  // the session. Clearing only the tenant of a live session would leave the
+  // user signed in and every call refused.
+  const signOut = () => {
+    forget();
+    if (!token && user) void endSession();
+  };
 
   return (
     <div className="flex items-center gap-2 border-b bg-muted/30 px-3 py-1 text-xs">
@@ -27,7 +37,7 @@ export function QCompassAuthStrip() {
       <Button size="sm" variant="ghost" onClick={() => setTokenOpen(true)}>
         {token ? "Change token" : "Set token"}
       </Button>
-      {(token || tenantId) && (
+      {(token || user || tenantId) && (
         <Button size="sm" variant="ghost" onClick={signOut}>
           Sign out
         </Button>

@@ -224,6 +224,8 @@ export interface ScanResult {
   /** [y][x] grid of η_B values. */
   eta_B_grid: number[][];
   planckBand: { low: number; high: number };
+  /** R7: a bundled grid that no run computed. */
+  synthetic?: boolean;
 }
 
 /* ─────────────────────────────────────────────────────────────────────
@@ -239,8 +241,11 @@ export interface BenchmarkEntry {
   /**
    * The η_B to compare with: the observed value or a synthetic number, as the
    * description says. Never a prediction of the cited paper (Decision 23).
+   * `null` or absent: there is no value to compare with.
    */
-  expectedEta_B: number;
+  expectedEta_B?: number | null;
+  /** R7: `expectedEta_B` is a made-up number of a bundled fixture. */
+  synthetic?: boolean;
 }
 
 export interface BenchmarkIndex {
@@ -295,6 +300,10 @@ export interface ChatMessage {
   toolResults?: ToolResult[];
   createdAt: string;
   modelId?: string;
+  /** R7: a scripted demo transcript, not an answer. Never sent to the API. */
+  synthetic?: boolean;
+  /** Why there is no complete answer. Never sent to the API. */
+  error?: { title: string; message: string };
 }
 
 export type AssistantEvent =
@@ -302,7 +311,8 @@ export type AssistantEvent =
   | { type: "tool_call"; call: ToolCall }
   | { type: "tool_result"; result: ToolResult }
   | { type: "message_complete"; message: ChatMessage }
-  | { type: "error"; message: string };
+  /** The last event of an answer that failed; `code` is the compute API's. */
+  | { type: "error"; code?: string; message: string };
 
 /* ─────────────────────────────────────────────────────────────────────
  * Models
@@ -353,6 +363,11 @@ export type ServiceErrorCode =
   | "UPSTREAM_FAILURE"
   | "STREAM_ABORTED"
   | "NOT_IMPLEMENTED"
+  // The compute API's answer by status: 401, 403, 429 without a plan code, 5xx.
+  | "UNAUTHORIZED"
+  | "FORBIDDEN"
+  | "RATE_LIMITED"
+  | "SERVER_ERROR"
   // Plan limits and budgets (P3-05): the compute API's machine-readable codes.
   | "PLAN_RUNS_PER_MONTH_EXCEEDED"
   | "PLAN_CONCURRENT_JOBS_EXCEEDED"
@@ -371,9 +386,12 @@ export const PLAN_ERROR_CODES = [
 
 export class ServiceError extends Error {
   readonly code: ServiceErrorCode;
-  constructor(code: ServiceErrorCode, message: string) {
+  /** The compute API's own `detail.code`, e.g. `TENANT_REQUIRED` (its envelope, P3-06). */
+  readonly apiCode?: string;
+  constructor(code: ServiceErrorCode, message: string, apiCode?: string) {
     super(message);
     this.code = code;
+    this.apiCode = apiCode;
     this.name = "ServiceError";
   }
 }
