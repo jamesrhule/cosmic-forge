@@ -346,11 +346,24 @@ jobs:
           docker build -f docker/Dockerfile.cuda12 --target worker \
             --build-arg "VERSION=${GITHUB_REF_NAME}" --build-arg "REVISION=${GITHUB_SHA}" -t "$IMAGE" .
           docker push "$IMAGE"
+          # P1-13: V2 at high precision on one L4 in under ten minutes, its modes equal to
+          # scipy's (`ucgle-f1 gpu-check`). One task of this image, billed for its minutes.
+          # The worker is replaced only when it passes; the task's log has the numbers.
+          gcloud run jobs deploy qcompass-gpu-check --image "$IMAGE" \
+            --command ucgle-f1 --args=gpu-check,--require-gpu \
+            --gpu 1 --gpu-type nvidia-l4 --no-gpu-zonal-redundancy --cpu 4 --memory 16Gi \
+            --max-retries 0 --task-timeout 30m --service-account "$GCP_SERVICE_ACCOUNT" \
+            --project "$GCP_PROJECT_ID" --region "$GCP_REGION" --quiet --execute-now --wait
           envsubst '${IMAGE} ${GCP_SERVICE_ACCOUNT} ${QCOMPASS_ENV} ${GPU_MIN_INSTANCES}' \
             < deploy/qcompass-worker-gpu.yaml > rendered-qcompass-worker-gpu.yaml
           gcloud run services replace rendered-qcompass-worker-gpu.yaml \
             --project "$GCP_PROJECT_ID" --region "$GCP_REGION" --quiet
-          echo "### GPU worker (${TARGET_ENV}): deployed, at least ${GPU_MIN_INSTANCES} running" >> "$GITHUB_STEP_SUMMARY"
+          # Only now may the API queue work for it: before, the job would wait for a worker
+          # that is not there. Every deploy of the API sets this back to `cpu`.
+          gcloud run services update qcompass-api \
+            --update-env-vars '^;^QCOMPASS_SERVED_CLASSES=cpu,gpu_small,gpu_large' \
+            --project "$GCP_PROJECT_ID" --region "$GCP_REGION" --quiet
+          echo "### GPU worker (${TARGET_ENV}): checked and deployed, at least ${GPU_MIN_INSTANCES} running" >> "$GITHUB_STEP_SUMMARY"
 
   # SEC-M2: the workbench is built and deployed in separate jobs. The build
   # runs third-party code (vite, its plugins), so it runs in a job with no

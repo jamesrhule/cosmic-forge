@@ -169,6 +169,50 @@ def test_a_minimum_above_zero_builds_and_deploys_the_gpu_worker(tmp_path: Path) 
     assert "${" not in str(rendered)
 
 
+def _steps_of(run: dict[str, Any]) -> list[str]:
+    """The calls that change something, in order, by what they do."""
+    kinds = {
+        "docker build": "build", "docker push": "push", "gcloud run jobs deploy qcompass-gpu-check": "check",
+        "gcloud run services replace": "deploy worker", "gcloud run services update qcompass-api": "tell the API",
+    }
+    return [name for call in run["calls"] for start, name in kinds.items() if call.startswith(start)]
+
+
+def test_the_worker_goes_into_service_only_after_a_timed_run_on_an_l4(tmp_path: Path) -> None:
+    """P1-13: the task runs `ucgle-f1 gpu-check` from the image that is about to be deployed."""
+    gpu = _job(tmp_path, "gcp-gpu", {}, gpu_min="1")
+    assert _steps_of(gpu) == ["build", "push", "check", "deploy worker", "tell the API"]
+    (check,) = [c for c in gpu["calls"] if "qcompass-gpu-check" in c]
+    assert f"--image {REGISTRY}/qcompass-worker:gpu-{'a' * 12} " in check
+    assert "--command ucgle-f1 --args=gpu-check,--require-gpu " in check
+    assert "--gpu 1 --gpu-type nvidia-l4 --no-gpu-zonal-redundancy --cpu 4 --memory 16Gi " in check
+    # Paid by the minute: one attempt with an end (R8), and its failure ends the job.
+    assert "--max-retries 0 --task-timeout 30m " in check and check.endswith("--execute-now --wait")
+
+    failed = _job(tmp_path / "failed", "gcp-gpu", {}, gpu_min="1", broken="qcompass-gpu-check")
+    assert failed["result"] == "failure"
+    assert _steps_of(failed) == ["build", "push", "check"]
+
+
+def test_the_api_queues_gpu_work_only_while_a_gpu_worker_is_deployed(tmp_path: Path) -> None:
+    """g1res-class-rule: a class nobody serves is never chosen (`jobs.compute_class_for`)."""
+    (container,) = yaml.safe_load((REPO / "deploy" / "qcompass-api.yaml").read_text(encoding="utf-8"))[
+        "spec"]["template"]["spec"]["containers"]
+    served = {e["name"]: e.get("value") for e in container["env"]}["QCOMPASS_SERVED_CLASSES"]
+    assert served == "cpu", "what every deploy of the API starts from"
+
+    gpu = _job(tmp_path, "gcp-gpu", {}, gpu_min="1")
+    (told,) = [c for c in gpu["calls"] if "services update qcompass-api" in c]
+    worker = yaml.safe_load((REPO / "deploy" / "qcompass-worker-gpu.yaml").read_text(encoding="utf-8"))
+    (args,) = (c["args"] for c in worker["spec"]["template"]["spec"]["containers"])
+    assert args[0] == "--classes"
+    # gcloud's own separator for a value with commas in it (`gcloud topic escaping`).
+    assert f"--update-env-vars ^;^QCOMPASS_SERVED_CLASSES=cpu,{args[1]} " in told
+    for minimum, broken in (("0", ""), ("1", "services replace")):
+        run = _job(tmp_path / f"{minimum}{broken[:3]}", "gcp-gpu", {}, gpu_min=minimum, broken=broken)
+        assert not [c for c in run["calls"] if "qcompass-api" in c]
+
+
 def test_a_minimum_above_the_manifests_maximum_is_refused_before_the_build(tmp_path: Path) -> None:
     manifest = yaml.safe_load((REPO / "deploy" / "qcompass-worker-gpu.yaml").read_text())
     most = int(manifest["spec"]["template"]["metadata"]["annotations"]["autoscaling.knative.dev/maxScale"])

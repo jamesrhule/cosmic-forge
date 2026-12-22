@@ -73,7 +73,8 @@ workbench is never deployed without an API, because a build without
 - `GCP_SERVICE_ACCOUNT` needs to push to the repository, deploy Cloud Run
   services, act as itself on them, and read those secrets. This is the
   single-account setup the services use today; the split below replaces it.
-- L4 GPU quota in `GCP_REGION` for `qcompass-worker-gpu`.
+- L4 GPU quota in `GCP_REGION` for `qcompass-worker-gpu`: two, because the
+  check before each deploy of it runs beside the worker that is in service.
 
 ### Service accounts and per-secret IAM
 
@@ -331,6 +332,33 @@ the same Cloud Run project; it goes nowhere else. That is a job of its own
 fails does not hold back the API, the CPU worker or the workbench. While
 `GPU_MIN_INSTANCES` is 0 the job builds and deploys nothing; if an earlier
 deploy left a GPU worker, it sets that one to 0 instances.
+
+## The GPU worker
+
+It is put into service only after its image has done what it is for. The job
+`gcp-gpu` starts one Cloud Run task from the new image, `qcompass-gpu-check`
+(`ucgle-f1 gpu-check --require-gpu`): the V2 configuration at high precision on
+one L4. The task fails, and with it the deploy of the worker, when the run
+takes longer than ten minutes, when M3 did not run on the GPU, or when a mode
+differs from scipy's by more than 2e-6. Its log holds the device, the driver
+and the seconds of each module as one line of JSON. The task is billed for its
+minutes, at most 30, on every deploy with `GPU_MIN_INSTANCES` above 0.
+
+Then the job sets `QCOMPASS_SERVED_CLASSES` on the API to
+`cpu,gpu_small,gpu_large`. The API queues a high-precision cosmology run in
+`gpu_small` only while that class is in the variable and the tenant's plan has
+GPU access; otherwise a CPU worker computes the same with scipy
+(`jobs.compute_class_for`). Every deploy starts the API with `cpu` again, so
+until the GPU worker is checked, high precision goes to the CPU.
+
+Before setting `GPU_MIN_INSTANCES` back to 0, look for jobs that still wait
+for it. Nothing would claim them afterwards, and each holds one of its
+tenant's concurrent slots. A CPU worker can take the cosmology runs:
+
+```sql
+update public.jobs set compute_class = 'cpu'
+where status = 'queued' and compute_class = 'gpu_small';
+```
 
 ## Run it locally
 

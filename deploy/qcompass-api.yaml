@@ -44,6 +44,10 @@ spec:
               value: ${QCOMPASS_ENV}
             - name: QCOMPASS_CORS_ORIGINS
               value: ${QCOMPASS_CORS_ORIGINS}
+            # The compute classes a worker serves (ucgle_f1/jobs.py): what the API may
+            # queue. The deploy adds the GPU classes once it has a GPU worker running.
+            - name: QCOMPASS_SERVED_CLASSES
+              value: cpu
             - name: DATABASE_URL
               valueFrom:
                 secretKeyRef:
