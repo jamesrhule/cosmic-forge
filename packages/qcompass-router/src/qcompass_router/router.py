@@ -321,7 +321,8 @@ class Router:
                 msg += f" Retired by their providers: {', '.join(gone)}."
             raise BudgetExceeded(msg, code="NO_CANDIDATE_BACKEND")
 
-        any_fresh = any(not c.stale for c in candidates)
+        # A simulator has no calibration: that it is not stale says nothing about the devices.
+        any_fresh = any(not c.stale for c in candidates if self._has_calibration(c.adapter, c.info))
         free = sorted(
             (c for c in candidates if c.free_tier is not None),
             key=lambda c: (

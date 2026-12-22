@@ -168,3 +168,84 @@ Evidence: `docs/build/evidence/P2-02.md`.
 - **IBM, Azure Quantinuum, IQM and Pasqal prices have never been compared with a source.** The vendors' pages cannot be reached from this sandbox. A search says that IBM's page lists $96 a minute, which is the seed's $1.60 a second, and that IQM's lists pay-as-you-go from $0.30 a second, which the seed's $0.50 a credit cannot be compared with. Second-hand, so neither is recorded as a source, and none of these prices can be spent.
 - **IBM's free window of 28 days is second-hand too.** IBM's own remaining minutes replace our count after each job.
 - `reconcile settle` changes the cap, not the tenant's budget.
+
+## P2-03: real calibration
+
+Evidence, with the numbers: `docs/build/evidence/P2-03.md`.
+
+| Part of the ticket | State |
+|---|---|
+| The drift gate refuses on recorded live data | done, on IBM's figures as somebody else recorded and published them |
+| Next best instead of a refusal (plan-author correction 6) | done, for paid and free routes and inside a processor family |
+| Daily job into Postgres: IBM, Braket, IQM; also IonQ and QuEra | done against our replica. No provider has been read with a key of ours: BLOCKED-ON-JAMES |
+| QDMI where available | written on the real interface of mqt-core; off unless the operator names a device; no vendor's device was available |
+| The gate reads live history | done, in the router and in `submit()`, which is where the worker's jobs go through |
+
+### Where the recorded text was wrong or short
+
+- **A key is not the only way to real history.** The scouting pass expected the done-when to need James's keys or IonQ's public endpoint. IBM's figures of four processors since January 2026 are public under CC-BY-4.0. Their collector says that he reads IBM's historical properties, so `properties(datetime=…)` should work, which the SDK's text leaves open.
+- **The proposed threshold note.** The scouting pass wrote that the relative rule "would almost never fire on live data". On 1015 recorded days it never did, once failed gates are left out of the median.
+- **"The parser must exclude error == 1", for ibm_kyoto.** All 144 of Kyoto's gates have it, so excluding them leaves no figure, and a device without a figure would have passed. Such a device is refused now. The recording has two such days (ibm_fez, 12 and 13 May).
+- **The kingston median of 0.00183** in the scouting pass includes the seven failed couplers; without them it is 0.00180.
+
+### Defects found and fixed
+
+- **The gate was never used.** Nothing outside the tests gave a router a calibration, and the worker's jobs do not go through the router. The adapters now hold the history too, and refuse before a price is reserved.
+- **The router offered devices their providers have retired** (IonQ's Aria and three on Braket and Azure). Every job for them was refused at submission. Handed over by P2-02.
+- **A free simulator ranked after paid hardware** once a calibration was there: without a calibration of its own it counted as stale.
+- **`pull_qdmi` imported a package that does not exist** and called a method the real one does not have, so it could only return None.
+- **An IBM job found again after a lost answer named the wrong device**: the least busy one now, not the one it was sent to.
+- **`qpu_jobs.calibration` could hold a typed-in example** and, for a family such as `ibm_heron`, was always empty. It now has the device's own snapshot, read on the spot if today's is missing.
+
+### Decisions (proposals for a Decision-by-build number)
+
+1. **One rule, stated in `calibration.py`,** for `check_drift`, `check_device_drift` and the router. New are the four figures in the router, the floor of 10 % (`MIN_CHANGE`) and the week of whole UTC days before the newest snapshot. *Why the floor:* IBM often leaves figures unchanged for days; sigma is then 0 and any recalibration would be drift (519 of 1027 recorded days refused instead of 273). It was fixed before any drift was computed on the recording. *Pinned by* `test_three_sigma_and_a_tenth`, `test_every_recorded_day`.
+2. **More than half of the two-qubit gates out of service is a refusal,** without a history. One half is where the plain median becomes a failed gate. *Pinned by* `test_a_processor_whose_gates_all_failed_is_refused`.
+3. **The gate looks both ways, as before.** This is a question for James: 114 of the 273 refusals were for improvements only. One-sided, it would refuse 16 % of the days instead of 27 %. Not changed here, because it would loosen a gate after seeing the data.
+4. **The job runs on the class `qpu`. PLAN says "Daily `cpu` job".** The `cpu` image has none of the providers' SDKs and its worker none of their keys, so there it would read nothing. The job uses no quantum time. If the coordinator wants the letter of the plan, one word in the migration changes it, and the `cpu` worker then needs the image built with `--extra qpu` and the keys. *Pinned by* `test_the_daily_job_is_the_platforms_and_writes_a_snapshot`.
+5. **A snapshot says whose figures it has** (`live`, `upstream`, `stated`, `seed`, `replica`), and the last two never count. A replica's count only where the adapter itself talks to a replica. *Pinned by* `test_what_was_not_measured_never_counts`.
+6. **What is not published is null,** never filled in: Aquila has none of the four figures, and IonQ's T1 and T2 on Braket have no unit. *Pinned by* `test_calibration_sources.py`.
+7. **The document behind a snapshot is kept** (`router_calibration_raw`, service only), so that the calibration of a hardware result can be checked (R7). One 156-qubit processor takes about 67 kB a day, seven of them about 170 MB a year. Nothing deletes them.
+8. **Third-party figures under CC-BY-4.0 in the test data.** R11's allowlist is for code in what we ship; these files are data, in no package or image, and NOTICE names author, licence, revision and changes, as the licence asks. *Pinned by* `test_every_recording_is_labelled_for_what_it_is` and `test_notice_names_what_was_vendored`.
+9. **QDMI only for a device the operator names** (`QCOMPASS_QDMI_DEVICES`), and never for ids that begin with `mqt.`. Opening a session can call a vendor's server, and mqt-core brings a model of IQM's Garnet under the device's real name with fixed figures, which parse perfectly. mqt-core is not a dependency: the readers above cover every provider we have. *Pinned by* `test_qdmi_reads_only_what_it_is_told_to`.
+10. **A refused job says `UPSTREAM_FAILURE`** with a sentence of its own. A new error code would change the wire format for one case.
+
+### Corrected tests
+
+| Test | Old | New | Why the old one was wrong |
+|---|---|---|---|
+| `src/qcompass_router/audit/test_a_router_3.py::test_drift_above_3sigma_raises` | `router.decide(RouterRequest(shots=512, budget_usd=50.0, min_fidelity=0.99, require_real_hardware=True))` raises, although only IBM's two devices drift | the same request takes Braket and names both IBM devices as left out; with `preferred_providers=["ibm"]` it raises, with the four old assertions unchanged | plan-author correction 6: it raises only when nothing else meets the request |
+| `tests/test_router_preferred_filter.py::test_preferred_filter_excludes_ibm_even_when_cheaper` | `preferred_providers=["ionq"]`; `decision.provider == "ionq"` | `["braket"]`; `== "braket"`, and without the filter `== "ibm"`. New: `test_a_retired_device_is_not_offered` has the old request and expects the refusal | the only priced IonQ backend is Aria, which IonQ's v0.4 specification of 2026-10-01 no longer lists. The offer could not be used |
+| `backend/tests/test_qpu_migration.py::test_the_bills_roll_back_and_come_again` and `::test_it_rolls_back_after_an_older_migration_did` | the scheduled jobs are the two of P2-02; rolls back `20261223100100` | the two and `qcompass_calibration_pull_daily`; the first rolls back `20261223100200` before it. Still an exact comparison | one job was added; migrations roll back from the newest |
+| `backend/tests/test_postgres_stores.py::test_package_stores_migration_is_reversible_without_data_loss` | rolls back `20261223100100` first; `== ["20261031170000", "20261223100100"]` | `20261223100200` before it; the list ends with it | the same: it alters a table the old migration made (see P2-02) |
+| `backend/tests/test_db_privileges.py` (matrix) | | `router_calibration_raw` | a new table needs its row |
+
+`test_cassette_labels.py` and `test_provider_job.py` are unchanged; they cover the new files by themselves.
+
+### Removals with replacement
+
+| Removed | Replaced by |
+|---|---|
+| "any change above 1e-6 is drift when the week was flat" | the floor of 10 % (decision 1) |
+| `import qdmi` and `session().device(...)` in `pull_qdmi` | `mqt.core.qdmi.open_device` and `from_qdmi` |
+| the raise on the one chosen backend, in `decide` and `_build_decision` | `Router._first_without_drift` |
+| the calibration look-up in `QpuStore.begin` | `QpuStore.calibrated`, after the job is sent and its device known |
+| retired devices as candidates | nothing: no job can be sent to them. Their seed price stays (R2) |
+
+### What others need
+
+- **P2-04.** `router.py` is as you expect for `error_mitigation_config`: `transforms_applied` is untouched. `RoutingDecision.calibration` has new keys (listed in `decision.py`).
+- **Any lane whose migration alters `router_calibration_*`.** `test_postgres_stores.py` and `test_qpu_migration.py` name the versions they roll back.
+- **Whoever owns `qcompass_routes.py`.** A quantum run's provenance now has `device_calibration_hash`. `device_calibration_at` is still never filled, so the panel's "stale > 24h" badge cannot appear; the time is in the stored `device_calibration.recorded_at`.
+- **Coordinator, PROGRESS.** The `qpu` worker does the daily read. Without one, one job of the kind waits in the queue, and never more.
+- **Coordinator, a question for James:** decision 3, and whether a session may read other people's public repositories. I looked for recorded calibrations and asked to attach `Flingocho/ibm-quantum-calibration` (hourly medians since 2 December 2026; its data are CC-BY-4.0, with IBM's terms on the underlying figures) for reading. Auto mode refused, so its data were not fetched. The dataset used here is another project's, on Hugging Face.
+- **For LESSONS.** *A parser that drops bad values can turn the worst case into "no data", which passes.* Ask what the gate says when everything is dropped.
+
+### Remaining
+
+- **No provider has been read by us.** The replica answers in the SDKs' formats with invented figures. The first real read can still differ, most likely at IQM (observation names) and IonQ (whether it needs no key).
+- **Only IBM's figures were replayed.** How often the gate would refuse a Braket, IQM or IonQ device is not known. Braket and IQM have no history to ask for, so their first three days say "no history".
+- The gate refuses about one device-day in four. With one provider and one device that is one day in four without hardware.
+- A drifting device stays refused while no newer snapshot comes in, even if its provider cannot be read. Jobs to it need the same key as the reading does.
+- The seed names IBM devices that an account may not have. When the Herons drift, the router can offer `ibm_eagle`, and the decision says that there is no calibration for it.
+- One push (`0bcea28`) went out before gitleaks had run on it. The scan directly afterwards found nothing.

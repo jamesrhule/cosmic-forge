@@ -195,6 +195,20 @@ def test_a_simulator_has_no_calibration_to_be_old(cache: CalibrationCache) -> No
         assert decision.calibration["state"] == "a simulator"
 
 
+def test_a_simulator_does_not_make_every_device_old(cache: CalibrationCache) -> None:
+    """Before the first daily read no device has a calibration: the order is the old one."""
+    class Free(FakeAdapter):
+        def list_backends(self) -> list[BackendInfo]:
+            return [BackendInfo(provider=self.name, name=f"{self.name}_x", free_tier=True,
+                                simulator=self.name == "braket")]
+
+    providers = [Free("braket", kind="cloud-other", cost=0.0), Free("ibm", kind="cloud-sc", cost=0.0)]
+    without = Router(providers=providers).decide(REQUEST)
+    decision = Router(providers=providers, calibration=cache).decide(REQUEST)
+    assert decision.provider == without.provider == "ibm"
+    assert "(calibration stale for every candidate)" in decision.reason
+
+
 def test_the_last_calibration_is_used_with_its_age(cache: CalibrationCache) -> None:
     """No key, no new reading: the router goes on with what it has and says how old it is."""
     for n in range(3, 11):
