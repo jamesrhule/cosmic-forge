@@ -9,10 +9,12 @@ from __future__ import annotations
 
 import json
 import warnings
+from decimal import Decimal
 from typing import Any, ClassVar
 
 from .. import pricing_stub
-from ..job_protocol import JobResult, JobState, JobStatus
+from ..job_protocol import Bill, JobResult, JobState, JobStatus
+from ..spend import MILLIONTH, SpendQuote
 from . import circuits
 from ._cloud import CloudAdapter
 from .base import JobHandle, ProviderKind
@@ -66,6 +68,25 @@ class IonQAdapter(CloudAdapter):
         # the job twice.
         return self._client(retries=0)
 
+    def _own_quote(self, program: Any, shots: int, target: str) -> SpendQuote | None:
+        """IonQ's price for this account, these gates and shots (``GET /jobs/estimate``).
+
+        In credits, for an account that buys them, it is no price in USD: the job
+        is then refused, not converted.
+        """
+        from ionq_core.api.default import estimate_job_cost
+
+        circuit = circuits.to_ionq(program)
+        two = sum("control" in gate for gate in circuit["circuit"])
+        told = estimate_job_cost.sync(
+            client=self._client(retries=2), backend=target, qubits=circuit["qubits"], shots=shots,
+            field_1q_gates=len(circuit["circuit"]) - two, field_2q_gates=two,
+        ).to_dict()
+        source = f"IonQ GET /jobs/estimate, rate card {told['rate_card']['id']}, {told['estimated_at']}"
+        if str(told["estimated_unit"]).upper() != "USD":
+            return SpendQuote(None, f"no price in USD: IonQ prices this account in {told['estimated_unit']}")
+        return SpendQuote(_money(told["estimated_total_cost"]).quantize(MILLIONTH), source)
+
     def _describe(self, program: Any) -> dict[str, Any]:
         return {"layout": circuits.layout(program)}
 
@@ -116,6 +137,11 @@ class IonQAdapter(CloudAdapter):
         cancel_job.sync(uuid=handle.job_id, client=self._client(retries=2))
         return self.status(handle)
 
+    def bill(self, handle: JobHandle) -> Bill:
+        from ionq_core.api.default import get_job_cost
+
+        return _bill(get_job_cost.sync(uuid=handle.job_id, client=self._client(retries=2)).to_dict())
+
     def result(self, handle: JobHandle) -> JobResult:
         from ionq_core.api.default import get_job_cost, get_job_probabilities
 
@@ -132,12 +158,12 @@ class IonQAdapter(CloudAdapter):
             counts = {k: int(v) for k, v in circuits.ionq_distribution(program, histogram).items()}
         price = get_job_cost.sync(uuid=handle.job_id, client=client).to_dict()
         raw["cost"] = price
-        cost = price.get("cost") or {}
-        billed = float(cost["value"]) if str(cost.get("unit", "")).lower() == "usd" else None
+        billed = _bill(price)
         return self._result(
             handle, shots=sum(counts.values()) if counts else 0, key_order="clbit", counts=counts,
             probabilities=circuits.ionq_distribution(program, probabilities), raw=raw,
-            billed_usd=billed, billed_source=None if billed is None else "IonQ GET /jobs/{id}/cost",
+            billed_usd=None if billed.usd is None else float(billed.usd),
+            billed_source=None if billed.usd is None else billed.source,
             metadata={} if counts else {
                 "note": "IonQ's ideal simulator returns exact probabilities; no shots were drawn.",
             },
@@ -154,6 +180,23 @@ class IonQAdapter(CloudAdapter):
             return None
         answer = get_job_artifact.sync_detailed(uuid=job.id, artifact_id=artifact["id"], client=client)
         return dict(json.loads(answer.content))
+
+
+_COST = "IonQ GET /jobs/{id}/cost"
+
+
+def _money(value: float) -> Decimal:
+    return Decimal(repr(value))
+
+
+def _bill(answer: dict[str, Any]) -> Bill:
+    """IonQ's cost of a job. Without a cost but with an estimate, the cost is still to come."""
+    cost = answer.get("cost")
+    if cost is not None and not answer.get("dry_run"):
+        return Bill("billed", _COST, _money(cost["value"]), str(cost["unit"]).upper())
+    if answer.get("estimated_cost") is not None and not answer.get("dry_run"):
+        return Bill("pending", f"{_COST} has an estimate and no cost yet")
+    return Bill("unpublished", f"{_COST} names no cost: the job was never priced")
 
 
 __all__ = ["IonQAdapter"]

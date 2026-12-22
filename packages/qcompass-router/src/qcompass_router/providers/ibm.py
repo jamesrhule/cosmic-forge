@@ -5,15 +5,17 @@ from __future__ import annotations
 import json
 import math
 import os
+from decimal import Decimal
 from typing import Any, ClassVar
 from urllib.parse import urlsplit
 
 from qcompass_core.errors import BackendUnavailableError
 
 from .. import pricing_stub
-from ..job_protocol import JobResult, JobState, JobStatus, UnsupportedProgram
+from ..job_protocol import Bill, JobResult, JobState, JobStatus, UnsupportedProgram
+from ..spend import MILLIONTH
 from . import circuits
-from ._cloud import CloudAdapter
+from ._cloud import CloudAdapter, was_free
 from .base import JobHandle, ProviderKind
 
 _STATES = {
@@ -178,6 +180,32 @@ class IBMAdapter(CloudAdapter):
             return before
         job.cancel()
         return self._status_of(job)
+
+    def bill(self, handle: JobHandle) -> Bill:
+        """IBM reports the processor time it charges for, never an amount of money."""
+        usage = self._job(handle).metrics().get("usage") or {}
+        seconds = usage.get("qpu_charge_time_seconds")
+        if usage.get("status") != "completed" or seconds is None:
+            return Bill("pending", "IBM has not finished the job's usage calculation")
+        used = {"qpu_seconds": float(seconds)}
+        said = "IBM job metrics, qpu_charge_time_seconds"
+        if was_free(handle):
+            return Bill("metered", f"{said}, on a plan that cannot be billed", Decimal(0), "USD", used)
+        rate = (handle.metadata.get("rates") or {}).get("per_second_usd")
+        if not rate:
+            return Bill("metered", f"{said}; the rate per second has no published source here", usage=used)
+        amount = (Decimal(repr(rate)) * Decimal(repr(float(seconds)))).quantize(MILLIONTH)
+        return Bill("metered", f"{said}, at {rate} USD a second", amount, "USD", used)
+
+    def free_tier(self, handle: JobHandle) -> str | None:
+        return "ibm_open" if was_free(handle) else None
+
+    def allowance(self) -> tuple[str, float] | None:
+        """The minutes IBM says the instance has left, if its plan cannot be billed."""
+        if self._given is not None or self._account_is_free() is None:
+            return None
+        left = self._service().usage().get("usage_remaining_seconds")
+        return None if left is None else ("ibm_open", float(left) / 60.0)
 
     def result(self, handle: JobHandle) -> JobResult:
         job = self._job(handle)

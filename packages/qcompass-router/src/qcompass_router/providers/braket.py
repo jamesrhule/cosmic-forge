@@ -4,12 +4,13 @@ from __future__ import annotations
 
 import json
 import os
+from decimal import Decimal
 from typing import Any, ClassVar
 from urllib.parse import urlsplit
 
 from .. import pricing_stub
-from ..job_protocol import JobResult, JobState, JobStatus
-from ..spend import DURATION_LIMIT_S
+from ..job_protocol import Bill, JobResult, JobState, JobStatus
+from ..spend import DURATION_LIMIT_S, MILLIONTH
 from . import circuits
 from ._cloud import CloudAdapter
 from .base import JobHandle, ProviderKind
@@ -24,6 +25,7 @@ _STATES = {
 _SDK = "amazon-braket-sdk 1.127.7 lists it as retired"
 _REPLICA_HOSTS = ("AWS_ENDPOINT_URL_S3", "AWS_ENDPOINT_URL_STS")
 _PREFIX = "qcompass"
+_LEAST_MS = Decimal(3000)  # braket.tracking.tracker.MIN_SIMULATOR_DURATION
 
 
 class BraketAdapter(CloudAdapter):
@@ -41,7 +43,11 @@ class BraketAdapter(CloudAdapter):
         "sv1": "arn:aws:braket:::device/quantum-simulator/amazon/sv1",
         "dm1": "arn:aws:braket:::device/quantum-simulator/amazon/dm1",
         "ionq_forte_1": "arn:aws:braket:us-east-1::device/qpu/ionq/Forte-1",
+        "ionq_forte_enterprise_1": "arn:aws:braket:us-east-1::device/qpu/ionq/Forte-Enterprise-1",
         "iqm_garnet": "arn:aws:braket:eu-north-1::device/qpu/iqm/Garnet",
+        "iqm_emerald": "arn:aws:braket:eu-north-1::device/qpu/iqm/Emerald",
+        "rigetti_cepheus_1_108q": "arn:aws:braket:us-west-1::device/qpu/rigetti/Cepheus-1-108Q",
+        "aqt_ibex_q1": "arn:aws:braket:eu-north-1::device/qpu/aqt/Ibex-Q1",
     }
 
     def _note(self, backend: str) -> str:
@@ -52,7 +58,7 @@ class BraketAdapter(CloudAdapter):
 
     @staticmethod
     def _classify(backend: str) -> ProviderKind:
-        if "ionq" in backend:
+        if "ionq" in backend or "aqt" in backend:
             return "cloud-ion"
         if "rigetti" in backend or "iqm" in backend:
             return "cloud-sc"
@@ -143,6 +149,41 @@ class BraketAdapter(CloudAdapter):
             return before
         task.cancel()
         return self._status_of(task)
+
+    def bill(self, handle: JobHandle) -> Bill:
+        """The task's usage at the prices it was sent at, counted as Amazon's SDK counts it.
+
+        Braket's API has no amount for a task; the invoice has one per service. As in
+        ``braket.tracking.Tracker`` (amazon-braket-sdk 1.127.7): a task on a device costs
+        its fee and all its shots, nothing if it failed or was cancelled, and a
+        simulator the time it ran, at least three seconds.
+        """
+        task = self._task(handle)
+        status = self._status_of(task)
+        if not status.state.terminal:
+            return Bill("pending", f"the task is {status.provider_status}")
+        done = status.state is JobState.COMPLETED
+        rates = {k: Decimal(repr(v)) for k, v in (handle.metadata.get("rates") or {}).items()}
+        source = "Braket task usage at AWS's list prices; not the invoice"
+        if "quantum-simulator" in handle.metadata["target"]:
+            about = (_raw(task).get("additionalMetadata") or {}) if done else {}
+            ran_ms = (about.get("simulatorMetadata") or {}).get("executionDuration")
+            if ran_ms is None:
+                return Bill("metered", f"{source}: the task's result has no duration")
+            used, minutes = {"seconds": ran_ms / 1000}, max(Decimal(ran_ms), _LEAST_MS) / 60_000
+            cost = rates["per_minute_usd"] * minutes if "per_minute_usd" in rates else None
+        else:
+            shots = int(task.metadata(use_cached_value=True)["shots"]) if done else 0
+            used = {"tasks": float(done), "shots": float(shots)}
+            cost = None
+            if {"per_task_usd", "per_shot_usd"} <= set(rates):
+                cost = rates["per_task_usd"] * int(done) + rates["per_shot_usd"] * shots
+        if cost is None:
+            return Bill("metered", f"{source}: the job has no recorded rates", usage=used)
+        return Bill("metered", source, cost.quantize(MILLIONTH), "USD", used)
+
+    def free_tier(self, handle: JobHandle) -> str | None:
+        return "aws_braket" if handle.backend in self.simulators else None
 
     def result(self, handle: JobHandle) -> JobResult:
         task = self._task(handle)

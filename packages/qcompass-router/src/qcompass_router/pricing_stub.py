@@ -12,7 +12,8 @@ and account credits (``account_credits:``).
 
 Schema invariants (enforced when parsing):
 - Each entry under ``providers:`` has ``provider``, ``backend``,
-  ``fidelity_estimate``, ``queue_time_s_estimate``.
+  ``fidelity_estimate``, ``queue_time_s_estimate``. The last two may be null
+  where nobody published a number; the router then uses the kind's prior.
 - At least one of ``per_second_usd``, ``per_minute_usd``, ``per_shot_usd``,
   ``per_task_usd``, ``per_credit_usd``, ``hqc_per_circuit``,
   ``per_run_usd``, ``min_program_usd`` is present.
@@ -36,22 +37,13 @@ class PricingEntry:
     key: str
     provider: str
     backend: str
-    fidelity_estimate: float
-    queue_time_s_estimate: float
+    fidelity_estimate: float | None
+    queue_time_s_estimate: float | None
     raw: dict[str, Any]
 
     @property
     def is_free_tier(self) -> bool:
-        # PROMPT 6 v2 adds the explicit boolean `free_tier` key for
-        # one-shot credits like Azure's $200 starter (no monthly
-        # allowance to count). v1's free_minutes / free_credits keys
-        # still mark free-tier for IBM Open Plan + IQM Starter.
-        if self.raw.get("free_tier") is True:
-            return True
-        return any(
-            k in self.raw
-            for k in ("free_minutes_per_month", "free_credits_per_month")
-        )
+        return marks_free_tier(self.raw)
 
     @property
     def per_shot_usd(self) -> float:
@@ -78,6 +70,17 @@ class PricingEntry:
         return float(self.raw.get("min_program_usd", 0.0))
 
 
+def marks_free_tier(raw: dict[str, Any]) -> bool:
+    """Whether an entry says that a free tier exists for its backend."""
+    # PROMPT 6 v2 adds the explicit boolean `free_tier` key for
+    # one-shot credits like Azure's $200 starter (no monthly
+    # allowance to count). v1's free_minutes / free_credits keys
+    # still mark free-tier for IBM Open Plan + IQM Starter.
+    return raw.get("free_tier") is True or any(
+        k in raw for k in ("free_minutes_per_month", "free_credits_per_month")
+    )
+
+
 _PAYLOAD: dict[str, Any] | None = None
 _PRICING: dict[str, PricingEntry] | None = None
 _ACCOUNT_CREDITS: dict[str, dict[str, Any]] | None = None
@@ -94,6 +97,10 @@ def seed_payload() -> dict[str, Any]:
         )
         _PAYLOAD = yaml.safe_load(text) or {}
     return _PAYLOAD
+
+
+def _number(value: Any) -> float | None:
+    return None if value is None else float(value)
 
 
 def _load_seed() -> dict[str, PricingEntry]:
@@ -114,8 +121,8 @@ def _load_seed() -> dict[str, PricingEntry]:
             key=key,
             provider=str(body["provider"]),
             backend=str(body["backend"]),
-            fidelity_estimate=float(body["fidelity_estimate"]),
-            queue_time_s_estimate=float(body["queue_time_s_estimate"]),
+            fidelity_estimate=_number(body["fidelity_estimate"]),
+            queue_time_s_estimate=_number(body["queue_time_s_estimate"]),
             raw=body,
         )
     return out
@@ -210,7 +217,7 @@ def estimate_entry(
     - ``per_shot_usd`` x shots, ``per_task_usd``, ``per_run_usd``;
     - ``per_second_usd`` x shots/1024 (1 s per 1024 shots placeholder);
     - ``per_minute_usd`` x 1 minute: the adapter stops a job then;
-    - ``per_credit_usd`` x shots/1024 (1 credit per 1024 shots);
+    - ``per_credit_usd`` x shots/1024 (1 credit per 1024 shots placeholder);
     - ``per_1q_shot_usd`` (else ``per_2q_shot_usd``) x shots — Azure
       gate-shot pricing without gate counting;
     - ``hqc_per_circuit`` x ``hqc_overage_usd`` — Quantinuum HQCs;
@@ -240,6 +247,34 @@ def estimate_entry(
         breakdown["min_program_floor"] = floor - cost
         cost = floor
     return cost, breakdown
+
+
+def assumptions(raw: dict[str, Any]) -> str:
+    """What :func:`estimate_entry` had to assume about ``raw``, for the reader.
+
+    Empty when the rate names its source and the job's bill follows from the
+    shots alone.
+    """
+    said: list[str] = []
+    if any(raw.get(k) for k in _RATES) and not raw.get("price_source"):
+        said.append("the rate has no published source (planning estimate)")
+    if raw.get("per_second_usd"):
+        said.append("1 s of processor time per 1024 shots is assumed; the provider bills the time it measures")
+    if raw.get("per_credit_usd"):
+        said.append("1 credit per 1024 shots is assumed")
+    if raw.get("per_minute_usd"):
+        said.append("priced at one minute, after which the job is stopped; billed by duration")
+    if raw.get("per_1q_shot_usd") or raw.get("per_2q_shot_usd"):
+        said.append("one gate a shot is assumed; the circuit's gates are billed")
+    if raw.get("hqc_per_circuit"):
+        # Azure recorded 11.1 HQC for 500 shots of a three-qubit GHZ state
+        # (tests/cassettes/upstream, 2025-11-24).
+        said.append(f"{raw['hqc_per_circuit']:g} HQC a circuit is assumed; gates and shots add to it")
+    return "; ".join(said)
+
+
+_RATES = ("per_second_usd", "per_minute_usd", "per_shot_usd", "per_task_usd", "per_credit_usd", "per_run_usd",
+          "per_1q_shot_usd", "per_2q_shot_usd", "hqc_overage_usd", "min_program_usd")
 
 
 def estimate(provider: str, backend: str, shots: int) -> float:

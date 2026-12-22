@@ -1,9 +1,10 @@
 """Recorded provider traffic: what a cassette is, how it is cleaned, how it is labelled.
 
-Three kinds, one directory each under ``tests/cassettes``:
+Four kinds, one directory each under ``tests/cassettes``:
 
 - ``live``: our own runs, written only by ``.github/workflows/live-providers.yml``;
 - ``upstream``: runs a provider's SDK project recorded and published;
+- ``published``: a public document read without an account (``../record_price_list.py``);
 - ``replica``: this package's SDKs talking to ``replica.py``. Synthetic (R7).
 
 Every recording has a sidecar ``<file>.meta.json`` that says which of these it
@@ -52,6 +53,9 @@ _PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r'("(?:submitter_id|user_id|email|account_id|createdBy|created_by)"\s*:\s*")[^"]*'),
      rf"\g<1>{_GONE}"),
     (re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+"), _GONE),
+    # botocore's random id of a request that names no job. Not a secret, but gitleaks
+    # cannot know, and it would differ with every recording.
+    (re.compile(r'("clientToken"\s*:\s*")[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}"'), rf'\g<1>{_GONE}"'),
 )
 
 

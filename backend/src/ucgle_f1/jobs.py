@@ -35,6 +35,8 @@ JOB_KINDS = (
     "viz.bake",
     "qpu.submit",
     "qpu.poll",
+    "qpu.reconcile",
+    "pricing.refresh",
     "patch.dryrun",
 )
 COMPUTE_CLASSES = ("cpu", "gpu_small", "gpu_large", "qpu", "edge")

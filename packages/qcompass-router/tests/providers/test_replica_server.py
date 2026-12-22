@@ -176,7 +176,9 @@ def test_hardware_counts_come_from_the_provider(replica: str, monkeypatch: pytes
     """IonQ hardware returns a histogram of shots and a price; both are kept as given."""
     monkeypatch.setattr("qcompass_router.spend.FREE_TARGETS", {("ionq", "qpu.forte-1"): "test"})
     adapter = IonQAdapter()
+    tell(replica, "ionq", bill={"amount": 0.5, "unit": "usd"})
     handle = adapter.submit(ASYMMETRIC, 500, "qpu.forte-1")
+    tell(replica, "ionq", bill={})
     finish(adapter, handle)
     result = adapter.result(handle)
     assert result.counts is not None and sum(result.counts.values()) == result.shots == 500

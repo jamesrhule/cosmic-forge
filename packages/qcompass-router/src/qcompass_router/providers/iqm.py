@@ -16,7 +16,7 @@ from qcompass_core.errors import BackendUnavailableError
 from .. import pricing_stub
 from ..job_protocol import JobResult, JobState, JobStatus, UnsupportedProgram
 from . import circuits
-from ._cloud import CloudAdapter
+from ._cloud import CloudAdapter, was_free
 from .base import JobHandle, ProviderKind
 
 _STATES = {
@@ -112,6 +112,9 @@ class IQMAdapter(CloudAdapter):
             return before
         client.cancel_job(UUID(handle.job_id))
         return self._status_of(client.get_job(UUID(handle.job_id)))
+
+    def free_tier(self, handle: JobHandle) -> str | None:
+        return "iqm_starter" if was_free(handle) else None
 
     def result(self, handle: JobHandle) -> JobResult:
         client = self._client_for(handle)

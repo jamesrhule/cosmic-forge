@@ -9,7 +9,9 @@ sent again without asking the provider first).
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import asdict, dataclass, field
+from decimal import Decimal
 from enum import StrEnum
 from typing import Any, Literal
 
@@ -85,6 +87,41 @@ class JobResult:
         return {**asdict(self), "synthetic": self.synthetic}
 
 
+@dataclass(frozen=True)
+class Bill:
+    """What a provider says about the cost of one job that ended (P2-02).
+
+    - ``"billed"``: the provider's own amount for this job, in its ``currency``.
+    - ``"metered"``: the provider reported the usage, and ``amount`` is that usage at
+      the published rate (None without one). It is not a bill.
+    - ``"pending"``: the provider has not said yet; ask again.
+    - ``"unpublished"``: its API states neither an amount nor a usage.
+    """
+
+    kind: Literal["billed", "metered", "pending", "unpublished"]
+    source: str
+    amount: Decimal | None = None
+    currency: str | None = None
+    # What was used, by unit: processor seconds, shots, HQC.
+    usage: Mapping[str, float] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        if (self.amount is None) != (self.currency is None):
+            msg = "an amount has a currency, and a currency an amount"
+            raise ValueError(msg)
+        if self.amount is not None and not (self.amount.is_finite() and self.amount >= 0):
+            msg = f"not an amount of money: {self.amount}"
+            raise ValueError(msg)
+        if self.kind == "billed" and self.amount is None:
+            msg = "a bill has an amount"
+            raise ValueError(msg)
+
+    @property
+    def usd(self) -> Decimal | None:
+        """The amount if it is in USD. No other currency is ever converted."""
+        return self.amount if self.currency == "USD" else None
+
+
 class MissingCredentials(RuntimeError):
     """The account's keys are not in the environment (R9, R14)."""
 
@@ -127,6 +164,7 @@ class SpendRefused(BudgetExceeded):
 
 __all__ = [
     "BackendUnavailable",
+    "Bill",
     "JobFailed",
     "JobNotFinished",
     "JobResult",

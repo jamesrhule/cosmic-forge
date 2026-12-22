@@ -5,10 +5,11 @@ from __future__ import annotations
 import json
 import uuid
 from collections import Counter
+from decimal import Decimal
 from typing import Any, ClassVar
 
 from .. import pricing_stub
-from ..job_protocol import JobResult, JobState, JobStatus
+from ..job_protocol import Bill, JobResult, JobState, JobStatus
 from . import circuits
 from ._cloud import CloudAdapter, http_status
 from .base import JobHandle, ProviderKind
@@ -132,6 +133,24 @@ class AzureAdapter(CloudAdapter):
         if before.state.terminal:
             return before
         return self._status_of(workspace.cancel_job(job))
+
+    def bill(self, handle: JobHandle) -> Bill:
+        """The job's ``costEstimate``: "The job cost billed by the provider", which tax and
+        currency conversion can still change (azure-quantum 3.12.0, ``CostEstimate``).
+
+        An event's ``amountBilled`` is a quantity, such as HQC, and not money.
+        """
+        cost = self._workspace().get_job(handle.job_id).details.cost_estimate
+        if cost is None:
+            return Bill("pending", "Azure Quantum has no costEstimate for the job yet")
+        return Bill(
+            "billed", "Azure Quantum, the job's costEstimate, before tax",
+            Decimal(repr(float(cost.estimated_total))), str(cost.currency_code).upper(),
+            {str(e.measure_unit): float(e.amount_consumed) for e in cost.events or []},
+        )
+
+    def free_tier(self, handle: JobHandle) -> str | None:
+        return "azure_credit"
 
     def result(self, handle: JobHandle) -> JobResult:
         job = self._workspace().get_job(handle.job_id)

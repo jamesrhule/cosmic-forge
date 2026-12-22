@@ -55,6 +55,12 @@ def problems(path: Path) -> list[str]:
         label.get(k) for k in ("recorded_by", "source", "commit", "licence", "path")
     ):
         found.append("an upstream recording without its source")
+    if kind == "published":
+        if not (str(label.get("source")).startswith("https://") and label.get("published")
+                and re.fullmatch("[0-9a-f]{64}", str(label.get("whole_file_sha256")))):
+            found.append("a published document without its address, date or the hash of the whole file")
+        if label.get("version") != json.loads(path.read_text(encoding="utf-8")).get("version"):
+            found.append("a published document of another version than its label")
     return found
 
 
@@ -72,7 +78,32 @@ def test_every_recording_is_labelled_for_what_it_is(path: Path) -> None:
 
 def test_there_is_a_replica_for_every_provider_and_target() -> None:
     names = {p.stem for p in _recordings() if p.parent.name == "replica"}
-    assert names == {"ibm", "braket", "azure-ionq", "azure-quantinuum", "ionq", "iqm", "quera", "pasqal"}
+    assert {n for n in names if not n.startswith("bill-")} == {
+        "ibm", "braket", "azure-ionq", "azure-quantinuum", "ionq", "iqm", "quera", "pasqal"}
+    assert {n for n in names if n.startswith("bill-")} == {
+        "bill-ionq-more", "bill-ionq-less", "bill-azure-dollars", "bill-azure-euros", "bill-ibm",
+        "bill-braket-simulator", "bill-quera-cancelled"}
+
+
+def test_an_invented_bill_says_that_it_is() -> None:
+    for path in (p for p in _recordings() if p.name.startswith("bill-")):
+        label = json.loads(path.with_name(path.name + ".meta.json").read_text(encoding="utf-8"))
+        assert path.parent.name == "replica" and label["synthetic"] is True
+        assert "The amounts in it are invented: no job was ever billed." in label["note"]
+
+
+def test_a_price_list_of_another_version_is_noticed(tmp_path: Path) -> None:
+    (source,) = (p for p in _recordings() if p.parent.name == "published")
+    folder = tmp_path / "published"
+    folder.mkdir()
+    path = folder / source.name
+    path.write_bytes(source.read_bytes())
+    label = json.loads(source.with_name(source.name + ".meta.json").read_text(encoding="utf-8"))
+    sidecar = path.with_name(path.name + ".meta.json")
+    sidecar.write_text(json.dumps(label), encoding="utf-8")
+    assert problems(path) == []
+    sidecar.write_text(json.dumps({**label, "version": "1", "whole_file_sha256": None}), encoding="utf-8")
+    assert len(problems(path)) == 2
 
 
 def _copy(tmp_path: Path, folder_name: str, **changes: Any) -> Path:
@@ -130,6 +161,7 @@ def test_scrubbing_removes_a_secret_in_every_form_it_is_sent_in() -> None:
     ("crn:v1:bluemix:public:quantum-computing:us-east:a/" + "0" * 32 + ":" + "1" * 8 + "-1111-1111-1111-"
      + "1" * 12 + "::", "a/0000"),
     ("name=Ada, ada@example.org", "ada@example.org"),
+    ('{"clientToken": "' + "-".join(["0" * 8, "1111", "4111", "8111", "2" * 12]) + '"}', "1111-4111"),
 ])
 def test_scrubbing_knows_the_ids_and_tokens_providers_answer_with(text: str, gone: str) -> None:
     assert gone not in scrub(text, {})

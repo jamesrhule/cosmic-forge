@@ -1,7 +1,7 @@
 """What the seven cloud adapters share: keys, the spend cap, and one submit path.
 
 ``submit`` is written once, here. In order: the program is translated and
-checked, its price is reserved (:mod:`qcompass_router.spend`), and only then
+checked, its price is found and reserved (:mod:`qcompass_router.spend`), and only then
 the provider is called, once. An error is then sorted into "the provider
 refused it" (the reservation is released) and "nobody knows" (it is kept, and
 nothing is sent again).
@@ -24,6 +24,7 @@ from qcompass_core.errors import BackendUnavailableError
 
 from .. import pricing_stub, spend
 from ..job_protocol import (
+    Bill,
     JobFailed,
     JobNotFinished,
     JobResult,
@@ -137,8 +138,11 @@ class CloudAdapter(ProviderAdapter):
         token = client_token or str(uuid.uuid4())
         target, program = self._prepare(circuit, backend)
         connection = self._connect(target)
-        price = spend.quote(
-            self.name, target, backend, shots, account_is_free=self._account_is_free(),
+        price = (
+            spend.free_quote(self.name, target, account_is_free=self._account_is_free())
+            or self._own_quote(program, shots, target)
+            or spend.quote(self.name, target, backend, shots,
+                           published=self._guard.published(self.name, backend))
         )
         held = self._guard.reserve(
             token, price, provider=self.name, backend=backend, origin=self.origin,
@@ -158,7 +162,8 @@ class CloudAdapter(ProviderAdapter):
                 raise SubmitRejected(msg) from exc
             msg = f"{self.name} did not confirm the job ({type(exc).__name__}); it may exist."
             raise SubmitUnknown(msg) from exc
-        described = {"estimate_usd": str(held), "estimate_basis": price.basis, **extra}
+        described = {"estimate_usd": str(held), "estimate_basis": price.basis,
+                     "rates": dict(price.rates), **extra}
         return self._handle(program, shots, backend, target, token, job_id, described)
 
     def _prepare(self, circuit: object, backend: str) -> tuple[str, Any]:
@@ -207,6 +212,10 @@ class CloudAdapter(ProviderAdapter):
         """What the provider says if the account cannot be billed, else None."""
         return None
 
+    def _own_quote(self, program: Any, shots: int, target: str) -> spend.SpendQuote | None:
+        """The provider's own price for this very job, where its API gives one."""
+        return None
+
     @abstractmethod
     def _translate(self, circuit: object, target: str) -> Any:
         """``circuit`` in the provider's language, or :class:`UnsupportedProgram`."""
@@ -234,6 +243,18 @@ class CloudAdapter(ProviderAdapter):
         """What reading the counts of ``program`` needs, as JSON values."""
 
     # ── reading a job back ───────────────────────────────────────
+
+    def bill(self, handle: JobHandle) -> Bill:
+        """What the provider says a job that ended has cost. Reads; never spends."""
+        return Bill("unpublished", f"{self.name}'s API states neither the cost nor the usage of a job")
+
+    def free_tier(self, handle: JobHandle) -> str | None:
+        """The free tier of the pricing seed that the job used, if any."""
+        return None
+
+    def allowance(self) -> tuple[str, float] | None:
+        """(free tier, units left) as the provider's API reports it, or None."""
+        return None
 
     def _finished(self, handle: JobHandle, status: JobStatus) -> None:
         if status.state is JobState.COMPLETED:
@@ -274,6 +295,11 @@ def http_status(exc: BaseException) -> int | None:
     return None
 
 
+def was_free(handle: JobHandle) -> bool:
+    """Whether the job was sent on evidence that it cannot be billed (:mod:`qcompass_router.spend`)."""
+    return str(handle.metadata.get("estimate_basis", "")).startswith("free:")
+
+
 def _loopback(url: str | None) -> str | None:
     if url is None:
         return None
@@ -286,4 +312,4 @@ def _loopback(url: str | None) -> str | None:
     return url.rstrip("/")
 
 
-__all__ = ["REPLICA_ENV", "CloudAdapter", "http_status"]
+__all__ = ["REPLICA_ENV", "CloudAdapter", "http_status", "was_free"]

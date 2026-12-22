@@ -22,7 +22,7 @@ import pytest
 HERE = Path(__file__).resolve().parent
 SDKS = ("qiskit", "qiskit_aer", "qiskit_ibm_runtime", "braket.aws", "azure.quantum", "ionq_core",
         "iqm.iqm_client", "pulser", "pasqal_cloud", "pennylane_lightning")
-NEEDS_SDKS = ("test_circuits.py", "test_recorder.py", "test_replicas.py", "test_replica_server.py", "test_worker.py",
+NEEDS_SDKS = ("test_bills.py", "test_circuits.py", "test_recorder.py", "test_replicas.py", "test_replica_server.py", "test_worker.py",
               "test_local_simulators.py", "test_upstream_recordings.py")
 
 

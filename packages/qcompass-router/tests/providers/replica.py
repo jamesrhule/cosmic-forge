@@ -19,7 +19,8 @@ line with the environment an adapter needs, then serves until it is stopped.
 next submission go wrong: ``lost`` creates the job and drops the connection,
 ``error`` answers 500 after creating it, ``refuse`` answers 400 and creates
 nothing. ``{"provider": …, "hold": true}`` keeps jobs queued until released, and
-``"quick": true`` finishes them before they are first looked at.
+``"quick": true`` finishes them before they are first looked at. ``"bill"`` says what the
+provider will answer about the cost of its next jobs (see :func:`_bill`).
 """
 
 from __future__ import annotations
@@ -50,6 +51,7 @@ _next: dict[str, str] = {}
 _held: set[str] = set()
 _quick: set[str] = set()
 _blobs: dict[str, bytes] = {}
+_bills: dict[str, dict[str, Any]] = {}
 _base = ""
 _ibm_recorded: Path | None = None
 
@@ -71,7 +73,8 @@ def _create(provider: str, job_id: str, job: dict[str, Any]) -> Response | None:
     if wanted == "refuse":
         return _json({"message": "refused by the replica", "error": "refused"}, 400)
     _provider(provider)[job_id] = {
-        "id": job_id, "polls": 2 if provider in _quick else 0, "cancelled": False, **job}
+        "id": job_id, "polls": 2 if provider in _quick else 0, "cancelled": False,
+        "bill": _bills.get(provider, {}), **job}
     if wanted == "error":
         return _json({"message": "the replica failed after creating the job"}, 500)
     if wanted == "lost":
@@ -114,10 +117,23 @@ def _set_next() -> Response:
     body = request.get_json()
     if "answer" in body:
         _next[body["provider"]] = body["answer"]
+    if "bill" in body:
+        _bills[body["provider"]] = body["bill"]
     for word, chosen in (("hold", _held), ("quick", _quick)):
         if word in body:
             (chosen.add if body[word] else chosen.discard)(body["provider"])
     return _json({})
+
+
+def _bill(provider: str, job: dict[str, Any], default: dict[str, Any]) -> dict[str, Any] | None:
+    """What the job cost, from the third time it is asked: ``{"amount", "unit", …}``.
+
+    None before that: the provider has not worked it out yet. Invented numbers, set by a
+    test through ``/_replica/next`` when the job is created.
+    """
+    job["asked"] = job.get("asked", 0) + 1
+    chosen = {**default, **job.get("bill", {})}
+    return chosen if job["asked"] > chosen.get("after", 0) else None
 
 
 def _json(value: Any, status: int = 200) -> Response:
@@ -257,10 +273,40 @@ def _ionq_artifact(job_id: str, artifact: str) -> Response:
     return _json({str(sum(b << i for i, b in enumerate(k))): n for k, n in drawn.items()})
 
 
+# Invented rates: a cent and a half per two-qubit gate, a tenth of that otherwise, per 100 shots.
+_IONQ_RATES = {"sku": "replica", "unit": "gates", "cost_1q_gate": 0.0015, "cost_2q_gate": 0.015}
+
+
+def _ionq_price(ones: int, twos: int, shots: int) -> float:
+    return round((ones * _IONQ_RATES["cost_1q_gate"] + twos * _IONQ_RATES["cost_2q_gate"]) * shots / 100, 6)
+
+
+@app.get("/ionq/v0.4/jobs/estimate")
+def _ionq_estimate() -> Response:
+    asked = request.args
+    ones, twos, shots = (int(asked.get(k, 0)) for k in ("1q_gates", "2q_gates", "shots"))
+    return _json({
+        "estimate_context": {"backend": asked["backend"], "organization": None, "project": None,
+                             "qubits": int(asked["qubits"]), "shots": shots, "1q_gates": ones, "2q_gates": twos},
+        "estimated_at": _now(), "estimated_unit": _bills.get("ionq", {}).get("unit", "usd"),
+        "rate_card": {"id": "replica-rates", "rates": [_IONQ_RATES]},
+        "estimated_total_cost": _ionq_price(ones, twos, shots),
+        "estimated_execution_time": 1000, "current_predicted_queue_time": 0,
+    })
+
+
 @app.get("/ionq/v0.4/jobs/<job_id>/cost")
 def _ionq_cost(job_id: str) -> Response:
-    free = _provider("ionq")[job_id]["body"]["backend"] == "simulator"
-    return _json({"dry_run": False} if free else {"dry_run": False, "cost": {"value": 0.5, "unit": "usd"}})
+    job = _provider("ionq")[job_id]
+    if job["body"]["backend"] == "simulator":
+        return _json({"dry_run": False})
+    gates = job["body"]["input"]["circuit"]
+    twos = sum("control" in g for g in gates)
+    estimate = _ionq_price(len(gates) - twos, twos, job["body"]["shots"])
+    bill = _bill("ionq", job, {"amount": estimate, "unit": "usd"})
+    unit = job["bill"].get("unit", "usd")
+    return _json({"dry_run": False, "estimated_cost": {"value": estimate, "unit": unit},
+                  **({} if bill is None else {"cost": {"value": bill["amount"], "unit": unit}})})
 
 
 # ── Azure Quantum (data plane, and the blob store its jobs use) ─────────────
@@ -312,8 +358,13 @@ def _azure_details(job: dict[str, Any], phase: str) -> dict[str, Any]:
         "outputDataUri": f"{box}/rawOutputData?{_SAS}", "creationTime": _now(), "errorData": None,
         "beginExecutionTime": None, "endExecutionTime": _now() if done else None,
         "cancellationTime": None, "isCancelling": False, "tags": [], "metadata": None,
-        "costEstimate": {"currencyCode": "USD", "events": [], "estimatedTotal": 0.0} if done else None,
+        "costEstimate": _azure_cost(job) if done else None,
     }
+
+
+def _azure_cost(job: dict[str, Any]) -> dict[str, Any] | None:
+    bill = _bill("azure", job, {"amount": 0.0, "unit": "USD", "events": []})
+    return bill and {"currencyCode": bill["unit"], "events": bill["events"], "estimatedTotal": bill["amount"]}
 
 
 def _azure_output(job: dict[str, Any]) -> dict[str, Any]:
@@ -572,9 +623,14 @@ def _braket_store(body: dict[str, Any], where: str) -> None:
         from braket.ir.openqasm import Program
 
         result = StateVectorSimulator().run(Program.parse_obj(action), shots=body["shots"])
+    answer = json.loads(result.json())
+    if "quantum-simulator" in body["deviceArn"]:  # Amazon's service adds how long it ran
+        answer.setdefault("additionalMetadata", {})["simulatorMetadata"] = {
+            "braketSchemaHeader": {"name": "braket.task_result.simulator_metadata", "version": "1"},
+            "executionDuration": _bills.get("braket", {}).get("ran_ms", 1200)}
     s3 = boto3.client("s3", region_name="us-east-1", endpoint_url=os.environ["AWS_ENDPOINT_URL_S3"],
                       aws_access_key_id="replica", aws_secret_access_key="replica")
-    s3.put_object(Bucket=body["outputS3Bucket"], Key=f"{where}/results.json", Body=result.json())
+    s3.put_object(Bucket=body["outputS3Bucket"], Key=f"{where}/results.json", Body=json.dumps(answer))
 
 
 # ── IBM Quantum (IAM, Global Search, Global Catalog, and the compute API) ───
@@ -687,7 +743,11 @@ def _ibm_cancel(job_id: str) -> Response:
 
 @app.get(f"{_IBM}/jobs/<job_id>/metrics")
 def _ibm_metrics(job_id: str) -> Response:
-    return _json({"usage": {"status": "completed", "quantum_seconds": 1, "qpu_charge_time_seconds": 1}})
+    bill = _bill("ibm", _provider("ibm")[job_id], {"seconds": 1}) if job_id in _provider("ibm") else {"seconds": 1}
+    if bill is None:
+        return _json({"usage": {"status": "pending", "quantum_seconds": 0, "qpu_charge_time_seconds": 0}})
+    return _json({"usage": {"status": "completed", "quantum_seconds": bill["seconds"],
+                            "qpu_charge_time_seconds": bill["seconds"]}})
 
 
 @app.get(f"{_IBM}/jobs/<job_id>/results")

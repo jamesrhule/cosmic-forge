@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import time
 import urllib.request
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 from qcompass_router.job_protocol import JobResult, JobState
@@ -59,6 +59,37 @@ JOBS: dict[str, Job] = {
 }
 
 
+@dataclass(frozen=True)
+class Billed:
+    """A job that ended, and what the replica then says it cost. Invented amounts."""
+
+    job: Job
+    bill: dict[str, Any] = field(default_factory=dict)
+    cancelled: bool = False
+
+
+# The first question comes too early ("after": 1), as it may at a real provider. Azure's
+# answer is part of the job, so the last poll has asked once already.
+BILLS: dict[str, Billed] = {
+    "bill-ionq-more": Billed(Job(IonQAdapter, "qpu.forte-1", BELL, 200, ("ionq-core",)),
+                             {"after": 1, "amount": 0.05, "unit": "usd"}),
+    "bill-ionq-less": Billed(Job(IonQAdapter, "qpu.forte-1", BELL, 200, ("ionq-core",)),
+                             {"after": 1, "amount": 0.02, "unit": "usd"}),
+    "bill-azure-dollars": Billed(Job(AzureAdapter, "ionq.qpu.forte-1", BELL, 200, ("azure-quantum",)), {
+        "after": 2, "amount": 1.5, "unit": "USD", "events": [
+            {"dimensionId": "gs2q", "dimensionName": "2Q Gate Shot", "measureUnit": "2q gate shot",
+             "amountBilled": 200.0, "amountConsumed": 200.0, "unitPrice": 0.0075}]}),
+    "bill-azure-euros": Billed(Job(AzureAdapter, "ionq.qpu.forte-1", BELL, 200, ("azure-quantum",)),
+                               {"after": 2, "amount": 1.8, "unit": "EUR"}),
+    "bill-ibm": Billed(Job(IBMAdapter, "ibm_manila", BELL, 200, ("qiskit-ibm-runtime", "qiskit")),
+                       {"after": 1, "seconds": 4}),
+    "bill-braket-simulator": Billed(Job(BraketAdapter, "sv1", BELL, 200, ("amazon-braket-sdk", "boto3")),
+                                    {"ran_ms": 12_000}),
+    "bill-quera-cancelled": Billed(
+        Job(QueraAdapter, "aquila", blockade_pair(5.5, 5.0), 200, ("amazon-braket-sdk", "boto3")), cancelled=True),
+}
+
+
 def token(name: str) -> str:
     """The same client token each time, so that a recorded request matches.
 
@@ -81,6 +112,19 @@ def ask(base: str, path: str, body: dict[str, Any] | None = None) -> dict[str, A
 
 def tell(base: str, name: str, **wanted: Any) -> None:
     ask(base, "/_replica/next", {"provider": SERVICE.get(name, name), **wanted})
+
+
+def follow_to_the_bill(name: str, *, guard: Any) -> tuple[JobHandle, list[Any]]:
+    """Send ``BILLS[name]``, see it end, and ask for its bill twice: (its handle, both answers)."""
+    billed = BILLS[name]
+    job = billed.job
+    handle = job.adapter(guard=guard).submit(job.program, job.shots, job.backend, client_token=token(name))
+    reader = job.adapter(guard=guard)
+    if billed.cancelled:
+        assert reader.cancel(handle).state is JobState.CANCELLED
+    else:
+        finish(reader, handle)
+    return handle, [reader.bill(handle), reader.bill(handle)]
 
 
 def finish(adapter: Any, handle: JobHandle, *, every_s: float = 0.0, limit_s: float = 60.0) -> list[str]:

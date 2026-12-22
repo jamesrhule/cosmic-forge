@@ -11,12 +11,14 @@ What a job may cost is decided conservatively:
   (:data:`FREE_TARGETS`), an account the provider itself reports as free (IBM's
   Open Plan, checked by the adapter), or a plan the operator states is free
   (``QCOMPASS_FREE_PLAN_PROVIDERS``, for IQM, whose API does not say);
-- otherwise the pricing seed's price, and only if the seed names its source;
+- otherwise the price the provider publishes: its own quote for this very job
+  (IonQ), its price list while a fresh copy is there, or the pricing seed's price,
+  and that only if the seed names its source;
 - anything else has no known price and is refused, never treated as free.
 
 The ledger is ``public.qpu_spend_ledger``. A reservation counts until it is
-settled with what the provider billed (P2-02), or released because the provider
-created nothing. A job whose fate is unknown keeps its reservation. Without a
+settled with what the provider billed (:mod:`qcompass_router.reconcile`), or
+released because the provider created nothing. A job whose fate is unknown keeps its reservation. Without a
 database only free live jobs pass: a cap that each process counted for itself
 would not be cumulative.
 """
@@ -26,13 +28,14 @@ from __future__ import annotations
 import os
 import threading
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any
 
 from . import pricing_stub
 from .job_protocol import Origin, SpendRefused
+from .price_lists import RATE_KEYS
 
 if TYPE_CHECKING:  # pragma: no cover
     from sqlalchemy import Engine
@@ -68,6 +71,8 @@ _FREE_PLANS: Mapping[str, str] = MappingProxyType({
 # No cap is larger than this: a value beyond it is a typing error.
 _LARGEST_CAP = Decimal(1_000_000)
 
+MILLIONTH = Decimal("0.000001")
+
 # A simulator billed by the minute is stopped after this long (the poll handler
 # cancels it), so one minute is what it can cost.
 DURATION_LIMIT_S = 60
@@ -79,6 +84,9 @@ class SpendQuote:
 
     usd: Decimal | None
     basis: str
+    # The rates behind ``usd``, kept with the job: what is used is priced later at
+    # the rates it was sent at.
+    rates: Mapping[str, float] = field(default_factory=dict, compare=False)
 
 
 def live_spend_cap(env: Mapping[str, str] | None = None) -> Decimal:
@@ -96,10 +104,8 @@ def live_spend_cap(env: Mapping[str, str] | None = None) -> Decimal:
     return cap
 
 
-def quote(
-    provider: str, target: str, seed_backend: str, shots: int, *, account_is_free: str | None = None,
-) -> SpendQuote:
-    """The price of ``shots`` on ``target`` (the provider's name; the seed may use another).
+def free_quote(provider: str, target: str, *, account_is_free: str | None = None) -> SpendQuote | None:
+    """A quote of 0 with the evidence for it, or None if nobody says it is free.
 
     ``account_is_free`` is what the provider's API said about the account, if
     it said that the account cannot be billed.
@@ -112,13 +118,29 @@ def quote(
     stated = {p.strip().lower() for p in os.environ.get(FREE_PLAN_ENV, "").split(",")}
     if provider in stated and provider in _FREE_PLANS:
         return SpendQuote(Decimal(0), f"free: {_FREE_PLANS[provider]}, as stated in {FREE_PLAN_ENV}")
+    return None
+
+
+def quote(
+    provider: str, target: str, seed_backend: str, shots: int, *, account_is_free: str | None = None,
+    published: Mapping[str, Any] | None = None,
+) -> SpendQuote:
+    """The price of ``shots`` on ``target`` (the provider's name; the seed may use another).
+
+    ``published`` is the backend's entry from the provider's own price list, while a
+    fresh copy is there (:meth:`qcompass_router.pricing.LivePricing.published`).
+    """
+    free = free_quote(provider, target, account_is_free=account_is_free)
+    if free is not None:
+        return free
     entry = pricing_stub.lookup(provider, seed_backend)
-    source = str(entry.raw.get("price_source") or "") if entry is not None else ""
-    if entry is None or not source:
+    raw = dict(published) if published else (entry.raw if entry is not None else {})
+    source = str(raw.get("price_source") or "")
+    if not source:
         return SpendQuote(None, f"no published price for {provider}/{target}")
     # The seed's arithmetic is binary; a millionth of a dollar is exact enough.
-    usd = Decimal(repr(pricing_stub.estimate_entry(entry.raw, shots)[0])).quantize(Decimal("0.000001"))
-    return SpendQuote(usd, source)
+    usd = Decimal(repr(pricing_stub.estimate_entry(raw, shots)[0])).quantize(MILLIONTH)
+    return SpendQuote(usd, source, {k: float(raw[k]) for k in RATE_KEYS if raw.get(k)})
 
 
 @dataclass
@@ -170,6 +192,14 @@ class SpendGuard:
                 self._memory[token] = _Entry(origin, price.usd)
             return price.usd
         return self._reserve_db(token, price, cap, provider, backend, origin)
+
+    def published(self, provider: str, backend: str) -> Mapping[str, Any] | None:
+        """The backend's entry from the provider's own price list, if a fresh one is in Postgres."""
+        if self._engine is None:
+            return None
+        from .pricing import LivePricing
+
+        return LivePricing(engine=self._engine).published(provider, backend)
 
     def held(self, token: str) -> Decimal | None:
         """What is reserved or settled for ``token``, or None."""
@@ -286,8 +316,10 @@ __all__ = [
     "DURATION_LIMIT_S",
     "FREE_PLAN_ENV",
     "FREE_TARGETS",
+    "MILLIONTH",
     "SpendGuard",
     "SpendQuote",
+    "free_quote",
     "live_spend_cap",
     "quote",
 ]

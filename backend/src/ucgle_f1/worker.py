@@ -52,6 +52,7 @@ from .jobs import COMPUTE_CLASSES, JOB_KINDS, TERMINAL_RUN_STATUSES, Job, JobQue
 from .proc_limits import cap_address_space, memory_limit_bytes, resident_bytes
 from .proc_limits import confine_child as _confine_child
 from .proc_limits import cpu_count as _cpu_count
+from .qpu_billing import handle_pricing_refresh, handle_qpu_reconcile
 from .qpu_jobs import handle_qpu_poll, handle_qpu_submit
 
 log = logging.getLogger(__name__)
@@ -344,6 +345,8 @@ HANDLERS: dict[str, Handler] = {
     "viz.bake": _owned_elsewhere("P4-04"),
     "qpu.submit": handle_qpu_submit,
     "qpu.poll": handle_qpu_poll,
+    "qpu.reconcile": handle_qpu_reconcile,
+    "pricing.refresh": handle_pricing_refresh,
     "patch.dryrun": _owned_elsewhere("P3-08/P5-05"),
 }
 assert set(HANDLERS) == set(JOB_KINDS)
