@@ -16,15 +16,19 @@ from __future__ import annotations
 from .base import ClassicalReference, hash_payload, require_converged
 from .block2_adapter import Block2Adapter
 from .ipie_adapter import IpieAdapter
+from .molecule import InvalidMoleculeError, build_molecule, parse_geometry
 from .pyscf_adapter import PySCFAdapter
 from .quimb_adapter import QuimbAdapter
 
 __all__ = [
     "Block2Adapter",
     "ClassicalReference",
+    "InvalidMoleculeError",
     "IpieAdapter",
     "PySCFAdapter",
     "QuimbAdapter",
+    "build_molecule",
     "hash_payload",
+    "parse_geometry",
     "require_converged",
 ]
