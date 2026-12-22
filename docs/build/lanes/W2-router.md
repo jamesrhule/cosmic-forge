@@ -137,6 +137,7 @@ Evidence: `docs/build/evidence/P2-02.md`.
 | `test_cassette_labels.py::test_there_is_a_replica_for_every_provider_and_target` | eight names | the same eight, and the seven recordings of a bill | recordings were added; still an exact comparison |
 | `test_replica_server.py::test_hardware_counts_come_from_the_provider` | the replica always billed 0.5 | the test asks the replica for 0.5; assertions unchanged | the replica now prices a job by its gates |
 | `test_qpu_migration.py::test_an_empty_table_goes_and_a_used_one_waits` | rolls back `20261223100000` | rolls back `20261223100100` first, then it; assertions unchanged | migrations roll back from the newest down |
+| `test_postgres_stores.py::test_package_stores_migration_is_reversible_without_data_loss` | rolls back `20261031170000`; `apply_migrations(url) == ["20261031170000"]` | rolls back `20261223100100` first; `== ["20261031170000", "20261223100100"]` | it rolled back an old migration on the database all tests share and applied that one only, so columns added to the same table later were missing in every following test: 41 failed in two thirds of a run |
 | `test_db_privileges.py` (matrix) | | `router_free_tier_usage`, `qcompass_qpu_bills_due`, `qcompass_enqueue_platform_job` | new objects need their row |
 
 ### Removals with replacement
@@ -152,6 +153,7 @@ Evidence: `docs/build/evidence/P2-02.md`.
 ### What others need
 
 - **Whoever deploys the workers.** `QCOMPASS_PRICING_LIVE=1` on the `cpu` worker turns the daily read of Amazon's public list on; without it the seed is used and says so. The hourly job runs on the `qpu` worker.
+- **P2-03, and any lane whose migration adds a column to an existing table.** `test_postgres_stores.py` rolls back `20261031170000` on the shared database. A later migration that alters `router_calibration_*`, `router_pricing_cache`, `router_free_tier_ledger` or `bench_runs` has to be named there too, or later tests miss its columns.
 - **P2-03.** `select public.qcompass_enqueue_platform_job('calibration.refresh', 'cpu')` from a `cron.schedule` line, a kind in `JOB_KINDS` and a handler: `qpu_billing.py` is the pattern. The router still offers retired devices (`ionq/aria`, `azure/ionq_aria`, two on Braket); the drift gate is the place to leave them out.
 - **Coordinator, "BLOCKED-ON-JAMES".** For real bills: `IONQ_API_KEY`, the `AZURE_*` names, `IBM_QUANTUM_TOKEN` and `IBM_QUANTUM_INSTANCE`, the `AWS_*` names, and `QCOMPASS_MAX_LIVE_SPEND_USD` above 0 with `DATABASE_URL`. Facts only James has: whether Azure's credit exists and since when, and the first year of the AWS account (the free simulator hour).
 - **Coordinator, for LESSONS.** *A test that feeds a parser an invented document can hold a defect in place.* The live-price tests passed since P0-02 on `{"per_second_usd": 3.2}`, which no provider sends.
