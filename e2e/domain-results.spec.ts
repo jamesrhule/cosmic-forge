@@ -338,15 +338,22 @@ test.describe("cosmology's domain pages", () => {
     await page.goto("/domains/cosmology.ucglef1/runs");
     await page.getByRole("link", { name: /kawai-kim-natural/ }).click();
     const result = page.getByTestId("cosmology-result");
-    await expect(result.getByTestId("cosmology-headline")).toContainText("6.10×10⁻¹⁰");
+    // Engine output (Decision 23): the refused η_B with its reason, and F_GB as computed.
+    const { eta_B, F_GB } = fixture<{ eta_B: { refusal: string }; F_GB: number }>(
+      "runs/kawai-kim-natural.json",
+    );
+    const headline = result.getByTestId("cosmology-headline");
+    await expect(headline).toContainText(`η_B not published — ${eta_B.refusal}`);
+    await expect(headline).toContainText(sci3(F_GB));
+    await expect(result).not.toContainText("6.10×10⁻¹⁰");
     await expect(result.getByTestId("cosmology-audit").locator("li")).toHaveCount(15);
     await expect(result.getByTestId("cosmology-comparisons")).toContainText(
-      "Observed η_B (Planck 2018)",
+      "The engine compared nothing",
     );
     await expect(result.locator(".recharts-line-curve")).toHaveCount(1);
     await expect(
       page.getByTestId("run-detail-header").getByTestId("synthetic-fixture-badge"),
-    ).toBeVisible();
+    ).toHaveCount(0);
     expect(await page.locator("body").innerText()).not.toMatch(PLACEHOLDER);
     expect(errors).toEqual([]);
 

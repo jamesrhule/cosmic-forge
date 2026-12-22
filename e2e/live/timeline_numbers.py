@@ -1,7 +1,8 @@
 """A stored timeline read without the app's readers, for visualizer-accuracy.spec.ts (P4-04).
 
     timeline_numbers.py expected STORE.zip [--source RUN.h5] FRAME ...
-        For each frame, the text every ``data-contract`` element must have, as JSON.
+        For each frame, the text every ``data-contract`` element must have, as JSON,
+        and the frame the spectrum's and the integrand's panels must name as theirs.
         With --source every number is also looked up in the HDF5 the run's engine
         left, at the same place on the time axis, and must be the same double.
     timeline_numbers.py domain RUN.h5
@@ -62,12 +63,15 @@ def expected(path: str, source_path: str | None, frames: list[int]) -> dict[str,
     root, manifest = _open(path)
     meta = manifest["metadata"]
     source = h5py.File(source_path, "r") if source_path else None
-    out: dict[str, dict[str, list[str]]] = {}
+    out: dict[str, dict[str, list[str]]] = {
+        "panels": {"visualizer-sgwb": [f"frame {int(root['sgwb'].attrs['frame'])}"],
+                   "visualizer-anomaly": [f"frame {int(root['anomaly'].attrs['frame'])}"]},
+    }
     with_modes = int(root["modes"].attrs["frames"])
     reheating = meta["phase_boundaries"]["reheating"][0]
     for i in frames:
-        row: dict[str, list[str]] = {}
         n = float(root["frames/tau"][i])
+        row: dict[str, list[str]] = {"cosmology.tau": [f"{n:.2f}"]}
         for name in COUPLINGS:
             value = float(root[f"frames/{name}"][i])
             if source is not None and math.isfinite(value):
@@ -79,12 +83,11 @@ def expected(path: str, source_path: str | None, frames: list[int]) -> dict[str,
             row["cosmology.modes.chirality"] = [text(float(meta["display"]["chirality_scale"]))] * 2
             if source is not None:
                 assert text(end) == row["cosmology.modes.chirality"][0]
-        sgwb = root["sgwb"].attrs
-        if i >= int(sgwb["frame"]):
-            mean = float(sgwb["mean_chirality"])
-            if source is not None:
-                assert mean == float(np.mean(source["sgwb/chirality"][()]))
-            row["cosmology.sgwb.mean_chirality"] = [text(mean)]
+        # One spectrum per run; its panel names the frame it is of whichever frame is shown.
+        mean = float(root["sgwb"].attrs["mean_chirality"])
+        if source is not None:
+            assert mean == float(np.mean(source["sgwb/chirality"][()]))
+        row["cosmology.sgwb.mean_chirality"] = [text(mean)]
         withheld = "eta_B" in meta["refusals"]
         row["cosmology.lepton_flow.chiral_gw"] = [text(float(root["frames/chiral_gw"][i]))]
         for name, key in (("anomaly", "n_L"), ("delta_N_L", "Y_L"), ("eta_B_running", "eta_B")):

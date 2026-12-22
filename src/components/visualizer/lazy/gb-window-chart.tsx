@@ -91,6 +91,7 @@ export default function GBWindowChart({
         type="number"
         domain={["dataMin", "dataMax"]}
         tick={TICK}
+        tickFormatter={(v: number) => String(Number(v.toFixed(1)))}
         label={{
           value: axisLabel,
           position: "insideBottom",

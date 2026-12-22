@@ -4,6 +4,8 @@
  * fixture's numbers. Complements the pixel baselines in
  * cosmology-byte-identity.spec.ts with assertions that name what broke.
  */
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import { fixture } from "./fixture-data";
 import { ERROR_TEXT } from "./stable";
@@ -51,10 +53,15 @@ test.describe("cosmology regression", () => {
     expect(response?.status()).toBe(200);
     // Panel landmarks from the six-panel workbench.
     await expect(page.getByText("source").first()).toBeVisible();
-    await expect(page.getByText(/integrand · running ∫/)).toBeVisible();
+    await expect(page.getByText("integrand · ∫ up to k, share of the band")).toBeVisible();
     await expect(page.getByText(/chiral GW → η_B/)).toBeVisible();
     await expect(page.getByText(/F1 · Scalar–GB–CS \(primary\)/)).toBeVisible();
-    await expect(page.getByText("τ (e-folds)")).toBeVisible();
+    // Engine output (P4-04): its own axis, its refusals, and nothing called synthetic.
+    await expect(page.getByText("N − N_end (e-folds)")).toBeVisible();
+    await expect(page.getByTestId("lepton-flow-refusal")).toContainText(
+      "ΔN_L is not converged in the UV",
+    );
+    await expect(page.locator("body")).not.toContainText(/synthetic/i);
     // Transport bar at frame 0 of the baked timeline.
     await expect(page.getByText(/^000 \/ \d{3}$/)).toBeVisible();
     // No panel may fall back to its error state (P0-05 fixed the Phase space
@@ -79,17 +86,19 @@ test.describe("cosmology regression", () => {
 
   // The points were black: chirality, which the panel is about, was not shown.
   test("the phase-space points have the colour of their chirality", async ({ page }) => {
-    await page.goto("/visualizer/kawai-kim-natural");
+    await page.goto("/visualizer/kawai-kim-natural?frame=60");
     await expect(page.getByText(/F1 · Scalar–GB–CS \(primary\)/)).toBeVisible();
-    // Amber for h₋, indigo for h₊, mixed by their share (visualizerColors.ts).
-    type Mode = Record<"h_plus_re" | "h_plus_im" | "h_minus_re" | "h_minus_im", number>;
-    const [frame] = fixture<{ frames: Array<{ modes: Mode[] }> }>(
-      "visualizations/kawai-kim-natural.json",
-    ).frames;
-    const expected = frame.modes.map((m) => {
-      const plus = Math.hypot(m.h_plus_re, m.h_plus_im);
-      const minus = Math.hypot(m.h_minus_re, m.h_minus_im);
-      const share = plus / (plus + minus);
+    await expect(page.getByText(/^060 \/ \d{3}$/)).toBeVisible();
+    // Amber for h₋, indigo for h₊: the frame's own χ on the timeline's own scale
+    // (visualizerColors.ts), as the engine's reader gives them.
+    const store = JSON.parse(
+      readFileSync(
+        join(process.cwd(), "src/lib/visualizer/__tests__/fixtures/kawai-kim-natural.frames.json"),
+        "utf8",
+      ),
+    ) as { chiralityScale: number; frames: Record<string, { modes: { chirality: number }[] }> };
+    const expected = store.frames["60"].modes.map((m) => {
+      const share = (Math.max(-1, Math.min(1, m.chirality / store.chiralityScale)) + 1) / 2;
       return [0xd9, 0x77, 0x06].map((a, i) => a + ([0x43, 0x38, 0xca][i] - a) * share);
     });
     // The 3D view, or without WebGL its 2D stand-in, whose points are 90 % opaque.

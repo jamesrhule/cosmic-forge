@@ -19,11 +19,13 @@
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import { LIVE_API_URL, LIVE_BUCKETS_FILE } from "./urls";
 
-const ROOT = resolve(__dirname, "../..");
+const HERE = dirname(fileURLToPath(import.meta.url));
+const ROOT = resolve(HERE, "../..");
 const TMP = mkdtempSync(join(tmpdir(), "viz-accuracy-"));
 type Numbers = Record<string, string[]>;
 
@@ -31,7 +33,7 @@ type Numbers = Record<string, string[]>;
 function python(...args: string[]): string {
   return execFileSync(
     "uv",
-    ["run", "--frozen", "python", join(__dirname, "timeline_numbers.py"), ...args],
+    ["run", "--frozen", "python", join(HERE, "timeline_numbers.py"), ...args],
     { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] },
   );
 }
@@ -84,7 +86,7 @@ async function unnamedNumbers(page: Page): Promise<string[]> {
     const copy = layout.cloneNode(true) as HTMLElement;
     const known = [
       "[data-contract]",
-      ".recharts-cartesian-axis",
+      '[class*="recharts-cartesian-axis"]',
       ".katex",
       '[data-testid="lepton-flow-refusal"]',
       '[data-testid="cosmology-run-header"]',
@@ -153,6 +155,8 @@ test.describe("the visualizer computes no physical value (P4-04)", () => {
 
     const fixtureReads: string[] = [];
     await page.route("**/fixtures/**", (route) => {
+      // The equations of the formula panel: reference text, no result (dataSource.test.ts).
+      if (route.request().url().endsWith("/fixtures/formulas/F1-F7.json")) return route.continue();
       fixtureReads.push(route.request().url());
       return route.abort();
     });
@@ -163,6 +167,9 @@ test.describe("the visualizer computes no physical value (P4-04)", () => {
       await openFrame(page, runId, frame);
       expect(await shown(page), `frame ${frame}`).toEqual(want[String(frame)]);
       expect(await unnamedNumbers(page), `frame ${frame}`).toEqual([]);
+      // One spectrum and one integrand per run: their panels say whose frame they are.
+      for (const [panel, [text]] of Object.entries(want.panels))
+        await expect(page.getByTestId(panel)).toContainText(text);
     }
 
     // It renders: six panels, curves in the three charts, and no synthetic label.

@@ -136,8 +136,10 @@ def reader_sample() -> dict[str, Any]:
     manifest, frames = read_baked((FIXTURES / "visualizations" / f"{REPLAYED}.zarr.zip").read_bytes())
     starts = [lo for _, lo, _ in manifest.metadata["phase_segments"]]
     special = [i for i, f in enumerate(frames) if f["sgwb_snapshot"] or f["anomaly_integrand"]]
-    kept = sorted({0, 1, *starts, *special, len(frames) - 1})
-    return {"generatedBy": COMMAND, "frameCount": len(frames), "frames": {str(i): frames[i] for i in kept}}
+    kept = sorted({0, 1, 60, *starts, *special, len(frames) - 1})
+    return {"generatedBy": COMMAND, "frameCount": len(frames),
+            "chiralityScale": manifest.metadata["display"]["chirality_scale"],
+            "frames": {str(i): frames[i] for i in kept}}
 
 
 # ── --check ────────────────────────────────────────────────────────

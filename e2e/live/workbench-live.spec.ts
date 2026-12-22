@@ -21,6 +21,9 @@ function guardFixtures(page: Page): { fixtureReads: string[]; apiCalls: string[]
   const fixtureReads: string[] = [];
   const apiCalls: string[] = [];
   void page.route("**/fixtures/**", (route) => {
+    // The six-panel page's equations: reference text and no result, in every build
+    // (src/lib/__tests__/dataSource.test.ts).
+    if (route.request().url().endsWith("/fixtures/formulas/F1-F7.json")) return route.continue();
     fixtureReads.push(route.request().url());
     return route.abort();
   });
@@ -123,7 +126,8 @@ test.describe("workbench on the live API (P4-02)", () => {
   // Critic BLOCKER 3 / c5: the cosmology visualizer views in an API build list
   // the tenant's real runs (or say there are none) and read no fixture: no
   // bundled demo catalogue, no "240 frames" metadata and no made-up frames. A
-  // run without a stored timeline leads to its Result (P4-03).
+  // computed run's page draws its own timeline (P4-04; what it shows is checked in
+  // visualizer-accuracy.spec.ts), and its Result what the engine computed.
   test("cosmology visualizers list real runs with zero fixture reads", async ({
     page,
     request,
@@ -158,22 +162,23 @@ test.describe("workbench on the live API (P4-02)", () => {
     );
 
     if (computed) {
-      // A computed run has no six-panel timeline yet: the page says so instead
-      // of replaying a demo.
-      const none = "No six-panel timeline is stored for this run.";
+      // Its six panels are its own: the page waits for the worker, then draws them.
       await page.getByTestId("visualizer-api-run").filter({ hasText: computed }).click();
-      await expect(page.getByTestId("visualizer-run-not-found")).toContainText(none);
+      const header = page.getByTestId("cosmology-run-header");
+      await expect(header).toContainText(computed, { timeout: 120_000 });
+      await expect(page.getByText("N − N_end (e-folds)")).toBeVisible();
 
-      // The domain's visualizer tab leads to the same page, and on to the Result.
+      // The domain's visualizer tab leads to the same page.
       await page.goto("/domains/cosmology.ucglef1/visualizer");
       await page
         .getByRole("link", { name: new RegExp(computed) })
         .first()
         .click();
       await expect(page).toHaveURL(new RegExp(`/visualizer/${computed}`));
-      await expect(page.getByTestId("visualizer-run-not-found")).toContainText(none);
+      await expect(header).toContainText(computed);
       await expect(page.getByTestId("synthetic-fixture-label")).toHaveCount(0);
-      await page.getByRole("link", { name: "Open the run’s result" }).click();
+      await expect(page.getByTestId("synthetic-fixture-badge")).toHaveCount(0);
+      await page.goto(`/domains/cosmology.ucglef1/runs/${computed}`);
 
       const stored = (await (
         await request.get(`${LIVE_API_URL}/api/qcompass/domains/cosmology.ucglef1/runs/${computed}`)

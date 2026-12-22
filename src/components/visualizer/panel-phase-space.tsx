@@ -227,7 +227,7 @@ function PinFrameCorner({ timelineA }: { timelineA: BakedVisualizationTimeline }
       }}
       className="absolute right-2 top-2 rounded bg-card/80 px-2 py-1 font-mono text-[10px] text-muted-foreground shadow-sm hover:bg-accent hover:text-accent-foreground"
     >
-      {axis}={tau.toFixed(2)} · pin
+      {axis}=<span data-contract="cosmology.tau">{tau.toFixed(2)}</span> · pin
     </button>
   );
 }

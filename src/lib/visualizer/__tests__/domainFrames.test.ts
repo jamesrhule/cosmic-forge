@@ -7,6 +7,7 @@ import {
   normalizeDomainTimeline,
   unwrapStreamEnvelope,
 } from "@/lib/visualizer/domainFrames";
+import type { AmoFrame } from "@/types/manifest";
 
 function fixture(id: string): unknown {
   return JSON.parse(
@@ -230,6 +231,41 @@ describe("stream envelope protocol", () => {
 });
 
 describe("normalizeDomainTimeline (API synthetic bake, B2 / R7)", () => {
+  // P4-04: a computed run without a timeline says why; nothing takes its place.
+  it("keeps why a run has no timeline, and whether one is to come", () => {
+    const why = { detail: "The kernel stores no lattice for zN.", status: "not-baked" };
+    const wire = { run_id: "r", domain: "hep", frames: [], synthetic: false, source: "engine" };
+    const meta = { run_id: "r", domain: "hep" as const };
+    const none = normalizeDomainTimeline({ ...wire, ...why, pending: false }, meta);
+    expect(none.frames).toEqual([]);
+    expect(none.manifest.metadata).toEqual({ detail: why.detail, source: "engine" });
+    const later = normalizeDomainTimeline({ ...wire, ...why, pending: true }, meta);
+    expect(later.manifest.metadata.pending).toBe(true);
+  });
+
+  it("an atom's occupation is there or null, never a guess from the flag", () => {
+    const tl = normalizeDomainTimeline(
+      {
+        domain: "amo",
+        frames: [
+          {
+            tau: 0,
+            atom_positions: [
+              { index: 0, x: 0, y: 0, z: 0, rydberg: null, occupation: 0.31 },
+              { index: 1, x: 1, y: 0, z: 0, rydberg: true },
+            ],
+          },
+        ],
+      },
+      { run_id: "r", domain: "amo" },
+    );
+    const [frame] = tl.frames as AmoFrame[];
+    expect(frame.atom_positions.map((a) => [a.rydberg, a.occupation])).toEqual([
+      [null, 0.31],
+      [true, null],
+    ]);
+  });
+
   it("keeps the API's synthetic flag and source so the UI labels the frames", () => {
     const tl = normalizeDomainTimeline(
       { run_id: "qc_hep_1", domain: "hep", frames: [], synthetic: true, source: "synthetic-bake" },

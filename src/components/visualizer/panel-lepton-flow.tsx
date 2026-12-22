@@ -117,7 +117,7 @@ export function LeptonFlowSankey({ timelineA, timelineB }: LeptonFlowSankeyProps
             key={side}
             data-testid="lepton-flow-refusal"
             title={why}
-            className="line-clamp-3 px-2 pb-1 text-[10px] leading-snug text-muted-foreground"
+            className="mx-2 mb-1 line-clamp-3 text-[10px] leading-snug text-muted-foreground"
           >
             {refusals.length > 1 || side === "B" ? `${side}: ` : ""}η_B not published: {why}
           </p>
