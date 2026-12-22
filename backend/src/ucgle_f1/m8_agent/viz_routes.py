@@ -65,7 +65,7 @@ def _store_bytes(row: dict[str, Any]) -> bytes:
     return data
 
 
-def _timeline(rec: RunRecord) -> dict[str, Any]:
+def timeline_of(rec: RunRecord) -> dict[str, Any]:
     """:class:`VisualizationResponse` with every stored frame, or with none and the reason."""
     from cosmic_forge_viz.real import read_baked
 
@@ -96,7 +96,7 @@ def mount_viz_routes(app: FastAPI) -> None:
         from cosmic_forge_viz.downsample import downsample_frames
 
         # SEC-L4: only a run of the caller's tenant (404 otherwise, as for GET …/runs/{run_id}).
-        body = _timeline(stored_run(principal, short_domain(domain), run_id))
+        body = timeline_of(stored_run(principal, short_domain(domain), run_id))
         frames = downsample_frames(body["frames"], max_frames)
         return {**body, "frames": frames, "n_frames": len(frames)}
 
@@ -131,7 +131,7 @@ def mount_viz_routes(app: FastAPI) -> None:
             return
         await websocket.accept()
         try:
-            body = await asyncio.to_thread(_timeline, rec)
+            body = await asyncio.to_thread(timeline_of, rec)
         except HTTPException as exc:
             await websocket.send_bytes(protocol.encode(protocol.envelope(
                 "error", payload={"message": str(exc.detail)},
@@ -155,4 +155,4 @@ def mount_viz_routes(app: FastAPI) -> None:
             return
 
 
-__all__ = ["mount_viz_routes"]
+__all__ = ["mount_viz_routes", "timeline_of"]

@@ -123,6 +123,7 @@ def build_app() -> FastAPI:
     app.add_exception_handler(DataError, _unstorable_value)
     mount_health(app)
     app.include_router(mcp_server.build_router())
+    _mount_visualizer_reads(app)
     _mount_rest(app)
     _mount_chat(app)
     _mount_approvals(app)
@@ -149,6 +150,22 @@ def build_app() -> FastAPI:
     except Exception:  # pragma: no cover — observability is best-effort
         pass
     return app
+
+
+def _mount_visualizer_reads(app: FastAPI) -> None:
+    """P4-05. Before :func:`_mount_rest`: ``/api/runs/compare`` would otherwise be the run ``compare``."""
+    from . import detector_sensitivity
+
+    detector_sensitivity.mount_detector_routes(app)
+    try:
+        from . import run_comparison
+        run_comparison.mount_comparison_route(app)
+    except ImportError:  # pragma: no cover — needs the backend's qcompass extra
+        import logging
+
+        logging.getLogger(__name__).warning(
+            "/api/runs/compare not mounted: install ucgle_f1[qcompass]", exc_info=True,
+        )
 
 
 # ─── REST mirrors of the frontend service layer ───────────────────────
