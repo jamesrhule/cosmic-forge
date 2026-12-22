@@ -8,11 +8,13 @@
  * @example
  *   <ParticleSuite />
  */
-import { useEffect, useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Sci } from "@/components/sci";
-import { getParticleSuite, type SuitePayload } from "@/services/qcompass/bench";
+import { SyntheticBadge } from "@/components/qcompass/synthetic-badge";
+import { ServiceErrorPanel } from "@/components/service-error";
+import { useServiceData } from "@/hooks/use-service-data";
+import { getParticleSuite } from "@/services/qcompass/bench";
 
 function sigmaCellTone(s: number): string {
   if (s < 1) return "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300";
@@ -22,21 +24,14 @@ function sigmaCellTone(s: number): string {
 }
 
 export function ParticleSuite() {
-  const [data, setData] = useState<SuitePayload | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    getParticleSuite()
-      .then(setData)
-      .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)));
-  }, []);
-
-  if (error) {
-    return <p className="text-xs text-muted-foreground">{error}</p>;
+  const suite = useServiceData(getParticleSuite, "leaderboard", []);
+  if (suite.state === "error") {
+    return <ServiceErrorPanel error={suite.error} onRetry={suite.retry} />;
   }
-  if (!data) {
+  if (suite.state === "loading") {
     return <p className="text-xs text-muted-foreground">Loading particle suite…</p>;
   }
+  const data = suite.data;
 
   // Heatmap rows: observables; cols: backend (here approximated by domain).
   const observables = Array.from(new Set(data.rows.map((r) => r.observable)));
@@ -49,6 +44,7 @@ export function ParticleSuite() {
         <p className="text-xs text-muted-foreground">
           Generated {new Date(data.generated_at).toLocaleString()}
         </p>
+        {data.synthetic && <SyntheticBadge className="mt-1" />}
       </header>
 
       <Card className="overflow-x-auto">

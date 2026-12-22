@@ -43,7 +43,7 @@
 {"type": "token", "delta": "\n"}
 {"type": "token", "delta": "\n"}
 {"type": "tool_call", "call": {"id": "call_load_run_1", "name": "load_run", "arguments": {"runId": "kawai-kim-natural"}}}
-{"type": "tool_result", "result": {"id": "call_load_run_1", "ok": true, "output": {"runId": "kawai-kim-natural", "status": "completed", "eta_B": 6.1e-10}}}
+{"type": "tool_result", "result": {"synthetic": true, "id": "call_load_run_1", "ok": true, "output": {"runId": "kawai-kim-natural", "status": "completed", "eta_B": 6.1e-10}}}
 {"type": "token", "delta": "\n"}
 {"type": "token", "delta": "\n"}
 {"type": "token", "delta": "*"}
@@ -172,4 +172,4 @@
 {"type": "token", "delta": ")"}
 {"type": "token", "delta": "."}
 {"type": "token", "delta": "\n"}
-{"type": "message_complete", "message": {"id": "msg_load_run", "role": "assistant", "content": "I'll use the **load_run** tool to do that.\n\n\n\n**Done.** Loaded run kawai-kim-natural with \u03b7_B = 6.10\u00d710\u207b\u00b9\u2070 (synthetic fixture value, set to the observed one, Planck 2018).\n", "toolCalls": [{"id": "call_load_run_1", "name": "load_run", "arguments": {"runId": "kawai-kim-natural"}}], "toolResults": [{"id": "call_load_run_1", "ok": true, "output": {"runId": "kawai-kim-natural", "status": "completed", "eta_B": 6.1e-10}}], "createdAt": "2025-04-22T10:00:00Z", "modelId": "llama-3.1-8b-instruct-q4"}}
+{"type": "message_complete", "message": {"synthetic": true, "id": "msg_load_run", "role": "assistant", "content": "I'll use the **load_run** tool to do that.\n\n\n\n**Done.** Loaded run kawai-kim-natural with \u03b7_B = 6.10\u00d710\u207b\u00b9\u2070 (synthetic fixture value, set to the observed one, Planck 2018).\n", "toolCalls": [{"id": "call_load_run_1", "name": "load_run", "arguments": {"runId": "kawai-kim-natural"}}], "toolResults": [{"id": "call_load_run_1", "ok": true, "output": {"runId": "kawai-kim-natural", "status": "completed", "eta_B": 6.1e-10}}], "createdAt": "2025-04-22T10:00:00Z", "modelId": "llama-3.1-8b-instruct-q4"}}

@@ -31,6 +31,7 @@
     },
     {
       "id": "bench-starobinsky",
+      "synthetic": true,
       "label": "Starobinsky R\u00b2 (standard couplings)",
       "arxivId": "2007.08029",
       "description": "Reference Starobinsky inflation with mid-strength GB coupling. The \u03b7_B reference is synthetic.",
@@ -59,6 +60,7 @@
     },
     {
       "id": "bench-gb-off",
+      "synthetic": true,
       "label": "GB decoupling control",
       "arxivId": "2412.09490",
       "description": "Same as Kawai-Kim but with \u03be\u21920 to verify the BAU vanishes. The \u03b7_B reference is synthetic.",
@@ -88,6 +90,7 @@
     },
     {
       "id": "bench-adshead",
+      "synthetic": true,
       "label": "Adshead-Martinec-Wyman chirality benchmark",
       "arxivId": "1301.2598",
       "description": "Pure CS coupling to compare with V1's chirality. The \u03b7_B reference is synthetic.",

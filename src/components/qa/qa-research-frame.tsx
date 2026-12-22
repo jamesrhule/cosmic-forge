@@ -1,5 +1,6 @@
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
 import { SGWBPlot } from "@/components/sgwb-plot";
+import { SyntheticBadge } from "@/components/qcompass/synthetic-badge";
 import { ParameterHeatmap } from "@/components/parameter-heatmap";
 import type { RunResult, ScanResult } from "@/types/domain";
 
@@ -19,7 +20,7 @@ export function QaResearchFrame({ scan, runs }: QaResearchFrameProps) {
 
   return (
     <ResizablePanelGroup orientation="horizontal" className="h-full">
-      <ResizablePanel defaultSize={50} minSize={30}>
+      <ResizablePanel defaultSize="50%" minSize="30%">
         <div className="h-full overflow-y-auto p-4">
           <div className="mb-2 flex items-baseline justify-between gap-2">
             <h2 className="text-base font-semibold tracking-tight">ξ × θ scan</h2>
@@ -27,6 +28,7 @@ export function QaResearchFrame({ scan, runs }: QaResearchFrameProps) {
               {scan.xAxis.field} × {scan.yAxis.field}
             </span>
           </div>
+          {scan.synthetic && <SyntheticBadge className="mb-2" />}
           <div className="rounded-md border bg-card p-3">
             <ParameterHeatmap scan={scan} />
           </div>
@@ -35,11 +37,14 @@ export function QaResearchFrame({ scan, runs }: QaResearchFrameProps) {
 
       <ResizableHandle withHandle />
 
-      <ResizablePanel defaultSize={50} minSize={30}>
+      <ResizablePanel defaultSize="50%" minSize="30%">
         <div className="grid h-full grid-rows-2 gap-3 overflow-y-auto p-4">
           {[a, b].map((r, i) => (
             <div key={`${r.id}-${i}`} className="rounded-md border bg-card p-3">
-              <div className="mb-2 text-xs font-medium text-muted-foreground">{r.id}</div>
+              <div className="mb-2 flex items-center gap-2 text-xs font-medium text-muted-foreground">
+                {r.id}
+                {r.synthetic && <SyntheticBadge />}
+              </div>
               <SGWBPlot spectra={[{ id: r.id, label: r.id, data: r.spectra.sgwb }]} height={220} />
             </div>
           ))}

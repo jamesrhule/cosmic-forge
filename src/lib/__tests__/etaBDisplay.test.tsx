@@ -59,7 +59,7 @@ describe("η_B wherever a run's η_B is shown", () => {
     render(
       <ActionsRail
         config={kawaiKimDefaults()}
-        benchmarks={[]}
+        benchmarks={{ state: "ready", data: { benchmarks: [] } }}
         canRun={true}
         onLoadConfig={() => {}}
       />,

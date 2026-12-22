@@ -6,6 +6,10 @@ import { usesApi } from "@/lib/sdk";
 import { DomainResult } from "@/components/results/DomainResult";
 import type { DomainRunResult } from "@/lib/domains/types";
 import { SyntheticBadge } from "@/components/qcompass/synthetic-badge";
+import { ServiceErrorPanel } from "@/components/service-error";
+import { useServiceData } from "@/hooks/use-service-data";
+import { notifyServiceError, type UserError } from "@/lib/serviceErrors";
+import { useReconnecting } from "@/store/run-connection";
 
 export const Route = createFileRoute("/domains/$domain/runs/$id")({
   // Return only serialisable data: the plugin object (components, schemas)
@@ -23,43 +27,59 @@ export const Route = createFileRoute("/domains/$domain/runs/$id")({
 function RunDetailPage() {
   const domain = resolveDomain(Route.useLoaderData().domainId);
   const { id } = Route.useParams();
-  const [run, setRun] = useState<DomainRunResult | null>(null);
-  const [err, setErr] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const loaded = useServiceData(() => getRun(domain.id, id), "run", [domain.id, id, attempt]);
+  const first = loaded.state === "ready" ? loaded.data : null;
+  const [latest, setLatest] = useState<DomainRunResult | null>(null);
+  const [failure, setFailure] = useState<string | null>(null);
+  const [lost, setLost] = useState<UserError | null>(null);
+  const reconnecting = useReconnecting(id);
+  const run = latest ?? first;
 
+  // An API run still queued or running: follow its events until it ends, then
+  // show the stored result (P4-02). Losing the connection leaves the run's last
+  // known status alone (gate-live-5).
   useEffect(() => {
+    setLatest(null);
+    setFailure(null);
+    setLost(null);
+    if (!first || !usesApi() || first.status === "completed" || first.status === "failed") return;
     let cancelled = false;
     const ctrl = new AbortController();
-    const fail = (e: unknown) => {
-      if (!cancelled) setErr(e instanceof Error ? e.message : String(e));
-    };
-    getRun(domain.id, id)
-      .then(async (first) => {
-        if (cancelled) return;
-        setRun(first);
-        // An API run still queued or running: follow its events until it
-        // ends, then show the stored result (P4-02).
-        if (!usesApi() || first.status === "completed" || first.status === "failed") return;
+    void (async () => {
+      try {
         for await (const ev of streamRun(domain.id, id, ctrl.signal)) {
           if (cancelled) return;
-          if (ev.type === "running") setRun((r) => (r ? { ...r, status: "running" } : r));
-          else if (ev.type === "result") setRun(ev.payload);
+          if (ev.type === "running") setLatest({ ...first, status: "running" });
+          else if (ev.type === "result") setLatest(ev.payload);
           else if (ev.type === "error") {
-            setErr(ev.message);
-            setRun(await getRun(domain.id, id));
+            setFailure(ev.message);
+            setLatest(await getRun(domain.id, id));
           }
         }
-      })
-      .catch(fail);
+      } catch (e) {
+        if (!cancelled) setLost(notifyServiceError(e, "run-stream", { silent: true }));
+      }
+    })();
     return () => {
       cancelled = true;
       ctrl.abort();
     };
-  }, [domain.id, id]);
+  }, [first, domain.id, id]);
 
   return (
     <DomainShell domain={domain} active="runs">
-      {err && <p className="text-sm text-destructive">{err}</p>}
-      {!run && !err && <p className="text-xs text-muted-foreground">Loading run…</p>}
+      {loaded.state === "error" && (
+        <ServiceErrorPanel error={loaded.error} onRetry={loaded.retry} />
+      )}
+      {loaded.state === "loading" && <p className="text-xs text-muted-foreground">Loading run…</p>}
+      {failure && <p className="text-sm text-destructive">{failure}</p>}
+      {reconnecting && (
+        <p className="text-xs text-muted-foreground" data-testid="run-reconnecting">
+          Reconnecting to the run…
+        </p>
+      )}
+      {lost && <ServiceErrorPanel error={lost} onRetry={() => setAttempt((n) => n + 1)} />}
       {run && (
         <header className="mb-4 flex flex-wrap items-center gap-2" data-testid="run-detail-header">
           <span className="text-sm font-medium">{run.label}</span>

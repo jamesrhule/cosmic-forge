@@ -2,14 +2,15 @@ import { useEffect, useRef, useState } from "react";
 import { MessageSquare, X, Send, Loader2, Trash2 } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { toast } from "sonner";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { useChat } from "@/store/ui";
 import { sendMessage } from "@/services/assistant";
+import { usesApi } from "@/lib/sdk";
 import { trackError } from "@/lib/telemetry";
+import { SyntheticBadge } from "@/components/qcompass/synthetic-badge";
 import { notifyServiceError } from "@/lib/serviceErrors";
 import { logToolCall } from "@/lib/audit";
 import { decidePermission } from "@/lib/toolRegistry";
@@ -53,6 +54,7 @@ export function ChatDrawer() {
   const setDraft = useChat((s) => s.setDraft);
   const appendMessage = useChat((s) => s.appendMessage);
   const patchLastAssistant = useChat((s) => s.patchLastAssistant);
+  const markLastAssistant = useChat((s) => s.markLastAssistant);
   const isStreaming = useChat((s) => s.isStreaming);
   const setStreaming = useChat((s) => s.setStreaming);
   const ensureConversationId = useChat((s) => s.ensureConversationId);
@@ -135,6 +137,7 @@ export function ChatDrawer() {
         modelId: selectedModelId,
         signal: controller.signal,
       });
+      let answered = false;
       for await (const evt of stream) {
         if (controller.signal.aborted) break;
         if (evt.type === "token") {
@@ -170,17 +173,41 @@ export function ChatDrawer() {
                   : JSON.stringify(evt.result.output).slice(0, 500),
             });
           }
+        } else if (evt.type === "message_complete") {
+          answered = true;
+          if (evt.message.synthetic) markLastAssistant({ synthetic: true });
         } else if (evt.type === "error") {
+          answered = true;
           trackError("chat_error", { message: evt.message, modelId: selectedModelId });
-          toast.error("Assistant error", { description: evt.message });
+          markLastAssistant({
+            error: {
+              title:
+                evt.code === "UNAVAILABLE"
+                  ? "The assistant isn't set up on this server yet."
+                  : "The assistant could not finish its answer.",
+              message: evt.message,
+            },
+          });
           break;
         }
+      }
+      if (!answered && !controller.signal.aborted) {
+        markLastAssistant({
+          error: {
+            title: "The assistant could not finish its answer.",
+            message: "The connection closed before the answer was complete.",
+          },
+        });
       }
     } catch (err) {
       // AbortError is expected when the drawer closes — don't surface it.
       const name = err instanceof Error ? err.name : "";
       if (name === "AbortError") return;
-      notifyServiceError(err, "assistant", { extra: { modelId: selectedModelId } });
+      if (controller.signal.aborted) return;
+      const { title, description } = notifyServiceError(err, "assistant", {
+        extra: { modelId: selectedModelId },
+      });
+      markLastAssistant({ error: { title, message: description } });
     } finally {
       if (abortRef.current === controller) abortRef.current = null;
       setSubmitting(false);
@@ -309,7 +336,8 @@ export function ChatDrawer() {
             </Button>
           </div>
           <p className="mt-1.5 text-[10px] text-muted-foreground">
-            Enter to send · Shift+Enter for newline · Fixture mode (no live backend)
+            Enter to send · Shift+Enter for newline ·{" "}
+            {usesApi() ? "Live backend" : "Fixture mode (no live backend)"}
           </p>
         </div>
       </SheetContent>
@@ -351,7 +379,14 @@ function MessageBubble({ message, streaming }: { message: ChatMessage; streaming
             <ReactMarkdown remarkPlugins={[remarkGfm]}>{message.content}</ReactMarkdown>
           </div>
         )}
+        {message.error && (
+          <div role="alert" data-testid="chat-error" className="text-xs">
+            <p className="font-medium text-destructive">{message.error.title}</p>
+            <p className="mt-0.5 break-words text-muted-foreground">{message.error.message}</p>
+          </div>
+        )}
       </div>
+      {message.synthetic && <SyntheticBadge className="mt-1" />}
       <span className="mt-0.5 px-1 font-mono text-[10px] text-muted-foreground">
         {message.role}
         {message.modelId ? ` · ${message.modelId}` : ""}

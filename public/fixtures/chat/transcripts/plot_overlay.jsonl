@@ -47,7 +47,7 @@
 {"type": "token", "delta": "\n"}
 {"type": "token", "delta": "\n"}
 {"type": "tool_call", "call": {"id": "call_plot_overlay_1", "name": "plot_overlay", "arguments": {"runIds": ["kawai-kim-natural", "starobinsky-standard"], "quantity": "Omega_gw"}}}
-{"type": "tool_result", "result": {"id": "call_plot_overlay_1", "ok": true, "output": {"chartId": "overlay-1", "series": 2, "points": 280}}}
+{"type": "tool_result", "result": {"synthetic": true, "id": "call_plot_overlay_1", "ok": true, "output": {"chartId": "overlay-1", "series": 2, "points": 280}}}
 {"type": "token", "delta": "\n"}
 {"type": "token", "delta": "\n"}
 {"type": "token", "delta": "*"}
@@ -109,4 +109,4 @@
 {"type": "token", "delta": "s"}
 {"type": "token", "delta": "."}
 {"type": "token", "delta": "\n"}
-{"type": "message_complete", "message": {"id": "msg_plot_overlay", "role": "assistant", "content": "I'll use the **plot_overlay** tool to do that.\n\n\n\n**Done.** Overlaid SGWB spectra for the two selected runs.\n", "toolCalls": [{"id": "call_plot_overlay_1", "name": "plot_overlay", "arguments": {"runIds": ["kawai-kim-natural", "starobinsky-standard"], "quantity": "Omega_gw"}}], "toolResults": [{"id": "call_plot_overlay_1", "ok": true, "output": {"chartId": "overlay-1", "series": 2, "points": 280}}], "createdAt": "2025-04-22T10:00:00Z", "modelId": "llama-3.1-8b-instruct-q4"}}
+{"type": "message_complete", "message": {"synthetic": true, "id": "msg_plot_overlay", "role": "assistant", "content": "I'll use the **plot_overlay** tool to do that.\n\n\n\n**Done.** Overlaid SGWB spectra for the two selected runs.\n", "toolCalls": [{"id": "call_plot_overlay_1", "name": "plot_overlay", "arguments": {"runIds": ["kawai-kim-natural", "starobinsky-standard"], "quantity": "Omega_gw"}}], "toolResults": [{"id": "call_plot_overlay_1", "ok": true, "output": {"chartId": "overlay-1", "series": 2, "points": 280}}], "createdAt": "2025-04-22T10:00:00Z", "modelId": "llama-3.1-8b-instruct-q4"}}

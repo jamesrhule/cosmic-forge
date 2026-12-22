@@ -43,6 +43,6 @@
 {"type": "progress", "module": "M7", "fraction": 1.0, "detail": "\u03b7_B assembly: step 4/4"}
 {"type": "metric", "name": "M7.wall_seconds", "value": 30, "unit": "s"}
 {"type": "log", "module": "M3", "level": "warn", "text": "Bogoliubov drift 0.7e-3 close to S6 tolerance.", "at": "2025-04-18T14:24:00Z"}
-{"type": "metric", "name": "eta_B", "value": 6.1e-10}
-{"type": "metric", "name": "F_GB", "value": 0.42}
+{"type": "metric", "synthetic": true, "name": "eta_B", "value": 6.1e-10}
+{"type": "metric", "synthetic": true, "name": "F_GB", "value": 0.42}
 {"type": "status", "status": "completed", "at": "2025-04-18T14:25:08Z"}

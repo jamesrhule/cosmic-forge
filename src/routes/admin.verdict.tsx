@@ -1,13 +1,12 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
 import { FEATURES } from "@/config/features";
-import { useAuth } from "@/store/auth";
-import { useAuth as useSession } from "@/lib/auth";
-import { getVerdictReport, type VerdictReport } from "@/services/qcompass/verdict";
+import { useAuth } from "@/lib/auth";
+import { useServiceData } from "@/hooks/use-service-data";
+import { getVerdictReport } from "@/services/qcompass/verdict";
+import { ServiceErrorPanel } from "@/components/service-error";
+import { SyntheticBadge } from "@/components/qcompass/synthetic-badge";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-
-const ADMIN_TENANT_ID = "tenant-admin";
 
 export const Route = createFileRoute("/admin/verdict")({
   beforeLoad: () => {
@@ -19,98 +18,103 @@ export const Route = createFileRoute("/admin/verdict")({
   head: () => ({ meta: [{ title: "Verdict · QCompass admin" }] }),
 });
 
+/**
+ * Shown to the verified Supabase `admin` role (public.user_roles,
+ * RLS-protected; P0-06). The API checks the same role on the request and has
+ * the last word. The role is the platform's, so the selected tenant doesn't
+ * matter (r2-capabilities-6).
+ */
 function VerdictPage() {
-  const tenantId = useAuth((s) => s.tenantId);
-  // The tenant picker is client-side scaffolding that anyone can set, so it
-  // isn't authorisation on its own. Also require the verified Supabase
-  // `admin` role (public.user_roles, RLS-protected) — P0-06.
-  const { hasRole } = useSession();
-  const isAdmin = tenantId === ADMIN_TENANT_ID && hasRole("admin");
-  const [report, setReport] = useState<VerdictReport | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (isAdmin) {
-      setError(null);
-      getVerdictReport()
-        .then(setReport)
-        .catch((e: unknown) => {
-          setReport(null);
-          setError(e instanceof Error ? e.message : String(e));
-        });
-    }
-  }, [isAdmin]);
-
-  if (!isAdmin) {
+  const { hasRole, rolesLoading } = useAuth();
+  if (rolesLoading) {
+    return <p className="p-6 text-xs text-muted-foreground">Checking your access…</p>;
+  }
+  if (!hasRole("admin")) {
     return (
       <div className="mx-auto max-w-2xl p-6" data-testid="verdict-blocked">
         <h1 className="text-xl font-semibold">Admin only</h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          Sign in with an admin account and switch to the QCompass admin tenant to view the Phase-3
-          verdict report.
+          Sign in with an admin account to view the Phase-3 verdict report.
         </p>
       </div>
     );
   }
+  return <LatestVerdict />;
+}
 
+function LatestVerdict() {
+  const loaded = useServiceData(getVerdictReport, "verdict", []);
+  const report = loaded.state === "ready" ? loaded.data : null;
   return (
     <div className="mx-auto max-w-4xl space-y-4 p-6">
       <h1 className="text-2xl font-semibold">QCompass · Phase-3 verdict</h1>
-      {error ? (
-        <p className="text-sm text-destructive" data-testid="verdict-error">
-          {error}
-        </p>
+      {loaded.state === "error" ? (
+        loaded.error.code === "NOT_FOUND" ? (
+          <p className="text-sm text-muted-foreground" data-testid="verdict-none">
+            No verdict report has been published yet.
+          </p>
+        ) : (
+          <div data-testid="verdict-error">
+            <ServiceErrorPanel error={loaded.error} onRetry={loaded.retry} />
+          </div>
+        )
       ) : !report ? (
         <p className="text-xs text-muted-foreground">Loading…</p>
       ) : (
-        <Card className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead className="bg-muted/40 text-xs uppercase tracking-wider text-muted-foreground">
-              <tr>
-                <th className="px-3 py-2 text-left">Domain</th>
-                <th className="px-3 py-2 text-left">Status</th>
-                <th className="px-3 py-2 text-left">Evidence</th>
-              </tr>
-            </thead>
-            <tbody>
-              {report.rows.map((r) => (
-                <tr key={r.domain} className="border-t">
-                  <td className="px-3 py-2 font-mono text-xs">{r.domain}</td>
-                  <td className="px-3 py-2">
-                    <Badge
-                      variant={
-                        r.status === "DELIVERED"
-                          ? "default"
-                          : r.status === "FAILED"
-                            ? "destructive"
-                            : "secondary"
-                      }
-                    >
-                      {r.status}
-                    </Badge>
-                  </td>
-                  <td className="px-3 py-2 text-xs">
-                    <ul className="list-disc pl-4">
-                      {r.evidence.map((e, i) => (
-                        <li key={i}>{e}</li>
-                      ))}
-                    </ul>
-                    {r.audit_archive_url && (
-                      <a
-                        href={r.audit_archive_url}
-                        className="text-primary hover:underline"
-                        target="_blank"
-                        rel="noreferrer"
-                      >
-                        audit archive ↗
-                      </a>
-                    )}
-                  </td>
+        <>
+          <p className="text-xs text-muted-foreground">
+            {new Date(report.generated_at).toLocaleString()} · {report.reviewer}
+          </p>
+          {report.synthetic && <SyntheticBadge />}
+          <Card className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="bg-muted/40 text-xs uppercase tracking-wider text-muted-foreground">
+                <tr>
+                  <th className="px-3 py-2 text-left">Domain</th>
+                  <th className="px-3 py-2 text-left">Status</th>
+                  <th className="px-3 py-2 text-left">Evidence</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </Card>
+              </thead>
+              <tbody>
+                {report.rows.map((r) => (
+                  <tr key={r.domain} className="border-t">
+                    <td className="px-3 py-2 font-mono text-xs">{r.domain}</td>
+                    <td className="px-3 py-2">
+                      <Badge
+                        variant={
+                          r.status === "DELIVERED"
+                            ? "default"
+                            : r.status === "FAILED"
+                              ? "destructive"
+                              : "secondary"
+                        }
+                      >
+                        {r.status}
+                      </Badge>
+                    </td>
+                    <td className="px-3 py-2 text-xs">
+                      <ul className="list-disc pl-4">
+                        {r.evidence.map((e, i) => (
+                          <li key={i}>{e}</li>
+                        ))}
+                      </ul>
+                      {r.audit_archive_url && (
+                        <a
+                          href={r.audit_archive_url}
+                          className="text-primary hover:underline"
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          audit archive ↗
+                        </a>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </Card>
+        </>
       )}
     </div>
   );
