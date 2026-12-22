@@ -51,11 +51,11 @@ secrets.
 
 ### GitHub environment variables (public values)
 
-| Variable                                                                         | Used for                                                             |
-| -------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
-| `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `VITE_SUPABASE_PROJECT_ID` | Workbench sign-in (Supabase Auth)                                    |
-| `QCOMPASS_API_URL` (optional)                                                    | API URL for a Worker-only deploy when the GCP job is skipped         |
-| `GPU_MIN_INSTANCES` (optional, default `0`)                                      | Minimum GPU workers. At `0` none is built or deployed and no L4 runs |
+| Variable                                                                         | Used for                                                                                                                              |
+| -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `VITE_SUPABASE_PROJECT_ID` | Workbench sign-in (Supabase Auth)                                                                                                     |
+| `QCOMPASS_API_URL` (optional)                                                    | API URL for a Worker-only deploy when the GCP job is skipped                                                                          |
+| `GPU_MIN_INSTANCES` (optional, default `0`)                                      | Minimum GPU workers. At `0` none is built or deployed and no L4 runs; at most the `maxScale` of `deploy/qcompass-worker-gpu.yaml` (1) |
 
 The remaining frontend flags per environment are committed in
 `deploy/web/staging.env` and `deploy/web/production.env`. `VITE_API_URL` is
@@ -131,7 +131,12 @@ one must be able to touch nothing in production.
   `iam.serviceAccountUser`), on the production secrets or on the image
   repository production deploys from; its `roles/run.developer` then goes on
   each staging service rather than on the project, so those services must
-  exist before its first deploy.
+  exist before its first deploy. It then also needs `run.services.list` on the
+  project, in a custom role with that one permission: `gcp-gpu` lists the
+  services to find a GPU worker that an earlier deploy left running, and that
+  call is made on the project, not on a service. The listing lets the staging
+  deployer read the production services' settings, though not change them;
+  their secrets are references there, never values.
 - **Provider attribute mapping** (the values come from GitHub's OIDC token):
 
   ```text

@@ -335,6 +335,12 @@ jobs:
           GCP_SERVICE_ACCOUNT: ${{ secrets.GCP_SERVICE_ACCOUNT }}
           GPU_MIN_INSTANCES: ${{ vars.GPU_MIN_INSTANCES }}
         run: |
+          # Asked for more than the manifest allows: say so before the build.
+          max="$(sed -n 's/.*maxScale: "\([0-9]*\)".*/\1/p' deploy/qcompass-worker-gpu.yaml)"
+          if ! [ "$GPU_MIN_INSTANCES" -le "$max" ]; then
+            echo "::error::GPU_MIN_INSTANCES is ${GPU_MIN_INSTANCES}, but maxScale in deploy/qcompass-worker-gpu.yaml is ${max:-missing}"
+            exit 1
+          fi
           gcloud auth configure-docker "${GCP_REGION}-docker.pkg.dev" --quiet
           export IMAGE="${GCP_REGION}-docker.pkg.dev/${GCP_PROJECT_ID}/qcompass/qcompass-worker:gpu-${GITHUB_SHA::12}"
           docker build -f docker/Dockerfile.cuda12 --target worker \

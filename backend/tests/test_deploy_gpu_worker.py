@@ -154,7 +154,7 @@ def test_setting_the_minimum_back_to_zero_stops_a_running_gpu_worker(tmp_path: P
 
 
 def test_a_minimum_above_zero_builds_and_deploys_the_gpu_worker(tmp_path: Path) -> None:
-    gpu = _job(tmp_path, "gcp-gpu", {}, gpu_min="2")
+    gpu = _job(tmp_path, "gcp-gpu", {}, gpu_min="1")
     assert gpu["result"] == "success"
     assert _deployed(gpu) == ["worker-gpu"]
     (build,) = [c for c in gpu["calls"] if c.startswith("docker build")]
@@ -164,9 +164,26 @@ def test_a_minimum_above_zero_builds_and_deploys_the_gpu_worker(tmp_path: Path) 
     assert [c for c in gpu["calls"] if c.startswith("docker push")] == [f"docker push {image}"]
     rendered = yaml.safe_load((tmp_path / "gcp-gpu" / "rendered-qcompass-worker-gpu.yaml").read_text())
     template = rendered["spec"]["template"]
-    assert template["metadata"]["annotations"]["autoscaling.knative.dev/minScale"] == "2"
+    assert template["metadata"]["annotations"]["autoscaling.knative.dev/minScale"] == "1"
     assert template["spec"]["containers"][0]["image"] == image
     assert "${" not in str(rendered)
+
+
+def test_a_minimum_above_the_manifests_maximum_is_refused_before_the_build(tmp_path: Path) -> None:
+    manifest = yaml.safe_load((REPO / "deploy" / "qcompass-worker-gpu.yaml").read_text())
+    most = int(manifest["spec"]["template"]["metadata"]["annotations"]["autoscaling.knative.dev/maxScale"])
+    gpu = _job(tmp_path, "gcp-gpu", {}, gpu_min=str(most + 1))
+    assert gpu["result"] == "failure" and not gpu["calls"], gpu["calls"]
+    assert _job(tmp_path / "most", "gcp-gpu", {}, gpu_min=str(most))["result"] == "success"
+
+
+def test_the_shared_project_setup_grants_the_listing_the_stop_step_makes() -> None:
+    """`services list` is a call on the project, so the per-service roles of a
+    shared project do not cover it, and every deploy there would end red."""
+    assert "gcloud run services list" in str(_wf()["jobs"]["gcp-gpu"])
+    doc = (REPO / "docs" / "qcompass" / "deployment.md").read_text(encoding="utf-8")
+    (projects,) = re.findall(r"^- \*\*Projects\.\*\*.*?(?=^- \*\*)", doc, re.MULTILINE | re.DOTALL)
+    assert "`run.services.list` on the project" in " ".join(projects.split())
 
 
 def test_a_minimum_that_is_not_a_number_is_refused(tmp_path: Path) -> None:

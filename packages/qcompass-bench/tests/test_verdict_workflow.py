@@ -130,7 +130,9 @@ def test_the_sync_step_installs_every_domain_plugin(tmp_path: Path) -> None:
         UV_PROJECT_ENVIRONMENT=str(tmp_path / "venv"), GITHUB_OUTPUT=str(tmp_path / "output"),
     )
     assert done.returncode == 0, done.stderr[-2000:]
-    installed = set(re.findall(r"^ \+ ([\w-]+)==", done.stderr, re.MULTILINE))
+    # A workspace package is `name==version` once uv has built it here, and
+    # `name @ file://...` before that.
+    installed = set(re.findall(r"^ \+ ([\w-]+)(?:==| @ )", done.stderr, re.MULTILINE))
     plugins: dict[str, str] = {}
     for manifest in [REPO / "backend" / "pyproject.toml", *(REPO / "packages").glob("*/pyproject.toml")]:
         project = tomllib.loads(manifest.read_text(encoding="utf-8"))["project"]

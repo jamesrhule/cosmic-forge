@@ -24,7 +24,7 @@ from pathlib import Path
 from qcompass_core import BackendRequest, Manifest
 from qcompass_core.db import DatabaseNotConfigured
 from qcompass_core.registry import get_simulation
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.exc import ArgumentError, SQLAlchemyError
 
 from .catalogue import FixtureRef, list_all_fixtures, load_fixture
 from .store import BenchEntry, LeaderboardStore
@@ -54,7 +54,10 @@ class BenchRun:
 
 def describe(error: SQLAlchemyError) -> str:
     """The error's type only: its text can name the server and the user (R9)."""
-    return f"{type(error).__name__} (is DATABASE_URL reachable, and migrated?)"
+    hint = "is DATABASE_URL reachable, and migrated?"
+    if isinstance(error, ArgumentError):
+        hint = "is DATABASE_URL a database URL, its password percent-encoded?"
+    return f"{type(error).__name__} ({hint})"
 
 
 def run_and_record(

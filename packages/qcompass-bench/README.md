@@ -28,9 +28,10 @@ qcompass-bench leaderboard                    # every recorded run
 `DATABASE_URL` it then says
 `BLOCKED-ON-JAMES:DATABASE_URL: <n> of <n> results not recorded` and exits 0.
 `report` and `leaderboard` read recorded runs, so without `DATABASE_URL` they
-print the same marker and exit 0. When `DATABASE_URL` is set but the database
-does not answer or is not migrated, `run` still prints its rows and all three
-exit 1 with one line that names the error, never the URL.
+print the same marker and exit 0. When `DATABASE_URL` is set but cannot be read
+as a URL, or the database does not answer or is not migrated, `run` still
+prints its rows and all three exit 1 with one line that names the error, never
+the URL.
 
 ## Leaderboard schema
 

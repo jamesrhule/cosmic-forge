@@ -23,6 +23,9 @@ from qcompass_bench.cli import app
 MARKER = "BLOCKED-ON-JAMES:DATABASE_URL"
 # Nothing listens on port 9; the password must never be printed (R9).
 UNREACHABLE = "postgresql://bench:s3cret-pw@127.0.0.1:9/none?connect_timeout=2"
+# A password whose `@` and `:` were not escaped: SQLAlchemy takes what follows
+# the last `:` for the port, and quotes it in a ValueError.
+UNREADABLE = "postgresql://bench:s3cret@or:s3cret-pw@db.example.invalid:5432/none"
 
 
 @pytest.fixture(autouse=True)
@@ -69,23 +72,27 @@ def test_run_bench_returns_every_row_and_logs_what_it_could_not_record(
     assert f"{MARKER}: 1 of 1 results not recorded" in caplog.text
 
 
+@pytest.mark.parametrize(
+    ("url", "error"), [(UNREACHABLE, "OperationalError"), (UNREADABLE, "ArgumentError")],
+)
 def test_a_database_that_refuses_the_rows_still_leaves_the_table(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, url: str, error: str
 ) -> None:
-    """DATABASE_URL is set but the server is down (or not migrated): the rows
-    are printed, the failure is one line, and the exit code says it failed."""
-    monkeypatch.setenv("DATABASE_URL", UNREACHABLE)
+    """DATABASE_URL is set but the server is down (or not migrated), or it is
+    not a URL: the rows are printed, the failure is one line, and the exit code
+    says it failed."""
+    monkeypatch.setenv("DATABASE_URL", url)
     result = CliRunner().invoke(app, ["run", "--domain", "chemistry", "--instance", "h2"])
     assert result.exit_code == 1 and isinstance(result.exception, SystemExit)
     assert "✓" in _h2_row(result.output)
-    assert "1 of 1 results not recorded: OperationalError" in result.output
+    assert f"1 of 1 results not recorded: {error}" in result.output
     assert MARKER not in result.output, "the URL is there; it is the server that is not"
     for command in ("report", "leaderboard"):
         read = CliRunner().invoke(app, [command])
         assert read.exit_code == 1 and isinstance(read.exception, SystemExit), read.exception
-        assert "leaderboard not read: OperationalError" in read.output
-        assert "s3cret-pw" not in read.output
-    assert "s3cret-pw" not in result.output
+        assert f"leaderboard not read: {error}" in read.output
+        assert "s3cret" not in read.output
+    assert "s3cret" not in result.output
 
 
 def test_with_a_database_run_records_and_leaderboard_reads_it_back(
