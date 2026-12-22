@@ -65,6 +65,20 @@ test.describe("signed in through Supabase", () => {
     );
   });
 
+  test("signing out holds even if Supabase never answers", async ({ page }) => {
+    await page.goto(`/login?redirect=${encodeURIComponent(RUNS)}`);
+    await signIn(page, user("admin"), /\/domains\/chemistry\.molecular\/runs$/);
+    await expect(tenantPicker(page)).toContainText(personalTenant(user("admin")));
+
+    await page.route("**/auth/v1/logout**", () => {}); // no answer, ever
+    await page.getByRole("button", { name: "Sign out" }).click();
+    // /login sends a user with a session straight back to where they came from.
+    await page.goto(`/login?redirect=${encodeURIComponent(RUNS)}`);
+    await page.waitForLoadState("networkidle");
+    await expect(page.getByLabel("Password")).toBeVisible();
+    await expect(page).toHaveURL(/\/login\?/);
+  });
+
   test("a user with no tenant is told what to do", async ({ page }) => {
     await page.goto(`/login?redirect=${encodeURIComponent(RUNS)}`);
     await signIn(page, user("nobody"), /\/domains\/chemistry\.molecular\/runs$/);
