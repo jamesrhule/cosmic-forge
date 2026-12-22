@@ -115,7 +115,7 @@ Not touched: `docs/build/{PLAN,LEDGER,PROGRESS}.md`, `backend/audit/physics/**`,
   - S1 FAILs at `fast` and `standard` because rtol 1e-6 / 1e-8 gives drift 1.8e-6 / 1.3e-7 > 1e-8. That is integrator tolerance now, not the extraction.
   - S6 measures quadrature agreement, not an adiabatic residual.
 - **P1-08 (V2 recovery).**
-  - The paper-valued `kawai_kim_v2.yaml`: θ_grav/f̂_a = γ/2 = 0.5, and an ξ that represents ξ_KK′/8 (−0.2 → −63 over the window, with ξ_KK″ ≠ 0, which the linear model cannot carry).
+  - The paper-valued `kawai_kim_v2.yaml`: θ_grav/f̂_a = γ/2 = 0.5, and an ξ that represents ξ_KK′/8 (−0.2 → −63 over the window, with ξ_KK″ ≠ 0, which the linear model cannot carry). [Corrected 2026-12-22: the paper's mapping gives −γ/2 = −0.5 and ξ from +1.98e8 to +3.55e10; LEDGER "[P1-03] Mapping to Kawai & Kim".]
   - The V2 η_B `xfail`.
   - Any change to the frozen suite (the non-discriminating parity and S3 tests above) goes through P1-08/P1-12 with James's `physics-reviewed` label.
 - **Other lane (worker / agent η_B gating; files not touched here).** Every place a pipeline η_B reaches a user must apply `ucgle_f1.m7_infer.pipeline.eta_B_refusal(pr)`, the one rule:

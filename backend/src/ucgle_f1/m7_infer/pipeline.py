@@ -14,6 +14,7 @@ from datetime import UTC, datetime
 from typing import Callable
 
 import numpy as np
+from numpy.typing import NDArray
 
 from ..domain import (
     AuditCheck,
@@ -37,7 +38,13 @@ from ..m4_anomaly import AnomalyInputs, delta_N_L
 from ..m5_boltzmann import AsymmetryInputs, eta_B_from_delta_N_L
 from ..m6_gw import compute_sgwb
 from ..m1_background.background import M_PL_GEV
-from .couplings import M3_TAU_END, M3_TAU_START, coupling_profile
+from .couplings import (
+    M3_TAU_END,
+    M3_TAU_START,
+    TensorValidity,
+    coupling_profile,
+    tensor_validity,
+)
 
 # Hook point for the S1–S15 audit harness, imported lazily to avoid a
 # cycle (audit imports domain types from here).
@@ -56,6 +63,9 @@ class PipelineResult:
     eta_B: float
     module_seconds: dict[str, float] = field(default_factory=dict)
     config: RunConfig | None = None
+    # Ghost and first-order validity of the tensor sector over this run's window
+    # and band; None when it was not computed (the diagnostic schematic model).
+    tensor_validity: TensorValidity | None = None
 
 
 @dataclass
@@ -63,9 +73,9 @@ class RunPipeline:
     """Orchestrates the M1→M6 chain.
 
     Precision policy: the pipeline refuses to emit η_B when the
-    integrated uncertainty exceeds 0.5% (see :func:`_budget_total`) or
-    when ΔN_L still depends on the scale-factor normalisation (see
-    :func:`eta_B_refusal`).
+    integrated uncertainty exceeds 0.5% (see :func:`_budget_total`) and in
+    the other cases :func:`eta_B_refusal` lists, and F_GB when the tensor
+    sector it is computed from is not valid (:func:`F_GB_refusal`).
     """
 
     seed: int = 0
@@ -157,8 +167,10 @@ class RunPipeline:
         # Precision ladder: fast → coarse k-grid + relaxed unitarity
         # tolerance; high → fine grid + mpmath escalation at 1e-12.
         # k-range is also ladder-scaled: fast runs cap |k τ_end| so the
-        # DOP853 path finishes in a few seconds; high precision widens
-        # to the V2 band [1e-3, 1e3] M_Pl.
+        # DOP853 path finishes in a few seconds; high precision widens it to
+        # [1e-3, 1e3], i.e. up to the mode that crosses the horizon at the end
+        # of inflation. Every precision stops there or earlier: the growth
+        # Kawai & Kim report comes after it, so no precision reproduces V2 (P1-08).
         precision_ladder = {
             "fast":     {"nk": 8,  "k_lo": -1.0, "k_hi": 1.0,
                          "utol": 1e-4,  "rtol": 1e-6,  "atol": 1e-8},
@@ -179,6 +191,10 @@ class RunPipeline:
             atol=pp["atol"],
             unitarity_tol=pp["utol"],
             use_diffrax=False,  # portable default; JAX path opts in
+        )
+        validity = (
+            tensor_validity(profile.arrays, k_modes, M3_TAU_START, float(tau_grid[-1]))
+            if self.coupling_model == "physical" and profile.arrays is not None else None
         )
         modes = solve_chiral_modes(mode_inp)
         times["M3"] = time.perf_counter() - t0
@@ -226,7 +242,7 @@ class RunPipeline:
 
         _ = rng  # reserved for Monte-Carlo subcycles
 
-        return PipelineResult(
+        pr = PipelineResult(
             background=bg,
             scalar_model=scalar,
             modes=modes,
@@ -235,17 +251,25 @@ class RunPipeline:
             eta_B=eta,
             module_seconds=times,
             config=cfg,
+            tensor_validity=validity,
         )
+        # From here on ``modes.F_GB_per_mode()`` is NaN when the rule refuses it, so a
+        # caller that does not ask the rule cannot publish the number either.
+        modes.refusal = F_GB_refusal(pr)
+        return pr
 
 
 def _budget_total(result: PipelineResult) -> UncertaintyBudget:
-    # Per-module quadrature budget; values scaled to the chiral drift.
+    # Per-module quadrature budget; values scaled to the chiral drift. The
+    # scheme term also carries the error the first-order Gauss–Bonnet terms make
+    # in F_GB (``TensorValidity.truncation``).
     drift = float(np.max(result.modes.unitarity_drift)) if hasattr(  # type: ignore[attr-defined]
         result.modes, "unitarity_drift"
     ) else 0.0
+    validity = getattr(result, "tensor_validity", None)
     stat = 1e-4
     grid = 2e-3
-    scheme = max(1e-3, drift)
+    scheme = max(1e-3, drift, validity.truncation if validity is not None else 0.0)
     inputs = 1e-3
     total = float(np.sqrt(stat**2 + grid**2 + scheme**2 + inputs**2))
     return UncertaintyBudget(
@@ -260,6 +284,41 @@ def _budget_total(result: PipelineResult) -> UncertaintyBudget:
 # Precision policy: η_B is refused above a 0.5 % budget.
 ETA_B_MAX_REL_UNCERTAINTY = 5e-3
 
+_VALIDITY_NOT_CHECKED = "the tensor sector was not checked for ghosts (diagnostic coupling model)"
+
+
+def _tensor_refusal(pr: PipelineResult) -> str | None:
+    """A ghost, an invalid expansion or a diverging mode; None also when not checked."""
+    validity = getattr(pr, "tensor_validity", None)
+    if validity is not None and (problem := validity.problem()) is not None:
+        return str(problem)
+    diverged = getattr(pr.modes, "diverged", None)
+    return None if diverged is None else str(diverged)
+
+
+def F_GB_refusal(pr: PipelineResult) -> str | None:  # noqa: N802 - named after F_GB
+    """Why this run's F_GB must not be published, or ``None`` when it may be.
+
+    The same rule covers everything else computed from M3's |β|²: the GW
+    spectrum, its chirality and the mode amplitudes (:func:`build_run_result`),
+    ``F_GB_per_mode()`` in scan cells, and the values of S2, S3 and S13.
+
+    F_GB is the solution of a linear, first-order mode equation, and M3 returns
+    a number for any coupling. It means nothing when the tensor sector has a
+    ghost or a gradient instability, when the first-order coefficients are
+    outside their range (``couplings.TensorValidity``), or when a mode diverged
+    (``ChiralModeResult.diverged``). S10 fails on the same conditions and
+    :func:`eta_B_refusal` gives the same reason. A run whose tensor sector was
+    not checked is refused too (fail closed).
+    """
+    if (reason := _tensor_refusal(pr)) is not None:
+        return reason
+    if getattr(pr, "tensor_validity", None) is None:
+        return _VALIDITY_NOT_CHECKED
+    if not np.all(np.isfinite(pr.modes.F_GB_per_mode())):  # type: ignore[attr-defined]
+        return "M3 returned a |β|² that is not finite"
+    return None
+
 
 def eta_B_refusal(pr: PipelineResult) -> str | None:
     """Why this run's η_B must not be emitted, or ``None`` when it may be.
@@ -268,6 +327,9 @@ def eta_B_refusal(pr: PipelineResult) -> str | None:
     ``RunResult.eta_B`` here, and the worker's / agent's validation rows
     and scan cells, which must apply the same rule. The reasons:
 
+    * the tensor sector has a ghost or a gradient instability, the first-order
+      expansion in the couplings is invalid, or an M3 mode diverged (the same
+      reason :func:`F_GB_refusal` gives), or none of that was checked;
     * the unitarity drift is not finite (the budget is then undefined);
     * the uncertainty budget (:func:`_budget_total`) exceeds 0.5 %;
     * ΔN_L depends on the scale-factor normalisation, i.e. M4's
@@ -280,6 +342,9 @@ def eta_B_refusal(pr: PipelineResult) -> str | None:
       ``m4_anomaly/v4_route.py``: the lepton number from the chiral tensor
       spectrum of ``m6_gw.primordial`` through 2412.09490 Eqs. 1, 7, 8, 12, 14)
       disagrees by more than 0.5 %, or could not run (NaN);
+    * P1-04: mpmath and scipy disagree on M4's k-integral by more than 1e-8
+      (``AnomalyResult.quad_flag``). Both integrate the same interpolant of the
+      run's k-grid, so this catches a failing library, not a coarse grid;
     * P1-04: n_L is not converged in the UV, i.e. the band's UV end (its last
       ln k interval, or one grid step beyond it; ``physical.uv_share``)
       carries more than 0.5 % of it (the run's band ends below the horizon
@@ -291,7 +356,14 @@ def eta_B_refusal(pr: PipelineResult) -> str | None:
     reported before the normalisation rule. Every condition fails closed on
     a missing or NaN value. LEDGER Decision
     13(b) applies once none of them refuses.
+
+    Not covered by any condition, and to be settled before the UV rule may
+    stop refusing (P1-07/P1-08): n_L a³ is taken as conserved from the end of
+    inflation to T_reh, which it is not for modes that re-enter the horizon in
+    between (``m4_anomaly/physical.py``, "Reheating").
     """
+    if (tensor := _tensor_refusal(pr)) is not None:
+        return tensor
     drift = np.asarray(getattr(pr.modes, "unitarity_drift", np.nan), dtype=float)
     if not np.all(np.isfinite(drift)):
         # _budget_total's max(1e-3, nan) would read a NaN drift as 1e-3.
@@ -316,6 +388,12 @@ def eta_B_refusal(pr: PipelineResult) -> str | None:
             f"V4 cross-check failed: M4's ΔN_L and the independent V4 route (chiral GW "
             f"spectrum, 2412.09490 Eqs. 7, 12, 14) differ by {v4:.3g}"
         )
+    if getattr(pr.anomaly, "quad_flag", True) is not False:
+        quad = float(getattr(pr.anomaly, "quad_rel_disagreement", float("nan")))
+        return (
+            f"quadrature cross-check failed: mpmath and scipy differ by {quad:.3g} on M4's "
+            "k-integral of the same integrand"
+        )
     n_l = float(getattr(pr.anomaly, "n_L_end", float("nan")))
     if n_l == 0.0:
         # θ_grav = 0: no parity-odd source, n_L ≡ 0 by parity. That zero is
@@ -331,6 +409,8 @@ def eta_B_refusal(pr: PipelineResult) -> str | None:
             "inflation, where the integrand still grows; beyond it the fourth-order adiabatic "
             "subtraction leaves the Λ² and ln Λ terms of 2007.08029 Eq. 3.21 (P1-04 gap)"
         )
+    if getattr(pr, "tensor_validity", None) is None:
+        return _VALIDITY_NOT_CHECKED
     return None
 
 
@@ -345,6 +425,7 @@ def build_run_result(
     # Precision policy (:func:`eta_B_refusal`): refuse to emit η_B, and say why.
     refusal = eta_B_refusal(pr)
     eta_value = float("nan") if refusal is not None else pr.eta_B
+    f_gb_refusal = F_GB_refusal(pr)
 
     modes = pr.modes  # type: ignore[assignment]
     sgwb = pr.sgwb  # type: ignore[assignment]
@@ -360,19 +441,25 @@ def build_run_result(
         ),
     )
 
+    def published(values: NDArray[np.float64]) -> list[float]:
+        # The spectra are the same |β|² as F_GB: refused with it, all arrays empty.
+        return [] if f_gb_refusal is not None else list(map(float, values))
+
     spectra = RunSpectra(
         sgwb=SgwbSpectrum(
-            f_Hz=list(map(float, sgwb.f_Hz)),
-            Omega_gw=list(map(float, sgwb.Omega_gw)),
-            chirality=list(map(float, sgwb.chirality)),
+            f_Hz=published(sgwb.f_Hz),
+            Omega_gw=published(sgwb.Omega_gw),
+            chirality=published(sgwb.chirality),
             # M6's placeholder flag and note reach the API (R6).
             f_Hz_is_placeholder=bool(sgwb.f_Hz_is_placeholder),
-            note=sgwb.note,
+            note=sgwb.note if f_gb_refusal is None else (
+                f"The spectrum, its chirality and the mode amplitudes are not published: {f_gb_refusal}."
+            ),
         ),
         modes=ModeSpectrum(
-            k=list(map(float, modes.k)),
-            h_plus=list(map(float, np.abs(modes.beta_plus))),
-            h_minus=list(map(float, np.abs(modes.beta_minus))),
+            k=published(modes.k),
+            h_plus=published(np.abs(modes.beta_plus)),
+            h_minus=published(np.abs(modes.beta_minus)),
         ),
     )
 
@@ -386,7 +473,8 @@ def build_run_result(
             budget=budget,
             refusal=refusal,
         ),
-        F_GB=float(np.mean(modes.F_GB_per_mode())),
+        F_GB=float("nan") if f_gb_refusal is not None else float(np.mean(modes.F_GB_per_mode())),
+        F_GB_refusal=f_gb_refusal,
         audit=audit,
         spectra=spectra,
         timing=RunTiming(wall_seconds=sum(pr.module_seconds.values()),
