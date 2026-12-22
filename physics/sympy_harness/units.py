@@ -69,13 +69,13 @@ def restore(value_gev: float, mass_dimension: int, unit: str) -> float:
             raise ValueError(f"a quantity of mass dimension {mass_dimension} is not a pure number")
         return value_gev
     p, q, r = (float(x) for x in restoring_powers(mass_dimension, unit))
-    si = value_gev * GEV_J**mass_dimension * codata.hbar**p * codata.c**q * codata.k**r
-    return float(si / UNITS[unit][1])
+    si = float(value_gev * GEV_J**mass_dimension * codata.hbar**p * codata.c**q * codata.k**r)
+    return si / UNITS[unit][1]
 
 
 def codata_reduced_planck_mass_gev() -> float:
     """√(ℏc/8πG) c² in GeV."""
-    return math.sqrt(codata.hbar * codata.c / (8.0 * math.pi * codata.G)) * codata.c**2 / GEV_J
+    return float(math.sqrt(codata.hbar * codata.c / (8.0 * math.pi * codata.G)) * codata.c**2 / GEV_J)
 
 
 __all__ = ["UNITS", "codata_reduced_planck_mass_gev", "restore", "restoring_powers"]

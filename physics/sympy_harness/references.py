@@ -79,11 +79,16 @@ def manifest_text() -> str:
                    for p in sorted(LOCKED.glob("*.yaml")))
 
 
+def _by_name(manifest: str) -> dict[str, str]:
+    """{file: hash} of ``sha256sum``'s output."""
+    pairs = (line.split("  ", 1) for line in manifest.splitlines())
+    return {name: digest for digest, name in pairs}
+
+
 def manifest_problems() -> list[str]:
     if not MANIFEST.is_file():
         return [f"{MANIFEST.relative_to(ROOT)} is missing"]
-    have = dict(reversed(line.split("  ", 1)) for line in MANIFEST.read_text(encoding="utf-8").splitlines())
-    want = dict(reversed(line.split("  ", 1)) for line in manifest_text().splitlines())
+    have, want = (_by_name(text) for text in (MANIFEST.read_text(encoding="utf-8"), manifest_text()))
     if not want:
         return [f"no locked values in {LOCKED.relative_to(ROOT)}"]
     return [f"{name} does not have the hash SHA256SUMS records; a changed locked value needs a new hash "

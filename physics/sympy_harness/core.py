@@ -245,7 +245,10 @@ def check_dimensions(d: Derivation) -> list[Finding]:
 def check_step(d: Derivation, step: Step) -> Finding:
     """INV-081 for one step."""
     where = f"{d.name}/{step.name}"
-    fail = lambda message: Finding("INV-081", where, "fail", message)  # noqa: E731
+
+    def fail(message: str) -> Finding:
+        return Finding("INV-081", where, "fail", message)
+
     if step.lhs == step.rhs:
         return fail("both sides are the identical expression: the step proves nothing")
     lhs, rhs = _applied(step)
@@ -298,7 +301,10 @@ def check_recovery(d: Derivation, rec: Recovery) -> Finding:
 def check_engine(d: Derivation, check: EngineCheck) -> Finding:
     """INV-083 for one engine function."""
     where = f"{d.name}/{check.name}"
-    fail = lambda message: Finding("INV-083", where, "fail", message)  # noqa: E731
+
+    def fail(message: str) -> Finding:
+        return Finding("INV-083", where, "fail", message)
+
     derived = check.derived.subs(M_PL, 1)
     symbols = sorted(derived.free_symbols, key=str)
     formula = sp.lambdify(symbols, derived, modules="mpmath")
@@ -330,7 +336,7 @@ def check_engine(d: Derivation, check: EngineCheck) -> Finding:
 
 def check_derivation(d: Derivation) -> list[Finding]:
     """Everything about one derivation. Names must be unique inside it."""
-    names = [x.name for x in (*d.steps, *d.recoveries, *d.engine)]
+    names = [s.name for s in d.steps] + [r.name for r in d.recoveries] + [c.name for c in d.engine]
     found = [Finding("INV-081", f"{d.name}/{n}", "fail", "the name is used twice")
              for n in sorted({n for n in names if names.count(n) > 1})]
     if not d.steps:

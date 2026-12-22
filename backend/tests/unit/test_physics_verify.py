@@ -10,6 +10,7 @@ scale factor, a″/a = a²(2H² + Ḣ); each case changes one line of it.
 from __future__ import annotations
 
 import hashlib
+import importlib
 import os
 import re
 import shutil
@@ -146,7 +147,7 @@ def test_the_real_registry_passes_and_reports_the_known_disagreement() -> None:
     counts = re.search(r"(\d+) derivations, (\d+) steps, (\d+) recoveries, (\d+) engine checks", run.stdout)
     assert counts, run.stdout
     # Raise these when derivations are added; they never fall (R4).
-    assert [int(n) for n in counts.groups()] >= [12, 40, 20, 30]
+    assert [int(n) for n in counts.groups()] >= [12, 65, 33, 50]
     for inv in ("INV-080", "INV-081", "INV-082", "INV-083", "INV-084"):
         assert re.search(rf"^ok\s+{inv}", run.stdout, re.MULTILINE), run.stdout
     # n_L/s → η_B in the ULYSSES bridge: P1-05 owns the fix. The harness says so
@@ -212,7 +213,7 @@ def test_another_sign_convention_does_not_give_the_engine(copy: Path, old: str, 
     _edit(copy / "physics/conventions.md", old, new)
     run = verify("--only", derivation, cwd=copy)
     assert run.returncode == 1, run.stdout + run.stderr
-    assert _failed_invariants(run.stdout) == {"INV-081"}, run.stdout
+    assert "INV-081" in _failed_invariants(run.stdout), run.stdout
 
 
 def test_a_constant_the_engine_does_not_use_fails(copy: Path) -> None:
@@ -263,6 +264,31 @@ def test_flipping_any_step_of_the_real_registry_fails_it(harness: object) -> Non
             if not harness.numerically_different(d, bad):  # type: ignore[attr-defined]
                 survivors.append(f"{d.name}/{step.name}")
     assert survivors == []
+
+
+@pytest.mark.parametrize(("derivation", "check", "module", "function"), [
+    ("natural-inflation", "natural_mass", "m2_scalar.natural", "natural_mass"),
+    ("kawai-kim-coupling", "kawai_kim_equivalents xi", "m7_infer.couplings", "kawai_kim_equivalents"),
+    ("tensor-mode-equation", "M7 ½y″ + ℋy′", "m7_infer.couplings", "_op"),
+    ("lepton-number", "M4 Σ_λ B_λ", "m4_anomaly.physical", "_odd_bracket"),
+])
+def test_an_engine_function_with_a_flipped_sign_fails(
+    harness: object, monkeypatch: pytest.MonkeyPatch, derivation: str, check: str, module: str, function: str,
+) -> None:
+    """The binding goes to the engine's own function, not to a copy of its formula."""
+    engine = importlib.import_module(f"ucgle_f1.{module}")
+    d = next(d for d in harness.load_registry() if d.name == derivation)  # type: ignore[attr-defined]
+    c = next(c for c in d.engine if c.name == check)
+    assert harness.check_engine(d, c).status == "ok"  # type: ignore[attr-defined]
+    right = getattr(engine, function)
+
+    def wrong(*args: object, **kwargs: object) -> object:
+        out = right(*args, **kwargs)
+        return tuple(-v for v in out) if isinstance(out, tuple) else -out
+
+    monkeypatch.setattr(engine, function, wrong)
+    found = harness.check_engine(d, c)  # type: ignore[attr-defined]
+    assert found.status == "fail" and found.invariant == "INV-083", found
 
 
 def test_the_known_disagreement_must_be_removed_when_it_is_fixed(

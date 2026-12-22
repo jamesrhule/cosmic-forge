@@ -81,11 +81,11 @@ def _times(a: Series, b: Series) -> Series:
 
 
 def _plus(*terms: Series) -> Series:
-    return tuple(sp.expand(sum(t[i] for t in terms)) for i in range(3))  # type: ignore[return-value]
+    return tuple(sp.expand(sum(t[i] for t in terms)) for i in range(3))
 
 
 def _d(a: Series, x: sp.Symbol) -> Series:
-    return tuple(sp.diff(c, x) for c in a)  # type: ignore[return-value]
+    return tuple(sp.diff(c, x) for c in a)
 
 
 def pontryagin_second_order(g: sp.Matrix, x: Sequence[sp.Symbol], s: sp.Symbol, eps_lower: int) -> sp.Expr:
@@ -95,7 +95,7 @@ def pontryagin_second_order(g: sp.Matrix, x: Sequence[sp.Symbol], s: sp.Symbol, 
     free of √−g. R_{ab}^{rs} R_{cd rs} = −R^r_{s ab} R^s_{r cd}.
     """
     def series(e: sp.Expr) -> Series:
-        return tuple(sp.expand(sp.diff(e, s, n).subs(s, 0) / sp.factorial(n)) for n in range(3))  # type: ignore[return-value]
+        return tuple(sp.expand(sp.diff(e, s, n).subs(s, 0) / sp.factorial(n)) for n in range(3))
 
     down = {(m, n): series(g[m, n]) for m, n in product(_R, repeat=2)}
     inverse = g.inv()

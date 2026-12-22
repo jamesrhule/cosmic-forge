@@ -41,10 +41,10 @@ def _natural() -> Derivation:
             p = float(r.uniform(0.1, 0.9)) * math.pi * f_a
             lam = float(10 ** r.uniform(-3, -2))
             got = {
-                "epsilon": lambda: m2.natural_epsilon(p, f_a), "end": lambda: m2.natural_phi_end(f_a),
-                "star": lambda: m2.natural_phi_star(f_a, n_e), "mass": lambda: m2.natural_mass(f_a, lam),
-                "lambda": lambda: m2.natural_lambda_from_As(f_a, a_s, n_e),
-            }[name]()
+                "epsilon": m2.natural_epsilon(p, f_a), "end": m2.natural_phi_end(f_a),
+                "star": m2.natural_phi_star(f_a, n_e), "mass": m2.natural_mass(f_a, lam),
+                "lambda": m2.natural_lambda_from_As(f_a, a_s, n_e),
+            }[name]
             yield {phi: p, f: f_a, N: n_e, A_s: a_s, Lam: lam}, got
 
     def compiled(derivative: int) -> Points:

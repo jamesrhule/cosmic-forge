@@ -44,6 +44,10 @@ def _adiabatic() -> Derivation:
     omega_bar = k**2 * (1 + e**2 * Dl / Q) - e**2 * d(z_e, 2) / z_e
     third = sum(sp.diff(omega_bar, e, n).subs(e, 0).doit() / sp.factorial(n) for n in range(4))
     aH = d(a) / a
+    # wkb-bracket over Ωz² to ε³: Ω² = Ω̄² and Ω′ = 0 up to ε⁴, and 1/Ω = 1/k on a bracket that starts at ε².
+    bracket = 2 * lam / (a**2 * Q) * (omega_bar - k**2 + e**2 * (d(z_e) / z_e) ** 2)
+    summed = sum(sp.diff(bracket.subs(lam, sign), e, n).subs(e, 0).doit() / sp.factorial(n)
+                 for sign in (1, -1) for n in range(4))
 
     # De Sitter space with constant Θ: x = −kτ = k/(aH), and σ = λΘ/8 is kept to first order.
     # Y = k|u|² = 1 + 1/x² + σ Y₁ and Ω̄²/k² = 1 − 2/x² + σ/x (tensor-mode-equation).
@@ -67,6 +71,7 @@ def _adiabatic() -> Derivation:
 
     symbols = sp.symbols("aH A2 g_0 g_1 g_2 D_0", real=True)
     (h0, A2, g0, g1, g2, D0) = symbols
+    a_0 = sp.Symbol("a_0", positive=True)
 
     def omega(part: int) -> Points:
         from ucgle_f1.m4_anomaly.adiabatic import Background, adiabatic_omega_parts
@@ -77,6 +82,16 @@ def _adiabatic() -> Derivation:
             kk = float(rng.uniform(1.0, 3.0))
             bg = Background(a=1.0, A=(v[0], v[1]), G=(v[2], v[3], v[4]), E=(0.1, 0.05, 0.02), C=(v[5], 0.1, 0.1))
             yield {**dict(zip(symbols, v, strict=True)), k: kk}, adiabatic_omega_parts(4, kk, bg)[part]
+
+    def counterterm() -> Points:
+        from ucgle_f1.m4_anomaly.adiabatic import AdiabaticJ, Background
+
+        rng = engine.rng("counterterm")
+        for _ in range(5):
+            v = [float(q) for q in rng.uniform(0.1, 0.9, 6)]
+            kk, scale = float(rng.uniform(1.0, 9.0)), float(rng.uniform(0.5, 3.0))
+            bg = Background(a=scale, A=(v[0], v[1]), G=(v[2], v[3], v[4]), E=(0.1, 0.05, 0.02), C=(v[5], 0.1, 0.1))
+            yield {**dict(zip(symbols, v, strict=True)), k: kk, a_0: scale}, float(AdiabaticJ(4).integrand(kk, bg))
 
     def de_sitter(order: int) -> Points:
         """d𝒥_ad/d ln k of the engine's expansion, in units of a³ H⁵ Θ/(16π²)."""
@@ -95,7 +110,7 @@ def _adiabatic() -> Derivation:
         name="adiabatic-vacuum",
         title="The adiabatic frequency and the cutoff terms of ⟨RR̃⟩ in de Sitter space",
         dims={tau: -1, k: 1, lam: 0, Om.func: 1, theta.func: 0, z.func: 0, w2.func: 2, a.func: 0, g.func: -1,
-              dT.func: 0, Dl.func: 0, e: 0, x: 0, sig: 0, H: 1, Theta: 0, h0: 1, A2: 2, g0: -1, g1: 0, g2: 1, D0: 0},
+              dT.func: 0, Dl.func: 0, e: 0, x: 0, sig: 0, H: 1, Theta: 0, h0: 1, A2: 2, g0: -1, g1: 0, g2: 1, D0: 0, a_0: 0},
         steps=(
             Step("wkb-frequency", d(u, 2) / u, -bar2, (phase,),
                  "u = Ω^{−1/2} e^{−i∫Ω} solves u″ + Ω̄² u = 0 when Ω² = Ω̄² + ¾(Ω′/Ω)² − ½ Ω″/Ω: the last term "
@@ -107,6 +122,8 @@ def _adiabatic() -> Derivation:
             Step("third-order", third,
                  k**2 + k**2 * Dl - (d(aH) + aH**2) + lam * k * (d(g, 2) / 2 + aH * d(g) + k**2 * g * Dl), (),
                  "Ω̄² to ε³; Ω″ and Ω′² start at ε⁴, so Ω = k + (Ω̄² − k²)/2k to this order"),
+            Step("fourth-order-counterterm", summed, 2 * k / a**2 * (d(g, 2) - 2 * d(aH) * g + 4 * k**2 * g * Dl), (),
+                 "Σ_λ B_λ^ad to ε³ on any background: what M4 subtracts per mode"),
             Step("uv-solution", sp.diff(Y1, x, 3) + linear(Y1, W0) + linear(Y0, W1),
                  -sp.Rational(567, 2) / x**8, (), "Y₁ solves amplitude-equation up to a remainder of order x⁻⁸"),
             Step("uv-density", density.coeff(x, 4) * x**4 + density.coeff(x, 2) * x**2 + density.coeff(x, 0),
@@ -124,8 +141,10 @@ def _adiabatic() -> Derivation:
             EngineCheck("M4 Ω, helicity-even", k + (k**2 * D0 - A2 - h0**2) / (2 * k), lambda: omega(0), 1, rtol=1e-11),
             EngineCheck("M4 Ω, helicity-odd", (g2 / 2 + h0 * g1 + k**2 * g0 * D0) / 2, lambda: omega(1), 1,
                         rtol=1e-11),
-            EngineCheck("M4 fourth-order counterterm", 4 * x**4, lambda: de_sitter(4), 0, rtol=1e-6),
-            EngineCheck("M4 sixth-order counterterm", head, lambda: de_sitter(6), 0, rtol=1e-6),
+            EngineCheck("M4 counterterm, any background",
+                        2 * k / a_0**2 * (g2 - 2 * A2 * g0 + 4 * k**2 * g0 * D0), counterterm, 2, rtol=1e-11),
+            EngineCheck("M4 fourth-order counterterm, de Sitter", 4 * x**4, lambda: de_sitter(4), 0, rtol=1e-6),
+            EngineCheck("M4 sixth-order counterterm, de Sitter", head, lambda: de_sitter(6), 0, rtol=1e-6),
         ),
         domain={lam: (1, 2)},
     )
@@ -237,7 +256,7 @@ def _lepton_number() -> Derivation:
             for _ in range(60):
                 mid = math.sqrt(lo * hi)
                 try:
-                    check_reheating_temperature(Stub(h_end), mid)  # type: ignore[arg-type]
+                    check_reheating_temperature(Stub(h_end), mid)
                     lo = mid
                 except ValueError:
                     hi = mid

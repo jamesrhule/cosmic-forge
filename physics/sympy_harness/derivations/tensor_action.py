@@ -103,7 +103,13 @@ def _chern_simons() -> Derivation:
 
     x = (eta, x1, x2, z)
     density = geometry.pontryagin_second_order(metric, x, s, CONV.epsilon_lower_0123)
-    d, e = (lambda f: sp.diff(f, eta)), (lambda f: sp.diff(f, z))
+
+    def d(f: sp.Expr) -> sp.Expr:
+        return sp.diff(f, eta)
+
+    def e(f: sp.Expr) -> sp.Expr:
+        return sp.diff(f, z)
+
     current = 2 * (e(hp) * e(e(hc)) - e(hc) * e(e(hp)) - d(hp) * e(d(hc)) + d(hc) * e(d(hp)))
 
     # A helicity wave along z: h_ij = Re[p_ij (u + iv) e^{ikz}] with p_xx = 1 and p_xy = iλ.

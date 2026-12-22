@@ -77,7 +77,7 @@ def _sphalerons() -> Derivation:
                         known=KnownDisagreement(
                             owner="P1-05", ratio=-49.557,
                             why="ulysses_bridge.eta_B_from_delta_N_L returns (28/79) Y_L/7.04, positive; "
-                                "η_B = −(28/79) · 7.04 · Y_L. η_B is refused on every run, so no such number is "
+                                "η_B = −(28/79) · 7.04 · Y_L. Every run refuses η_B today, so no such number is "
                                 "published.")),
         ),
         domain={gen: (1.0, 5.0), doublets: (1.0, 3.0)},

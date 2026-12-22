@@ -27,7 +27,7 @@ def _guarded(invariant: str, where: str, check: Callable[[], list[Finding]]) -> 
     """A check that raises is a failure with a name, not a traceback."""
     try:
         return check()
-    except Exception as exc:  # noqa: BLE001 - reported, and the exit code is 1
+    except Exception as exc:
         return [Finding(invariant, where, "fail", f"{type(exc).__name__}: {exc}")]
 
 

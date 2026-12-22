@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterator, Mapping
+from functools import partial
 
 import numpy as np
 import sympy as sp
@@ -268,7 +269,7 @@ def _bogoliubov() -> Derivation:
             Recovery("no-coupling-no-particles", beta2, "2112.02444/no_creation", at=((W, 0),)),
         ),
         engine=(
-            *(EngineCheck(f"M3 d{name}/dτ", rhs[i], lambda i=i: m3_rhs(i), 1)
+            *(EngineCheck(f"M3 d{name}/dτ", rhs[i], partial(m3_rhs, i), 1)
               for i, name in enumerate(("Re α", "Im α", "Re β", "Im β"))),
             EngineCheck("M3 |β|² for a constant coupling", beta2, constant_coupling, 0, rtol=1e-8),
             EngineCheck("M3 β from (h, h′)", state[2] ** 2 + state[3] ** 2, extraction, 0),
