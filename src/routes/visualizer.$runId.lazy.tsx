@@ -41,6 +41,15 @@ function VisualizerRunRoute() {
   return "api" in loaded ? <ComputedRun /> : <VisualizerRun loaded={loaded} />;
 }
 
+/** The panels' own chunks, fetched while the page waits: a run's first frames come in one burst. */
+const fetchPanels = () =>
+  Promise.all([
+    import("@/components/visualizer/lazy/phase-space-r3f"),
+    import("@/components/visualizer/lazy/gb-window-chart"),
+    import("@/components/visualizer/lazy/sgwb-chart"),
+    import("@/components/visualizer/lazy/anomaly-chart"),
+  ]);
+
 /** How often to ask again while the worker is still at it. */
 const PENDING_POLL_MS = 3000;
 
@@ -86,9 +95,12 @@ function ComputedRun() {
 
   const reload = useCallback(() => setAsked((n) => n + 1), []);
   const pending = !own && (last?.pending ?? false);
-  const view = useLiveTimeline(runId, pending, reload);
   const [following, setFollowing] = useState(true);
+  const view = useLiveTimeline(runId, pending, following, reload);
   useEffect(() => setFollowing(true), [runId]);
+  useEffect(() => {
+    if (pending) fetchPanels().catch(() => {}); // the panels ask again, and say so if they can't
+  }, [pending]);
 
   if (a.state === "error") {
     return (
@@ -250,11 +262,12 @@ function VisualizerRun({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [a.runId]);
 
-  // A followed run: the transport stays at the newest frame that has modes.
+  // A followed run is at its newest frame when the page opens or the reader follows it
+  // again; from then on the stream moves the transport (`useLiveTimeline`).
   const newest = live?.following ? live.view.newest : null;
   useEffect(() => {
     if (newest !== null) seek(newest);
-  }, [newest, a, seek]);
+  }, [newest, seek]);
 
   const followed = useRef(false);
   followed.current = live?.following ?? false;

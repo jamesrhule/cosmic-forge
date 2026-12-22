@@ -32,6 +32,9 @@ const PhaseSpaceR3F = forwardRef<HTMLCanvasElement, PhaseSpaceR3FProps>(function
     <div ref={containerRef} className="h-full w-full">
       <Canvas
         dpr={[1, 2]}
+        // Drawn when a frame, an alignment or the timeline changes (`invalidate`), not 60
+        // times a second: without a GPU that alone kept the page's thread busy.
+        frameloop="demand"
         orthographic
         camera={{ zoom: 80, position: [0, 0, 8] }}
         gl={{ antialias: true, preserveDrawingBuffer: true }}
@@ -79,10 +82,11 @@ function ParticleField({ timeline, partnerOffset, faded = false }: ParticleField
   );
 
   const lookup = useFrameLookup(timeline);
-  // Another alignment shows another frame without the transport moving.
-  useEffect(() => invalidate(), [lookup, invalidate]);
+  // Another alignment or a longer timeline shows something else without the transport moving.
+  useEffect(() => invalidate(), [lookup, timeline, invalidate]);
   const reducedMotion = usePrefersReducedMotion();
   const lastFrameRef = useRef(-2);
+  const drawnRef = useRef<BakedVisualizationTimeline | null>(null);
 
   useFrame(() => {
     const mesh = meshRef.current;
@@ -94,8 +98,9 @@ function ParticleField({ timeline, partnerOffset, faded = false }: ParticleField
     // index actually changes (driven by user scrub or transport step).
     // Skips the per-rAF buffer rewrite so playback is felt as discrete
     // jumps instead of continuous motion.
-    if (reducedMotion && frameIdx === lastFrameRef.current) return;
+    if (reducedMotion && frameIdx === lastFrameRef.current && drawnRef.current === timeline) return;
     lastFrameRef.current = frameIdx;
+    drawnRef.current = timeline;
 
     const positions = timeline.baked.positions[Math.max(0, frameIdx)];
     const colors = timeline.baked.colors[Math.max(0, frameIdx)];

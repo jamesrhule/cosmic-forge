@@ -42,9 +42,9 @@ from .settings import StreamBound
 
 log = logging.getLogger(__name__)
 
-# How often the one reader of a run looks for new frames, and how often it looks
-# whether the run and its bake are over.
-LIVE_POLL_SECONDS = 0.05
+# How often the one reader of a run looks for new frames (a look takes about 1.5 ms of
+# this process), and how often it looks whether the run and its bake are over.
+LIVE_POLL_SECONDS = 0.025
 SETTLE_POLL_SECONDS = 0.5
 # Live frames that may be on their way to a viewer that says how many it has read. A
 # socket holds megabytes before a send waits, and a browser any amount, so without this

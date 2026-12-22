@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react";
+import { memo, useEffect, useMemo } from "react";
 import { Layers, Maximize2, Radio, RefreshCw, Split } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Toggle } from "@/components/ui/toggle";
@@ -291,7 +291,12 @@ interface PanelGridProps {
   dense?: boolean;
 }
 
-function PanelGrid({ timelineA, timelineB, dense = false }: PanelGridProps) {
+/**
+ * Drawn again only when a timeline is another one: the page around it asks the API
+ * every few seconds and redraws for less than that. Panels follow the transport by
+ * themselves.
+ */
+const PanelGrid = memo(function PanelGrid({ timelineA, timelineB, dense = false }: PanelGridProps) {
   const frame = useFrameOf(timelineA);
   if (timelineA && frame === null) {
     // The partner's half of a split screen, beyond what its timeline covers.
@@ -346,7 +351,7 @@ function PanelGrid({ timelineA, timelineB, dense = false }: PanelGridProps) {
       </PanelTile>
     </div>
   );
-}
+});
 
 function PanelTile({ children }: { children: React.ReactNode }) {
   return (
