@@ -54,10 +54,7 @@ def database_url() -> str:
         raise DatabaseNotConfigured
     for prefix in ("postgres://", "postgresql://"):
         if url.startswith(prefix):
-            url = f"{_DRIVER}://" + url[len(prefix):]
-            break
-    if not _is_readable(url):
-        raise DatabaseUrlInvalid
+            return f"{_DRIVER}://" + url[len(prefix):]
     return url
 
 
@@ -84,6 +81,8 @@ def get_engine() -> Engine:
     url = database_url()
     with _LOCK:
         if _ENGINE is None or _ENGINE_URL != url:
+            if not _is_readable(url):
+                raise DatabaseUrlInvalid
             if _ENGINE is not None:
                 _ENGINE.dispose()
             _ENGINE = create_engine(url, **ENGINE_KWARGS)

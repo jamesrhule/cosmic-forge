@@ -20,7 +20,36 @@ bun 1.4.4, uv 0.11.32.
 
 ## Done-when
 
-@DONEWHEN@
+The item's done-when is that every residual has a test that fails before its fix
+and passes after it, and that the suites it touches pass. Command, at the
+repository root:
+
+```
+(cd backend && uv run --frozen pytest -q tests/test_w2_res_api.py tests/test_citations.py \
+   tests/test_verdict_api.py tests/test_g1_api_no_database.py tests/test_manifest_schemas.py \
+   audit/agent/test_a8_auth_tenancy.py audit/agent/test_a9_observability.py) \
+&& uv run --frozen pytest -q --import-mode=importlib packages/conftest.py \
+   packages/qcompass-core/tests/test_molecule.py packages/qcompass-bench/tests packages/qfull-chemistry/tests
+```
+
+Exit code 0. Summary lines:
+
+```
+210 passed in 81.92s (0:01:21)
+142 passed, 2 warnings in 304.12s (0:05:04)
+```
+
+## The suites it touches
+
+| Command | Exit | Summary |
+|---|---|---|
+| `uv run --frozen pytest packages -q --import-mode=importlib` (CI's command) | 0 | 484 passed, 7 skipped, 2 warnings (926 s) |
+@BACKEND@
+| `uv run --frozen ruff check packages` | 0 | All checks passed! |
+| `bunx tsc --noEmit` | 0 | |
+| `vitest run src/components/configurator` (renders the regenerated schemas) | 0 | 10 passed |
+| `scripts/gen_sdk_types.sh --check` | 0 | SDK types match the API's OpenAPI document. |
+| `scripts/gen_domain_results.py --check` | 0 | |
 
 ## Before and after
 
