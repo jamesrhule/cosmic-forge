@@ -51,6 +51,7 @@ None. The β₊-only S10 is replaced by the two-helicity check.
 
 - **`m8_agent/tools/simulator.py` still publishes a refused F_GB in scan cells.** The patch, with its test, is below; it applies to `build/w1-g1-api` too. Until it lands, physics-4 is open for scans.
 - `RunResult.F_GB` is `number | null` and `F_GB_refusal` is new. `src/types/domain.ts`, `openapi.json` and the SDK types are updated here; after merging another lane's API change, run `scripts/gen_sdk_types.sh`. No page draws F_GB today; one that does must show `F_GB_refusal`.
+- `src/lib/validity.ts` line 40 says "Configuration is physically admissible." for f_a = 1e8 GeV, which this branch refuses. The browser cannot decide that (R6). Suggested text: "Inputs are in their usual ranges. The run itself checks for ghosts and the validity of the expansion (S10)." The Configurator is an R19 page, so it belongs with the next authorised rebaseline.
 - Two texts in `m8_agent` follow S10's new content: `research.py` ("ghost check, |β|² proxy") and `bibliography.json`'s S10 refs. In the same patch.
 
 ```diff

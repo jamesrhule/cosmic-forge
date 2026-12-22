@@ -75,20 +75,20 @@ the ones that give Kawai & Kim's tensor coefficients are
 * ``theta_grav`` (dimensionless) and ``f_a`` (GeV at the API, f̂_a =
   f_a/M_PL_GEV here): f(φ) = theta_grav·φ/f̂_a, so theta_grav/f̂_a = −γ/2
   = −1/2 for γ = 1.
-
-With these values |½Hξ̇_KK| = 1.72 and |½ξ̈_KK| = 2.10 at the end of
-inflation: order one, as in the paper's Fig. 1, and far outside the first
-order in the couplings used below (:class:`TensorValidity` refuses such a
-run). ``tests/unit/test_kk_mapping.py`` evaluates ξ_KK independently and
-checks the map, the values and both signs. Two more differences matter for
-a comparison with the paper, both P1-08 work: M2's background has no GB
-back-reaction (their Eq. 7), and the growth they report happens after
-ε = 1, where M3 and M4 stop at every precision.
 * ``M_star``, ``M1`` (GeV) and ``S_E2`` (dimensionless): the EFT cutoff,
   the lightest right-handed neutrino mass and the sphaleron coefficient
   of the boxed F1 estimate. They do not enter the tensor action, so they
   have no counterpart in −(1/16)ξ_KK R²_GB + (1/16)ϑ RR̃, and the M1–M6
   chain does not read them.
+
+With these values |½Hξ̇_KK| = 1.72 and |½ξ̈_KK| = 2.10 at the end of
+inflation on M2's trajectory: order one, as in the paper's Fig. 1, and far
+outside the first order in the couplings used below (:class:`TensorValidity`
+refuses such a run). ``tests/unit/test_kk_mapping.py`` evaluates ξ_KK
+independently and checks the map, the values and both signs. Two more
+differences matter for a comparison with the paper, both P1-08 work: M2's
+background has no GB back-reaction (their Eq. 7), and the growth they report
+happens after ε = 1, where M3 and M4 stop at every precision.
 
 Canonical mode and first-order coefficients
 -------------------------------------------
