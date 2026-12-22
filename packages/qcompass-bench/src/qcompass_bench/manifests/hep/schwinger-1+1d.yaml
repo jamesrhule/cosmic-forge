@@ -3,10 +3,10 @@ name: Schwinger 1+1D (m/g=0.5)
 domain: hep
 kind: bundled_manifest
 description: |
-  Kogut-Susskind staggered Schwinger model at m/g=0.5. Targets the
-  Farrell et al. 2024 chiral-condensate band; observable to within
-  5% on local Aer. The qfull-hep plugin's classical kernel does
-  L≤10 dense ED — we use L=6 here (m/g=0.5 with m=0.5, g=1.0).
+  Kogut-Susskind staggered Schwinger model at m/g=0.5. Farrell et al.
+  (arXiv:2308.04481) prepare the lattice Schwinger vacuum on quantum
+  hardware, at m=0.5, g=0.3. The qfull-hep plugin's classical kernel does L≤10
+  dense ED — we use L=6 here (m/g=0.5 with m=0.5, g=1.0).
 qcompass_simulation: hep
 payload_inline:
   kind: schwinger
@@ -24,7 +24,8 @@ budget:
   tolerance: 0.05
   relative: false
   notes: >-
-    Farrell et al. 2024 chiral-condensate band; 5% absolute
-    tolerance for a finite-size L=6 lattice.
+    The bench's own band, 0 ± 0.05, not a value from a paper. The
+    condensates in arXiv:2308.04481 are for other parameters and
+    another convention, which adds 1.
 references:
   - "2308.04481"

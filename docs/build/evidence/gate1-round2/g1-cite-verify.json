@@ -1,0 +1,141 @@
+[
+ {
+  "branch": "build/w1-g1-cite",
+  "headSha": "1e05458",
+  "items": [
+   {
+    "id": "d23-literature",
+    "status": "fixed",
+    "fix": "All eight literature rows were invented: seven arXiv ids belong to papers on other subjects, the eighth to a lattice paper on another theory. All eight are removed. The tables (frontend fixture and API copy, identical rows) now hold only numbers the papers print: three chiral condensates of the Schwinger model, -0.159928(1), -0.092019(2) and -0.042349(2) g at m/g = 0, 0.125 and 0.5 (arXiv:1411.0020, Table 2), and CUORE's best-fit 0vbb decay rate (0.9 ± 1.4)e-26 per year (arXiv:2104.06906, PDF p. 5). string_tension, anomaly_density and effective_coupling have no row, because no paper was found that prints a value for a comparable system; the sheet says so. The comparison sheet now shows the paper's digits, which were rounded to three. It gives 'N σ apart' instead of a coloured verdict, because it cannot know the run's system. The HEP visualizer lists every row with its system and arXiv link. For the class, backend/tests/data/citations.json records title, place in the paper and date for every citation, and test_citations.py fails without a record. That test also exposed a CCCBDB credit on the N2 manifest, a Farrell et al. credit on the Schwinger band, a wrong Bethe-ansatz limit in the Heisenberg manifest and eleven of F1's fifteen audit-row citations; all are corrected (this also covers d23-f1-rows).",
+    "test": "backend/tests/test_citations.py (before: 12 failed, 28 passed, exit 1; after: 40 passed, exit 0). src/components/__tests__/literatureComparison.test.tsx (before: 3 failed, 2 passed; after: 5 passed).",
+    "failsBefore": "yes"
+   },
+   {
+    "id": "d23-other-citations",
+    "status": "fixed",
+    "fix": "The fix is commit a06ed09 of the Decision 23 lane, merged before this lane changed anything: F3, F4, F5 and F7 cite nothing and the H2 manifest's DOI is gone. Checked and kept. Two papers treat the named mechanisms with baryogenesis (2410.13712 for F4, 1008.1450 for F5), but neither gives the F-formula beside which the citation would stand, so the lists stay empty. The H2 DOI is still unverified: doi.org, Crossref and Springer are blocked here and two web searches for the ISBN found no book. The new citation test now guards all of these.",
+    "test": "backend/tests/test_citations.py::test_every_formula_citation_is_verified and ::test_every_manifest_citation_is_verified[h2-sto3g.yaml]; both fail on the files as they were at f00d896 for exactly these ids.",
+    "failsBefore": "yes"
+   }
+  ],
+  "correctedTests": [],
+  "removals": [
+   "Eight invented literature rows → four rows with a recorded source. string_tension, anomaly_density and effective_coupling have no replacement because no published value for a comparable system was found; the comparison still opens for every observable and says there is no reference.",
+   "LiteratureCompareSheet's verdict words (consistent, tension, discrepant) and their colours → 'N σ apart', Δ, and a sentence saying when that tests the run.",
+   "The HEP visualizer table's 'literature' column (first row's bare number) → a list below the table with every row, its system and its arXiv link."
+  ],
+  "decisionsByBuild": [
+   "A citation ships only with a recorded check against the paper (title as arXiv gives it, place in the paper, date). Pinned by backend/tests/test_citations.py.",
+   "The literature sheet gives a distance in σ, not a verdict, because a run does not carry its physical system to the sheet. Pinned by src/components/__tests__/literatureComparison.test.tsx.",
+   "An observable without a published value for a comparable system has no row; a value for another system would read as a comparison. arXiv:2110.14105, Table 2 (charge-3 Schwinger, 0.322(3) g²) was left out for that reason.",
+   "The N2 and Schwinger bench targets and tolerances are unchanged; their notes now say that the numbers have no published source."
+  ],
+  "handedToOtherLane": [
+   "All lanes: any new or changed citation in public/fixtures/**, a bench manifest, docs/qcompass/references.bib or m8_agent/bibliography.json needs an entry in backend/tests/data/citations.json, or test_citations.py fails. Its docstring says how. P1-08 will need this for S10's reference.",
+   "G1-RESULTS: src/components/LiteratureCompareSheet.tsx is changed by both lanes and will conflict. Both changes are wanted: keep notComparable() and the missing-value handling, drop sigmaTone and tone, use a neutral 'rounded border border-l-4 p-3 text-sm' row with badge `{s.toFixed(2)}σ apart` when s is not null, and `<Sci value={r.value} sig={publishedDigits(r.value)} />`. The merged row is written out in docs/build/lanes/W1-g1-cite.md.",
+   "G1-FE (r2-capabilities-12): public/fixtures/benchmarks/particle-suite.json still has four of the removed numbers as reference_value (-0.183, -0.04, 0.219, 0.0138), and 0.91 without any source. origin/build/w1-g1-fe labels the file and page synthetic, which settles R7; the heading 'Literature-comparison heatmap' in src/components/research/particle-suite.tsx should not say 'Literature'. A trial merge with 94ad583 has no conflict, and the citation, syntheticFixtures and literatureComparison tests pass on it.",
+   "Owner of public/fixtures/runs/*.json and artifacts/kawai-kim/audit_report.json: their fifteen audit rows carry the citations F1 had. Diff wanted, as in F1-F7.json here: references of S1, S2, S5, S6, S8, S9, S10, S11, S12 and S14 → []; S3 → [\"2007.08029\"]; S4, S7, S13 and S15 unchanged. No page draws them, but the report can be downloaded.",
+   "Owner of the gravity fixtures: public/fixtures/gravity/runs/learned-syk.json (and e2e/fixtures/gravity-learned-no-warning.json) sets arxiv_reference to 2210.10846, a review of JT gravity that does not discuss learned Hamiltonians, and the warning banner links it. Suggested: \"arxiv_reference\": null.",
+   "qfull-condmat and qfull-chemistry (comments only, no assertion uses them): -0.4438 → -0.4431 (1/4 - ln 2, cond-mat/9809163, Eq. 13) in qfull-condmat/README.md, qfull_cm/audit/test_s_cm_2.py and instances/heisenberg_chain_10.yaml; the uncited 'CCCBDB' credits in qfull_chem/audit/test_s_chem_3.py, manifest.py and three instance files."
+  ],
+  "suites": [
+   "backend: pytest -q tests/test_citations.py tests/test_frontend_contract.py → exit 0, 93 passed",
+   "backend: pytest -q -m 'not slow' tests audit/agent --ignore=tests/unit → exit 1, 1054 passed, 1 xfailed, 2 failed (test_r4_3_one_tenant_cannot_hold_every_slot, test_l3_hung_handler_is_abandoned_and_the_job_fails_with_job_timeout). Both hit wall-clock limits on the shared machine at load 23, read no file this branch changes, and pass when run alone (exit 0). CI is the check.",
+   "packages/qcompass-bench: all 49 pass, in two runs: 44 in the first; the 5 that need packages/conftest.py's Postgres pass with it loaded (exit 0). The full 'pytest packages' job was not run here.",
+   "npx vitest run → exit 0, 315 passed in 35 files",
+   "npx tsc --noEmit, eslint src/components, prettier --check, ruff on the new test → no errors",
+   "playwright, Chromium only, both production builds: 59 passed, 3 failed. The three are the locked cosmology screenshots, which this sandbox's Chromium does not match on the base build either. Against a build of 9f0c97e in the same browser, / and /visualizer are byte-identical and /visualizer/kawai-kim-natural differs by 9 pixels (two renders of this branch differ by 4). Firefox and WebKit not run.",
+   "scripts/loop_invariants.sh → every check ok except secrets, because gitleaks is not on PATH; gitleaks run by its own path: no leaks found",
+   "backend/tests/unit and the slow audit were not run: no physics code changed"
+  ],
+  "remaining": "No open part of either finding. Residuals for the coordinator, listed in docs/build/lanes/W1-g1-cite.md:\n- The four cosmology runs and audit_report.json still carry the unchecked audit-row citations.\n- learned-syk.json links an unfitting paper from its warning banner.\n- The N2 bench target (-109.276 Ha) has no source we could find. The plugin's all-electron CCSD(T) gives -109.27912 Ha, 3.1 mHa away and outside the 1.6 mHa tolerance; this belongs with d23-h2-constant.\n- The Nature title for DOI 10.1038/s41586-025-09526-6 comes from a web search result, because nature.com and doi.org are blocked here.\n- LEDGER and PROGRESS need the coordinator's entries: d23-literature fixed, d23-f1-rows closed, three proposed decisions, three removals.\nLane notes: /tmp/claude-0/-home-user-cosmic-forge/5afabb9f-3102-53a6-a878-7c900a9ffbae/scratchpad/wt/w1-g1-cite/docs/build/lanes/W1-g1-cite.md. Evidence: /tmp/claude-0/-home-user-cosmic-forge/5afabb9f-3102-53a6-a878-7c900a9ffbae/scratchpad/wt/w1-g1-cite/docs/build/evidence/W1-g1-cite.md."
+ },
+ {
+  "items": [
+   {
+    "id": "d23-literature",
+    "verdict": "closed",
+    "evidence": "TEST. backend/tests/test_citations.py at 1e05458: exit 0, 40 passed. The same test and record on origin/build/w1-foundations (9f0c97e): 12 failed, 28 passed, for the finding's reason, e.g. \"chiral_condensate = -0.183 ('2102.04893', 'Schwinger lattice 2021'): 0 recorded verifications, expected 1\" (all 8 old rows; also n2-ccpvdz CCCBDB, heisenberg-1d Bethe, and the F1 rows). literatureComparison.test.tsx: 5 passed on the branch; 3 failed, 2 passed with the old components and new rows.\n\nCHECKED ANOTHER WAY. I downloaded the papers and did not rely on the lane's record. arXiv:1411.0020 p. 6, Table 2 prints -0.159928 (1), -0.092019 (2) and -0.042349 (2) for m/g = 0, 0.125 and 0.5; p. 3 says \"units g = 1\". arXiv:1603.05002, Table 1 agrees independently: 0.159929(7), 0.0920205(5), 0.0423492(20), \"in units of g\". arXiv:2104.06906, PDF p. 5 prints \"Γ0ν = (0.9 ± 1.4) · 10−26 yr−1\". The titles arXiv gives for the eight old ids match the lane's table (Ockham's razor, blockchain, intralogistics and so on). All 23 arXiv titles and the DOIs in citations.json match arXiv; the title for the Nature DOI matches a web search. None of the old ids remains outside the test file and docs/build. The frontend and API tables are identical (test_frontend_contract.py: 53 passed).\n\nMERGES. merge-tree with G1-FE, G1-API and G1-PHYS is clean. G1-RESULTS conflicts only in LiteratureCompareSheet.tsx. I resolved it with the row written in the lane notes: 36 tests pass (literatureComparison and apiRuns). test_citations.py passes on all four merged trees.\n\nNOT RUN by me: Playwright, the full backend suite, and the R19 renders."
+   },
+   {
+    "id": "d23-other-citations",
+    "verdict": "closed",
+    "evidence": "I ran the new checks against the files as they were at a06ed09^. They report F3 → 1208.2807, F4 → 2403.09373, F5 → 2412.09490 and F7 → 1807.06209 \"without a recorded verification\", and h2-sto3g.yaml → 10.1007/978-3-319-16729-9. At 1e05458 the same functions return no problem. F2 to F7 cite nothing and the H2 manifest has references: [].\n\nMy own PySCF run gives H2 STO-3G FCI at 0.74 Å = -1.13728383 Ha, which is the manifest's value. The numbers in the N2 note also reproduce: -109.279123 Ha with all electrons, -109.275229 Ha with two frozen core orbitals. Eq. 13 of cond-mat/9809163 is -ln 2 relative to E_F/JN = 1/4, as the Heisenberg manifest now says. Footnote 5 and Table I of arXiv:2308.04481 support the Schwinger note."
+   }
+  ],
+  "findings": [
+   {
+    "severity": "LOW",
+    "kind": "new",
+    "file": "backend/tests/test_citations.py",
+    "line": 256,
+    "summary": "The class guard does not cover the `audit` block of bibliography.json, nor the citations the engine attaches to real runs (backend/src/ucgle_f1/m7_infer/audit.py). The docstring says \"Every shipped citation has a recorded verification\", and the lane notes say a bibliography.json entry without a record fails.",
+    "scenario": "Input: in bibliography.json line 59, S10's refs changed from [\"2403.09373\"] to [\"2102.04893\"] (the Ockham's razor paper the finding was about). Output: test_citations.py, 40 passed. The block holds 9 S-rows with refs and none has a record. m7_infer/audit.py hard-codes the same ids and explain_audit returns them to users. citations.json itself says of 2403.09373 \"We did not find a ghost bound in it\", yet S10 cites it in both files. The lane's `Remaining` list names neither place.",
+    "fix": "Yield (audit id, ref) pairs from bibliography.json's `audit` block into citation_problems, and do the same for the references m7_infer/audit.py emits. Then record or empty each one, coordinating with G1-PHYS, which edits audit.py. Until then, narrow the docstring and the lane-notes claim."
+   },
+   {
+    "severity": "LOW",
+    "kind": "new",
+    "file": "backend/tests/test_citations.py",
+    "line": 33,
+    "summary": "The literature check covers two hard-coded file pairs, so a new literature table needs no verification. The brief asked that a new row need one.",
+    "scenario": "(1) Added public/fixtures/literature/glueball-references.json and its API copy with an invented value 1.73 ± 0.01 GeV under the already recorded id 1411.0020: 40 passed. (2) Added only backend/src/ucgle_f1/m8_agent/data/literature/glueball.json, citing 2102.04893: 40 passed. (3) A manifest note \"NIST reference value (Coxon and Hajigeorgiou 1991).\" with references: [] also passes, because _CREDIT matches only a few words. A bad row added to either existing table does fail.",
+    "fix": "Glob public/fixtures/literature/*.json and m8_agent/data/literature/*.json, and fail on any file that is not in LITERATURE. Optionally add `NIST`, `reference value` and an author-year pattern to _CREDIT."
+   },
+   {
+    "severity": "LOW",
+    "kind": "new",
+    "file": "src/components/LiteratureCompareSheet.tsx",
+    "line": 112,
+    "summary": "The sheet gives a σ distance between a 1+1D toy rate and CUORE's measured ¹³⁰Te rate, although the row's own note says the toy does not predict that rate. This goes against the lane's own decision 3, that a value for another system gets no row because it \"would read as a comparison\".",
+    "scenario": "Open /domains/nuclear.structure/runs/ovbb-1plus1d and choose Compare to literature on lnv_rate. The rendered text is \"Measured 1.42×10⁻² ± 1.10×10⁻³ yr^{-1} · CUORE 2022, ¹³⁰Te · 12.91σ apart · 9.00×10⁻²⁷ ± 1.40×10⁻²⁶\". sterile-osc gives 11.13σ. The caveat at the top of the sheet and the row's note limit the harm, and the run is labelled synthetic. No bundled or engine run computes ¹³⁰Te.",
+    "fix": "Show no σ or Δ for a row whose system no run here computes, for example with an optional `not_comparable` reason on the row, shown the way G1-RESULTS shows a unit mismatch. Otherwise drop the row, as was done for string_tension, and record that nuclear has no comparable value."
+   },
+   {
+    "severity": "LOW",
+    "kind": "pre-existing",
+    "file": "src/components/research/particle-suite.tsx",
+    "line": 94,
+    "summary": "Four of the numbers this lane removed as invented are still shown as reference values under the heading \"Literature-comparison heatmap\" on the HEP and nuclear Research pages. Tracked as r2-capabilities-12 (G1-FE).",
+    "scenario": "public/fixtures/benchmarks/particle-suite.json has reference_value -0.183, -0.04, 0.219 and 0.0138 with σ scores. At 1e05458 there is no synthetic label. On origin/build/w1-g1-fe (94ad583) the page has a synthetic badge, but the heading still says \"Literature-comparison heatmap\", so after both merges the invented numbers still carry the word literature.",
+    "fix": "When G1-CITE and G1-FE are both merged, change the heading and the file comment to, for example, \"Synthetic reference comparison\", as the lane's hand-over asks."
+   },
+   {
+    "severity": "LOW",
+    "kind": "pre-existing",
+    "file": "public/fixtures/runs/kawai-kim-natural.json",
+    "summary": "The citations removed from F1's audit rows remain in four run fixtures and in the downloadable audit_report.json, so d23-f1-rows is closed for F1-F7.json only.",
+    "scenario": "Compared with F1's corrected rows, failing-run, gb-off-control, kawai-kim-natural, starobinsky-standard and artifacts/kawai-kim/audit_report.json all differ in the same 11 rows: S1, S2, S3, S5, S6, S8, S9, S10, S11, S12 and S14. The guard passes because it checks only that each paper was looked up, not that it fits. The lane reports this and hands it over, but PROGRESS has no row for it.",
+    "fix": "Apply the diff in the lane notes to these five files, or keep an open residual with an owner when d23-f1-rows is closed."
+   },
+   {
+    "severity": "LOW",
+    "kind": "pre-existing",
+    "file": "public/fixtures/gravity/runs/learned-syk.json",
+    "line": 33,
+    "summary": "The learned-Hamiltonian warning banner links a paper that does not support the warning, and the new guard passes it because the id is recorded.",
+    "scenario": "arxiv_reference is \"2210.10846\", \"Solvable Models of Quantum Black Holes: A Review on Jackiw-Teitelboim Gravity\", shown by ProvenanceWarningBanner beside a \"Jafferis-style\" learned-ansatz warning. citations.json notes that the review does not discuss learned Hamiltonians, and the test is green. The lane reports it, but PROGRESS has no row for it.",
+    "fix": "Set arxiv_reference to null here and in e2e/fixtures/gravity-learned-no-warning.json, or cite a checked paper on learned SYK Hamiltonians. Keep provenance_warning unchanged (R18)."
+   },
+   {
+    "severity": "LOW",
+    "kind": "pre-existing",
+    "file": "packages/qcompass-bench/src/qcompass_bench/manifests/chemistry/n2-ccpvdz.yaml",
+    "line": 24,
+    "summary": "The N2 bench target of -109.276 Ha has no known source, and the plugin's own result lies outside its tolerance. The manifest now says so, but the target is unchanged.",
+    "scenario": "PySCF CCSD(T) at 1.0975 Å in cc-pVDZ with all electrons gives -109.279123 Ha, 3.1 mHa from the target against a tolerance of 1.6 mHa, so a correct run misses the target. With frozen core it gives -109.275229 Ha, inside the tolerance.",
+    "fix": "Track it with d23-h2-constant. Set the target to the computed all-electron value, labelled as computed as in h2-sto3g.yaml, or have the plugin freeze the core. Keep the tolerance (R4)."
+   },
+   {
+    "severity": "NIT",
+    "kind": "new",
+    "file": "src/components/LiteratureCompareSheet.tsx",
+    "line": 45,
+    "summary": "The sheet does not always show the paper's digits, as the lane claims: short values are padded to three significant figures.",
+    "scenario": "The CUORE row renders 9.00×10⁻²⁷ ± 1.40×10⁻²⁶ where the paper prints (0.9 ± 1.4) · 10⁻²⁶, and the condensates' uncertainty renders as 1.00×10⁻⁶ where the paper prints (1). The new vitest pins \"9.00×10⁻²⁷ ± 1.40×10⁻²⁶\". The row's note does give the printed form.",
+    "fix": "Drop the minimum of three and use the same digit count for the uncertainty, or word the claim as \"every digit the paper prints, padded to three\"."
+   }
+  ],
+  "rules": "R2: passes. No capability is dropped. The literature comparison still opens for every observable; string_tension, anomaly_density and effective_coupling now say there is no reference. The visualizer's literature column is replaced by a list with system and link, and the verdict words by the σ distance. The coordinator still has to enter these removals in LEDGER; the lane lists them.\n\nR4: passes. No existing test, tolerance, skip or fixture-expected value changed. The diff adds two test files and touches no e2e file. packages/qcompass-bench: 44 passed; 5 errored in setup, matching the lane's account that they need the Postgres conftest. I did not run those five with it.\n\nR6: passes. No physics code, coupling, target or tolerance changed. backend/audit/** and golden.lock are untouched.\n\nR7: passes for the lane's files. Each of the four new rows is printed in its paper; I checked the PDFs myself. Leftovers elsewhere are listed as pre-existing findings (particle-suite, run fixtures, learned-syk).\n\nR9: passes. gitleaks over 9f0c97e..1e05458: 6 commits scanned, no leaks found. No secret handling changed.\n\nAlso checked: PLAN, LOOP, LEDGER, PROGRESS, .github and e2e/__screenshots__ are unchanged; the commit trailers I read are correct; the wording follows Decision 23. No HIGH or MEDIUM finding, so nothing here blocks the merge under LOOP §5.4. My scratch copies are removed and the worktree is clean at 1e05458."
+ }
+]
