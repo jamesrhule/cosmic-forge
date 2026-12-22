@@ -21,7 +21,8 @@ Base `83653b6`. Findings: `gate-live-2` (HIGH, with `r2-capabilities-2`),
 - **r2-capabilities-7**: `jobs.compute_class_for` picks the class for both submit routes, `cpu` for every precision until P1-13. `enqueue_run` refuses a class no worker serves (501 `NOT_IMPLEMENTED`) before anything is written.
 - **r2-capabilities-16, gate-live-13**: a `Path` in a result is left out when it is stored, and the API drops `sidecar_path` from results stored earlier.
 - **critic-worker-memory**:
-  - A job's process is capped (RLIMIT_AS, the existing helper) at what the container has left after the worker and a 256 MiB reserve. A job over it fails once with `JOB_OUT_OF_MEMORY`, and the worker takes the next one.
+  - A job's process is capped (RLIMIT_AS, the existing helper) at what the container has left after the worker and a 256 MiB reserve. A job over it fails once with `JOB_OUT_OF_MEMORY`, and the worker takes the next one. The limit counts reserved address space, so the job gets 128 MiB more per CPU, which is what the BLAS thread pools reserve and never touch.
+  - Jobs of the GPU classes are not capped: CUDA reserves address space for the whole device. There are none until P1-13.
   - The Heisenberg and Rydberg kernels built each term as a second and third dense matrix and let NumPy copy the sum: 6 GiB at L = 14, for a 2 GiB matrix. Both are now built and diagonalised in place, so L = 14 fits the 4 GiB worker and no accepted size was given up. The critic named Heisenberg only; Rydberg had the same peak.
   - The J1-J2 chain had no limit (L = 20 asked for 8 TiB). It has the Heisenberg one.
 - **The missing test**: `scripts/gen_domain_results.py` runs 16 real jobs over the seven domains through the API and worker and writes the exact responses to `src/components/results/__tests__/fixtures/api-runs.json`. `test_domain_results.py` re-runs them and compares (`--check` does the same by hand); `apiRuns.test.tsx` renders that JSON. The live Playwright spec asserts the H2 energy, the gravity warning on both pages, and a failed run's reason.
@@ -33,7 +34,8 @@ Base `83653b6`. Findings: `gate-live-2` (HIGH, with `r2-capabilities-2`),
 3. **`jobs.error` holds the public text.** Tenant members can read that column through the Data API. Operators find the traceback in the worker's log under the job id.
 4. **A kernel that generates its numbers makes the run `synthetic`** (NCSM today). P2-10 replaces the kernel and drops the entry.
 5. **`QCOMPASS_SERVED_CLASSES` on the API names the classes with a worker**, default `cpu`. P1-13 moves "high" to `gpu_small` in `jobs._CLASS_FOR_PRECISION`, and the deploy sets the variable when it runs a GPU worker.
-6. **L = 14 stays accepted and the worker stays at 4 GiB**; the kernels were made to fit. The alternatives were dropping a size (R2) or a larger instance.
+6. **GPU jobs have no memory cap** (above). P1-13 decides how to bound them. Pinned by `test_gpu_jobs_are_not_capped_by_address_space`.
+7. **L = 14 stays accepted and the worker stays at 4 GiB**; the kernels were made to fit. The alternatives were dropping a size (R2) or a larger instance.
 
 ## Corrected tests
 
@@ -52,6 +54,7 @@ Base `83653b6`. Findings: `gate-live-2` (HIGH, with `r2-capabilities-2`),
 
 ## Contracts other lanes need
 
+- G1-CITE and this lane both changed `src/components/LiteratureCompareSheet.tsx`, the only conflict with the pushed G1 lanes. Take G1-CITE's file and apply `docs/build/lanes/W1-g1-results-with-g1-cite.patch`; the result was run against this lane's tests (31 passed). Delete the patch after the merge.
 - `DomainRunResult` has new optional fields `energies`, `quantities` and `failure`; `model_domain` is an open string; an observable's `value`, `uncertainty` and `calibration_at` may be absent. Responses omit null fields. OpenAPI and the SDK are regenerated: after a merge that touches `openapi.json`, run `scripts/gen_sdk_types.sh`.
 - `JobQueue.enqueue_run(compute_class=None)` picks the class; pass one only to override it.
 - A plugin's `prepare` must validate and nothing else: the API calls it at submit.

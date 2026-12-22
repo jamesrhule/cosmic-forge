@@ -50,6 +50,7 @@ from typing import Any
 
 from .domain import ServiceError
 from .jobs import COMPUTE_CLASSES, JOB_KINDS, TERMINAL_RUN_STATUSES, Job, JobQueue, RunFailure
+from .plans import GPU_CLASSES
 from .proc_limits import cap_address_space, memory_limit_bytes, resident_bytes
 from .proc_limits import confine_child as _confine_child
 from .proc_limits import cpu_count as _cpu_count
@@ -368,6 +369,10 @@ _CPU_SLACK_SECONDS = 30
 # Memory of the container kept back from a job, for the worker process itself
 # and for what the address-space cap doesn't see (page tables, kernel memory).
 _MEMORY_RESERVE_BYTES = 256 << 20
+# Address space that NumPy's and SciPy's thread pools reserve per CPU and never
+# touch (measured: about 130 MiB on one CPU, 210 on two, 370 on four). A cap
+# on address space counts it, so the job is given that much more.
+_RESERVED_BYTES_PER_CPU = 128 << 20
 
 
 @dataclasses.dataclass(frozen=True)
@@ -452,18 +457,11 @@ def _without_paths(text: str) -> str:
 
 
 def _cap_memory(memory_bytes: int | None) -> None:
-    """Cap this job process at ``memory_bytes`` (RLIMIT_AS), counted from here.
-
-    NumPy and SciPy are imported first: their thread pools reserve hundreds
-    of MiB of address space per core that they never use, which must not
-    count against the job.
-    """
-    if memory_bytes is None:
-        return
-    import numpy  # noqa: F401
-    import scipy.linalg  # noqa: F401
-
-    cap_address_space(max(memory_bytes - (resident_bytes() or 0), 0))
+    """Cap what this job process may allocate from here on (RLIMIT_AS), so that
+    it holds at most ``memory_bytes``."""
+    if memory_bytes is not None:
+        left = max(memory_bytes - (resident_bytes() or 0), 0)
+        cap_address_space(left + _RESERVED_BYTES_PER_CPU * _cpu_count())
 
 
 def _budget_hook_installed() -> bool:
@@ -706,9 +704,13 @@ class Worker:
             except Exception:  # noqa: BLE001 - transient DB error; retry next beat
                 log.warning("heartbeat failed for job %s", job.id, exc_info=True)
 
-    def _job_memory_bytes(self) -> int | None:
-        """What one job may use: the container's memory less this process and the reserve."""
-        if self.memory_bytes is None:
+    def _job_memory_bytes(self, job: Job) -> int | None:
+        """What ``job`` may use: the container's memory less this process and the reserve.
+
+        None, no cap, for the GPU classes: CUDA reserves far more address
+        space than it uses, and RLIMIT_AS counts what is reserved.
+        """
+        if self.memory_bytes is None or job.compute_class in GPU_CLASSES:
             return None
         return max(self.memory_bytes - (resident_bytes() or 0) - _MEMORY_RESERVE_BYTES, 0)
 
@@ -723,7 +725,7 @@ class Worker:
         spec = _ChildSpec(
             job=job, handler=handler, parent_pid=os.getpid(),
             cpu_seconds=math.ceil(self.job_timeout_seconds * _cpu_count()) + _CPU_SLACK_SECONDS,
-            memory_bytes=self._job_memory_bytes(),
+            memory_bytes=self._job_memory_bytes(job),
             budget_hook=_budget_hook_installed(), log_level=logging.getLogger().getEffectiveLevel(),
         )
         ours, theirs = _SPAWN.Pipe()

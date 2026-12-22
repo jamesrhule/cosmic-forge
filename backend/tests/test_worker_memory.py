@@ -14,9 +14,11 @@ Linux only, like the worker images: the cap is set from /proc.
 
 from __future__ import annotations
 
+import dataclasses
 import os
 import subprocess
 import sys
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -33,6 +35,16 @@ from ucgle_f1.worker import _MEMORY_RESERVE_BYTES, HANDLERS, Worker
 REPO = Path(__file__).resolve().parents[2]
 MIB = 1 << 20
 GIB = 1 << 30
+
+
+@pytest.fixture
+def one_cpu() -> Iterator[None]:
+    """One CPU for the worker and its job processes: the address space the BLAS
+    pools reserve, which the cap allows for, then doesn't depend on the machine."""
+    cpus = os.sched_getaffinity(0)
+    os.sched_setaffinity(0, {min(cpus)})
+    yield
+    os.sched_setaffinity(0, cpus)
 
 
 def _enqueue(run_id: str, payload: dict[str, Any]) -> None:
@@ -59,6 +71,7 @@ def _job(run_id: str) -> tuple[str, int, str | None]:
     return row[0], row[1], row[2]
 
 
+@pytest.mark.usefixtures("one_cpu")
 def test_a_job_over_the_memory_limit_fails_once_and_the_worker_goes_on() -> None:
     _enqueue("run_huge", {"mib": 1024})
     worker = _worker(512, handlers.allocate)
@@ -75,6 +88,16 @@ def test_a_job_over_the_memory_limit_fails_once_and_the_worker_goes_on() -> None
     assert _job("run_small")[0] == "succeeded"
 
 
+def test_gpu_jobs_are_not_capped_by_address_space() -> None:
+    """CUDA reserves address space for the whole device; P1-13 brings the first such job."""
+    _enqueue("run_class", {})
+    job = JobQueue().claim("w", ["cpu"])
+    assert job is not None
+    worker = _worker(512)
+    assert 0 < (worker._job_memory_bytes(job) or 0) <= 512 * MIB
+    assert worker._job_memory_bytes(dataclasses.replace(job, compute_class="gpu_small")) is None
+
+
 HEISENBERG_12 = {
     "domain": "condmat",
     "manifest": {
@@ -84,14 +107,12 @@ HEISENBERG_12 = {
 }
 
 
+@pytest.mark.usefixtures("one_cpu")
 @pytest.mark.parametrize(("job_mib", "status"), [
     (360, "succeeded"),  # one 128 MiB matrix beside ~100 MiB of Python, not three
     (180, "failed"),
 ])
-def test_a_real_domain_job_runs_under_the_cap(
-    job_mib: int, status: str, monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setenv("OPENBLAS_NUM_THREADS", "1")  # quicker on a busy test machine
+def test_a_real_domain_job_runs_under_the_cap(job_mib: int, status: str) -> None:
     _enqueue("run_heisenberg", HEISENBERG_12)
     assert _worker(job_mib).run_once()
     got = _job("run_heisenberg")
