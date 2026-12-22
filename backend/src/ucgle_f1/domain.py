@@ -368,7 +368,7 @@ RunEvent = Annotated[
 # ──────────────────────────────────────────────────────────────────────
 
 
-# Wave 2's optional fields: BudgetComponent (P1-07), EtaB.path to z_i (P1-05), and
+# Wave 2's optional fields: EtaB.budget_components (P1-07), EtaB.path to z_i (P1-05), and
 # SgwbSpectrum.P_T to f_end_Hz with RunSpectra.detectors, pta and cmb (P1-06). Each
 # is null until its ticket computes it, and in results stored before it existed.
 # Nothing fills one with a stand-in (R7): tests/unit/test_run_result_optional_fields.py.
@@ -395,9 +395,6 @@ class UncertaintyBudget(_Frozen):
     schemeSystematic: float
     inputPropagation: float
     total: float
-    components: list[BudgetComponent] | None = Field(default=None, description=(
-        "The computed components behind the four terms, or null when the terms are nominal constants."
-    ))
 
 
 AuditVerdict = Literal["PASS_R", "PASS_P", "PASS_S", "FAIL", "INAPPLICABLE"]
@@ -547,6 +544,10 @@ class EtaB(_Frozen):
     # Why η_B is not published (``m7_infer.pipeline.eta_B_refusal``), or None
     # when it is. Absent for results stored before the field existed.
     refusal: str | None = None
+    # Beside ``budget``, not in it: every value of ``budget`` is a number.
+    budget_components: list[BudgetComponent] | None = Field(default=None, description=(
+        "The computed components behind the four budget terms, or null when the terms are nominal constants."
+    ))
     path: Literal["ulysses", "analytic-fallback"] | None = Field(default=None, description=(
         "What turned the lepton number into η_B; null when the run did not record it."
     ))

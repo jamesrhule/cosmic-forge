@@ -1101,6 +1101,21 @@
           "budget": {
             "$ref": "#/components/schemas/UncertaintyBudget"
           },
+          "budget_components": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/BudgetComponent"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The computed components behind the four budget terms, or null when the terms are nominal constants.",
+            "title": "Budget Components"
+          },
           "path": {
             "anyOf": [
               {
@@ -2876,21 +2891,6 @@
       "UncertaintyBudget": {
         "additionalProperties": false,
         "properties": {
-          "components": {
-            "anyOf": [
-              {
-                "items": {
-                  "$ref": "#/components/schemas/BudgetComponent"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The computed components behind the four terms, or null when the terms are nominal constants.",
-            "title": "Components"
-          },
           "gridSystematic": {
             "title": "Gridsystematic",
             "type": "number"

@@ -30,7 +30,7 @@ UNFILLED = {
         "spectra.sgwb.f_reh_Hz",
         "spectra.sgwb.f_end_Hz",
     ),
-    "P1-07": ("eta_B.budget.components",),
+    "P1-07": ("eta_B.budget_components",),
 }
 FIELDS = [field for fields in UNFILLED.values() for field in fields]
 

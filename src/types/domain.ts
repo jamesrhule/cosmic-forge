@@ -88,8 +88,6 @@ export interface UncertaintyBudget {
   schemeSystematic: number;
   inputPropagation: number;
   total: number;
-  /** What the four terms were computed from; `null` or absent when they are nominal constants. */
-  components?: BudgetComponent[] | null;
 }
 
 export type AuditVerdict = "PASS_R" | "PASS_P" | "PASS_S" | "FAIL" | "INAPPLICABLE";
@@ -247,6 +245,8 @@ export interface RunResult {
     budget: UncertaintyBudget;
     /** Why η_B is not published (`pipeline.eta_B_refusal`); absent on fixtures. */
     refusal?: string | null;
+    /** What the four budget terms were computed from; `null` or absent when they are nominal constants (P1-07). */
+    budget_components?: BudgetComponent[] | null;
     /** What turned the lepton number into η_B; `null` or absent when not recorded (P1-05). */
     path?: "ulysses" | "analytic-fallback" | null;
     path_version?: string | null;

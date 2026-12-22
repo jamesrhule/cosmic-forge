@@ -963,6 +963,11 @@ export interface components {
         EtaB: {
             budget: components["schemas"]["UncertaintyBudget"];
             /**
+             * Budget Components
+             * @description The computed components behind the four budget terms, or null when the terms are nominal constants.
+             */
+            budget_components?: components["schemas"]["BudgetComponent"][] | null;
+            /**
              * Path
              * @description What turned the lepton number into η_B; null when the run did not record it.
              */
@@ -1590,11 +1595,6 @@ export interface components {
         };
         /** UncertaintyBudget */
         UncertaintyBudget: {
-            /**
-             * Components
-             * @description The computed components behind the four terms, or null when the terms are nominal constants.
-             */
-            components?: components["schemas"]["BudgetComponent"][] | null;
             /** Gridsystematic */
             gridSystematic: number;
             /** Inputpropagation */

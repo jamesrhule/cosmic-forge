@@ -184,15 +184,16 @@ Left out:
    leaves the locks.
 10. **The site's nav lists only pages that exist.** Fifteen pages were promised and none was written; P6-02 owns them and their list is a
     comment in `mkdocs.yml`. Package READMEs were not pulled in: the backend's names the papers Decision 23 keeps off the site.
-11. **The wire fields.** `UncertaintyBudget.components` is a list of `{id, term, value, note}`, so that a component that could not be
-    computed (value null) and an input taken as exact (note) are both visible. `EtaB.path`, `path_version`, `washout_factor` and `z_i`
+11. **The wire fields.** `EtaB.budget_components` is a list of `{id, term, value, note}`, so that a component that could not be
+    computed (value null) and an input taken as exact (note) are both visible. It is beside `budget`, not in it: every value of
+    `eta_B.budget` is a number, which `test_a_diverging_run_is_refused_not_an_overflow_error` pins. `EtaB.path`, `path_version`, `washout_factor` and `z_i`
     are P1-05's. `RunSpectra.detectors`, `pta` and `cmb`, and `SgwbSpectrum.P_T`, `f_reh_Hz` and `f_end_Hz` are P1-06's.
     `VisualizationResponse.status` and `manifest` are P4-04's. A ticket that fills one takes it out of `UNFILLED` in
     `test_run_result_optional_fields.py`.
 12. **CI's environment is what the CPU image ships, plus extras that change nothing until a ticket uses them.** `infer`, `cosmo`, `tn`,
     `afqmc` and `ft` are in `UV_SYNC` now, so P1-06, P1-09, P2-05 and P2-06 need no edit there. `boltzmann`, `transforms` and `jax` are not:
-    each switches a code path by being importable. The images are unchanged but for the telemetry variable: the ticket that uses an
-    extra adds it to `docker/Dockerfile.cpu`. *Pinned by* `test_ci_tests_with_every_extra_the_image_ships`.
+    each switches a code path by being importable. The ticket that uses an extra adds it to `docker/Dockerfile.cpu`. Today the CPU
+    image only loses hydra-core, antlr4 and orjson, moves from OmegaConf 2.3.1 to 2.4.0 and sets the telemetry variable. *Pinned by* `test_ci_tests_with_every_extra_the_image_ships`.
 
 ### Corrected tests
 
