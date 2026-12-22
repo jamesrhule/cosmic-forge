@@ -28,7 +28,7 @@ number, and so is the difference: 9.7e5 at ``fast``, 8.9e2 at ``standard`` and 2
 ``high``, where the band reaches the horizon scale. That says what the band's n_L is
 worth, and no choice of Λ made here changes it.
 
-The next adiabatic order alone moves n_L by 3.2 % at ``fast``. An earlier estimate,
+The next adiabatic order alone moves n_L by 3.7 % at ``fast``. An earlier estimate,
 82 %, used the order-6 counterterm with every derivative of the background beyond the
 second set to zero.
 
@@ -99,7 +99,7 @@ def scheme_differences(bg: TensorBackground, run: LeptonNumber) -> tuple[float, 
     minimal = c4 * top**4 / 4.0 + c2 * top**2 / 2.0 + c0 * math.log(2.0 * top / derivatives[0][0])
     fourth = AdiabaticJ(run.order).integrand(k, bg.adiabatic_background(bg.N_end))
     adiabatic = float(np.trapezoid(k**3 * fourth, np.log(k))) * a2
-    sixth = c2 * (top**2 - float(k[0]) ** 2) / 2.0
+    sixth = float(np.trapezoid(c2 * k**2, np.log(k)))
     return abs((adiabatic - minimal) / n_L), abs(sixth / n_L)
 
 

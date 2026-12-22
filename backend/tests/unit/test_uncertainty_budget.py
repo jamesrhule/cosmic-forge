@@ -22,6 +22,7 @@ import numpy as np
 import pytest
 from pydantic import ValidationError
 
+from ucgle_f1.adapters.cosmology_manifest import CosmologyManifest, from_run_config, to_run_config
 from ucgle_f1.domain import BudgetComponent, RunConfig, RunResult
 from ucgle_f1.jobs import _dumps
 from ucgle_f1.m1_background.background import G_STAR_SM, M_PL_GEV
@@ -145,9 +146,14 @@ def test_the_scheme_difference_is_minimal_against_adiabatic(
     adiabatic = np.trapezoid(K_FAST**3 * run.per_mode_time, np.log(K_FAST))
     assert got["subtraction scheme"] == pytest.approx(abs(minimal / adiabatic - 1.0), rel=1e-3)
     assert got["subtraction scheme"] == pytest.approx(9.7e5, rel=0.01)
-    sixth = AdiabaticJ(6, gb=False).integral(K_FAST[0], top, end) - AdiabaticJ(4, gb=False).integral(K_FAST[0], top, end)
-    assert got["adiabatic order"] == pytest.approx(abs(sixth * 2.0 * math.pi**2 / adiabatic), rel=1e-6)
-    assert got["adiabatic order"] == pytest.approx(0.032, rel=0.02)
+
+    def sixth_order(background: Background) -> float:
+        more = AdiabaticJ(6, gb=False).integrand(K_FAST, background) - AdiabaticJ(4, gb=False).integrand(K_FAST, background)
+        return abs(float(np.trapezoid(K_FAST**3 * more, np.log(K_FAST)) / adiabatic))
+
+    assert got["adiabatic order"] == pytest.approx(sixth_order(end), rel=1e-6) == pytest.approx(0.0369, rel=0.01)
+    # phys5-budget's 82 % left out the background's derivatives beyond the second.
+    assert sixth_order(bg.adiabatic_background(bg.N_end)) == pytest.approx(0.82, rel=0.01)
 
 
 def test_the_uv_terms_are_the_expansions() -> None:
@@ -215,7 +221,7 @@ def _inputs(stated: dict[str, float] | None, seed: int = 0, **kw: Any) -> dict[s
     """The input components without a run: no washout, and n_L on three modes."""
     k = np.array([1.0, 3.0, 10.0])
     lepton = kw.pop("lepton", lambda c: _lepton_number(c, k, 1e-7))
-    return {c.id: c for c in propagate_inputs(_cfg(stated), seed, lepton, kw.pop("washout", lambda _c: 1.0))}
+    return {c.id: c for c in propagate_inputs(_cfg(stated), seed, lepton, lambda _c: 1.0)}
 
 
 def _never(_c: RunConfig) -> float:
@@ -254,19 +260,29 @@ def test_an_input_that_changes_the_background_is_solved_again() -> None:
     assert expected > 5e-3 and got == pytest.approx(expected, rel=0.2)
 
 
-def test_the_washout_is_part_of_the_propagation() -> None:
-    """At M1/T_reh = 6.7 a hotter start washes more out: T_reh counts more than linearly."""
+def test_a_run_propagates_what_its_configuration_states() -> None:
+    """The whole chain. At M1/T_reh = 6.7 a hotter start washes more out, so η_B falls as
+    T_reh rises, by 1.5 % for 1 %, and the sampling has to see that."""
     from ucgle_f1.m5_boltzmann.ulysses_bridge import washout_factor
 
-    def washout(c: RunConfig) -> float:
-        return washout_factor(c.couplings.M1, c.reheating.T_reh_GeV)
-
-    assert washout(_cfg()) == pytest.approx(0.386, rel=0.01)
     T = 1.5e9
-    up, down = (T_REH * s * washout_factor(1e10, s * T) for s in (1.001, 0.999))
+    up, down = (s * washout_factor(1e10, s * T) for s in (1.001, 0.999))
     expected = abs(math.log(up / down)) / 0.002 * 0.01
-    got = _inputs({"reheating.T_reh_GeV": 0.01 * T}, lepton=_never, washout=washout)["inputs"].value
-    assert abs(expected - 0.01) > 3e-3 and got == pytest.approx(expected, rel=0.1)
+    assert abs(expected - 0.01) > 3e-3
+    stated = {"reheating.T_reh_GeV": 0.01 * T}
+    budget = _budget_total(run := RunPipeline(seed=0).run(_cfg(stated)))
+    got = _values(run)
+    assert got["inputs"] == pytest.approx(expected, rel=0.1)
+    assert budget.statistical == got["sampling"] and (got["sampling"] or 0.0) > 0.1 * expected
+    assert budget.inputPropagation == pytest.approx(math.hypot(got["inputs"] or 0.0, got["neutrino masses"] or 0.0))
+    assert "reheating.T_reh_GeV" not in got
+
+
+def test_the_plugins_manifest_carries_the_statement() -> None:
+    cfg = _cfg({"reheating.T_reh_GeV": 1e7, "potential.params.Lambda": 1e-5})
+    assert to_run_config(from_run_config(cfg)) == cfg
+    with pytest.raises(ValidationError, match="not an input"):
+        CosmologyManifest.model_validate({**from_run_config(cfg).model_dump(), "inputUncertainties": {"x": 1.0}})
 
 
 def test_the_same_seed_gives_the_same_budget() -> None:

@@ -1,8 +1,8 @@
 """W1 merge (round-3A verifier, HIGH): every place a pipeline η_B reaches a user
 applies ``eta_B_refusal``, the rule ``RunResult.eta_B`` uses.
 
-After the Bogoliubov fix the uncertainty budget is under 0.5 %, and M4 divides
-by T_reh in M_Pl, so the raw η_B is no longer ~1e-42. On 3737f6a the worker's
+After the Bogoliubov fix the uncertainty budget (a constant until P1-07) was under
+0.5 %, and M4 divides by T_reh in M_Pl, so the raw η_B is no longer ~1e-42. On 3737f6a the worker's
 V2 validation row and the agent's scan cells still used the raw value. A run
 whose ``RunResult.eta_B`` is refused (NaN) could then store a V2 "Kawai-Kim
 1702.07689" row with status "match" when the raw number happened to fall in the
