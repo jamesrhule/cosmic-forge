@@ -12,11 +12,16 @@ the integer about to be computed is known.
 
 * An integer power whose result exceeds ``MAX_POWER_BITS`` is refused
   (:class:`TooManyDigits`).
-* A fractional power is never refused. Sympy pulls ``n**(p/q)`` apart into the
-  primes of n and collects them again under one root, ``2**v * 3**w`` with v
-  and w up to q - 1. Where that integer would exceed float64's range the power
-  is left as it is written, which has the same value and is what sympy itself
-  does when it finds nothing to pull out.
+* A fractional power of an integer longer than ``MAX_ROOT_BASE_BITS`` is
+  refused the same way. Surds with one exponent merge into one root, so their
+  bases multiply (``2**(1/3)*3**(1/3)`` is ``6**(1/3)``), and before it takes
+  roots out sympy tests what is left of that integer for primality: one modular
+  power, a single C call, tens of seconds long at 40,000 bits.
+* Any other fractional power is computed or kept. Sympy pulls ``n**(p/q)``
+  apart into the primes of n and collects them again under one root,
+  ``2**v * 3**w`` with v and w up to q - 1. Where that integer would exceed
+  float64's range the power is left as it is written, which has the same value
+  and is what sympy itself does when it finds nothing to pull out.
 
 Both apply only within :func:`limited_powers`, on the thread that entered it:
 the two methods are sympy's own everywhere else.
@@ -38,10 +43,12 @@ from sympy.core.cache import clear_cache
 # in well under a millisecond.
 MAX_POWER_BITS = 100_000
 MAX_ROOT_BITS = sys.float_info.max_exp
+# Longer than any constant the caps accept (1000 digits, 3322 bits).
+MAX_ROOT_BASE_BITS = 4096
 
 
 class TooManyDigits(ValueError):
-    """An exact power sympy was about to compute has more than ``MAX_POWER_BITS`` bits."""
+    """An exact power sympy was about to compute, or take the root of, is too long."""
 
 
 class _Thread(threading.local):
@@ -87,6 +94,9 @@ def _limit(cls: type[sp.Rational]) -> None:
         if _THREAD.limited and isinstance(expt, sp.Rational):
             size = max(abs(self.p), self.q).bit_length() - 1  # a power of 2 is one bit longer
             if size * (abs(expt.p) // expt.q) > MAX_POWER_BITS:
+                raise TooManyDigits
+            if (cls is sp.Integer and expt.q > 1
+                    and abs(self.p).bit_length() > MAX_ROOT_BASE_BITS):
                 raise TooManyDigits
             # (A negative power is turned round first and comes back here.)
             if (cls is sp.Integer and expt.q > 1 and expt.p > 0

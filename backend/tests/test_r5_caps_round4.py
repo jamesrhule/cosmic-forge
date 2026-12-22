@@ -109,6 +109,48 @@ def test_e1_an_integer_power_too_long_to_compute_is_refused(source: str) -> None
     assert seconds < 6.0, (source, seconds)
 
 
+# Constants just under the 1000-digit cap. Surds of them with one root merge into
+# one integer of up to 40,000 bits, which sympy tests for primality in one C call.
+_LONG = [f"((9**64)**5+{2 * i})" for i in range(1, 41)]
+_MERGED_BASES = {
+    "exp of logs": f"exp(({'+'.join(f'log({c})' for c in _LONG)})/3-9380)*phi",
+    "power of logs": f"mu**(({'+'.join(f'log({c})' for c in _LONG)}-28000)/3/log(mu))*phi",
+    "power of a product": "V0*(phi*" + "*".join(
+        f"{c}**({3 * i + 1}/192)" for i, c in enumerate(_LONG[:30])) + ")**64",
+    "chain rule": "V0*" + "*".join(f"{c}**({i}/64576)" for i, c in enumerate(_LONG[:20], 1))
+    + "*sin(" + "*".join(f"{c}**({64 - i}/64576)" for i, c in enumerate(_LONG[:20], 1)) + "*phi)",
+    "product": "(phi*" + "*".join(f"{c}**({i}/64576)" for i, c in enumerate(_LONG[:20], 1))
+    + ")*(" + "*".join(f"{c}**({64 - i}/64576)" for i, c in enumerate(_LONG[:20], 1)) + "*phi)",
+}
+
+
+@pytest.mark.parametrize("route", _MERGED_BASES)
+def test_f1_merged_surds_never_reach_a_primality_test_of_a_huge_integer(route: str) -> None:
+    out, seconds = _compiled_in_a_child(_MERGED_BASES[route])
+    assert out.startswith("rejected: custom potential:"), out[:200]
+    assert "digits" in out, out[:200]
+    assert seconds < 6.0, (route, seconds)
+
+
+@pytest.mark.parametrize("mu", [16.5, 20.0])
+def test_f2_a_second_derivative_too_costly_to_evaluate_is_no_reason_to_refuse(mu: float) -> None:
+    """V'' overflows float64 near the bump, and exp(-exp(exp(mu))) in mpmath needs
+    millions of digits of ln 2. V and V' are finite, and the run uses no V''."""
+    source = "V0*phi**2*(1+exp(-exp(exp(mu))))*(1+A/cosh((phi-phi_s)/sigma)**2)"
+    code = (
+        "import sys\n"
+        "from ucgle_f1.domain import Potential\n"
+        "from ucgle_f1.m2_scalar.check import _compile_and_bind\n"
+        "from ucgle_f1.m2_scalar.potentials import compile_potential\n"
+        f"pot = Potential(kind='custom', params={ {**_PARAMS, 'mu': mu}!r}, customPython=sys.argv[1])\n"
+        "_compile_and_bind(compile_potential, pot.engine(), 5.5)\n"
+        "print('accepted')\n"
+    )
+    out, seconds = run_child(code, source, 20)
+    assert out.strip() == "accepted"
+    assert seconds < 6.0, seconds
+
+
 def test_e1_the_limit_holds_where_sympy_computes_the_power_and_only_there() -> None:
     from ucgle_f1.m2_scalar import exact_powers
 

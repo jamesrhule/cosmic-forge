@@ -130,6 +130,16 @@ and distance-from-1 floors (R5-2), `tanh`'s disk and pole bounds (R5-3),
 - **E7: `_keep_large_term`.** Sympy takes a Float term out of exp: `exp((phi - 4.0)/0.005)` becomes `3.7e-348*exp(200.0*phi)`, which is `0*inf` in float64 at phi = 5.5 (the value is e\*\*300). A Float term beyond ±300 beside symbols is made the Rational it is, and stays inside.
 - **E9, linter:** a bare `\r` is a newline, and a NUL anywhere is one error.
 
+**Second further round (the soundness re-check of `ebbaca9`), by the coordinator.**
+
+| ID | Finding | Fix |
+|---|---|---|
+| F1 | MEDIUM, two routes: surds with one exponent merge into one root, their bases multiply, and sympy tests the merged integer (up to 40,000 bits) for primality in one C call. `exp` of a sum of logs was a regression against `12f8b50`; the chain rule reached it on every version. | `exact_powers.py` refuses a fractional power of an integer longer than `MAX_ROOT_BASE_BITS` (4096 bits; no constant the caps accept is longer than 3322). The statement that exact powers were the only long C calls was not true; this was the other one found. |
+| F2 | LOW: the mpmath evaluation of a V'' that overflows float64 had no limit. | One CPU second; what cannot be shown cheaply to be infinite is accepted, because the run never evaluates V''. |
+
+Pinned by `test_r5_caps_round4.py::test_f1_*` (5 routes; 4 hang on `ebbaca9`) and `::test_f2_*` (both hang there).
+Left as residuals: a literal Fermi step about 0.007 wide is refused although the same step with parameters is accepted; V' that becomes NaN later in the run fails in the worker with an unclear message; three NITs in the linter and these notes (usability re-check of `ebbaca9`).
+
 ## Decision-by-build (proposed)
 
 The coordinator numbers and ledgers these. Each has its reason and the test

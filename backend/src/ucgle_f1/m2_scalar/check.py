@@ -188,6 +188,9 @@ def _check_finite(model: ScalarModel, start: float, args: tuple[float, ...]) -> 
             )
 
 
+# CPU seconds the check may spend on a V'' that overflows float64.
+_OVERFLOW_CHECK_SECONDS = 1.0
+
 # V'' of |phi| (sqrt(phi**2)) holds a delta function numpy and mpmath do not have.
 _DIRAC_DELTA = {"DiracDelta": lambda x, *_: math.inf if x == 0 else 0.0}
 
@@ -202,10 +205,23 @@ def _value(f: Callable[..., Any], *args: Any) -> Any:
 
 
 def _value_without_overflow(symbols: tuple[sp.Symbol, ...], expr: sp.Expr, *args: float) -> Any:
-    """``expr`` in mpmath, whose exponents have no limit."""
-    f = sp.lambdify(symbols, expr, modules=[_DIRAC_DELTA, "mpmath"])
-    with mpmath.workdps(30):
-        return _value(f, *(mpmath.mpf(x) for x in args))
+    """``expr`` in mpmath, whose exponents have no limit, or 0.0 if that takes
+    more than ``_OVERFLOW_CHECK_SECONDS`` of CPU or the child's memory (``exp``
+    near 10**(10**6) needs millions of digits of ln 2). The run never evaluates
+    V'', so what cannot be shown cheaply to be infinite is no reason to refuse."""
+
+    def value() -> Any:
+        f = sp.lambdify(symbols, expr, modules=[_DIRAC_DELTA, "mpmath"])
+        with mpmath.workdps(30):
+            try:
+                return _value(f, *(mpmath.mpf(x) for x in args))
+            except ValueError as exc:  # mpmath's log(0)
+                return type(exc).__name__
+
+    try:
+        return potentials._within_cpu_time(_OVERFLOW_CHECK_SECONDS, "evaluating", value)
+    except ValueError:
+        return 0.0
 
 
 def _is_finite(value: Any) -> bool:
