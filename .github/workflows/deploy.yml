@@ -227,11 +227,12 @@ jobs:
           GCP_REGION: ${{ secrets.GCP_REGION }}
           GCP_SERVICE_ACCOUNT: ${{ secrets.GCP_SERVICE_ACCOUNT }}
           QCOMPASS_CORS_ORIGINS: ${{ secrets.QCOMPASS_CORS_ORIGINS || vars.QCOMPASS_CORS_ORIGINS }}
+          QCOMPASS_SERVED_CLASSES: ${{ vars.QCOMPASS_SERVED_CLASSES || 'cpu' }}
           IMAGE_API: ${{ steps.images.outputs.api }}
           IMAGE_WORKER_CPU: ${{ steps.images.outputs.worker_cpu }}
         run: |
           deploy() { # <yaml> <image>
-            IMAGE="$2" envsubst '${IMAGE} ${GCP_SERVICE_ACCOUNT} ${QCOMPASS_ENV} ${QCOMPASS_CORS_ORIGINS}' \
+            IMAGE="$2" envsubst '${IMAGE} ${GCP_SERVICE_ACCOUNT} ${QCOMPASS_ENV} ${QCOMPASS_CORS_ORIGINS} ${QCOMPASS_SERVED_CLASSES}' \
               < "$1" > "rendered-$(basename "$1")"
             gcloud run services replace "rendered-$(basename "$1")" \
               --project "$GCP_PROJECT_ID" --region "$GCP_REGION" --quiet
@@ -334,6 +335,7 @@ jobs:
           GCP_REGION: ${{ secrets.GCP_REGION }}
           GCP_SERVICE_ACCOUNT: ${{ secrets.GCP_SERVICE_ACCOUNT }}
           GPU_MIN_INSTANCES: ${{ vars.GPU_MIN_INSTANCES }}
+          QCOMPASS_SERVED_CLASSES: ${{ vars.QCOMPASS_SERVED_CLASSES || 'cpu' }}
         run: |
           # Asked for more than the manifest allows: say so before the build.
           max="$(sed -n 's/.*maxScale: "\([0-9]*\)".*/\1/p' deploy/qcompass-worker-gpu.yaml)"
@@ -359,9 +361,9 @@ jobs:
           gcloud run services replace rendered-qcompass-worker-gpu.yaml \
             --project "$GCP_PROJECT_ID" --region "$GCP_REGION" --quiet
           # Only now may the API queue work for it: before, the job would wait for a worker
-          # that is not there. Every deploy of the API sets this back to `cpu`.
+          # that is not there. Every deploy of the API takes the GPU classes out again.
           gcloud run services update qcompass-api \
-            --update-env-vars '^;^QCOMPASS_SERVED_CLASSES=cpu,gpu_small,gpu_large' \
+            --update-env-vars "^;^QCOMPASS_SERVED_CLASSES=${QCOMPASS_SERVED_CLASSES},gpu_small,gpu_large" \
             --project "$GCP_PROJECT_ID" --region "$GCP_REGION" --quiet
           echo "### GPU worker (${TARGET_ENV}): checked and deployed, at least ${GPU_MIN_INSTANCES} running" >> "$GITHUB_STEP_SUMMARY"
 

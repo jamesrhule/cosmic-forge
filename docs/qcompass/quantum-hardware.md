@@ -20,7 +20,8 @@ Expect corrections after the first live runs.
    `packages/qcompass-router/README.md`. A missing key is reported as
    `BLOCKED-ON-JAMES:<NAME>` in the worker's log, and the run fails with "This
    deployment has no account at that provider."
-3. Set `QCOMPASS_SERVED_CLASSES=cpu,qpu` on the API, so that it accepts such jobs.
+3. Set `QCOMPASS_SERVED_CLASSES=cpu,qpu` on the API, so that it accepts such jobs. On
+   Cloud Run set it as a variable of the GitHub environment: every deploy reads it there.
 4. Set `QCOMPASS_MAX_LIVE_SPEND_USD` on the worker if anything may cost money.
 
 `deploy.yml` does not deploy this worker yet, and there is no public API route for a

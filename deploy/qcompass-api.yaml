@@ -47,7 +47,7 @@ spec:
             # The compute classes a worker serves (ucgle_f1/jobs.py): what the API may
             # queue. The deploy adds the GPU classes once it has a GPU worker running.
             - name: QCOMPASS_SERVED_CLASSES
-              value: cpu
+              value: ${QCOMPASS_SERVED_CLASSES}
             - name: DATABASE_URL
               valueFrom:
                 secretKeyRef:

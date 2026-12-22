@@ -199,10 +199,11 @@ def test_the_worker_goes_into_service_only_after_a_timed_run_on_an_l4(tmp_path: 
 
 def test_the_api_queues_gpu_work_only_while_a_gpu_worker_is_deployed(tmp_path: Path) -> None:
     """g1res-class-rule: a class nobody serves is never chosen (`jobs.compute_class_for`)."""
-    (container,) = yaml.safe_load((REPO / "deploy" / "qcompass-api.yaml").read_text(encoding="utf-8"))[
-        "spec"]["template"]["spec"]["containers"]
+    _job(tmp_path, "gcp", {}, gpu_min="1")
+    api = yaml.safe_load((tmp_path / "gcp" / "rendered-qcompass-api.yaml").read_text(encoding="utf-8"))
+    (container,) = api["spec"]["template"]["spec"]["containers"]
     served = {e["name"]: e.get("value") for e in container["env"]}["QCOMPASS_SERVED_CLASSES"]
-    assert served == "cpu", "what every deploy of the API starts from"
+    assert served == "cpu", "what a deploy of the API starts from, also with a GPU worker wanted"
 
     gpu = _job(tmp_path, "gcp-gpu", {}, gpu_min="1")
     (told,) = [c for c in gpu["calls"] if "services update qcompass-api" in c]
