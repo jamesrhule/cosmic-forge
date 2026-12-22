@@ -31,6 +31,7 @@ from qcompass_core import wire
 
 from .._paths import UnsafePathError, safe_component, safe_join
 from .auth import get_auth_store
+from .comparisons import references
 from .principal import Principal, SignedInUser, identify_caller
 from .qcompass_routes import _FULL_DOMAIN_ID
 from .supabase_auth import SupabaseUser, require_supabase_admin
@@ -128,8 +129,7 @@ def _load_verdict(path: Path) -> wire.VerdictSample:
 
 @lru_cache(maxsize=4)
 def _literature(name: str) -> list[LiteratureReference]:
-    data = json.loads((_DATA / "literature" / f"{name}.json").read_text(encoding="utf-8"))
-    return [LiteratureReference.model_validate(r) for r in data]
+    return [LiteratureReference.model_validate(r) for r in references(name)]
 
 
 def mount_contract_routes(app: FastAPI) -> None:

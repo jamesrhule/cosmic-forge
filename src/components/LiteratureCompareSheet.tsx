@@ -5,10 +5,12 @@
  * <NuclearObservablesTable>. Overlays the run's value, with the caveats that
  * stand beside it on the run page, with literature references. A reference for
  * the model the run computed gets its distance in σ and no verdict: the
- * parameters may differ. A reference for anything else gets no distance.
+ * parameters may differ. A reference for anything else gets no distance. The
+ * distances, and the reasons for having none, come with the observable
+ * (`comparisons`): nothing is worked out here (R6).
  *
  * @example
- *   <LiteratureCompareSheet observable="chiral_condensate" measured={...} system="schwinger" corpus="lattice-qcd" />
+ *   <LiteratureCompareSheet observable="chiral_condensate" measured={...} corpus="lattice-qcd" />
  */
 import {
   Sheet,
@@ -21,6 +23,7 @@ import { Badge } from "@/components/ui/badge";
 import { ArxivLink } from "@/components/arxiv-link";
 import { ServiceErrorPanel } from "@/components/service-error";
 import { useServiceData } from "@/hooks/use-service-data";
+import type { LiteratureComparison } from "@/lib/domains/types";
 import { Math as TeX } from "@/components/math";
 import { Sci } from "@/components/sci";
 import {
@@ -39,34 +42,21 @@ export interface LiteratureCompareSheetProps {
     uncertainty?: number | null;
     units: string;
     notes?: string | null;
+    comparisons?: LiteratureComparison[] | null;
   };
-  /** The run's problem kind; without it no reference is known to be for the same system. */
-  system?: string | null;
   corpus: "lattice-qcd" | "nuclear";
 }
 
-/** Why `measured` and `ref` can't be scored against each other, or null when they can. */
-function notComparable(
-  { measured, system }: Pick<LiteratureCompareSheetProps, "measured" | "system">,
+/** The engine's comparison with this published value; a run without one says so. */
+function comparisonWith(
+  measured: LiteratureCompareSheetProps["measured"],
   ref: LiteratureReference,
-): string | null {
-  // CUORE measured ¹³⁰Te; its distance from a toy model's number would mean nothing.
-  if (!ref.system || ref.system !== system) {
-    return "Not compared: this value is for another system than the run's.";
-  }
-  if (measured.units !== ref.units) {
-    return `Not compared: ${ref.units} and ${measured.units} are different units.`;
-  }
-  if (typeof measured.uncertainty !== "number") {
-    return "Not compared: the engine reports no uncertainty for this value.";
-  }
-  return null;
-}
-
-function sigma(measuredValue: number, ref: LiteratureReference, measuredUnc: number): number {
-  const denom = Math.sqrt(measuredUnc ** 2 + ref.uncertainty ** 2);
-  if (denom === 0) return 0;
-  return Math.abs(measuredValue - ref.value) / denom;
+): Pick<LiteratureComparison, "delta" | "sigma" | "reason"> {
+  return (
+    measured.comparisons?.find(
+      (c) => c.arxiv_id === ref.arxiv_id && c.source_label === ref.source_label,
+    ) ?? { reason: "Not compared: this run holds no comparison with this value." }
+  );
 }
 
 /** Digits to show: every one the paper prints, and at least `Sci`'s three. */
@@ -83,7 +73,6 @@ export function LiteratureCompareSheet({
   observable,
   observableLabel,
   measured,
-  system,
   corpus,
 }: LiteratureCompareSheetProps) {
   const loaded = useServiceData(
@@ -144,9 +133,7 @@ export function LiteratureCompareSheet({
           )}
 
           {refs.map((r) => {
-            const value = measured.value ?? NaN;
-            const why = notComparable({ measured, system }, r);
-            const s = why === null ? sigma(value, r, measured.uncertainty ?? NaN) : null;
+            const { delta, sigma, reason } = comparisonWith(measured, r);
             return (
               <div
                 key={r.arxiv_id + r.source_label}
@@ -155,22 +142,29 @@ export function LiteratureCompareSheet({
               >
                 <div className="flex items-center justify-between gap-2">
                   <div className="font-medium">{r.source_label}</div>
-                  {s !== null && (
-                    <Badge variant="outline" className="shrink-0 font-mono text-[10px]">
-                      {s.toFixed(2)}σ apart
+                  {typeof sigma === "number" && (
+                    <Badge
+                      variant="outline"
+                      data-contract="results.literature.sigma"
+                      className="shrink-0 font-mono text-[10px]"
+                    >
+                      {sigma.toFixed(2)}σ apart
                     </Badge>
                   )}
                 </div>
                 <div className="mt-1 font-mono text-xs">
                   <Sci value={r.value} sig={publishedDigits(r.value)} /> ±{" "}
                   <Sci value={r.uncertainty} /> {r.units}
-                  {s !== null && (
-                    <span className="ml-2 text-muted-foreground">
-                      (Δ = <Sci value={value - r.value} />)
+                  {typeof delta === "number" && (
+                    <span
+                      className="ml-2 text-muted-foreground"
+                      data-contract="results.literature.delta"
+                    >
+                      (Δ = <Sci value={delta} />)
                     </span>
                   )}
                 </div>
-                {why && <p className="mt-1 text-[11px]">{why}</p>}
+                {reason && <p className="mt-1 text-[11px]">{reason}</p>}
                 <div className="mt-2">
                   <ArxivLink id={r.arxiv_id} />
                 </div>

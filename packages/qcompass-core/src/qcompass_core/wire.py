@@ -56,6 +56,16 @@ class ProvenanceRecordExt(_Wire):
     arxiv_reference: str | None = None
 
 
+class LiteratureComparisonWire(_Wire):
+    """The distance of an observable from one published value, or why there is none."""
+
+    source_label: str
+    arxiv_id: str
+    delta: float | None = Field(default=None, description="Run minus published value, in the observable's units.")
+    sigma: float | None = Field(default=None, description="|delta| over the combined standard deviation.")
+    reason: str | None = Field(default=None, description="Why the two are not compared.")
+
+
 class ParticleObservableWire(_Wire):
     label: str
     # Responses omit None fields, so an absent value or uncertainty is "not
@@ -68,6 +78,9 @@ class ParticleObservableWire(_Wire):
     calibration_at: str | None = Field(default=None, description="Absent for a result with no device calibration.")
     status: str | None = Field(default=None, description="The engine's own word: 'ok' or 'unavailable'.")
     notes: str | None = None
+    comparisons: list[LiteratureComparisonWire] | None = Field(
+        default=None, description="One entry per published value of this observable.",
+    )
 
 
 class EnergiesWire(_Wire):
@@ -84,6 +97,10 @@ class EnergiesWire(_Wire):
     )
     quantum_energy: float | None = None
     quantum_note: str | None = Field(default=None, description="Why there is no quantum value, when there is a reason.")
+    difference: float | None = Field(default=None, description="Quantum minus classical energy.")
+    within_chemical_accuracy: bool | None = Field(
+        default=None, description="|difference| at most 1.6 mHa; absent for an energy that is not in hartree.",
+    )
 
 
 class ResultQuantityWire(_Wire):
@@ -159,6 +176,7 @@ __all__ = [
     "DomainId",
     "DomainRunResult",
     "EnergiesWire",
+    "LiteratureComparisonWire",
     "ModelDomain",
     "ParticleObservableWire",
     "ProvenanceRecordExt",

@@ -6,6 +6,7 @@
  * `string_break`) plus the agent-branch σ(τ) trace with a current-τ
  * marker when the whole timeline is supplied.
  */
+import { onLinearScale } from "@/lib/visualizer/displayTransforms";
 import type { HepFrame } from "../types";
 import { PanelShell } from "../PanelShell";
 
@@ -69,7 +70,7 @@ function TensionTrace({ frames, currentTau }: { frames: KnownTension[]; currentT
   const path = frames
     .map((f, i) => {
       const x = ((f.tau - minT) / spanT) * W;
-      const y = H - (f.string_tension / maxV) * H;
+      const y = H - onLinearScale(f.string_tension, 0, maxV) * H;
       return `${i === 0 ? "M" : "L"} ${x.toFixed(1)} ${y.toFixed(1)}`;
     })
     .join(" ");

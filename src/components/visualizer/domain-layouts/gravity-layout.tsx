@@ -11,14 +11,17 @@ export interface GravityDomainLayoutProps {
 }
 
 /** R18: the provenance guard wraps every gravity panel. */
-export function GravityDomainLayout({ frame, frames }: GravityDomainLayoutProps) {
+export function GravityDomainLayout({ manifest, frame, frames }: GravityDomainLayoutProps) {
   return (
     <div className="space-y-3 md:col-span-2">
       <ProvenanceWarningBanner frames={frames}>
         <div className="grid gap-3 md:grid-cols-2">
           <SpectrumLevels frame={frame} />
           <PanelShell title="Spectral form factor g(t)" bodyClassName="overflow-auto p-3">
-            <SpectralFormFactor frame={frame} />
+            <SpectralFormFactor
+              frame={frame}
+              times={manifest.metadata?.axis ? frames.map((f) => f.tau) : null}
+            />
           </PanelShell>
         </div>
       </ProvenanceWarningBanner>

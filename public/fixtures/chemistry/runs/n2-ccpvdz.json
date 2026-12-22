@@ -62,7 +62,9 @@
     "units": "Ha",
     "classical_energy": -109.281667653827,
     "classical_method": "reference",
-    "quantum_energy": -109.281
+    "quantum_energy": -109.281,
+    "difference": 0.0006676538269942967,
+    "within_chemical_accuracy": true
   },
   "quantities": [
     {

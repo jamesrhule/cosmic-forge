@@ -18,15 +18,9 @@ import type { ParticleObservable } from "@/lib/domains/types";
 export interface NuclearObservablesTableProps {
   obs: Record<string, ParticleObservable> | undefined | null;
   modelDomain?: string | null;
-  /** The run's problem kind, so that only literature for the same model is scored. */
-  system?: string | null;
 }
 
-export function NuclearObservablesTable({
-  obs,
-  modelDomain,
-  system,
-}: NuclearObservablesTableProps) {
+export function NuclearObservablesTable({ obs, modelDomain }: NuclearObservablesTableProps) {
   const [active, setActive] = useState<{
     name: string;
     o: ParticleObservable;
@@ -80,7 +74,6 @@ export function NuclearObservablesTable({
           observable={active.name}
           observableLabel={active.o.label}
           measured={active.o}
-          system={system}
           corpus="nuclear"
         />
       )}

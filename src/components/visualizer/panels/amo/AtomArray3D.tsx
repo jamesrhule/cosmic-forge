@@ -2,7 +2,8 @@
  * Neutral-atom array (AMO).
  *
  * Merged panel (P0-02): router-branch R3F array (Rydberg-excited atoms
- * highlighted when the frame says so, neutral otherwise) plus the
+ * highlighted when the frame says so, shaded by ⟨n⟩ when it gives the
+ * occupation of a superposition, neutral otherwise) plus the
  * agent-branch blockade-radius overlay, drawn as translucent spheres of
  * the reported radius, and its caption.
  */
@@ -15,9 +16,22 @@ import { PanelShell } from "../PanelShell";
 
 export interface AtomArray3DProps {
   frame: AmoFrame | null;
+  /** What the positions are in, when the timeline says; the synthetic ones are in μm. */
+  lengths?: string;
 }
 
-export function AtomArray3D({ frame }: AtomArray3DProps) {
+/** Blue (ground state) to orange (Rydberg state). */
+function occupationColour(n: number): string {
+  const at = Math.min(1, Math.max(0, n));
+  const mix = [
+    [0x60, 0xf9],
+    [0xa5, 0x73],
+    [0xfa, 0x16],
+  ].map(([ground, rydberg]) => Math.round(ground * (1 - at) + rydberg * at));
+  return `rgb(${mix.join(",")})`;
+}
+
+export function AtomArray3D({ frame, lengths = "μm" }: AtomArray3DProps) {
   const positions = useMemo(() => frame?.atom_positions ?? [], [frame]);
   const radius = useMemo(
     () => new Map((frame?.blockade_radii ?? []).map((b) => [b.atom, b.r_blockade])),
@@ -42,6 +56,7 @@ export function AtomArray3D({ frame }: AtomArray3DProps) {
   }, [positions]);
   const excited = positions.filter((p) => p.rydberg === true).length;
   const known = positions.some((p) => p.rydberg !== null);
+  const shaded = positions.some((p) => p.occupation !== null);
 
   return (
     <PanelShell
@@ -50,9 +65,10 @@ export function AtomArray3D({ frame }: AtomArray3DProps) {
       bodyClassName=""
       caption={
         <>
-          {positions.length} atoms (μm) ·{" "}
+          {positions.length} atoms ({lengths}) ·{" "}
           {radius.size > 0 ? "blockade radii overlaid" : "no blockade radii"}
           {known ? ` · ${excited} Rydberg-excited` : ""}
+          {shaded ? " · colour: Rydberg occupation ⟨n⟩, 0 to 1" : ""}
         </>
       }
     >
@@ -76,7 +92,13 @@ export function AtomArray3D({ frame }: AtomArray3DProps) {
                 <mesh>
                   <sphereGeometry args={[0.55, 18, 14]} />
                   <meshStandardMaterial
-                    color={p.rydberg ? "#f97316" : "#60a5fa"}
+                    color={
+                      p.occupation !== null
+                        ? occupationColour(p.occupation)
+                        : p.rydberg
+                          ? "#f97316"
+                          : "#60a5fa"
+                    }
                     emissive={p.rydberg ? "#f97316" : "#000000"}
                     emissiveIntensity={p.rydberg ? 0.8 : 0}
                     roughness={0.4}

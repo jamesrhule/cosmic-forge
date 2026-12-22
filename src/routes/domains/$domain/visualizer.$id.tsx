@@ -58,18 +58,34 @@ function TimelineError({ error, retry }: { error: UserError; retry: () => void }
   return <ServiceErrorPanel error={error} onRetry={retry} />;
 }
 
+/** How often to ask again while a run's timeline is being made. */
+const PENDING_POLL_MS = 3000;
+
 function DomainPanelsDetail() {
   const domain = useDomain();
   const { id } = Route.useParams();
+  const [asked, setAsked] = useState(0);
   const loaded = useServiceData(() => getDomainVisualization(domain.id, id), "visualization", [
     domain.id,
     id,
+    asked,
   ]);
   const [tl, setTl] = useState<DomainTimelineResponse | null | undefined>(undefined);
-  useEffect(() => setTl(loaded.state === "ready" ? loaded.data : undefined), [loaded]);
+  useEffect(() => setTl(undefined), [domain.id, id]);
+  useEffect(() => {
+    // Asking again keeps what is shown until the answer is there.
+    if (loaded.state === "ready") setTl(loaded.data);
+    // The worker is still at it: ask again (P4-04).
+    if (loaded.state !== "ready" || loaded.data?.manifest.metadata.pending !== true) return;
+    const timer = setTimeout(() => setAsked((n) => n + 1), PENDING_POLL_MS);
+    return () => clearTimeout(timer);
+  }, [loaded]);
 
-  // Live stream only for backend-sourced runs (never for fixtures).
-  const vizDomain = tl && tl.manifest.metadata.synthetic !== true ? tl.manifest.domain : null;
+  // Live stream only for backend-sourced runs (never for fixtures) that have frames.
+  const vizDomain =
+    tl && tl.frames.length > 0 && tl.manifest.metadata.synthetic !== true
+      ? tl.manifest.domain
+      : null;
   useEffect(() => {
     if (!FEATURES.liveDomainStream || !vizDomain || vizDomain === "cosmology") return;
     let stream: ReturnType<typeof openDomainStream>;

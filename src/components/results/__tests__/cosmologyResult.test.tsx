@@ -29,6 +29,25 @@ const REFUSED = {
   validation: { benchmarks: [] },
 };
 
+/** What the page must do once the engine publishes; no such result exists today. */
+const PUBLISHED = {
+  ...BUNDLED,
+  eta_B: { ...BUNDLED.eta_B, value: 5.5e-10, uncertainty: 1e-11, refusal: null },
+  validation: {
+    benchmarks: [
+      {
+        id: "OBS",
+        label: "Observed η_B (Planck 2018)",
+        arxivId: "1807.06209",
+        target: 6.1e-10,
+        observed: 5.5e-10,
+        relativeError: 0.098,
+        status: "degraded",
+      },
+    ],
+  },
+};
+
 const run = (payload: Record<string, unknown>): DomainRunResult => ({
   id: "qc_cosmology_1",
   domain: "cosmology.ucglef1",
@@ -64,9 +83,9 @@ describe("the cosmology Result (P4-03)", () => {
   });
 
   it("a published result shows its numbers, the comparison rows and the configuration", () => {
-    show(run(BUNDLED));
+    show(run(PUBLISHED));
     expect(screen.queryByTestId("not-published")).toBeNull();
-    expect(screen.getByTestId("cosmology-headline").textContent).toContain("6.10×10⁻¹⁰");
+    expect(screen.getByTestId("cosmology-headline").textContent).toContain("5.50×10⁻¹⁰");
     // Not the paper's amplification (RunResult.F_GB's own description).
     expect(text()).toContain("is not the amplification of Kawai & Kim’s paper");
     // Two parameters share a name: the inflaton's decay constant and the CS scale.
@@ -76,6 +95,17 @@ describe("the cosmology Result (P4-03)", () => {
       "Observed η_B (Planck 2018)",
     );
     expect(screen.getByTestId("run-problem").textContent).toContain("Potential: natural");
+  });
+
+  // Decision 23: the bundled run is the engine's, and shows what the engine refuses.
+  it("the bundled run shows the refused η_B with its reason and its own F_GB", () => {
+    show(run(BUNDLED));
+    expect(screen.getAllByTestId("not-published").map((e) => e.textContent)).toEqual([
+      `η_B not published — ${BUNDLED.eta_B.refusal}`,
+    ]);
+    expect(screen.getByTestId("cosmology-headline").textContent).toContain("2.04×10⁻¹⁶");
+    expect(text()).not.toMatch(/6\.10×10⁻¹⁰/);
+    expect(text()).toContain("placeholder");
   });
 
   it("a completed run without a result says so instead of crashing", () => {

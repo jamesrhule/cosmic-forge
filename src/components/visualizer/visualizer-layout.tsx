@@ -151,7 +151,7 @@ export function VisualizerLayout({
               <RefreshCw className="mr-1 h-3.5 w-3.5" />
               <span className="text-[11px]">Sync phase</span>
             </Toggle>
-            {timelineA?.meta.engine ? (
+            {timelineA?.meta?.engine ? (
               <TimelineProvenance
                 timelines={[timelineA, showB ? timelineB : null].filter((t) => !!t)}
               />

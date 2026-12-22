@@ -75,7 +75,12 @@ export function ChiralCondensateTrace({ frames, currentTau }: ChiralCondensateTr
               strokeOpacity={0.5}
             />
           ) : null}
-          <Line type="monotone" dataKey="condensate" stroke="var(--primary)" dot={false} />
+          <Line
+            type="monotone"
+            dataKey="condensate"
+            stroke="var(--primary)"
+            dot={data.length === 1}
+          />
         </LineChart>
       </ResponsiveContainer>
     </PanelShell>

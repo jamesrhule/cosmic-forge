@@ -5,9 +5,9 @@ equal to what the backend computes now.
 - ``src/lib/configDefaults.json`` ``units.M_PL_GEV`` is the M_Pl the
   Configurator's V(psi) preview converts GeV with; it must be the engine's
   ``M_PL_GEV`` (m1_background), the one ``Potential.engine()`` uses.
-- ``src/lib/__tests__/fixtures/potential-preview.m2.json``: V(psi) from M2
-  for the Configurator's defaults and every bundled built-in parameter set
-  (``potentialEvaluator.test.ts`` checks the preview against it).
+- ``src/lib/potential-previews.json``: V(psi) from M2 for the Configurator's
+  defaults and every bundled built-in parameter set. A build without the API
+  draws these; the browser evaluates no potential (P4-04).
 - ``src/lib/__tests__/fixtures/potential-snippets.backend.json``: the backend
   parser's verdict on each shape case (``potentialValidator.test.ts`` checks
   the linter against it).

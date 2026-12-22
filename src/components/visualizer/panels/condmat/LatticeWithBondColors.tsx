@@ -11,12 +11,15 @@ import { useMemo } from "react";
 import { Canvas } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
 import * as THREE from "three";
+import { onLinearScale } from "@/lib/visualizer/displayTransforms";
 import type { CondmatFrame } from "../types";
 import { WebGLGate } from "../WebGLGate";
 import { PanelShell } from "../PanelShell";
 
 export interface LatticeWithBondColorsProps {
   frame: CondmatFrame | null;
+  /** What a bond's strength is, when the timeline says. */
+  strengths?: string;
 }
 
 interface BondMesh {
@@ -27,7 +30,7 @@ interface BondMesh {
   color: string;
 }
 
-export function LatticeWithBondColors({ frame }: LatticeWithBondColorsProps) {
+export function LatticeWithBondColors({ frame, strengths }: LatticeWithBondColorsProps) {
   const sites = useMemo(() => frame?.lattice_sites ?? [], [frame]);
   const bonds = useMemo(() => frame?.bond_strengths ?? [], [frame]);
   const unpaired = frame?.unpaired_bond_strengths.length ?? 0;
@@ -66,7 +69,7 @@ export function LatticeWithBondColors({ frame }: LatticeWithBondColorsProps) {
       const euler = new THREE.Euler().setFromQuaternion(
         new THREE.Quaternion().setFromUnitVectors(up, dir.clone().normalize()),
       );
-      const t = (b.strength - minS) / span;
+      const t = onLinearScale(b.strength, minS, minS + span);
       const color = new THREE.Color().setHSL(0.66 - 0.66 * t, 0.7, 0.55); // blue weak → red strong
       return [
         {
@@ -88,6 +91,7 @@ export function LatticeWithBondColors({ frame }: LatticeWithBondColorsProps) {
       caption={
         <>
           {sites.length} sites · {bondMeshes.length} bonds drawn
+          {strengths ? ` · colour: ${strengths}` : ""}
           {unpaired > 0 ? ` · ${unpaired} bond strengths without endpoints (not drawn)` : ""}
         </>
       }

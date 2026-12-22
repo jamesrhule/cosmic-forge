@@ -49,3 +49,19 @@ export function signedLogTicks(
 export function onColourScale(value: number, end: number): number {
   return Math.max(0, Math.min(1, (value / end + 1) / 2));
 }
+
+/** Linear scale: where `value` lies between `from` (0) and `to` (1). */
+export function onLinearScale(value: number, from: number, to: number): number {
+  return to === from ? 0 : (value - from) / (to - from);
+}
+
+/** Both ends of the error bar drawn around `value`. */
+export function errorBar(value: number, uncertainty: number | null | undefined): [number, number] {
+  const half = uncertainty ?? 0;
+  return [value - half, value + half];
+}
+
+/** Radius of a sphere whose surface shows `value`; at least a dot. */
+export function areaRadius(value: number): number {
+  return Math.sqrt(Math.max(0.05, value));
+}

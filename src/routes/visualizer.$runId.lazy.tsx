@@ -84,7 +84,10 @@ function ComputedRun() {
     if (b.state === "loading") return <VisualizerRunSkeleton />;
     return (
       <VisualizerRun
-        loaded={{ a: a.data, b: b.state === "ready" && b.data && isTimeline(b.data) ? b.data : null }}
+        loaded={{
+          a: a.data,
+          b: b.state === "ready" && b.data && isTimeline(b.data) ? b.data : null,
+        }}
         partnerProblem={
           partner === null
             ? null
@@ -291,7 +294,11 @@ function VisualizerRun({
             />
             {b && (b.synthetic || syntheticRunIds.includes(b.runId)) && <SyntheticBadge />}
             {partnerProblem ? (
-              <span data-testid="visualizer-partner-problem" className="truncate" title={partnerProblem}>
+              <span
+                data-testid="visualizer-partner-problem"
+                className="truncate"
+                title={partnerProblem}
+              >
                 {search.runB}: {partnerProblem}
               </span>
             ) : null}

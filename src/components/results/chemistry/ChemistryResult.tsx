@@ -24,6 +24,8 @@ export function toChemistryEnergies(run: DomainRunResult): ChemistryEnergies {
     classical_energy: numberOf(e?.classical_energy),
     quantum_energy: numberOf(e?.quantum_energy),
     classical_method: e?.classical_method ?? NOT_REPORTED,
+    difference: numberOf(e?.difference),
+    within_chemical_accuracy: e?.within_chemical_accuracy ?? null,
     summary: [e?.classical_note, e?.quantum_note].filter(Boolean).join(" "),
   };
 }

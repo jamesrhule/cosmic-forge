@@ -7,7 +7,6 @@ import { ComputedValues } from "@/components/results/ComputedValues";
 import { ProblemCard } from "@/components/results/ProblemCard";
 import { ParticleObservablesTable } from "@/components/results/hep/ParticleObservablesTable";
 import { ProvenancePanel } from "@/components/ProvenancePanel";
-import { ranProblem } from "@/lib/results/domainPayload";
 
 const TITLES = {
   schwinger: "Schwinger model (1+1D QED on a lattice)",
@@ -18,7 +17,7 @@ const TITLES = {
 export function HepResult({ run }: { run: DomainRunResult }) {
   return (
     <div className="space-y-4" data-testid="hep-result">
-      <ParticleObservablesTable obs={run.particle_obs} system={ranProblem(run)?.kind} />
+      <ParticleObservablesTable obs={run.particle_obs} />
       {(run.energies || run.quantities) && <ComputedValues run={run} />}
       <ProblemCard run={run} titles={TITLES} />
       <ProvenancePanel provenance={run.provenance} />

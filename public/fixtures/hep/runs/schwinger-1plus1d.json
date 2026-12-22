@@ -59,7 +59,27 @@
       "units": "g",
       "provider": "ibm_quantum",
       "backend": "ibm_torino",
-      "calibration_at": "2026-05-02T04:03:38.916Z"
+      "calibration_at": "2026-05-02T04:03:38.916Z",
+      "comparisons": [
+        {
+          "source_label": "Buyens et al. 2014, m/g = 0",
+          "arxiv_id": "1411.0020",
+          "delta": -0.027072000000000013,
+          "sigma": 2.2559999921666676
+        },
+        {
+          "source_label": "Buyens et al. 2014, m/g = 0.125",
+          "arxiv_id": "1411.0020",
+          "delta": -0.094981,
+          "sigma": 7.915083223401623
+        },
+        {
+          "source_label": "Buyens et al. 2014, m/g = 0.5",
+          "arxiv_id": "1411.0020",
+          "delta": -0.144651,
+          "sigma": 12.054249832579865
+        }
+      ]
     },
     "string_tension": {
       "label": "\\sigma",

@@ -208,8 +208,10 @@ export interface AmoAtom {
   x: number;
   y: number;
   z: number;
-  /** Rydberg excitation flag; `null` when not provided. */
+  /** Rydberg excitation flag; `null` when not provided, or for a superposition. */
   rydberg: boolean | null;
+  /** ⟨n⟩, 0 to 1; `null` when not provided. */
+  occupation: number | null;
 }
 
 export interface AmoBlockade {
@@ -274,6 +276,15 @@ export type DomainVisualizationFrame = Exclude<VisualizationFrame, CosmologyFram
 
 export interface ManifestMetadata {
   phases?: string[];
+  /** The timeline's coordinate, for a computed run (P4-04). */
+  axis?: { label: string; unit: string };
+  /** What the numbers of this run leave out, in the plugin's words. */
+  notes?: string[];
+  /** What a quantity is, where that depends on the problem. */
+  labels?: Record<string, string>;
+  /** Without frames: why there are none, and whether some are still to come. */
+  detail?: string;
+  pending?: boolean;
   seed?: number;
   synthetic?: boolean;
   source?: string;

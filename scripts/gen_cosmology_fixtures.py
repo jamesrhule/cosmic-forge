@@ -13,6 +13,9 @@ does and writes, under ``public/fixtures/``:
   workbench replays;
 * ``visualizations/index.json`` (with ``scripts/gen_visualizer_fixtures.py``).
 
+It also writes ``src/lib/visualizer/__tests__/fixtures/kawai-kim-natural.frames.json``: some
+frames as the engine's own reader reads that store, for the browser's reader to match.
+
 The configurations are the files' own and are not changed. ``--check`` computes
 everything again and compares; numbers are compared to a tolerance because the last
 digits depend on the CPU's math library (``backend/tests/viz/test_cosmology_fixtures.py``).
@@ -121,6 +124,20 @@ def _text(value: Any) -> str:
     if isinstance(value, list):
         return "".join(json.dumps(e, ensure_ascii=False) + "\n" for e in value)
     return json.dumps(value, indent=2, ensure_ascii=False) + "\n"
+
+
+SAMPLE = ROOT / "src" / "lib" / "visualizer" / "__tests__" / "fixtures" / f"{REPLAYED}.frames.json"
+
+
+def reader_sample() -> dict[str, Any]:
+    """Frames of the committed store by ``cosmic_forge_viz.real.read_baked``: one of each kind."""
+    from cosmic_forge_viz.real import read_baked
+
+    manifest, frames = read_baked((FIXTURES / "visualizations" / f"{REPLAYED}.zarr.zip").read_bytes())
+    starts = [lo for _, lo, _ in manifest.metadata["phase_segments"]]
+    special = [i for i, f in enumerate(frames) if f["sgwb_snapshot"] or f["anomaly_integrand"]]
+    kept = sorted({0, 1, *starts, *special, len(frames) - 1})
+    return {"generatedBy": COMMAND, "frameCount": len(frames), "frames": {str(i): frames[i] for i in kept}}
 
 
 # ── --check ────────────────────────────────────────────────────────
@@ -232,6 +249,11 @@ def main(argv: list[str] | None = None) -> int:
             else:
                 file.write_text(_text(value), encoding="utf-8")
             print(f"wrote {path} ({file.stat().st_size} bytes)")
+    SAMPLE.write_text(json.dumps(reader_sample(), ensure_ascii=False) + "\n", encoding="utf-8")
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import gen_visualizer_fixtures
+
+    gen_visualizer_fixtures.write_index()
     return 0
 
 

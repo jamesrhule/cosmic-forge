@@ -267,9 +267,9 @@ function amoAtoms(v: unknown): AmoAtom[] {
   return arr(v).flatMap((a, i): AmoAtom[] => {
     const at = position(a);
     if (!at) return [];
-    if (!isObj(a)) return [{ index: i, ...at, rydberg: null }];
+    if (!isObj(a)) return [{ index: i, ...at, rydberg: null, occupation: null }];
     const rydberg = typeof a.rydberg === "boolean" ? a.rydberg : null;
-    return [{ index: numOr(a.index, i), ...at, rydberg }];
+    return [{ index: numOr(a.index, i), ...at, rydberg, occupation: num(a.occupation) }];
   });
 }
 
@@ -415,8 +415,11 @@ export function normalizeDomainTimeline(
   const m = isObj(r.manifest) ? r.manifest : null;
   const metadata = isObj(m?.metadata) ? { ...(m?.metadata as Raw) } : {};
   if (fallback.synthetic || r.synthetic === true) metadata.synthetic = true;
-  // B2: the API names where its frames come from (e.g. "synthetic-bake").
+  // B2: the API names where its frames come from ("engine"; "synthetic-bake" until P4-04).
   if (typeof r.source === "string" && metadata.source === undefined) metadata.source = r.source;
+  // A computed run without a timeline says why (P4-04).
+  if (typeof r.detail === "string") metadata.detail = r.detail;
+  if (r.pending === true) metadata.pending = true;
   const manifest: VisualizationManifest = {
     run_id:
       typeof m?.run_id === "string"

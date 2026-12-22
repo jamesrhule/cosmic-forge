@@ -3,7 +3,8 @@ import { CartesianGrid, Line, LineChart, Tooltip, XAxis, YAxis } from "recharts"
 export interface PotentialPreviewChartInnerProps {
   width: number;
   height: number;
-  data: { psi: number; V: number }[];
+  /** `null` where V is not finite: a gap in the line. */
+  data: { psi: number; V: number | null }[];
 }
 
 export default function PotentialPreviewChartInner({

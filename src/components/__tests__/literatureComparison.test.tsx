@@ -13,9 +13,11 @@ vi.mock("@/lib/fixtures", () => ({
     return JSON.parse(readFileSync(resolve(__dirname, "../../../public/fixtures", path), "utf8"));
   },
 }));
+const FIXTURES = resolve(__dirname, "../../../public/fixtures");
 
 import { LiteratureCompareSheet } from "@/components/LiteratureCompareSheet";
 import { ParticleObservablesTable } from "@/components/visualizer/panels/hep/ParticleObservablesTable";
+import type { LiteratureComparison } from "@/lib/domains/types";
 import type { HepFrame } from "@/components/visualizer/panels/types";
 
 afterEach(() => {
@@ -27,7 +29,7 @@ function openSheet(
   observable: string,
   corpus: "lattice-qcd" | "nuclear",
   units: string,
-  run: { system?: string; notes?: string } = {},
+  run: { comparisons?: LiteratureComparison[]; notes?: string } = {},
 ) {
   render(
     <LiteratureCompareSheet
@@ -35,8 +37,7 @@ function openSheet(
       onOpenChange={() => undefined}
       observable={observable}
       observableLabel={observable}
-      measured={{ value: -0.187, uncertainty: 0.012, units, notes: run.notes }}
-      system={run.system}
+      measured={{ value: -0.187, uncertainty: 0.012, units, ...run }}
       corpus={corpus}
     />,
   );
@@ -54,7 +55,12 @@ describe("literature comparison sheet", () => {
   });
 
   it("gives the distance, not a verdict, for the model the run computed", async () => {
-    const sheet = await openSheet("chiral_condensate", "lattice-qcd", "g", { system: "schwinger" });
+    // As the engine side gives them (backend/tests/test_comparisons.py) for the bundled run.
+    const run = JSON.parse(
+      readFileSync(resolve(FIXTURES, "hep/runs/schwinger-1plus1d.json"), "utf8"),
+    );
+    const { comparisons } = run.particle_obs.chiral_condensate;
+    const sheet = await openSheet("chiral_condensate", "lattice-qcd", "g", { comparisons });
     await within(sheet).findByText("Buyens et al. 2014, m/g = 0.125");
     expect(sheet.textContent).toContain(
       "Each published value is for the system its row names. A distance in σ is given only for the model the run computed, and tests the run only if the parameters are the same.",
@@ -65,13 +71,19 @@ describe("literature comparison sheet", () => {
     expect(sheet.textContent).toContain("One-flavour Schwinger model at m/g = 0.125");
   });
 
-  // cite-cuore-sigma: "1 σ apart" between a toy chain and ¹³⁰Te means nothing.
+  // cite-cuore-sigma: "1 σ apart" between a toy chain and ¹³⁰Te means nothing. What
+  // is compared with what is the engine side's (backend/tests/test_comparisons.py).
   it.each([
-    ["a 1+1D toy and ¹³⁰Te", "lnv_rate", "nuclear", "yr^{-1}", "zero_nu_bb_toy"],
-    ["an SU(2) toy and the Schwinger model", "chiral_condensate", "lattice-qcd", "g", "su2_toy"],
-    ["a run whose record names no problem", "chiral_condensate", "lattice-qcd", "g", undefined],
-  ] as const)("no distance between %s", async (_what, observable, corpus, units, system) => {
-    const sheet = await openSheet(observable, corpus, units, { system });
+    ["a 1+1D toy and ¹³⁰Te", "nuclear/runs/ovbb-1plus1d.json", "lnv_rate", "nuclear"],
+    [
+      "an SU(2) toy and the Schwinger model",
+      "hep/runs/su2-toy.json",
+      "chiral_condensate",
+      "lattice-qcd",
+    ],
+  ] as const)("no distance between %s", async (_what, file, observable, corpus) => {
+    const obs = JSON.parse(readFileSync(resolve(FIXTURES, file), "utf8")).particle_obs[observable];
+    const sheet = await openSheet(observable, corpus, obs.units, { comparisons: obs.comparisons });
     const rows = await within(sheet).findAllByTestId("literature-reference");
     for (const row of rows) {
       expect(row.textContent).toContain(
@@ -79,6 +91,35 @@ describe("literature comparison sheet", () => {
       );
       expect(row.textContent).not.toMatch(/σ apart|Δ =/);
     }
+  });
+
+  // P4-04 (R6): the browser makes no distance of its own, however easy it looks.
+  it("no distance for a run that holds none", async () => {
+    const sheet = await openSheet("chiral_condensate", "lattice-qcd", "g");
+    const rows = await within(sheet).findAllByTestId("literature-reference");
+    expect(rows).toHaveLength(3);
+    for (const row of rows) {
+      expect(row.textContent).toContain("this run holds no comparison with this value");
+      expect(row.textContent).not.toMatch(/σ apart|Δ =/);
+    }
+  });
+
+  it("shows the stored distance even when it is not the difference of the two values", async () => {
+    const sheet = await openSheet("chiral_condensate", "lattice-qcd", "g", {
+      comparisons: [
+        {
+          source_label: "Buyens et al. 2014, m/g = 0.125",
+          arxiv_id: "1411.0020",
+          delta: 0.25,
+          sigma: 3.21,
+        },
+      ],
+    });
+    const row = (await within(sheet).findByText("Buyens et al. 2014, m/g = 0.125")).closest(
+      "div.rounded",
+    );
+    expect(row?.textContent).toContain("3.21σ apart");
+    expect(row?.textContent).toContain("(Δ = 2.50×10⁻¹)");
   });
 
   // g1res-literature-note: the caveat stands beside the number here too.

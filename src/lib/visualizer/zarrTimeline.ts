@@ -64,7 +64,7 @@ async function openStore(bytes: ArrayBuffer | Blob): Promise<Store> {
     import("@zarrita/storage/zip"),
   ]);
   const root = await zarr.open.v3(
-    ZipFileStore.fromBlob(bytes instanceof Blob ? bytes : new Blob([bytes])),
+    ZipFileStore.fromBlob("slice" in bytes && "stream" in bytes ? bytes : new Blob([bytes])),
     { kind: "group" },
   );
   const paths = root.attrs.arrays;
@@ -206,7 +206,10 @@ export async function readTimelineStore(
   bytes: ArrayBuffer | Blob,
   runId: string,
 ): Promise<VisualizationTimeline> {
-  const store = await openStore(bytes);
+  const store = await openStore(bytes).catch((err: unknown) => {
+    if (err instanceof ServiceError) throw err;
+    throw refuse(`can't be read (${err instanceof Error ? err.message : String(err)})`);
+  });
   const { manifest } = store;
   const { metadata: meta } = manifest;
   if (manifest.domain !== "cosmology") throw refuse(`is of a ${manifest.domain} run`);

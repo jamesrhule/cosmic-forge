@@ -241,6 +241,19 @@ export interface ParticleObservable {
   /** The engine's own word: "ok" or "unavailable". */
   status?: string | null;
   notes?: string | null;
+  /** One entry per published value of this observable (`m8_agent/comparisons.py`). */
+  comparisons?: LiteratureComparison[] | null;
+}
+
+/** The distance of an observable from one published value, or why there is none. */
+export interface LiteratureComparison {
+  source_label: string;
+  arxiv_id: string;
+  /** Run minus published value, in the observable's units. */
+  delta?: number | null;
+  /** |delta| over the combined standard deviation. */
+  sigma?: number | null;
+  reason?: string | null;
 }
 
 /** An energy as the engine reports it (`qcompass_core.wire.EnergiesWire`). */
@@ -253,6 +266,10 @@ export interface RunEnergies {
   classical_note?: string | null;
   quantum_energy?: number | null;
   quantum_note?: string | null;
+  /** Quantum minus classical energy. */
+  difference?: number | null;
+  /** |difference| at most 1.6 mHa; absent for an energy that is not in hartree. */
+  within_chemical_accuracy?: boolean | null;
 }
 
 export interface ResultQuantity {

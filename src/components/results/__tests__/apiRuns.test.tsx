@@ -12,28 +12,10 @@ import { resolve } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 
-vi.mock("@/services/qcompass/literature", () => ({
-  getLatticeQCDReferences: async () => [
-    {
-      observable: "chiral_condensate",
-      value: -0.183,
-      uncertainty: 0.005,
-      units: "g",
-      source_label: "Reference in other units",
-      arxiv_id: "2102.04893",
-      system: "schwinger",
-    },
-    {
-      observable: "chiral_condensate",
-      value: -0.1,
-      uncertainty: 0.005,
-      units: "dimensionless",
-      source_label: "Reference in the same units",
-      arxiv_id: "2102.04894",
-      system: "schwinger",
-    },
-  ],
-  getNuclearReferences: async () => [],
+// The references the app and the API both have (no network in this test).
+vi.mock("@/lib/fixtures", () => ({
+  loadFixture: async (path: string) =>
+    JSON.parse(readFileSync(resolve(__dirname, "../../../../public/fixtures", path), "utf8")),
 }));
 
 import { DomainResult } from "@/components/results/DomainResult";
@@ -342,17 +324,31 @@ describe("particle and nuclear observables", () => {
     expect((button as HTMLButtonElement).disabled).toBe(true);
   });
 
+  // The engine side says which published values are for the same thing
+  // (`m8_agent/comparisons.py`); the kernel's condensate is dimensionless, the papers' is in g.
   it("literature in other units gets no sigma", async () => {
-    show(named("hep-schwinger"));
+    const run = named("hep-schwinger");
+    show(run);
     fireEvent.click(screen.getByTestId("compare-literature-chiral_condensate"));
-    const other = await screen.findByText("Reference in other units");
-    const card = (el: HTMLElement) => el.closest("[data-testid=literature-reference]")!;
-    expect(card(other).textContent).toContain(
-      "Not compared: g and dimensionless are different units.",
+    const cards = await screen.findAllByTestId("literature-reference");
+    expect(cards).toHaveLength(3);
+    for (const card of cards) {
+      expect(card.textContent).toContain("Not compared: g and dimensionless are different units.");
+      expect(card.textContent).not.toMatch(/σ|consistent|discrepant/);
+    }
+    // A comparison the engine side does give is shown as it gives it.
+    cleanup();
+    const [first, ...others] = run.particle_obs!.chiral_condensate.comparisons!;
+    run.particle_obs!.chiral_condensate.comparisons = [
+      { source_label: first.source_label, arxiv_id: first.arxiv_id, delta: 0.5, sigma: 1.234 },
+      ...others,
+    ];
+    show(run);
+    fireEvent.click(screen.getByTestId("compare-literature-chiral_condensate"));
+    const same = (await screen.findByText(first.source_label)).closest(
+      "[data-testid=literature-reference]",
     );
-    expect(card(other).textContent).not.toMatch(/σ|consistent|discrepant/);
-    const same = screen.getByText("Reference in the same units");
-    expect(card(same).textContent).toMatch(/\d\.\d\dσ/);
+    expect(same?.textContent).toContain("1.23σ apart");
   });
 });
 

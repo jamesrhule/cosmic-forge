@@ -61,7 +61,14 @@
       "units": "yr^{-1}",
       "provider": "ionq",
       "backend": "forte",
-      "calibration_at": "2026-05-02T00:03:38.920Z"
+      "calibration_at": "2026-05-02T00:03:38.920Z",
+      "comparisons": [
+        {
+          "source_label": "CUORE 2022, ¹³⁰Te",
+          "arxiv_id": "2104.06906",
+          "reason": "Not compared: this value is for another system than the run's."
+        }
+      ]
     },
     "effective_coupling": {
       "label": "g_{eff}",

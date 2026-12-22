@@ -39,7 +39,7 @@ export function TimelineProvenance({ timelines }: { timelines: VisualizationTime
 }
 
 function RunProvenance({ timeline }: { timeline: VisualizationTimeline }) {
-  const engine = timeline.meta.engine;
+  const engine = timeline.meta?.engine;
   if (!engine)
     return (
       <section>

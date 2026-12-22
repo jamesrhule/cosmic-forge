@@ -1,0 +1,104 @@
+"""P4-04: the bundled F1 runs are what the engine computes, and say so (JAMES DECISION 23).
+
+``scripts/gen_cosmology_fixtures.py`` writes them. The fast tests read the committed
+files; the slow ones run the three configurations again and compare every number.
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+from pathlib import Path
+from types import ModuleType
+from typing import Any
+
+import pytest
+
+from cosmic_forge_viz.accuracy_contract import check_provenance
+from cosmic_forge_viz.real import read_baked
+
+REPO = Path(__file__).resolve().parents[3]
+FIXTURES = REPO / "public" / "fixtures"
+IDS = ("kawai-kim-natural", "starobinsky-standard", "gb-off-control")
+
+
+def _gen() -> ModuleType:
+    spec = importlib.util.spec_from_file_location("gen_cosmology_fixtures", REPO / "scripts" / "gen_cosmology_fixtures.py")
+    assert spec and spec.loader
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+gen = _gen()
+
+
+def _run(run_id: str) -> dict[str, Any]:
+    return json.loads((FIXTURES / "runs" / f"{run_id}.json").read_text(encoding="utf-8"))
+
+
+def test_these_are_all_the_engine_runs() -> None:
+    assert tuple(gen.RUNS) == IDS
+
+
+@pytest.mark.parametrize("run_id", IDS)
+def test_a_bundled_run_is_engine_output_with_a_refused_eta_B(run_id: str) -> None:
+    run = _run(run_id)
+    assert run["synthetic"] is False and run["engine"]["computed_by"] == gen.COMMAND
+    # η_B: the refusal with its reason, no number and nothing compared with the observed value.
+    assert run["eta_B"]["value"] is None and run["eta_B"]["uncertainty"] is None
+    assert run["eta_B"]["refusal"].startswith("ΔN_L is not converged in the UV")
+    assert run["validation"]["benchmarks"] == []
+    assert run["spectra"]["sgwb"]["f_Hz_is_placeholder"] is True and "placeholder" in run["spectra"]["sgwb"]["note"]
+    assert 0.0 < run["F_GB"] < 1e-12
+    # The GB-off control differs from the benchmark by ξ alone.
+    if run_id == "gb-off-control":
+        assert run["config"]["couplings"]["xi"] == 0.0
+
+
+@pytest.mark.parametrize("run_id", IDS)
+def test_its_timeline_shows_the_same_run(run_id: str) -> None:
+    run = _run(run_id)
+    manifest, frames = read_baked((FIXTURES / "visualizations" / f"{run_id}.zarr.zip").read_bytes())
+    check_provenance(manifest.transform_provenance)
+    assert manifest.run_id == run_id and manifest.metadata["synthetic"] is False
+    assert manifest.metadata["refusals"] == {"eta_B": run["eta_B"]["refusal"]}
+    assert {f["lepton_flow"]["eta_B_running"] for f in frames} == {None}
+    (sgwb,) = [f["sgwb_snapshot"] for f in frames if f["sgwb_snapshot"]]
+    for name in ("f_Hz", "Omega_gw", "chirality"):
+        assert sgwb[name] == run["spectra"]["sgwb"][name], name
+    if run_id == "gb-off-control":
+        assert {f["B_plus"] for f in frames} <= {0.0, None}, "no Gauss–Bonnet term at ξ = 0"
+        assert all("xi" not in f["active_terms"] for f in frames)
+
+
+def test_the_index_and_the_readers_sample_are_the_files() -> None:
+    index = json.loads((FIXTURES / "visualizations" / "index.json").read_text(encoding="utf-8"))
+    for run_id in IDS:
+        _, frames = read_baked((FIXTURES / "visualizations" / f"{run_id}.zarr.zip").read_bytes())
+        assert {"runId": run_id, "synthetic": False, "frameCount": len(frames),
+                "kModes": len(frames[0]["modes"])} in index
+    assert json.loads(gen.SAMPLE.read_text(encoding="utf-8")) == json.loads(json.dumps(gen.reader_sample()))
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("run_id", IDS)
+def test_the_engine_computes_the_committed_files(run_id: str) -> None:
+    assert gen.check(run_id) == []
+
+
+def test_the_comparison_finds_a_changed_number_a_missing_field_and_a_changed_reason() -> None:
+    run = _run("kawai-kim-natural")
+    assert gen.differences("r", run, run) == []
+    changed = json.loads(json.dumps(run))
+    changed["F_GB"] *= 1.001
+    changed["spectra"]["sgwb"]["chirality"][3] += 1e-3
+    changed["eta_B"]["refusal"] = changed["eta_B"]["refusal"].replace("3.58", "0.12")
+    del changed["spectra"]["modes"]["k"]
+    found = gen.differences("r", changed, run)
+    assert len(found) == 4
+    assert all(any(p in f for f in found) for p in (".F_GB", ".chirality", ".refusal", ".modes.k"))
+    # What only the last digits of another CPU would do is no difference.
+    changed = json.loads(json.dumps(run))
+    changed["F_GB"] *= 1 + 1e-9
+    assert gen.differences("r", changed, run) == []

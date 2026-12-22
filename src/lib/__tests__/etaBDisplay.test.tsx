@@ -5,8 +5,8 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 
 // W1 FE3: a refused η_B (pipeline.eta_B_refusal) reads
 // "η_B not published — <reason>" wherever a run's η_B is shown, and M6's
-// placeholder frequencies are labelled on the SGWB plot. Bundled fixtures
-// (finite η_B, no flags) read exactly as before.
+// placeholder frequencies are labelled on the SGWB plot. The bundled F1 runs are
+// engine output (Decision 23), so both hold for them too.
 const REASON =
   "ΔN_L depends on the scale-factor normalisation (residual 9); M4 does not yet match a to reheating (P1-04)";
 
@@ -74,16 +74,19 @@ describe("η_B wherever a run's η_B is shown", () => {
     );
   });
 
-  it("the run list reads a fixture as before and a refused run with its reason", () => {
-    const refused = {
-      ...fixture("kawai-kim-natural"),
-      id: "qc_refused",
-      synthetic: undefined,
-      eta_B: { value: null, uncertainty: null, budget: {}, refusal: REASON },
+  it("the run list reads a published η_B as a number and a refused one with its reason", () => {
+    const bundled = fixture("kawai-kim-natural");
+    const published = {
+      ...bundled,
+      id: "qc_published",
+      eta_B: { ...bundled.eta_B, value: 5.5e-10, uncertainty: 1e-11, refusal: null },
     } as unknown as RunResult;
-    render(<QaControlFrame runs={[fixture("kawai-kim-natural"), refused]} />);
-    expect(screen.getByText("η_B = 6.10e-10 · completed")).toBeTruthy();
-    expect(screen.getByText(`η_B not published — ${REASON} · completed`)).toBeTruthy();
+    render(<QaControlFrame runs={[published, bundled]} />);
+    expect(screen.getByText("η_B = 5.50e-10 · completed")).toBeTruthy();
+    expect(bundled.eta_B.refusal).toMatch(/not converged in the UV/);
+    expect(
+      screen.getByText(`η_B not published — ${bundled.eta_B.refusal} · completed`),
+    ).toBeTruthy();
   });
 });
 
@@ -103,13 +106,20 @@ describe("SGWB frequency axis (M6 placeholder)", () => {
     expect(container.textContent).toContain("M6 placeholder");
   });
 
-  it("an unflagged spectrum (bundled fixtures) gets no placeholder note", () => {
+  it("a spectrum without the flag gets no placeholder note", () => {
+    const { container } = render(
+      <SGWBPlot spectra={[{ id: "kk", label: "kk", data: spectrum() }]} />,
+    );
+    expect(container.textContent).not.toContain("placeholder");
+  });
+
+  it("a bundled run is engine output, so its frequencies are placeholders too", () => {
     const { container } = render(
       <SGWBPlot
         spectra={[{ id: "kk", label: "kk", data: fixture("kawai-kim-natural").spectra.sgwb }]}
       />,
     );
-    expect(container.textContent).not.toContain("placeholder");
+    expect(container.textContent).toContain("placeholder frequencies");
   });
 
   // phys1-sgwb-two-runs: the reason and the other run used to go missing.
@@ -205,7 +215,7 @@ describe("SGWB frequency axis (M6 placeholder)", () => {
     expect(container.textContent).not.toContain("f [Hz]");
   });
 
-  it("keeps 'f [Hz]' for unflagged data (bundled fixtures)", () => {
+  it("keeps 'f [Hz]' for unflagged data", () => {
     const { container } = chart();
     expect(container.textContent).toContain("f [Hz]");
     expect(container.textContent).not.toContain("placeholder");

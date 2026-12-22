@@ -29,7 +29,12 @@ const NODES: NodeDef[] = [
   },
   { id: "anom", label: "Anomaly", key: "anomaly", quantity: "cosmology.lepton_flow.anomaly" },
   { id: "lepton", label: "ΔN_L", key: "delta_N_L", quantity: "cosmology.lepton_flow.delta_N_L" },
-  { id: "bau", label: "η_B", key: "eta_B_running", quantity: "cosmology.lepton_flow.eta_B_running" },
+  {
+    id: "bau",
+    label: "η_B",
+    key: "eta_B_running",
+    quantity: "cosmology.lepton_flow.eta_B_running",
+  },
 ];
 
 /**

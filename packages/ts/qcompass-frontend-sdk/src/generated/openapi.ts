@@ -266,6 +266,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/qcompass/potential/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview */
+        post: operations["preview_api_qcompass_potential_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/qcompass/scans": {
         parameters: {
             query?: never;
@@ -828,6 +845,11 @@ export interface components {
              * @description Why there is no classical value, or what the value given leaves out.
              */
             classical_note?: string | null;
+            /**
+             * Difference
+             * @description Quantum minus classical energy.
+             */
+            difference?: number | null;
             /** Label */
             label: string;
             /** Quantum Energy */
@@ -839,6 +861,11 @@ export interface components {
             quantum_note?: string | null;
             /** Units */
             units: string;
+            /**
+             * Within Chemical Accuracy
+             * @description |difference| at most 1.6 mHa; absent for an energy that is not in hartree.
+             */
+            within_chemical_accuracy?: boolean | null;
         };
         /**
          * ErrorDetail
@@ -921,6 +948,31 @@ export interface components {
             ttl_seconds?: number;
         };
         JsonValue: unknown;
+        /**
+         * LiteratureComparisonWire
+         * @description The distance of an observable from one published value, or why there is none.
+         */
+        LiteratureComparisonWire: {
+            /** Arxiv Id */
+            arxiv_id: string;
+            /**
+             * Delta
+             * @description Run minus published value, in the observable's units.
+             */
+            delta?: number | null;
+            /**
+             * Reason
+             * @description Why the two are not compared.
+             */
+            reason?: string | null;
+            /**
+             * Sigma
+             * @description |delta| over the combined standard deviation.
+             */
+            sigma?: number | null;
+            /** Source Label */
+            source_label: string;
+        };
         /** LiteratureReference */
         LiteratureReference: {
             /** Arxiv Id */
@@ -1051,6 +1103,11 @@ export interface components {
              * @description Absent for a result with no device calibration.
              */
             calibration_at?: string | null;
+            /**
+             * Comparisons
+             * @description One entry per published value of this observable.
+             */
+            comparisons?: components["schemas"]["LiteratureComparisonWire"][] | null;
             /** Label */
             label: string;
             /** Notes */
@@ -1125,6 +1182,31 @@ export interface components {
             } | {
                 [key: string]: number;
             };
+        };
+        /** PotentialPreviewRequest */
+        PotentialPreviewRequest: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "starobinsky" | "natural" | "hilltop";
+            /** Params */
+            params: {
+                [key: string]: number;
+            };
+        };
+        /** PotentialPreviewResponse */
+        PotentialPreviewResponse: {
+            /**
+             * V
+             * @description The potential there, M_Pl⁴; null where it is not finite.
+             */
+            V: (number | null)[];
+            /**
+             * Psi
+             * @description Inflaton values, M_Pl.
+             */
+            psi: number[];
         };
         /** ProvenanceRecordExt */
         ProvenanceRecordExt: {
@@ -2407,6 +2489,60 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LiteratureReference"][];
+                };
+            };
+            /** @description Invalid input. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Client error. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Server error. */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    preview_api_qcompass_potential_preview_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-qcompass-tenant"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PotentialPreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PotentialPreviewResponse"];
                 };
             };
             /** @description Invalid input. */

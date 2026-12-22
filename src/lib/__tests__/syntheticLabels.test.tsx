@@ -57,19 +57,21 @@ describe("the particle suite's leaderboard", () => {
 });
 
 describe("the QA harness", () => {
-  const runs = ["kawai-kim-natural", "starobinsky-standard"].map((id) =>
+  // Decision 23: the first is engine output, the second a made-up failed run.
+  const runs = ["kawai-kim-natural", "failing-run"].map((id) =>
     read(`runs/${id}.json`),
   ) as RunResult[];
 
-  it("labels every bundled run and the η_B grid", async () => {
+  it("labels a made-up run and the η_B grid, and not what the engine computed", async () => {
     // g1fe-scan-planck-band: as the page loads it; the schema dropped planckBand.
     const scan = await getScan("xi-theta-64x64");
     expect(scan).toEqual(read("scans/xi-theta-64x64.json"));
     render(<QaControlFrame runs={runs} />);
-    expect(badges().length).toBe(2);
+    expect(badges().length).toBe(1);
+    expect(badges()[0].closest("li")?.textContent).toContain("failing-run");
     cleanup();
     render(<QaResearchFrame runs={runs} scan={scan} />);
-    expect(badges().length).toBe(3);
+    expect(badges().length).toBe(2);
   });
 });
 

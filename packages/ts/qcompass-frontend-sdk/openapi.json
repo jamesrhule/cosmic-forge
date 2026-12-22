@@ -740,6 +740,18 @@
             "description": "Why there is no classical value, or what the value given leaves out.",
             "title": "Classical Note"
           },
+          "difference": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Quantum minus classical energy.",
+            "title": "Difference"
+          },
           "label": {
             "title": "Label",
             "type": "string"
@@ -770,6 +782,18 @@
           "units": {
             "title": "Units",
             "type": "string"
+          },
+          "within_chemical_accuracy": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "|difference| at most 1.6 mHa; absent for an energy that is not in hartree.",
+            "title": "Within Chemical Accuracy"
           }
         },
         "required": [
@@ -942,6 +966,62 @@
         "type": "object"
       },
       "JsonValue": {},
+      "LiteratureComparisonWire": {
+        "additionalProperties": false,
+        "description": "The distance of an observable from one published value, or why there is none.",
+        "properties": {
+          "arxiv_id": {
+            "title": "Arxiv Id",
+            "type": "string"
+          },
+          "delta": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Run minus published value, in the observable's units.",
+            "title": "Delta"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the two are not compared.",
+            "title": "Reason"
+          },
+          "sigma": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "|delta| over the combined standard deviation.",
+            "title": "Sigma"
+          },
+          "source_label": {
+            "title": "Source Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_label",
+          "arxiv_id"
+        ],
+        "title": "LiteratureComparisonWire",
+        "type": "object"
+      },
       "LiteratureReference": {
         "additionalProperties": false,
         "properties": {
@@ -1243,6 +1323,21 @@
             "description": "Absent for a result with no device calibration.",
             "title": "Calibration At"
           },
+          "comparisons": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/LiteratureComparisonWire"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "One entry per published value of this observable.",
+            "title": "Comparisons"
+          },
           "label": {
             "title": "Label",
             "type": "string"
@@ -1446,6 +1541,67 @@
           "kind"
         ],
         "title": "Potential",
+        "type": "object"
+      },
+      "PotentialPreviewRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "starobinsky",
+              "natural",
+              "hilltop"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "params": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "maxProperties": 16,
+            "title": "Params",
+            "type": "object"
+          }
+        },
+        "required": [
+          "kind",
+          "params"
+        ],
+        "title": "PotentialPreviewRequest",
+        "type": "object"
+      },
+      "PotentialPreviewResponse": {
+        "properties": {
+          "V": {
+            "description": "The potential there, M_Pl⁴; null where it is not finite.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "V",
+            "type": "array"
+          },
+          "psi": {
+            "description": "Inflaton values, M_Pl.",
+            "items": {
+              "type": "number"
+            },
+            "title": "Psi",
+            "type": "array"
+          }
+        },
+        "required": [
+          "psi",
+          "V"
+        ],
+        "title": "PotentialPreviewResponse",
         "type": "object"
       },
       "ProvenanceRecordExt": {
@@ -4234,6 +4390,98 @@
           }
         },
         "summary": "Nuclear References"
+      }
+    },
+    "/api/qcompass/potential/preview": {
+      "post": {
+        "operationId": "preview_api_qcompass_potential_preview_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-qcompass-tenant",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Qcompass-Tenant"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PotentialPreviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PotentialPreviewResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Invalid input."
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Client error."
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Server error."
+          }
+        },
+        "summary": "Preview"
       }
     },
     "/api/qcompass/scans": {

@@ -3,6 +3,7 @@
  * grids and graphs from the problem's own parameters. Positions carry no
  * meaning beyond "next to"; a drawing never shows a computed number.
  */
+import { errorBar, onLinearScale } from "@/lib/visualizer/displayTransforms";
 import type { ReactNode } from "react";
 
 /** More sites than this are described by the parameters only. */
@@ -197,10 +198,7 @@ export function NumberLine({
   label: string;
   caption: ReactNode;
 }) {
-  const ends = marks.flatMap((m) => [
-    m.value - (m.uncertainty ?? 0),
-    m.value + (m.uncertainty ?? 0),
-  ]);
+  const ends = marks.flatMap((m) => errorBar(m.value, m.uncertainty));
   if (marks.length < 2 || !ends.every(Number.isFinite)) return null;
   const shown = [...ends, ...(range ?? [])];
   const [low, high] = [Math.min(...shown), Math.max(...shown)];
@@ -209,7 +207,7 @@ export function NumberLine({
   const pad = 70;
   const y = 34;
   const x = (v: number) =>
-    Math.round((pad + ((v - low) / (high - low)) * (width - 2 * pad)) * 100) / 100;
+    Math.round((pad + onLinearScale(v, low, high) * (width - 2 * pad)) * 100) / 100;
   return (
     <figure className="space-y-1" data-testid="value-line">
       <svg
@@ -231,8 +229,8 @@ export function NumberLine({
           <g key={m.label}>
             {m.uncertainty ? (
               <line
-                x1={x(m.value - m.uncertainty)}
-                x2={x(m.value + m.uncertainty)}
+                x1={x(errorBar(m.value, m.uncertainty)[0])}
+                x2={x(errorBar(m.value, m.uncertainty)[1])}
                 y1={y}
                 y2={y}
                 stroke="var(--primary)"

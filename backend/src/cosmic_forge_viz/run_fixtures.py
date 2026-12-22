@@ -9,6 +9,10 @@ drawn on that chain, so that a run's result and its visualizer do not
 contradict each other. What the frames say about the
 Hamiltonian (model domain, learned flag, warning) is the run's own.
 
+The differences a result page shows (literature distances, quantum minus
+classical energy) are worked out here too, by the functions the API uses, and
+written into the run (P4-04): the browser works out none.
+
 ``cosmic-forge-viz run-fixtures public/fixtures`` writes the files and
 ``--check`` compares them (backend/tests/viz/test_run_fixtures.py).
 """
@@ -139,10 +143,42 @@ def timeline_for_run(run: dict[str, Any]) -> dict[str, Any]:
     return timeline.model_dump(mode="json", exclude={"formula_variant"})
 
 
+def with_comparisons(run: dict[str, Any]) -> dict[str, Any]:
+    """``run`` with the differences the API adds to a computed one (``m8_agent.comparisons``)."""
+    from ucgle_f1.m8_agent.comparisons import compare_energies, compare_with_literature
+
+    short = run["domain"].split(".")[0]
+    problem = (((run["payload"].get("result") or {}).get("instance") or {}).get("problem")) or {}
+    out = dict(run)
+    if run.get("particle_obs"):
+        out["particle_obs"] = {}
+        for name, obs in run["particle_obs"].items():
+            found = compare_with_literature(
+                short, name, system=problem.get("kind"), value=obs.get("value"),
+                uncertainty=obs.get("uncertainty"), units=obs["units"],
+            )
+            plain = {k: v for k, v in obs.items() if k != "comparisons"}
+            out["particle_obs"][name] = plain if found is None else {
+                **plain, "comparisons": [c.model_dump(mode="json", exclude_none=True) for c in found],
+            }
+    if run.get("energies"):
+        energies = {k: v for k, v in run["energies"].items() if k not in ("difference", "within_chemical_accuracy")}
+        verdict = compare_energies(energies.get("quantum_energy"), energies.get("classical_energy"), energies["units"])
+        out["energies"] = {**energies, **{k: v for k, v in verdict.items() if v is not None}}
+    return out
+
+
 def write_run_fixtures(root: Path, *, check: bool = False) -> list[str]:
-    """Write the timelines under ``root`` (public/fixtures); return the files that differ."""
+    """Write the runs' comparisons and their timelines under ``root`` (public/fixtures); return the files
+    that differ."""
     stale = []
     for path in sorted(root.glob("*/runs/*.json")):
+        have = path.read_text(encoding="utf-8")
+        run = with_comparisons(json.loads(have))
+        if json.loads(have) != run:
+            stale.append(f"runs/{path.name}")
+            if not check:
+                path.write_text(json.dumps(run, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
         if path.stem in EARLIER:
             continue
         text = json.dumps(timeline_for_run(json.loads(path.read_text(encoding="utf-8"))), separators=(",", ":"),
@@ -155,4 +191,4 @@ def write_run_fixtures(root: Path, *, check: bool = False) -> list[str]:
     return stale
 
 
-__all__ = ["EARLIER", "timeline_for_run", "write_run_fixtures"]
+__all__ = ["EARLIER", "timeline_for_run", "with_comparisons", "write_run_fixtures"]
