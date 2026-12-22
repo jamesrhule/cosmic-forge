@@ -103,13 +103,6 @@
       "source": "https://arxiv.org/abs/2202.09372",
       "checked": "2026-12-22"
     },
-    "2210.10846": {
-      "title": "Solvable Models of Quantum Black Holes: A Review on Jackiw-Teitelboim Gravity",
-      "doi": "10.1007/s41114-023-00046-1",
-      "source": "https://arxiv.org/abs/2210.10846",
-      "note": "A review of JT gravity. gravity/runs/learned-syk.json cites it next to a warning about learned Hamiltonians, which it does not discuss.",
-      "checked": "2026-12-22"
-    },
     "2308.04481": {
       "title": "Scalable Circuits for Preparing Ground States on Digital Quantum Computers: The Schwinger Model Vacuum on 100 Qubits",
       "doi": "10.1103/PRXQuantum.5.020315",
