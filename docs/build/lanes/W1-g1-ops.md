@@ -85,18 +85,6 @@ three LOWs and one NIT were on lines this lane wrote, so they are fixed too:
 +| W1 | P4-01 | DONE | evidence/P4-01.md | contract test: every @endpoint annotation (24 at Gate 1), 22 fixtures; correction 9 verdict API behind admin role; static verdict 404 |
 ```
 
-`.gitleaksignore`, coordinator or G1-RESULTS. gitleaks takes a comment in
-`3113e66` (`build/w1-g1-results`) for an API key: it lists the finding ids
-`g1api-submit-500, g1api-scans-500, ...`. The commit stays in the history, so
-rewording the comment is not enough. Until this line is on a branch, the
-`secrets` job and `loop_invariants.sh` fail there, because both scan every
-fetched branch:
-
-```diff
-+# A comment that lists finding ids (lane G1-RESULTS), not a key.
-+3113e6654037c8d917b37d4517393cd6b65bcdd1:backend/tests/test_domain_results.py:generic-api-key:311
-```
-
 `packages/qcompass-core/src/qcompass_core/db.py`, for the lane that takes the
 residual `g1api-bad-database-url`: the router's `CalibrationCache()` gets the
 same `ValueError` from `engine_from_env()`, with the end of the password in
@@ -136,6 +124,7 @@ number). `ci.yml` now enforces the label. The rest, if he wants it:
 
 ## Remaining
 
+- `loop_invariants.sh` fails its `secrets` check on this branch until G1-RESULTS is merged. The check scans every fetched branch and finds a comment in `3113e66` that it takes for a key. G1-RESULTS lists it in `.gitleaksignore` (`376ed57`). This branch's own history scans clean.
 - The roles in `deployment.md` and what Cloud Run does with a minimum above the maximum were not checked against Google's documentation, which this session could not reach. gcloud 570.0.0's own client shows that listing is a call on a project and region, not on a service.
 - The CUDA image has still never been built. The first deploy with `GPU_MIN_INSTANCES` above 0 is the first build; whether it fits a hosted runner's disk is unknown.
 - While that job builds, the next deploy to the same environment waits for it (one deploy at a time, 60 minutes at most). It cannot fail the next one.

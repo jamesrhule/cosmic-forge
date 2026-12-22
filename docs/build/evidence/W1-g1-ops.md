@@ -169,7 +169,8 @@ The one failure is again `g1api-worker-test-timing`, and `8af5ef4` is on
 `secrets` scans every fetched branch. Its one finding is `generic-api-key` at
 `backend/tests/test_domain_results.py:311` in `3113e66`, a commit of
 `build/w1-g1-results`. The line is a comment that lists finding ids, not a
-secret, and no commit of this branch has it.
+secret, and no commit of this branch has it. `376ed57` on that branch lists it
+in `.gitleaksignore`.
 
 The "before" figures in the first table were run a second time, on a fresh
 copy of `e050a34`, for the nine test files that have one: the same counts.
