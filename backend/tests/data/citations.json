@@ -137,6 +137,11 @@
       "doi": "10.1063/1.168740",
       "source": "https://arxiv.org/abs/cond-mat/9809163",
       "checked": "2026-12-22"
+    },
+    "astro-ph/0409513": {
+      "title": "HEALPix -- a Framework for High Resolution Discretization, and Fast Analysis of Data Distributed on the Sphere",
+      "source": "https://arxiv.org/abs/astro-ph/0409513",
+      "checked": "2026-12-22"
     }
   },
   "uses": [
@@ -438,6 +443,13 @@
       "id": "1807.06209",
       "where": "Table 2, column TT,TE,EE+lowE+lensing",
       "says": "Ω_b h² = 0.02237 ± 0.00015, from which η_B ≈ 6.1e-10 follows. The paper prints no η_B.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "gpl-runners/healpy/test_healpy_runner.py",
+      "id": "astro-ph/0409513",
+      "where": "Eqs. 4 and 8, p. 8",
+      "says": "z of a pixel centre: 1 - i²/(3 Nside²) in the north polar cap, 4/3 - 2i/(3 Nside) in the equatorial belt, southern half by symmetry.",
       "checked": "2026-12-22"
     }
   ]
