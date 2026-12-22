@@ -1253,30 +1253,31 @@ def test_seed_reports_the_forged_row_warnings_when_a_later_step_fails(
 
 
 @pytest.fixture
-def plain_role() -> Iterator[str]:
-    """A login that writes public.user_roles in its own right and may not assume service_role."""
-    db, role = _test_db(), f"seed_plain_{uuid.uuid4().hex[:12]}"
-    _sql(db, f"create role {role} login bypassrls")
+def plain_role() -> Iterator[tuple[str, str]]:
+    """A login that writes public.user_roles in its own right and may not assume service_role,
+    with its password: a server may ask for one, as CI's does."""
+    db, role, password = _test_db(), f"seed_plain_{uuid.uuid4().hex[:12]}", uuid.uuid4().hex
+    _sql(db, f"create role {role} login bypassrls password '{password}'")
     _sql(db, f"grant select, insert on public.user_roles to {role}")
     try:
-        yield role
+        yield role, password
     finally:
         _sql(db, f"drop owned by {role}")
         _sql(db, f"drop role {role}")
 
 
 def test_the_role_row_is_written_by_the_connections_own_role_when_it_cannot_be_service_role(
-    plain_role: str,
+    plain_role: tuple[str, str],
 ) -> None:
     """ops5-role-test: a DATABASE_URL whose user is no member of service_role."""
-    db = _test_db()
+    db, (role, password) = _test_db(), plain_role
     parts = urlsplit(db)
-    url = urlunsplit(parts._replace(netloc=f"{plain_role}@{parts.hostname}:{parts.port}"))
+    url = urlunsplit(parts._replace(netloc=f"{role}:{password}@{parts.hostname}:{parts.port}"))
     with psycopg.connect(url) as conn, pytest.raises(psycopg.errors.InsufficientPrivilege, match="service_role"):
         conn.execute("set local role service_role")
     user_id = _user(db, "ada@example.test")
-    assert seed_mod.grant_admin_role(url, user_id) == (True, plain_role)
-    assert seed_mod.grant_admin_role(url, user_id) == (False, plain_role), "idempotent"
+    assert seed_mod.grant_admin_role(url, user_id) == (True, role)
+    assert seed_mod.grant_admin_role(url, user_id) == (False, role), "idempotent"
     assert _sql(db, "select granted_by from public.user_roles where user_id = %s and role = 'admin'", user_id
                 ) == [(None,)]
     # The usual connection is a member: it steps down to service_role for the insert.

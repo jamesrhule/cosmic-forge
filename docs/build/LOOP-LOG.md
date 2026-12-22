@@ -8,3 +8,4 @@ One line per iteration (LOOP.md §3): UTC start–end | selected | result | clos
 - 2026-12-22 05:52–07:08 | Gate 1 (§5.3–5.5): verification pass, four MEDIUM fixed (Python 3.12, CPU watcher, sign-out, optional form fields), GATE-1.md | CI 16/16 on 48c15b0 | closed 20/77, P0-04 gap closed | 48c15b0
 - 2026-12-22 07:30 | Gate 1 PASSED: PR #5 merged into main @ c849377; Wave 2 opened on build/w2-integration, scouting merged | closed 20/77
 - 2026-12-22 09:05 | PR #6 merged into main @ 182d3fc: a run's geometry was evaluated as code in the worker (HIGH, older than W1); W2 opening lanes running (base, res-backend, res-frontend, harness) | closed 20/77
+- 2026-12-22 13:22 | W2 (§3.4, §3.2b): res-frontend, P1-10 and W2-BASE merged; one red backend check on a3c969d fixed (a test role without a password); lanes res-backend, viz, physics, router running | closed 21/77
