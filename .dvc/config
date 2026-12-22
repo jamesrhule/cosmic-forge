@@ -1,0 +1,8 @@
+[core]
+    analytics = false
+    check_update = false
+    remote = local
+# A directory beside the checkout's files: CI, and one machine. The remote for a deployment is
+# `store`, which gpl-runners/dvc/run.py makes from the environment.
+['remote "local"']
+    url = ../.dvc-local

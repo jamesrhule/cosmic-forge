@@ -1,0 +1,7 @@
+# DVC reads only what its stages use (backend/posterior/dvc.yaml).
+/*
+!/backend
+!/gpl-runners
+.venv
+node_modules
+__pycache__

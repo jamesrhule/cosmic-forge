@@ -1,0 +1,20 @@
+# P1-09. README.md beside this file says how to run it.
+stages:
+  posterior:
+    cmd: ucgle-f1 posterior ../configs/posterior_v2.yaml --out .
+    deps:
+      - ../configs/posterior_v2.yaml
+      - ../configs/kawai_kim_baseline.yaml
+      - ../src/ucgle_f1/m2_scalar/natural.py
+      - ../src/ucgle_f1/m2_scalar/observables.py
+      - ../src/ucgle_f1/m2_scalar/potentials.py
+      - ../src/ucgle_f1/m2_scalar/trajectory.py
+      - ../src/ucgle_f1/m7_infer/inference.py
+      - ../src/ucgle_f1/m7_infer/posterior.py
+      - ../../gpl-runners/cobaya/run.py
+      - ../../gpl-runners/cobaya/uv.lock
+    outs:
+      - samples
+    metrics:
+      - summary.json:
+          cache: false

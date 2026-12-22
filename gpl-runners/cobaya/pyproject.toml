@@ -1,0 +1,16 @@
+# Never part of a QCompass package, extra, lock or image (PLAN R11).
+[project]
+name = "gpl-runner-cobaya"
+version = "0"
+requires-python = "==3.12.*"
+dependencies = ["cobaya==3.6.2"]
+
+[tool.uv]
+package = false
+
+# The strong-copyleft distributions in this lock. ci.yml's dependency review
+# allows exactly these names; backend/tests/test_gpl_boundary.py keeps them out
+# of everything QCompass distributes. Cobaya itself is LGPL-3.0-or-later and
+# requires Py-BOBYQA (GPL-3.0-or-later).
+[tool.qcompass-runner]
+strong-copyleft = ["py-bobyqa"]

@@ -1,0 +1,54 @@
+"""DVC's command line in its own process (it requires pygit2 and grandalf, both GPL).
+
+    uv run --frozen gpl-runners/dvc/.venv/bin/python gpl-runners/dvc/run.py repro
+
+The arguments are DVC's own. What this adds:
+
+* no telemetry, no update check, and no configuration but the repository's, so that the machine's
+  other DVC settings do not decide where data goes;
+* the remote ``store``, the private bucket ``run-artifacts`` of the Supabase project in
+  ``SUPABASE_URL``, with ``SUPABASE_SERVICE_ROLE_KEY``. The key is in a file only this user can
+  read, for as long as the command runs, and out of the environment of the stages DVC starts.
+"""
+
+from __future__ import annotations
+
+import os
+import sys
+import tempfile
+from pathlib import Path
+
+STORE = """\
+['remote "store"']
+    url = {url}/storage/v1/object/run-artifacts/dvc
+    auth = custom
+    custom_auth_header = Authorization
+    password = Bearer {key}
+"""
+
+
+def main(arguments: list[str]) -> int:
+    url = os.environ.pop("SUPABASE_URL", "").rstrip("/")
+    key = os.environ.pop("SUPABASE_SERVICE_ROLE_KEY", "")
+    if "store" in arguments and not (url and key):
+        missing = "SUPABASE_SERVICE_ROLE_KEY" if url else "SUPABASE_URL"
+        print(f"BLOCKED-ON-JAMES:{missing} (the DVC remote 'store')", file=sys.stderr)
+        return 3
+    with tempfile.TemporaryDirectory(prefix="qcompass-dvc-") as home:
+        if url and key:
+            config = Path(home) / "config"
+            config.touch(mode=0o600)
+            config.write_text(STORE.format(url=url, key=key), encoding="utf-8")
+        os.environ |= {
+            "DVC_NO_ANALYTICS": "1",
+            "DVC_GLOBAL_CONFIG_DIR": home,
+            "DVC_SYSTEM_CONFIG_DIR": str(Path(home) / "system"),
+            "DVC_SITE_CACHE_DIR": str(Path(home) / "cache"),
+        }
+        from dvc.cli import main as dvc
+
+        return dvc(arguments)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

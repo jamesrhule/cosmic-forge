@@ -2,7 +2,8 @@
 
 Currently a thin dispatcher: ``ucgle-f1 run <cfg.yaml>`` runs the
 pipeline and prints a one-line η_B summary. Everything heavier flows
-through M8 (``ucgle-f1-agent``).
+through M8 (``ucgle-f1-agent``). ``ucgle-f1 posterior <cfg.yaml> --out <dir>``
+samples the posterior of P1-09 (``m7_infer/posterior.py``).
 """
 
 from __future__ import annotations
@@ -11,6 +12,7 @@ import argparse
 import json
 import sys
 
+from .m7_infer import posterior
 from .m7_infer.hydra_cfg import load_config
 from .m7_infer.pipeline import RunPipeline, build_run_result
 
@@ -22,6 +24,8 @@ def main() -> None:
     run_p = sp.add_parser("run", help="Execute one pipeline run from a YAML config")
     run_p.add_argument("config_path")
     run_p.add_argument("--audit", action="store_true", help="emit S1–S15 verdicts")
+
+    posterior.add_arguments(sp.add_parser("posterior", help="Sample a posterior with bilby and Cobaya"))
 
     args = p.parse_args()
     if args.cmd == "run":
@@ -39,5 +43,8 @@ def main() -> None:
             "passed": result.audit.summary.passed,
             "total": result.audit.summary.total,
         }))
+        return
+    if args.cmd == "posterior":
+        posterior.main(args)
         return
     sys.exit(2)

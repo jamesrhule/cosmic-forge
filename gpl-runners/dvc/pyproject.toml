@@ -1,0 +1,17 @@
+# Never part of a QCompass package, extra, lock or image (PLAN R11).
+[project]
+name = "gpl-runner-dvc"
+version = "0"
+requires-python = "==3.12.*"
+dependencies = ["dvc==3.67.1"]
+
+[tool.uv]
+package = false
+
+# The strong-copyleft distributions in this lock. ci.yml's dependency review
+# allows exactly these names; backend/tests/test_gpl_boundary.py keeps them out
+# of everything QCompass distributes. DVC itself is Apache-2.0 and requires
+# pygit2 (GPL-2.0-only with a linking exception, through scmrepo) and grandalf
+# (GPL-2.0-only or EPL-1.0).
+[tool.qcompass-runner]
+strong-copyleft = ["pygit2", "grandalf"]

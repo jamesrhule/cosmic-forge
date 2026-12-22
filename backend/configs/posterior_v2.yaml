@@ -1,0 +1,60 @@
+# The three-parameter posterior over the V2 configuration (P1-09).
+#
+#   ucgle-f1 posterior configs/posterior_v2.yaml --out posterior
+#
+# V2 is natural inflation, V = Λ⁴(1 − cos φ/f_a), with f_a = 8.7 M_Pl, N_e = 60 and Λ from
+# A_s (LEDGER, JAMES DECISION 11). Those three numbers are the parameters here. What is compared
+# with data is A_s, n_s and r, which the engine computes from the solved trajectory
+# (m2_scalar/observables.py). η_B is not: the engine refuses it, so no term of the likelihood
+# may use it, and the result records why.
+configuration: kawai_kim_baseline.yaml
+
+seed: 20170224
+
+# Uniform between these limits. Logarithms are to base 10; f_a and Λ in M_Pl.
+priors:
+  # arXiv:1807.06211 Table 5: "0.3 < log10(f/M_Pl) < 2.5" for natural inflation.
+  log10_f_a: [0.3, 2.5]
+  # Ours, and wide: A_s fixes Λ to 0.4 % at given f_a and N_e, and no sample may come near
+  # either end (tests/unit/test_posterior.py). It enters the evidence and nothing else.
+  log10_Lambda: [-3.5, -1.0]
+  # Reheating decides it. arXiv:1807.06211 Sec. 4.2 takes "50 < N_* < 60" at k = 0.002/Mpc,
+  # which is 46.8 to 56.8 at 0.05/Mpc (ln 25 e-folds later). The upper end here is V2's own 60.
+  N_e: [46.8, 60.0]
+
+# All three are at k = 0.05/Mpc, the mode that leaves the horizon N_e e-folds before the end.
+data:
+  # arXiv:1807.06209 Table 2, TT,TE,EE+lowE+lensing. The two are used as independent. For f_a
+  # and N_e that costs nothing: Λ is free and moves A_s alone.
+  ln10As: {mean: 3.044, sigma: 0.014}
+  n_s: {mean: 0.9649, sigma: 0.0042}
+  # arXiv:2110.00483 Fig. 4: L/L_peak of r_0.05, marginalised over the foregrounds, read from
+  # the figure's vector file by scripts/bk18_figure.py down to 0.4 % of the peak. Beyond the last
+  # point ln L goes on as a straight line, although the curve is still getting steeper there. The
+  # summary says how much of the posterior lies beyond, and the means without it (L = 0).
+  bicep_keck:
+    r: [
+      0.00000, 0.00078, 0.00156, 0.00234, 0.00312, 0.00390, 0.00469, 0.00547, 0.00633, 0.00711, 0.00790, 0.00868,
+      0.00946, 0.01024, 0.01102, 0.01189, 0.01267, 0.01345, 0.01423, 0.01501, 0.01579, 0.01657, 0.01744, 0.01822,
+      0.01900, 0.01978, 0.02056, 0.02135, 0.02213, 0.02299, 0.02377, 0.02456, 0.02534, 0.02612, 0.02690, 0.02768,
+      0.02855, 0.02933, 0.03011, 0.03089, 0.03167, 0.03245, 0.03323, 0.03410, 0.03488, 0.03566, 0.03644, 0.03722,
+      0.03800, 0.03879, 0.03965, 0.04043, 0.04121, 0.04200, 0.04278, 0.04356, 0.04434, 0.04521, 0.04599, 0.04677,
+      0.04755, 0.04833, 0.04911, 0.04989, 0.05076, 0.05154, 0.05232, 0.05310, 0.05388, 0.05466, 0.05545, 0.05631,
+      0.05709, 0.05787, 0.05866, 0.05944, 0.06022, 0.06100]
+    L: [
+      0.4608, 0.5073, 0.5559, 0.6046, 0.6516, 0.6957, 0.7387, 0.7803, 0.8202, 0.8592, 0.8947, 0.9251,
+      0.9494, 0.9676, 0.9813, 0.9919, 0.9975, 0.9995, 0.9995, 0.9965, 0.9858, 0.9671, 0.9423, 0.9139,
+      0.8856, 0.8567, 0.8278, 0.7949, 0.7580, 0.7190, 0.6800, 0.6425, 0.6066, 0.5706, 0.5357, 0.5013,
+      0.4689, 0.4375, 0.4066, 0.3757, 0.3448, 0.3149, 0.2861, 0.2597, 0.2354, 0.2142, 0.1944, 0.1767,
+      0.1605, 0.1453, 0.1301, 0.1165, 0.1043, 0.0932, 0.0830, 0.0734, 0.0643, 0.0567, 0.0496, 0.0446,
+      0.0400, 0.0360, 0.0319, 0.0278, 0.0238, 0.0208, 0.0177, 0.0157, 0.0142, 0.0127, 0.0111, 0.0096,
+      0.0081, 0.0071, 0.0061, 0.0056, 0.0046, 0.0041]
+
+bilby: {nlive: 1000, dlogz: 0.1}
+
+cobaya:
+  Rminus1_stop: 0.01
+  max_samples: 200000
+  # The widths of the first steps; Cobaya learns the shape of the posterior from there. The
+  # chain starts at V2's own three numbers.
+  step: {log10_f_a: 0.03, log10_Lambda: 0.002, N_e: 1.0}
