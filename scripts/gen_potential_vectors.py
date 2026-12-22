@@ -313,6 +313,20 @@ SNIPPET_CASES: list[str] = [
     "phi*'a\rb'",
     "phi + 1  # \0",
     "phi\0",
+    # W2 caps-nits: a CRLF after a backslash, in a string and in an expression.
+    "def V(x):\r\n    'a \\\r\nb'\r\n    return x**2",
+    "def V(x):\r\n    'a\r\nb'\r\n    return x**2",
+    "phi + \\\r\n    1",
+    # A tab is 8 columns and also one: two lines of a block must agree in both.
+    "def V(x):\n        'doc'\n\treturn x**2",
+    "def V(x):\n \t'doc'\n\treturn x**2",
+    "def V(x):\n\t'doc'\n        return x**2",
+    "def V(x):\n\t'doc'\n\treturn x**2",
+    "def V(x):\n \t'doc'\n \treturn x**2",
+    # An indentation split by a backslash is the first piece's.
+    "def V(x):\n    'doc'\n    \\\n  return x**2",
+    "def V(x):\n    'doc'\n  \\\n    return x**2",
+    "def V(x):\n\t'doc'\n\t\\\n  return x**2",
 ]
 
 

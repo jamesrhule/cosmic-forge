@@ -182,6 +182,17 @@ describe("custom potential linter: linear time and the backend's limits", () => 
     expect(nul[0].message).toContain("NUL");
   });
 
+  it("names an indentation that mixes tabs and spaces, and reads CRLF as a newline everywhere", () => {
+    // W2 caps-nits. The verdicts are in the backend vectors above.
+    const [mixed, ...more] = errors("def V(x):\n        'doc'\n\treturn x**2");
+    expect(more).toEqual([]);
+    expect(mixed).toMatchObject({ line: 3, column: 1 });
+    expect(mixed.message).toContain("mixes tabs and spaces");
+    expect(errors("def V(x):\n    'doc'\n  return x**2")[0].message).not.toContain("tabs");
+    const [bad] = errors("def V(x):\r\n    'a \\\r\nb'\r\n    return x^2");
+    expect(bad).toMatchObject({ line: 4, column: 13 });
+  });
+
   it("names the backend's node and nesting limits (512, 32)", () => {
     expect(errors(deep("sin(", 31))).toEqual([]);
     expect(errors(deep("sin(", 32))[0].message).toMatch(/nested deeper than 32 levels/);
