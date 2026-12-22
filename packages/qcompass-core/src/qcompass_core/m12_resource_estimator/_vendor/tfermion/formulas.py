@@ -15,8 +15,10 @@ arXiv:2110.05899.
 Changed by the QCompass authors: four of the twelve methods are here, the ones
 that need nothing but the integrals (the others need plane-wave grids or the
 maxima of the orbitals); classes became typed functions; the error budget is
-split by :func:`cheapest_split` instead of ``Cost_calculator``'s random starts.
-The formulas themselves are the ones of that commit.
+split by :func:`cheapest_split` instead of ``Cost_calculator``'s random starts;
+and a QROM lookup is never spread over less than one register, which the
+original allows for the smallest molecules. Otherwise the formulas are the ones
+of that commit.
 """
 
 from __future__ import annotations
@@ -25,6 +27,7 @@ import math
 from collections.abc import Callable, Sequence
 
 import numpy as np
+import numpy.typing as npt
 
 # config/config.json of the same commit.
 ACCURACY_HA = 0.0016
@@ -62,13 +65,13 @@ def compare_cost(n: float) -> float:
 
 def arbitrary_state_synthesis(n: int) -> int:
     """Rotations that prepare any state of ``n`` qubits."""
-    return 2 * 2**n - 2
+    return 2 * (1 << n) - 2
 
 
 def qdrift(epsilons: Sequence[float], one_norm: float) -> float:
     """``calc_qdrift_resources``: random Trotter steps drawn by coefficient."""
     qpe, simulation, synthesis = epsilons
-    steps = (math.pi * one_norm / (2 * qpe)) ** 2 / simulation * ((1 + P_FAIL) / P_FAIL) ** 2
+    steps: float = (math.pi * one_norm / (2 * qpe)) ** 2 / simulation * ((1 + P_FAIL) / P_FAIL) ** 2
     return c_pauli_rotation_synthesis(synthesis / (2 * steps)) * steps
 
 
@@ -76,7 +79,8 @@ def rand_ham(epsilons: Sequence[float], largest: float, strings: int) -> float:
     """``calc_rand_ham_resources``: Trotter steps in random order."""
     qpe, simulation, synthesis = epsilons
     steps = (
-        8 * strings**2 * (math.pi * largest / (4 * qpe)) ** 1.5 / simulation * ((1 + P_FAIL) / P_FAIL) ** 1.5
+        8 * strings**2 * math.pow(math.pi * largest / (4 * qpe), 1.5) / simulation
+        * math.pow((1 + P_FAIL) / P_FAIL, 1.5)
     )
     return c_pauli_rotation_synthesis(synthesis / (2 * steps)) * steps
 
@@ -115,8 +119,9 @@ def sparsity_low_rank(
         return 8 * _log2_ceil(size) + 2 * rotation
 
     def closest_power(x: float) -> int:
-        """Of the two powers of two around ``x``, the closer one."""
-        low, high = 2 ** math.floor(math.log2(x)), 2 ** math.ceil(math.log2(x))
+        """Of the two powers of two around ``x``, the closer one, and at least one."""
+        x = max(x, 1.0)
+        low, high = 1 << math.floor(math.log2(x)), 1 << math.ceil(math.log2(x))
         return low if abs(x - low) <= abs(x - high) else high
 
     amplification = (
@@ -155,9 +160,10 @@ def cheapest_split(cost: Callable[[Sequence[float]], float], parts: int) -> tupl
     searches the logarithm of the cost with a method that needs no gradient,
     from fixed starts.
     """
-    from scipy.optimize import minimize  # half a second, and `import qcompass_core` reads this file
+    # Half a second, and `import qcompass_core` reads this file.
+    from scipy.optimize import minimize  # type: ignore[import-untyped,unused-ignore]
 
-    def errors(x: np.ndarray) -> list[float]:
+    def errors(x: npt.NDArray[np.float64]) -> list[float]:
         weights = np.exp(x - x.max())
         return [float(w) for w in ACCURACY_HA * weights / weights.sum()]
 

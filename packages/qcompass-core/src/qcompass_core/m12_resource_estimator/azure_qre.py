@@ -74,9 +74,9 @@ def _load() -> Any:
     """Import ``qdk.qre`` with its telemetry off."""
     os.environ[TELEMETRY_VARIABLE] = "none"
     try:
-        from qdk import (
-            qre,  # type: ignore[import-not-found,unused-ignore]
-            telemetry,  # type: ignore[import-not-found,unused-ignore]
+        from qdk import (  # type: ignore[import-not-found,import-untyped,unused-ignore]
+            qre,
+            telemetry,
         )
     except ImportError as exc:
         msg = (
@@ -117,11 +117,11 @@ class AzureMicrosoftEstimatorAdapter:
         the fastest is returned; the others are in ``frontier``.
         """
         qre = _load()
-        from qdk.qre import instruction_ids as ids  # type: ignore[import-not-found,unused-ignore]
-        from qdk.qre.application import (  # type: ignore[import-not-found,unused-ignore]
+        from qdk.qre import instruction_ids as ids  # type: ignore[import-not-found,import-untyped,unused-ignore]
+        from qdk.qre.application import (  # type: ignore[import-not-found,import-untyped,unused-ignore]
             TraceApplication,
         )
-        from qdk.qre.models import (  # type: ignore[import-not-found,unused-ignore]
+        from qdk.qre.models import (  # type: ignore[import-not-found,import-untyped,unused-ignore]
             GateBased,
             RoundBasedFactory,
             SurfaceCode,
@@ -246,7 +246,7 @@ class AzureMicrosoftEstimatorAdapter:
 
 
 def _key(name: str) -> int:
-    from qdk.qre import property_keys  # type: ignore[import-not-found,unused-ignore]
+    from qdk.qre import property_keys  # type: ignore[import-not-found,import-untyped,unused-ignore]
 
     return int(getattr(property_keys, name))
 

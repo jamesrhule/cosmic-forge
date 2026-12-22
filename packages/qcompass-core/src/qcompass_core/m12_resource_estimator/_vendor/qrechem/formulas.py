@@ -47,7 +47,7 @@ def compute_t_trot(gap_ha: float | None) -> int:
 
 def compute_n_trotter_steps(orbitals: int) -> int:
     """``N^2.5`` (the script's ``compute_n_TS``; the paper's text has ``N^(3/2)``)."""
-    return round(orbitals**2.5)
+    return round(math.pow(orbitals, 2.5))
 
 
 def compute_depth(cnot: int, rotations: int, orbitals: int) -> int:

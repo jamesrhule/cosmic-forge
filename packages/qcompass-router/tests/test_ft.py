@@ -40,23 +40,31 @@ def _as_printed(value: float, printed: str) -> bool:
     return float(f"{value:.{digits}e}") == float(printed)
 
 
+def _plugin(module: str) -> Any:
+    """A domain plugin's templates. The router does not depend on the plugins; the workspace has them."""
+    return pytest.importorskip(module)
+
+
+def _femoco() -> Any:
+    return _plugin("qfull_chem.femoco_ft")
+
+
+def _schwinger() -> Any:
+    return _plugin("qfull_hep.ft")
+
+
 def _template(name: str) -> Any:
     if name.startswith("femoco"):
-        pytest.importorskip("qfull_chem.femoco_ft")
-        from qfull_chem.femoco_ft import FemocoQPETemplate
-        return FemocoQPETemplate() if name.endswith("152") else FemocoQPETemplate.reiher()
-    pytest.importorskip("qfull_hep.ft")
-    from qfull_hep.ft import Schwinger1DFTTemplate, SchwingerFTTemplate
-    return Schwinger1DFTTemplate() if "1plus1d" in name else SchwingerFTTemplate()
+        template = _femoco().FemocoQPETemplate
+        return template() if name.endswith("152") else template.reiher()
+    return _schwinger().Schwinger1DFTTemplate() if "1plus1d" in name else _schwinger().SchwingerFTTemplate()
 
 
 def _emit(name: str, tmp_path: Any, engine: str) -> tuple[Any, FaultTolerantPlan]:
     template = _template(name)
     if name.startswith("femoco"):
-        from qfull_chem.femoco_ft import emit_femoco_qpe_template
-        return emit_femoco_qpe_template(template, qir_dir=tmp_path, engine=engine)
-    from qfull_hep.ft import emit_schwinger_ft_qpe_template
-    return emit_schwinger_ft_qpe_template(template, qir_dir=tmp_path, engine=engine)
+        return _femoco().emit_femoco_qpe_template(template, qir_dir=tmp_path, engine=engine)
+    return _schwinger().emit_schwinger_ft_qpe_template(template, qir_dir=tmp_path, engine=engine)
 
 
 # ── Done when: the plans reproduce PINNED_TEST_VECTORS ───────────────
@@ -109,11 +117,10 @@ _SCHWINGER_TABLE_2 = {
 
 
 def test_the_schwinger_formulas_give_the_papers_table() -> None:
-    pytest.importorskip("qfull_hep.ft")
-    from qfull_hep.ft import Schwinger1DFTTemplate
+    ft = _schwinger()
     for sites, row in _SCHWINGER_TABLE_2.items():
         for time, printed in zip((1, 10, 100), row, strict=True):
-            counts = Schwinger1DFTTemplate(sites=sites, hopping_time=time).counts()
+            counts = ft.Schwinger1DFTTemplate(sites=sites, hopping_time=time).counts()
             assert counts.t_count == pytest.approx(printed, rel=0.01), (sites, time)
 
 
@@ -135,12 +142,11 @@ _SCHWINGER_FIG_5 = {
 
 def test_the_closed_form_gives_the_papers_figure_of_physical_qubits() -> None:
     """With the paper's rule (an expected number of logical errors below one)."""
-    pytest.importorskip("qfull_hep.ft")
-    from qfull_hep.ft import Schwinger1DFTTemplate
+    ft = _schwinger()
     for p, points in _SCHWINGER_FIG_5.items():
         for sites, read in points.items():
             plan = surface_code_compile(
-                Schwinger1DFTTemplate(sites=sites).counts(), engine="closed_form_litinski",
+                ft.Schwinger1DFTTemplate(sites=sites).counts(), engine="closed_form_litinski",
                 physical_error_rate=p, target_logical_error_rate=1.0, t_rate_hz=1e6,
             )
             assert plan.physical_qubits == pytest.approx(read, rel=1e-3), (p, sites)
@@ -149,12 +155,11 @@ def test_the_closed_form_gives_the_papers_figure_of_physical_qubits() -> None:
 
 
 def test_the_closed_form_gives_the_papers_runtime_and_pinned_qubits() -> None:
-    pytest.importorskip("qfull_hep.ft")
-    from qfull_hep.ft import Schwinger1DFTTemplate
+    ft = _schwinger()
     published = PINNED_TEST_VECTORS["schwinger_1plus1d_n128"]["published"]
     for p in ("1e-3", "1e-4"):
         plan = surface_code_compile(
-            Schwinger1DFTTemplate().counts(), physical_error_rate=float(p), target_logical_error_rate=1.0, t_rate_hz=1e6,
+            ft.Schwinger1DFTTemplate().counts(), physical_error_rate=float(p), target_logical_error_rate=1.0, t_rate_hz=1e6,
         )
         assert plan.provider == "closed_form_litinski"
         assert _as_printed(plan.physical_qubits, published[f"physical_qubits_at_{p}"])
@@ -165,12 +170,11 @@ def test_the_closed_form_gives_the_papers_runtime_and_pinned_qubits() -> None:
 
 def test_the_lattice_qed_formulas_give_the_papers_examples() -> None:
     """arXiv:2107.12769, p. 7: both U(1) examples whose time is given as a number."""
-    pytest.importorskip("qfull_hep.ft")
-    from qfull_hep.ft import SchwingerFTTemplate
+    ft = _schwinger()
     couplings = [(m, g) for m in (0.1, 1.0, 10.0) for g in (0.1, 1.0, 10.0)]
     for side, time, t_gates, qubits in ((10, 1.0, 7.35e17, "7.3e4"), (100, 10.0, 7.19e23, "7.3e7")):
         scan = [
-            SchwingerFTTemplate(sites_per_side=side, evolution_time=time, mass=m, coupling=g).counts()
+            ft.SchwingerFTTemplate(sites_per_side=side, evolution_time=time, mass=m, coupling=g).counts()
             for m, g in couplings
         ]
         largest = max(scan, key=lambda c: c.t_count)
@@ -178,8 +182,8 @@ def test_the_lattice_qed_formulas_give_the_papers_examples() -> None:
         assert largest.t_count == pytest.approx(t_gates, rel=0.025)
     # The template's defaults are the largest of the scan.
     assert max(
-        SchwingerFTTemplate(mass=m, coupling=g).counts().t_count for m, g in couplings
-    ) == SchwingerFTTemplate().counts().t_count
+        ft.SchwingerFTTemplate(mass=m, coupling=g).counts().t_count for m, g in couplings
+    ) == ft.SchwingerFTTemplate().counts().t_count
 
 
 def test_the_papers_floorplan_for_femoco_adds_up() -> None:
@@ -312,22 +316,20 @@ def test_a_circuit_that_lists_no_gates_is_not_passed_off_as_counted() -> None:
 
 
 def test_a_count_brought_by_the_caller_is_labelled() -> None:
-    pytest.importorskip("qfull_chem.femoco_ft")
-    from qfull_chem.femoco_ft import FemocoQPETemplate
-    assert "not computed" in FemocoQPETemplate(logical_qubits=100, toffoli_count=10**9).counts().source
-    half = FemocoQPETemplate(toffoli_count=10**9).counts()
+    ft = _femoco()
+    assert "not computed" in ft.FemocoQPETemplate(logical_qubits=100, toffoli_count=10**9).counts().source
+    half = ft.FemocoQPETemplate(toffoli_count=10**9).counts()
     assert half == LogicalCounts(2196, toffoli_count=10**9, source=half.source)
     assert "toffoli_count given by the caller" in half.source
 
 
 def test_a_rank_the_formula_does_not_cover_does_not_end_the_process() -> None:
     """OpenFermion calls ``sys.exit`` there."""
-    pytest.importorskip("qfull_chem.femoco_ft")
-    from qfull_chem.femoco_ft import FemocoQPETemplate
+    ft = _femoco()
     with pytest.raises(ValueError, match="does not hold"):
-        FemocoQPETemplate(active_orbitals=4, thc_rank=2).counts()
+        ft.FemocoQPETemplate(active_orbitals=4, thc_rank=2).counts()
     with pytest.raises(ValueError, match="positive inputs"):
-        FemocoQPETemplate(lambda_ha=0.0).counts()
+        ft.FemocoQPETemplate(lambda_ha=0.0).counts()
 
 
 def test_plan_envelope_round_trip() -> None:
@@ -351,9 +353,8 @@ def test_a_plan_made_by_hand_claims_no_engine_and_no_error_rate() -> None:
 
 
 def test_femoco_template_emits_qir_and_plan(tmp_path) -> None:
-    pytest.importorskip("qfull_chem.femoco_ft")
-    from qfull_chem.femoco_ft import emit_femoco_qpe_template
-    qir_path, plan = emit_femoco_qpe_template(qir_dir=tmp_path)
+    ft = _femoco()
+    qir_path, plan = ft.emit_femoco_qpe_template(qir_dir=tmp_path)
     assert qir_path.exists()
     text = qir_path.read_text()
     assert "FeMoco" in text
@@ -369,9 +370,8 @@ def test_femoco_template_emits_qir_and_plan(tmp_path) -> None:
 
 
 def test_schwinger_template_emits_qir_and_plan(tmp_path) -> None:
-    pytest.importorskip("qfull_hep.ft")
-    from qfull_hep.ft import emit_schwinger_ft_qpe_template
-    qir_path, plan = emit_schwinger_ft_qpe_template(qir_dir=tmp_path)
+    ft = _schwinger()
+    qir_path, plan = ft.emit_schwinger_ft_qpe_template(qir_dir=tmp_path)
     assert qir_path.exists()
     assert qir_path.read_text().startswith("; PLACEHOLDER, not a circuit")
     assert plan.t_count == 748_278_180_330_138_086
@@ -384,15 +384,13 @@ def test_schwinger_template_emits_qir_and_plan(tmp_path) -> None:
 
 
 def test_femoco_template_execute_raises() -> None:
-    pytest.importorskip("qfull_chem.femoco_ft")
-    from qfull_chem.femoco_ft import FemocoQPETemplate
+    ft = _femoco()
     with pytest.raises(NotImplementedError, match="dormant"):
-        FemocoQPETemplate().execute()
+        ft.FemocoQPETemplate().execute()
 
 
 def test_schwinger_template_execute_raises() -> None:
-    pytest.importorskip("qfull_hep.ft")
-    from qfull_hep.ft import Schwinger1DFTTemplate, SchwingerFTTemplate
-    for template in (SchwingerFTTemplate(), Schwinger1DFTTemplate()):
+    ft = _schwinger()
+    for template in (ft.SchwingerFTTemplate(), ft.Schwinger1DFTTemplate()):
         with pytest.raises(NotImplementedError, match="dormant"):
             template.execute()

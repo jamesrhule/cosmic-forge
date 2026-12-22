@@ -391,6 +391,13 @@ def test_tfermion_estimates_the_integrals_of_a_molecule() -> None:
     )
 
 
+def test_the_smallest_molecule_has_an_estimate_by_every_method() -> None:
+    """Two orbitals: fewer terms than the width of one lookup, where a register is still one register."""
+    dump = _dump("H 0 0 0; H 0 0 0.74", "sto-3g")
+    for method in tfermion.METHODS:
+        assert TFermionAdapter(method=method).estimate(_manifest(), dump).t_count > 10**8
+
+
 def test_the_low_rank_form_is_the_one_tfermion_truncates() -> None:
     """TFermion keeps 6 of H2's 10 factors and stores 95.168; the four it drops weigh 0.681."""
     one, two = electronic.integrals(_dump(H2_6_31G, "6-31g"))
