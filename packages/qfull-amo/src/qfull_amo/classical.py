@@ -2,7 +2,9 @@
 
 - Rydberg-blockade ground state via dense ED on a 2^L spin chain
   (each atom maps to a |g⟩ / |r⟩ qubit). Blockade is enforced as
-  an energy penalty on adjacent excited pairs.
+  an energy penalty on adjacent excited pairs. At L = 14 the matrix is
+  2 GiB; it is built and diagonalised in place, as the only copy, so the
+  run fits the 4 GiB worker.
 - MIS toy: brute-force enumerate the bit strings on the graph and
   pick the maximum independent set. ``energy = -|MIS|`` so the
   global minimum encodes the optimum.
@@ -18,6 +20,8 @@ from itertools import product
 from typing import Any, TypedDict
 
 import numpy as np
+import scipy.linalg
+import scipy.sparse as sp
 from qcompass_core import hash_payload
 from qcompass_core.errors import ClassicalReferenceError
 
@@ -55,8 +59,9 @@ def _rydberg(p: RydbergParams, canonical_hash: str) -> ClassicalOutcome:
             "process (PLAN P2-11)."
         )
         raise ClassicalReferenceError(msg)
+    # H.T equals H and has the memory order LAPACK works on: no copy is made.
     H = _rydberg_hamiltonian(p)
-    eigvals = np.linalg.eigvalsh(H)
+    eigvals = scipy.linalg.eigvalsh(H.T, overwrite_a=True, check_finite=False, driver="evd")
     e0 = float(eigvals[0])
     return ClassicalOutcome(
         hash=canonical_hash,
@@ -86,28 +91,30 @@ def _rydberg_hamiltonian(p: RydbergParams) -> np.ndarray:
     sz = np.array([[1.0, 0.0], [0.0, -1.0]])
     iden = np.eye(2)
 
-    def kron_chain(matrices: list[np.ndarray]) -> np.ndarray:
-        out = matrices[0]
-        for m in matrices[1:]:
-            out = np.kron(out, m)
-        return out
-
     dim = 1 << L
     H = np.zeros((dim, dim), dtype=np.float64)
+
+    def add(coef: float, ops: list[np.ndarray]) -> None:
+        # H += coef * ops[0] ⊗ ops[1] ⊗ …: only the entries that aren't zero
+        # (one per row), not a second dense matrix.
+        term = sp.coo_array(ops[0])
+        for m in ops[1:]:
+            term = sp.kron(term, m, format="coo")
+        H[term.row, term.col] += coef * term.data
 
     # Drive: -(Ω/2) σ^x_i.
     for i in range(L):
         ops: list[np.ndarray] = [iden] * L
         ops[i] = sx
-        H += -0.5 * p.rabi * kron_chain(ops)
+        add(-0.5 * p.rabi, ops)
 
     # Detuning: -Δ n_i = -Δ (1 - σ^z_i)/2 → -Δ/2 * I + Δ/2 σ^z_i.
     for i in range(L):
         ops_id: list[np.ndarray] = [iden] * L
         ops_z: list[np.ndarray] = [iden] * L
         ops_z[i] = sz
-        H += -0.5 * p.detuning * kron_chain(ops_id)
-        H += +0.5 * p.detuning * kron_chain(ops_z)
+        add(-0.5 * p.detuning, ops_id)
+        add(0.5 * p.detuning, ops_z)
 
     # Blockade penalty on nearest-neighbour double excitations.
     V = 50.0 / max(p.blockade_radius**6, 1e-9)  # van-der-Waals scaling
@@ -124,10 +131,10 @@ def _rydberg_hamiltonian(p: RydbergParams) -> np.ndarray:
         ops_z_ab[i] = sz
         ops_z_ab[j] = sz
         # n_i n_j = (1 - σ^z_i)(1 - σ^z_j)/4 = 1/4 [1 - z_i - z_j + z_i z_j]
-        H += V * 0.25 * kron_chain(ops_id_a)
-        H -= V * 0.25 * kron_chain(ops_z_a)
-        H -= V * 0.25 * kron_chain(ops_z_b)
-        H += V * 0.25 * kron_chain(ops_z_ab)
+        add(V * 0.25, ops_id_a)
+        add(-V * 0.25, ops_z_a)
+        add(-V * 0.25, ops_z_b)
+        add(V * 0.25, ops_z_ab)
     return H
 
 

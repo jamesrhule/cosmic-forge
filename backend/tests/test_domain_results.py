@@ -251,13 +251,16 @@ def test_a_gravity_result_without_the_learned_flag_stays_unflagged(api) -> None:
     ).json()["runId"]
     assert Worker(q, ("cpu",)).run_once()
     with psycopg.connect(_url(), autocommit=True) as conn:
+        # Also as results stored before r2-capabilities-16 look: with the path.
         conn.execute(
-            "update public.run_results set payload = payload #- '{result,is_learned_hamiltonian}' "
-            "where run_id = %s", (run_id,),
+            "update public.run_results set payload = jsonb_set(payload #- '{result,is_learned_hamiltonian}', "
+            "'{result,sidecar_path}', %s::jsonb) where run_id = %s",
+            (json.dumps("PosixPath('/var/lib/qcompass/x.provenance.json')"), run_id),
         )
     body = client.get(f"/api/qcompass/domains/gravity.syk/runs/{run_id}", headers=headers).json()
     assert "is_learned_hamiltonian" not in body
     assert "is_learned_hamiltonian" not in body["provenance"]
+    assert _paths(body) == []
     viz = client.get(
         f"/api/qcompass/domains/gravity.syk/runs/{run_id}/visualization?max_frames=2", headers=headers,
     ).json()
@@ -366,6 +369,18 @@ def test_a_dead_lettered_and_a_cancelled_run_say_so(api) -> None:  # type: ignor
     assert q.reap() == 1
     failure = client.get(f"{base}/{dead}", headers=headers).json()["failure"]
     assert failure["code"] == "JOB_DEAD_LETTERED" and "worker" in failure["message"]
+
+    # The reason is there from the moment the run is seen to have failed: the
+    # worker completes its job (jobs.error) only after that.
+    ending = client.post(base, json=problem, headers=headers).json()["runId"]
+    job = q.claim("slow-worker", ["cpu"])
+    assert job is not None and job.run_id == ending
+    q.emit(job, ending, job.tenant_id, "log", {"level": "error", "text": "JOB_TIMEOUT: The run was stopped."})
+    assert q.set_run_status(ending, "failed")
+    assert client.get(f"{base}/{ending}", headers=headers).json()["failure"] == {
+        "code": "JOB_TIMEOUT", "message": "The run was stopped.",
+    }
+    assert q.complete(job.id, worker_id="slow-worker", attempt=job.attempts, error="ValueError: /srv/x")
 
     cancelled = client.post(base, json=problem, headers=headers).json()["runId"]
     assert q.cancel_run(cancelled)

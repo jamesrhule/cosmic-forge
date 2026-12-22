@@ -142,13 +142,19 @@ describe("run streams reconnect after STREAM_ABORTED while the run is not over",
         label: "x",
         status: "failed",
         created_at: "2026-11-02T00:00:00Z",
-        payload: { error: "JOB_TIMEOUT" },
+        // As the API returns it (gate-live-6): the reason is in `failure`;
+        // a failed run's payload never had an `error`.
+        payload: { status_detail: "failed" },
+        failure: { code: "JOB_TIMEOUT", message: "The run exceeded the 3600s time limit." },
       },
     ];
     route(base, "qc_gone");
     const got = [];
     for await (const ev of streamDomainRun("chemistry.molecular", "qc_gone")) got.push(ev);
-    expect(got.at(-1)).toMatchObject({ type: "error", message: "Run qc_gone failed: JOB_TIMEOUT" });
+    expect(got.at(-1)).toMatchObject({
+      type: "error",
+      message: "Run qc_gone failed: The run exceeded the 3600s time limit.",
+    });
     expect(streamCalls()).toBe(1);
   });
 

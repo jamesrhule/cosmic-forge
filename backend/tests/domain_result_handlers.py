@@ -75,3 +75,13 @@ def fail(ctx: Any) -> dict[str, Any]:
     ctx.queue.set_run_status(ctx.run_id, "running")
     FAILURES[ctx.job.payload["fail"]]()
     return {}
+
+
+def allocate(ctx: Any) -> dict[str, Any]:
+    """Takes ``payload["mib"]`` MiB and touches every page of it."""
+    import numpy as np
+
+    ctx.queue.set_run_status(ctx.run_id, "running")
+    block = np.ones(int(ctx.job.payload["mib"]) << 17)
+    ctx.queue.set_run_status(ctx.run_id, "completed")
+    return {"sum": float(block[0])}

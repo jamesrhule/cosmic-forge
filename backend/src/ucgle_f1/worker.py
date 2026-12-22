@@ -395,13 +395,13 @@ def _raised_by_us(exc: BaseException) -> bool:
     return module.startswith(_OWN_PACKAGES)
 
 
-def _authored(exc: BaseException, text: str | None = None) -> str | None:
+def _authored(exc: BaseException) -> str | None:
     """``exc``'s text if our own code wrote all of it, else None.
 
     That is: raised by one of our packages, wrapping no other exception (a
     missing optional package aside), and naming no file.
     """
-    text = (str(exc) if text is None else text).strip()
+    text = str(exc).strip()
     cause = exc.__cause__ or (None if exc.__suppress_context__ else exc.__context__)
     wraps = cause is not None and not isinstance(cause, ImportError)
     if not text or wraps or _FILESYSTEM_PATH.search(text) or not _raised_by_us(exc):
@@ -618,8 +618,9 @@ class Worker:
     def _fail(self, job: Job, failure: RunFailure) -> None:
         """Record a failed job on its run and complete it, while this attempt holds the lease (SF2).
 
-        ``failure`` is what clients read: in the run's events and, through
-        the API and PostgREST, in ``jobs.error``.
+        ``failure`` is what clients read, as ``CODE: message``: from the log
+        event (JobQueue.failure), which is written before the run ends, and
+        from ``jobs.error``.
         """
         lease = {"worker_id": self.worker_id, "attempt": job.attempts}
         if job.run_id is not None:

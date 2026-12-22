@@ -1,0 +1,198 @@
+"""critic-worker-memory (Gate 1 final review): a job can't take the worker down.
+
+- Each job's child process is capped (RLIMIT_AS) at what its container has
+  left. A job that needs more fails once, with JOB_OUT_OF_MEMORY, and the
+  worker goes on. Without the cap the platform kills the whole instance and
+  the job is retried until it is dead-lettered.
+- The largest problems the plugins accept fit the memory the CPU worker is
+  deployed with (deploy/qcompass-worker-cpu.yaml). Their kernels' peak is
+  measured here one or two sites below the largest size, in units of the
+  dense matrix, which is what grows (x4 per site).
+"""
+
+from __future__ import annotations
+
+import os
+import subprocess
+import sys
+from pathlib import Path
+from typing import Any
+
+import domain_result_handlers as handlers
+import psycopg
+import pytest
+import yaml
+
+from ucgle_f1 import proc_limits
+from ucgle_f1.jobs import JobQueue
+from ucgle_f1.m8_agent.auth import get_auth_store
+from ucgle_f1.worker import _MEMORY_RESERVE_BYTES, HANDLERS, Worker
+
+REPO = Path(__file__).resolve().parents[2]
+MIB = 1 << 20
+GIB = 1 << 30
+
+pytestmark = pytest.mark.skipif(not sys.platform.startswith("linux"), reason="RLIMIT_AS is measured on Linux")
+
+
+def _enqueue(run_id: str, payload: dict[str, Any]) -> None:
+    JobQueue().enqueue_run(
+        run_id=run_id, tenant_uuid=get_auth_store().ensure_tenant("acme"), kind="qcompass.run", payload=payload,
+        label=run_id, config={"domain": "condmat", "kind": "qcompass.run"}, enforce_limits=False,
+    )
+
+
+def _worker(job_mib: int, handler: Any = None) -> Worker:
+    """A worker in a container that leaves ``job_mib`` MiB to a job."""
+    memory = (proc_limits.resident_bytes() or 0) + _MEMORY_RESERVE_BYTES + job_mib * MIB
+    table = {**HANDLERS, "qcompass.run": handler} if handler else None
+    return Worker(JobQueue(), ("cpu",), memory_bytes=memory, handlers=table)
+
+
+def _job(run_id: str) -> tuple[str, int, str | None]:
+    url = os.environ["DATABASE_URL"].replace("postgresql+psycopg://", "postgresql://")
+    with psycopg.connect(url) as conn:
+        row = conn.execute(
+            "select status::text, attempts, error from public.jobs where run_id = %s", (run_id,),
+        ).fetchone()
+    assert row is not None
+    return row[0], row[1], row[2]
+
+
+def test_a_job_over_the_memory_limit_fails_once_and_the_worker_goes_on() -> None:
+    _enqueue("run_huge", {"mib": 1024})
+    worker = _worker(512, handlers.allocate)
+    assert worker.run_once()
+    status, attempts, error = _job("run_huge")
+    assert (status, attempts) == ("failed", 1)
+    assert error is not None and error.startswith("JOB_OUT_OF_MEMORY: "), error
+    assert "0.5 GiB" in error and "smaller problem" in error
+    assert JobQueue().get_run("run_huge").status == "failed"  # type: ignore[union-attr]
+    # Nothing is retried, and the same worker runs the next job.
+    assert JobQueue().claim("other", ["cpu"]) is None
+    _enqueue("run_small", {"mib": 64})
+    assert worker.healthy() and worker.run_once()
+    assert _job("run_small")[0] == "succeeded"
+
+
+HEISENBERG_12 = {
+    "domain": "condmat",
+    "manifest": {
+        "domain": "condmat", "version": "1.0", "backend_request": {"kind": "classical"},
+        "problem": {"kind": "heisenberg", "backend_preference": "classical", "heisenberg": {"L": 12}},
+    },
+}
+
+
+@pytest.mark.parametrize(("job_mib", "status"), [
+    (360, "succeeded"),  # one 128 MiB matrix beside ~100 MiB of Python, not three
+    (180, "failed"),
+])
+def test_a_real_domain_job_runs_under_the_cap(
+    job_mib: int, status: str, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("OPENBLAS_NUM_THREADS", "1")  # quicker on a busy test machine
+    _enqueue("run_heisenberg", HEISENBERG_12)
+    assert _worker(job_mib).run_once()
+    got = _job("run_heisenberg")
+    assert got[:2] == (status, 1), got
+    if status == "failed":
+        assert got[2] is not None and got[2].startswith("JOB_OUT_OF_MEMORY"), got
+
+
+# The dense kernels, by the largest size their plugin accepts: (code, sites
+# measured, bytes per matrix entry, peak in matrices). The peak is asserted
+# at the measured size and then scaled to the accepted one.
+_KERNELS = {
+    "heisenberg": (
+        "from qfull_cm.manifest import HeisenbergParams as P; from qfull_cm.classical import _heisenberg_ed as f; "
+        "f(P(L={L}, boundary='periodic'))", 12, 8, 1.2,
+    ),
+    "rydberg": (
+        "from qfull_amo.manifest import RydbergParams as P; from qfull_amo.classical import _rydberg as f; "
+        "f(P(L={L}, geometry='ring', detuning=0.5), 'h')", 12, 8, 1.2,
+    ),
+    "otoc": (
+        "from qfull_cm.manifest import OtocParams as P; from qfull_cm.classical import _otoc as f; "
+        "f(P(L={L}), 'h')", 10, 16, 9.5,
+    ),
+    "ising": (
+        "from qfull_stat.manifest import IsingMetropolisParams as P; "
+        "from qfull_stat.classical import _ising_partition as f; f(P(L={L}), 'h')", 11, 8, 4.0,
+    ),
+}
+_MEASURE = """
+import sys, numpy, scipy.linalg
+import qfull_cm.classical, qfull_amo.classical, qfull_stat.classical
+from ucgle_f1.proc_limits import cap_address_space
+assert cap_address_space(int(sys.argv[1])) is not None
+{code}
+"""
+
+
+def _largest_accepted(kernel: str) -> int:
+    from qfull_amo.manifest import RydbergParams
+    from qfull_cm import CondMatProblem, compute_reference
+    from qfull_cm.classical import _ED_MAX_L_HEISENBERG
+    from qfull_stat.manifest import IsingMetropolisParams
+
+    def bound(model: Any) -> int:
+        return next(m.le for m in model.model_fields["L"].metadata if hasattr(m, "le"))
+
+    if kernel == "otoc":
+        problem = CondMatProblem.model_validate({"kind": "otoc", "otoc": {"L": 13}})
+        with pytest.raises(Exception, match=r"limit \(12\)"):
+            compute_reference(problem)
+        return 12
+    return {"heisenberg": _ED_MAX_L_HEISENBERG, "rydberg": bound(RydbergParams),
+            "ising": bound(IsingMetropolisParams)}[kernel]
+
+
+@pytest.mark.parametrize("kernel", _KERNELS)
+def test_the_largest_accepted_size_fits_the_deployed_worker(kernel: str) -> None:
+    code, sites, entry, matrices = _KERNELS[kernel]
+    fixed = 48 * MIB  # work arrays and pools that don't grow with the matrix
+    cap = int(matrices * entry * 4**sites) + fixed
+    proc = subprocess.run(
+        [sys.executable, "-c", _MEASURE.format(code=code.format(L=sites)), str(cap)],
+        capture_output=True, text=True, timeout=300, check=False,
+        env={**os.environ, "OPENBLAS_NUM_THREADS": "2"},
+    )
+    assert proc.returncode == 0, f"{kernel} L={sites} needs more than {cap / MIB:.0f} MiB\n{proc.stderr[-2000:]}"
+
+    spec = yaml.safe_load((REPO / "deploy" / "qcompass-worker-cpu.yaml").read_text(encoding="utf-8"))
+    memory = spec["spec"]["template"]["spec"]["containers"][0]["resources"]["limits"]["memory"]
+    assert memory.endswith("Gi"), memory
+    # The worker process and the job's own Python hold up to ~150 MiB each.
+    left = int(memory[:-2]) * GIB - _MEMORY_RESERVE_BYTES - 300 * MIB
+    largest = _largest_accepted(kernel)
+    needs = matrices * entry * 4**largest + fixed
+    assert needs <= left, f"{kernel} L={largest} needs {needs / GIB:.1f} GiB; a {memory} worker leaves {left / GIB:.1f}"
+
+
+def test_the_j1_j2_chain_has_the_heisenberg_limit() -> None:
+    """It had none: L = 20 asked for an 8 TiB matrix."""
+    from qcompass_core.errors import ClassicalReferenceError
+    from qfull_cm import CondMatProblem, compute_reference
+
+    problem = CondMatProblem.model_validate({"kind": "frustrated", "frustrated": {"L": 15}})
+    with pytest.raises(ClassicalReferenceError, match="up to L=14; got L=15"):
+        compute_reference(problem)
+
+
+def test_the_memory_limit_is_the_deployment_s_and_a_bad_one_refuses_to_start(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
+) -> None:
+    from ucgle_f1.worker import main
+
+    physical = os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE")
+    monkeypatch.delenv("QCOMPASS_WORKER_MEMORY", raising=False)
+    detected = proc_limits.memory_limit_bytes()
+    assert detected is not None and 0 < detected <= physical
+    monkeypatch.setenv("QCOMPASS_WORKER_MEMORY", "4Gi")
+    assert proc_limits.memory_limit_bytes() == 4 * GIB
+    assert Worker(JobQueue(), ("cpu",)).memory_bytes == 4 * GIB
+    monkeypatch.setenv("QCOMPASS_WORKER_MEMORY", "plenty")
+    with pytest.raises(SystemExit):
+        main(["--once"])
+    assert "QCOMPASS_WORKER_MEMORY" in capsys.readouterr().err

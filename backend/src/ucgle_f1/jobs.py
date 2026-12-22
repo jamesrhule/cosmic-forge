@@ -115,9 +115,9 @@ class RunRecord:
 class RunFailure:
     """Why a run failed: a stable ``code`` and a ``message`` a client may see.
 
-    ``public.jobs.error`` holds it as ``CODE: message`` (:meth:`__str__`).
-    Tenant members can read that column, so the worker writes only this there
-    and keeps the exception itself in its own log.
+    The run's error log event and ``public.jobs.error`` hold it as ``CODE:
+    message`` (:meth:`__str__`). Tenant members can read both, so the worker
+    writes only this there and keeps the exception itself in its own log.
     """
 
     code: str
@@ -395,30 +395,32 @@ class JobQueue:
     def failure(self, run: RunRecord) -> RunFailure | None:
         """Why ``run`` failed or was cancelled; None when it did neither.
 
-        Only text the worker wrote for clients (:class:`RunFailure`) is
-        returned; anything else in ``jobs.error`` gives a stable code.
+        The worker writes the reason (:class:`RunFailure`) to the run's error
+        log event before it ends the run, so a client told "failed" finds it.
+        Any other text gives a stable code only.
         """
         if run.status == "canceled":
             return RunFailure("CANCELLED", "The run was cancelled.")
         if run.status != "failed":
             return None
         with self._engine.connect() as conn:
-            row = conn.execute(
+            logged, error = conn.execute(
                 text(
-                    "select error from public.jobs where run_id = :id and tenant_id = cast(:tenant as uuid) "
-                    "and status = 'failed' order by finished_at desc nulls last limit 1"
+                    "select (select payload ->> 'text' from public.job_events where run_id = :id "
+                    "and tenant_id = cast(:tenant as uuid) and type = 'log' and payload ->> 'level' = 'error' "
+                    "order by id desc limit 1), (select error from public.jobs where run_id = :id "
+                    "and tenant_id = cast(:tenant as uuid) order by created_at desc limit 1)"
                 ),
                 {"id": run.id, "tenant": run.tenant_id},
-            ).first()
-        error = str(row[0] or "") if row else ""
-        if error.startswith("dead-letter:"):  # reap_expired_jobs
+            ).one()
+        known = _FAILURE.fullmatch(logged or "")
+        if known is not None:
+            return RunFailure(known[1], known[2])
+        if str(error or "").startswith("dead-letter:"):  # reap_expired_jobs
             return RunFailure(
                 "JOB_DEAD_LETTERED", "The worker running this job stopped responding each time it was tried.",
             )
-        known = _FAILURE.fullmatch(error)
-        if known is None:
-            return RunFailure("RUN_FAILED", "The run failed and recorded no reason.")
-        return RunFailure(known[1], known[2])
+        return RunFailure("RUN_FAILED", "The run failed and recorded no reason.")
 
     def run_tenant(self, run_id: str) -> str | None:
         """The tenant UUID that owns ``run_id``, or None when no such run exists."""
