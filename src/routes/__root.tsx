@@ -127,7 +127,15 @@ function RootComponent() {
           <Outlet />
           <ChatDrawer />
           <ChatTrigger />
-          <Toaster richColors closeButton position="bottom-right" />
+          {/* Above the assistant's button (bottom 16 px, 48 px high). A notification
+              under the pointer stays, so one on the button would block it. */}
+          <Toaster
+            richColors
+            closeButton
+            position="bottom-right"
+            offset={{ bottom: 80, right: 16 }}
+            mobileOffset={{ bottom: 80 }}
+          />
         </RootErrorBoundary>
       </AuthProvider>
     </QueryClientProvider>
