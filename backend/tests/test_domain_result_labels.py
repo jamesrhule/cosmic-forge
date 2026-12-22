@@ -339,3 +339,15 @@ def test_a_quantum_path_that_names_no_kernel_is_not_believed() -> None:
         assert "placeholder" in quantum(metadata).quantum_note, metadata
     real = quantum({"sqd": {"kernel": "qiskit-addon-sqd", "shots": 10_000}})
     assert (real.quantum_energy, real.quantum_note) == (-1.1, None)
+
+
+def test_a_core_potential_is_named_beside_the_energy() -> None:
+    """g2-ecp: with one, the "total energy" leaves out the core electrons."""
+    result = {
+        "classical_energy": -297.23, "classical_method": "CCSD(T)",
+        "instance": {"problem": {"molecule": "HI"}},
+        "metadata": {"classical": {"n_electron": 26, "n_orbital": 40, "core_electrons": {"I": 28}}},
+    }
+    energies = result_fields("chemistry", {"result": result})["energies"]
+    note = energies["classical_note"] if isinstance(energies, dict) else energies.classical_note
+    assert note is not None and "28 core electrons of I" in note

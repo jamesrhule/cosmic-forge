@@ -231,6 +231,13 @@ def _chemistry_note(problem: dict[str, Any], result: dict[str, Any]) -> str | No
         )
     space = problem.get("active_space")
     classical = _dict(_dict(result.get("metadata")).get("classical"))
+    core = _dict(classical.get("core_electrons"))
+    if core:
+        left_out = " and ".join(f"{count} core electrons of {element}" for element, count in sorted(core.items()))
+        return (
+            f"The basis set's core potential stands for the {left_out}: this energy cannot be compared with one "
+            "for all electrons."
+        )
     full = [classical.get("n_electron"), classical.get("n_orbital")]
     if isinstance(space, list) and None not in full and space != full:
         return (
