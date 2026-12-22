@@ -18,7 +18,7 @@ import numpy as np
 from ..errors import ClassicalReferenceError
 from ..m11_hamiltonians import FCIDUMP
 from .base import ClassicalReferenceResult, hash_payload, require, require_converged
-from .molecule import build_molecule, core_electrons
+from .molecule import InvalidMoleculeError, build_molecule, core_electrons
 
 Determinant = tuple[tuple[int, ...], tuple[int, ...]]
 """The occupied orbitals with spin up, and those with spin down, in ascending order."""
@@ -50,33 +50,39 @@ def active_window(mol: Any, active_space: Sequence[int] | None) -> tuple[int, in
     """How many orbitals are frozen below the active ones and how many are active.
 
     None when the active space is all of the molecule. Raises
-    :class:`ClassicalReferenceError` for one the molecule does not have.
+    :class:`InvalidMoleculeError` for one the molecule does not have.
     """
     if active_space is None:
         return None
     electrons, orbitals = active_space
     frozen = int(mol.nelectron) - electrons
     core = frozen // 2
-    require(
-        frozen >= 0 and frozen % 2 == 0 and core <= min(mol.nelec) and core + orbitals <= mol.nao
-        and max(mol.nelec) - core <= orbitals,
-        f"active_space: {electrons} electrons in {orbitals} orbitals is no active space of a molecule with "
-        f"{mol.nelectron} electrons (2S = {mol.spin}) in {mol.nao} orbitals",
-    )
+    if (
+        frozen < 0 or frozen % 2 or core > min(mol.nelec) or core + orbitals > mol.nao
+        or max(mol.nelec) - core > orbitals
+    ):
+        raise InvalidMoleculeError("active_space", (
+            f"{electrons} electrons in {orbitals} orbitals is no active space of a molecule with "
+            f"{mol.nelectron} electrons (2S = {mol.spin}) in {mol.nao} orbitals"
+        ))
     return None if (core, orbitals) == (0, mol.nao) else (core, orbitals)
 
 
-def molecule_of(problem: dict[str, Any]) -> tuple[Any, dict[str, Any]]:
-    """The PySCF molecule, and what identifies the problem."""
+def molecule_of(problem: dict[str, Any]) -> tuple[Any, dict[str, Any], tuple[int, int] | None]:
+    """The PySCF molecule, what identifies the problem, and the :func:`active_window`.
+
+    An active space that is the whole molecule is no part of what identifies it.
+    """
     atom, basis = problem.get("atom"), problem.get("basis", "sto-3g")
     require(bool(atom), "problem['atom'] or problem['fcidump'] is required.")
     charge, spin = int(problem.get("charge", 0)), int(problem.get("spin", 0))
     # Without a magnetic field the sign of S_z changes nothing but which spin is called up.
     mol = build_molecule(str(atom), basis, charge=charge, spin=abs(spin))
     payload = {"atom": atom, "basis": basis, "charge": charge, "spin": spin}
-    if problem.get("active_space") is not None:
+    window = active_window(mol, problem.get("active_space"))
+    if window is not None:
         payload["active_space"] = list(problem["active_space"])
-    return mol, payload
+    return mol, payload, window
 
 
 def electronic_problem(problem: dict[str, Any]) -> ElectronicProblem:
@@ -98,8 +104,8 @@ def electronic_problem(problem: dict[str, Any]) -> ElectronicProblem:
     except ImportError as exc:  # pragma: no cover - optional
         msg = "PySCF is not installed. `pip install qcompass-core[chem]` builds the integrals of a molecule."
         raise ClassicalReferenceError(msg) from exc
-    mol, payload = molecule_of(problem)
-    core, orbitals = active_window(mol, problem.get("active_space")) or (0, int(mol.nao))
+    mol, payload, window = molecule_of(problem)
+    core, orbitals = window or (0, int(mol.nao))
     mf = scf.RHF(mol)
     mf.verbose = 0
     mf.kernel()
@@ -115,6 +121,8 @@ def electronic_problem(problem: dict[str, Any]) -> ElectronicProblem:
     metadata = {
         "basis": payload["basis"], "n_electron": sum(electrons), "n_orbital": orbitals, "e_hf": float(mf.e_tot),
     }
+    if window is not None:
+        metadata["active_space"] = [sum(electrons), orbitals]
     if ecp := core_electrons(mol):
         metadata["core_electrons"] = ecp
     dump = FCIDUMP.from_arrays(np.asarray(one), two, float(constant), electrons)

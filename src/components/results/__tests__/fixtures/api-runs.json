@@ -457,6 +457,114 @@
       ],
       "status": "completed"
     },
+    "chemistry-h2-dmrg": {
+      "created_at": "2026-01-01T00:00:00Z",
+      "domain": "chemistry.molecular",
+      "energies": {
+        "classical_energy": -1.1372838344885006,
+        "classical_method": "DMRG",
+        "classical_note": "Computed by quimb 1.15.0 (without block2: QCOMPASS_GPL_RUNNERS_DIR is not set).",
+        "label": "Total energy",
+        "units": "Ha"
+      },
+      "id": "qc_chemistry_chemistry-h2-dmrg",
+      "label": "chemistry.molecular · qc_chemistry_chemistry-h2-dmrg",
+      "payload": {
+        "classical_reference_hash": "fd9126da5696f5e32bbd9bb6eab7e80c81c927ac8967df8330f693ed541c3c75",
+        "manifest": {
+          "backend_request": {
+            "kind": "classical"
+          },
+          "domain": "chemistry",
+          "problem": {
+            "backend_preference": "classical",
+            "molecule": "H2",
+            "reference": "DMRG"
+          },
+          "version": "1.0"
+        },
+        "result": {
+          "backend_name": "classical_cpu",
+          "classical_energy": -1.1372838344885006,
+          "classical_hash": "fd9126da5696f5e32bbd9bb6eab7e80c81c927ac8967df8330f693ed541c3c75",
+          "classical_method": "DMRG",
+          "classical_warning": null,
+          "instance": {
+            "problem": {
+              "active_space": [
+                2,
+                2
+              ],
+              "backend_preference": "classical",
+              "basis": "sto-3g",
+              "charge": 0,
+              "fcidump_path": null,
+              "geometry": "H 0 0 0; H 0 0 0.74",
+              "molecule": "H2",
+              "reference": "DMRG",
+              "seed": 0,
+              "shots": 10000,
+              "spin": 0
+            },
+            "raw_manifest": {
+              "backend_request": {
+                "kind": "classical",
+                "max_runtime_seconds": 3600.0,
+                "priority": [],
+                "seed": 0,
+                "shots": 1024,
+                "target": null
+              },
+              "domain": "chemistry",
+              "metadata": {},
+              "problem": {
+                "backend_preference": "classical",
+                "molecule": "H2",
+                "reference": "DMRG"
+              },
+              "version": "1.0"
+            },
+            "run_id": "qcchem_chemistry-h2-dmrg"
+          },
+          "metadata": {
+            "classical": {
+              "adapter_hash": "6804e6946783e748c28e86ae150f3417f08536af842dd177060986e421e320fc",
+              "agreement": 0.0,
+              "basis": "sto-3g",
+              "bond_dimension": 2,
+              "computed_by": "quimb 1.15.0 (without block2: QCOMPASS_GPL_RUNNERS_DIR is not set)",
+              "e_hf": -1.1167593073964255,
+              "method": "DMRG",
+              "n_electron": 2,
+              "n_orbital": 2,
+              "starts": 2
+            }
+          },
+          "path_taken": "classical",
+          "provenance": {
+            "classical_reference_hash": "fd9126da5696f5e32bbd9bb6eab7e80c81c927ac8967df8330f693ed541c3c75",
+            "device_calibration_hash": null,
+            "error_mitigation_config": null,
+            "recorded_at": "2026-01-01T00:00:00Z",
+            "resource_estimate": null
+          },
+          "quantum_energy": null
+        },
+        "status_detail": "completed"
+      },
+      "provenance": {
+        "classical_reference_hash": "fd9126da5696f5e32bbd9bb6eab7e80c81c927ac8967df8330f693ed541c3c75"
+      },
+      "quantities": [
+        {
+          "label": "Hartree–Fock energy",
+          "name": "e_hf",
+          "units": "Ha",
+          "value": -1.1167593073964255
+        }
+      ],
+      "status": "completed"
+    },
     "condmat-frustrated": {
       "created_at": "2026-01-01T00:00:00Z",
       "domain": "condmat.lattice",
@@ -1434,7 +1542,7 @@
       "domain": "hep.lattice",
       "failure": {
         "code": "INVALID_INPUT",
-        "message": "Schwinger ED only supported up to L=10. Install qfull-hep[classical] for the quimb MPS reference."
+        "message": "Schwinger ED only supported up to L=10; longer chains need a matrix-product-state reference, which is not wired yet."
       },
       "id": "qc_hep_hep-too-large",
       "label": "hep.lattice · qc_hep_hep-too-large",

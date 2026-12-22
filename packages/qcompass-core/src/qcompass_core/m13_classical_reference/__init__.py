@@ -20,6 +20,7 @@ from .base import ClassicalReference, hash_payload, require_converged
 from .block2_adapter import Block2Adapter
 from .ipie_adapter import IpieAdapter
 from .molecule import InvalidMoleculeError, build_molecule, core_electrons, parse_geometry
+from .problem import hartree_fock_name, molecule_of
 from .pyscf_adapter import PySCFAdapter
 from .quimb_adapter import QuimbAdapter
 
@@ -32,7 +33,9 @@ __all__ = [
     "QuimbAdapter",
     "build_molecule",
     "core_electrons",
+    "hartree_fock_name",
     "hash_payload",
+    "molecule_of",
     "parse_geometry",
     "require_converged",
 ]

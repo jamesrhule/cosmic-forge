@@ -113,9 +113,12 @@ class ChemistryProblem(BaseModel):
     def _resolve_defaults(self) -> ChemistryProblem:
         defaults = MOLECULE_REGISTRY.get(self.molecule)
         if defaults is not None:
+            # The registered active space is the one of the registered molecule. In another
+            # basis or charge it would leave out electrons or orbitals nobody asked to leave out.
+            registered = (self.basis or defaults.basis).lower() == defaults.basis and (self.charge, self.spin) == (0, 0)
             if self.basis is None:
                 object.__setattr__(self, "basis", defaults.basis)
-            if self.active_space is None:
+            if self.active_space is None and registered:
                 object.__setattr__(self, "active_space", defaults.active_space)
             if self.reference is None:
                 object.__setattr__(self, "reference", defaults.reference)

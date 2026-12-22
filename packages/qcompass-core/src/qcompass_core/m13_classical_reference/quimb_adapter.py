@@ -11,6 +11,7 @@ reached from two independent starts.
 
 from __future__ import annotations
 
+import warnings
 from collections.abc import Callable, Sequence
 from importlib.metadata import version
 from itertools import combinations
@@ -69,6 +70,15 @@ class QuimbAdapter:
             "max_bond": int(problem.get("max_bond", MAX_BOND)),
         }
         rng = np.random.default_rng(int(problem.get("seed", 0)))
+        with warnings.catch_warnings():
+            # On first use cotengra recommends a package that finds better contraction orders.
+            # A chain has only one good order.
+            warnings.filterwarnings("ignore", message="Couldn't find `optuna`", category=UserWarning)
+            return self._solve(problem, rng, settings)
+
+    def _solve(
+        self, problem: dict[str, Any], rng: np.random.Generator, settings: dict[str, Any],
+    ) -> ClassicalReferenceResult:
         if (chain := problem.get("spin_hamiltonian")) is not None:
             payload, energy, metadata = _spin_ground_state(chain, rng, settings)
         else:
@@ -146,7 +156,8 @@ def _state(amplitudes: dict[Determinant, float], n: int) -> Any:
         if state.max_bond() > 128:
             state.compress(cutoff=1e-10)
     assert state is not None
-    return state / state.norm()
+    state.normalize()
+    return state
 
 
 def _electronic_terms(problem: ElectronicProblem) -> tuple[list[Term], float]:
@@ -240,8 +251,8 @@ def _dmrg(
 
     bond, tolerance, before = 64, settings["tolerance"], float("inf")
     for _ in range(_ROUNDS):
-        state = (state / state.norm()).add_MPS(anywhere() * 3e-3)
-        state /= state.norm()
+        state = state.add_MPS(anywhere() * 3e-3)
+        state.normalize()
         solver = qtn.DMRG2(mpo, bond_dims=[bond], cutoffs=1e-10, p0=state)
         settled = solver.solve(tol=tolerance / 10, max_sweeps=10, sweep_sequence="RL")
         state, energy = solver.state, float(np.real(solver.energy))

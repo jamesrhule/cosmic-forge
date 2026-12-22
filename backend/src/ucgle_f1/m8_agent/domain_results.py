@@ -223,28 +223,28 @@ def _observables(kind: str | None, result: dict[str, Any]) -> dict[str, wire.Par
 
 
 def _chemistry_note(problem: dict[str, Any], result: dict[str, Any]) -> str | None:
-    """Where the energy is not the one the problem asks for."""
-    if result.get("classical_method") == "DMRG":
+    """What computed the energy, and where it is not the one for all electrons and orbitals."""
+    classical = _dict(_dict(result.get("metadata")).get("classical"))
+    computed_by = _text(classical.get("computed_by"))
+    if result.get("classical_method") == "DMRG" and computed_by is None:  # a run from before P2-06
         return (
             "Not this molecule's energy: the DMRG path gives the solver atomic-orbital integrals, which are "
             "not orthonormal, as if they were."
         )
-    space = problem.get("active_space")
-    classical = _dict(_dict(result.get("metadata")).get("classical"))
     core = _dict(classical.get("core_electrons"))
-    if core:
-        left_out = " and ".join(f"{count} core electrons of {element}" for element, count in sorted(core.items()))
-        return (
-            f"The basis set's core potential stands for the {left_out}: this energy cannot be compared with one "
-            "for all electrons."
-        )
-    full = [classical.get("n_electron"), classical.get("n_orbital")]
-    if isinstance(space, list) and None not in full and space != full:
-        return (
-            f"The active space {tuple(space)} was not applied: this is the energy of all {full[0]} electrons "
-            f"in {full[1]} orbitals."
-        )
-    return None
+    left_out = " and ".join(f"{count} core electrons of {element}" for element, count in sorted(core.items()))
+    space, used = problem.get("active_space"), [classical.get("n_electron"), classical.get("n_orbital")]
+    frozen = isinstance(classical.get("active_space"), list)
+    ignored = not core and isinstance(space, list) and None not in used and space != used
+    return _joined(
+        f"Computed by {computed_by}" if computed_by else None,
+        f"The basis set's core potential stands for the {left_out}: this energy cannot be compared with one "
+        "for all electrons." if core else None,
+        f"{used[0]} electrons in {used[1]} active orbitals; every other orbital stays as Hartree-Fock left it."
+        if frozen else None,
+        f"The active space {tuple(space or ())} was not applied: this is the energy of all {used[0]} electrons "
+        f"in {used[1]} orbitals." if ignored else None,
+    )
 
 
 def _energies(short: str, kind: str | None, result: dict[str, Any]) -> wire.EnergiesWire | None:

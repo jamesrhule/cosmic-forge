@@ -252,14 +252,34 @@ def test_a_random_matrix_of_another_ensemble_says_so(ensemble: str, edge: float,
 def test_an_active_space_or_solver_that_was_not_honoured_is_named(tmp_path: Any) -> None:
     whole = _run("chemistry", {"molecule": "H2", "backend_preference": "classical"}, tmp_path)[1]["energies"]
     assert whole.classical_note is None, "H2's default active space is all of it"
-    stored, fields = _run("chemistry", {
-        "molecule": "H2", "basis": "6-31g", "active_space": [2, 2], "backend_preference": "classical",
-    }, tmp_path)
-    assert "(2, 2) was not applied" in fields["energies"].classical_note
-    # pyblock2 is GPL and in no extra (R11); whoever installs it gets this path.
+    problem = {"molecule": "H2", "basis": "6-31g", "active_space": [2, 2], "backend_preference": "classical"}
+    stored, fields = _run("chemistry", problem, tmp_path)
+    assert fields["energies"].classical_note == (
+        "2 electrons in 2 active orbitals; every other orbital stays as Hartree-Fock left it."
+    )
+    # A run from before P2-06, whose kernels took no active space and gave DMRG the wrong integrals.
+    stored["metadata"]["classical"] = {"n_electron": 2, "n_orbital": 4}
+    note = result_fields("chemistry", {"result": stored})["energies"].classical_note
+    assert "(2, 2) was not applied" in note
     stored["classical_method"] = "DMRG"
     note = result_fields("chemistry", {"result": stored})["energies"].classical_note
     assert "Not this molecule's energy" in note
+
+
+def test_a_dmrg_energy_is_the_molecule_s_and_names_what_computed_it(
+    tmp_path: Any, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("QCOMPASS_GPL_RUNNERS_DIR", raising=False)
+    fci, dmrg = (
+        _run("chemistry", {
+            "molecule": "LiH", "basis": "sto-3g", "reference": reference, "backend_preference": "classical",
+        }, tmp_path)[1]["energies"]
+        for reference in ("FCI", "DMRG")
+    )
+    assert dmrg.classical_method == "DMRG"
+    assert dmrg.classical_energy == pytest.approx(fci.classical_energy, abs=1e-6)
+    assert dmrg.classical_note.startswith("Computed by quimb 1.")
+    assert "without block2" in dmrg.classical_note
 
 
 def test_a_quantity_that_carries_no_information_says_so(tmp_path: Any) -> None:

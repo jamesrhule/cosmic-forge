@@ -7,7 +7,7 @@ from typing import Any
 from ..errors import ClassicalReferenceError
 from .base import ClassicalReferenceResult, hash_payload, require_converged
 from .molecule import core_electrons
-from .problem import active_window, electronic_problem, hartree_fock_name, molecule_of
+from .problem import electronic_problem, hartree_fock_name, molecule_of
 
 
 class PySCFAdapter:
@@ -39,8 +39,7 @@ class PySCFAdapter:
         if problem.get("fcidump") is not None:
             return self._solve_fcidump(problem, method)
 
-        mol, payload = molecule_of(problem)
-        window = active_window(mol, problem.get("active_space"))
+        mol, payload, window = molecule_of(problem)
         mf = scf.RHF(mol)
         mf.verbose = 0
         e_hf = float(mf.kernel())
@@ -71,6 +70,7 @@ class PySCFAdapter:
             require_converged(casci, "FCI")
             metadata |= {
                 "method": "FCI", "e_hf": e_hf, "n_electron": sum(electrons), "n_orbital": orbitals,
+                "active_space": [sum(electrons), orbitals],
             }
         if ecp := core_electrons(mol):
             metadata["core_electrons"] = ecp
