@@ -41,12 +41,15 @@ describe("literature comparison sheet", () => {
     expect(row?.textContent).toContain("-1.59928×10⁻¹ ± 1.00×10⁻⁶ g");
   });
 
-  it("says that the score compares numbers, and which system each row is for", async () => {
+  it("gives the distance, not a verdict on a run of another system", async () => {
     const sheet = await openSheet("chiral_condensate", "lattice-qcd", "g");
     await within(sheet).findByText("Buyens et al. 2014, m/g = 0.125");
     expect(sheet.textContent).toContain(
-      "Each published value is for the system its row names. The σ score compares two numbers; it tests the run only if the run is that system.",
+      "Each published value is for the system its row names. The distance in σ tests the run only if the run is that system.",
     );
+    // |-0.187 - -0.092019| / 0.012: the bundled run is at m/g = 0.1.
+    expect(sheet.textContent).toContain("7.92σ apart");
+    expect(sheet.textContent).not.toMatch(/consistent|tension|discrepant/);
     expect(sheet.textContent).toContain("One-flavour Schwinger model at m/g = 0.125");
   });
 
@@ -78,7 +81,7 @@ describe("HEP visualizer observables table", () => {
     },
   } as unknown as HepFrame;
 
-  it("shows each published value with its system and its paper", async () => {
+  it("lists each published value with its system and its paper", async () => {
     render(<ParticleObservablesTable frame={frame} />);
     fireEvent.click(screen.getByRole("button", { name: "Compare to literature" }));
     const links = await screen.findAllByRole("link", { name: /1411\.0020/ });

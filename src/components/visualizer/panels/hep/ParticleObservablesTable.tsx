@@ -4,8 +4,8 @@
  * Renders the per-frame `particle_obs` block with units, value,
  * uncertainty, and a "compare to literature" affordance that reads the
  * lattice-QCD references through the literature service (the compute API
- * with `VITE_API_URL`, the bundled fixture otherwise; P4-02) and shows every
- * published value of the observable with its system and its paper.
+ * with `VITE_API_URL`, the bundled fixture otherwise; P4-02) and lists every
+ * published value of these observables with its system and its paper.
  */
 
 import { useEffect, useState } from "react";
@@ -59,12 +59,10 @@ export function ParticleObservablesTable({ frame }: Props) {
               <th className="text-left">unit</th>
               <th className="text-left">uncertainty</th>
               <th className="text-left">status</th>
-              {showCompare ? <th className="text-left">literature</th> : null}
             </tr>
           </thead>
           <tbody>
             {entries.map(([name, obs]) => {
-              const published = (literature ?? []).filter((r) => r.observable === name);
               return (
                 <tr key={name} className="border-t border-border/50">
                   <td className="py-1">{name}</td>
@@ -76,18 +74,6 @@ export function ParticleObservablesTable({ frame }: Props) {
                       {obs.status}
                     </span>
                   </td>
-                  {showCompare ? (
-                    <td className="text-xs text-muted-foreground">
-                      {published.length === 0
-                        ? "—"
-                        : published.map((r) => (
-                            <div key={r.arxiv_id + r.source_label} title={r.notes}>
-                              {`${r.value} ± ${r.uncertainty} ${r.units}`} · {r.source_label}{" "}
-                              <ArxivLink id={r.arxiv_id} showIcon={false} />
-                            </div>
-                          ))}
-                    </td>
-                  ) : null}
                 </tr>
               );
             })}
@@ -95,8 +81,25 @@ export function ParticleObservablesTable({ frame }: Props) {
         </table>
       )}
       {showCompare && literature ? (
-        <div className="text-[10px] text-muted-foreground italic">
-          Published values, each for the system it names.
+        <div className="space-y-1 text-xs text-muted-foreground">
+          <div>Published values, each for the system it names:</div>
+          {entries.map(([name]) => {
+            const published = literature.filter((r) => r.observable === name);
+            return (
+              <div key={name}>
+                <span className="font-medium">{name}</span>
+                {published.length === 0 ? ": none" : null}
+                <ul className="ml-3">
+                  {published.map((r) => (
+                    <li key={r.arxiv_id + r.source_label} title={r.notes}>
+                      {`${r.value} ± ${r.uncertainty} ${r.units}`} · {r.source_label}{" "}
+                      <ArxivLink id={r.arxiv_id} showIcon={false} />
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            );
+          })}
         </div>
       ) : null}
     </div>
