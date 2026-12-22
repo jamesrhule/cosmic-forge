@@ -87,8 +87,21 @@ done: their stream waits, then replays the frames that were baked.
   only while the first burst is under way and it has not reported yet). One that never reports is sent
   everything as fast as its socket takes it.
 
-- **A socket nobody drains,** as of a laptop that fell asleep, is given up after 60 seconds in which it took nothing.
+- **A socket nobody drains,** as of a laptop that fell asleep, is given up after 60 seconds in which it took nothing, whether its run is being
+  computed or was baked long ago.
 - **In the page.** What it has not read yet is bounded too (512 frames), and it draws at a rate that leaves its thread free.
+
+## What a timeline may cost
+
+A timeline is made after its run is over, so the tenant's plan does not count the work, and the API unpacks it for every request. Both have a
+bound that no input of a run moves:
+
+- **Time.** A job has 120 seconds for the export once the run is completed, and as many for the bake. Then it is stopped, the run stays as it is, and
+  `detail` says so. The exports are written to stay far below: an OTOC run of any length is drawn at 128 times, the sparse solvers stop after
+  500 restarts, a Monte Carlo history is one pass over the draws, and a molecule's FCI is run again up to ten orbitals.
+- **Size.** A store holds at most 8 MiB unpacked. The worker bakes no larger one and the API opens none; a run whose timeline would be larger gets the
+  reason. The largest known ones have 1.4 MB (a spectrum of 1,024 levels in 64 frames) and 0.2 MB (a cosmology run).
+- **`max_frames`.** Only the frames asked for are unpacked into objects.
 
 `GET /metrics` counts `qcompass_viz_frames_sent_total` and `qcompass_viz_frames_dropped_total` per domain.
 

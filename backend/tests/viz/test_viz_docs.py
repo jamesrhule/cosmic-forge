@@ -17,10 +17,13 @@ import pytest
 from fastapi.routing import APIRoute, APIWebSocketRoute
 
 from cosmic_forge_viz import live, protocol, stream
+from cosmic_forge_viz.baker import MAX_STORE_BYTES
+from qfull_cm.viz_arrays import MAX_STEPS
 from ucgle_f1.jobs import JobQueue
 from ucgle_f1.m8_agent import principal, viz_routes
 from ucgle_f1.m8_agent.observability import MetricsRegistry
 from ucgle_f1.m8_agent.server import build_app
+from ucgle_f1.worker import TIMELINE_SECONDS
 
 REPO = Path(__file__).resolve().parents[3]
 DOCS = REPO / "docs"
@@ -61,6 +64,8 @@ def test_the_protocol_names_every_message_type_and_the_numbers_of_the_code() -> 
         f"every {viz_routes.LIVE_POLL_SECONDS:g} s", f"at most {stream.CAPACITY} messages",
         f"at most {viz_routes.WINDOW_FRAMES} frames", f"for {viz_routes.CLOSE_GRACE_SECONDS:g} seconds",
         f"after {viz_routes.SEND_SECONDS:g} seconds in which",
+        f"A job has {TIMELINE_SECONDS:g} seconds for the export", f"at most {MAX_STORE_BYTES >> 20} MiB unpacked",
+        f"drawn at {MAX_STEPS} times",
         principal.WS_PROTOCOL, "qcompass.bearer.", "qcompass.tenant.",
     ):
         assert said in PROTOCOL, said

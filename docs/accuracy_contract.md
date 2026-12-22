@@ -150,7 +150,7 @@ Every manifest has `transform_provenance`: a list of steps, each with the quanti
 ## What holds it
 
 - `backend/tests/viz/test_accuracy_contract.py`: every quantity's source can be imported, and the browser's copy (`src/lib/visualizer/accuracy-contract.json`) is this table.
-- `src/lib/__tests__/accuracyContract.test.ts`: no panel does arithmetic on a served quantity outside `displayTransforms.ts`.
+- `src/lib/__tests__/accuracyContract.test.ts`: nothing in the app does arithmetic on a served quantity, or puts a number of its own in its place, outside `displayTransforms.ts`.
 - `e2e/live/visualizer-accuracy.spec.ts`: on the page of a real run, every number that names a quantity is that number of the file the engine wrote, and no other number is shown.
 - `backend/tests/viz/test_live.py`: the frames of a run that is being computed are the baked timeline's.
 

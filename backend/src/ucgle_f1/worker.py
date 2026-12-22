@@ -87,7 +87,8 @@ MIN_JOB_TIMEOUT_SECONDS = _WAIT_POLL_SECONDS
 MAX_JOB_TIMEOUT_SECONDS = float(threading.TIMEOUT_MAX)
 _JOB_TIMEOUT_ENV = "QCOMPASS_JOB_TIMEOUT_SECONDS"
 # What a job may take for a timeline: from the end of the run to the end of its export,
-# or for a bake. The longest export of an accepted problem takes about 15 s of one core.
+# or for a bake. The exports take about 15 s of one core at most, or a part of what the run
+# took itself (a molecule's Hartree–Fock step, run again).
 TIMELINE_SECONDS = 120.0
 
 

@@ -89,8 +89,8 @@ def _codecs() -> list[Any]:
     return [GzipCodec(level=5)]
 
 
-# Unpacked size of the largest store. The six-panel timeline of a cosmology run has
-# 0.2 MB, and no accepted problem of another domain gives more than 2 MB.
+# Unpacked size of the largest store. The largest known timeline, a spectrum of 1,024
+# levels in 64 frames, has 1.4 MB, a cosmology run's 0.2 MB.
 MAX_STORE_BYTES = 8 * 1024 * 1024
 
 
