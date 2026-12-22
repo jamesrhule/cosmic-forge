@@ -32,7 +32,7 @@ def verdict(report: Path) -> tuple[bool, str]:
     (case,) = cases
     failure = case.find("failure")
     if failure is not None:
-        message = failure.get("message", "")
+        message = failure.get("message", "").split("\n[+")[0]  # pytest's "[+2 more lines; …"
         if message.startswith(("AssertionError", "assert ")):
             return True, f"The gap is open. {message}"
         return False, f"The test broke before its assertion: {message}"

@@ -50,6 +50,12 @@ def _allowed_by_the_dependency_review() -> set[str]:
     return {_name(purl.removeprefix("pkg:pypi/")) for purl in purls}
 
 
+def test_the_offline_dependency_review_allows_the_same_packages() -> None:
+    text = (REPO / "scripts/dependency_review_eval.cjs").read_text(encoding="utf-8")
+    purls = set(re.findall(r"pkg:pypi/([\w-]+)", text))
+    assert purls == _allowed_by_the_dependency_review()
+
+
 def test_there_is_an_example_runner() -> None:
     assert [runner.name for runner in RUNNERS if runner.name == "healpy"]
 
