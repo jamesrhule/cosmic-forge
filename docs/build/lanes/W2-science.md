@@ -282,7 +282,9 @@ Evidence: `docs/build/evidence/P2-04.md`. Status: **DONE**, merged with `build/w
 | `test_domain_result_labels.py::test_a_placeholder_quantum_path_never_reports_a_quantum_result` | a run that took the classical path had to be gravity or statmech | or "auto" (SCIENCE-27). Added: `stored["quantum_energy"] is None` |
 | `qfull-condmat …::test_resolve_path_hubbard_auto_falls_back` | `in {"ibm", "classical"}`, true for every environment | with the SDKs importable: classical while the kernel is a placeholder, `ibm` and `analog` once it has a name |
 
-Both copies of A-router-6 keep their tests and have three new ones with the real add-ons. No skip marker was added.
+| `test_provider_soft_import.py::test_list_backends_raises_when_sdk_absent_for_local_aer` | skipped where qiskit-aer is installed, which is every CI job now; `raises((ImportError, NotImplementedError))` | always runs, with the module hidden: `is_available()` is false, and `submit` raises an `ImportError` that names the extra |
+
+Both copies of A-router-6 keep their tests and have three new ones with the real add-ons. No skip marker was added, and one is gone.
 
 ### Removals with replacement
 
