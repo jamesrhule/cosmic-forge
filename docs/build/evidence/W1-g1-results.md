@@ -110,3 +110,14 @@ $ pytest -q -m "not slow" tests/test_domain_results.py tests/test_worker_memory.
     tests/test_r4_api_sse_ids.py tests/test_sdk_contract.py tests/test_deploy_config.py audit/agent
 219 passed   exit 0
 ```
+
+## After merging `build/w1-foundations` (`de5ad7a`)
+
+| Command | Result |
+|---|---|
+| `pytest -q -m "not slow" tests/test_domain_results.py tests/test_frontend_contract.py tests/test_lovable_contract.py tests/test_db_privileges.py tests/test_plan_limits.py tests/test_worker_queue.py tests/test_sdk_contract.py tests/test_worker_memory.py audit/agent` | exit 0: 237 passed |
+| `npx vitest run` | exit 0: 36 files, 346 passed |
+| `npx tsc --noEmit`; `npx prettier --check src e2e packages/ts` | exit 0; exit 0 |
+| `scripts/gen_sdk_types.sh` | no change |
+
+Not run after the merge: the browser suites and the rest of the backend suite.
