@@ -5,7 +5,6 @@ from __future__ import annotations
 from collections.abc import Iterator, Mapping
 
 import sympy as sp
-from sympy.calculus.euler import euler_equations
 
 from .. import engine, geometry
 from ..conventions import conventions
@@ -20,8 +19,24 @@ s = sp.Symbol("s", real=True)
 
 
 def _equation(lagrangian: sp.Expr, field: sp.Expr, variables: tuple[sp.Symbol, ...]) -> sp.Expr:
-    """The Euler–Lagrange expression ∂L/∂h − ∂(∂L/∂h′) + …: blind to total derivatives."""
-    return euler_equations(lagrangian, field, list(variables))[0].lhs
+    """The Euler–Lagrange expression Σ_I (−1)^|I| ∂_I (∂L/∂h_I): blind to total derivatives.
+
+    ``sympy.calculus.euler`` gives the same and takes twenty times as long here.
+    """
+    lagrangian = lagrangian.doit()
+    slots = {field: sp.Dummy("h")}
+    slots |= {D: sp.Dummy("dh") for D in lagrangian.atoms(sp.Derivative) if D.expr == field}
+    flat, back = lagrangian.xreplace(slots), {symbol: D for D, symbol in slots.items()}
+    total: sp.Expr = sp.Integer(0)
+    for D, symbol in slots.items():
+        orders = D.variable_count if isinstance(D, sp.Derivative) else ()
+        part = sp.diff(flat, symbol).xreplace(back)
+        for variable, count in orders:
+            if variable not in variables:
+                raise ValueError(f"{field} is differentiated in {variable}")
+            part = sp.diff(part, variable, count)
+        total += (-1) ** sum(count for _, count in orders) * part
+    return total
 
 
 def _gauss_bonnet() -> Derivation:
@@ -33,12 +48,9 @@ def _gauss_bonnet() -> Derivation:
     # One polarisation of a wave along z: h_xx = −h_yy = h, det e^h = 1.
     metric = sp.diag(sign[0], sign[1] * a**2 * sp.exp(s * h), sign[2] * a**2 * sp.exp(-s * h), sign[3] * a**2)
 
-    def second_order(e: sp.Expr) -> sp.Expr:
-        return sp.expand(sp.simplify(sp.diff(e, s, 2).subs(s, 0).doit() / 2))
-
-    scalar, gauss_bonnet = geometry.scalar_and_gauss_bonnet(metric, (t, x1, x2, z))
-    lagrangian = a**3 * (CONV.einstein_hilbert_action * M**2 * second_order(scalar)
-                         + CONV.gauss_bonnet_action * xi * second_order(gauss_bonnet))
+    scalar, gauss_bonnet = geometry.scalar_and_gauss_bonnet(geometry.second_order(metric, (t, x1, x2, z), s))
+    lagrangian = a**3 * (CONV.einstein_hilbert_action * M**2 * scalar
+                         + CONV.gauss_bonnet_action * xi * gauss_bonnet)
     hubble, d1, d2 = sp.diff(a, t) / a, sp.diff(xi, t), sp.diff(xi, t, 2)
     G_T, F_T = 1 - 4 * hubble * d1 / M**2, 1 - 4 * d2 / M**2
     target = M**2 / 4 * a**3 * (G_T * sp.diff(h, t) ** 2 - F_T * sp.diff(h, z) ** 2 / a**2)
@@ -92,7 +104,7 @@ def _gauss_bonnet() -> Derivation:
 def _chern_simons() -> Derivation:
     a = sp.Function("a", positive=True)(eta)
     hp, hc = sp.Function("h_plus", real=True)(eta, z), sp.Function("h_cross", real=True)(eta, z)
-    theta = sp.Function("vartheta", real=True)(eta)
+    theta, f_c = sp.Function("vartheta", real=True)(eta), sp.Function("f", real=True)(eta)
     u, v = sp.Function("u", real=True)(eta), sp.Function("v", real=True)(eta)
     lam = sp.Symbol("lam", integer=True)
     sign = CONV.metric
@@ -102,7 +114,7 @@ def _chern_simons() -> Derivation:
         [0, s * hc, sign[2] * (1 - s * hp), 0], [0, 0, 0, sign[3]]])
 
     x = (eta, x1, x2, z)
-    density = geometry.pontryagin_second_order(metric, x, s, CONV.epsilon_lower_0123)
+    density = geometry.pontryagin(geometry.second_order(metric, x, s), CONV.epsilon_lower_0123)
 
     def d(f: sp.Expr) -> sp.Expr:
         return sp.diff(f, eta)
@@ -125,15 +137,19 @@ def _chern_simons() -> Derivation:
 
     kinetic = d(u) ** 2 + d(v) ** 2 - k**2 * (u**2 + v**2)
     general = M**2 / 4 * a**2 * (d(hp) ** 2 + d(hc) ** 2 - e(hp) ** 2 - e(hc) ** 2)
-    action = average(general + CONV.kawai_kim_chern_simons_action * theta * density)
+
+    def action(coupling: sp.Expr) -> sp.Expr:
+        return average(general + coupling * density)
+
     q_kk = 1 - lam * k * d(theta) / (2 * M**2 * a**2)
+    q_f = 1 - 2 * lam * k * d(f_c) / a**2
     kg = sp.Symbol("q", positive=True)                                  # (k/a) ϑ̇/M_Pl²
     gb1, gb2 = sp.symbols("g_1 g_2", real=True)                         # 1 − G_T and 1 − F_T
     return Derivation(
         name="chern-simons-action",
         title="Q_λ from √−g [½ M_Pl² R + (1/16) ϑ(φ) RR̃] and the mode sum of ⟨RR̃⟩",
         dims={eta: -1, x1: -1, x2: -1, z: -1, k: 1, s: 0, lam: 0, M: 1, a.func: 0, hp.func: 0, hc.func: 0,
-              theta.func: 0, u.func: 0, v.func: 0, kg: 0, gb1: 0, gb2: 0},
+              theta.func: 0, f_c.func: -2, u.func: 0, v.func: 0, kg: 0, gb1: 0, gb2: 0},
         steps=(
             Step("density", density,
                  4 * ((d(d(hc)) + e(e(hc))) * d(e(hp)) - (d(d(hp)) + e(e(hp))) * d(e(hc))), (),
@@ -143,9 +159,13 @@ def _chern_simons() -> Derivation:
                  "√−g RR̃ = ∂_η[current] + ∂_z[…]: a constant ϑ changes nothing"),
             Step("helicity-sum", average(current), 2 * lam * k * kinetic, (),
                  "a⁴⟨RR̃⟩ = ∂_τ Σ_λ λk (|h_λ′|² − k²|h_λ|²) ⟨h_ij h_ij⟩ per mode; here ⟨h_ij h_ij⟩ = 2(u² + v²)"),
-            Step("tensor-coefficient", sp.expand(_equation(action, u, (eta,))),
+            Step("tensor-coefficient", sp.expand(_equation(action(CONV.kawai_kim_chern_simons_action * theta), u, (eta,))),
                  _equation(M**2 / 4 * a**2 * q_kk * kinetic, u, (eta,)), (),
                  "S_T = ¼ M_Pl² ∫ a² Q_λ (|h′|² − k²|h|²) with Q_λ = 1 − λ k ϑ′/(2 M_Pl² a²)"),
+            Step("covariant-f", sp.expand(_equation(action(M**2 / 4 * f_c), u, (eta,))),
+                 _equation(M**2 / 4 * a**2 * q_f * kinetic, u, (eta,)), (),
+                 "for ¼ M_Pl² f RR̃ the coefficient is 2 λ k f′/a²; the engine defines its f by the "
+                 "tensor action instead, Q_λ = G_T − λ k f′/a²"),
         ),
         recoveries=(
             # (1 − Q_λ)/((k/a) ϑ̇/M_Pl²) for λ = +1; ϑ′ = a ϑ̇.

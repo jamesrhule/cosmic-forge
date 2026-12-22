@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from dataclasses import dataclass
 from itertools import permutations, product
 
 import sympy as sp
@@ -44,19 +45,6 @@ def einstein(g: sp.Matrix, x: Sequence[sp.Symbol]) -> sp.Matrix:
     return ric - g * scalar / 2
 
 
-def scalar_and_gauss_bonnet(g: sp.Matrix, x: Sequence[sp.Symbol]) -> tuple[sp.Expr, sp.Expr]:
-    """(R, R² − 4 R_{mn}R^{mn} + R_{rsmn}R^{rsmn}) of a diagonal metric."""
-    if not g.is_diagonal():
-        raise ValueError("written for a diagonal metric")
-    riem, inv = riemann(g, x), g.inv()
-    ric = ricci(riem)
-    scalar = sum(inv[m, m] * ric[m, m] for m in _R)
-    ric2 = sum(inv[m, m] * inv[n, n] * ric[m, n] ** 2 for m, n in product(_R, repeat=2))
-    riem2 = sum(g[r, r] * inv[s, s] * inv[m, m] * inv[n, n] * riem[r, s, m, n] ** 2
-                for r, s, m, n in product(_R, repeat=4))
-    return scalar, scalar**2 - 4 * ric2 + riem2
-
-
 def box(field: sp.Expr, g: sp.Matrix, x: Sequence[sp.Symbol], volume: sp.Expr) -> sp.Expr:
     """∇^m ∇_m of a scalar; ``volume`` is √−g."""
     inv = g.inv()
@@ -71,55 +59,90 @@ def divergence(tensor: sp.Matrix, g: sp.Matrix, x: Sequence[sp.Symbol]) -> list[
                                                  for q in _R) for m in _R) for n in _R]
 
 
-# ── Second order in a perturbation, for RR̃ ───────────────────────────
+# ── Second order in a perturbation ───────────────────────────────────
 
 Series = tuple[sp.Expr, sp.Expr, sp.Expr]
+_MINUS: Series = (sp.Integer(-1), sp.Integer(0), sp.Integer(0))
+_HALF: Series = (sp.Rational(1, 2), sp.Integer(0), sp.Integer(0))
 
 
-def _times(a: Series, b: Series) -> Series:
-    return a[0] * b[0], a[0] * b[1] + a[1] * b[0], a[0] * b[2] + a[1] * b[1] + a[2] * b[0]
+def _times(*factors: Series) -> Series:
+    out = factors[0]
+    for b in factors[1:]:
+        a = out
+        out = (a[0] * b[0], a[0] * b[1] + a[1] * b[0], a[0] * b[2] + a[1] * b[1] + a[2] * b[0])
+    return out
 
 
 def _plus(*terms: Series) -> Series:
-    return tuple(sp.expand(sum(t[i] for t in terms)) for i in range(3))
+    return (sp.expand(sum(t[0] for t in terms)), sp.expand(sum(t[1] for t in terms)),
+            sp.expand(sum(t[2] for t in terms)))
 
 
 def _d(a: Series, x: sp.Symbol) -> Series:
-    return tuple(sp.diff(c, x) for c in a)
+    return sp.diff(a[0], x), sp.diff(a[1], x), sp.diff(a[2], x)
 
 
-def pontryagin_second_order(g: sp.Matrix, x: Sequence[sp.Symbol], s: sp.Symbol, eps_lower: int) -> sp.Expr:
+@dataclass(frozen=True)
+class SecondOrder:
+    """A metric g(s), its inverse and R^r_{smn} to order s²."""
+
+    lower: dict[tuple[int, int], Series]
+    upper: dict[tuple[int, int], Series]
+    riemann: dict[tuple[int, int, int, int], Series]
+
+
+def second_order(g: sp.Matrix, x: Sequence[sp.Symbol], s: sp.Symbol) -> SecondOrder:
+    """The curvature of ``g`` to order s², from the full Christoffel symbols."""
+    def series(e: sp.Expr) -> Series:
+        c = [sp.expand(sp.diff(e, s, n).subs(s, 0) / sp.factorial(n)) for n in range(3)]
+        return c[0], c[1], c[2]
+
+    lower = {(m, n): series(g[m, n]) for m, n in product(_R, repeat=2)}
+    inverse = g.inv()
+    upper = {(m, n): series(inverse[m, n]) for m, n in product(_R, repeat=2)}
+    G = {(r, m, n): _plus(*(
+        _times(_HALF, upper[r, q],
+               _plus(_d(lower[q, n], x[m]), _d(lower[q, m], x[n]), _times(_MINUS, _d(lower[m, n], x[q]))))
+        for q in _R)) for r, m, n in product(_R, repeat=3)}
+    R: dict[tuple[int, int, int, int], Series] = {}
+    for r, q, m, n in product(_R, repeat=4):
+        if m < n:
+            value = _plus(_d(G[r, n, q], x[m]), _times(_MINUS, _d(G[r, m, q], x[n])),
+                          *(_times(G[r, m, p], G[p, n, q]) for p in _R),
+                          *(_times(_MINUS, G[r, n, p], G[p, m, q]) for p in _R))
+            R[r, q, m, n], R[r, q, n, m] = value, _times(_MINUS, value)
+        elif m == n:
+            R[r, q, m, n] = (sp.Integer(0), sp.Integer(0), sp.Integer(0))
+    return SecondOrder(lower, upper, R)
+
+
+def scalar_and_gauss_bonnet(c: SecondOrder) -> tuple[sp.Expr, sp.Expr]:
+    """(R, R² − 4 R_{mn}R^{mn} + R_{rsmn}R^{rsmn}) at order s², for a diagonal metric."""
+    if any(m != n and any(c.lower[m, n]) for m, n in product(_R, repeat=2)):
+        raise ValueError("written for a diagonal metric")
+    up, down, riem = c.upper, c.lower, c.riemann
+    ric = {(q, n): _plus(*(riem[r, q, r, n] for r in _R)) for q, n in product(_R, repeat=2)}
+    scalar = _plus(*(_times(up[m, m], ric[m, m]) for m in _R))
+    ric2 = _plus(*(_times(up[m, m], up[n, n], ric[m, n], ric[m, n]) for m, n in product(_R, repeat=2)))
+    riem2 = _plus(*(_times(down[r, r], up[q, q], up[m, m], up[n, n], riem[r, q, m, n], riem[r, q, m, n])
+                    for r, q, m, n in product(_R, repeat=4)))
+    return scalar[2], sp.expand(_times(scalar, scalar)[2] - 4 * ric2[2] + riem2[2])
+
+
+def pontryagin(c: SecondOrder, eps_lower: int) -> sp.Expr:
     """√−g RR̃ at order s², with RR̃ = ½ ε^{abcd} R_{ab}^{rs} R_{cd rs}.
 
     ε_{0123} = ``eps_lower`` √−g, so ε^{0123} = −``eps_lower``/√−g and the density is
     free of √−g. R_{ab}^{rs} R_{cd rs} = −R^r_{s ab} R^s_{r cd}.
     """
-    def series(e: sp.Expr) -> Series:
-        return tuple(sp.expand(sp.diff(e, s, n).subs(s, 0) / sp.factorial(n)) for n in range(3))
-
-    down = {(m, n): series(g[m, n]) for m, n in product(_R, repeat=2)}
-    inverse = g.inv()
-    up = {(m, n): series(inverse[m, n]) for m, n in product(_R, repeat=2)}
-    half = (sp.Rational(1, 2), sp.Integer(0), sp.Integer(0))
-    minus = (sp.Integer(-1), sp.Integer(0), sp.Integer(0))
-    G = {(r, m, n): _plus(*(
-        _times(_times(half, up[r, q]),
-               _plus(_d(down[q, n], x[m]), _d(down[q, m], x[n]), _times(minus, _d(down[m, n], x[q]))))
-        for q in _R)) for r, m, n in product(_R, repeat=3)}
-    R: dict[tuple[int, int, int, int], Series] = {}
-    for r, q, m, n in product(_R, repeat=4):
-        if m < n:
-            value = _plus(_d(G[r, n, q], x[m]), _times(minus, _d(G[r, m, q], x[n])),
-                          *(_times(G[r, m, p], G[p, n, q]) for p in _R),
-                          *(_times(minus, _times(G[r, n, p], G[p, m, q])) for p in _R))
-            R[r, q, m, n], R[r, q, n, m] = value, _times(minus, value)
     total: sp.Expr = sp.Integer(0)
-    for a, b, c, d in permutations(_R):
-        e = -eps_lower * sp.LeviCivita(a, b, c, d)
+    for a, b, m, n in permutations(_R):
+        e = -eps_lower * sp.LeviCivita(a, b, m, n)
         for r, q in product(_R, repeat=2):
-            total += -sp.Rational(1, 2) * e * _times(R[r, q, a, b], R[q, r, c, d])[2]
+            total += -sp.Rational(1, 2) * e * _times(c.riemann[r, q, a, b], c.riemann[q, r, m, n])[2]
     return sp.expand(total)
 
 
-__all__ = ["box", "christoffel", "divergence", "einstein", "pontryagin_second_order", "ricci", "riemann",
-           "scalar_and_gauss_bonnet"]
+__all__ = ["SecondOrder", "box", "christoffel", "divergence", "einstein", "pontryagin", "ricci", "riemann",
+           "scalar_and_gauss_bonnet", "second_order"]

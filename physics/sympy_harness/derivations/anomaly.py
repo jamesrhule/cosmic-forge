@@ -39,15 +39,20 @@ def _adiabatic() -> Derivation:
     a = sp.Function("a", positive=True)(tau)
     g, dT, Dl = (sp.Function(n, real=True)(tau) for n in ("g", "delta_T", "Delta"))
     e = sp.Symbol("e", real=True)
-    Q = 1 - lam * k * e * g + e**2 * dT
-    z_e = a * sp.sqrt(Q)
-    omega_bar = k**2 * (1 + e**2 * Dl / Q) - e**2 * d(z_e, 2) / z_e
-    third = sum(sp.diff(omega_bar, e, n).subs(e, 0).doit() / sp.factorial(n) for n in range(4))
+    q = e**2 * dT - lam * k * e * g
+    inverse_Q = 1 - q + q**2 - q**3                      # 1/Q for Q = 1 + q, up to ε⁴
     aH = d(a) / a
+    friction = aH + d(q) * inverse_Q / 2                 # z′/z, and z″/z = (z′/z)′ + (z′/z)²
+    omega_bar = k**2 * (1 + e**2 * Dl * inverse_Q) - e**2 * (d(friction) + friction**2)
+
+    def to_third_order(expr: sp.Expr) -> sp.Expr:
+        expanded = sp.expand(expr)
+        return sum(expanded.coeff(e, n) for n in range(4))
+
+    third = to_third_order(omega_bar)
     # wkb-bracket over Ωz² to ε³: Ω² = Ω̄² and Ω′ = 0 up to ε⁴, and 1/Ω = 1/k on a bracket that starts at ε².
-    bracket = 2 * lam / (a**2 * Q) * (omega_bar - k**2 + e**2 * (d(z_e) / z_e) ** 2)
-    summed = sum(sp.diff(bracket.subs(lam, sign), e, n).subs(e, 0).doit() / sp.factorial(n)
-                 for sign in (1, -1) for n in range(4))
+    bracket = 2 * lam * inverse_Q / a**2 * (omega_bar - k**2 + e**2 * friction**2)
+    summed = to_third_order(bracket.subs(lam, 1)) + to_third_order(bracket.subs(lam, -1))
 
     # De Sitter space with constant Θ: x = −kτ = k/(aH), and σ = λΘ/8 is kept to first order.
     # Y = k|u|² = 1 + 1/x² + σ Y₁ and Ω̄²/k² = 1 − 2/x² + σ/x (tensor-mode-equation).

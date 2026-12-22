@@ -40,11 +40,12 @@ def verify(args: argparse.Namespace) -> int:
         derivations.extend(load_registry(path))
         return []
 
-    findings += _guarded("INV-081", "registry", lambda: load(args.registry))
+    if not (args.only and set(args.only) <= set(PARTS)):
+        findings += _guarded("INV-081", "registry", lambda: load(args.registry))
+        if not derivations and not findings:
+            findings.append(Finding("INV-081", "registry", "fail", "no derivations to verify"))
     if args.also is not None:
         findings += _guarded("INV-081", "registry", lambda: load(args.also))
-    if not derivations and not findings:
-        findings.append(Finding("INV-081", "registry", "fail", "no derivations to verify"))
     if args.only:
         unknown = set(args.only) - {d.name for d in derivations} - set(PARTS)
         findings += [Finding("INV-081", name, "fail", "nothing to verify has this name") for name in sorted(unknown)]
