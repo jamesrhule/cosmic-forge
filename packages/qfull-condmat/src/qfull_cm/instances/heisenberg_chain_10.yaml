@@ -1,5 +1,6 @@
 # Heisenberg L=10 isotropic chain — exact-diag baseline.
-# Ground state energy per site: -0.4438... (Bethe ansatz limit).
+# The infinite periodic chain has 1/4 - ln 2 = -0.4431 per site
+# (cond-mat/9809163, Eq. 13); this open chain of ten sites has -0.4258.
 kind: heisenberg
 backend_preference: classical
 shots: 1

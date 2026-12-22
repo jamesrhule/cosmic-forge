@@ -35,7 +35,7 @@ sibling. CI enforces with both a grep guard and
 | Check | Description |
 |---|---|
 | S-cm-1 | Hubbard 4×4 (U=4) DMRG ground-state energy within 1 mHa of exact diag |
-| S-cm-2 | Heisenberg chain L=10 ED ground state matches the canonical −0.4438... per site |
+| S-cm-2 | Heisenberg chain L=10 (open) ED ground-state energy per site lies in [-0.50, -0.40]; the infinite chain has 1/4 - ln 2 = -0.4431 (cond-mat/9809163, Eq. 13) |
 | S-cm-3 | OTOC fidelity vs classical reference within 5% on the L=8 short-chain reference |
 | S-cm-4 | OTOC chain-length feasibility flag set when L > 24 (memory bound) |
 | S-cm-5 | ProvenanceRecord present + classical_reference_hash recorded |

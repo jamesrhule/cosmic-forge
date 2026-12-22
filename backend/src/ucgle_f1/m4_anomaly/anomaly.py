@@ -96,9 +96,8 @@ class AnomalyResult:
     # Physical path: the independent V4 route's ΔN_L (``v4_route.py``), same
     # units as ``delta_N_L``. Legacy path: an unnormalised Ω_gw^± indicator.
     delta_Q_A_V4: float | None
-    # Legacy: trapezoid vs quad of the proxy. Physical (S6): what the
-    # fourth-order subtraction leaves unconverged, i.e. ``uv_band_sensitivity``
-    # (the share of the regularised n_L at the band's UV end).
+    # Legacy: trapezoid vs quad of the proxy. Physical (S6): the share of the
+    # regularised n_L at the band's UV end, i.e. ``uv_band_sensitivity``.
     adiabatic_residual: float
     # P1-04 quadrature cross-check of the k-integral: mpmath.quad at 30
     # digits vs scipy.integrate.quad on the same interpolated integrand.

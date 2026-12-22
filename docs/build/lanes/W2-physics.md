@@ -75,7 +75,7 @@ Numbers are proposals; the coordinator numbers them in the ledger.
 
 ## P1-07: a computed uncertainty budget
 
-Evidence: `docs/build/evidence/P1-07.md`. Base: `6ac897d`, with `build/w2-integration` @ `3762063` merged in.
+Evidence: `docs/build/evidence/P1-07.md`. Base: `6ac897d`, with `build/w2-integration` @ `32fda95` merged in.
 
 ### What exists now
 
@@ -123,6 +123,7 @@ Numbers are proposals; the coordinator numbers them in the ledger.
 | `test_tensor_validity.py::test_the_default_run_is_inside_the_valid_range` | `_budget_total(pr).total == approx(2.4515e-3)` | `> 1e5` and S9 is FAIL | the constant again |
 | `test_tensor_validity.py::test_the_truncation_estimate_is_the_measured_error_of_f_gb` | `_budget_total(pr).schemeSystematic >= v.truncation` | the budget's component `== v.truncation`; the sum is NaN | these runs have θ_grav = 0, so no lepton number and no relative change of one |
 | `test_run_result_optional_fields.py::UNFILLED` | listed `eta_B.budget_components` as null | without it | it is filled |
+| `test_w2_res_api.py::test_the_uncertainty_budget_is_called_nominal_where_it_is_shown`, now `test_a_budget_that_was_not_computed_is_not_a_number_where_it_is_shown` | S9's value and S5's tolerance are 2.45e-3 and say "nominal", and so does the schema | without computed components S9 fails with no value and names them, S5's tolerance is 1e-4, and the schema's numbers are nullable | W2-RES wrote it as the interim for this ticket ("until then"). Its text `BUDGET_IS_NOMINAL` went with the constants |
 | `test_adapter_matches_direct_pipeline_eta_b.yml` | `audit_passed: 12` | `audit_passed: 11` | S9 fails on the computed budget |
 
 ### Removals with replacement

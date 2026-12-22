@@ -119,10 +119,11 @@ ISING = _ising(4, 1.0, 0.8)
 # (domain, problem, the energy as the problem's name defines it). None: no
 # independent value is possible, so the run must be marked another way.
 KINDS: dict[str, tuple[str, dict[str, Any], float | None]] = {
-    # Szabo and Ostlund's full CI in the minimal basis: -1.1373 near 0.74 Å.
-    "chemistry.FCI": ("chemistry", {"molecule": "H2"}, -1.1373),
+    # H2 / STO-3G at 0.74 Å, computed from the basis set without PySCF in
+    # packages/qfull-chemistry/tests/test_h2_reference.py.
+    "chemistry.FCI": ("chemistry", {"molecule": "H2"}, -1.137283834),
     # Two electrons: CCSD is already exact and (T) is zero.
-    "chemistry.CCSD(T)": ("chemistry", {"molecule": "H2", "reference": "CCSD(T)"}, -1.1373),
+    "chemistry.CCSD(T)": ("chemistry", {"molecule": "H2", "reference": "CCSD(T)"}, -1.137283834),
     "condmat.heisenberg": (
         "condmat", {"kind": "heisenberg", "heisenberg": {"L": 6, "J": 1.3, "Jz": 0.7 * 1.3, "boundary": "periodic"}},
         _spin_chain(6, [(i, (i + 1) % 6, 1.3) for i in range(6)], jz=0.7),
@@ -204,7 +205,7 @@ def test_an_energy_that_is_not_the_problem_s_says_so(name: str, tmp_path: Any) -
         ), name
         return
     assert energies.classical_energy == stored["classical_energy"], "shown as computed (R6)"
-    tolerance = 1e-4 if short == "chemistry" else 1e-9
+    tolerance = 1e-6 if short == "chemistry" else 1e-9
     differs = energies.classical_energy != pytest.approx(expected, abs=tolerance)
     if differs:
         assert energies.classical_note, f"{name}: {energies.classical_energy}, expected {expected}, and no note"
@@ -338,3 +339,15 @@ def test_a_quantum_path_that_names_no_kernel_is_not_believed() -> None:
         assert "placeholder" in quantum(metadata).quantum_note, metadata
     real = quantum({"sqd": {"kernel": "qiskit-addon-sqd", "shots": 10_000}})
     assert (real.quantum_energy, real.quantum_note) == (-1.1, None)
+
+
+def test_a_core_potential_is_named_beside_the_energy() -> None:
+    """g2-ecp: with one, the "total energy" leaves out the core electrons."""
+    result = {
+        "classical_energy": -297.23, "classical_method": "CCSD(T)",
+        "instance": {"problem": {"molecule": "HI"}},
+        "metadata": {"classical": {"n_electron": 26, "n_orbital": 40, "core_electrons": {"I": 28}}},
+    }
+    energies = result_fields("chemistry", {"result": result})["energies"]
+    note = energies["classical_note"] if isinstance(energies, dict) else energies.classical_note
+    assert note is not None and "28 core electrons of I" in note

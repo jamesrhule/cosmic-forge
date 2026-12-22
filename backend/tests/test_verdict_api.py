@@ -168,13 +168,26 @@ def test_one_restricted_report_is_served_as_it_is(client: TestClient, keys) -> N
     assert [row["domain"] for row in body["rows"]] == ["hep.lattice"]
 
 
+REPORT = (
+    "generated_at: 2026-12-01T00:00:00Z\ncutoff_days: 90\n"
+    "verdicts: [{{domain: hep, status: DELIVERED, criteria: {}}}]\n"
+)
+
+
 @pytest.mark.parametrize("content", [
     "verdicts: [{domain: hep}]\ngenerated_at: 2026-12-01T00:00:00+00:00\n",
     "generated_at: yesterday\nverdicts: []\n",
     "verdicts: [{domain: phlogiston, status: DELIVERED, criteria: []}]\ngenerated_at: 2026-12-01T00:00:00Z\n",
     "just a string\n", "a: [unclosed\n",
     "verdicts: []\ngenerated_at: 2026-12-01T00:00:00\n",
-], ids=["no-status", "no-date", "unknown-domain", "not-a-mapping", "not-yaml", "no-time-zone"])
+    # g1api-verdict-502: these were a 500.
+    REPORT.format("[met, met]"), REPORT.format("[[name, met]]"), REPORT.format("yes"), REPORT.format("[null]"),
+    "verdicts: hep\ngenerated_at: 2026-12-01T00:00:00Z\ncutoff_days: 90\n", "- verdicts\n",
+    # Statuses are the pipeline's rule, not a word somebody wrote.
+    REPORT.format("[]"), REPORT.format("[{name: one, met: false}]"), REPORT.format("[{name: one, met: 'yes'}]"),
+], ids=["no-status", "no-date", "unknown-domain", "not-a-mapping", "not-yaml", "no-time-zone",
+        "criteria-are-text", "criteria-are-lists", "criteria-are-a-word", "criteria-are-null",
+        "verdicts-are-a-word", "a-list", "delivered-without-criteria", "delivered-with-one-unmet", "met-is-text"])
 def test_a_broken_report_says_so_and_is_never_skipped(client: TestClient, keys, content: str) -> None:
     """An older report must not be served as the latest in place of one that cannot be read."""
     _run_pipeline(_verdict_dir())
@@ -183,6 +196,33 @@ def test_a_broken_report_says_so_and_is_never_skipped(client: TestClient, keys, 
     assert r.status_code == 502, r.text
     assert r.json()["detail"]["code"] == "UPSTREAM_FAILURE"
     assert "newer.yaml" in r.json()["detail"]["message"]
+
+
+def test_a_hand_written_report_in_the_pipeline_s_shape_is_synthetic_and_never_the_latest(
+    client: TestClient, keys,
+) -> None:
+    """g1api-verdict-502, second half: any file with a ``verdicts`` key was served as the pipeline's."""
+    headers = _auth(_token(keys, "admin-user"))
+    _run_pipeline(_verdict_dir())
+    latest = client.get("/api/qcompass/verdict", headers=headers).json()
+    (_verdict_dir() / "newer.yaml").write_text(
+        REPORT.format("[{name: one, met: true}]").replace("2026-12-01", "2999-01-01"), encoding="utf-8",
+    )
+    assert client.get("/api/qcompass/verdict", headers=headers).json() == latest
+    by_id = client.get("/api/verdict/newer", headers=headers)
+    assert by_id.status_code == 200 and by_id.json()["synthetic"] is True
+    assert "synthetic" not in latest
+
+
+def test_a_report_edited_after_the_pipeline_wrote_it_is_refused(client: TestClient, keys) -> None:
+    _run_pipeline(_verdict_dir())
+    report = _verdict_dir() / "verdict_report.yaml"
+    text = report.read_text(encoding="utf-8")
+    edited = text.replace("met: false", "met: true").replace("status: PENDING", "status: DELIVERED", 1)
+    assert edited != text
+    report.write_text(edited, encoding="utf-8")
+    r = client.get("/api/qcompass/verdict", headers=_auth(_token(keys, "admin-user")))
+    assert r.status_code == 502 and "verdict_report.yaml" in r.json()["detail"]["message"], r.text
 
 
 def test_signed_out_is_401(client: TestClient) -> None:

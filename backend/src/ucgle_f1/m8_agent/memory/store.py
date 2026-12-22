@@ -19,6 +19,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Iterable, Literal, Optional, get_args
+from urllib.parse import unquote
 
 from sqlalchemy import Uuid, text
 from sqlmodel import Field, Session, SQLModel, select
@@ -48,16 +49,84 @@ _SECRET_KEY_PARTS = ("token", "secret", "password", "apikey")
 # secret under a harmless key, in an error message or in the unparsed
 # argument text of a model's tool call. The API's own bearer secrets
 # (approval tokens appr_..., API tokens qcompass-tok_..., memory/store.py and
-# auth.py), JWTs, Supabase secret keys and provider keys (sk-...).
+# auth.py), JWTs, Supabase secret keys and provider keys (sk-...), in any
+# letter case, percent-encoded, wrapped over lines (ops5-redaction), and any
+# number of them after one another.
+_CHAR = r"[A-Za-z0-9_-]"
+# Not inside a word, or right after an escape such as the \n that JSON inside a string has.
+_START = r"(?:(?<![A-Za-z0-9])|(?<=\\[bfnrtv0])|(?<=\\x[0-9a-f]{2})|(?<=\\u[0-9a-f]{4}))"
+_KEY_PREFIXES = ("appr_", "qcompass-tok_", "sb_secret_", "sk-")
+_NEXT_KEY = "|".join(map(re.escape, _KEY_PREFIXES))
+# A line break and indent, or one written as \n; never the one between a token and the next.
+_BREAK = rf"(?:\\{{1,4}}[rn]|[\r\n]){{1,4}}[ \t]{{0,40}}(?!{_NEXT_KEY})"
+# A key that goes on after a break goes on for a while; a sentence does not.
+_MORE = rf"(?:{_CHAR}|{_BREAK}(?=[A-Za-z0-9_.-]{{20}}))"
+
+
+def _key(prefix: str, length: str) -> str:
+    """``prefix`` and ``length`` token characters, each of which may start a new line."""
+    start = rf"(?:{_BREAK})?".join(map(re.escape, prefix))
+    return rf"{start}(?:(?:{_BREAK})?{_CHAR}){{{length}}}"
+
+
 _TOKEN_SHAPED = re.compile(
-    r"(?<![A-Za-z0-9])(?:"
-    r"appr_[A-Za-z0-9_-]+"
-    r"|qcompass-tok_[A-Za-z0-9_-]+"
-    r"|eyJ[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]*"
-    r"|sb_secret_[A-Za-z0-9_-]+"
-    r"|sk-[A-Za-z0-9_-]{16,}"
-    r")"
+    "(?=[aqs])" + _START + "(?:" + "|".join((
+        _key("appr_", "1,22") + f"{_CHAR}*",  # token_urlsafe(16) is 22 characters
+        _key("qcompass-tok_", "1,32") + f"{_CHAR}*",  # token_urlsafe(24) is 32
+        _key("sb_secret_", "1,31") + f"{_CHAR}*",
+        _key("sk-", "16") + f"{_MORE}*",
+    )) + ")",
+    re.IGNORECASE,
 )
+# JWTs are looked for inside one dotted run at a time: one expression for the
+# whole of it takes quadratic time on text like "-eyJ-eyJ-eyJ...".
+_DOTTED_RUN = re.compile(rf"(?<![A-Za-z0-9_.-])(?=[A-Za-z0-9_.-])(?:{_MORE}|\.)+", re.IGNORECASE)
+_DOT = re.compile(r"\.")
+_JWT_HEAD = re.compile("(?=e)" + _START + "eyJ[^.]{4}", re.IGNORECASE)
+_JWT_ON_THE_NEXT_LINE = re.compile(rf"(?<![.\r\n])({_BREAK})(?=eyJ)", re.IGNORECASE)
+
+
+def _redact_jwts(run: re.Match[str]) -> str:
+    """A dotted run without its JWTs.
+
+    The parts between the dots need not line up with the tokens: of two JWTs
+    on two lines, the middle part is the signature of the first, a line break
+    and the header of the second. So whatever begins like a JWT and has a
+    payload is taken out with the two parts after it, inside another JWT too.
+    """
+    text, stop = run.string, run.end()
+    ends = [*(m.start() for m in _DOT.finditer(text, run.start(), stop)), stop]
+    starts = [run.start(), *(end + 1 for end in ends[:-1])]
+    last = len(ends) - 1
+    spans: list[list[int]] = []
+    for i in range(last):
+        head = _JWT_HEAD.search(text, starts[i], ends[i])
+        if head is None or ends[i + 1] - starts[i + 1] < 4:
+            continue
+        end = ends[min(i + 2, last)]
+        if spans and head.start() <= spans[-1][1]:
+            spans[-1][1] = end
+        else:
+            spans.append([head.start(), end])
+    out, written = [], run.start()
+    for begin, end in spans:
+        following = (f"{m[1]}{_REDACTED}" for m in _JWT_ON_THE_NEXT_LINE.finditer(text, begin, end))
+        out += [text[written:begin], _REDACTED, *following]
+        written = end
+    return "".join([*out, text[written:stop]])
+
+
+def _redact_text(text: str) -> str:
+    """``text`` without token-shaped parts; as it was written if it has none."""
+    plain = text
+    for _ in range(3):  # a URL inside a URL is encoded twice
+        if "%" not in plain:
+            break
+        plain = unquote(plain)
+    redacted = _TOKEN_SHAPED.sub(_REDACTED, _DOTTED_RUN.sub(_redact_jwts, plain))
+    return text if redacted == plain else redacted
+
+
 # A provider that cannot parse a tool call's arguments passes the text on as
 # {"_raw": "<text>"} (models/openai.py, local_*.py); secrets in it have no
 # key to be found by, so the whole text is redacted.
@@ -74,6 +143,8 @@ def redact_secrets(value: Any) -> Any:
     round 5), and an unparsed-arguments ``_raw`` value is replaced whole.
     String keys get the same token-shaped replacement (a token used as a key);
     two keys that become equal stay apart (``[redacted]#2``), so no value is lost.
+    What JSON has no type for is written by ``json.dumps(default=str)``, so it
+    becomes that text here and is redacted like any other.
     """
     if isinstance(value, dict):
         out: dict[Any, Any] = {}
@@ -83,15 +154,15 @@ def redact_secrets(value: Any) -> Any:
         return out
     if isinstance(value, (list, tuple)):
         return [redact_secrets(v) for v in value]
-    if isinstance(value, str):
-        return _TOKEN_SHAPED.sub(_REDACTED, value)
-    return value
+    if value is None or isinstance(value, bool | int | float):
+        return value
+    return _redact_text(str(value))
 
 
 def _redact_key(key: Any, taken: dict[Any, Any]) -> Any:
     if not isinstance(key, str):
         return key
-    redacted = _TOKEN_SHAPED.sub(_REDACTED, key)
+    redacted = _redact_text(key)
     candidate, n = redacted, 2
     while candidate in taken:
         candidate, n = f"{redacted}#{n}", n + 1

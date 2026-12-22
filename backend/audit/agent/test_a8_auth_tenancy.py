@@ -479,10 +479,7 @@ def test_tenant_list_needs_only_the_verified_jwt(
 _TENANT_FREE = {
     "GET /healthz": "liveness probe",
     "GET /readyz": "readiness probe",
-    "GET /metrics": "Prometheus scrape (A9)",
     "GET /api/benchmarks": "public catalogue, no credential",
-    "GET /api/qcompass/literature/lattice-qcd": "public reference values",
-    "GET /api/qcompass/literature/nuclear": "public reference values",
     "GET /api/qcompass/tenants": "lists the caller's tenants from the JWT alone",
     "GET /api/qcompass/verdict": "platform admin role, not a tenant role",
     "GET /api/verdict/{verdict_id}": "platform admin role, not a tenant role",
