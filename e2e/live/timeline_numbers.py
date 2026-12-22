@@ -67,6 +67,10 @@ def expected(path: str, source_path: str | None, frames: list[int]) -> dict[str,
         "panels": {"visualizer-sgwb": [f"frame {int(root['sgwb'].attrs['frame'])}"],
                    "visualizer-anomaly": [f"frame {int(root['anomaly'].attrs['frame'])}"]},
     }
+    if source is not None:
+        # The provenance panel: what the two solutions the axis joins have where they meet.
+        join = json.loads(source.attrs["join"])
+        out["join"] = {f"cosmology.join.{name}": [text(join[name])] for name in sorted(join)}
     with_modes = int(root["modes"].attrs["frames"])
     reheating = meta["phase_boundaries"]["reheating"][0]
     for i in frames:
@@ -74,7 +78,10 @@ def expected(path: str, source_path: str | None, frames: list[int]) -> dict[str,
         row: dict[str, list[str]] = {"cosmology.tau": [f"{n:.2f}"]}
         for name in COUPLINGS:
             value = float(root[f"frames/{name}"][i])
-            if source is not None and math.isfinite(value):
+            if not math.isfinite(value):
+                assert i >= reheating, "the engine has the couplings up to the end of inflation"
+                continue  # the panel says that there are none
+            if source is not None:
                 _in_source(source, name, n, value)
             row[f"cosmology.{name}"] = [text(value)]
         if i < with_modes:

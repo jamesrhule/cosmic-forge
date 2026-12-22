@@ -52,7 +52,9 @@ test.describe("cosmology regression", () => {
     const response = await page.goto("/visualizer/kawai-kim-natural");
     expect(response?.status()).toBe(200);
     // Panel landmarks from the six-panel workbench.
-    await expect(page.getByText("source").first()).toBeVisible();
+    await expect(page.getByTestId("visualizer-gb-window")).toContainText("inflation");
+    await expect(page.getByTestId("phase-space-note")).toContainText("16 modes");
+    await expect(page.getByTestId("visualizer-sgwb")).toContainText("end of M3's window");
     await expect(page.getByText("integrand · ∫ up to k, share of the band")).toBeVisible();
     await expect(page.getByText(/chiral GW → η_B/)).toBeVisible();
     await expect(page.getByText(/F1 · Scalar–GB–CS \(primary\)/)).toBeVisible();

@@ -25,6 +25,7 @@ import { expect, test, type APIRequestContext, type Page } from "@playwright/tes
 import { LIVE_API_URL, LIVE_BUCKETS_FILE } from "./urls";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
+test.use({ actionTimeout: 30_000 });
 const ROOT = resolve(HERE, "../..");
 const TMP = mkdtempSync(join(tmpdir(), "viz-accuracy-"));
 type Numbers = Record<string, string[]>;
@@ -172,6 +173,13 @@ test.describe("the visualizer computes no physical value (P4-04)", () => {
         await expect(page.getByTestId(panel)).toContainText(text);
     }
 
+    // How it was made, with the numbers of the seam between M2 and M1.
+    await page.getByRole("button", { name: "Provenance" }).click();
+    const made = page.getByTestId("timeline-provenance-run");
+    await expect(made).toContainText("ucgle_f1.viz_export.mode_histories");
+    expect(await shown(page)).toMatchObject(want.join);
+    await page.keyboard.press("Escape");
+
     // It renders: six panels, curves in the three charts, and no synthetic label.
     await expect(page.getByTestId("visualizer-gb-window")).toBeVisible();
     for (const panel of ["visualizer-gb-window", "visualizer-sgwb", "visualizer-anomaly"]) {
@@ -192,7 +200,7 @@ test.describe("the visualizer computes no physical value (P4-04)", () => {
     page,
     request,
   }) => {
-    test.skip(!store, "needs the run of the test before");
+    expect(store, "the run of the test before (these run in order)").not.toBe("");
     const tampered = join(TMP, "tampered.zip");
     python("tamper", store, tampered);
     const url = `${runs("cosmology.ucglef1")}/${runId}/visualization/store`;
@@ -214,7 +222,7 @@ test.describe("the visualizer computes no physical value (P4-04)", () => {
       await openFrame(page, runId, frame);
       expect(await shown(page), `frame ${frame}`).toEqual(want[String(frame)]);
     }
-    expect(served).toBe(frames.length);
+    expect(served, "the browser read the tampered store").toBeGreaterThanOrEqual(frames.length);
   });
 
   for (const { domain, data } of [

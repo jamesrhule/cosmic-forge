@@ -1,6 +1,7 @@
 import { FileSearch } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Served } from "@/components/visualizer/served";
 import type { VisualizationTimeline } from "@/types/visualizer";
 
 /**
@@ -15,7 +16,6 @@ export function TimelineProvenance({ timelines }: { timelines: VisualizationTime
         <Button
           size="sm"
           variant="ghost"
-          aria-label="How these numbers were made"
           title="How these numbers were made"
           data-testid="timeline-provenance"
         >
@@ -61,6 +61,34 @@ function RunProvenance({ timeline }: { timeline: VisualizationTimeline }) {
           </li>
         ))}
       </ul>
+      <p data-testid="timeline-join">
+        The axis puts two solutions side by side: M2&apos;s inflation and M1&apos;s expansion, which
+        starts from its own energy density. They meet at 0 by that convention only.{" "}
+        <Served
+          quantity="cosmology.join.H_end_M2"
+          value={engine.join.H_end_M2}
+          label="H at M2’s end:"
+        />{" "}
+        M_Pl,{" "}
+        <Served
+          quantity="cosmology.join.H_start_M1"
+          value={engine.join.H_start_M1}
+          label="at M1’s start:"
+        />{" "}
+        M_Pl.{" "}
+        <Served
+          quantity="cosmology.join.T_at_equality_GeV"
+          value={engine.join.T_at_equality_GeV}
+          label="T where ρ_r = ρ_φ in M1:"
+        />{" "}
+        GeV,{" "}
+        <Served
+          quantity="cosmology.join.T_reh_input_GeV"
+          value={engine.join.T_reh_input_GeV}
+          label="the configured T_reh:"
+        />{" "}
+        GeV.
+      </p>
       {Object.entries(engine.refusals).map(([what, why]) => (
         <p key={what}>
           Not published: <span className="font-mono">{what}</span>. {why}

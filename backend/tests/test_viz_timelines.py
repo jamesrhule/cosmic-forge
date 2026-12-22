@@ -322,6 +322,8 @@ class _Storage:
                 return httpx.Response(200, json={"signedURL": f"/object/sign/{name}?token=t-{name[-20:]}"})
             if req.url.params.get("token") != f"t-{name[-20:]}":
                 return httpx.Response(400, json={"error": "InvalidJWT"})
+            if name not in self.objects:
+                return httpx.Response(400, json={"statusCode": "404", "error": "not_found"})
             return httpx.Response(200, content=self.objects[name])
         if not keyed:
             return httpx.Response(403, json={"error": "Unauthorized"})
@@ -381,6 +383,26 @@ def test_a_second_bake_replaces_the_first_object(api: Any, storage: _Storage) ->
     ((second,),) = _sql("select storage_path from public.baked_timelines where run_id = %s", run_id)
     assert first != second
     assert [p for p in storage.objects if p.startswith("viz-timelines/")] == [second]
+
+
+def test_the_runbooks_statement_bakes_a_lost_timeline_again(api: Any, storage: _Storage) -> None:
+    """docs/ops/dr-runbook.md B: the statement as written there, for one run."""
+    client, headers = api
+    run_id = _submit(client, headers, "chemistry.molecular", H2)
+    worker = Worker(JobQueue(), ("cpu",))
+    assert worker.run_once() and worker.run_once()
+    kept = _viz(client, headers, "chemistry.molecular", run_id)
+    for name in [p for p in storage.objects if p.startswith("viz-timelines/")]:
+        del storage.objects[name]
+    url = f"/api/qcompass/domains/chemistry.molecular/runs/{run_id}/visualization"
+    assert client.get(url, headers=headers).status_code == 502
+
+    runbook = (Path(__file__).resolve().parents[2] / "docs" / "ops" / "dr-runbook.md").read_text(encoding="utf-8")
+    (statement,) = [s for s in re.findall(r"```sql\n(.*?)```", runbook, flags=re.S) if "'viz.bake'" in s]
+    assert "/* affected ids */" in statement
+    _sql(statement.replace("/* affected ids */", f"'{run_id}'"))
+    assert worker.run_once()
+    assert _viz(client, headers, "chemistry.molecular", run_id)["frames"] == kept["frames"]
 
 
 def test_no_client_role_reads_or_writes_a_baked_timeline() -> None:

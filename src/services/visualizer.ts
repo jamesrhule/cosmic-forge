@@ -79,8 +79,8 @@ export interface NoTimeline {
  * a browser can write to it for its own runs: showing that would pass it off as
  * computed (R7, critic-forged-timeline).
  *
- * @endpoint GET /api/qcompass/domains/cosmology.ucglef1/runs/{id}/visualization/store
- * @endpoint GET /api/qcompass/domains/cosmology.ucglef1/runs/{id}/visualization
+ * @endpoint GET /api/qcompass/domains/{domain}/runs/{id}/visualization/store
+ * @endpoint GET /api/qcompass/domains/{domain}/runs/{id}/visualization
  */
 export async function getComputedTimeline(
   runId: string,

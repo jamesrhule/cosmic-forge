@@ -42,6 +42,7 @@ interface EngineManifest {
     phase_conditions: Partial<Record<Phase, string>>;
     axis: EngineTimelineMeta["axis"];
     refusals: EngineTimelineMeta["refusals"];
+    join: EngineTimelineMeta["join"];
     lepton: { n_L: number | null; Y_L: number | null; eta_B: number | null };
     display: EngineTimelineMeta["display"];
     active_terms: Partial<Record<Phase, string[]>>;
@@ -233,6 +234,7 @@ export async function readTimelineStore(
         phaseSegments: meta.phase_segments,
         phaseConditions: meta.phase_conditions,
         refusals: meta.refusals,
+        join: meta.join,
         display: meta.display,
         contractVersion: manifest.contract_version,
         transformProvenance: manifest.transform_provenance,

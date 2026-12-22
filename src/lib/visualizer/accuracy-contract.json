@@ -248,6 +248,42 @@
       ],
       "note": "Null with the engine's reason when η_B is refused."
     },
+    "cosmology.join.H_end_M2": {
+      "unit": "M_Pl",
+      "source": "ucgle_f1.viz_export.cosmology_source",
+      "display": [
+        "identity",
+        "select"
+      ],
+      "note": "At ε_H = 1 on M2's trajectory."
+    },
+    "cosmology.join.H_start_M1": {
+      "unit": "M_Pl",
+      "source": "ucgle_f1.viz_export.cosmology_source",
+      "display": [
+        "identity",
+        "select"
+      ],
+      "note": "Where M1's expansion starts."
+    },
+    "cosmology.join.T_at_equality_GeV": {
+      "unit": "GeV",
+      "source": "ucgle_f1.viz_export.cosmology_source",
+      "display": [
+        "identity",
+        "select"
+      ],
+      "note": "At ρ_r = ρ_φ in M1."
+    },
+    "cosmology.join.T_reh_input_GeV": {
+      "unit": "GeV",
+      "source": "ucgle_f1.viz_export.cosmology_source",
+      "display": [
+        "identity",
+        "select"
+      ],
+      "note": "The run's configuration."
+    },
     "domain.tau": {
       "unit": "stated by the manifest's axis",
       "source": "cosmic_forge_viz.domain_frames.domain_frames",

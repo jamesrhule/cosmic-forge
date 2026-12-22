@@ -35,6 +35,7 @@ vi.mock("@/lib/fixtures", () => ({
 
 import { getRunFixtureSummary, listRunFixtureSummaries } from "@/services/simulator";
 import { getVisualization } from "@/services/visualizer";
+import { showsSyntheticRun } from "@/lib/fixtureBadge";
 import { Route as VisualizerLayoutRoute } from "@/routes/visualizer";
 
 const KK_COUPLINGS = JSON.parse(readFileSync(resolve(root, "runs/kawai-kim-natural.json"), "utf8"))
@@ -138,5 +139,19 @@ describe("cosmology run fixture badges (Decisions 13a, 16)", () => {
   it("an id with no bundled fixture is not a bundled run", async () => {
     expect(await getRunFixtureSummary("f2-nieh-yan-demo")).toBeNull();
     expect(await getRunFixtureSummary("qc_real_1")).toBeNull();
+  });
+
+  // The home page's F1 summary (e2e/synthetic-fixture-badge.spec.ts has the page itself).
+  it("the home summary is badged while the form holds a made-up run's couplings, and only then", async () => {
+    const all = await listRunFixtureSummaries();
+    const failed = all.find((s) => s.id === "failing-run")!.couplings!;
+    expect(showsSyntheticRun(failed, all)).toBe(true);
+    expect(showsSyntheticRun({ ...failed, xi: failed.xi * 2 }, all)).toBe(false);
+    // Engine output is not made up, and input values alone never are.
+    expect(showsSyntheticRun(KK_COUPLINGS, all)).toBe(false);
+    expect(showsSyntheticRun(failed, [])).toBe(false);
+    // A fixture that can't be read counts, whatever the form holds.
+    h.broken.set("runs/gb-off-control.json", new Error("ASSETS miss"));
+    expect(showsSyntheticRun(KK_COUPLINGS, await listRunFixtureSummaries())).toBe(true);
   });
 });

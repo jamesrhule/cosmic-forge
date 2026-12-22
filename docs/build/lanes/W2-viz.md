@@ -143,3 +143,125 @@ Coverage is kept or raised in each.
   means: P4-04's accuracy contract.
 - `femoco-toy`'s made-up classical energy stands in a fixture whose engine has no classical reference. It is labelled synthetic; the number
   was not touched.
+
+## P4-04: visualizer on real runs
+
+Status: see `docs/build/evidence/P4-04.md` (the done-when check and its result).
+
+| Item of the ticket | State | Where |
+|---|---|---|
+| HDF5 writer from `PipelineResult` and domain results | done, no edit in M1 to M6 | `ucgle_f1/viz_export.py`, `viz_source.py`; `viz_arrays` in each `packages/qfull-*` plugin |
+| Baker reads real run output, Zarr v3 in `viz-timelines` | done: job kind `viz.bake`, enqueued when a run is completed | `cosmic_forge_viz/real.py`, `domain_frames.py`, `ucgle_f1/worker.py`, `artifacts.py` |
+| `zarrita` in the browser | done, no WebAssembly (gzip chunks) | `src/lib/visualizer/zarrTimeline.ts` |
+| `ACCURACY_CONTRACT`, `transform_provenance` in every manifest | done; a manifest without provenance can't be written | `cosmic_forge_viz/accuracy_contract.py`, copied to `src/lib/visualizer/accuracy-contract.json` |
+| k-grid downsampling that keeps the tachyonic band | done | `cosmic_forge_viz/downsample.py::k_grid_indices` |
+| Phase boundaries | done, with one departure: ε_H = 1 is M2's, not M1's (decision 13) | `viz_export.py` |
+| No `bake_synthetic` in the run endpoint | done; it stays in the CLI, the standalone developer server and the demo generator, all labelled | `m8_agent/viz_routes.py` |
+| The cosmology fixtures' results | the three F1 runs are engine output with the refused η_B; the four F2 to F7 demos stay synthetic and labelled | `scripts/gen_cosmology_fixtures.py` |
+| The differences the browser computed (P4-03's "Remaining") | computed in Python: σ and Δ, Q − C and chemical accuracy, V(ψ); the plaquette means are gone | `m8_agent/comparisons.py`, `potential_preview.py` |
+
+### Decisions (proposals for a Decision-by-build number)
+
+11. **A run leaves its visualization file after it is completed, and that can't change the run.**
+    - *Decision.* The job writes the HDF5 source once the result is stored and then enqueues `viz.bake`. If either step fails, the run stays
+      completed and its page says why there is no timeline. What is left of a finished run doesn't count against the tenant's limit of
+      concurrent jobs.
+    - *Why.* A drawing must not cost a result, and on the free plan (one job) the export would have blocked the next run.
+    - *Pinned by.* `test_viz_timelines.py`; `test_plan_limits.py`.
+12. **The API serves a timeline only if it is the one the worker made.**
+    - *Decision.* A new service-only table, `baked_timelines`, holds the object's path, its SHA-256, its manifest and a signed read token. The
+      route compares the digest and answers 502 otherwise. The API still holds no service-role key (SEC-L5). The older `viz_timelines` table,
+      which a browser may write, is not read for a computed run.
+    - *Why.* `critic-forged-timeline`: a user can write to the bucket for its own runs.
+    - *Pinned by.* `test_viz_timelines.py`, `test_db_privileges.py`, `test_security_gate1.py`.
+13. **The timeline's axis is N − N_end, and it joins M2 and M1 by convention only.**
+    - *Decision.* 0 is ε_H = 1 on M2's trajectory. The ticket names M1 for this boundary, but M1 starts after inflation, at ε_H = 1.5, so it
+      has none. Reheating to radiation is ρ_r = ρ_φ in M1 (N = 8.91 for the benchmark). The sphaleron phase starts at T = 131.7 GeV, the
+      value M5 freezes at; M1 stops at N = 30, above it, so its equations are solved further and must agree with the run's own solution where
+      both exist. The Provenance panel gives what the two solutions have at the seam: H = 2.93·10⁻⁶ M_Pl at M2's end and 1.83·10⁻⁵ M_Pl at
+      M1's start, and 5.40·10¹² GeV at equality where the configuration says T_reh = 1.5·10⁹ GeV.
+    - *Why.* The panels show the phases of one run on one axis; the engine has no single solution through the end of inflation.
+    - *Pinned by.* `test_viz_export.py`; `visualizer-accuracy.spec.ts` (the four numbers).
+14. **The GB window is where a mode of the run has ω² < 0.** A run without such a mode (the benchmark, with ξ = 0.0085) has no `gb_window`
+    phase, and nothing is drawn in its place. *Pinned by* `test_viz_export.py` on a run with ξ = −10⁷, modes 0 to 4.
+15. **n_L and n_L/s are withheld with η_B.** They are proportional to it (Decision 23: the refusal with its reason). The anomaly panel shows
+    the integrand and what share of the band's total has accumulated up to each k. It shows no cut-off line and no scan over one.
+    *Pinned by* `test_viz_export.py`, `visualizerTamper.test.tsx` "a refused η_B is never a number".
+16. **Each run is drawn on its own abscissae.** With two runs the panels used to pair values by index, so the partner's stood at this run's k,
+    f or τ. *Pinned by* `visualizerTamper.test.tsx`, `visualizer-accuracy.spec.ts`.
+17. **What the engine has no number for is said, not filled.** After inflation the coupling panel reads "no couplings after inflation" and
+    the phase space "No modes here". A kernel that keeps nothing to draw (Hubbard, zN and SU(2), NCSM, FeMoco) gives its reason, and the
+    page shows it. *Pinned by* `test_viz_timelines.py`, `surface.test.tsx`.
+18. **A contract quantity is printed in an element that names it** (`data-contract`). That is what lets a test compare the page with the HDF5
+    file, and find a number without a name. *Pinned by* `visualizer-accuracy.spec.ts`.
+19. **V(ψ) in the Configurator comes from M2, over the API.** `POST /api/qcompass/potential/preview`, built-in kinds only; a custom expression
+    is compiled only by a run, in its own process. A build without the API draws the bundled parameter sets, which the same function computed,
+    and says so for any other. The browser's copy of the three potentials is deleted. *Pinned by* `test_potential_preview.py`,
+    `potential-preview-chart.test.tsx`.
+20. **The form no longer calls ξ = 0 inadmissible.** `validity.ts` refused ξ ≤ 0 as "must be positive", so the bundled decoupling control could
+    not be run from the page. It is a range check on inputs now, and says so. A negative ξ, which the engine accepts, is still refused by the
+    form's schema (`configSchema.ts`). *Pinned by* `validity.test.ts`, `synthetic-fixture-badge.spec.ts` "home F1 summary: …".
+21. **The cost badge is a measurement.** It showed an invented number that moved with ξ (18 CPU·min at standard). It is now the CPU time of
+    the benchmark at each precision (0.19, 0.38 and 2.78 min here), with what was measured in its title. *Written by*
+    `scripts/measure_run_cpu.py`.
+22. **In a local stack the buckets are a directory** (`QCOMPASS_ARTIFACT_DIR`), read only with `QCOMPASS_ENV=dev`, as anonymous access is.
+    *Pinned by* `test_deploy_config.py`.
+
+### Corrected tests
+
+Each pinned the synthetic frames or results this ticket replaces, or a value the browser worked out. Coverage is kept or raised.
+
+| Test | Old | New | Why the old one was wrong |
+|---|---|---|---|
+| `test_security_gate1.py::test_l4_visualization_requires_a_run_of_the_callers_tenant` | the owner's run answers `n_frames >= 1` | `status == "not-baked"` | a run without a timeline was given made-up frames |
+| the same file, `test_b2_visualization_frames_are_labelled_synthetic` | frames with `synthetic: true` | `test_b2_a_run_without_a_timeline_gets_no_stand_in_frames`: no frame, `synthetic: false`, a reason | the same |
+| `test_domain_results.py::test_the_synthetic_visualization_carries_the_run_s_own_flags` | flags on synthetic frames | `test_the_visualization_carries_the_run_s_own_flags`, on the frames baked from the run | the same |
+| the same file, `test_a_gravity_result_without_the_learned_flag_stays_unflagged` | the last block read synthetic frames | `GravityFrame()` has no flag of its own (None, so the panels stay withheld) | the schema's default was `False`, which reads "first-principles" |
+| `test_path_guards.py` (visualization) | `{400, 404}` | 400, and the new store route too | tightened |
+| `test_worker_queue.py::test_provenance_is_a_row_and_a_run_artifacts_object` | exactly one upload, and the run's only job | exactly one provenance upload, and the `qcompass.run` job | a run now also uploads its visualization file and has a `viz.bake` job |
+| `test_api_hardening.py::test_openapi_document_is_valid_and_every_route_is_typed` | every 2xx body is typed JSON, an event stream or text | or exactly a binary `application/zip`, which only the store route declares | a new kind of answer, declared in the document |
+| `unit/test_natural_benchmark.py::test_fixture_carries_the_benchmark_parameters` | `synthetic is True` | `False`, with the script that computed it; the benchmark's parameters unchanged | Decision 23 |
+| `syntheticFixtures.test.ts` | all four cosmology runs and every artefact say `synthetic: true` | the three F1 runs and their files are listed by name; they must say `false`, name the script that computed them, and hold the refusal | Decision 23 |
+| `cosmologyFixtureBadges.test.ts`, `syntheticLabels.test.tsx`, `e2e/synthetic-fixture-badge.spec.ts` | a badge on every bundled cosmology run | none on the three, one on each demo and on the failed run | the same |
+| `etaB.test.ts`, `etaBDisplay.test.tsx`, `cosmologyResult.test.tsx`, `e2e/domain-results.spec.ts` | the bundled run's η_B is 6.10·10⁻¹⁰ | the bundled run's is the engine's refusal; a published value is tested on one written into the test (5.5·10⁻¹⁰) | that number was the observed one, not a result |
+| `visualizerApiMode.test.tsx` | "No six-panel timeline yet (P4-04)"; "which says that no timeline is stored…" | the engine's reason; while it is being made the page asks again and then draws the run's own store, without a fixture | the timeline exists now |
+| `literatureComparison.test.tsx`, `apiRuns.test.tsx` | σ computed by the sheet from mocked rows | the sheet shows the comparison the run holds, even one that isn't the difference; the arithmetic is tested in `test_comparisons.py` | the browser computed a result |
+| `potentialEvaluator.test.ts` (deleted) | the browser's V(ψ) against M2's vectors | `test_potential_preview.py` (the route against the formulas), `test_potential_vectors.py`, `potential-preview-chart.test.tsx` (13 tests: what is drawn is what the engine sent) | the evaluator is gone |
+| `configDefaults.test.ts` | two tests through `samplePotential` | the same two through the bundled previews | the same |
+| `validity.test.ts` "flags ξ ≤ 0 as a hard error" | `error` for ξ = 0 | ξ = 0 and ξ < 0 pass; \|ξ\| > 1 warns for either sign | decision 20 |
+| `e2e/cosmology-regression.spec.ts` | "τ (e-folds)", "integrand · running ∫"; colours from h₊ and h₋ of the JSON | "N − N_end (e-folds)", the new caption, the refusal, no "synthetic"; colours from the frame's own chirality | the page draws engine output |
+| `e2e/live/workbench-live.spec.ts` "cosmology visualizers list real runs…" | "No six-panel timeline is stored for this run." | the run's own six panels | the same. `/fixtures/formulas/F1-F7.json`, the equations of the formula panel, is allowed: it is reference text and the page had never been drawn in this build (`dataSource.test.ts` already allowed it) |
+
+### Removals with replacement
+
+| Removed | Replaced by |
+|---|---|
+| the API's synthetic frames for a run (`_bake`, `synthetic-bake`) | the run's baked timeline, or the reason there is none |
+| `public/fixtures/visualizations/{kawai-kim-natural,starobinsky-standard,gb-off-control}.json` | `.zarr.zip` of the same names, computed |
+| the made-up results of the three F1 runs (η_B 6.1·10⁻¹⁰, 5.78·10⁻¹⁰, 1.02·10⁻¹⁴; F_GB 0.42, 0.31, 0) | the engine's: η_B refused, F_GB 2.04·10⁻¹⁶, 1.75·10⁻¹⁸, 2.04·10⁻¹⁶ |
+| `src/lib/potentialEvaluator.ts`, its test and `__tests__/fixtures/potential-preview.m2.json` | `services/potentialPreview.ts`, the preview route, `src/lib/potential-previews.json` |
+| `estimateCost` in `cost-badge.tsx` | `run-cpu-minutes.json` |
+| σ, Δ and the comparability rules in `LiteratureCompareSheet.tsx`; Q − C and the 1.6 mHa verdict in `energy-comparison-card.tsx` | `m8_agent/comparisons.py` |
+| the mean over z of the gauge plaquettes, computed in the panel | one plane at a time, chosen by the reader |
+| link widths of the lepton-flow diagram for a computed run | equally thin links: the four quantities have different units. The demos' widths are served with their frames |
+
+### Shared and other lanes' files touched
+
+- Engine side: `jobs.py`, `worker.py`, `plans.py`, `artifacts.py`, `adapters/qcompass.py`, `m8_agent/{qcompass_routes,server,api_models,
+  domain_results,contract_routes}.py`, `packages/qcompass-core/src/qcompass_core/{wire,viz}.py`, `packages/qfull-*/src/*/{sim,classical,
+  viz_arrays}.py`. `qcompass_routes.py`, `worker.py`, `domain_results.py` and `contract_routes.py` are edited by lane res-backend too.
+- `openapi.json` and the generated SDK: regenerate with `scripts/gen_sdk_types.sh`, never merge by hand.
+- Migration `20261223110000_qcompass_viz_timelines_baked.sql`, on the timestamp W2-BASE reserved for this ticket.
+- `.env.example`, `.prettierignore`, `scripts/live_stack.py`, `README.md`. No lock and no `pyproject.toml` changed.
+
+### What others need
+
+- **Coordinator.** The three R19 baselines wait for the end of the lane (`r19-rebaseline-w2.md`).
+- **P1-04, P1-05.** When η_B is published the lepton panel shows n_L, n_L/s and η_B by itself: `viz_export.cosmology_source` writes them unless
+  the run refuses η_B. Run `scripts/gen_cosmology_fixtures.py` afterwards; its slow test fails until then.
+- **P1-06.** The spectrum's panel keeps its placeholder note while `f_Hz_is_placeholder` is true. A new spectrum field needs a line in
+  `cosmology_source`, in `ACCURACY_CONTRACT` and in `zarrTimeline.ts`, and the contract file written again.
+- **P2-06 to P2-11.** A new kernel's timeline is a `viz_arrays(instance, result)` in the plugin and a builder in `domain_frames.py`. Without one
+  the page says that there is none.
+- **P4-05.** `baked_timelines` and the store route are what a figure can be made from; `read_baked` gives the frames. The live stream of a
+  running job isn't there: a timeline is baked when the run is over.

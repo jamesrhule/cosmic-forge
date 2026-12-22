@@ -115,6 +115,10 @@ _COSMOLOGY = (
        note="n_L/s at reheating. Withheld with η_B, which is proportional to it."),
     _q("cosmology.lepton_flow.eta_B_running", "1", "ucgle_f1.m7_infer.pipeline.eta_B_refusal",
        note="Null with the engine's reason when η_B is refused."),
+    _q("cosmology.join.H_end_M2", "M_Pl", f"{_EXPORT}.cosmology_source", note="At ε_H = 1 on M2's trajectory."),
+    _q("cosmology.join.H_start_M1", "M_Pl", f"{_EXPORT}.cosmology_source", note="Where M1's expansion starts."),
+    _q("cosmology.join.T_at_equality_GeV", "GeV", f"{_EXPORT}.cosmology_source", note="At ρ_r = ρ_φ in M1."),
+    _q("cosmology.join.T_reh_input_GeV", "GeV", f"{_EXPORT}.cosmology_source", note="The run's configuration."),
 )
 
 _DOMAINS = (

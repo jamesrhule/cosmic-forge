@@ -95,6 +95,19 @@ function arithmeticOn(name: string, text: string): string[] {
       const field = reads(node.left) ?? reads(node.right);
       if (field) report(node, field);
     }
+    if (ts.isPrefixUnaryExpression(node) && node.operator === ts.SyntaxKind.MinusToken) {
+      const field = reads(node.operand);
+      if (field) report(node, field);
+    }
+    // A fold over a served array is a new number: a mean, a sum, an integral.
+    if (
+      ts.isCallExpression(node) &&
+      ts.isPropertyAccessExpression(node.expression) &&
+      /^reduce(Right)?$/.test(node.expression.name.text)
+    ) {
+      const field = reads(node.expression.expression);
+      if (field) report(node, field);
+    }
     if (
       ts.isCallExpression(node) &&
       ts.isPropertyAccessExpression(node.expression) &&
@@ -130,6 +143,8 @@ describe("no view computes a physical value (P4-04)", () => {
     ["a chirality ratio", "const r = (m.h_plus_re - m.h_minus_re) / total;"],
     ["a norm", "const p = Math.hypot(m.h_plus_re, m.h_plus_im);"],
     ["a mean", "for (const c of snap.chirality) { acc += c; } const m = a + snap.chirality[0];"],
+    ["the other helicity's sign", "const minus = -frame.A_plus;"],
+    ["a mean by reduce", "const m = snap.chirality.reduce((a, c) => a + c, 0) / n;"],
     ["an energy difference", "const d = quantum_energy - classical_energy;"],
     ["a distance in σ", "const s = Math.sqrt(measured.uncertainty ** 2 + 1);"],
     ["an integral", "sum += frame.integrand[i] * dk;"],

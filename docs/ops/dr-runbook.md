@@ -25,15 +25,20 @@
 
 ### B. Storage bucket loss (`viz-timelines`, `run-artifacts`)
 
-1. Snapshot timelines are large but regenerable from the source `run_results` payload.
-2. Mark affected runs as `status = 'failed'` and re-enqueue `viz.bake` jobs:
+1. `viz-timelines` lost, `run-artifacts` intact: a timeline is baked from the
+   HDF5 file its run left in `run-artifacts` (P4-04). Queue the bake again; the
+   run keeps its status and its result:
    ```sql
-   insert into public.jobs (tenant_id, kind, payload, run_id, created_by, compute_class)
-   select r.tenant_id, 'viz.bake', '{}'::jsonb, r.id, r.author_user_id, 'cpu'
-     from public.runs r
-    where r.id in ( /* affected ids */ );
+   insert into public.jobs (tenant_id, kind, payload, run_id, compute_class)
+   select t.tenant_id, 'viz.bake', jsonb_build_object('source_path', t.source_path), t.run_id, 'cpu'
+     from public.baked_timelines t
+    where t.run_id in ( /* affected ids */ );
    ```
-3. Communicate via `/status`.
+2. `run-artifacts` lost too: the file is gone and the stored result does not hold
+   what it held (the modes at every time). Submit the run's configuration again
+   as a new run. Provenance is still in `public.run_provenance`.
+3. Until then the API answers 502 for a missing object and the page says so.
+4. Communicate via `/status`.
 
 ### C. Secret leak (service-role key, JWT secret)
 

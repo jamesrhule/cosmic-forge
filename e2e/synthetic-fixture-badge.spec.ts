@@ -68,11 +68,15 @@ test.describe("cosmology fixture badges (Decisions 13a, 16, 23)", () => {
       await expect(header).toBeVisible();
       await expect(header.getByTestId("synthetic-fixture-badge")).toHaveCount(0);
       await expect(page.getByTestId("lepton-flow-refusal")).toContainText("η_B not published:");
-      await expect(page.locator("[data-panel]").or(header).first()).toBeVisible();
-      await page.getByRole("button", { name: "Provenance" }).click();
-      await expect(page.getByRole("dialog")).toContainText(
-        "ucgle_f1.m7_infer.couplings.coupling_profile",
-      );
+      // The server renders the button; a click counts once the page is hydrated.
+      const made = page.getByRole("dialog");
+      await expect(async () => {
+        if (!(await made.isVisible()))
+          await page.getByRole("button", { name: "Provenance" }).click();
+        await expect(made).toContainText("ucgle_f1.m7_infer.couplings.coupling_profile", {
+          timeout: 2_000,
+        });
+      }).toPass();
     });
   }
 
@@ -100,43 +104,22 @@ test.describe("cosmology fixture badges (Decisions 13a, 16, 23)", () => {
     await expect(header.getByTestId("synthetic-fixture-badge")).toHaveCount(1);
   });
 
-  test("home F1 summary: no badge for an engine run's couplings, a badge for a made-up run's", async ({
-    page,
-  }) => {
+  // While the form holds a made-up run's couplings the badge is there, which no control
+  // of the page can reach exactly any more: cosmologyFixtureBadges.test.ts has the rule.
+  test("home F1 summary: no badge for an engine run's couplings", async ({ page }) => {
     await page.goto("/");
     const summary = page.getByTestId("f1-summary-header");
     await expect(summary).toBeVisible();
     const badge = summary.getByTestId("synthetic-fixture-badge");
     await expect(badge).toHaveCount(0);
     await expect(page.locator("[data-panel]")).toHaveCount(3); // hydrated: a click counts now
+    // Their couplings are starobinsky-standard's and gb-off-control's.
     for (const benchmark of [/Starobinsky R² \(standard couplings\)/, /GB decoupling control/]) {
       await page.getByRole("button", { name: /Load from benchmark/ }).click();
       await page.getByRole("button", { name: benchmark }).click();
       await expect(badge).toHaveCount(0);
     }
-    // The failed demo run is made up: while the form holds its couplings, the badge is there.
-    const { couplings } = fixture<{ config: { couplings: Record<string, number> } }>(
-      "runs/failing-run.json",
-    ).config;
-    const field = (label: string) =>
-      page
-        .getByText(label, { exact: true })
-        .locator("xpath=ancestor::div[.//input[@inputmode='decimal']][1]")
-        .locator("input[inputmode='decimal']");
-    for (const [label, value] of [
-      ["ξ — GB / CS coupling", couplings.xi],
-      ["θ_grav (rad)", couplings.theta_grav],
-      ["f_a", couplings.f_a],
-      ["M⋆", couplings.M_star],
-      ["M₁", couplings.M1],
-      ["S_E2", couplings.S_E2],
-    ] as const) {
-      await field(label).first().fill(String(value));
-      await field(label).first().blur();
-    }
-    await expect(badge).toHaveText(LABEL);
-    await field("ξ — GB / CS coupling").first().fill("0.0123");
-    await field("ξ — GB / CS coupling").first().blur();
-    await expect(badge).toHaveCount(0);
+    // ξ = 0 is the control and can be run (the form used to refuse it).
+    await expect(page.getByRole("button", { name: /Run simulation/ })).toBeEnabled();
   });
 });
