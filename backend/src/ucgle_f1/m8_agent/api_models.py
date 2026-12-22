@@ -148,6 +148,10 @@ class ScanEnvelope(_Out):
 
 class ScanListResponse(_Out):
     scans: list[ScanEnvelope]
+    unreadable: list[str] = Field(
+        default_factory=list,
+        description="Ids of stored scans that are not in this shape, so they are left out of `scans`.",
+    )
 
 
 # ── Media types for non-JSON routes ────────────────────────────

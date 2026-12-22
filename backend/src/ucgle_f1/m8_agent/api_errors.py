@@ -16,6 +16,7 @@ import it instead of keeping their own copies (R20).
 
 from __future__ import annotations
 
+import json
 import logging
 import os
 from typing import Any
@@ -30,6 +31,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from sqlalchemy.exc import OperationalError
 
+from .._paths import UnsafePathError
 from ..db.engine import DatabaseNotConfigured
 from ..domain import ServiceError
 from ..m2_scalar.check import CompileCapacityError
@@ -169,6 +171,27 @@ def _from_http_exception(exc: StarletteHTTPException) -> JSONResponse:
     return error_response(exc.status_code, code, str(detail), headers=headers)
 
 
+def unusable_json(body: Any) -> str | None:
+    """Why no store, child process or response can hold ``body``, else None.
+
+    JSON may escape half a surrogate pair, which cannot be encoded again, and
+    may nest further than it can be written again.
+    """
+    try:
+        json.dumps(body, ensure_ascii=False).encode()
+    except UnicodeEncodeError:
+        return "text is not valid Unicode"
+    except RecursionError:
+        return "it is nested too deeply"
+    return None
+
+
+def require_usable_json(body: Any) -> None:
+    """422 for a body that :func:`unusable_json` names a reason for."""
+    if (reason := unusable_json(body)) is not None:
+        raise HTTPException(422, detail={"code": "INVALID_INPUT", "message": f"invalid request: {reason}"})
+
+
 def install_error_handlers(app: FastAPI) -> None:
     """Route every error path through :class:`ErrorEnvelope`."""
 
@@ -195,6 +218,10 @@ def install_error_handlers(app: FastAPI) -> None:
         if exc.code not in HTTP_STATUS_FOR_CODE:
             return await _unexpected(req, exc)
         return error_response(status_for(exc.code), exc.code, str(exc))
+
+    @app.exception_handler(UnsafePathError)
+    async def _unsafe_path(_req: Request, exc: UnsafePathError) -> JSONResponse:
+        return error_response(400, "BAD_REQUEST", str(exc))
 
     @app.exception_handler(CompileCapacityError)
     async def _compile_capacity(_req: Request, exc: CompileCapacityError) -> JSONResponse:
@@ -311,5 +338,7 @@ __all__ = [
     "error_response",
     "install_error_handlers",
     "max_body_bytes",
+    "require_usable_json",
     "status_for",
+    "unusable_json",
 ]

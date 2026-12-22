@@ -24,7 +24,7 @@ PACKAGES = Path(__file__).resolve().parents[2]
 def _marker(tmp_path: Path) -> tuple[Path, str]:
     """A file, and an expression that would create it."""
     marker = tmp_path / "evaluated"
-    return marker, f"open({str(marker)!r},'w').close()"
+    return marker, f"__import__('pathlib').Path({str(marker)!r}).touch()"
 
 
 @pytest.mark.parametrize("template", [

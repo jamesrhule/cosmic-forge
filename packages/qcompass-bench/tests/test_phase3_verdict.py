@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 import json
+import os
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
+import yaml
+from qcompass_core.report_seal import seal_state
 
 from qcompass_bench.phase3_verdict import (
     render_markdown,
@@ -177,6 +180,61 @@ def test_verdict_pipeline_never_deletes_audit_artifacts(
     )
     after = sorted(p.name for p in (fake_artifacts / "chemistry").iterdir())
     assert before == after
+
+
+def _old_log(repo: Path, text: str) -> None:
+    log = repo / "acceptance" / "sprint1-baseline.log"
+    log.write_text(text)
+    old = (datetime.now(UTC) - timedelta(days=45)).timestamp()
+    os.utime(log, (old, old))
+
+
+@pytest.mark.parametrize("plugin", ["cosmology.ucglef1", "hep"])
+def test_every_plugin_can_be_delivered(fake_repo: Path, fake_artifacts: Path, plugin: str) -> None:
+    """g1pass-verdict-cosmology: the plugin ``cosmology.ucglef1`` files its
+    evidence under ``cosmology``, where the verdict never looked."""
+    short = plugin.split(".")[0]
+    _seed_provenance(fake_artifacts, short, n=3)
+    _old_log(fake_repo, f"{plugin} green\n")
+    (fake_repo / "docs" / "qcompass" / "references.bib").write_text(
+        f"@article{{qcompass-{short}-somebody-2019,\n  title = {{A paper}}\n}}\n",
+    )
+    for advantage in ({plugin: True}, {short: True}):
+        (verdict,) = run_verdict(
+            domains=[plugin], artifacts_root=fake_artifacts, repo_root=fake_repo,
+            quantum_advantage_overrides=advantage,
+        ).verdicts
+        assert verdict.domain == plugin, "the report keeps the plugin's name"
+        assert verdict.status == "DELIVERED", verdict.criteria
+
+
+@pytest.mark.parametrize("bib", [
+    "% @article{qcompass-hep-x-2024 would count\n", "@article{other-2024, note={see qcompass-hep-x-2024}}\n",
+    "@article{qcompass-hepatology-2024, title={x}}\n",
+])
+def test_only_an_entry_of_the_domain_is_its_citation(fake_repo: Path, fake_artifacts: Path, bib: str) -> None:
+    (fake_repo / "docs" / "qcompass" / "references.bib").write_text(bib)
+    (verdict,) = run_verdict(domains=["hep"], artifacts_root=fake_artifacts, repo_root=fake_repo).verdicts
+    assert not next(c for c in verdict.criteria if "citation" in c.name).met
+
+
+def test_this_repository_s_bibliography_has_cosmology() -> None:
+    repo = Path(__file__).resolve().parents[3]
+    (verdict,) = run_verdict(domains=["cosmology.ucglef1"], repo_root=repo).verdicts
+    assert next(c for c in verdict.criteria if "citation" in c.name).met
+
+
+def test_the_written_report_is_sealed_and_an_edit_breaks_the_seal(
+    fake_repo: Path, fake_artifacts: Path, tmp_path: Path,
+) -> None:
+    report = run_verdict(domains=["hep", "amo"], artifacts_root=fake_artifacts, repo_root=fake_repo)
+    path, _ = write_report(report, out_dir=tmp_path / "verdict")
+    text = path.read_text(encoding="utf-8")
+    assert seal_state(text) == "sealed"
+    assert yaml.safe_load(text)["verdicts"], "still the same YAML"
+    assert seal_state(text.replace("PENDING", "DELIVERED", 1)) == "broken"
+    assert seal_state(text + "extra: 1\n") == "broken"
+    assert seal_state(text.rsplit("pipeline_seal", 1)[0]) == "none"
 
 
 def test_quantum_advantage_override_flips_criterion(

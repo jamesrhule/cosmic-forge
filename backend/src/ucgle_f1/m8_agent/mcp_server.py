@@ -8,7 +8,6 @@ this surface when present, but the server is usable standalone.
 
 from __future__ import annotations
 
-import json
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -16,7 +15,7 @@ from pydantic import ValidationError
 from sqlalchemy.exc import DataError
 
 from ..domain import ConfigDiagnostic, ConfigDiagnostics, RunConfig, ServiceError, ToolSpec
-from .api_errors import status_for, validation_problems
+from .api_errors import status_for, unusable_json, validation_problems
 from .api_models import ToolInvocationResponse
 from .principal import Principal, require_scope
 from .tools import ALL_TOOL_SPECS, TOOL_INPUTS
@@ -54,13 +53,12 @@ def _arguments(name: str, payload: dict[str, Any]) -> Any:
     The message never repeats a value: chat writes it to agent_tool_calls,
     which every member of the tenant can read.
     """
+    if (reason := unusable_json(payload)) is not None:
+        raise ServiceError("INVALID_INPUT", f"invalid arguments for {name}: {reason}")
     try:
-        json.dumps(payload, ensure_ascii=False).encode()
         return TOOL_INPUTS[name].model_validate(payload)
     except ValidationError as exc:
         raise ServiceError("INVALID_INPUT", f"invalid arguments for {name}: {validation_problems(exc)}") from exc
-    except UnicodeEncodeError as exc:  # JSON may escape half a surrogate pair; no store or response can
-        raise ServiceError("INVALID_INPUT", f"invalid arguments for {name}: text is not valid Unicode") from exc
 
 
 def _dispatch(name: str, payload: dict[str, Any], *, tenant: str | None = None) -> Any:
@@ -165,6 +163,10 @@ def _call(name: str, args: Any, tenant: str | None) -> Any:
 def _validate_config(payload: dict[str, Any], *, tenant: str | None = None) -> ConfigDiagnostics:
     """validate_config's answer for any payload: a config the models refuse
     (e.g. ambiguous potential parameters) is diagnostics, not a 500 (W1 API3)."""
+    if (reason := unusable_json(payload.get("config"))) is not None:
+        return ConfigDiagnostics(valid=False, diagnostics=[
+            ConfigDiagnostic(severity="error", path="config", message=reason),
+        ])
     try:
         cfg = RunConfig.model_validate(payload.get("config"))
     except ValidationError as exc:

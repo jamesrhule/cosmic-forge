@@ -19,6 +19,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Iterable, Literal, Optional, get_args
+from urllib.parse import unquote
 
 from sqlalchemy import Uuid, text
 from sqlmodel import Field, Session, SQLModel, select
@@ -48,16 +49,55 @@ _SECRET_KEY_PARTS = ("token", "secret", "password", "apikey")
 # secret under a harmless key, in an error message or in the unparsed
 # argument text of a model's tool call. The API's own bearer secrets
 # (approval tokens appr_..., API tokens qcompass-tok_..., memory/store.py and
-# auth.py), JWTs, Supabase secret keys and provider keys (sk-...).
+# auth.py), JWTs, Supabase secret keys and provider keys (sk-...), in any
+# letter case, percent-encoded, and wrapped over lines (ops5-redaction).
+_CHAR = r"[A-Za-z0-9_-]"
+_BREAK = r"(?:\\[rn]|[\r\n]){1,4}[ \t]{0,40}"  # a line break and indent, or one written as \n
+# A key that goes on after a break goes on for a while; a sentence does not.
+_MORE = rf"(?:{_CHAR}|{_BREAK}(?=[A-Za-z0-9_.-]{{20}}))"
+
+
+def _key(prefix: str, length: str) -> str:
+    """``prefix`` and ``length`` token characters, each of which may start a new line."""
+    start = rf"(?:{_BREAK})?".join(map(re.escape, prefix))
+    return rf"{start}(?:(?:{_BREAK})?{_CHAR}){{{length}}}"
+
+
 _TOKEN_SHAPED = re.compile(
-    r"(?<![A-Za-z0-9])(?:"
-    r"appr_[A-Za-z0-9_-]+"
-    r"|qcompass-tok_[A-Za-z0-9_-]+"
-    r"|eyJ[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]*"
-    r"|sb_secret_[A-Za-z0-9_-]+"
-    r"|sk-[A-Za-z0-9_-]{16,}"
-    r")"
+    r"(?<![A-Za-z0-9])(?:" + "|".join((
+        _key("appr_", "1,22") + f"{_CHAR}*",  # token_urlsafe(16) is 22 characters
+        _key("qcompass-tok_", "1,32") + f"{_CHAR}*",  # token_urlsafe(24) is 32
+        _key("sb_secret_", "1,31") + f"{_CHAR}*",
+        _key("sk-", "16") + f"{_MORE}*",
+    )) + ")",
+    re.IGNORECASE,
 )
+# A JWT is looked for inside one dotted run at a time: one expression for the
+# whole of it takes quadratic time on text like "-eyJ-eyJ-eyJ...".
+_DOTTED_RUN = re.compile(rf"(?<![A-Za-z0-9_.-])(?=[A-Za-z0-9_.-])(?:{_MORE}|\.)+")
+_JWT_HEAD = re.compile(r"(?<![A-Za-z0-9])eyJ", re.IGNORECASE)
+
+
+def _redact_jwt(run: re.Match[str]) -> str:
+    parts = run.group().split(".")
+    for i, part in enumerate(parts[:-2]):
+        head = _JWT_HEAD.search(part)
+        if head is not None and len(part) - head.start() >= 7 and len(parts[i + 1]) >= 4:
+            return ".".join([*parts[:i], part[: head.start()] + _REDACTED, *parts[i + 3:]])
+    return run.group()
+
+
+def _redact_text(text: str) -> str:
+    """``text`` without token-shaped parts; as it was written if it has none."""
+    plain = text
+    for _ in range(3):  # a URL inside a URL is encoded twice
+        if "%" not in plain:
+            break
+        plain = unquote(plain)
+    redacted = _TOKEN_SHAPED.sub(_REDACTED, _DOTTED_RUN.sub(_redact_jwt, plain))
+    return text if redacted == plain else redacted
+
+
 # A provider that cannot parse a tool call's arguments passes the text on as
 # {"_raw": "<text>"} (models/openai.py, local_*.py); secrets in it have no
 # key to be found by, so the whole text is redacted.
@@ -74,6 +114,8 @@ def redact_secrets(value: Any) -> Any:
     round 5), and an unparsed-arguments ``_raw`` value is replaced whole.
     String keys get the same token-shaped replacement (a token used as a key);
     two keys that become equal stay apart (``[redacted]#2``), so no value is lost.
+    What JSON has no type for is written by ``json.dumps(default=str)``, so it
+    becomes that text here and is redacted like any other.
     """
     if isinstance(value, dict):
         out: dict[Any, Any] = {}
@@ -83,15 +125,15 @@ def redact_secrets(value: Any) -> Any:
         return out
     if isinstance(value, (list, tuple)):
         return [redact_secrets(v) for v in value]
-    if isinstance(value, str):
-        return _TOKEN_SHAPED.sub(_REDACTED, value)
-    return value
+    if value is None or isinstance(value, bool | int | float):
+        return value
+    return _redact_text(str(value))
 
 
 def _redact_key(key: Any, taken: dict[Any, Any]) -> Any:
     if not isinstance(key, str):
         return key
-    redacted = _TOKEN_SHAPED.sub(_REDACTED, key)
+    redacted = _redact_text(key)
     candidate, n = redacted, 2
     while candidate in taken:
         candidate, n = f"{redacted}#{n}", n + 1
