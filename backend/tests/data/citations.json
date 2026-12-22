@@ -185,6 +185,18 @@
       "doi": "10.1063/1.168740",
       "source": "https://arxiv.org/abs/cond-mat/9809163",
       "checked": "2026-12-22"
+    },
+    "2301.05722": {
+      "title": "ULYSSES, Universal LeptogeneSiS Equation Solver: version 2",
+      "doi": "10.1016/j.cpc.2023.108834",
+      "source": "https://arxiv.org/abs/2301.05722",
+      "checked": "2026-12-22"
+    },
+    "hep-ph/0401240": {
+      "title": "Leptogenesis for Pedestrians",
+      "doi": "10.1016/j.aop.2004.02.003",
+      "source": "https://arxiv.org/abs/hep-ph/0401240",
+      "checked": "2026-12-22"
     }
   },
   "uses": [
@@ -752,6 +764,14 @@
       "checked": "2026-12-22"
     },
     {
+      "file": "physics/reference_values/locked/2007.09150.yaml",
+      "entry": "normalisation_factor",
+      "id": "2007.09150",
+      "where": "Eq. (14), p. 5",
+      "says": "Baryons per photon today from B − L per photon in the hot plasma. The tolerance is half of the last printed digit. Printed: η_B = 28/79 · 1/27 N_{B−L} = 0.013 N_{B−L}.",
+      "checked": "2026-12-22"
+    },
+    {
       "file": "physics/reference_values/locked/2008.12619.yaml",
       "entry": "r_five_sigma",
       "id": "2008.12619",
@@ -981,6 +1001,54 @@
       "id": "2607.15666",
       "where": "p. 28",
       "says": "CMB-S4, \"to be funded jointly by the DOE and the NSF\", \"was cancelled\". Not the agencies' own statement.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "backend/src/ucgle_f1/m5_boltzmann/ulysses_bridge.py",
+      "entry": "",
+      "id": "1702.07689",
+      "where": "after Eq. (20), p. 4",
+      "says": "n_B/n_L = −28/79.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "backend/src/ucgle_f1/m5_boltzmann/ulysses_bridge.py",
+      "entry": "",
+      "id": "2007.08029",
+      "where": "after Eq. (2.24), p. 6, and before Eq. (2.31), p. 7",
+      "says": "With three heavy right-handed neutrinos of a common mass M_R, N_{R−L} = −3 below M_R. n_B = −28/79 n_L.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "backend/src/ucgle_f1/m5_boltzmann/ulysses_bridge.py",
+      "entry": "",
+      "id": "2007.09150",
+      "where": "Eqs. (13) and (14), p. 5",
+      "says": "Y_B = η_B · 45 ζ(3)/(π⁴ g_{*,s}) with g_{*,s} = 43/11; η_B = 28/79 · 1/27 N_{B−L} = 0.013 N_{B−L}.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "backend/src/ucgle_f1/m5_boltzmann/ulysses_bridge.py",
+      "entry": "",
+      "id": "2301.05722",
+      "where": "before Eq. (9), p. 9",
+      "says": "T_ew ≈ 131.7 GeV, the temperature of sphaleron decoupling.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "backend/src/ucgle_f1/m5_boltzmann/ulysses_bridge.py",
+      "entry": "",
+      "id": "1807.06209",
+      "where": "Eq. (63b)",
+      "says": "Σm_ν < 0.12 eV (95 %, TT,TE,EE+lowE+lensing+BAO).",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "backend/src/ucgle_f1/m5_boltzmann/ulysses_bridge.py",
+      "entry": "",
+      "id": "hep-ph/0401240",
+      "where": "Eqs. (130), (131) and (136), pp. 35 and 36",
+      "says": "ΔW(z) ≃ (ω/z²)(M_1/10¹⁰ GeV)(m̄/eV)² with ω ≃ 0.186; from z_B on it multiplies the asymmetry by exp(−(ω/z_B)(M_1/10¹⁰ GeV)(m̄/eV)²).",
       "checked": "2026-12-22"
     }
   ]

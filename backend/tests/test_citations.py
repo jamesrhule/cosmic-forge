@@ -193,6 +193,12 @@ def test_no_recorded_paper_is_unused() -> None:
 # ── What cites ────────────────────────────────────────────────────────
 
 
+def test_the_papers_behind_m5s_constants_were_read() -> None:
+    file = "backend/src/ucgle_f1/m5_boltzmann/ulysses_bridge.py"
+    cited = {("", pid) for pid in ids_in((REPO / file).read_text(encoding="utf-8"))}
+    assert len(cited) == 6 and citation_problems(file, cited, RECORD) == []
+
+
 @pytest.mark.parametrize("file", LITERATURE)
 def test_every_literature_row_is_what_its_paper_prints(file: str) -> None:
     rows = _load(file)

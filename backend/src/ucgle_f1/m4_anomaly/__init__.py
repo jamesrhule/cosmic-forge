@@ -9,7 +9,7 @@ an independent route from the chiral tensor spectrum of
 ``m6_gw.primordial`` through V4 Eqs. 1, 7, 8, 12, 14 (``v4_route.py``;
 Eqs. 9–15 are also tested on V4's own mode model).
 
-The output ΔN_L ≡ Y_L = n_L/s at T_reh feeds M5 as the initial B−L asymmetry.
+The output ΔN_L ≡ Y_L = n_L/s at T_reh goes to M5, where B−L starts at −Y_L.
 """
 
 from __future__ import annotations

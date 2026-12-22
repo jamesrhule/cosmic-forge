@@ -107,7 +107,7 @@ def test_f_gb_and_eta_b_state_their_assumptions_on_the_wire() -> None:
         assert part in f_gb, part
     eta = schema["$defs"]["EtaB"].get("description", "")
     for part in ("T_reh", "4e-7", "test_reheating_assumptions.py", "−3/(384π²)", "3/(16π²)", "−24",
-                 "test_kk_mapping.py"):
+                 "test_kk_mapping.py", "right-handed neutrinos", "test_m5_ulysses.py"):
         assert part in eta, part
 
 

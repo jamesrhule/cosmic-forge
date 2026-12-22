@@ -76,10 +76,11 @@ the ones that give Kawai & Kim's tensor coefficients are
   f_a/M_PL_GEV here): f(φ) = theta_grav·φ/f̂_a, so theta_grav/f̂_a = −γ/2
   = −1/2 for γ = 1.
 * ``M_star``, ``M1`` (GeV) and ``S_E2`` (dimensionless): the EFT cutoff,
-  the lightest right-handed neutrino mass and the sphaleron coefficient
-  of the boxed F1 estimate. They do not enter the tensor action, so they
-  have no counterpart in −(1/16)ξ_KK R²_GB + (1/16)ϑ RR̃, and the M1–M6
-  chain does not read them.
+  the right-handed neutrinos' mass and the sphaleron coefficient of the
+  boxed F1 estimate. They do not enter the tensor action, so they have no
+  counterpart in −(1/16)ξ_KK R²_GB + (1/16)ϑ RR̃. M5 reads ``M1``, as the
+  common mass of the three right-handed neutrinos (P1-05); the M1–M6 chain
+  does not read the other two.
 
 With these values |½Hξ̇_KK| = 1.72 and |½ξ̈_KK| = 2.10 at the end of
 inflation on M2's trajectory: order one, as in the paper's Fig. 1, and far

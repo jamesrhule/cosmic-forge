@@ -27,6 +27,7 @@ from ucgle_f1.m3_modes import ChiralSpectrumInputs, solve_chiral_modes
 from ucgle_f1.m4_anomaly import AnomalyInputs, delta_N_L
 from ucgle_f1.m4_anomaly.anomaly import NORMALISATION_PROBE_C
 from ucgle_f1.m4_anomaly.physical import TensorBackground, lepton_number
+from ucgle_f1.m5_boltzmann import Transport
 from ucgle_f1.m7_infer.audit import run_audit
 from ucgle_f1.m7_infer.couplings import (
     A_END_H_END,
@@ -162,6 +163,8 @@ def test_run_result_refuses_eta_b_while_the_uv_band_is_unconverged(pr: PipelineR
     assert pr.anomaly.uv_band_sensitivity >= single  # type: ignore[attr-defined]
 
 
+# M5's result where nothing stands against it (P1-05).
+_BARYONS = Transport(eta_B=6.1e-10, path="ulysses", problem=None, path_version="3.0.2", washout_factor=1.0, z_i=2e5)
 # A tensor sector with no ghost and no coupling at all (G_T = F_T = 1, g = 0).
 _FREE = TensorValidity(min_G_T=1.0, min_F_T=1.0, min_Q=1.0, min_P=1.0,
                        max_delta_T=0.0, max_Delta=0.0, max_kg=0.0, truncation=0.0)
@@ -170,12 +173,13 @@ _FREE = TensorValidity(min_G_T=1.0, min_F_T=1.0, min_Q=1.0, min_P=1.0,
 def _fake(drift: float, resid: float, *, subtracted: bool | None = True,
           v4: float | None = 0.0, uv: float | None = 0.0, n_l: float | None = 1.0,
           quad_flag: bool | None = False, validity: TensorValidity | None = _FREE,
-          diverged: str | None = None) -> PipelineResult:
+          diverged: str | None = None, transport: Transport | None = _BARYONS) -> PipelineResult:
     """A PipelineResult with only what eta_B_refusal reads. ``subtracted`` is
     M4's adiabatic-subtraction flag (None: an AnomalyResult without it); v4,
     uv and n_l are P1-04's V4 disagreement, UV-band share and n_L, quad_flag its
     quadrature flag (None: absent); validity and diverged are the tensor
-    sector's (couplings.TensorValidity, ChiralModeResult.diverged)."""
+    sector's (couplings.TensorValidity, ChiralModeResult.diverged); transport is M5's
+    (``ulysses_bridge.Transport``)."""
     anomaly = SimpleNamespace(normalisation_residual=resid)
     if subtracted is not None:
         anomaly.adiabatic_subtraction_implemented = subtracted
@@ -186,7 +190,7 @@ def _fake(drift: float, resid: float, *, subtracted: bool | None = True,
     return PipelineResult(
         background=None, scalar_model=None, sgwb=None, eta_B=6.1e-10,
         modes=SimpleNamespace(unitarity_drift=np.array([drift]), diverged=diverged), anomaly=anomaly,
-        tensor_validity=validity,
+        tensor_validity=validity, transport=transport,
     )
 
 
@@ -224,6 +228,11 @@ def test_eta_b_refusal_rule() -> None:
     assert "first-order" in (eta_B_refusal(_fake(1e-6, 0.0, validity=replace(_FREE, max_kg=1.0))) or "")
     assert eta_B_refusal(_fake(4.0, 0.0, diverged="M3 diverged: …")) == "M3 diverged: …"
     assert "not checked" in (eta_B_refusal(_fake(1e-6, 0.0, validity=None)) or "")
+    # P1-05: M5's own reason comes last; a run that did not record M5 is refused.
+    washed_out = replace(_BARYONS, problem="M1/T_reh = 6.67 is below 16")
+    assert "M1/T_reh" in (eta_B_refusal(_fake(1e-6, 0.0, transport=washed_out)) or "")
+    assert "UV" in (eta_B_refusal(_fake(1e-6, 0.0, transport=washed_out, uv=0.84)) or "")
+    assert "M5" in (eta_B_refusal(_fake(1e-6, 0.0, transport=None)) or "")
     # The first-order truncation is part of the budget.
     assert "budget" in (eta_B_refusal(_fake(1e-6, 0.0, validity=replace(_FREE, truncation=6e-3))) or "")
 

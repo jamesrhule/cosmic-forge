@@ -951,14 +951,20 @@ export interface components {
          * EtaB
          * @description η_B of a run, with its budget and, when it is not published, the reason.
          *
-         *     What its lepton number n_L/s assumes: (1) n_L a³ is conserved from the end of
+         *     What it assumes: (1) n_L a³ is conserved from the end of
          *     inflation to T_reh (arXiv:2007.08029 Eq. 4.8 at w = 0). For modes that re-enter
          *     the horizon in between it is not: by the same anomaly formula about 4e-7 of
          *     the default configuration's charge is left at T_reh
          *     (tests/unit/test_reheating_assumptions.py). (2) The anomaly coefficient is
          *     −3/(384π²), arXiv:2007.08029 Eq. 2.24. arXiv:1702.07689 Eq. 1 uses 3/(16π²), −24
          *     times that: a difference in normalisation between the papers, so the two n_L
-         *     are compared only after conversion (tests/unit/test_kk_mapping.py).
+         *     are compared only after conversion (tests/unit/test_kk_mapping.py). (3) The
+         *     washout is that of three right-handed neutrinos of one mass M1, a massless
+         *     lightest neutrino, normal ordering and no Dirac phase, none of which the
+         *     configuration says. In the default configuration it leaves 0.39 of the lepton
+         *     number; inverted ordering leaves 0.13, and a lightest neutrino of 0.05 eV 0.02
+         *     (tests/unit/test_m5_ulysses.py). (4) The asymmetry that the decays of those
+         *     neutrinos make themselves is left out.
          */
         EtaB: {
             budget: components["schemas"]["UncertaintyBudget"];

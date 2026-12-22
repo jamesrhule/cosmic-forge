@@ -35,7 +35,7 @@ from ..m1_background import BackgroundInputs, solve_background
 from ..m2_scalar import build_scalar_model
 from ..m3_modes import ChiralSpectrumInputs, solve_chiral_modes
 from ..m4_anomaly import AnomalyInputs, delta_N_L
-from ..m5_boltzmann import AsymmetryInputs, eta_B_from_delta_N_L
+from ..m5_boltzmann import AsymmetryInputs, Transport, transport
 from ..m6_gw import compute_sgwb
 from ..m1_background.background import M_PL_GEV
 from .couplings import (
@@ -66,6 +66,9 @@ class PipelineResult:
     # Ghost and first-order validity of the tensor sector over this run's window
     # and band; None when it was not computed (the diagnostic schematic model).
     tensor_validity: TensorValidity | None = None
+    # What turned n_L into ``eta_B`` (P1-05): ULYSSES or the labelled fallback, the
+    # washout, and why the number must not be published.
+    transport: Transport | None = None
 
 
 @dataclass
@@ -223,10 +226,15 @@ class RunPipeline:
 
         # ── M5 ────────────────────────────────────────────────────────
         t0 = time.perf_counter()
-        eta = eta_B_from_delta_N_L(
+        baryons = transport(
             AsymmetryInputs(
                 delta_N_L=anomaly.delta_N_L,
                 T_reh_GeV=cfg.reheating.T_reh_GeV,
+                M_R_GeV=cfg.couplings.M1,
+                H_end_GeV=(
+                    float(profile.arrays.H[-1]) * M_PL_GEV
+                    if self.coupling_model == "physical" and profile.arrays is not None else None
+                ),
             )
         )
         times["M5"] = time.perf_counter() - t0
@@ -248,10 +256,11 @@ class RunPipeline:
             modes=modes,
             anomaly=anomaly,
             sgwb=sgwb,
-            eta_B=eta,
+            eta_B=baryons.eta_B,
             module_seconds=times,
             config=cfg,
             tensor_validity=validity,
+            transport=baryons,
         )
         # From here on ``modes.F_GB_per_mode()`` is NaN when the rule refuses it, so a
         # caller that does not ask the rule cannot publish the number either.
@@ -350,7 +359,11 @@ def eta_B_refusal(pr: PipelineResult) -> str | None:
       carries more than 0.5 % of it (the run's band ends below the horizon
       scale at the end of inflation; beyond it the fourth-order subtraction
       leaves V3 Eq. 3.21's Λ² and ln Λ terms), or n_L vanishes identically
-      (θ_grav = 0: a parity zero, not a converged result).
+      (θ_grav = 0: a parity zero, not a converged result);
+    * P1-05: M5 did not turn n_L into a number that stands (``Transport.problem``):
+      ULYSSES's solver did not converge, the right-handed neutrinos are lighter
+      than the Hubble rate at the end of inflation (M4's anomaly coefficient then
+      does not hold), or a washout is left that the budget does not carry.
 
     M4's own ``physical_error`` (its physical path could not run) is
     reported before the normalisation rule. Every condition fails closed on
@@ -411,7 +424,8 @@ def eta_B_refusal(pr: PipelineResult) -> str | None:
         )
     if getattr(pr, "tensor_validity", None) is None:
         return _VALIDITY_NOT_CHECKED
-    return None
+    baryons = getattr(pr, "transport", None)
+    return "M5 did not record how it turned n_L into η_B" if baryons is None else baryons.problem
 
 
 def build_run_result(
@@ -430,6 +444,7 @@ def build_run_result(
     modes = pr.modes  # type: ignore[assignment]
     sgwb = pr.sgwb  # type: ignore[assignment]
 
+    baryons = pr.transport
     audit_checks = audit_runner(pr) if audit_runner is not None else []
     passed = sum(1 for c in audit_checks if c.verdict.startswith("PASS"))
     audit = AuditReport(
@@ -472,6 +487,10 @@ def build_run_result(
             uncertainty=eta_value * budget.total if np.isfinite(eta_value) else float("nan"),
             budget=budget,
             refusal=refusal,
+            path=baryons.path if baryons is not None else None,
+            path_version=baryons.path_version if baryons is not None else None,
+            washout_factor=baryons.washout_factor if baryons is not None else None,
+            z_i=baryons.z_i if baryons is not None else None,
         ),
         F_GB=float("nan") if f_gb_refusal is not None else float(np.mean(modes.F_GB_per_mode())),
         F_GB_refusal=f_gb_refusal,

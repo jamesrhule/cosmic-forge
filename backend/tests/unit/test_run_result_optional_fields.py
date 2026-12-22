@@ -1,7 +1,7 @@
 """The optional result fields Wave 2's tickets fill are null until they do.
 
 The fields exist so that the API's schema and the SDK's types change once for
-P1-05, P1-06, P1-07 and P4-04. A field that nothing computes yet must read null
+P1-05, P1-06, P1-07 and P4-04 (P1-05's are filled: ``test_m5_ulysses.py``). A field that nothing computes yet must read null
 and nothing else: a stand-in would be a number the engine never computed (R7).
 The ticket that fills a field takes it out of ``UNFILLED`` and tests its value.
 """
@@ -21,7 +21,6 @@ from ucgle_f1.m8_agent.api_models import VisualizationResponse
 REPO = Path(__file__).resolve().parents[3]
 
 UNFILLED = {
-    "P1-05": ("eta_B.path", "eta_B.path_version", "eta_B.washout_factor", "eta_B.z_i"),
     "P1-06": (
         "spectra.detectors",
         "spectra.pta",

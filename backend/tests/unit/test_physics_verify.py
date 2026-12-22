@@ -140,8 +140,8 @@ def test_an_empty_registry_fails(tmp_path: Path) -> None:
 
 # What the CI job checked when this was written. Raise a number when checks are added;
 # it never falls (R4). physics/checks.txt names the checks one by one.
-FLOORS = {"derivations": 12, "steps": 66, "recoveries": 33, "engine checks": 50,
-          "INV-080": 149, "INV-081": 66, "INV-082": 33, "INV-083": 57, "INV-084": 1}
+FLOORS = {"derivations": 12, "steps": 66, "recoveries": 34, "engine checks": 51,
+          "INV-080": 151, "INV-081": 66, "INV-082": 34, "INV-083": 58, "INV-084": 1}
 
 
 def _below_floor(out: str) -> dict[str, int]:
@@ -152,16 +152,15 @@ def _below_floor(out: str) -> dict[str, int]:
     return {what: counts.get(what, 0) for what, floor in FLOORS.items() if counts.get(what, 0) < floor}
 
 
-def test_the_real_registry_passes_and_reports_the_known_disagreement() -> None:
+def test_the_real_registry_passes_without_a_known_disagreement() -> None:
     """The command of the ``physics-verify`` job, as it runs there."""
     run = verify()
     assert run.returncode == 0, run.stdout + run.stderr
     assert "0 failures" in run.stdout
     assert _below_floor(run.stdout) == {}, run.stdout
-    # n_L/s → η_B in the ULYSSES bridge: P1-05 owns the fix. The harness says so
-    # on every run, with the measured ratio, until that fix lands.
-    known = [line for line in run.stdout.splitlines() if line.startswith("KNOWN")]
-    assert len(known) == 1 and "P1-05" in known[0] and "-49.56" in known[0], known
+    # The last one was n_L/s → η_B in the ULYSSES bridge, which P1-05 corrected.
+    assert not [line for line in run.stdout.splitlines() if line.startswith("KNOWN")]
+    assert "0 known disagreements" in run.stdout
 
 
 def test_a_wrong_derivation_turns_the_ci_command_red(tmp_path: Path) -> None:
@@ -309,10 +308,10 @@ def test_the_list_of_checks_is_the_registry(harness: object) -> None:
     for gone in registry:
         lost = sorted(f.where for f in coverage([d for d in registry if d is not gone], constants))
         assert lost == sorted(f"{gone.name}/{c.name}" for c in (*gone.steps, *gone.recoveries, *gone.engine))
-    # 5 of the 50 engine checks and 12 of the 33 recoveries left, which used to pass.
+    # 5 of the 51 engine checks and 12 of the 34 recoveries left, which used to pass.
     thin = [replace(d, engine=d.engine[:1] if i < 5 else (), recoveries=[r for r in d.recoveries if r.at][:1])
             for i, d in enumerate(registry)]
-    assert len(coverage(thin, constants)) == 45 + 21
+    assert len(coverage(thin, constants)) == 46 + 22
     # The same name, compared with another published value.
     d = registry[0]
     other = replace(d, recoveries=(replace(d.recoveries[0], locked=d.recoveries[1].locked), *d.recoveries[1:]))
@@ -381,15 +380,20 @@ def test_an_engine_function_with_a_flipped_sign_fails(
 def test_the_known_disagreement_must_be_removed_when_it_is_fixed(
     harness: object, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """When P1-05 corrects the bridge, the entry fails until someone deletes it."""
+    """P1-05's own entry, over the formula it was for and over the corrected engine."""
     from ucgle_f1.m5_boltzmann import ulysses_bridge as bridge
 
     d = next(d for d in harness.load_registry() if d.name == "sphaleron-conversion")  # type: ignore[attr-defined]
-    check = next(c for c in d.engine if c.known is not None)
-    assert harness.check_engine(d, check).status == "known"  # type: ignore[attr-defined]
-    monkeypatch.setattr(bridge, "eta_B_from_delta_N_L", lambda inp: -28.0 / 79.0 * 7.04 * inp.delta_N_L)
-    fixed = harness.check_engine(d, check)  # type: ignore[attr-defined]
+    check = next(c for c in d.engine if c.name == "M5 η_B from n_L/s")
+    assert check.known is None and harness.check_engine(d, check).status == "ok"  # type: ignore[attr-defined]
+    known = harness.KnownDisagreement(owner="P1-05", ratio=-49.557, why="(28/79) Y_L/7.04")  # type: ignore[attr-defined]
+    recorded = replace(check, rtol=1e-3, known=known)
+    fixed = harness.check_engine(d, recorded)  # type: ignore[attr-defined]
     assert fixed.status == "fail" and "delete" in fixed.message
+    # The old formula: known while the entry is there, a failure without it.
+    monkeypatch.setattr(bridge, "eta_B_from_delta_N_L", lambda inp: 28.0 / 79.0 * inp.delta_N_L / 7.04)
+    assert harness.check_engine(d, recorded).status == "known"  # type: ignore[attr-defined]
+    assert harness.check_engine(d, check).status == "fail"  # type: ignore[attr-defined]
     monkeypatch.setattr(bridge, "eta_B_from_delta_N_L", lambda inp: 28.0 / 79.0 * inp.delta_N_L)
-    other = harness.check_engine(d, check)  # type: ignore[attr-defined]
+    other = harness.check_engine(d, recorded)  # type: ignore[attr-defined]
     assert other.status == "fail" and "P1-05" in other.message

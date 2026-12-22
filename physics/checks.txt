@@ -161,7 +161,9 @@ recovery sphaleron-conversion/baryon-per-lepton-2 == 2007.08029/sphaleron_ratio
 recovery sphaleron-conversion/degrees-of-freedom == 0802.2962/sm_degrees_of_freedom
 recovery sphaleron-conversion/entropic-degrees-of-freedom-today == 2007.09150/entropic_degrees_of_freedom_today
 recovery sphaleron-conversion/entropy-per-photon == 0802.2962/entropy_per_photon
+recovery sphaleron-conversion/ulysses-normalisation == 2007.09150/normalisation_factor
 engine sphaleron-conversion/M5 η_B from n_L/s
+engine sphaleron-conversion/M5 η_B from n_L/s, as ULYSSES counts
 
 constant conventions/M_PL_GEV == codata_reduced_planck_mass_gev
 constant conventions/G_STAR_SM == 0802.2962/sm_degrees_of_freedom
