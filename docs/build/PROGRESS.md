@@ -87,18 +87,18 @@ Statuses: DONE | IN-PROGRESS | CI-PENDING | BLOCKED-ON-JAMES:<x> | OPEN-WITH-GAP
 | Gate | Status |
 |---|---|
 | Gate 0 | PASSED, MERGED | PR #3 merged into main @ `710fb1d` (2026-11-02 18:12 UTC, merge commit, decisions 12/18); all 14 required checks green |
-| Gate 1 | OPEN |
+| Gate 1 | PASSED, MERGED | PR #5 merged into main @ `c849377` (2026-12-22, merge commit); 16 of 16 checks green on `0ca6473`; evidence/GATE-1.md |
 | Gate 2 | OPEN |
 | Gate 3 | OPEN |
 | Gate 4 | OPEN |
 | Gate 5 | OPEN |
 
-Next ticket: LOOP.md governs the order of work (Decision 25). Gate 1's conditions hold (`evidence/GATE-1.md`); what is left of LOOP §5.5 is the merge of PR #5, then Wave 2 from `main`.
+Next ticket: LOOP.md governs the order of work (Decision 25). Wave 2 is open on `build/w2-integration`, cut from `main` @ `c849377`.
 
 **Resume steps, in order**
-1. PR #5: confirm all 16 checks are green on its head, take it out of draft (`pulls/5/ccr/ready_for_review`), merge with a merge commit, and mark Gate 1 PASSED with the merge's SHA.
-2. Watch the first staging deploy run on `main`: without the secrets it reports BLOCKED-ON-JAMES. release-please is expected to be red until `actions-create-prs`. Merge no Release PR until James has answered the question in the LEDGER (what counts as released outside the repository).
-3. Wave 2: cut `build/w2-base` from `main`, bring in `build/w2-scout`, then the first lane (LOOP §4): `db1-claim-admin`, the other residuals below, and the shared files.
+1. The opening lanes, each merged into `build/w2-integration` after its verifier: `build/w2-base` (db1-claim-admin first, then the shared files), `build/w2-res-backend`, `build/w2-res-frontend`. Their briefs name every residual.
+2. Then at most four lanes: PHYS (P1-05, P1-06, P1-07, P1-08, then P1-12), ROUTER (P2-01, P2-02, P2-03), SCIENCE (P2-05, P2-06, P2-04), VIZ (P4-03, P4-04, P4-05); INFERENCE (P1-10, P1-09, P1-11, P1-13 after P1-07) as slots free up.
+3. Gate 2 (LOOP §5). Merge no Release PR until James has answered the LEDGER question of what counts as released outside the repository.
 
 ## Open findings
 
