@@ -489,15 +489,7 @@
     },
     "results.energy_difference": {
       "unit": "as the energies",
-      "source": "ucgle_f1.m8_agent.domain_results",
-      "display": [
-        "identity",
-        "select"
-      ]
-    },
-    "results.reference_difference": {
-      "unit": "as the energies",
-      "source": "ucgle_f1.m8_agent.domain_results",
+      "source": "ucgle_f1.m8_agent.comparisons",
       "display": [
         "identity",
         "select"
@@ -521,7 +513,7 @@
     },
     "configurator.potential": {
       "unit": "M_Pl⁴",
-      "source": "ucgle_f1.m2_scalar.compile_potential",
+      "source": "ucgle_f1.m8_agent.potential_preview",
       "display": [
         "identity",
         "select",

@@ -22,9 +22,21 @@ export function EstimatorTrace({ frame, label }: Props) {
     <div className="space-y-2">
       <div className="text-xs text-muted-foreground">
         {label ? `${label}: ` : "Estimate "}
-        {frame.estimate?.toFixed(4) ?? "not reported"}
-        {frame.sigma === null ? "" : ` ± ${frame.sigma.toExponential(2)}`}
-        {frame.truth === null ? "" : ` (target ${frame.truth.toFixed(4)}, dashed)`}
+        <span data-contract="statmech.estimate">
+          {frame.estimate?.toFixed(4) ?? "not reported"}
+        </span>
+        {frame.sigma === null ? null : (
+          <>
+            {" ± "}
+            <span data-contract="statmech.sigma">{frame.sigma.toExponential(2)}</span>
+          </>
+        )}
+        {frame.truth === null ? null : (
+          <>
+            {" (target "}
+            <span data-contract="statmech.truth">{frame.truth.toFixed(4)}</span>, dashed)
+          </>
+        )}
       </div>
       <TraceChart
         values={history}

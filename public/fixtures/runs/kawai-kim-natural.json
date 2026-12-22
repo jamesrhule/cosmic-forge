@@ -40,7 +40,12 @@
       "inputPropagation": 0.001,
       "total": 0.0024515301344262526
     },
-    "refusal": "ΔN_L is not converged in the UV: the UV end of the run's k band (its last ln k interval, or one grid step beyond it) carries 3.58 of n_L. The band stops below the horizon scale at the end of inflation, where the integrand still grows; beyond it the fourth-order adiabatic subtraction leaves the Λ² and ln Λ terms of 2007.08029 Eq. 3.21 (P1-04 gap)"
+    "refusal": "ΔN_L is not converged in the UV: the UV end of the run's k band (its last ln k interval, or one grid step beyond it) carries 3.58 of n_L. The band stops below the horizon scale at the end of inflation, where the integrand still grows; beyond it the fourth-order adiabatic subtraction leaves the Λ² and ln Λ terms of 2007.08029 Eq. 3.21 (P1-04 gap)",
+    "budget_components": null,
+    "path": null,
+    "path_version": null,
+    "washout_factor": null,
+    "z_i": null
   },
   "F_GB": 2.0394124472629683e-16,
   "F_GB_refusal": null,
@@ -273,7 +278,10 @@
         0.0008575573288189674
       ],
       "f_Hz_is_placeholder": true,
-      "note": "M6 placeholder: f_Hz = 1e-19 * k with k in M3's convention-dependent comoving units (A_END_H_END) and Omega_gw unnormalised; only the chirality ratio is meaningful."
+      "note": "M6 placeholder: f_Hz = 1e-19 * k with k in M3's convention-dependent comoving units (A_END_H_END) and Omega_gw unnormalised; only the chirality ratio is meaningful.",
+      "P_T": null,
+      "f_reh_Hz": null,
+      "f_end_Hz": null
     },
     "modes": {
       "k": [
@@ -330,7 +338,10 @@
         4.8430236686025e-10,
         2.516993042911504e-10
       ]
-    }
+    },
+    "detectors": null,
+    "pta": null,
+    "cmb": null
   },
   "timing": null,
   "validation": {

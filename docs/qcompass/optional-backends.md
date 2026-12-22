@@ -20,7 +20,9 @@ Check each upstream licence before redistributing anything built with it (reposi
 QCompass packages, the SDK, the images and the web bundle contain only permissive or weak-copyleft code.
 GPL/AGPL tools may run only as separate processes. The backends below are GPL themselves or hard-require a
 GPL package, so no QCompass extra installs them and no QCompass image ships them. Each gets a
-separate-process runner, delivered by the ticket named; none of these runners exists yet.
+separate-process runner, delivered by the ticket named; none of these runners exists yet. The way they all
+work does: `qcompass_core.gpl_runner` starts a tool from its own locked environment under `gpl-runners/` in
+the repository, whose README explains how to install and add one.
 
 Until a runner lands, the adapters keep their soft imports (PLAN R2). If you install one of these packages
 into your own environment yourself, the adapter imports it into your own Python process. QCompass does not

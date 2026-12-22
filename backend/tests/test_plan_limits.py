@@ -138,7 +138,8 @@ def test_api_returns_machine_readable_429(tmp_path: Path, monkeypatch: pytest.Mo
     tok = get_auth_store().issue("acme", scopes=["read", "run"])
     headers = {"Authorization": f"Bearer {tok.token_id}", "X-QCompass-Tenant": "acme"}
     client = TestClient(build_app())
-    from tests.test_worker_queue import H2 as body
+    # Not `tests.test_worker_queue`: pytket-qiskit and pennylane install a package named `tests`.
+    from test_worker_queue import H2 as body
     assert client.post("/api/qcompass/domains/chemistry/runs", json=body, headers=headers).status_code == 202
     resp = client.post("/api/qcompass/domains/chemistry/runs", json=body, headers=headers)
     assert resp.status_code == 429

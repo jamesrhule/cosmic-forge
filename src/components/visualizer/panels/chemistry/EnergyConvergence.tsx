@@ -32,9 +32,17 @@ export function EnergyConvergence({ frame }: EnergyConvergenceProps) {
       caption={
         <>
           {series.length} iteration{series.length === 1 ? "" : "s"}
-          {series.length > 1
-            ? ` · E from ${series[0].toFixed(4)} to ${series[series.length - 1].toFixed(4)} Ha`
-            : ""}
+          {series.length > 1 ? (
+            <>
+              {" · E from "}
+              <span data-contract="chemistry.energy_convergence">{series[0].toFixed(4)}</span>
+              {" to "}
+              <span data-contract="chemistry.energy_convergence">
+                {series[series.length - 1].toFixed(4)}
+              </span>
+              {" Ha"}
+            </>
+          ) : null}
         </>
       }
     >

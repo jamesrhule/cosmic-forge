@@ -149,11 +149,10 @@ _DOMAINS = (
 
 # Numbers next to a result that the browser used to work out itself.
 _RESULTS = (
-    _q("results.energy_difference", "as the energies", "ucgle_f1.m8_agent.domain_results"),
-    _q("results.reference_difference", "as the energies", "ucgle_f1.m8_agent.domain_results"),
+    _q("results.energy_difference", "as the energies", "ucgle_f1.m8_agent.comparisons"),
     _q("results.literature.delta", "as the observable", "ucgle_f1.m8_agent.comparisons"),
     _q("results.literature.sigma", "standard deviations", "ucgle_f1.m8_agent.comparisons"),
-    _q("configurator.potential", "M_Pl⁴", "ucgle_f1.m2_scalar.compile_potential", "linear-scale"),
+    _q("configurator.potential", "M_Pl⁴", "ucgle_f1.m8_agent.potential_preview", "linear-scale"),
 )
 
 ACCURACY_CONTRACT: dict[str, Quantity] = {q.path: q for q in (*_COSMOLOGY, *_DOMAINS, *_RESULTS)}

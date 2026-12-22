@@ -1,0 +1,52 @@
+# Advisories scripts/python_audit.py lets through, each reviewed (W2-BASE-SHARED,
+# 2026-12-22). `fixed_in` is what PyPI listed then; when it changes, or when the
+# package leaves the locks, the audit fails until the entry is reviewed again.
+# Each reason starts with GitHub's severity; PyPI's record has none.
+
+[[exception]]
+package = "diskcache"
+id = "GHSA-w8v5-vhqr-4h9v"
+fixed_in = []
+reason = "Moderate. Only llama-cpp-python pulls it (ucgle_f1[llamacpp], in no image). It needs write access to a cache directory, and nothing here opens one."
+
+[[exception]]
+package = "docutils"
+id = "GHSA-c3cf-rq9c-2hg9"
+fixed_in = ["0.23.1"]
+reason = "High. Only the `book` group has it, and Sphinx 9.1 needs docutils<0.23 (Sphinx 9.2 needs Python 3.13). TeX injection by whoever writes the source; the book's source is ours and nothing writes LaTeX."
+
+[[exception]]
+package = "docutils"
+id = "GHSA-v94f-35v7-v735"
+fixed_in = ["0.23.1"]
+reason = "Moderate. As above: script injection by whoever writes the source; the book's source is ours."
+
+[[exception]]
+package = "orjson"
+id = "GHSA-x24x-6cph-g679"
+fixed_in = []
+reason = "Critical. Only samplomatic (through qiskit-ibm-runtime) and ffsim pull it, and they use it on circuits this program built. No image has either today; review this when one gets Qiskit (P2-01, P2-04)."
+
+[[exception]]
+package = "orjson"
+id = "GHSA-gxwc-9pfr-x84p"
+fixed_in = []
+reason = "High. As above."
+
+[[exception]]
+package = "orjson"
+id = "GHSA-8w9h-qcf8-jg86"
+fixed_in = []
+reason = "High. As above, and no access decision here reads JSON through orjson."
+
+[[exception]]
+package = "orjson"
+id = "GHSA-xx49-6mph-j9xm"
+fixed_in = []
+reason = "Moderate. As above, and it needs a memoryview released before it is decoded."
+
+[[exception]]
+package = "pillow"
+id = "GHSA-rr9w-vmjp-9cg9"
+fixed_in = []
+reason = "Moderate. Matplotlib, Bokeh and pytest-mpl pull it. The crash needs ImageMath on a crafted TIFF; nothing here uses ImageMath or opens an image a user sent."

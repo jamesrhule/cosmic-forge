@@ -346,10 +346,11 @@ def run_seed(env: Mapping[str, str], out: TextIO, err: TextIO, *, email: str = A
             service_role_key=env["SUPABASE_SERVICE_ROLE_KEY"].strip(),
             email=email,
             transport=transport,
+            # Printed when they are read: a later failure must not hide them.
+            on_forged_row_warnings=lambda counts: _forged_row_warning(counts, env, out),
         )
     except Exception as exc:  # reported redacted, never as a traceback (R9)
         return _seed_failed(exc, env, out, err)
-    _forged_row_warning(result.forged_row_warnings, env, out)
     user = "created" if result.user_created else "already present, unchanged"
     role = "granted" if result.role_granted else "already held, unchanged"
     confirmed = "yes" if result.email_confirmed else "no"

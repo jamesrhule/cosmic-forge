@@ -119,6 +119,9 @@ def main() -> int:
         env.pop(
             "SUPABASE_SERVICE_ROLE_KEY", None
         )  # never call out to Storage
+        # Where the buckets are, for the test that reads a run's own file (P4-04).
+        bucketsfile = pidfile.with_suffix(".buckets")
+        bucketsfile.write_text(env["QCOMPASS_ARTIFACT_DIR"], encoding="utf-8")
         _sign_up(url)
 
         def start_api() -> subprocess.Popen[bytes]:
@@ -163,6 +166,7 @@ def main() -> int:
                 time.sleep(0.1)
         finally:
             pidfile.unlink(missing_ok=True)
+            bucketsfile.unlink(missing_ok=True)
             for p in procs:
                 if p.poll() is None:
                     p.terminate()

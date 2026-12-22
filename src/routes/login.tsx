@@ -125,7 +125,8 @@ function LoginRoute() {
       toast.success("Admin role granted");
     } else {
       toast.error("Couldn't claim admin", {
-        description: "You must be signed in with that exact email.",
+        description:
+          "It works only for the person the operator named, signed in with that exact, confirmed email, while there is no admin yet.",
       });
     }
   };
@@ -285,8 +286,8 @@ function LoginRoute() {
             </summary>
             <div className="mt-2 space-y-2">
               <p className="text-muted-foreground">
-                After signing in, paste your exact email to grant yourself the admin role (one-shot,
-                idempotent).
+                For the person the operator named as the first admin: once signed in, enter your
+                exact email to take the admin role. It works once.
               </p>
               <div className="flex gap-2">
                 <Input

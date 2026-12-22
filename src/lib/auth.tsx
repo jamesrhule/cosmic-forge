@@ -49,7 +49,7 @@ interface AuthContextValue {
   signUp: (email: string, password: string) => Promise<{ error: Error | null }>;
   signInWithGoogle: (redirectPath?: string) => Promise<{ error: Error | null }>;
   signOut: () => Promise<void>;
-  /** First-user admin bootstrap: caller must be signed in with this email. */
+  /** First admin: the caller is signed in with this email and the operator named it (docs/audit.md). */
   claimAdmin: (email: string) => Promise<boolean>;
   /** Send a password-recovery email; redirects to /reset-password. */
   requestPasswordReset: (email: string) => Promise<{ error: Error | null }>;

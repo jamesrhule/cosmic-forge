@@ -16,10 +16,14 @@
 --
 -- The deploy now fails only on rows the guards cannot have produced since
 -- they exist:
---   * job_tenant_differs_from_run, which is forgery-only: since
+--   * job_tenant_differs_from_run, whenever it was made: since
 --     20261031200100 only the API inserts jobs, and JobQueue.enqueue_run
 --     writes the run and its job with one tenant in one transaction (both
---     cascade with the tenant); likewise any kind added to the report later,
+--     cascade with the tenant). It is not proof of a forgery where members
+--     inserted jobs before that (main's "tenant members enqueue jobs"): one
+--     who has since moved their own client run to another tenant they write in
+--     ("authors update own runs") made such a row too. It blocks either way,
+--     for a person to look at. Likewise any kind added to the report later,
 --     until it is classified here (fail closed);
 --   * a row of the other kinds that existed when the guards were applied:
 --     a run, a storage object under a run, or a tenant's paid tier listed in
