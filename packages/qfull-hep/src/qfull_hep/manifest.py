@@ -16,7 +16,7 @@ BackendPreference = Literal["classical", "ibm", "ionq", "scadapt_vqe", "auto"]
 class SchwingerParams(BaseModel):
     """Schwinger 1+1D parameters (Kogut-Susskind staggered fermions)."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
     L: int = Field(ge=2, le=20)
     m: float = Field(default=0.0, description="Bare fermion mass.")
     g: float = Field(default=1.0, description="Gauge coupling.")
@@ -26,7 +26,7 @@ class SchwingerParams(BaseModel):
 class ZNParams(BaseModel):
     """Z_N lattice gauge structural payload (no kernel yet)."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
     N: int = Field(ge=2)
     Lx: int = Field(ge=2)
     Ly: int = Field(ge=2)
@@ -35,7 +35,7 @@ class ZNParams(BaseModel):
 class SU2Params(BaseModel):
     """Toy SU(2) lattice gauge structural payload."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
     L: int = Field(ge=2)
     g: float = Field(default=1.0)
 
@@ -43,7 +43,7 @@ class SU2Params(BaseModel):
 class HEPProblem(BaseModel):
     """``Manifest.problem`` payload for ``domain='hep'``."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
 
     kind: ProblemKind
     backend_preference: BackendPreference = "auto"

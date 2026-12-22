@@ -207,6 +207,8 @@ interface Tok {
 interface LogicalLine {
   toks: Tok[];
   indent: number;
+  /** The same with a tab as one column: Python wants two lines of a block to agree in both. */
+  indentChars: number;
   /** The line starts at the snippet's first non-blank character (strip()). */
   atStart: boolean;
 }
@@ -263,12 +265,26 @@ function error(line: number, column: number, message: string): PotentialLintIssu
   return { line, column, severity: "error", message };
 }
 
-/** Python's tokenizer, enough for the backend's shape rules. */
+/** The columns of an indentation: a tab goes to the next multiple of 8 (and
+ * counts as one character), a form feed back to column 0. */
+function indentation(prefix: string): { indent: number; indentChars: number } {
+  let indent = 0;
+  let indentChars = 0;
+  for (const ch of prefix) {
+    indent = ch === "\f" ? 0 : ch === "\t" ? indent + 8 - (indent % 8) : indent + 1;
+    indentChars = ch === "\f" ? 0 : indentChars + 1;
+  }
+  return { indent, indentChars };
+}
+
+/** Python's tokenizer, enough for the backend's shape rules. Newlines are `\n` (see `lint`). */
 function tokenize(source: string): Tokens {
   const issues: PotentialLintIssue[] = [];
   const lines: LogicalLine[] = [];
   const firstChar = source.search(PY_NON_SPACE);
   let current: LogicalLine | null = null;
+  /** The indentation before a backslash that splits it; Python takes that one. */
+  let split = 0;
   let depth = 0;
   let i = 0;
   let line = 1;
@@ -277,39 +293,36 @@ function tokenize(source: string): Tokens {
 
   const push = (tok: Tok, start: number, from = lineStart) => {
     if (!current) {
-      const prefix = source.slice(from, start);
-      let indent = 0;
-      for (const ch of prefix) {
-        // A tab goes to the next multiple of 8, a form feed back to column 0.
-        if (ch === "\t") indent += 8 - (indent % 8);
-        else indent = ch === "\f" ? 0 : indent + 1;
-      }
-      current = { toks: [], indent, atStart: start === firstChar };
+      const columns = split
+        ? { indent: split, indentChars: split }
+        : indentation(source.slice(from, start));
+      current = { toks: [], ...columns, atStart: start === firstChar };
     }
     current.toks.push(tok);
   };
   const endLine = () => {
     if (current) lines.push(current);
     current = null;
+    split = 0;
   };
 
   while (i < source.length) {
     const ch = source[i];
-    if (ch === "\n" || (ch === "\r" && source[i + 1] === "\n")) {
-      const width = ch === "\r" ? 2 : 1;
+    if (ch === "\n") {
       // The backslash branch consumes its own newline, so every newline
       // seen here ends the logical line outside brackets (a blank line after
       // a continuation ends it too, as in Python).
       if (depth === 0) endLine();
-      i += width;
+      i += 1;
       line += 1;
       lineStart = i;
       continue;
     }
     if (ch === "\\") {
       const next = source[i + 1];
-      if (next === "\n" || (next === "\r" && source[i + 2] === "\n")) {
-        i += next === "\r" ? 3 : 2;
+      if (next === "\n") {
+        if (!current) split ||= indentation(source.slice(lineStart, i)).indent;
+        i += 2;
         line += 1;
         lineStart = i;
         NON_BLANK.lastIndex = i;
@@ -544,8 +557,9 @@ function legacyDef(lines: LogicalLine[]): DefShape | null {
   } else {
     const block = lines.slice(1);
     if (block.length === 0) return null;
-    const indent = block[0].indent;
-    if (indent === 0 || block.some((l) => l.indent !== indent)) return null;
+    const { indent, indentChars } = block[0];
+    if (indent === 0) return null;
+    if (block.some((l) => l.indent !== indent || l.indentChars !== indentChars)) return null;
     for (const l of block) {
       const parts = split(l.toks);
       if (!parts) return null;
@@ -909,8 +923,9 @@ function lint(source: string): PotentialLintIssue[] {
     ];
   }
   const issues: PotentialLintIssue[] = [];
-  // Python reads a bare carriage return as a newline, and no NUL at all.
-  const text = pyStrip(source).replace(/\r(?!\n)/g, "\n");
+  // Python reads CRLF and a bare carriage return as a newline, before anything
+  // else (in a string, after a backslash), and no NUL at all.
+  const text = pyStrip(source).replace(/\r\n?/g, "\n");
   const nul = text.indexOf("\0");
   if (nul >= 0) {
     const before = text.slice(0, nul).split("\n");
@@ -938,6 +953,13 @@ function lint(source: string): PotentialLintIssue[] {
   if (head.keyword && head.text === "def") {
     const shape = legacyDef(lines);
     if (!shape) {
+      const tabs = lines.find(
+        (l, k) => k > 0 && l.indent === lines[1].indent && l.indentChars !== lines[1].indentChars,
+      );
+      if (tabs) {
+        const message = `The indentation mixes tabs and spaces; Python refuses that. ${DEF_SHAPE}`;
+        return [error(tabs.toks[0].line, 1, message), ...tokenIssues];
+      }
       return [error(head.line, 1, DEF_SHAPE), ...tokenIssues];
     }
     // Accepted by the API, which reads the returned expression with the

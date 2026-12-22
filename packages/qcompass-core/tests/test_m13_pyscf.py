@@ -1,7 +1,7 @@
 """M13 PySCF adapter test.
 
-Skipped when PySCF is not installed. Validates that H2 / STO-3G FCI
-matches the textbook value to within chemical accuracy (1 mHa).
+Skipped when PySCF is not installed. Checks the H2 / STO-3G full-CI energy
+against one computed without PySCF.
 """
 
 from __future__ import annotations
@@ -13,8 +13,9 @@ from qcompass_core import ClassicalReferenceError, PySCFAdapter
 pyscf = pytest.importorskip("pyscf")  # pragma: no cover - optional
 
 
-# Reference: PySCF docs / Szabo-Ostlund: H2 / STO-3G FCI ≈ -1.137270 Hartree.
-_H2_FCI_HARTREE = -1.1372744
+# H2 / STO-3G full CI at R = 0.74 Å, in hartree: computed, not a literature
+# value (packages/qfull-chemistry/tests/test_h2_reference.py, without PySCF).
+_H2_FCI_HARTREE = -1.137283834
 
 
 def test_h2_sto3g_fci_matches_reference() -> None:
@@ -25,7 +26,7 @@ def test_h2_sto3g_fci_matches_reference() -> None:
         "method": "fci",
     })
     assert out["metadata"]["method"] == "FCI"
-    assert abs(out["energy"] - _H2_FCI_HARTREE) < 1e-3
+    assert abs(out["energy"] - _H2_FCI_HARTREE) < 1e-8
 
 
 def test_pyscf_adapter_requires_atom() -> None:

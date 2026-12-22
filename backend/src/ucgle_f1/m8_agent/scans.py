@@ -16,6 +16,7 @@ and delete is scoped to that tenant, so another tenant's scan is "not found".
 
 from __future__ import annotations
 
+import json
 import secrets
 import threading
 from dataclasses import asdict, dataclass, field
@@ -55,8 +56,10 @@ class ScanRecord:
         }
 
 
+# The JSON as text: the driver would decode a page of rows at once, and one row
+# it cannot decode would take the others with it.
 _SELECT = (
-    "select s.scan_id, s.domain, s.kind, s.axes, s.payload, s.provenance, s.created_at, t.slug "
+    "select s.scan_id, s.domain, s.kind, s.axes::text, s.payload::text, s.provenance::text, s.created_at, t.slug "
     "from public.scans s join public.tenants t on t.id = s.tenant_id"
 )
 
@@ -189,10 +192,23 @@ def reset_scan_registry() -> None:
         _REGISTRY = None
 
 
+def _part(stored: str | None) -> Any:
+    """One stored JSON part; None when Python cannot decode it (nested too
+    deeply, or an integer of more than 4300 digits; Postgres stores both).
+
+    Not always an object: members can write rows through the Data API, and
+    the route that serves the record checks it.
+    """
+    try:
+        return json.loads(stored or "{}") or {}
+    except (RecursionError, ValueError):
+        return None
+
+
 def _row_to_record(row: Any) -> ScanRecord:
     return ScanRecord(
         scan_id=row[0], domain=row[1], kind=row[2],
-        axes=row[3] or {}, payload=row[4] or {}, provenance=row[5] or {},
+        axes=_part(row[3]), payload=_part(row[4]), provenance=_part(row[5]),
         created_at=row[6], tenant_id=row[7],
     )
 

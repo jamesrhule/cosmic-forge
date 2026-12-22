@@ -26,11 +26,14 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from collections.abc import Iterable
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, Literal
+
+from qcompass_core.report_seal import seal
 
 VerdictStatus = Literal["DELIVERED", "PENDING", "FAILED"]
 
@@ -85,11 +88,18 @@ class VerdictReport:
 # ── Evidence collectors ────────────────────────────────────────
 
 
+def _short(domain: str) -> str:
+    """The name evidence is filed under: ``cosmology`` for the plugin
+    ``cosmology.ucglef1``. Artifact folders and citation keys use it; the
+    other plugins are registered under it."""
+    return domain.split(".", 1)[0]
+
+
 def _provenance_hashes_for_domain(
     domain: str, *, artifacts_root: Path,
 ) -> list[str]:
-    """Scan ``$UCGLE_F1_ARTIFACTS/qcompass/<domain>/*.provenance.json``."""
-    domain_root = artifacts_root / domain
+    """Scan ``$UCGLE_F1_ARTIFACTS/qcompass/<short domain>/*.provenance.json``."""
+    domain_root = artifacts_root / _short(domain)
     if not domain_root.exists():
         return []
     hashes: list[str] = []
@@ -108,13 +118,13 @@ def _provenance_hashes_for_domain(
 def _references_bib_has_citation(
     domain: str, *, repo_root: Path,
 ) -> bool:
-    """Look for ``@... { qcompass-<domain>-... ,`` in references.bib."""
+    """Look for an entry ``@...{qcompass-<short domain>-...`` in references.bib."""
     candidates = (
         repo_root / "docs" / "qcompass" / "references.bib",
         repo_root / "docs" / "references.bib",
         repo_root / "references.bib",
     )
-    needle = f"qcompass-{domain}"
+    entry = re.compile(rf"^@\w+\{{\s*{re.escape(_citation_key(domain))}", re.MULTILINE)
     for p in candidates:
         if not p.exists():
             continue
@@ -122,9 +132,13 @@ def _references_bib_has_citation(
             text = p.read_text(encoding="utf-8", errors="replace")
         except OSError:
             continue
-        if needle in text:
+        if entry.search(text):
             return True
     return False
+
+
+def _citation_key(domain: str) -> str:
+    return f"qcompass-{_short(domain)}-"
 
 
 def _audit_green_anchor(
@@ -170,7 +184,7 @@ def _evaluate_domain(
     )
     crit_quantum = CriterionEvidence(
         name="quantum observable not reachable classically",
-        met=bool(overrides.get(domain, False)),
+        met=bool(overrides.get(domain, overrides.get(_short(domain), False))),
         detail=(
             "operator override (CI flips when the per-domain audit "
             "records a verified quantum advantage)."
@@ -179,7 +193,7 @@ def _evaluate_domain(
     crit_citation = CriterionEvidence(
         name="peer-reviewed citation in references.bib",
         met=_references_bib_has_citation(domain, repo_root=repo_root),
-        detail=f"needle: 'qcompass-{domain}'",
+        detail=f"entry: '{_citation_key(domain)}...'",
     )
     audit_anchor = _audit_green_anchor(domain, baseline_log=baseline_log)
     crit_audit = CriterionEvidence(
@@ -266,7 +280,11 @@ def run_verdict(
 
 
 def render_yaml(report: VerdictReport) -> str:
-    """Hand-rolled YAML so the renderer doesn't depend on PyYAML."""
+    """Hand-rolled YAML so the renderer doesn't depend on PyYAML.
+
+    The last line is :func:`qcompass_core.report_seal.seal`'s: the compute API
+    takes a file without it for a hand-written one.
+    """
     lines = [
         f"generated_at: {report.generated_at.isoformat()}",
         f"cutoff_days: {report.cutoff_days}",
@@ -285,7 +303,7 @@ def render_yaml(report: VerdictReport) -> str:
             lines.append(f"        met: {str(c.met).lower()}")
             if c.detail:
                 lines.append(f"        detail: {c.detail!r}")
-    return "\n".join(lines) + "\n"
+    return seal("\n".join(lines) + "\n")
 
 
 def render_markdown(report: VerdictReport) -> str:
@@ -317,8 +335,8 @@ def write_report(
     out_dir.mkdir(parents=True, exist_ok=True)
     yaml_path = out_dir / "verdict_report.yaml"
     md_path = out_dir / "verdict_report.md"
-    yaml_path.write_text(render_yaml(report))
-    md_path.write_text(render_markdown(report))
+    yaml_path.write_text(render_yaml(report), encoding="utf-8")
+    md_path.write_text(render_markdown(report), encoding="utf-8")
     return yaml_path, md_path
 
 

@@ -23,11 +23,12 @@ from pathlib import Path
 
 from qcompass_core import BackendRequest, Manifest
 from qcompass_core.db import DatabaseNotConfigured
+from qcompass_core.quantum_path import on_quantum_path, quantum_kernel
 from qcompass_core.registry import get_simulation
 from sqlalchemy.exc import ArgumentError, SQLAlchemyError
 
 from .catalogue import FixtureRef, list_all_fixtures, load_fixture
-from .store import BenchEntry, LeaderboardStore
+from .store import QUANTUM_KERNEL_NOTE, BenchEntry, LeaderboardStore
 
 log = logging.getLogger(__name__)
 
@@ -56,7 +57,7 @@ def describe(error: SQLAlchemyError) -> str:
     """The error's type only: its text can name the server and the user (R9)."""
     hint = "is DATABASE_URL reachable, and migrated?"
     if isinstance(error, ArgumentError):
-        hint = "is DATABASE_URL a database URL, its password percent-encoded?"
+        hint = "is DATABASE_URL a postgresql:// URL, its password percent-encoded?"
     return f"{type(error).__name__} ({hint})"
 
 
@@ -157,7 +158,7 @@ def _run_fixture(
         # Most plugins surface .classical_energy / .quantum_energy /
         # .classical_hash; fall back to .energy for the null plugin.
         classical_energy = _safe_float(getattr(result, "classical_energy", None))
-        quantum_energy = _safe_float(getattr(result, "quantum_energy", None))
+        quantum_energy, notes = _quantum_result(result)
         if classical_energy is None and hasattr(result, "energy"):
             classical_energy = _safe_float(result.energy)
         provenance_hash = str(
@@ -182,6 +183,21 @@ def _run_fixture(
         ok=ok,
         notes=notes,
     )
+
+
+def _quantum_result(result: object) -> tuple[float | None, str]:
+    """The energy a quantum kernel computed, and a note naming the kernel.
+
+    A stand-in kernel's number is the classical energy again, so it is left
+    out and the note says why (R7).
+    """
+    path = getattr(result, "path_taken", None)
+    if not on_quantum_path(path):
+        return None, ""
+    kernel = quantum_kernel(path, getattr(result, "metadata", None))
+    if kernel is None:
+        return None, f"no quantum result: the {path} path is a placeholder"
+    return _safe_float(getattr(result, "quantum_energy", None)), QUANTUM_KERNEL_NOTE + kernel
 
 
 def _canonical_domain(name: str) -> str:

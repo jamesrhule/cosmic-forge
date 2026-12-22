@@ -29,6 +29,7 @@ from collections.abc import Callable
 from typing import Any
 
 from qcompass_core import wire
+from qcompass_core.quantum_path import on_quantum_path, quantum_kernel
 
 # A caveat: the text, or a function of the problem's own block (its "syk_sparse",
 # "jt_matrix", ...) for one that depends on the input.
@@ -167,9 +168,6 @@ _OBSERVABLE_NOTES: dict[tuple[str, str], str] = {
 
 # Kernels whose numbers are generated, not computed from the problem (R7).
 _SYNTHETIC_METHODS = frozenset({"ncsm_synth"})
-# How a quantum path's stand-in kernel names itself. It computes nothing on a
-# quantum backend: most return the classical energy unchanged.
-_PLACEHOLDER_KERNEL = "phase1_placeholder"
 
 
 def _dict(obj: Any) -> dict[str, Any]:
@@ -193,17 +191,9 @@ def _joined(*sentences: str | None) -> str | None:
 
 
 def _quantum_path(result: dict[str, Any]) -> tuple[bool, bool]:
-    """Whether the run took a quantum path, and whether a quantum kernel ran there.
-
-    Fails closed (R7): a path counts as run only when its own metadata names a
-    kernel and that is no placeholder. A path that says nothing about its
-    kernel did not produce a quantum result.
-    """
-    if _text(result.get("path_taken")) in (None, "classical"):
-        return False, False
-    paths = [_dict(v) for k, v in _dict(result.get("metadata")).items() if k != "classical"]
-    kernels = [_text(p.get("kernel")) for p in paths]
-    return True, bool(kernels) and all(k and not k.startswith(_PLACEHOLDER_KERNEL) for k in kernels)
+    """Whether the run took a quantum path, and whether a quantum kernel ran there."""
+    path = result.get("path_taken")
+    return on_quantum_path(path), quantum_kernel(path, result.get("metadata")) is not None
 
 
 def _observables(kind: str | None, result: dict[str, Any]) -> dict[str, wire.ParticleObservableWire] | None:
@@ -262,7 +252,7 @@ def _energies(short: str, kind: str | None, result: dict[str, Any]) -> wire.Ener
         note = note(_dict(problem.get(kind or "")))
     if short == "chemistry":
         note = _chemistry_note(problem, result)
-    on_quantum_path, quantum = _quantum_path(result)
+    took_quantum_path, quantum = _quantum_path(result)
     return wire.EnergiesWire(
         label=label,
         units=units,
@@ -277,7 +267,7 @@ def _energies(short: str, kind: str | None, result: dict[str, Any]) -> wire.Ener
         quantum_energy=_num(result.get("quantum_energy")) if quantum else None,
         quantum_note=(
             "The quantum path is a placeholder: nothing ran on a quantum backend, so there is no quantum result."
-            if on_quantum_path and not quantum else None
+            if took_quantum_path and not quantum else None
         ),
     )
 

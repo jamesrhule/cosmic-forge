@@ -26,14 +26,11 @@ from ...domain import (
     ModelStatusReady,
 )
 from .anthropic import AnthropicProvider
-from .base import ChatProvider, ProviderConfig
+from .base import ChatProvider, ProviderConfig, model_file
 from .local_llamacpp import LlamaCppProvider
 from .local_ollama import OllamaProvider
 from .local_vllm import VLLMProvider
 from .openai import OpenAIProvider
-
-_MODELS_DIR = Path.home() / ".ucgle_f1" / "models"
-
 
 _PROVIDERS: dict[str, type[ChatProvider]] = {
     "openai": OpenAIProvider,     # type: ignore[dict-item]
@@ -78,7 +75,7 @@ def get_provider(config: ProviderConfig) -> ChatProvider:
 
 
 def _manifest_path(model_id: str) -> Path:
-    return _MODELS_DIR / f"{model_id}.manifest.json"
+    return model_file(model_id, ".manifest.json")
 
 
 def list_models() -> list[ModelDescriptor]:
@@ -138,8 +135,8 @@ async def install_model(model_id: str) -> AsyncIterator[InstallEvent]:
     intentionally stubbed here — the frontend/backend integration
     test drives this path with a fixture source.
     """
-    _MODELS_DIR.mkdir(parents=True, exist_ok=True)
-    target = _MODELS_DIR / f"{model_id}.gguf"
+    target = model_file(model_id, ".gguf")
+    target.parent.mkdir(parents=True, exist_ok=True)
     # Fake staged download — real implementations fetch from HF.
     total = 1_000
     for step in range(1, 11):
@@ -159,7 +156,7 @@ async def install_model(model_id: str) -> AsyncIterator[InstallEvent]:
 
 def uninstall_model(model_id: str) -> None:
     manifest = _manifest_path(model_id)
-    target = _MODELS_DIR / f"{model_id}.gguf"
+    target = model_file(model_id, ".gguf")
     if target.exists():
         target.unlink()
     if manifest.exists():

@@ -32,9 +32,10 @@ def _wrapped_reference() -> None:
 
 
 def _engine_value_error() -> None:
-    from qfull_grav import GravityProblem, compute_reference
+    # The model refuses an odd N at submit; the kernel's own check stays behind it.
+    from qfull_grav.classical import _majoranas
 
-    compute_reference(GravityProblem.model_validate({"kind": "syk_dense", "syk_dense": {"N": 5}}))
+    _majoranas(5)
 
 
 def _library_value_error() -> None:

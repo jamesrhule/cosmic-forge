@@ -447,7 +447,9 @@ def _hash_key(key: str) -> str:
     return hashlib.sha256(key.encode("utf-8")).hexdigest()
 
 
-SCOPES = frozenset({"read", "run", "qpu", "admin"})
+# ``metrics`` opens GET /metrics and nothing else. The counters are the whole
+# deployment's, so no tenant role has it: only an operator can issue a key with it.
+SCOPES = frozenset({"read", "run", "qpu", "admin", "metrics"})
 
 # Roles are main's public.tenant_role enum.
 ROLE_SCOPES: dict[str, frozenset[str]] = {
