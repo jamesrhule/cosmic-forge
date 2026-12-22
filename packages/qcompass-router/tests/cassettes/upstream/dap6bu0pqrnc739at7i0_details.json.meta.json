@@ -1,0 +1,17 @@
+{
+  "commit": "d3d1b8b",
+  "job_id": "dap6bu0pqrnc739at7i0",
+  "kind": "upstream",
+  "licence": "Apache-2.0",
+  "note": "A sampler job on the quantum processor ibm_fez: a two-qubit mirror circuit, whose ideal answer is 00. The commit is the one Qiskit's catalog names.",
+  "path": "test/unit/backwards_compatibility/resources/dap6bu0pqrnc739at7i0_details.json",
+  "provider": "ibm",
+  "recorded_by": "Qiskit, for the tests of qiskit-ibm-runtime; not a QCompass run",
+  "recorded_on": "2026-09-22",
+  "sha256": "baa2695c7f634b74fa5db5fe982657e5bf8d0bb9ee8de6eb683b1e8fb9fafa32",
+  "shots": 1024,
+  "source": "https://files.pythonhosted.org/packages/29/9a/72656dd57e1d1adba2800e9a748ca3f03ed7090929cee4741b54434f2f1d/qiskit_ibm_runtime-0.53.0.tar.gz",
+  "source_sha256": "09c2ff926f350abb9fedee51cb0e3c17979f97adaad185d3d64c4e950d09b7ac",
+  "synthetic": false,
+  "target": "ibm_fez"
+}

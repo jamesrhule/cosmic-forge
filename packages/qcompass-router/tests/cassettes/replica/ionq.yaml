@@ -1,0 +1,116 @@
+interactions:
+- request:
+    body: '{"backend":"simulator","type":"ionq.circuit.v1","input":{"qubits":2,"circuit":[{"gate":"h","target":0},{"gate":"cnot","target":1,"control":0}],"gateset":"qis"},"name":"qcompass-test-job-ionq","metadata":{"qcompass":"test-job-ionq"},"shots":200}'
+    headers:
+      content-type:
+      - application/json
+    method: POST
+    uri: http://127.0.0.1:5601/ionq/v0.4/jobs
+  response:
+    body:
+      string: '{"id":"fc9f11e1-5733-5a87-aaae-14508a5354aa","session_id":null,"status":"submitted"}
+
+        '
+    headers:
+      content-type:
+      - application/json
+    status:
+      code: 201
+      message: CREATED
+- request:
+    body: ''
+    headers: {}
+    method: GET
+    uri: http://127.0.0.1:5601/ionq/v0.4/jobs/fc9f11e1-5733-5a87-aaae-14508a5354aa
+  response:
+    body:
+      string: '{"backend":"simulator","child_job_ids":null,"completed_at":null,"dry_run":false,"execution_duration_ms":null,"failure":null,"id":"fc9f11e1-5733-5a87-aaae-14508a5354aa","metadata":{"qcompass":"test-job-ionq"},"name":"qcompass-test-job-ionq","output":{},"parent_job_id":null,"predicted_execution_duration_ms":null,"predicted_wait_time_ms":null,"project_id":null,"results":null,"session_id":null,"settings":{},"shots":200,"started_at":null,"stats":{"circuits":1,"qubits":2},"status":"ready","submitted_at":"2026-12-22T00:00:00Z","submitter_id":"SCRUBBED","type":"ionq.circuit.v1"}
+
+        '
+    headers:
+      content-type:
+      - application/json
+    status:
+      code: 200
+      message: OK
+- request:
+    body: ''
+    headers: {}
+    method: GET
+    uri: http://127.0.0.1:5601/ionq/v0.4/jobs/fc9f11e1-5733-5a87-aaae-14508a5354aa
+  response:
+    body:
+      string: '{"backend":"simulator","child_job_ids":null,"completed_at":null,"dry_run":false,"execution_duration_ms":null,"failure":null,"id":"fc9f11e1-5733-5a87-aaae-14508a5354aa","metadata":{"qcompass":"test-job-ionq"},"name":"qcompass-test-job-ionq","output":{},"parent_job_id":null,"predicted_execution_duration_ms":null,"predicted_wait_time_ms":null,"project_id":null,"results":null,"session_id":null,"settings":{},"shots":200,"started_at":null,"stats":{"circuits":1,"qubits":2},"status":"started","submitted_at":"2026-12-22T00:00:00Z","submitter_id":"SCRUBBED","type":"ionq.circuit.v1"}
+
+        '
+    headers:
+      content-type:
+      - application/json
+    status:
+      code: 200
+      message: OK
+- request:
+    body: ''
+    headers: {}
+    method: GET
+    uri: http://127.0.0.1:5601/ionq/v0.4/jobs/fc9f11e1-5733-5a87-aaae-14508a5354aa
+  response:
+    body:
+      string: '{"backend":"simulator","child_job_ids":null,"completed_at":null,"dry_run":false,"execution_duration_ms":null,"failure":null,"id":"fc9f11e1-5733-5a87-aaae-14508a5354aa","metadata":{"qcompass":"test-job-ionq"},"name":"qcompass-test-job-ionq","output":{},"parent_job_id":null,"predicted_execution_duration_ms":null,"predicted_wait_time_ms":null,"project_id":null,"results":{"ionq.result.probabilities.json.v1":{"format":"ionq.result.probabilities.json.v1","id":"probabilities","media_type":"application/json"}},"session_id":null,"settings":{},"shots":200,"started_at":null,"stats":{"circuits":1,"qubits":2},"status":"completed","submitted_at":"2026-12-22T00:00:00Z","submitter_id":"SCRUBBED","type":"ionq.circuit.v1"}
+
+        '
+    headers:
+      content-type:
+      - application/json
+    status:
+      code: 200
+      message: OK
+- request:
+    body: ''
+    headers: {}
+    method: GET
+    uri: http://127.0.0.1:5601/ionq/v0.4/jobs/fc9f11e1-5733-5a87-aaae-14508a5354aa
+  response:
+    body:
+      string: '{"backend":"simulator","child_job_ids":null,"completed_at":null,"dry_run":false,"execution_duration_ms":null,"failure":null,"id":"fc9f11e1-5733-5a87-aaae-14508a5354aa","metadata":{"qcompass":"test-job-ionq"},"name":"qcompass-test-job-ionq","output":{},"parent_job_id":null,"predicted_execution_duration_ms":null,"predicted_wait_time_ms":null,"project_id":null,"results":{"ionq.result.probabilities.json.v1":{"format":"ionq.result.probabilities.json.v1","id":"probabilities","media_type":"application/json"}},"session_id":null,"settings":{},"shots":200,"started_at":null,"stats":{"circuits":1,"qubits":2},"status":"completed","submitted_at":"2026-12-22T00:00:00Z","submitter_id":"SCRUBBED","type":"ionq.circuit.v1"}
+
+        '
+    headers:
+      content-type:
+      - application/json
+    status:
+      code: 200
+      message: OK
+- request:
+    body: ''
+    headers: {}
+    method: GET
+    uri: http://127.0.0.1:5601/ionq/v0.4/jobs/fc9f11e1-5733-5a87-aaae-14508a5354aa/results/probabilities
+  response:
+    body:
+      string: '{"0":0.5,"3":0.5}
+
+        '
+    headers:
+      content-type:
+      - application/json
+    status:
+      code: 200
+      message: OK
+- request:
+    body: ''
+    headers: {}
+    method: GET
+    uri: http://127.0.0.1:5601/ionq/v0.4/jobs/fc9f11e1-5733-5a87-aaae-14508a5354aa/cost
+  response:
+    body:
+      string: '{"dry_run":false}
+
+        '
+    headers:
+      content-type:
+      - application/json
+    status:
+      code: 200
+      message: OK
+version: 1

@@ -12,3 +12,4 @@ One line per iteration (LOOP.md §3): UTC start–end | selected | result | clos
 - 2026-12-22 14:43 | W2 (§3.4): res-backend and g2-ecp merged, ledger folded to Decision-by-build 145; 43 of W1's residuals closed; lanes viz, physics, router, physics-gw running | no HIGH or MEDIUM open | closed 21/77
 - 2026-12-22 19:34 | W2 (§3.1): resumed after a usage limit and a container restart; nothing lost; P1-06 merged with one MEDIUM open; five lanes resumed from their journals | closed 22/77
 - 2026-12-22 21:17 | W2 (§3.2, §3.4): g2-gw-features fixed and merged; the red gpl-runners check on c9c7659 was a test stand-in, fixed; physics verified (two MEDIUM, repair running); lanes viz, router, science, inference running | closed 22/77
+- 2026-12-22 21:57 | W2 (§3.4): es-toolkit advisory fixed (required check green again); lane router merged with its last race closed (a second paid submission); P2-03 DONE, P2-01 and P2-02 wait for provider keys (`live-environment`) | closed 25/77

@@ -1,53 +1,43 @@
-"""Calibration drift cache.
+"""Calibration history of quantum devices, and the gate that refuses a drifting one.
 
-Persists a per-(provider, backend, day) snapshot of three QPU
-metrics — two-qubit error, readout error, and a single T1/T2
-proxy — and refuses submissions when today's value drifts >3σ
-from the 7-day median.
+**What is stored.** One snapshot per device and day in
+``public.router_calibration_devices``: the medians of the two-qubit error, the readout
+error, T1 and T2 over the device's qubits, read from the provider by
+:mod:`qcompass_router.calibration_pull`. A figure the provider does not publish is None.
+``origin`` says whose figures they are. The typed-in seeds and our synthetic replica
+never count for the gate (R7).
 
-PROMPT 6 v2 layers a second table, ``devices``, with the spec's
-canonical schema:
+**The gate** (:meth:`CalibrationCache.assess`, :func:`assert_no_drift`). A device is
+refused with ``CALIBRATION_DRIFT`` when its newest snapshot, compared with the last one
+of each of the seven UTC days before it,
 
-    devices(provider, backend, recorded_at, two_q_error,
-            readout_error, t1_us, t2_us)
+- has more than half of its two-qubit gates out of service, or
+- has a two-qubit error more than :data:`DRIFT_THRESHOLD` times the median away from the
+  median, or
+- with at least :data:`MIN_DAYS` earlier days, has any of the four figures more than
+  3 sigma away from its median, sigma being 1.4826 times the median absolute deviation,
+  and by more than :data:`MIN_CHANGE` of the median.
 
-The v2 API exposes :class:`DeviceCalibration` snapshots, a
-``record_device`` writer, and a ``drift_score()`` helper that
-returns the relative deviation
-``|latest - 7d_median| / 7d_median`` per metric (the formula the
-v2 spec mandates).
+The last condition is there because a week can be so quiet that sigma is zero, and
+then any recalibration would count. Without enough days the answer is "no history",
+which is not the same as "no drift".
 
-The v1 ``calibration`` table + :class:`CalibrationSnapshot` API
-stay byte-stable so existing audit tests + downstream callers keep
-working unchanged.
+**Older interfaces kept.** The per-day table ``public.router_calibration_daily`` with
+:class:`CalibrationSnapshot`, ``record`` and ``check_drift`` (PROMPT 6 v1), and
+:class:`FoMaC` with ``update``, ``latest``, ``is_stale``, ``has_history`` and
+``pull_qdmi`` (router branch 6B). All of them use the arithmetic above.
 
-Router-branch 6B API (merged by P0-02) on the same ``devices`` table:
-:class:`FoMaC` samples via :meth:`CalibrationCache.update`,
-:meth:`~CalibrationCache.latest`, :meth:`~CalibrationCache.is_stale`,
-:meth:`~CalibrationCache.has_history`, the optional QDMI pull
-:meth:`~CalibrationCache.pull_qdmi`, and :func:`assert_no_drift` —
-the router's per-backend gate (two-qubit-error relative drift above
-:data:`DRIFT_THRESHOLD` raises ``CALIBRATION_DRIFT``).
-
-Timestamps are timezone-aware UTC throughout: inputs are converted to
-UTC (naive inputs are taken as UTC) and stored as ISO strings with a
-``+00:00`` offset; rows read back are aware (legacy naive rows are
-read as UTC).
-
-Persistence (P3-01): Supabase Postgres tables
-``public.router_calibration_daily`` (v1) and
-``public.router_calibration_devices`` (v2 / FoMaC), created by
-``supabase/migrations/20261031170000_qcompass_package_stores.sql``.
-The cache takes a SQLAlchemy ``Engine`` (the API or worker injects its
-pool); without one it uses ``DATABASE_URL`` via
-:func:`qcompass_core.db.engine_from_env`, and a missing URL raises
+Times are aware UTC throughout; a naive input is taken as UTC. The cache takes a
+SQLAlchemy ``Engine`` (the API or worker injects its pool); without one it uses
+``DATABASE_URL`` via :func:`qcompass_core.db.engine_from_env`, and a missing URL raises
 ``BLOCKED-ON-JAMES:DATABASE_URL``.
 """
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+import os
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass, field, fields
 from datetime import UTC, date, datetime, timedelta
 from statistics import median
 from typing import TYPE_CHECKING, Any
@@ -93,6 +83,7 @@ class CalibrationDrift(Exception):
         median_7d: float | None = None,
         sigma_7d: float | None = None,
         drift: float | None = None,
+        excluded: Sequence[Mapping[str, Any]] = (),
     ) -> None:
         super().__init__(message)
         self.provider = provider
@@ -102,6 +93,8 @@ class CalibrationDrift(Exception):
         self.median_7d = median_7d
         self.sigma_7d = sigma_7d
         self.drift = drift
+        # Every device the router left out, when none was left (``Router.decide``).
+        self.excluded = tuple(excluded)
 
 
 @dataclass(frozen=True)
@@ -111,10 +104,10 @@ class FoMaC:
     ``recorded_at`` defaults to "now" when the sample is stored.
     """
 
-    two_q_error: float
-    readout_error: float
-    t1_us: float
-    t2_us: float
+    two_q_error: float | None
+    readout_error: float | None
+    t1_us: float | None
+    t2_us: float | None
     recorded_at: datetime | None = None
 
 
@@ -132,29 +125,135 @@ class CalibrationSnapshot:
 
 @dataclass(frozen=True)
 class DeviceCalibration:
-    """One QDMI FoMaC snapshot with split T1 / T2 (PROMPT 6 v2)."""
+    """One snapshot of a device: medians over its qubits. None is "not published"."""
 
     provider: str
     backend: str
-    recorded_at: datetime
-    two_q_error: float
-    readout_error: float
-    t1_us: float
-    t2_us: float
+    recorded_at: datetime  # when it was read; for a day in the past, the time asked for
+    two_q_error: float | None  # of the gates in service
+    readout_error: float | None
+    t1_us: float | None
+    t2_us: float | None
+    origin: str = "stated"
+    source: str = ""
+    # The router's name for the processor family ("ibm_heron"), where jobs are sent to one.
+    family: str | None = None
+    calibrated_at: datetime | None = None  # as the provider dates it
+    two_q_gates: int | None = None
+    two_q_failed: int | None = None
+    raw_sha256: str | None = None
+    # The document it was read from. Written with the snapshot, not read back with it.
+    raw: str | None = field(default=None, repr=False, compare=False)
 
+
+# Origins of figures that were measured on the device, or that a caller states.
+COUNTED = ("live", "upstream", "stated")
 
 _DRIFT_SIGMA = 3.0
 # Router gate: |latest - 7d median| / 7d median of two_q_error.
 DRIFT_THRESHOLD = _DRIFT_SIGMA
+# A change below this fraction of the median is never drift, however quiet the week was.
+MIN_CHANGE = 0.10
+# Earlier days a spread can be estimated from.
+MIN_DAYS = 3
 _WINDOW_DAYS = 7
+STALE_AFTER_H = 24
 _V2_METRICS = ("two_q_error", "readout_error", "t1_us", "t2_us")
+_COLUMNS = tuple(f.name for f in fields(DeviceCalibration) if f.name != "raw")
+QDMI_ENV = "QCOMPASS_QDMI_DEVICES"
+
+
+@dataclass(frozen=True)
+class Drift:
+    """One figure that left its week's range."""
+
+    metric: str
+    observed: float
+    median: float | None
+    sigma: float | None
+
+    @property
+    def relative(self) -> float | None:
+        if self.median is None or self.median == 0.0:
+            return None
+        return abs(self.observed - self.median) / abs(self.median)
+
+    def __str__(self) -> str:
+        if self.metric == "two_q_failed":
+            return f"{self.observed:.0f} two-qubit gates are out of service, more than half"
+        by = "" if self.relative is None else f", {self.relative:.0%} away"
+        return f"{self.metric} {self.observed:.4g} against a 7-day median of {self.median:.4g}{by}"
+
+
+@dataclass(frozen=True)
+class Assessment:
+    """What the gate found out about one device."""
+
+    provider: str
+    backend: str
+    latest: DeviceCalibration | None
+    days: int  # earlier days it was compared with
+    drifts: tuple[Drift, ...]
+    drift_score: float  # of the two-qubit error; 0.0 where there is nothing to compare
+
+    @property
+    def state(self) -> str:
+        if self.latest is None:
+            return "no calibration"
+        if self.drifts:
+            return "drift"
+        if all(getattr(self.latest, m) is None for m in _V2_METRICS):
+            return "no figures"
+        return "no drift" if self.days >= MIN_DAYS else "no history"
+
+    def error(self, message: str = "") -> CalibrationDrift:
+        worst = self.drifts[0]
+        return CalibrationDrift(
+            message or f"{self.provider}/{self.backend} on {self.latest.recorded_at:%Y-%m-%d}: "  # type: ignore[union-attr]
+                       f"{'; '.join(map(str, self.drifts))}.",
+            provider=self.provider, backend=self.backend, metric=worst.metric,
+            observed=worst.observed, median_7d=worst.median, sigma_7d=worst.sigma,
+            drift=worst.relative,
+        )
+
+    def to_dict(self, *, now: datetime) -> dict[str, Any]:
+        """For a decision's metadata: the snapshot's age, and whose figures they are."""
+        c = self.latest
+        return {
+            "state": self.state, "days_compared": self.days, "drift_score": self.drift_score,
+            "recorded_at": None if c is None else c.recorded_at.isoformat(),
+            "age_h": None if c is None else round((now - c.recorded_at).total_seconds() / 3600, 1),
+            "calibrated_at": None if c is None or c.calibrated_at is None else c.calibrated_at.isoformat(),
+            "origin": None if c is None else c.origin,
+            "source": None if c is None else c.source,
+            **({"drifts": [str(d) for d in self.drifts]} if self.drifts else {}),
+        }
+
+
+def _drift_of(
+    metric: str, observed: float | None, history: Sequence[float], *, sigmas: float = _DRIFT_SIGMA,
+) -> Drift | None:
+    """The one rule for one figure (see the module's text)."""
+    if observed is None or not history:
+        return None
+    med = median(history)
+    sigma = _stdev_from_median(list(history), med)
+    change = abs(observed - med)
+    far = metric == "two_q_error" and med != 0.0 and change / abs(med) > DRIFT_THRESHOLD
+    beyond = len(history) >= MIN_DAYS and change > sigmas * sigma and change > MIN_CHANGE * abs(med)
+    return Drift(metric, observed, med, sigma) if far or beyond else None
 
 
 class CalibrationCache:
-    """Postgres-backed per-day calibration cache + drift gate (P3-01)."""
+    """Postgres-backed calibration history + drift gate (P3-01, P2-03).
 
-    def __init__(self, engine: Engine | None = None) -> None:
+    With ``replica`` the gate also counts figures from our stand-in for a provider: for a
+    router whose adapters talk to that stand-in, and whose results are synthetic too.
+    """
+
+    def __init__(self, engine: Engine | None = None, *, replica: bool = False) -> None:
         self._engine = engine if engine is not None else engine_from_env()
+        self._counted = [*COUNTED, *(["replica"] if replica else [])]
 
     # ── Recording ────────────────────────────────────────────────
 
@@ -195,93 +294,49 @@ class CalibrationCache:
         backend: str,
         today: date | None = None,
     ) -> None:
-        """Raise :class:`CalibrationDrift` if today's snapshot drifts.
+        """Raise :class:`CalibrationDrift` if today's (UTC) v1 snapshot drifts.
 
-        ``check_drift`` requires:
-          - at least 3 historical snapshots in the trailing window
-            (otherwise we can't compute a meaningful sigma; we pass
-            silently — first-week behaviour).
-          - today's snapshot already recorded.
+        Passes without a snapshot today, or with fewer than :data:`MIN_DAYS` in the
+        seven days before.
         """
-        today = today or date.today()
-        history = list(
-            self._history(provider, backend, today, _WINDOW_DAYS),
-        )
-        if len(history) < 3:
-            return  # not enough history yet — pass silently.
+        today = today or _utcnow().date()
+        history = list(self._history(provider, backend, today, _WINDOW_DAYS))
+        if len(history) < MIN_DAYS:
+            return
         today_snap = self._snapshot(provider, backend, today)
         if today_snap is None:
-            return  # no snapshot today — gate doesn't fire.
-
+            return
         for metric in ("two_qubit_error", "readout_error", "t1_t2_us"):
-            values = [getattr(s, metric) for s in history]
-            med = median(values)
-            sigma = _stdev_from_median(values, med)
-            observed = getattr(today_snap, metric)
-            if sigma == 0.0:
-                # Perfectly stable history → any deviation > 1e-6 is
-                # treated as infinite-σ drift.
-                if abs(observed - med) <= 1e-6:
-                    continue
-                msg = (
-                    f"{provider}/{backend} {metric}={observed:.6g} "
-                    f"deviates from a perfectly-stable 7-day median "
-                    f"({med:.6g}); flagging as drift."
-                )
+            found = _drift_of(metric, getattr(today_snap, metric), [getattr(s, metric) for s in history])
+            if found is not None:
                 raise CalibrationDrift(
-                    msg,
-                    provider=provider,
-                    backend=backend,
-                    metric=metric,
-                    observed=observed,
-                    median_7d=med,
-                    sigma_7d=0.0,
-                )
-            if abs(observed - med) > _DRIFT_SIGMA * sigma:
-                msg = (
-                    f"{provider}/{backend} {metric}={observed:.6g} "
-                    f"drifts >{_DRIFT_SIGMA}σ from 7-day median "
-                    f"({med:.6g} ± {sigma:.6g})."
-                )
-                raise CalibrationDrift(
-                    msg,
-                    provider=provider,
-                    backend=backend,
-                    metric=metric,
-                    observed=observed,
-                    median_7d=med,
-                    sigma_7d=sigma,
+                    f"{provider}/{backend}: {found}.", provider=provider, backend=backend,
+                    metric=metric, observed=found.observed, median_7d=found.median,
+                    sigma_7d=found.sigma, drift=found.relative,
                 )
 
     # ── PROMPT 6 v2: device API ─────────────────────────────────
 
     def record_device(self, snap: DeviceCalibration) -> None:
-        """Insert / update a v2 device-calibration snapshot."""
+        """Insert / update a device snapshot, and keep the document it was read from."""
+        values = {c: getattr(snap, c) for c in _COLUMNS}
+        values["recorded_at"] = _as_utc(snap.recorded_at)
+        if snap.calibrated_at is not None:
+            values["calibrated_at"] = _as_utc(snap.calibrated_at)
+        changed = ", ".join(f"{c} = excluded.{c}" for c in _COLUMNS[3:])
         with self._engine.begin() as conn:
+            if snap.raw is not None and snap.raw_sha256 is not None:
+                conn.execute(
+                    text("insert into public.router_calibration_raw (sha256, provider, backend, document) "
+                         "values (:sha, :provider, :backend, :document) on conflict (sha256) do nothing"),
+                    {"sha": snap.raw_sha256, "provider": snap.provider, "backend": snap.backend,
+                     "document": snap.raw},
+                )
             conn.execute(
-                text(
-                    """
-                    INSERT INTO public.router_calibration_devices
-                      (provider, backend, recorded_at, two_q_error,
-                       readout_error, t1_us, t2_us)
-                    VALUES (:provider, :backend, :recorded_at, :two_q_error,
-                            :readout_error, :t1_us, :t2_us)
-                    ON CONFLICT (provider, backend, recorded_at) DO UPDATE SET
-                      two_q_error = excluded.two_q_error,
-                      readout_error = excluded.readout_error,
-                      t1_us = excluded.t1_us,
-                      t2_us = excluded.t2_us
-                    """,
-                ),
-                {
-                    "provider": snap.provider,
-                    "backend": snap.backend,
-                    "recorded_at": _as_utc(snap.recorded_at),
-                    "two_q_error": snap.two_q_error,
-                    "readout_error": snap.readout_error,
-                    "t1_us": snap.t1_us,
-                    "t2_us": snap.t2_us,
-                },
+                text(f"insert into public.router_calibration_devices ({', '.join(_COLUMNS)}) "
+                     f"values ({', '.join(':' + c for c in _COLUMNS)}) "
+                     f"on conflict (provider, backend, recorded_at) do update set {changed}"),
+                values,
             )
 
     def device_history(
@@ -292,46 +347,95 @@ class CalibrationCache:
         anchor: datetime | None = None,
         window_days: int = _WINDOW_DAYS,
     ) -> list[DeviceCalibration]:
-        """Return v2 device snapshots for the trailing window.
-
-        ``anchor`` defaults to now. ``window_days`` defaults to 7
-        (the canonical PROMPT 6 v2 horizon).
-        """
+        """Every snapshot of the ``window_days`` before ``anchor`` (now), of any origin."""
         anchor = _as_utc(anchor) if anchor else _utcnow()
-        start = anchor - timedelta(days=window_days)
-        with self._engine.connect() as conn:
-            rows = conn.execute(
-                text(
-                    """
-                    SELECT provider, backend, recorded_at, two_q_error,
-                           readout_error, t1_us, t2_us
-                    FROM public.router_calibration_devices
-                    WHERE provider = :provider AND backend = :backend
-                      AND recorded_at >= :start AND recorded_at < :anchor
-                    ORDER BY recorded_at
-                    """,
-                ),
-                {"provider": provider, "backend": backend, "start": start, "anchor": anchor},
-            ).mappings().all()
-        return [_row_to_device(row) for row in rows]
+        return self._devices(
+            "provider = :provider and backend = :backend and recorded_at >= :start "
+            "and recorded_at < :anchor order by recorded_at",
+            provider=provider, backend=backend, start=anchor - timedelta(days=window_days), anchor=anchor,
+        )
 
     def latest_device(
         self, provider: str, backend: str,
     ) -> DeviceCalibration | None:
+        """The newest snapshot, of any origin: read its ``origin``."""
+        found = self._devices(
+            "provider = :provider and backend = :backend order by recorded_at desc limit 1",
+            provider=provider, backend=backend,
+        )
+        return found[0] if found else None
+
+    def _devices(self, where: str, **values: Any) -> list[DeviceCalibration]:
         with self._engine.connect() as conn:
-            row = conn.execute(
-                text(
-                    """
-                    SELECT provider, backend, recorded_at, two_q_error,
-                           readout_error, t1_us, t2_us
-                    FROM public.router_calibration_devices
-                    WHERE provider = :provider AND backend = :backend
-                    ORDER BY recorded_at DESC LIMIT 1
-                    """,
-                ),
-                {"provider": provider, "backend": backend},
-            ).mappings().first()
-        return _row_to_device(row) if row else None
+            rows = conn.execute(
+                text(f"select {', '.join(_COLUMNS)} from public.router_calibration_devices where {where}"),
+                values,
+            ).mappings().all()
+        return [_row_to_device(row) for row in rows]
+
+    def days_read(self, provider: str, since: datetime, *, origin: str = "live") -> dict[str, set[date]]:
+        """The UTC days since ``since`` that have a snapshot, by device."""
+        found: dict[str, set[date]] = {}
+        for c in self._devices("provider = :provider and origin = :origin and recorded_at >= :since",
+                               provider=provider, origin=origin, since=_as_utc(since)):
+            found.setdefault(c.backend, set()).add(c.recorded_at.date())
+        return found
+
+    # ── The gate ─────────────────────────────────────────────────
+
+    def members(self, provider: str, backend: str, *, anchor: datetime | None = None) -> list[str]:
+        """The devices ``backend`` stands for: itself, or the devices of a processor family."""
+        anchor = _as_utc(anchor) if anchor else _utcnow()
+        counts = ("provider = :provider and (backend = :backend or family = :backend) "
+                  "and origin = any(:counted) and recorded_at <= :anchor")
+        # A device that was not read in the family's last week has left it.
+        found = self._devices(
+            f"{counts} and recorded_at > (select max(recorded_at) from public.router_calibration_devices "
+            f"where {counts}) - interval '7 days'",
+            provider=provider, backend=backend, counted=self._counted, anchor=anchor,
+        )
+        names = {c.backend for c in found}
+        return [backend] if backend in names or not names else sorted(names)
+
+    def _newest(self, provider: str, backend: str, anchor: datetime) -> DeviceCalibration | None:
+        """The newest snapshot at ``anchor`` that counts."""
+        found = self._devices(
+            "provider = :provider and backend = :backend and origin = any(:counted) "
+            "and recorded_at <= :anchor order by recorded_at desc limit 1",
+            provider=provider, backend=backend, counted=self._counted, anchor=anchor,
+        )
+        return found[0] if found else None
+
+    def _week_before(self, latest: DeviceCalibration) -> dict[str, list[float]]:
+        """Each figure on the seven UTC days before ``latest``'s: the last snapshot of a day."""
+        midnight = latest.recorded_at.replace(hour=0, minute=0, second=0, microsecond=0)
+        by_day = {c.recorded_at.date(): c for c in self._devices(
+            "provider = :provider and backend = :backend and origin = any(:counted) "
+            "and recorded_at >= :start and recorded_at < :midnight order by recorded_at",
+            provider=latest.provider, backend=latest.backend, counted=self._counted,
+            midnight=midnight, start=midnight - timedelta(days=_WINDOW_DAYS),
+        )}
+        return {m: [v for c in by_day.values() if (v := getattr(c, m)) is not None] for m in _V2_METRICS}
+
+    def assess(
+        self, provider: str, backend: str, *, anchor: datetime | None = None, sigmas: float = _DRIFT_SIGMA,
+    ) -> Assessment:
+        """Compare the device's newest snapshot at ``anchor`` (now) with the week before it."""
+        anchor = _as_utc(anchor) if anchor else _utcnow()
+        latest = self._newest(provider, backend, anchor)
+        if latest is None:
+            return Assessment(provider, backend, None, 0, (), 0.0)
+        week = self._week_before(latest)
+        found: list[Drift] = []
+        gates, failed = latest.two_q_gates, latest.two_q_failed
+        if gates and failed and 2 * failed > gates:
+            found.append(Drift("two_q_failed", float(failed), None, None))
+        found += [d for m in _V2_METRICS
+                  if (d := _drift_of(m, getattr(latest, m), week[m], sigmas=sigmas)) is not None]
+        return Assessment(
+            provider, backend, latest, max(map(len, week.values())), tuple(found),
+            _relative(latest.two_q_error, week["two_q_error"]),
+        )
 
     def drift_score(
         self,
@@ -344,25 +448,14 @@ class CalibrationCache:
 
         PROMPT 6 v2 §"calibration cache" pins this exact relative
         formula. Metrics with no 7-day history (or a zero median)
-        return 0.0 — neutral, will not trigger the >3σ refusal gate.
+        return 0.0 — neutral, will not trigger the refusal gate.
         """
         anchor = _as_utc(anchor) if anchor else _utcnow()
-        latest = self.latest_device(provider, backend)
-        history = self.device_history(
-            provider, backend, anchor=anchor, window_days=_WINDOW_DAYS,
-        )
-        scores: dict[str, float] = {}
-        if latest is None or not history:
+        latest = self._newest(provider, backend, anchor)
+        if latest is None:
             return {m: 0.0 for m in _V2_METRICS}
-        for metric in _V2_METRICS:
-            values = [getattr(s, metric) for s in history]
-            med = median(values)
-            obs = getattr(latest, metric)
-            if med == 0.0:
-                scores[metric] = 0.0
-            else:
-                scores[metric] = abs(obs - med) / abs(med)
-        return scores
+        week = self._week_before(latest)
+        return {m: _relative(getattr(latest, m), week[m]) for m in _V2_METRICS}
 
     def check_device_drift(
         self,
@@ -372,49 +465,13 @@ class CalibrationCache:
         anchor: datetime | None = None,
         sigma_floor: float = _DRIFT_SIGMA,
     ) -> None:
-        """v2 drift gate: same >3σ refusal but using the v2 ``devices``
-        table and the relative-to-median ``drift_score`` formula.
+        """Raise :class:`CalibrationDrift` if :meth:`assess` finds drift.
 
-        Raises :class:`CalibrationDrift` (code ``CALIBRATION_DRIFT``)
-        when any metric drifts beyond ``sigma_floor`` × MAD-derived σ.
+        ``sigma_floor`` is how many sigma a figure may be away from its median.
         """
-        anchor = _as_utc(anchor) if anchor else _utcnow()
-        history = self.device_history(
-            provider, backend, anchor=anchor, window_days=_WINDOW_DAYS,
-        )
-        if len(history) < 3:
-            return
-        latest = self.latest_device(provider, backend)
-        if latest is None:
-            return
-        for metric in _V2_METRICS:
-            values = [getattr(s, metric) for s in history]
-            med = median(values)
-            sigma = _stdev_from_median(values, med)
-            obs = getattr(latest, metric)
-            if sigma == 0.0:
-                if abs(obs - med) <= 1e-9:
-                    continue
-                msg = (
-                    f"{provider}/{backend} {metric}={obs:.6g} drifts "
-                    f"from a perfectly stable 7-day median ({med:.6g})."
-                )
-                raise CalibrationDrift(
-                    msg, provider=provider, backend=backend,
-                    metric=metric, observed=obs,
-                    median_7d=med, sigma_7d=0.0,
-                )
-            if abs(obs - med) > sigma_floor * sigma:
-                msg = (
-                    f"{provider}/{backend} {metric}={obs:.6g} drifts "
-                    f">{sigma_floor}σ from 7-day median "
-                    f"({med:.6g} ± {sigma:.6g})."
-                )
-                raise CalibrationDrift(
-                    msg, provider=provider, backend=backend,
-                    metric=metric, observed=obs,
-                    median_7d=med, sigma_7d=sigma,
-                )
+        found = self.assess(provider, backend, anchor=anchor, sigmas=sigma_floor)
+        if found.drifts:
+            raise found.error()
 
     # ── Router-branch 6B API (FoMaC samples) ─────────────────────
 
@@ -444,40 +501,41 @@ class CalibrationCache:
         )
 
     def is_stale(
-        self, provider: str, backend: str, max_age_h: int = 24,
+        self, provider: str, backend: str, max_age_h: int = STALE_AFTER_H,
     ) -> bool:
-        """True iff no sample exists or the newest is older than ``max_age_h``."""
-        snap = self.latest_device(provider, backend)
-        if snap is None:
-            return True
-        return _utcnow() - snap.recorded_at > timedelta(hours=max_age_h)
+        """True iff no snapshot counts, or the newest is older than ``max_age_h``."""
+        now = _utcnow()
+        read = [c.recorded_at for name in self.members(provider, backend, anchor=now)
+                if (c := self._newest(provider, name, now)) is not None]
+        return not read or now - max(read) > timedelta(hours=max_age_h)
 
     def has_history(self, provider: str, backend: str) -> bool:
         return self.latest_device(provider, backend) is not None
 
-    def pull_qdmi(self, provider: str, backend: str) -> FoMaC | None:
-        """Sample the device via QDMI when importable; None otherwise.
+    def pull_qdmi(self, provider: str, backend: str, device_id: str | None = None) -> FoMaC | None:
+        """Read the device through QDMI and store the snapshot; None where that is not possible.
 
-        QDMI is soft-imported so the cache works without ``extern/QDMI``
-        being built. A successful pull is stored via :meth:`update`.
+        It needs the package ``mqt-core`` (not a dependency) and the QDMI id of the device,
+        given or in ``QCOMPASS_QDMI_DEVICES`` (``iqm/iqm_garnet=<id>, …``). Nothing is
+        looked for on its own: opening a session can call a provider's server. Ids that
+        begin with ``mqt.`` are refused: they are models inside mqt-core with fixed
+        figures, and ``mqt.sc.iqm.garnet`` gives the name of the real device.
         """
-        try:
-            import qdmi  # type: ignore[import-not-found]
-        except Exception:  # noqa: BLE001
+        device_id = device_id or qdmi_devices().get((provider, backend))
+        if not device_id or device_id.startswith("mqt."):
             return None
         try:
-            handle = qdmi.session().device(f"{provider}:{backend}")
-            sample = FoMaC(
-                two_q_error=float(handle.two_qubit_error()),
-                readout_error=float(handle.readout_error()),
-                t1_us=float(handle.t1_us()),
-                t2_us=float(handle.t2_us()),
-                recorded_at=_utcnow(),
-            )
-        except Exception:  # noqa: BLE001
+            from mqt.core import qdmi  # type: ignore[import-not-found, unused-ignore]
+        except ImportError:
             return None
-        self.update(provider, backend, sample)
-        return sample
+        from .calibration_sources import from_qdmi
+
+        try:
+            snap = from_qdmi(qdmi.open_device(device_id), provider=provider, backend=backend, at=_utcnow())
+        except Exception:  # noqa: BLE001 — a driver's own errors; the direct readers go on
+            return None
+        self.record_device(snap)
+        return FoMaC(snap.two_q_error, snap.readout_error, snap.t1_us, snap.t2_us, snap.recorded_at)
 
     # ── Internal queries ─────────────────────────────────────────
 
@@ -541,15 +599,30 @@ def _row_to_snapshot(row: Mapping[str, Any]) -> CalibrationSnapshot:
 
 
 def _row_to_device(row: Mapping[str, Any]) -> DeviceCalibration:
-    return DeviceCalibration(
-        provider=row["provider"],
-        backend=row["backend"],
-        recorded_at=_as_utc(row["recorded_at"]),
-        two_q_error=float(row["two_q_error"]),
-        readout_error=float(row["readout_error"]),
-        t1_us=float(row["t1_us"]),
-        t2_us=float(row["t2_us"]),
-    )
+    values = dict(row)
+    values["recorded_at"] = _as_utc(values["recorded_at"])
+    if values["calibrated_at"] is not None:
+        values["calibrated_at"] = _as_utc(values["calibrated_at"])
+    return DeviceCalibration(**values)
+
+
+def _relative(observed: float | None, history: Sequence[float]) -> float:
+    med = median(history) if history else 0.0
+    return 0.0 if observed is None or med == 0.0 else abs(observed - med) / abs(med)
+
+
+def qdmi_devices(env: Mapping[str, str] | None = None) -> dict[tuple[str, str], str]:
+    """``QCOMPASS_QDMI_DEVICES``: ``provider/backend=QDMI id``, separated by commas."""
+    raw = (os.environ if env is None else env).get(QDMI_ENV, "")
+    found = {}
+    for part in filter(None, (p.strip() for p in raw.split(","))):
+        name, _, device_id = part.partition("=")
+        provider, _, backend = name.strip().partition("/")
+        if not (provider and backend and device_id.strip()):
+            msg = f"{QDMI_ENV}: {part!r} is not provider/backend=device id."
+            raise ValueError(msg)
+        found[(provider, backend)] = device_id.strip()
+    return found
 
 
 def assert_no_drift(
@@ -558,29 +631,35 @@ def assert_no_drift(
     backend: str,
     *,
     threshold: float = DRIFT_THRESHOLD,
+    anchor: datetime | None = None,
 ) -> dict[str, Any]:
-    """Router gate: raise :class:`CalibrationDrift` when the two-qubit
-    error's relative drift (:meth:`CalibrationCache.drift_score`)
-    exceeds ``threshold``; otherwise return the calibration metadata
-    the router attaches to its decision.
+    """The router's gate: raise :class:`CalibrationDrift`, or return what the decision says
+    about the device's calibration.
+
+    A name that stands for a processor family is refused only when every device of the
+    family is; the others are named in ``devices``.
     """
-    drift = cache.drift_score(provider, backend)["two_q_error"]
-    if drift > threshold:
-        latest = cache.latest_device(provider, backend)
-        raise CalibrationDrift(
-            "CALIBRATION_DRIFT",
-            provider=provider,
-            backend=backend,
-            metric="two_q_error",
-            observed=latest.two_q_error if latest else None,
-            drift=drift,
+    now = _as_utc(anchor) if anchor else _utcnow()
+    found = [cache.assess(provider, name, anchor=now) for name in cache.members(provider, backend, anchor=now)]
+    refused = [a for a in found if a.drifts or a.drift_score > threshold]
+    if len(refused) == len(found):
+        worst = refused[0]
+        latest = worst.latest
+        raise worst.error("CALIBRATION_DRIFT") if worst.drifts else CalibrationDrift(
+            "CALIBRATION_DRIFT", provider=provider, backend=worst.backend, metric="two_q_error",
+            observed=latest.two_q_error if latest else None, drift=worst.drift_score,
         )
+    # Of a family, the device with the newest snapshot speaks for it.
+    best = max((a for a in found if a not in refused),
+               key=lambda a: a.latest.recorded_at if a.latest else datetime.min.replace(tzinfo=UTC))
+    said = best.to_dict(now=now)
     return {
         "provider": provider,
         "backend": backend,
-        "drift_score": drift,
-        "stale": cache.is_stale(provider, backend),
+        **said,
+        "stale": said["age_h"] is None or said["age_h"] > STALE_AFTER_H,
         "threshold": threshold,
+        **({"devices": {a.backend: a.to_dict(now=now) for a in found}} if best.backend != backend else {}),
     }
 
 
@@ -623,6 +702,9 @@ def load_calibration_seed(
     name: str = "ibm_kingston",
 ) -> int:
     """Populate the v2 ``devices`` table from a bundled seed.
+
+    The seeds are typed-in examples, not measurements. They are stored with
+    ``origin="seed"``, and neither the drift gate nor ``is_stale`` counts them.
 
     Seeds live in ``qcompass_router/fixtures/calibration_seed/``:
 
@@ -672,6 +754,7 @@ def load_calibration_seed(
             readout_error=float(snap["readout_error"]),
             t1_us=float(snap["t1_us"]),
             t2_us=float(snap["t2_us"]),
+            origin="seed", source=f"calibration_seed/{stem}.{fmt}: typed-in examples",
         ))
         inserted += 1
     return inserted

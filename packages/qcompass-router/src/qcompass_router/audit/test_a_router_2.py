@@ -1,18 +1,15 @@
 """A-router-2: SSL-pinned HTTPS for every provider adapter.
 
-This is a structural assertion: every cloud provider adapter that
-opens an HTTP connection MUST go through ``ssl_pin.client()``
-rather than constructing an httpx.Client directly. We grep the
-provider source files for the offending pattern.
+This is a structural assertion: a provider module that opens an HTTP
+connection of its own MUST go through ``ssl_pin.client()`` rather than
+constructing an httpx.Client directly. We grep the provider source files
+for the offending pattern.
 
-PROMPT 6B: Phase-1 adapters do not yet open live connections (each
-``submit()`` raises NotImplementedError). The audit therefore
-asserts:
-
-  - ssl_pin.client() exists and returns a configured client
-  - no provider source contains a bare ``httpx.Client(`` /
-    ``httpx.AsyncClient(`` call (PROMPT 6C lands the live HTTP
-    fetchers and they MUST go through ssl_pin).
+P2-01: the adapters submit through their providers' SDKs, whose HTTP
+clients (httpx, requests, botocore, azure-core) do not go through
+``ssl_pin``. By default each verifies the server against certifi's roots,
+the same trust source, so the audit also asserts that no adapter turns
+that off or names other roots.
 """
 
 from __future__ import annotations
@@ -48,6 +45,16 @@ def test_no_provider_uses_unpinned_httpx() -> None:
         "Provider adapters MUST go through qcompass_router.ssl_pin "
         f"instead of bare httpx.Client(); offenders: {offenders}"
     )
+
+
+def test_no_provider_weakens_its_sdks_certificate_check() -> None:
+    weaker = re.compile(
+        r"verify(?:_ssl)?\s*=|disable_ssl|CERT_NONE|_create_unverified|SKIP_SSL"
+        r"|SSL_CERT_|REQUESTS_CA_BUNDLE|AWS_CA_BUNDLE",
+    )
+    offenders = [p.name for p in PROVIDERS_ROOT.rglob("*.py") if weaker.search(p.read_text())]
+    assert not offenders, f"these adapters change how TLS is verified: {offenders}"
+    assert weaker.search("Session(verify=False)") and weaker.search("verify_ssl=False")
 
 
 def test_ssl_pin_module_uses_certifi() -> None:

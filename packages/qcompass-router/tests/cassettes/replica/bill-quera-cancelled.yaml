@@ -1,0 +1,138 @@
+interactions:
+- request:
+    body: Action=GetCallerIdentity&Version=2011-06-15
+    headers:
+      Content-Type:
+      - !!binary |
+        YXBwbGljYXRpb24veC13d3ctZm9ybS11cmxlbmNvZGVkOyBjaGFyc2V0PXV0Zi04
+    method: POST
+    uri: http://127.0.0.1:5602/
+  response:
+    body:
+      string: <GetCallerIdentityResponse xmlns="https://sts.amazonaws.com/doc/2011-06-15/"><GetCallerIdentityResult><UserId>SCRUBBED</UserId><Account>000000000000</Account><Arn>arn:aws:sts::000000000000:user/moto</Arn></GetCallerIdentityResult><ResponseMetadata><RequestId>2HlKvWV7Ty1E82LrM3mn3jbiU1uUw8BJ72DY1WTEIH6iLOkRy5PC</RequestId></ResponseMetadata></GetCallerIdentityResponse>
+    headers:
+      Content-Type:
+      - text/xml
+    status:
+      code: 200
+      message: OK
+- request:
+    body: null
+    headers: {}
+    method: PUT
+    uri: http://127.0.0.1:5602/amazon-braket-us-east-1-000000000000
+  response:
+    body:
+      string: ''
+    headers:
+      Content-Type:
+      - text/html; charset=utf-8
+      Location:
+      - /amazon-braket-us-east-1-000000000000
+    status:
+      code: 200
+      message: OK
+- request:
+    body: '{"clientToken": "test-job-bill-quera-cancelled", "deviceArn": "arn:aws:braket:us-east-1::device/qpu/quera/Aquila", "outputS3Bucket": "amazon-braket-us-east-1-000000000000", "outputS3KeyPrefix": "qcompass/test-job-bill-quera-cancelled", "shots": 200, "tags": {"qcompass": "test-job-bill-quera-cancelled"}, "action": "{\"braketSchemaHeader\": {\"name\": \"braket.ir.ahs.program\", \"version\": \"1\"}, \"setup\": {\"ahs_register\": {\"sites\": [[\"0E-7\", \"0E-7\"], [\"0E-7\", \"0.0000055\"]], \"filling\": [1, 1]}}, \"hamiltonian\": {\"drivingFields\": [{\"amplitude\": {\"time_series\": {\"values\": [\"0.0\", \"5000000.0\", \"5000000.0\", \"0.0\"], \"times\": [\"0.0\", \"5E-8\", \"4.4428829381583653E-7\", \"4.942882938158366E-7\"]}, \"pattern\": \"uniform\"}, \"phase\": {\"time_series\": {\"values\": [\"0.0\", \"0.0\"], \"times\": [\"0.0\", \"4.942882938158366E-7\"]}, \"pattern\": \"uniform\"}, \"detuning\": {\"time_series\": {\"values\": [\"0.0\", \"0.0\", \"0.0\", \"0.0\"], \"times\":
+      [\"0.0\", \"5E-8\", \"4.4428829381583653E-7\", \"4.942882938158366E-7\"]}, \"pattern\": \"uniform\"}}], \"localDetuning\": []}}"}'
+    headers:
+      Content-Type:
+      - !!binary |
+        YXBwbGljYXRpb24vanNvbg==
+    method: POST
+    uri: http://127.0.0.1:5601/braket/quantum-task
+  response:
+    body:
+      string: '{"quantumTaskArn":"arn:aws:braket:us-east-1:000000000000:quantum-task/df16fa7e-3269-5d88-81e3-cfc715a34114"}
+
+        '
+    headers:
+      Content-Type:
+      - application/json
+    status:
+      code: 201
+      message: CREATED
+- request:
+    body: null
+    headers: {}
+    method: GET
+    uri: http://127.0.0.1:5601/braket/quantum-task/arn%3Aaws%3Abraket%3Aus-east-1%3A000000000000%3Aquantum-task%2Fdf16fa7e-3269-5d88-81e3-cfc715a34114?additionalAttributeNames=QueueInfo
+  response:
+    body:
+      string: '{"createdAt":"2026-12-22T00:00:00Z","deviceArn":"arn:aws:braket:us-east-1::device/qpu/quera/Aquila","deviceParameters":"{}","outputS3Bucket":"amazon-braket-us-east-1-000000000000","outputS3Directory":"qcompass/test-job-bill-quera-cancelled/df16fa7e-3269-5d88-81e3-cfc715a34114","quantumTaskArn":"arn:aws:braket:us-east-1:000000000000:quantum-task/df16fa7e-3269-5d88-81e3-cfc715a34114","queueInfo":{"position":"0","queue":"QUANTUM_TASKS_QUEUE"},"shots":200,"status":"QUEUED","tags":{"qcompass":"test-job-bill-quera-cancelled"}}
+
+        '
+    headers:
+      Content-Type:
+      - application/json
+    status:
+      code: 200
+      message: OK
+- request:
+    body: '{"clientToken": "SCRUBBED"}'
+    headers:
+      Content-Type:
+      - !!binary |
+        YXBwbGljYXRpb24vanNvbg==
+    method: PUT
+    uri: http://127.0.0.1:5601/braket/quantum-task/arn%3Aaws%3Abraket%3Aus-east-1%3A000000000000%3Aquantum-task%2Fdf16fa7e-3269-5d88-81e3-cfc715a34114/cancel
+  response:
+    body:
+      string: '{"cancellationStatus":"CANCELLING","quantumTaskArn":"arn:aws:braket:us-east-1:000000000000:quantum-task/df16fa7e-3269-5d88-81e3-cfc715a34114"}
+
+        '
+    headers:
+      Content-Type:
+      - application/json
+    status:
+      code: 200
+      message: OK
+- request:
+    body: null
+    headers: {}
+    method: GET
+    uri: http://127.0.0.1:5601/braket/quantum-task/arn%3Aaws%3Abraket%3Aus-east-1%3A000000000000%3Aquantum-task%2Fdf16fa7e-3269-5d88-81e3-cfc715a34114?additionalAttributeNames=QueueInfo
+  response:
+    body:
+      string: '{"createdAt":"2026-12-22T00:00:00Z","deviceArn":"arn:aws:braket:us-east-1::device/qpu/quera/Aquila","deviceParameters":"{}","outputS3Bucket":"amazon-braket-us-east-1-000000000000","outputS3Directory":"qcompass/test-job-bill-quera-cancelled/df16fa7e-3269-5d88-81e3-cfc715a34114","quantumTaskArn":"arn:aws:braket:us-east-1:000000000000:quantum-task/df16fa7e-3269-5d88-81e3-cfc715a34114","queueInfo":{"position":"None","queue":"QUANTUM_TASKS_QUEUE"},"shots":200,"status":"CANCELLED","tags":{"qcompass":"test-job-bill-quera-cancelled"}}
+
+        '
+    headers:
+      Content-Type:
+      - application/json
+    status:
+      code: 200
+      message: OK
+- request:
+    body: null
+    headers: {}
+    method: GET
+    uri: http://127.0.0.1:5601/braket/quantum-task/arn%3Aaws%3Abraket%3Aus-east-1%3A000000000000%3Aquantum-task%2Fdf16fa7e-3269-5d88-81e3-cfc715a34114?additionalAttributeNames=QueueInfo
+  response:
+    body:
+      string: '{"createdAt":"2026-12-22T00:00:00Z","deviceArn":"arn:aws:braket:us-east-1::device/qpu/quera/Aquila","deviceParameters":"{}","outputS3Bucket":"amazon-braket-us-east-1-000000000000","outputS3Directory":"qcompass/test-job-bill-quera-cancelled/df16fa7e-3269-5d88-81e3-cfc715a34114","quantumTaskArn":"arn:aws:braket:us-east-1:000000000000:quantum-task/df16fa7e-3269-5d88-81e3-cfc715a34114","queueInfo":{"position":"None","queue":"QUANTUM_TASKS_QUEUE"},"shots":200,"status":"CANCELLED","tags":{"qcompass":"test-job-bill-quera-cancelled"}}
+
+        '
+    headers:
+      Content-Type:
+      - application/json
+    status:
+      code: 200
+      message: OK
+- request:
+    body: null
+    headers: {}
+    method: GET
+    uri: http://127.0.0.1:5601/braket/quantum-task/arn%3Aaws%3Abraket%3Aus-east-1%3A000000000000%3Aquantum-task%2Fdf16fa7e-3269-5d88-81e3-cfc715a34114?additionalAttributeNames=QueueInfo
+  response:
+    body:
+      string: '{"createdAt":"2026-12-22T00:00:00Z","deviceArn":"arn:aws:braket:us-east-1::device/qpu/quera/Aquila","deviceParameters":"{}","outputS3Bucket":"amazon-braket-us-east-1-000000000000","outputS3Directory":"qcompass/test-job-bill-quera-cancelled/df16fa7e-3269-5d88-81e3-cfc715a34114","quantumTaskArn":"arn:aws:braket:us-east-1:000000000000:quantum-task/df16fa7e-3269-5d88-81e3-cfc715a34114","queueInfo":{"position":"None","queue":"QUANTUM_TASKS_QUEUE"},"shots":200,"status":"CANCELLED","tags":{"qcompass":"test-job-bill-quera-cancelled"}}
+
+        '
+    headers:
+      Content-Type:
+      - application/json
+    status:
+      code: 200
+      message: OK
+version: 1

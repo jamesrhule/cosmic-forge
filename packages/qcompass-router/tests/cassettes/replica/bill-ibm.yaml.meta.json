@@ -1,0 +1,15 @@
+{
+  "job_id": "replica67715b74e4825",
+  "kind": "replica",
+  "note": "SYNTHETIC. Our adapter and the provider's SDK against replica.py, a loopback stand-in with a seeded simulator. Not a provider's answer. The amounts in it are invented: no job was ever billed.",
+  "packages": {
+    "qiskit": "2.6.1",
+    "qiskit-ibm-runtime": "0.51.0"
+  },
+  "provider": "ibm",
+  "recorded_on": "2026-12-22",
+  "sha256": "3af5ef6128c9ad3ba57d222aeaa0a54d5292c8ee4a2dc284f064feda875597c8",
+  "shots": 200,
+  "synthetic": true,
+  "target": "ibm_manila"
+}

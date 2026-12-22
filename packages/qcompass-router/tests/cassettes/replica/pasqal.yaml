@@ -1,0 +1,146 @@
+interactions:
+- request:
+    body: !!binary |
+      H4sIALxoKmsC/71XS2/bOBD+K4FOWyAy9Jbc2xb17iV7KbanOBAoibbZUKJCUk6CwP99h6QkSyGL
+      ADmsD445Mxx+/DivvHkCPw24q3FZDYQ2mHtfb7y3vXfGXBDW7WG598K9dwt/OtRiI+gHKjD38UvP
+      uMSNUXN8JEJirkzu35bmT4GxeFHLYBOo36/j78vtzdo2/I1tBrYPalWfUNdhKpQQtvLXpsL8aHaP
+      i/JIWYXo3ruoDWfECaooNju0iPWYIwkXFBNa1i+uZiCMB608G03PmWQ1G1Ut6fwGU/RqlKjtKZFD
+      g0eAj6RrjGHN2p4JIkf/z+iMD4y3M4arJQcnxqgZDFAlTwolERJxuWBHSIM9m8j8yE0cJSs/2Sf9
+      vIPzzo162wdNdoPl0JHu+D/zEXyWj8/6+RiO4aM/IYEXFsCBLLWwFCdykLO1UrYYiYHjFnfSnH3k
+      bOgafx2POh/LddJuQnAyosRnUk/xeM21PztE2fH7qNSGBA4SU15Et4uUovhsciHToCHoSyRZWzaQ
+      9Kgz3lOtQS9G0w2tEhbBJOWoIYiudsSGs6FXlUSUgrZli8SjUh0QXGraCtnFBlkeCKVjJAWb1GSy
+      JC04dRkkM565yi3fKwuCK7RhvPIo43gQqmaUy2ozI+o5KBAlFTjDzXj2HLY1Y7whHaiM6N6P9EvD
+      FzzpvR/mCrqfbOI4CKN8IVuLUrXJLzZZFkRpspDNjvRqbRBp3/Bnuw3iIlwK194j+0AterdVI1fw
+      4ihIg2IpXB+8vmJgI9OitaPcAdZBjs1NbiNNHUAdDK4ItPlLbZAuRh2E2nzadDrItKlcEmnRaJPo
+      gGejs8DZ2Bz82fQt2bPIs7lzvK/9vNbr2o/rikJHEK5i0A5BRwS60sWRLXayOHLFka+rdLWz1VEI
+      7DpwrR26Hwg6jLPOvzDVdMeBIn6HpIQSfqfL0B9ZeHsDR+33QxBUafsFpiC90zXSfdQ4ltVPlTbS
+      uOcsZVshQcTvexRqGo6FGIvz3vt7sVW3jEqUy0khjFKgKs6DLEzidBvm0WzZ9sZgkzoMoC9xDD34
+      iGVJOphHz0i3rW6gVBkcyAuU7NlELnXKu5GLpbimrH4sYWQkTN8/mQ5adpMwmzyspMH40UrWlBXq
+      mmfSyJNujUqKoVXWrDuQaUCipCUSWCgrjFpD1o/d9ytTs34ioig2yTZN020UpnGRp7my1HdvMXRc
+      iVfERkWUb5I4josiioMiNC0YEEjOKAVu1LHmxffet7ufu7334ESf6EvVg1DNvhoOB4gkaMa6r0dJ
+      cDFhp3GgWhEC18SHQ/mi5/lwG+ThJknybZ5kYVoUsbYW5ZlwOZg30w33coGbe8+4OjH2OL+K94tV
+      Qkelp3q3ad3qRDXbd9dmPc4+pXztsfrfZvfPz/KvH7ud8inRUbvwntQkioTwoWVLHzz7sHpCVF1c
+      Dfu/cA3B1Kj903v6jq/p413+AwZ6mC9YDQAA
+    headers:
+      content-type:
+      - application/json
+    method: POST
+    uri: http://127.0.0.1:5601/pasqal/api/v1/batches
+  response:
+    body:
+      string: '{"code":"200","data":{"complete":true,"created_at":"2026-12-22T00:00:00Z","device_type":"EMU_FREE","id":"969733ac-ebe1-5501-ba1b-d8a8290bcbf1","jobs":[{"batch_id":"969733ac-ebe1-5501-ba1b-d8a8290bcbf1","created_at":"2026-12-22T00:00:00Z","id":"969733ac-ebe1-5501-ba1b-d8a8290bcbf1","project_id":"00000000-0000-0000-0000-000000000000","runs":200,"status":"PENDING","updated_at":"2026-12-22T00:00:00Z"}],"jobs_count":1,"open":false,"project_id":"00000000-0000-0000-0000-000000000000","status":"PENDING","tags":["qcompass-test-job-pasqal"],"updated_at":"2026-12-22T00:00:00Z","user_id":"SCRUBBED"},"message":"synthetic: a QCompass replica, not a provider","status":"success"}
+
+        '
+    headers:
+      Content-Type:
+      - application/json
+    status:
+      code: 200
+      message: OK
+- request:
+    body: null
+    headers:
+      content-type:
+      - application/json
+    method: GET
+    uri: http://127.0.0.1:5601/pasqal/api/v2/batches/969733ac-ebe1-5501-ba1b-d8a8290bcbf1
+  response:
+    body:
+      string: '{"code":"200","data":{"complete":true,"created_at":"2026-12-22T00:00:00Z","device_type":"EMU_FREE","id":"969733ac-ebe1-5501-ba1b-d8a8290bcbf1","jobs":[{"batch_id":"969733ac-ebe1-5501-ba1b-d8a8290bcbf1","created_at":"2026-12-22T00:00:00Z","id":"969733ac-ebe1-5501-ba1b-d8a8290bcbf1","project_id":"00000000-0000-0000-0000-000000000000","runs":200,"status":"PENDING","updated_at":"2026-12-22T00:00:00Z"}],"jobs_count":1,"open":false,"project_id":"00000000-0000-0000-0000-000000000000","status":"PENDING","tags":["qcompass-test-job-pasqal"],"updated_at":"2026-12-22T00:00:00Z","user_id":"SCRUBBED"},"message":"synthetic: a QCompass replica, not a provider","status":"success"}
+
+        '
+    headers:
+      Content-Type:
+      - application/json
+    status:
+      code: 200
+      message: OK
+- request:
+    body: null
+    headers:
+      content-type:
+      - application/json
+    method: GET
+    uri: http://127.0.0.1:5601/pasqal/api/v2/batches/969733ac-ebe1-5501-ba1b-d8a8290bcbf1
+  response:
+    body:
+      string: '{"code":"200","data":{"complete":true,"created_at":"2026-12-22T00:00:00Z","device_type":"EMU_FREE","id":"969733ac-ebe1-5501-ba1b-d8a8290bcbf1","jobs":[{"batch_id":"969733ac-ebe1-5501-ba1b-d8a8290bcbf1","created_at":"2026-12-22T00:00:00Z","id":"969733ac-ebe1-5501-ba1b-d8a8290bcbf1","project_id":"00000000-0000-0000-0000-000000000000","runs":200,"status":"RUNNING","updated_at":"2026-12-22T00:00:00Z"}],"jobs_count":1,"open":false,"project_id":"00000000-0000-0000-0000-000000000000","status":"RUNNING","tags":["qcompass-test-job-pasqal"],"updated_at":"2026-12-22T00:00:00Z","user_id":"SCRUBBED"},"message":"synthetic: a QCompass replica, not a provider","status":"success"}
+
+        '
+    headers:
+      Content-Type:
+      - application/json
+    status:
+      code: 200
+      message: OK
+- request:
+    body: null
+    headers:
+      content-type:
+      - application/json
+    method: GET
+    uri: http://127.0.0.1:5601/pasqal/api/v2/batches/969733ac-ebe1-5501-ba1b-d8a8290bcbf1
+  response:
+    body:
+      string: '{"code":"200","data":{"complete":true,"created_at":"2026-12-22T00:00:00Z","device_type":"EMU_FREE","id":"969733ac-ebe1-5501-ba1b-d8a8290bcbf1","jobs":[{"batch_id":"969733ac-ebe1-5501-ba1b-d8a8290bcbf1","created_at":"2026-12-22T00:00:00Z","id":"969733ac-ebe1-5501-ba1b-d8a8290bcbf1","project_id":"00000000-0000-0000-0000-000000000000","runs":200,"status":"DONE","updated_at":"2026-12-22T00:00:00Z"}],"jobs_count":1,"open":false,"project_id":"00000000-0000-0000-0000-000000000000","status":"DONE","tags":["qcompass-test-job-pasqal"],"updated_at":"2026-12-22T00:00:00Z","user_id":"SCRUBBED"},"message":"synthetic: a QCompass replica, not a provider","status":"success"}
+
+        '
+    headers:
+      Content-Type:
+      - application/json
+    status:
+      code: 200
+      message: OK
+- request:
+    body: null
+    headers:
+      content-type:
+      - application/json
+    method: GET
+    uri: http://127.0.0.1:5601/pasqal/api/v2/batches/969733ac-ebe1-5501-ba1b-d8a8290bcbf1
+  response:
+    body:
+      string: '{"code":"200","data":{"complete":true,"created_at":"2026-12-22T00:00:00Z","device_type":"EMU_FREE","id":"969733ac-ebe1-5501-ba1b-d8a8290bcbf1","jobs":[{"batch_id":"969733ac-ebe1-5501-ba1b-d8a8290bcbf1","created_at":"2026-12-22T00:00:00Z","id":"969733ac-ebe1-5501-ba1b-d8a8290bcbf1","project_id":"00000000-0000-0000-0000-000000000000","runs":200,"status":"DONE","updated_at":"2026-12-22T00:00:00Z"}],"jobs_count":1,"open":false,"project_id":"00000000-0000-0000-0000-000000000000","status":"DONE","tags":["qcompass-test-job-pasqal"],"updated_at":"2026-12-22T00:00:00Z","user_id":"SCRUBBED"},"message":"synthetic: a QCompass replica, not a provider","status":"success"}
+
+        '
+    headers:
+      Content-Type:
+      - application/json
+    status:
+      code: 200
+      message: OK
+- request:
+    body: null
+    headers:
+      content-type:
+      - application/json
+    method: GET
+    uri: http://127.0.0.1:5601/pasqal/api/v1/jobs/969733ac-ebe1-5501-ba1b-d8a8290bcbf1/results_link
+  response:
+    body:
+      string: '{"code":"200","data":{"results_link":"http://127.0.0.1:5601/pasqal-results/969733ac-ebe1-5501-ba1b-d8a8290bcbf1"},"message":"synthetic: a QCompass replica, not a provider","status":"success"}
+
+        '
+    headers:
+      Content-Type:
+      - application/json
+    status:
+      code: 200
+      message: OK
+- request:
+    body: null
+    headers: {}
+    method: GET
+    uri: http://127.0.0.1:5601/pasqal-results/969733ac-ebe1-5501-ba1b-d8a8290bcbf1
+  response:
+    body:
+      string: '{"counter":{"01":88,"10":105,"11":7},"raw":["01","01","01","01","01","01","01","01","01","01","01","01","01","01","01","01","01","01","01","01","01","01","01","01","01","01","01","01","01","01","01","01","01","01","01","01","01","01","01","01","01","01","01","01","01","01","01","01","01","01","01","01","01","01","01","01","01","01","01","01","01","01","01","01","01","01","01","01","01","01","01","01","01","01","01","01","01","01","01","01","01","01","01","01","01","01","01","01","10","10","10","10","10","10","10","10","10","10","10","10","10","10","10","10","10","10","10","10","10","10","10","10","10","10","10","10","10","10","10","10","10","10","10","10","10","10","10","10","10","10","10","10","10","10","10","10","10","10","10","10","10","10","10","10","10","10","10","10","10","10","10","10","10","10","10","10","10","10","10","10","10","10","10","10","10","10","10","10","10","10","10","10","10","10","10","10","10","10","10","10","10","10","10","10","10","10","10","10","10","10","10","10","10","11","11","11","11","11","11","11"]}
+
+        '
+    headers:
+      Content-Type:
+      - application/json
+    status:
+      code: 200
+      message: OK
+version: 1

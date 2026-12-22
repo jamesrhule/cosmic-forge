@@ -1,0 +1,16 @@
+{
+  "commit": "55ecf54c19339788c7c9f55b9bb4ddd7a73695ff",
+  "kind": "upstream",
+  "licence": "MIT",
+  "note": "Azure Quantum running IonQ's cloud simulator: a three-qubit GHZ state.",
+  "path": "azure-quantum/tests/unit/recordings/test_job_submit_ionq_100_shots.yaml",
+  "provider": "azure",
+  "recorded_by": "Microsoft, for the tests of azure-quantum; not a QCompass run",
+  "recorded_on": "2025-10-09",
+  "sha256": "0ee1ee803790b9275f90134fbcd65d144bdf6e69801e435115fdd1e713fd613c",
+  "shots": 100,
+  "source": "https://github.com/microsoft/azure-quantum-python",
+  "synthetic": false,
+  "tag": "azure-quantum_v3.5.0",
+  "target": "ionq.simulator"
+}
