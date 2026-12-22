@@ -44,9 +44,8 @@ def test_the_sampled_path_executes_no_request_text(tmp_path: Path, monkeypatch: 
         module.AerSimulator = object  # type: ignore[attr-defined]
         monkeypatch.setitem(sys.modules, name, module)
     marker = tmp_path / "executed"
-    problem = ChemistryProblem(
-        molecule="H2", geometry=f"H 0 0 0; H 0 0 open({str(marker)!r},'w').close()", basis="sto-3g",
-    )
+    code = f"__import__('pathlib').Path({str(marker)!r}).touch()"
+    problem = ChemistryProblem(molecule="H2", geometry=f"H 0 0 0; H 0 0 {code}", basis="sto-3g")
     with pytest.raises(ClassicalReferenceError, match="geometry"):
         _run_sqd_kernel(problem)
     assert not marker.exists()

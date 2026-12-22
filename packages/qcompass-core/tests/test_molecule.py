@@ -8,6 +8,7 @@ worker with the worker's rights.
 from __future__ import annotations
 
 import ast
+import time
 from pathlib import Path
 
 import pytest
@@ -27,7 +28,7 @@ PACKAGES = Path(__file__).resolve().parents[2]
 def _marker(tmp_path: Path) -> tuple[Path, str]:
     """A file, and an expression that would create it."""
     marker = tmp_path / "evaluated"
-    return marker, f"open({str(marker)!r},'w').close()"
+    return marker, f"__import__('pathlib').Path({str(marker)!r}).touch()"
 
 
 @pytest.mark.parametrize("template", [
@@ -64,10 +65,11 @@ def test_a_file_is_never_opened(tmp_path: Path, monkeypatch: pytest.MonkeyPatch)
     "O 0 0 0.1173; H 0 .7572 -0.4692; H 0 -0.7572 -4.692e-1",
     "9,0,0,0; h@1 0 0 1.",
     "# comment\nN 0 0 0\n\n N\t0 0 1.0975 ",
+    "H 0 0 0 # first\nH 0 0 0.74 # second",
     "H; F 1 0.9",
     ("H\nH 1 2.67247631453057\nH 1 4.22555607338457 2 50.7684795164077\n"
     "H 1 2.90305235726773 2 79.3904651036893 3 6.20854462618583"),
-], ids=["water", "charges-and-labels", "comments-and-tabs", "bond", "z-matrix"])
+], ids=["water", "charges-and-labels", "comments-and-tabs", "trailing-comments", "bond", "z-matrix"])
 def test_the_atoms_are_the_ones_pyscf_reads(text: str) -> None:
     """Bit for bit, so no energy changes."""
     assert gto.format_atom(parse_geometry(text)) == gto.format_atom(text)
@@ -105,19 +107,36 @@ def test_what_is_not_a_molecule_is_refused_by_field(problem: dict[str, object], 
     assert isinstance(refused.value, ClassicalReferenceError) and isinstance(refused.value, ValueError)
 
 
+def test_a_long_number_is_refused_at_once() -> None:
+    """The first pattern needed 76 s for 40,000 digits with one letter after them."""
+    started = time.process_time()
+    with pytest.raises(InvalidMoleculeError, match="plain number"):
+        parse_geometry("H 0 0 " + "1" * 400_000 + "x")
+    assert time.process_time() - started < 2.0
+
+
+# PySCF modules that take a built molecule and read no text themselves.
+_COMPUTES = {"scf", "cc", "fci"}
+
+
 def test_only_one_module_hands_text_to_pyscf() -> None:
-    """The class: another ``gto.Mole()`` or ``gto.M(...)`` would read the text itself."""
+    """The class: whatever builds or changes a molecule reads its text (``gto``, ``pbc``,
+    ``set_geom_``, an auxiliary basis), so everyone else may import only the solvers."""
     here = "qcompass-core/src/qcompass_core/m13_classical_reference/molecule.py"
     others = []
     for root in (PACKAGES, PACKAGES.parent / "backend"):
         for path in root.glob("**/src/**/*.py"):
             if str(path.relative_to(root)) == here or "node_modules" in path.parts:
                 continue
-            others += [
-                f"{path.relative_to(root)}:{n.lineno}" for n in ast.walk(ast.parse(path.read_text(encoding="utf-8")))
-                if isinstance(n, ast.Call) and ast.unparse(n.func) in {
-                    "gto.Mole", "gto.M", "pyscf.M", "pyscf.gto.M", "pyscf.gto.Mole", "Mole", "gto.format_atom",
-                    "gto.from_zmatrix", "gto.basis.load", "gto.basis.parse",
-                }
-            ]
+            for n in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+                names: set[str] = set()
+                if isinstance(n, ast.Import):
+                    names = {a.name for a in n.names if a.name.split(".")[0] in {"pyscf", "openfermionpyscf"}}
+                elif isinstance(n, ast.ImportFrom) and (n.module or "").split(".")[0] in {"pyscf", "openfermionpyscf"}:
+                    names = {a.name for a in n.names} - (_COMPUTES if n.module == "pyscf" else set())
+                elif isinstance(n, ast.Attribute) and n.attr == "set_geom_":
+                    names = {n.attr}
+                elif isinstance(n, ast.keyword) and n.arg == "auxbasis":
+                    names = {"auxbasis"}
+                others += [f"{path.relative_to(root)}:{name}" for name in sorted(names)]
     assert others == []

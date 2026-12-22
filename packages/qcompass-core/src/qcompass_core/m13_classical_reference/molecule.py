@@ -22,10 +22,11 @@ from ..errors import ClassicalReferenceError
 
 Atoms = list[tuple[str, tuple[float, float, float]]]
 
-# Larger than any reference method here can treat; building this many atoms takes under a second.
+# Larger than any reference method here can treat; the worst such text takes a few seconds to build.
 MAX_ATOMS = 500
 
-_NUMBER = re.compile(r"[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?")
+# No two digit runs side by side: "\d+\.?\d*" takes a minute to refuse 40,000 digits.
+_NUMBER = re.compile(r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?")
 _REFERENCE = re.compile(r"\d{1,4}")
 # An element, a nuclear charge, or PySCF's labelled and ghost atoms: H1, H@2, X-H, GHOST.H.
 _SYMBOL = re.compile(r"[A-Za-z0-9][A-Za-z0-9@^_.:-]{0,31}")
@@ -62,11 +63,11 @@ def parse_geometry(text: str) -> Atoms:
 
     Atoms are separated by ``;`` or line breaks and each is ``symbol x y z``,
     or a Z-matrix line when the first one has no coordinates; ``#`` starts a
-    comment line. PySCF would also take expressions and file names; both are
+    comment. PySCF would also take expressions and file names; both are
     refused.
     """
-    lines = [ln.split() for ln in re.sub(r"[,\t]", " ", text.replace(";", "\n")).split("\n")]
-    rows = [row for row in lines if row and not row[0].startswith("#")]
+    lines = re.sub(r"[,\t]", " ", text.replace(";", "\n")).split("\n")
+    rows = [row for row in (line.partition("#")[0].split() for line in lines) if row]
     if not rows:
         raise InvalidMoleculeError("geometry", "there are no atoms in it")
     if len(rows) > MAX_ATOMS:
