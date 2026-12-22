@@ -196,6 +196,7 @@ from dataclasses import dataclass
 import numpy as np
 from numpy.typing import NDArray
 from scipy.interpolate import CubicSpline
+from scipy.special import hankel1e
 
 from ..domain import Couplings, Potential
 from ..m1_background.background import M_PL_GEV
@@ -316,7 +317,7 @@ class TensorValidity:
         return None
 
 
-def _plane_wave_integral(tau: NDArray[np.float64], f: NDArray[np.float64],
+def _plane_wave_integral(tau: NDArray[np.float64], f: NDArray[np.float64] | NDArray[np.complex128],
                          k: NDArray[np.float64]) -> NDArray[np.complex128]:
     """∫ f_k(τ) e^{−2ikτ} dτ per k, f (k by τ) linear between the samples and the phase exact.
 
@@ -345,18 +346,71 @@ def first_order_beta(
 
     the helicities differ only when both terms are there, and F_GB is quadratic in ξ above
     its ξ = 0 value. S2 and S3 hold the run to that (``audit.py``).
+
+    δω² is the splines M3 integrates. It is taken as linear between the samples and between
+    those and their midpoints, and the two integrals are extrapolated: a ripple of the
+    potential that M3 resolves would otherwise be off by its curvature, up to 2 %.
     """
     aH = ar.a * ar.H
     near = ar.tau > tau_start - 1.0
     inside = (ar.tau > tau_start) & (ar.tau < tau_end)
-    tau = np.concatenate([[tau_start], ar.tau[inside], [tau_end]])
-    A, B, C = (CubicSpline(ar.tau[near], y[near])(tau) for y in (
-        _op(ar.g, ar.N, aH, ar.eps), -_op(ar.delta_T, ar.N, aH, ar.eps), ar.Delta))
-    cs, gb = k[:, None] * A, k[:, None] ** 2 * C + B
-    bound = float(np.max(np.trapezoid(np.abs(cs) + np.abs(gb), tau, axis=1) / (2.0 * k)))
-    shifted = tau - tau_start
-    return (0.5j / k * _plane_wave_integral(shifted, cs, k),
-            0.5j / k * _plane_wave_integral(shifted, gb, k), bound)
+    splines = [CubicSpline(ar.tau[near], y[near]) for y in (
+        _op(ar.g, ar.N, aH, ar.eps), -_op(ar.delta_T, ar.N, aH, ar.eps), ar.Delta)]
+
+    def integrals(tau: NDArray[np.float64]) -> tuple[NDArray[np.complex128], float]:
+        A, B, C = (spline(tau) for spline in splines)
+        cs, gb = k[:, None] * A, k[:, None] ** 2 * C + B
+        bound = float(np.max(np.trapezoid(np.abs(cs) + np.abs(gb), tau, axis=1) / (2.0 * k)))
+        return np.array([0.5j / k * _plane_wave_integral(tau - tau_start, f, k) for f in (cs, gb)]), bound
+
+    samples = np.concatenate([[tau_start], ar.tau[inside], [tau_end]])
+    halved = np.sort(np.concatenate([samples, 0.5 * (samples[1:] + samples[:-1])]))
+    (coarse, _), (fine, bound) = integrals(samples), integrals(halved)
+    cs, gb = fine + (fine - coarse) / 3.0
+    return cs, gb, bound
+
+
+# k/(aH) from which on a tensor mode is followed in :func:`first_order_chirality`, and where it
+# is taken as frozen. A ripple of ω radians per e-fold acts at k/(aH) = ω/2; the trajectory's
+# samples, 0.003 e-folds apart, do not resolve one of 600.
+_CHIRALITY_X = (300.0, 1.0e-3)
+
+
+def first_order_chirality(ar: CouplingArrays, k: NDArray[np.float64]) -> NDArray[np.float64]:
+    """χ(k) = Σλ|h_λ|²/Σ|h_λ|² at the end of inflation, to first order in the Chern–Simons term.
+
+    Without M6's solver, for modes that are frozen by then. With z_λ² ∝ a²(1 − λkg) and
+    h_λ = h₀ + λh₁ the mode equation gives (a²h₁′)′ + k²a²h₁ = k g′ a²h₀′, hence, from the vacuum on,
+
+        χ = 2 Re(h₁/h₀) = k g(τ_e) + 2 Im ∫ k g′ a² h₀ h₀′ dτ    (h₀(τ_e) real).
+
+    g′ is the trajectory's, so a step or a ripple of the potential counts where it acts. h₀ is
+    the free mode of power-law inflation at the ε with which the mode leaves the horizon,
+    h₀ ∝ x^ν H_ν(x) with x = k|τ| and ν = 3/2 + ε/(1 − ε), for which
+
+        2a² h₀h₀′ = (π/2) x H_ν(x) H_{ν−1}(x)    (→ i(1 + i/x)e^{2ix} for ε → 0).
+
+    For constant g′a this is (π/2) f′H/a, the first order of 2007.08029's Eq. 2.20: −πΘ/16. What it
+    leaves out is the change of ε around the crossing: 2 to 3 % of the largest χ for the last
+    published modes, k = 0.1 a_end H_end, and under 1 % for k below a thousandth of a_end H_end
+    (``tests/unit/test_strict_checks.py``).
+    """
+    aH = ar.a * ar.H
+    ln_aH = np.log(aH)
+    slope = aH * CubicSpline(ar.N, ar.g)(ar.N, 1)  # g′
+    eps = np.interp(np.log(k), ln_aH, ar.eps)
+    first, frozen = (np.minimum(np.searchsorted(ln_aH, np.log(k / x)), len(ln_aH) - 1) for x in _CHIRALITY_X)
+    chi = np.empty(len(k))
+    for i, (kk, nu, lo, hi) in enumerate(zip(k, 1.5 + eps / (1.0 - eps), first, frozen, strict=True)):
+        tau = ar.tau[lo : hi + 1]
+        x = -kk * tau
+        u = np.linspace(np.log(x[-1]), np.log(x[0]), 160)  # the kernel without its phase is smooth in ln x
+        kernel = -0.5j * np.pi * np.exp(u) * hankel1e(nu, np.exp(u)) * hankel1e(nu - 1.0, np.exp(u))
+        f = kk * slope[lo : hi + 1] * CubicSpline(u, kernel)(np.log(x))
+        # Before the first sample the mode is in its adiabatic vacuum: the integral's end-point term.
+        before = 0.5j / kk * f[0] * np.exp(2j * x[0])
+        chi[i] = (_plane_wave_integral(tau, f[None, :], np.array([kk]))[0] + before).real + kk * ar.g[hi]
+    return chi
 
 
 def _gauss_bonnet_truncation(ar: CouplingArrays, k: NDArray[np.float64],
@@ -591,6 +645,7 @@ __all__ = [
     "TensorValidity",
     "coupling_profile",
     "first_order_beta",
+    "first_order_chirality",
     "initial_field",
     "kawai_kim_equivalents",
     "tensor_validity",

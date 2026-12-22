@@ -80,7 +80,9 @@ def test_the_background_keeps_the_friedmann_equation(bg: kk.Background) -> None:
 
 
 def test_the_spectral_index() -> None:
+    """The paper's four digits come with slow roll's 60 e-folds, not with the solution's."""
     assert round(kk.spectral_index(), 4) == PAPER["text"]["spectral_index"]
+    assert kk.spectral_index(solved=True) == pytest.approx(0.9646, abs=5e-5)
 
 
 def test_the_mass_scale(bg: kk.Background) -> None:
@@ -107,6 +109,12 @@ def test_the_range_of_delta() -> None:
     low, high = PAPER["text"]["delta_range"]
     assert kk.normalised_mass(high + 0.02) is not None
     assert kk.normalised_mass(high + 0.04) is None
+    # The paper's text gives another reason, a de Sitter point the field does not leave. It is
+    # there, at δ = 0.65 for the Λ of δ = 0; at this limit inflation still ends.
+    assert kk._inflation((high + 0.02) * (kk.normalised_mass(high + 0.02) or 0.0) ** 2) is not None
+    rests = kk.strength_with_a_rest_point()
+    assert kk._inflation(0.99 * rests) is not None and kk._inflation(1.001 * rests) is None
+    assert rests / (kk.normalised_mass(0.0) or 0.0) ** 2 == pytest.approx(0.653, abs=1e-3)
     assert kk.background(low, t_end=2.0e7).reheats()
     assert not kk.background(low - 0.1, t_end=2.0e7).reheats()
 

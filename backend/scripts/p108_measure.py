@@ -64,7 +64,8 @@ def mass_from_the_solved_field() -> float:
 def mechanism(paper: dict[str, Any]) -> None:
     text, figures = paper["text"], paper["figures"]
     print(f"{'quantity':<46} {'paper':>12} {'computed':>14} {'':>9}")
-    row("n_s (no Gauss-Bonnet term)", text["spectral_index"], kk.spectral_index(), 6)
+    row("n_s, 60 e-folds of slow roll (no Gauss-Bonnet)", text["spectral_index"], kk.spectral_index(), 6)
+    row("n_s, 60 e-folds of the solution, as for m", text["spectral_index"], kk.spectral_index(solved=True), 6)
     bg = kk.background()
     row("m = Lambda^2/f, text (~)", text["mass"], bg.m)
     row("m, from the spacing of Fig. 2's points", 2.0 * figures["fig2_right"]["k_step"], bg.m)
@@ -77,7 +78,10 @@ def mechanism(paper: dict[str, Any]) -> None:
             row(f"Fig. 1, delta = {name}: B/A {what}", read[what], float(value))
     low, high = delta_limits()
     row("delta, lower limit (~)", text["delta_range"][0], low, 4)
-    row("delta, upper limit (~)", text["delta_range"][1], high, 4)
+    row("delta, upper limit (~): no Lambda gives A_s", text["delta_range"][1], high, 4)
+    at_limit, rests = high * (kk.normalised_mass(high - 1e-3) or math.nan) ** 2, kk.strength_with_a_rest_point()
+    print(f"   inflation still ends there, at delta m^2 = {at_limit:.3g}; the text's de Sitter point appears at {rests:.3g}, "
+          f"which is delta = {rests / (kk.normalised_mass(0.0) or math.nan) ** 2:.3f} with the Lambda of delta = 0")
 
     k = 0.5 * np.arange(1, 1 + len(figures["fig2_right"]["log10_amplitude"]))
     modes = kk.tensor_modes(bg, k)

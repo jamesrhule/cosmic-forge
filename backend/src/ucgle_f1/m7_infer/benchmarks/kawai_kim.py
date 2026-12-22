@@ -38,7 +38,7 @@ from typing import Any
 import numpy as np
 from numpy.typing import NDArray
 from scipy.integrate import solve_ivp
-from scipy.optimize import brentq
+from scipy.optimize import brentq, minimize_scalar
 
 from ...m2_scalar.natural import KK_A_S, KK_F_A, KK_N_E, natural_epsilon, natural_phi_star
 
@@ -131,7 +131,8 @@ def normalised_mass(delta: float) -> float | None:
     """m = Λ²/f that gives A_s, on the branch that starts at δ = 0; None when there is none.
 
     A_s grows as m² until the Gauss–Bonnet term, of strength δm², slows the field before its
-    minimum. For δ ≳ 0.227 it turns over below the observed value: no Λ is left.
+    minimum. For δ ≳ 0.227 it turns over below the observed value: no Λ is left. Inflation still
+    ends there; see :func:`strength_with_a_rest_point`.
     """
     low, below = 4.0e-6, 0.0
     while True:
@@ -144,9 +145,27 @@ def normalised_mass(delta: float) -> float | None:
         low, below = high, at
 
 
-def spectral_index() -> float:
-    """n_s = 1 − 6ε_V + 2η_V without the Gauss–Bonnet term, at slow roll's N_e = 60."""
-    phi = natural_phi_star(F, KK_N_E)
+def strength_with_a_rest_point() -> float:
+    """The δm² from which Eq. 7 has a de Sitter point, φ̇ = 0 with V′ = −(3/2)H⁴ξ′ and 3H² = V.
+
+    The paper's text gives that point, where inflation does not end, as the reason for its upper
+    limit of δ. With Λ kept at its δ = 0 value it appears at δ = 0.653. With Λ from A_s no Λ is
+    left before that, at δ = 0.227, where inflation still ends.
+    """
+    def needed(phi: float) -> float:
+        h2 = F * F * (1.0 + math.cos(phi / F)) / 3.0
+        return F * math.sin(phi / F) / (1.5 * h2 * h2 * float(coupling_derivatives(phi, 1.0)[0]))
+
+    return float(minimize_scalar(needed, bounds=(_PHI_FAR, 0.99 * math.pi * F), method="bounded").fun)
+
+
+def spectral_index(*, solved: bool = False) -> float:
+    """n_s = 1 − 6ε_V + 2η_V without the Gauss–Bonnet term, 60 e-folds before the end.
+
+    Counted by slow roll's integral, or with ``solved`` on the solution of Eq. 7 up to ε_H = 1,
+    as for Λ: 0.9652 and 0.9646. The paper does not say which it uses and prints 0.9652.
+    """
+    phi = math.pi * F - _pivot(_inflation(0.0)) if solved else natural_phi_star(F, KK_N_E)
     eta = math.cos(phi / F) / (F * F * (1.0 - math.cos(phi / F)))
     return 1.0 - 6.0 * natural_epsilon(phi, F) + 2.0 * eta
 

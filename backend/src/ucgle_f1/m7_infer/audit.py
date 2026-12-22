@@ -7,7 +7,10 @@ tests — the logic is owned here and the tests just assert verdicts.
 
 Every check compares the run with something it was not computed from, and can fail
 (P1-08; ``tests/unit/test_strict_checks.py`` makes each one fail). The exception is S13 on
-M6's placeholder spectrum, where only |χ| ≤ 1 can be said. PASS_P is a
+M6's placeholder spectrum, where only |χ| ≤ 1 can be said. A tolerance covers what the
+check itself cannot know better, on any run that is published and not only on the shipped
+configuration: the same tests hold S1, S2, S3, S7 and S13 to that on potentials with a step
+or a ripple, with strong couplings and with a fast decay. PASS_P is a
 comparison within its tolerance, PASS_R a condition that holds or does not, PASS_S a
 necessary condition. S6, S8, S9, S11 and S14 fail on every shipped configuration; each
 says why in its notes.
@@ -22,11 +25,12 @@ from pathlib import Path
 import numpy as np
 from numpy.typing import NDArray
 from scipy.interpolate import CubicSpline
+from scipy.special import zeta
 
 from ..domain import AuditCheck, AuditCheckId, AuditVerdict
-from ..m5_boltzmann.ulysses_bridge import T_SPH_GEV, AsymmetryInputs, eta_B_from_delta_N_L
+from ..m5_boltzmann.ulysses_bridge import T_SPH_GEV
 from .budget import add_up, components, largest
-from .couplings import CouplingArrays, first_order_beta
+from .couplings import CouplingArrays, first_order_beta, first_order_chirality
 from .pipeline import (
     ETA_B_MAX_REL_UNCERTAINTY,
     F_GB_refusal,
@@ -76,7 +80,8 @@ def run_s1_unitarity(pr: PipelineResult) -> AuditCheck:
 
     Necessary, not sufficient: it is small for any solution of the mode equation
     with the wrong couplings too (``m3_modes/chiral.py``, "How it is solved").
-    S2 and S3 compare |β|² itself with an independent calculation.
+    S2 and S3 compare |β|² itself with an independent calculation. M3 solves a mode again
+    with a tighter tolerance, and at ``high`` in 50 digits, to meet 1e-12.
     """
     drift = float(np.max(pr.modes.unitarity_drift))  # type: ignore[attr-defined]
     tol = 1e-12
@@ -92,20 +97,25 @@ def run_s1_unitarity(pr: PipelineResult) -> AuditCheck:
 
 _NO_TRAJECTORY = "no trajectory to check against (diagnostic coupling model)"
 
+# What M3's solver may be off in |β|². Its loosest tolerance (``fast``) is 1e-6. Measured against the
+# integrals below: 3e-8 on the shipped configuration, 2e-6 where the potential has a ripple.
+_M3_SOLVER = 1e-5
+# The most that the second order in the couplings may put the integrals off.
+_SECOND_ORDER_MAX = 5e-2
+
 
 def _first_order(pr: PipelineResult) -> tuple[NDArray[np.complex128], NDArray[np.complex128], float] | None:
-    """(β_CS, β_GB, tolerance) of the run's modes, or None without a trajectory.
+    """(β_CS, β_GB, how far the second order may put them off) of the run's modes, or None
+    without a trajectory.
 
-    ``couplings.first_order_beta`` integrates over M2's trajectory, without M3's solver. M3's
-    loosest tolerance (``fast``) is 1e-6, and the two agree to 3e-6 on the shipped
-    configurations. Beyond that the first order may be off by the second, whose size
-    ``first_order_beta`` returns, up to 5 %.
+    ``couplings.first_order_beta`` integrates over M2's trajectory, without M3's solver, and
+    returns the size of the second order.
     """
     if pr.tensor_background is None or pr.window is None:
         return None
     k = np.asarray(pr.modes.k, dtype=float)  # type: ignore[attr-defined]
     cs, gb, second = first_order_beta(pr.tensor_background, k, *pr.window)
-    return cs, gb, 1e-5 + min(2.0 * second, 5e-2)
+    return cs, gb, 2.0 * second
 
 
 def run_s2_parity_flip(pr: PipelineResult) -> AuditCheck:
@@ -113,7 +123,9 @@ def run_s2_parity_flip(pr: PipelineResult) -> AuditCheck:
 
     θ_grav → −θ_grav changes its sign and θ_grav = 0 makes it zero. The next order is odd in
     β_CS too, and smaller by |β|. ``value`` is the largest difference between M3 and the
-    integrals, relative to the largest |β|².
+    integrals, relative to the largest |β|². The asymmetry is the difference of two |β|², so it
+    is not known better than their mean: what the second order does not explain of the mean's
+    distance from the integrals is part of the tolerance, up to :data:`_M3_SOLVER`.
     """
     name, refs = "Helicity asymmetry against its parity-odd source", ["1702.07689"]
     if (reason := F_GB_refusal(pr)) is not None:
@@ -121,12 +133,14 @@ def run_s2_parity_flip(pr: PipelineResult) -> AuditCheck:
     first = _first_order(pr)
     if first is None:
         return _mk("S2", name, "FAIL", references=refs, notes=_NO_TRAJECTORY)
-    cs, gb, tolerance = first
+    cs, gb, second = first
     plus, minus = (np.abs(b) ** 2 for b in (pr.modes.beta_plus, pr.modes.beta_minus))  # type: ignore[attr-defined]
     asymmetry, expected = plus - minus, 4.0 * (cs * np.conj(gb)).real
     size = float(np.max(np.maximum(plus, minus))) or 1.0
     off = float(np.max(np.abs(asymmetry - expected))) / size
-    allowed = tolerance * float(np.max(np.abs(expected))) / size + 3.0 * float(np.max(np.abs(cs))) + 1e-12
+    mean_off = float(np.max(np.abs(0.5 * (plus + minus) - np.abs(cs) ** 2 - np.abs(gb) ** 2))) / size
+    allowed = ((_M3_SOLVER + min(second, _SECOND_ORDER_MAX)) * float(np.max(np.abs(expected))) / size
+               + 3.0 * float(np.max(np.abs(cs))) + min(max(mean_off - second, 0.0), _M3_SOLVER) + 1e-12)
     return _mk(
         "S2", name, "PASS_P" if off <= allowed else "FAIL", value=off, tolerance=allowed, references=refs,
         notes=f"largest | |β₊|² − |β₋|² | = {np.max(np.abs(asymmetry)):.3g}, expected {np.max(np.abs(expected)):.3g}",
@@ -145,7 +159,8 @@ def run_s3_gb_decoupling(pr: PipelineResult) -> AuditCheck:
     first = _first_order(pr)
     if first is None:
         return _mk("S3", name, "FAIL", references=refs, notes=_NO_TRAJECTORY)
-    cs, gb, tolerance = first
+    cs, gb, second = first
+    tolerance = _M3_SOLVER + min(second, _SECOND_ORDER_MAX)
     F = float(np.mean(pr.modes.F_GB_per_mode()))  # type: ignore[attr-defined]
     without, quadratic = float(np.mean(np.abs(cs) ** 2)), float(np.mean(np.abs(gb) ** 2))
     expected = without + quadratic
@@ -262,20 +277,35 @@ def run_s6_adiabatic_residual(pr: PipelineResult) -> AuditCheck:
 
 
 def run_s7_energy_conservation(pr: PipelineResult) -> AuditCheck:
-    """The continuity equation on M1's background: dρ/dN = −3ρ_φ − 4ρ_r.
+    """The continuity equation on M1's background: dρ/dN = −3ρ_φ − 4ρ_r, i.e. d(a⁴ρ)/dN = a⁴ρ_φ.
 
     The decay moves energy from φ to radiation and leaves the sum alone, so Γ_φ is not in it.
+    M1 gives 133 samples an e-fold, and φ can decay between the first two. ln ρ_φ is smooth
+    all the same, so ρ_φ is taken from it between the samples, densest right after the start.
     """
     bg, tol = pr.background, 1e-6
-    rho = bg.rho_phi + bg.rho_r  # type: ignore[attr-defined]
-    if not (np.all(np.isfinite(rho)) and np.all(rho > 0.0)):
+    N, rho_phi, rho = bg.N, bg.rho_phi, bg.rho_phi + bg.rho_r  # type: ignore[attr-defined]
+    if not (np.all(np.isfinite(rho)) and np.all(rho > 0.0) and min(np.min(rho_phi), np.min(bg.rho_r)) >= 0.0):  # type: ignore[attr-defined]
         return _mk("S7", "Energy conservation", "FAIL", notes="an energy density is not a positive number")
-    off = _drift(bg.N, rho, -(3.0 * bg.rho_phi + 4.0 * bg.rho_r) / rho)  # type: ignore[attr-defined]
+    fine = np.concatenate([N[:1], N[0] + (N[1] - N[0]) * np.geomspace(1e-6, 1.0, 96),
+                           np.linspace(N[1], N[-1], 16 * (len(N) - 2) + 1)[1:]])
+    ln_rho_phi = CubicSpline(N, np.log(np.maximum(rho_phi, 1e-300)))(fine)
+    gained = CubicSpline(fine, np.exp(4.0 * (fine - N[0]) + ln_rho_phi)).antiderivative()(N)
+    off = float(np.max(np.abs(np.log(rho / rho[0]) + 4.0 * (N - N[0]) - np.log1p(gained / rho[0]))))
     return _mk("S7", "Energy conservation", "PASS_P" if off <= tol else "FAIL", value=off, tolerance=tol)
+
+
+# η_B per unit of n_L/s, written out from the numbers in the papers and not from M5's own
+# constants: n_B = −(28/79) n_L (arXiv:1702.07689, after Eq. 20; arXiv:2007.08029, before
+# Eq. 2.31), and s/n_γ = π⁴g_s/(45 ζ(3)) today with g_s = 43/11 (arXiv:2007.09150, Eq. 13).
+_ETA_B_PER_YIELD = -(28.0 / 79.0) * np.pi**4 * (43.0 / 11.0) / (45.0 * zeta(3.0))
 
 
 def run_s8_sphaleron_decoupling(pr: PipelineResult) -> AuditCheck:
     """η_B is −(28/79)·7.04·n_L/s times the washout, made above the sphalerons' freeze-out.
+
+    The factor is :data:`_ETA_B_PER_YIELD`, not M5's. The washout is M5's own; the budget has
+    its uncertainty (S9).
 
     A refused η_B fails: there is no baryon number to check. S14 has the comparison with
     the observed value.
@@ -287,7 +317,7 @@ def run_s8_sphaleron_decoupling(pr: PipelineResult) -> AuditCheck:
     assert baryons is not None and pr.config is not None  # else eta_B_refusal refused
     kept = 1.0 if baryons.washout_factor is None else baryons.washout_factor
     T_reh = pr.config.reheating.T_reh_GeV
-    expected = kept * eta_B_from_delta_N_L(AsymmetryInputs(pr.anomaly.delta_N_L, T_reh))  # type: ignore[attr-defined]
+    expected = kept * _ETA_B_PER_YIELD * pr.anomaly.delta_N_L  # type: ignore[attr-defined]
     off = abs(pr.eta_B / expected - 1.0) if expected else float("inf")
     return _mk(
         "S8", name, "PASS_P" if off <= tol and T_reh > T_SPH_GEV and 0.0 < kept <= 1.0 else "FAIL",
@@ -398,24 +428,14 @@ def run_s12_horizon_crossing(pr: PipelineResult) -> AuditCheck:
                notes=f"{seen} of {len(k)} within M3's window")
 
 
-def primordial_chirality(ar: CouplingArrays, k: NDArray[np.float64]) -> NDArray[np.float64]:
-    """χ(k) = −πΘ/16 where the mode leaves the horizon, k = aH; Θ = −8Hf′/a.
-
-    The late-time power of 2007.08029's de Sitter modes (Eq. 2.20) is
-    |u_λ|² ∝ e^{−πλΘ/16}/|Γ(2 − iλΘ/16)|², whose first order in Θ this is. It is off by about a
-    quarter of χ's change in an e-fold: up to 6 % on the shipped potentials, and more where a
-    custom potential has a step.
-    """
-    aH = ar.a * ar.H
-    return np.asarray(np.interp(np.log(k), np.log(aH), 0.5 * np.pi * ar.g * ar.a * ar.H))
-
-
 def run_s13_sgwb_chirality(pr: PipelineResult) -> AuditCheck:
-    """M6's chirality has the sign and size the Chern–Simons term gives (:func:`primordial_chirality`).
+    """M6's chirality has the sign and size the Chern–Simons term gives.
 
-    ``value`` is the largest difference over the published frequencies, relative to the
-    largest expected |χ|. |χ| ≤ 1 holds by definition, and is all that can be said about the
-    placeholder spectrum of a run without a physical one.
+    That is ``couplings.first_order_chirality``: the integral of the term's source over the
+    trajectory with free modes, without M6's solver. ``value`` is the largest difference over
+    the published frequencies, relative to the largest expected |χ|. The integral is good to
+    3 % of that, so 10 % is a disagreement. |χ| ≤ 1 holds by definition, and is all that can be
+    said about the placeholder spectrum of a run without a physical one.
     """
     name, refs, tol = "SGWB chirality against its Chern–Simons source", ["2007.08029"], 0.10
     if (reason := F_GB_refusal(pr)) is not None:
@@ -431,7 +451,7 @@ def run_s13_sgwb_chirality(pr: PipelineResult) -> AuditCheck:
     if sgwb.f_Hz_is_placeholder or ar is None or f_end is None:  # type: ignore[attr-defined]
         return _mk("S13", name, "PASS_R", value=largest_chi, tolerance=1.0, references=refs,
                    notes="only |χ| ≤ 1: the spectrum is M6's placeholder")
-    expected = primordial_chirality(ar, np.asarray(sgwb.f_Hz) / f_end * ar.a[-1] * ar.H[-1])  # type: ignore[attr-defined]
+    expected = first_order_chirality(ar, np.asarray(sgwb.f_Hz) / f_end * ar.a[-1] * ar.H[-1])  # type: ignore[attr-defined]
     size = float(np.max(np.abs(expected)))
     off = float(np.max(np.abs(chi - expected)))
     return _mk("S13", name, "PASS_P" if off <= tol * size else "FAIL", value=off / size if size else off, tolerance=tol,

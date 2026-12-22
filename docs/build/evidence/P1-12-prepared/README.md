@@ -9,7 +9,7 @@ uv run --frozen pytest audit -q -m slow
 uv run --frozen dirhash -i '*.pyc' '__pycache__' '.pytest_cache' --algorithm sha256 audit/physics
 ```
 
-It needs P1-06 merged: S13 is then a comparison (PASS_P). Without it S13 reads PASS_R, and `test_check_has_its_verdict[S13]` fails.
+It needs P1-06, which this branch has since `6d0000d`: S13 is a comparison (PASS_P) with it.
 
 | | Before | After |
 |---|---|---|
@@ -17,7 +17,7 @@ It needs P1-06 merged: S13 is then a comparison (PASS_P). Without it S13 reads P
 | `pytest audit -m "not slow"` | 94 passed, 1 deselected | 95 passed, 1 deselected |
 | `pytest audit -m slow` | 1 passed | 1 passed |
 
-Run on a scratch merge of this branch with `build/w2-physics-gw` @ `1680c0e`, which was not pushed, and once more with ULYSSES and CAMB blocked, as in the drift alarm's environment (`audit/physics`: 33 passed, 1 deselected). If the files change before P1-12 lands, compute the hash again.
+Run on this branch after the repair that followed the verification. Before it, on a scratch merge with P1-06, also with ULYSSES and CAMB blocked, as in the drift alarm's environment (`audit/physics`: 33 passed, 1 deselected). If the files change before P1-12 lands, compute the hash again.
 
 ## What changes, file by file
 
@@ -46,23 +46,23 @@ Values are those of the shipped configuration at `fast`.
 
 | Check | Was | Is | Now |
 |---|---|---|---|
-| S1 | PASS_S up to 1e-8 | at most 1e-12 | PASS_P, 4e-16 |
-| S2 | any asymmetry > 0 passed, and θ_grav = 0 failed | the asymmetry is 4 Re(β_CS β_GB*), two integrals that do not use M3's solver; for θ_grav = 0 it must vanish | PASS_P, off by 1e-8 of |β|² (3e-8 allowed) |
-| S3 | vacuous for |ξ| > 1e-8 | F_GB is its ξ = 0 value plus the ξ² part, both from the same integrals | PASS_P, off by 2.5e-6 (1e-5) |
+| S1 | PASS_S up to 1e-8 | at most 1e-12, for which M3 solves a mode again where it has to | PASS_P, 4e-16 |
+| S2 | any asymmetry > 0 passed, and θ_grav = 0 failed | the asymmetry is 4 Re(β_CS β_GB*), two integrals that do not use M3's solver; for θ_grav = 0 it must vanish | PASS_P, off by 1e-8 of |β|² (7e-8 allowed) |
+| S3 | vacuous for |ξ| > 1e-8 | F_GB is its ξ = 0 value plus the ξ² part, both from the same integrals | PASS_P, off by 3e-8 (1e-5) |
 | S4 | could not fail | ln H = −∫ε dN on M2's trajectory, and H never rises on M1's or M2's | PASS_P, 4e-12 (1e-6) |
 | S5 | (strict since P1-07) | unchanged | PASS_P, 5e-7 (1e-4) |
 | S6 | (strict since round 5) | unchanged | FAIL, 5.04: n_L is not converged at the UV end |
-| S7 | energies are not negative | the continuity equation on M1's background | PASS_P, 2e-11 (1e-6) |
-| S8 | 1e-15 < \|η_B\| < 1e-7 | η_B = −(28/79)·7.04·n_L/s·washout to 1e-9, with T_reh above the sphalerons' freeze-out | FAIL: η_B is refused |
+| S7 | energies are not negative | the continuity equation on M1's background | PASS_P, 3e-11 (1e-6) |
+| S8 | 1e-15 < \|η_B\| < 1e-7 | η_B = −(28/79)·7.04·n_L/s·washout to 1e-9, with the factor written out from the papers and not taken from M5, and T_reh above the sphalerons' freeze-out | FAIL: η_B is refused |
 | S9 | (0.5 % since P1-07) | unchanged | FAIL, 9.7e5 |
 | S10 | the run's band has no ghost, \|β\|² < 1e6 | the same, and no ghost at any momentum below the Planck mass (1911.02657 Eqs. 2.15 and 2.16) | PASS_S |
 | S11 | always passed | every mode of M3 starts inside the horizon, and the lepton number does not depend on where M4's modes start | FAIL: 2 of 8 modes start outside |
 | S12 | always passed | every mode crosses the horizon during the run's inflation | PASS_R, 8 of 8 |
-| S13 | \|χ\| ≤ 1, true by definition | χ(f) has the sign and size of its Chern–Simons source, −πΘ/16 at horizon crossing, to 10 % | PASS_P, 1.1 % with P1-06 |
+| S13 | \|χ\| ≤ 1, true by definition | χ(f) has the sign and size of its Chern–Simons source, integrated over the trajectory with free modes, to 10 % | PASS_P, 1.5 % |
 | S14 | 1e-14 < \|η_B\| < 1e-7 | within 10 % of the observed 6.1e-10 | FAIL: η_B is refused |
 | S15 | always passed | every paper a check cites is in the shipped bibliography | PASS_R, 6 papers |
 
-Two verdicts of the shipped configuration changed: S11 (PASS to FAIL) and, once P1-06 is in, S13 (PASS_R to PASS_P). 10 of 15 pass, where 11 did.
+Two verdicts of the shipped configuration changed: S11 (PASS to FAIL) and, with P1-06, S13 (PASS_R to PASS_P). 10 of 15 pass, where 11 did.
 
 ## For the pull request template
 
