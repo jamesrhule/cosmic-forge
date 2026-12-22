@@ -93,3 +93,115 @@ and got more. Skip markers in the repository: 126, one fewer than the ratchet's 
 
 - Gaps 1, 2 and 4 of the evidence. Nothing here needs James.
 - `test_molecule.py::test_the_most_expensive_molecule_is_cheap_to_build[ten-elements]` failed once at a load of 7 on four CPUs and passed in the next four runs. It limits CPU time to 1.5 s and is not touched here (R4).
+
+## P2-06: core completion
+
+Evidence: `docs/build/evidence/P2-06.md`. Status: **DONE**, base `0bedfdf`. The CI job `container images (build · smoke)`
+still has to confirm the image change.
+
+### What exists now
+
+| | |
+|---|---|
+| `qcompass_core.m11_hamiltonians` | a reader and a writer for FCIDUMP, lattice-gauge, nuclear-shell and LQCD files; the operators' arrays are in the HDF5 files, and `read_operators` loads them |
+| `m13_classical_reference.problem` | the one Hamiltonian PySCF, block2, quimb and ipie solve: a molecule with an optional active space, or an `FCIDUMP` |
+| `Block2Adapter`, `gpl-runners/block2` | DMRG in block2 0.5.4, in its own process |
+| `QuimbAdapter` | DMRG in quimb, for molecules of up to 14 orbitals and for a `SpinHamiltonian` |
+| `IpieAdapter` | phaseless AFQMC in ipie, with a standard error |
+| `qfull_chem.classical` | FCI, CCSD(T) and DMRG honour `active_space`; DMRG runs in the hosted product |
+| M12 | nothing to add: P2-05 made the three adapters live |
+
+### Decisions (proposals for a Decision-by-build number)
+
+1. **SCIENCE-13. block2 is in no image; quimb computes the hosted DMRG reference.**
+   - *Decision.* PLAN's "block2 … installed in the CPU image" is not built. `gpl-runners/block2` is installed by the CI
+     job `gpl runners` and by whoever wants it. Without it `qfull_chem` runs DMRG in quimb, and the API shows "Computed
+     by quimb 1.15.0 (without block2: …)".
+   - *Why.* R11: GPL code is in no distributed image. block2's x86-64 wheel also loads Intel MKL (proprietary). The scouting pass
+     proposed a private image; `gpl-runners/README.md` (Decision-by-build 127) says the hosted product has no runner,
+     and quimb gives the same energies.
+   - *Pinned by.* `test_gpl_boundary.py`, `test_block2_is_never_imported_here`,
+     `test_a_dmrg_energy_is_the_molecule_s_and_names_what_computed_it`, step 6 of `scripts/container_smoke.sh`.
+2. **SCIENCE-14. Every M13 solver gets the same integrals, and targets the lowest state with the given electrons up and down.**
+   - *Decision.* PySCF builds them in Hartree–Fock orbitals; they travel as an `FCIDUMP`. `spin` is 2 S_z, as the
+     manifest says, not the total spin: O₂ or NH₂⁺ with `spin: 0` gives the triplet's S_z = 0 state, as full CI always did.
+   - *Why.* The old DMRG path had its own integrals, and they were wrong. block2 could also target a total spin; then it would
+     disagree with full CI for these molecules.
+   - *Pinned by.* `test_dmrg_in_quimb_is_full_ci`, `test_dmrg_in_block2_is_full_ci`, `test_the_integrals_give_pyscf_s_hartree_fock_energy`.
+3. **SCIENCE-15. An active space is solved, by all three references of the chemistry plugin.**
+   - *Decision.* FCI through PySCF's CASCI, CCSD(T) with frozen orbitals, DMRG on the reduced integrals. The API says how many
+     electrons and orbitals the energy is of. An active space the molecule does not have is refused at submit (422). A registered molecule's
+     default active space applies only in its own basis, geometry and charge.
+   - *Why.* It was ignored, with a note next to the number. H₂'s default (2, 2) is all of STO-3G but half of 6-31G,
+     so a run that only changed the basis would otherwise have lost orbitals.
+   - *Pinned by.* `packages/qfull-chemistry/tests/test_active_space.py`, `test_an_active_space_or_solver_that_was_not_honoured_is_named`.
+4. **SCIENCE-16. A library's word "converged" is not enough for DMRG in quimb.** The energy must stay when the solution is shaken and must be reached
+   from two independent starts; otherwise there is none. block2 must agree with itself to 1e-8 Ha over the last two sweeps and
+   discard less than 1e-7. *Pinned by* the NH₂ cation in both cross-checks, `test_a_problem_quimb_cannot_settle_has_no_energy`,
+   `test_an_unconverged_block2_run_has_no_energy`.
+5. **SCIENCE-17. AFQMC is guided by the first-order wavefunction, with 200 walkers, and its error is computed here.** ipie's error bars were two to
+   three times too small, and a Hartree–Fock guide or 50 walkers cost 2 to 3 mHa of bias. The cross-check allows 1.6 mHa
+   (chemical accuracy), because the method is neither exact nor variational. *Pinned by*
+   `test_afqmc_in_ipie_is_within_chemical_accuracy_of_full_ci`.
+6. **SCIENCE-18. CCSD(T) without a pair to excite is the Hartree–Fock energy, with the reason next to it** (rb-ccsd-one-electron).
+   There are no doubles or triples, and singles turn the determinant into another one. *Pinned by*
+   `test_ccsd_t_without_a_pair_to_excite_is_hartree_fock`, which compares eight cases with full CI.
+7. **SCIENCE-19. The N₂ bench problem is the published one** (cite-n2-target): 2.118 bohr, all electrons,
+   −109.28030 Ha from Table III of arXiv:2502.18843. The plugin's bundled N₂ stays at 1.0975 Å, for which we know of no
+   published value. *Pinned by* `test_n2_at_2_118_bohr_gives_the_published_energies`, `test_citations.py`.
+8. **SCIENCE-20. The HDF5 layout is our own, versioned, and refuses what it does not know.** A file of another program is
+   still read by its attributes; what the model requires is no longer guessed. *Pinned by* `test_m11_files.py`.
+9. **SCIENCE-21. No test may be only an `importorskip`** (base-hep4-sentinel; the class was there three times). *Pinned by*
+   `backend/tests/test_skip_sentinels.py`.
+
+### Corrected tests
+
+| Test | Old | New |
+|---|---|---|
+| `test_s_chem_2.py::test_lih_6_31g_dmrg_in_band` → `test_lih_6_31g_dmrg_within_1_mha` | skipped without `pyblock2`, so always; `-8.5 <= energy <= -7.5` | always runs; `exact - 1e-6 <= energy < exact + 1e-3` against full CI. The docstring promised 1 mHa, and the old band is 1000 times that |
+| `test_s_hep_4.py::test_classical_mps_path_skips_when_quimb_absent` → `test_schwinger_l10_dense_ed_agrees_with_quimb_mps` | the body was `pytest.importorskip("quimb")`: with quimb installed it passed and compared nothing | the energy at L = 10 against DMRG in quimb, within 1e-6 |
+| `test_s_nuc_4.py::test_pyblock2_path_documents_install` → `test_the_l8_diagonalisation_agrees_with_dmrg`, `test_the_kernel_itself_refuses_a_longer_chain_and_names_dmrg` | the body was `pytest.importorskip("pyblock2")` | the energy at L = 8 against DMRG in quimb; the kernel's refusal |
+| `test_s_amo_4.py::test_netket_optional_path_documents_install` → `test_the_kernel_itself_refuses_a_longer_chain_and_names_netket` | the body was `pytest.importorskip("netket")` | the kernel's refusal at 15 sites, which the file's first docstring promised |
+| `test_m13_other.py::test_unwired_adapters_raise` → `test_a_problem_without_a_molecule_is_refused` | the same call and exception, for adapters that always raised | also the message; the adapters now compute, and `test_an_absent_backend_says_how_to_install_it` has the missing library |
+| `test_domain_result_labels.py::test_an_active_space_or_solver_that_was_not_honoured_is_named` | a real H₂/6-31G run: `"(2, 2) was not applied" in classical_note` | the same run: "2 electrons in 2 active orbitals; …". The old note is asserted for a stored result of the old kernel, as is the DMRG one |
+| `test_molecule.py` `_COMPUTES` | `{"scf", "cc", "fci"}` | and `"mcscf"`, which takes a computed molecule and reads no text (its source was read) |
+
+`test_s_chem_3.py` keeps its assertion and has a second test, against published values. Skip markers in the repository:
+123, four fewer than the ratchet's 127.
+
+### Removals with replacement
+
+| Removed | Replaced by |
+|---|---|
+| `import pyblock2` in this process (`Block2Adapter`, `qfull_chem.classical`, `qfull_nuc.classical`) | the runner `gpl-runners/block2`. A `pyblock2` somebody installed into their own environment is no longer used |
+| `qfull_nuc.classical._dmrg_unavailable`, which nothing called | `Block2Adapter`'s own message |
+| `write_fcidump_stub` raising `NotImplementedError` | `write_fcidump`; the `*_stub` names stay as aliases of the writers |
+| `lattice_shape = (0, 0, 0, 0)` for an LQCD file without one, `gauge_group = "U(1)"` and `dimension = 1` for a lattice file without them | a `HamiltonianFormatError` that names the attribute |
+| the message "Install qfull-hep[classical] for the quimb MPS reference", which was not true | "longer chains need a matrix-product-state reference, which is not wired yet" |
+| the loop in `m12_resource_estimator.electronic.integrals` | `FCIDUMP.arrays`, which it calls |
+
+### Shared files changed
+
+- `docker/Dockerfile.cpu`, `docker/Dockerfile.cuda12`: `--extra tn --extra afqmc` in `uv sync`. No lock change: W2-BASE had
+  both extras in `UV_SYNC` and in the root lock.
+- `packages/{qcompass-core,qfull-chemistry,qfull-nuclear}/pyproject.toml`: the comments about block2 only (`uv lock --check`).
+- `gpl-runners/block2/{pyproject.toml,uv.lock}` are new; the job `gpl runners` picks them up by itself.
+- `backend/tests/data/citations.json`: two papers and three uses at the end of their lists.
+- `backend/src/ucgle_f1/m8_agent/domain_results.py` (`_chemistry_note`), `scripts/gen_domain_results.py` (a DMRG run) and
+  the regenerated `api-runs.json`.
+
+### What others need
+
+- **P2-07.** `electronic_problem` gives the integrals of any molecule or active space, `first_order_determinants` a
+  first set of determinants. The SQD placeholder still ignores `active_space`; its result is not shown.
+- **P2-08.** `QuimbAdapter().compute({"spin_hamiltonian": …})` is the MPS ground state of a spin-1/2 chain.
+- **P2-09.** When the Schwinger kernel gets its electric field, S-hep-4's chain needs the same terms. They are long-range
+  ZZ pairs, which `SpinHamiltonian` holds.
+- **P2-10.** The runner solves molecules only. For the 0νββ toy use quimb as S-nuc-4 does, or add an operation to `run.py`.
+- **P1-06.** `base-runner-path` and `base-runner-orphan` in `gpl_runner.py` are untouched.
+- **Coordinator.** `gen_domain_results.py` must be run again if another lane changed a plugin's output.
+
+### Remaining
+
+- Nothing here needs James. CI-PENDING: `container images (build · smoke)`.
+- block2 needs about 1.2 GB on disk in the job `gpl runners`.

@@ -67,7 +67,7 @@ def test_afqmc_in_ipie_is_within_chemical_accuracy_of_full_ci(name: str) -> None
 def test_a_seed_fixes_an_afqmc_run_and_leaves_numpy_s_generator_alone() -> None:
     import numpy as np
 
-    short = MOLECULES["H2"] | {"n_walkers": 10, "max_uncertainty": 1.0}
+    short = MOLECULES["H2"] | {"n_walkers": 10, "timestep": 0.02, "n_blocks": 40, "max_uncertainty": 1.0}
     np.random.seed(1)
     expected = np.random.random()
     np.random.seed(1)
