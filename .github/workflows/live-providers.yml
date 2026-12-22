@@ -114,6 +114,6 @@ jobs:
           name: live-${{ matrix.provider }}
           path: |
             packages/qcompass-router/tests/cassettes/live/*.yaml
-            packages/qcompass-router/tests/cassettes/live/*.meta.json
+            packages/qcompass-router/tests/cassettes/live/*.json
           if-no-files-found: error
           retention-days: 30

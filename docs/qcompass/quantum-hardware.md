@@ -90,6 +90,65 @@ update public.router_free_tier_ledger set started_at = '2027-01-15'
  where account = 'house' and tier_name = 'azure_credit';
 ```
 
+## Calibration
+
+Once a day, at 05:11 UTC, the job `calibration.pull` reads what each provider publishes
+about its devices and stores one snapshot per device in
+`public.router_calibration_devices`: the medians of the two-qubit error, the readout
+error, T1 and T2 over the device's qubits. The document they come from is in
+`public.router_calibration_raw`, by its SHA-256; a snapshot of a 156-qubit processor
+takes about 67 kB there. Reading is free. It needs the worker of the class `qpu`.
+
+| Provider | What is read | Key | Earlier days |
+|---|---|---|---|
+| IBM Quantum | `backend.properties()` of every device of the instance | the IBM keys | yes, the week before is read the first time |
+| Amazon Braket | `GetDevice` for each gate device | the AWS keys | no |
+| QuEra | the same; Aquila publishes none of the four figures, so only the document is kept | the AWS keys | no |
+| IQM | the quality metrics and coherence times of the current calibration set | the IQM keys | no |
+| IonQ | its characterizations; the readout error is state preparation and measurement together | none, says its specification | yes |
+| Azure Quantum, Pasqal | nothing: their APIs have no calibration | | |
+
+No provider has been read with a key of ours yet. The job's result names what each one
+gave, and `BLOCKED-ON-JAMES:<NAME>` for every missing key:
+
+```sql
+select status, result, error from public.jobs where kind = 'calibration.pull' order by created_at desc limit 5;
+```
+
+### The drift gate
+
+A device is not used when its newest snapshot, against the last one of each of the seven
+days before it,
+
+- has more than half of its two-qubit gates out of service, or
+- has a two-qubit error more than three times its median away from the median, or
+- has any of the four figures more than three sigma and more than 10 % away from its
+  median. This needs three earlier days; sigma is estimated from the median absolute
+  deviation.
+
+It looks both ways: a device that became much better is refused too, until its week has
+caught up. The router then takes the next best device that meets the request, and
+raises `CALIBRATION_DRIFT` only if none is left. Of an IBM processor family, the drifting
+devices are left out. A job that names a drifting device fails before anything is sent or
+reserved.
+
+On 1015 recorded days of four IBM processors in 2026 the gate would have refused 273
+(27 %), 114 of them for improvements only; on 8 of the 317 days with figures for three
+processors it would have refused all three.
+
+Without a new snapshot the router uses the last one. Its decision says how old it is,
+whose figures they are, and "no history" while there are fewer than three days to
+compare with. The example files in the package (`fixtures/calibration_seed`) are never
+counted.
+
+### QDMI
+
+`QCOMPASS_QDMI_DEVICES=iqm/iqm_garnet=<device id>` on the worker reads a device through
+[QDMI](https://github.com/Munich-Quantum-Software-Stack/QDMI) as well, if the package
+`mqt-core` and the vendor's QDMI library are installed; neither is in our image. It is for
+devices that no reader above covers. Ids that begin with `mqt.` are refused: they are
+models inside mqt-core with fixed figures.
+
 ## When something goes wrong
 
 The worker never sends a job twice to be safe. It writes the job and its token to

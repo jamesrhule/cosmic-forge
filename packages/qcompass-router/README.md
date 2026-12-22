@@ -118,6 +118,20 @@ production refuses the variable.
 
 `docs/qcompass/quantum-hardware.md` has the operator's side.
 
+## Calibration
+
+- `calibration_pull.pull(cache)` reads every provider's own calibration
+  (`CloudAdapter.read_calibration`) into Postgres, one snapshot a day per device. The
+  worker's daily job `calibration.pull` runs it.
+- `calibration_sources.py` has one parser per format. A figure that is not published, or
+  has no stated unit, is None.
+- `calibration.assert_no_drift(cache, provider, backend)` is the gate, and the text of
+  `calibration.py` states its rule. `Router(calibration=cache)` leaves a drifting backend
+  out and takes the next best; an adapter with `calibration=cache` refuses to send.
+- `fixtures/calibration_seed` holds typed-in examples. They are stored with
+  `origin="seed"` and never count.
+- `tests/test_calibration_recorded.py` replays 1027 recorded days of four IBM processors.
+
 ## Audit (PROMPT 6A)
 
 Five tests under `tests/`:
@@ -130,7 +144,7 @@ Five tests under `tests/`:
   require_real_hardware=True` raises `BudgetExceeded`.
 - `test_router_paid_cheapest.py` — mocked pricing where IBM Heron
   is cheaper than IonQ Forte; `budget=$50` selects Heron.
-- `test_router_preferred_filter.py` — `preferred_providers=["ionq"]`
+- `test_router_preferred_filter.py` — `preferred_providers=["braket"]`
   excludes IBM even when it would otherwise win.
 
 Plus `test_boundary.py` for the import guard.
@@ -147,7 +161,7 @@ Plus `test_boundary.py` for the import guard.
 - Calibration drift cache in Postgres
   (`public.router_calibration_daily` / `router_calibration_devices`;
   `CalibrationCache(engine)`, or `DATABASE_URL`); 7-day median + 3σ
-  rejection raises `CALIBRATION_DRIFT`.
+  rejection, `CALIBRATION_DRIFT` when nothing else meets the request.
 - Transform stack: `qiskit-addon-aqc-tensor / mpf / obp /
   cutting`. Each application adds a `TransformRecord` to
   `RoutingDecision.transforms_applied`, which the calling

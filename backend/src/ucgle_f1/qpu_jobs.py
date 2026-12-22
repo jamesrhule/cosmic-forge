@@ -356,18 +356,21 @@ def _keep_calibration(store: QpuStore, adapter: CloudAdapter, handle: JobHandle,
     The job is sent and its id stored already, so nothing here can fail it.
     """
     from qcompass_router.calibration import CalibrationCache
+    from qcompass_router.job_protocol import OperationNotSupported
 
+    if handle.backend in adapter.simulators:
+        return
     device = str(handle.metadata.get("device", handle.backend))
     try:
         read_at = store.calibrated(token, device)
         if read_at is not None and read_at.astimezone(UTC).date() == datetime.now(UTC).date():
             return
-        if device not in adapter.calibrated_devices():
-            return
         snapshot = adapter.read_calibration(device)
         if snapshot is not None:
             CalibrationCache(store.engine).record_device(snapshot)
             store.calibrated(token, device)
+    except OperationNotSupported:  # its API has none
+        return
     except Exception as exc:
         log.warning("no calibration of %s/%s for a job: %s", handle.provider, device, traced(exc))
 
@@ -505,6 +508,7 @@ def _finish(ctx: JobContext, store: QpuStore, row: dict[str, Any], word: str, re
     counted["job_id"] = row["provider_job_id"]
     ctx.queue.record_provenance(ctx.run_id, {
         "classical_reference_hash": "", "device_calibration": row["calibration"],
+        "device_calibration_hash": (row["calibration"] or {}).get("raw_sha256"),
         "qpu": counted, "program_sha256": row["program_sha256"], "qpu_job_id": row["id"],
     })
     ctx.queue.save_result(ctx.run_id, {
