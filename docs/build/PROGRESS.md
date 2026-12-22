@@ -197,6 +197,16 @@ Found by the final Gate 1 reviews of 2026-12-21 (`evidence/gate1-round2/gate1-fi
 | r16-claims-4 | NIT | A few evidence and progress statements are wrong or stale. | G1-OPS | OPEN |
 | sec-api-4 | NIT | codeql.yml, e2e-baselines.yml, phase3-verdict.yml and ucglef1-drift-alarm.yml pin actions by floating tag (@v4/@v3/@v2) while ci/deploy/release-please/staging-db pin by commit SHA; ucglef1-drift-alarm.yml also has no top-level … | G1-OPS | OPEN |
 
+## Hand-overs to apply when the Gate 1 lanes merge
+
+The coordinator applies these after the lanes they touch are merged; each lane's notes hold the exact diff.
+
+- From G1-PHYS (`lanes/W1-g1-phys.md`), closes physics-4: `m8_agent/tools/simulator.py` `_scan_cell` publishes NaN when `F_GB_refusal(pr)` is not None, with its test, S10's refs and one text in `tools/research.py`. Also: correct the ledger's "[P1-03] Mapping to Kawai & Kim", "[P1-03] Natural benchmark" and "[PH-M fixture couplings / YAML]" entries; add the conserved-n_L a³ assumption to Decision-by-build 32 and the T_reh bound to 22; `src/lib/validity.ts` calls f_a = 1e8 GeV admissible.
+- From G1-RESULTS: `QCOMPASS_WORKER_MEMORY` (4Gi, 16Gi) in both worker YAMLs with the test, the GPU YAML's header comment and `docs/qcompass/deployment.md`; two texts in `src/lib/serviceErrors.ts` and `src/services/simulator.ts`.
+- From G1-API: the verdict directory variable for `deploy/`; `api_errors.py`'s validation handler.
+- From G1-CITE: `src/components/research/particle-suite.tsx` must not say "Literature" over synthetic rows; the merged row of `LiteratureCompareSheet.tsx` is written out in `lanes/W1-g1-cite.md`.
+- After every merge that touches the API: `scripts/gen_sdk_types.sh`, `scripts/gen_domain_results.py --check`.
+
 ## Residuals
 
 LOW and NIT items no review round is started for (LOOP §5.4). The first lane of the next wave owns them.
