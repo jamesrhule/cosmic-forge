@@ -9,3 +9,6 @@
 # Copyright (c) 2017 - Present: Josh Speagle and contributors, Copyright (c)
 # 2014 - 2017: Kyle Barbary and contributors".
 "python:dynesty" = "LICENSE file in the wheel: MIT (METADATA has no licence field)"
+# Decision-by-build 3 (P1-06): camb 2.0.5 says "LicenseRef-LGPLv3-arxiv", which no rule of the
+# gate reads. LGPL-3.0-or-later with three conditions; NOTICE carries what they ask for.
+"python:camb" = "LGPL-3.0-or-later with the arXiv-first condition, see NOTICE (Decision-by-build 3)"

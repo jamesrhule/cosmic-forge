@@ -102,9 +102,13 @@ def test_a_network_uses_each_detector_where_its_noise_curve_reaches() -> None:
 # Runs a script with every directory listed by name, or in the reverse order.
 LISTING_ORDER = """
 import os, runpy, sys
-class Listing(list):
-    __enter__ = lambda self: self
-    __exit__ = lambda self, *error: None
+class Listing:                                            # an iterator, as os.scandir returns: os.walk calls next()
+    def __init__(self, entries): self.entries = iter(entries)
+    def __iter__(self): return self
+    def __next__(self): return next(self.entries)
+    def __enter__(self): return self
+    def __exit__(self, *error): self.close()
+    def close(self): self.entries = iter(())
 scandir = os.scandir
 os.scandir = lambda *path: Listing(sorted(scandir(*path), key=lambda e: e.name, reverse=sys.argv[2] == "reversed"))
 runpy.run_path(sys.argv[1])

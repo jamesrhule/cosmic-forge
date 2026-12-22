@@ -39,6 +39,8 @@ H0, OMBH2, OMCH2, TAU = 67.36, 0.02237, 0.1200, 0.0544
 A_S, K_PIVOT = 2.100e-9, 0.05
 SPEED_OF_LIGHT_MPC_PER_S = 299792458.0 / 3.0856775814913673e22
 L_MAX = 600
+# CAMB's cut-off in kη₀. At 2.5 L_MAX the BB spectrum is 5.7 % low at ℓ = 600; from 5 L_MAX on it is not.
+MAX_ETA_K = 5.0 * L_MAX
 MAX_UNSUPPORTED = 1e-3
 
 
@@ -59,7 +61,7 @@ def transfer_functions(tau: float = TAU) -> Transfer | None:
     p = camb.CAMBparams()
     p.set_cosmology(H0=H0, ombh2=OMBH2, omch2=OMCH2, tau=tau, TCMB=T0_K)
     p.WantScalars, p.WantTensors = False, True
-    p.max_l_tensor, p.max_eta_k_tensor = L_MAX, 2.5 * L_MAX
+    p.max_l_tensor, p.max_eta_k_tensor = L_MAX, MAX_ETA_K
     data = camb.get_results(p).get_cmb_transfer_data("tensor")
     ell = np.array(data.L)
     delta = np.array(data.delta_p_l_k[:3])
@@ -101,6 +103,7 @@ def tensor_cmb(power: PrimordialPower) -> CmbSpectra | None:
     return CmbSpectra(
         ell=ell.tolist(), unit="ℓ(ℓ+1)C_ℓ/2π in μK²",
         source=f"CAMB {t.version} tensor transfer functions with the run's P_T(k) and χ(k); Planck 2018 parameters "
-               "(arXiv:1807.06209), no lensing",
+               "(arXiv:1807.06209), no lensing. TB and EB have the sign of χ = (P_R − P_L)/(P_R + P_L) in CAMB's "
+               "convention; arXiv:0705.3701 has the opposite sign",
         **spectra,
     )

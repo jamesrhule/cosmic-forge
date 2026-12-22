@@ -28,7 +28,7 @@ def test_tt_ee_bb_te_are_cambs_own(transfer: cmb.Transfer) -> None:
     p = camb.CAMBparams()
     p.set_cosmology(H0=cmb.H0, ombh2=cmb.OMBH2, omch2=cmb.OMCH2, tau=cmb.TAU)
     p.WantScalars, p.WantTensors = False, True
-    p.max_l_tensor, p.max_eta_k_tensor = cmb.L_MAX, 2.5 * cmb.L_MAX
+    p.max_l_tensor, p.max_eta_k_tensor = cmb.L_MAX, cmb.MAX_ETA_K
     k = np.geomspace(1e-6, 1.0, 400)
     p.set_initial_power_table(k, pk=np.full_like(k, 2e-9), pk_tensor=_tilted(k))
     own = camb.get_results(p).get_tensor_cls(lmax=cmb.L_MAX, CMB_unit=None, raw_cl=True)[transfer.ell]
@@ -51,6 +51,35 @@ def test_tb_and_eb_measure_the_chirality(transfer: cmb.Transfer) -> None:
     for name, own in (("TB", "TT"), ("EB", "EE")):
         correlation = right[name] / np.sqrt(right[own] * right["BB"])
         assert np.all(np.abs(correlation) < 1.0) and np.max(np.abs(correlation)) > 0.1
+
+
+def test_the_sign_convention_of_tb_and_eb(transfer: cmb.Transfer) -> None:
+    """χ = +1 is all power in the right-handed helicity. In CAMB's convention TB is then positive at
+    ℓ = 10 and negative at ℓ = 30, and EB negative; the wire names the convention."""
+    P = _tilted(transfer.q)
+    right = cmb.tensor_spectra(P, np.ones_like(P), transfer)
+    ten, thirty = (int(np.searchsorted(transfer.ell, ell)) for ell in (10, 30))
+    assert right["TB"][ten] > 0.0 > right["TB"][thirty] and right["EB"][ten] < 0.0
+    spectra = cmb.tensor_cmb(PrimordialPower(1e-20, 1e4, lambda ln_f: np.column_stack(
+        [np.full_like(ln_f, np.log(6e-11)), np.ones_like(ln_f)])))
+    assert spectra is not None and "sign of χ" in spectra.source and "0705.3701" in spectra.source
+
+
+def test_the_highest_multipoles_do_not_depend_on_cambs_cut_off(transfer: cmb.Transfer) -> None:
+    """At a cut-off of 2.5 ℓ_max BB was 5.7 % low at ℓ = 600, and nothing said so."""
+    p = camb.CAMBparams()
+    p.set_cosmology(H0=cmb.H0, ombh2=cmb.OMBH2, omch2=cmb.OMCH2, tau=cmb.TAU, TCMB=cmb.T0_K)
+    p.WantScalars, p.WantTensors = False, True
+    p.max_l_tensor, p.max_eta_k_tensor = 800, 8000
+    p.set_accuracy(AccuracyBoost=2)
+    k = np.geomspace(1e-6, 1.0, 400)
+    p.set_initial_power_table(k, pk=np.full_like(k, 2e-9), pk_tensor=np.full_like(k, 6e-11))
+    better = camb.get_results(p).get_tensor_cls(lmax=cmb.L_MAX, CMB_unit=None, raw_cl=True)[transfer.ell]
+    flat = np.full_like(transfer.q, 6e-11)
+    ours = cmb.tensor_spectra(flat, np.zeros_like(flat), transfer)
+    for column, name in enumerate(("TT", "EE", "BB")):
+        some = transfer.ell >= 10
+        np.testing.assert_allclose(ours[name][some], better[some, column], rtol=1.5e-2, err_msg=name)
 
 
 def test_tb_and_eb_have_the_shape_published_for_a_chiral_background() -> None:
