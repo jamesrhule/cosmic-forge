@@ -70,6 +70,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0 # loop_invariants.sh compares files with their first commit
       - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
         with:
           version: ${{ env.UV_VERSION }}
@@ -85,6 +87,15 @@ jobs:
       - run: bun install --frozen-lockfile
       - name: npm dependencies
         run: python3 scripts/licence_gate.py npm node_modules
+      # docs/build/LOOP.md §7: plan and loop unedited, freeze, R19, secrets,
+      # licences, lockfiles and the test ratchet. This job has both toolchains.
+      - name: install gitleaks (pinned, checksum-verified)
+        run: |
+          curl -sSL -o gitleaks.tgz "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  gitleaks.tgz" | sha256sum -c -
+          tar xzf gitleaks.tgz -C "$RUNNER_TEMP" gitleaks && rm gitleaks.tgz
+      - name: build loop invariants
+        run: GITLEAKS="$RUNNER_TEMP/gitleaks" scripts/loop_invariants.sh
 
   # ── Frontend ────────────────────────────────────────────────────────
   frontend:

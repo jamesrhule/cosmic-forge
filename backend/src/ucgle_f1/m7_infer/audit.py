@@ -150,7 +150,7 @@ def run_s7_energy_conservation(pr: PipelineResult) -> AuditCheck:
 def _refused_eta(cid: AuditCheckId, name: str, reason: str) -> AuditCheck:
     # A refused η_B (pipeline.eta_B_refusal) is not published here either:
     # FAIL, no value, the reason in the notes.
-    return _mk(cid, name, "FAIL", value=None, references=["1702.07689"],
+    return _mk(cid, name, "FAIL", value=None, references=["1807.06209"],
                notes=f"η_B refused: {reason}")
 
 
@@ -163,7 +163,7 @@ def run_s8_sphaleron_decoupling(pr: PipelineResult) -> AuditCheck:
     return _mk(
         "S8", "η_B within physical band",
         "PASS_S" if ok else "FAIL", value=float(eta),
-        references=["1702.07689"],
+        references=["1807.06209"],
     )
 
 
@@ -179,12 +179,12 @@ def run_s9_precision_budget(pr: PipelineResult) -> AuditCheck:
 
 
 def run_s10_ghost_bound(pr: PipelineResult) -> AuditCheck:
-    # V5 ghost-mode bound: ω² must stay positive at horizon crossing.
+    # A |β|² proxy (it must not diverge), not a ghost bound. We found no ghost
+    # bound in arXiv:2403.09373 (v1 to v3); P1-08 sets this check's source.
     modes = pr.modes  # type: ignore[assignment]
-    # Use a simple proxy: |β|² should not diverge.
     max_beta = float(np.max(np.abs(modes.beta_plus) ** 2))  # type: ignore[attr-defined]
     return _mk(
-        "S10", "Ghost bound (V5)",
+        "S10", "Ghost check (|β|² proxy)",
         "PASS_S" if max_beta < 1e6 else "FAIL", value=max_beta,
         references=["2403.09373"],
     )
@@ -210,23 +210,28 @@ def run_s13_sgwb_chirality(pr: PipelineResult) -> AuditCheck:
     )
 
 
+_S14_NAME = "η_B plausibility band 1e-14 to 1e-7"
+
+
 def run_s14_validation_v2(pr: PipelineResult) -> AuditCheck:
-    # Check agreement with the V2 benchmark band [1e-14, 1e-7].
+    # Our own wide band, seven decades; the observed value 6.1e-10 (Planck 2018,
+    # the reference) lies inside it. Not a comparison at 10 %, and not a recovery
+    # of Kawai & Kim, who give no η_B value (Decision 23).
     if (reason := eta_B_refusal(pr)) is not None:
-        return _refused_eta("S14", "V2 Kawai-Kim recovery band", reason)
+        return _refused_eta("S14", _S14_NAME, reason)
     eta = pr.eta_B
     ok = 1e-14 < abs(eta) < 1e-7 if np.isfinite(eta) else False
     return _mk(
-        "S14", "V2 Kawai-Kim recovery band",
+        "S14", _S14_NAME,
         "PASS_S" if ok else "FAIL", value=float(eta),
-        references=["1702.07689"],
+        references=["1807.06209"],
     )
 
 
 def run_s15_citation_integrity(_: PipelineResult) -> AuditCheck:
     # Verified statically via audit/agent/test_a2_citation_integrity.
     return _mk("S15", "Citations resolvable", "PASS_R",
-               references=["1702.07689", "2007.08029", "2412.09490", "2403.09373"])
+               references=["1702.07689", "2007.08029", "2412.09490", "2403.09373", "1807.06209"])
 
 
 ALL_CHECKS = [

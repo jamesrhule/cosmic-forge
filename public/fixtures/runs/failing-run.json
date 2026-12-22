@@ -44,7 +44,7 @@
         "id": "S1",
         "name": "Causality and well-posedness",
         "verdict": "FAIL",
-        "references": ["1702.07689"],
+        "references": [],
         "notes": "Causality and well-posedness exceeded tolerance band.",
         "value": 1.4,
         "tolerance": 0.5
@@ -53,7 +53,7 @@
         "id": "S2",
         "name": "Dimensional consistency of EFT",
         "verdict": "PASS_R",
-        "references": ["2007.08029"],
+        "references": [],
         "notes": "Within target tolerance.",
         "value": 0.0729,
         "tolerance": 0.5
@@ -62,7 +62,7 @@
         "id": "S3",
         "name": "Renormalization scheme stability",
         "verdict": "PASS_R",
-        "references": ["2412.09490"],
+        "references": ["2007.08029"],
         "notes": "Within target tolerance.",
         "value": 0.0532,
         "tolerance": 0.5
@@ -80,7 +80,7 @@
         "id": "S5",
         "name": "Tensor mode chirality positivity",
         "verdict": "PASS_R",
-        "references": ["2403.09373"],
+        "references": [],
         "notes": "Within target tolerance.",
         "value": 0.0768,
         "tolerance": 0.5
@@ -89,7 +89,7 @@
         "id": "S6",
         "name": "Bogoliubov drift bounded",
         "verdict": "FAIL",
-        "references": ["2412.09490"],
+        "references": [],
         "notes": "Bogoliubov drift bounded exceeded tolerance band.",
         "value": 1.4,
         "tolerance": 0.5
@@ -107,7 +107,7 @@
         "id": "S8",
         "name": "Backreaction below 10\u207b\u00b3 \u00d7 \u03c1_inf",
         "verdict": "FAIL",
-        "references": ["2403.09373"],
+        "references": [],
         "notes": "Backreaction below 10\u207b\u00b3 \u00d7 \u03c1_inf exceeded tolerance band.",
         "value": 1.4,
         "tolerance": 0.5
@@ -116,7 +116,7 @@
         "id": "S9",
         "name": "Reheating temperature \u2264 M_\u22c6",
         "verdict": "PASS_R",
-        "references": ["1702.07689"],
+        "references": [],
         "notes": "Within target tolerance.",
         "value": 0.144,
         "tolerance": 0.5
@@ -125,7 +125,7 @@
         "id": "S10",
         "name": "B \u2212 L washout below thermal floor",
         "verdict": "PASS_R",
-        "references": ["2007.08029"],
+        "references": [],
         "notes": "Within target tolerance.",
         "value": 0.138,
         "tolerance": 0.5
@@ -134,7 +134,7 @@
         "id": "S11",
         "name": "CP asymmetry budget closes",
         "verdict": "PASS_R",
-        "references": ["2412.09490"],
+        "references": [],
         "notes": "Within target tolerance.",
         "value": 0.0815,
         "tolerance": 0.5
@@ -143,7 +143,7 @@
         "id": "S12",
         "name": "SGWB \u03a9GW within LISA upper limits",
         "verdict": "FAIL",
-        "references": ["2403.09373"],
+        "references": [],
         "notes": "SGWB \u03a9GW within LISA upper limits exceeded tolerance band.",
         "value": 1.4,
         "tolerance": 0.5
@@ -161,7 +161,7 @@
         "id": "S14",
         "name": "Numerical convergence on grid refinement",
         "verdict": "PASS_R",
-        "references": ["2412.09490"],
+        "references": [],
         "notes": "Within target tolerance.",
         "value": 0.0896,
         "tolerance": 0.5
@@ -329,17 +329,17 @@
     "benchmarks": [
       {
         "id": "V1",
-        "label": "Adshead-Martinec 2013 chirality",
-        "arxivId": "1308.4399",
+        "label": "Adshead-Martinec-Wyman 2013 chirality (synthetic target)",
+        "arxivId": "1301.2598",
         "target": 0.78,
         "observed": 0.04029,
         "relativeError": 0.948,
         "status": "miss"
       },
       {
-        "id": "V2",
-        "label": "Kawai-Kim natural \u03b7_B",
-        "arxivId": "1702.07689",
+        "id": "OBS",
+        "label": "Observed \u03b7_B (Planck 2018)",
+        "arxivId": "1807.06209",
         "target": 6.1e-10,
         "observed": 3.04e-11,
         "relativeError": 0.95,
@@ -347,8 +347,8 @@
       },
       {
         "id": "V3",
-        "label": "Bastero-Gil GB inflation",
-        "arxivId": "1607.04489",
+        "label": "Gauss-Bonnet inflation (synthetic target, no source)",
+        "arxivId": "",
         "target": 0.31,
         "observed": 0.01521,
         "relativeError": 0.951,
@@ -356,8 +356,8 @@
       },
       {
         "id": "V4",
-        "label": "Maleknejad-Sheikh CS axion",
-        "arxivId": "1208.4173",
+        "label": "Maleknejad-Noorbala-Sheikh-Jabbari 2012 (synthetic target)",
+        "arxivId": "1208.2807",
         "target": 0.0012,
         "observed": 5.878e-5,
         "relativeError": 0.951,
@@ -365,8 +365,8 @@
       },
       {
         "id": "V5",
-        "label": "ULYSSES leptogenesis baseline",
-        "arxivId": "2007.10977",
+        "label": "ULYSSES leptogenesis baseline (synthetic target)",
+        "arxivId": "2007.09150",
         "target": 6.05e-10,
         "observed": 3.04e-11,
         "relativeError": 0.95,
@@ -374,7 +374,7 @@
       },
       {
         "id": "V6",
-        "label": "Planck ns recovery",
+        "label": "Observed n_s (Planck 2018)",
         "arxivId": "1807.06209",
         "target": 0.965,
         "observed": 0.04733,
@@ -392,7 +392,7 @@
       },
       {
         "id": "V8",
-        "label": "Reheating consistency",
+        "label": "Reheating consistency (synthetic target)",
         "arxivId": "2412.09490",
         "target": 1.0,
         "observed": 0.05159,

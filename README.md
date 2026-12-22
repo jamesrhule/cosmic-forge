@@ -138,7 +138,7 @@ public/fixtures/
 ├─ benchmarks.json                    BenchmarkIndex
 ├─ models.json                        ModelDescriptor[]
 ├─ runs/
-│  ├─ kawai-kim-natural.json          RunResult (V2 baseline)
+│  ├─ kawai-kim-natural.json          RunResult (synthetic results, natural inflation)
 │  ├─ starobinsky-standard.json       RunResult
 │  ├─ gb-off-control.json             RunResult (decoupling check)
 │  └─ failing-run.json                RunResult (status: failed)

@@ -83,10 +83,10 @@ test.describe("domain visualizer route", () => {
 
   test("cosmology keeps its existing visualizer view", async ({ page }) => {
     await page.goto("/domains/cosmology.ucglef1/visualizer/kawai-kim-natural");
+    await expect(page).toHaveURL(/\/visualizer\/kawai-kim-natural/);
+    await expect(page.getByText(/F1 · Scalar–GB–CS/)).toBeVisible();
     await expect(page.getByTestId("domain-visualizer")).toHaveCount(0);
-    await expect(
-      page.getByTestId("visualizer-coming-online").or(page.getByText(/Loading timeline/)),
-    ).toBeVisible();
+    await expect(page.getByTestId("visualizer-unavailable")).toHaveCount(0);
   });
 
   test("/domains/phantom/visualizer/x returns 404", async ({ page }) => {

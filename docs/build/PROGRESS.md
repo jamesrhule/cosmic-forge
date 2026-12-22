@@ -93,7 +93,7 @@ Statuses: DONE | IN-PROGRESS | CI-PENDING | BLOCKED-ON-JAMES:<x> | OPEN-WITH-GAP
 | Gate 4 | OPEN |
 | Gate 5 | OPEN |
 
-Next ticket: RESUMED 2026-12-21 21:18 UTC; James waived tonight's 21:30 stop (LEDGER "[James, 2026-12-21]"). CI is 16/16 green on `66e1430`. Running side by side: step 3(b), R5-CAPS round 3 on `build/w1-r5caps` (from `12f8b50`), and step 4's reviews on everything R5-CAPS does not touch. R5-PHYS and R5-OPS are merged (Decision-by-build 30–58). On any resume, re-read LEDGER Decisions 11–22 first. Decision 22 and the daily 21:30 UTC stop apply from the next restart.
+Next ticket: LOOP.md governs the order of work (Decision 25). Now at LOOP §5 for Gate 1: the last W1 reviews are in, their findings are in "Open findings" below, and fix lanes are running on `build/w1-g1-*`, `build/w1-r5caps` (round 3) and `build/w1-decision23` (Decision 23's wording and labels). After they merge: one verification pass over the fixes (§5.3), `evidence/GATE-1.md`, then PR #5 merges with a merge commit and W2 is cut from main. W2's scouting is on `build/w2-scout`. The old "Resume steps" below are history.
 
 **Merged state**
 - `main` is `5da2546`: W0 plus James's `freeze-tag.yml`. Tag `ucglef1-v1.0.0` exists at `73ae381`.
@@ -132,6 +132,116 @@ Next ticket: RESUMED 2026-12-21 21:18 UTC; James waived tonight's 21:30 stop (LE
           - The lane notes say 37 SNIPPET_CASES were added; the fixer's report says 40.
 4. Final Gate 1 verification on the merged head, with CI green: the R16 review, a security review (auth, API, sandbox), a physics review and a critic. Fix what they find, then close Gate 1. Gate 1 can pass with P1-04 OPEN-WITH-GAP only if its tests are green and the gap is recorded (R14). Then merge PR #5 with a merge commit and record `BLOCKED-ON-JAMES:branch-protection-w1`.
 5. W2 per PLAN.
+
+## Open findings
+
+Found by the final Gate 1 reviews of 2026-12-21 (`evidence/gate1-round2/gate1-final-review.json`: six lenses, a refuting verifier, a critic), plus what was still open from round 5. LOOP §5: each is fixed before PR #5 merges, with a test that fails before and passes after. State is OPEN, IN-PROGRESS, FIXED `<sha>`, REFUTED or CLOSED.
+
+| ID | Severity | Finding | Owner | State |
+|---|---|---|---|---|
+| r2-capabilities-1 | HIGH | In an API build, a signed-in Supabase user cannot use the product. Every route returns 400 TENANT_REQUIRED without X-QCompass-Tenant, and that includes GET /api/qcompass/tenants, the only place the UI can learn which tenants … | G1-API | API half FIXED `aad55b3`; G1-FE merges the other half |
+| db-grants | HIGH | No migration in this PR issues a table-level GRANT; every new public table (api_keys, tenant_budgets, scans, agent_*, run_provenance, job_events, runs/run_results/.. already existed on main but the P3-01 tables are new) relies … | G1-DB | FIXED `d2a25fd` |
+| gate-live-3 | HIGH | On any window 1024 px or wider, the cosmology Configurator form is collapsed to 40 px and the action rail to 32 px, and neither can be widened. | G1-FE | OPEN |
+| gate-live-2 | HIGH | The API drops the fields the honesty guards read, so in an API build the gravity learned-Hamiltonian warning never shows, the model_domain badge is missing, and HEP and nuclear results say no observables were reported (R18). | G1-RESULTS | OPEN |
+| gate-live-4 | HIGH | Every completed chemistry run on the live API says 'Classical (unavailable) — No classical reference is feasible at this scale', even when the engine computed one. | G1-RESULTS | OPEN |
+| r2-capabilities-3 | HIGH | Computed results for the seven non-cosmology domains are not shown in an API build, and the chemistry page makes a false statement about them. The result components read the fixture layout, while the API nests everything under … | G1-RESULTS | OPEN |
+| authdb-jwt500 | MEDIUM | verify_supabase_token lets a non-PyJWTError exception escape on a crafted JWT header, so an unauthenticated caller gets a 500 INTERNAL (and the WebSocket handshake raises an uncaught exception) instead of a clean 401 / 1008. … | G1-API | FIXED `aad55b3` |
+| r2-capabilities-4 | MEDIUM | The API process exits at startup when DATABASE_URL is missing. R9 says a missing secret must never crash the app, and the LEDGER says routes answer 503 and /readyz reports not ready. | G1-API | FIXED `aad55b3` |
+| r2-capabilities-5 | MEDIUM | GET /api/qcompass/verdict serves a hand-written sample as the latest verdict, with no sample or synthetic label. The real verdict pipeline's report cannot be served at all. | G1-API | FIXED `aad55b3` |
+| r2-capabilities-8 | MEDIUM | The assistant chat breaks mid-stream instead of reporting a missing key, and an API build has no other path. Every model choice also goes to the Anthropic provider. | G1-API | FIXED `aad55b3` |
+| critic-supabase-shim | MEDIUM | The test database grants default privileges a new Supabase project does not, so CI cannot prove the grants. Also claim_admin reads a top-level email_verified claim. | G1-DB | FIXED `d2a25fd` |
+| critic-forged-timeline | MEDIUM | In an API build the visualizer shows a timeline a signed-in user uploaded as if it were a computed run (R7). | G1-FE | OPEN |
+| gate-live-5 | MEDIUM | When the API restarts, the workbench reports a healthy run as failed and never corrects itself. | G1-FE | OPEN |
+| gate-live-7 | MEDIUM | When the API is unreachable or answers 401/400, the workbench hides the error or says something false. | G1-FE | OPEN |
+| r2-capabilities-6 | MEDIUM | The verdict admin page (a PLAN Part 7 item) cannot show a report in any build. | G1-FE | OPEN |
+| critic-cuda-build | MEDIUM | deploy.yml builds the never-built CUDA image in the same step as the API image, so its failure would block the API deploy. | G1-OPS | OPEN |
+| critic-verdict-workflow | MEDIUM | The monthly Phase-3 verdict workflow is broken: it installs no domain plugin, and its issue step fails when no domain is FAILED. | G1-OPS | OPEN |
+| r2-capabilities-9 | MEDIUM | 'qcompass-bench run', the published CLI's main command, now fails with a traceback and computes nothing unless DATABASE_URL points at a migrated Postgres. | G1-OPS | OPEN |
+| physics-1 | MEDIUM | The recorded Kawai-Kim mapping (Decision 11's 'like for like') evaluates xi_KK at the wrong field value. xi_KK'/8 is off by 6 to 11 orders of magnitude, and both couplings have the wrong sign. | G1-PHYS | OPEN |
+| physics-3 | MEDIUM | S10 'Ghost bound (V5)' reads only beta_plus. For every theta_grav the UI allows, the helicity that goes unstable is minus, so the check passes while the run diverges. | G1-PHYS | OPEN |
+| physics-4 | MEDIUM | Nothing checks that the first-order expansion is valid or that the tensor sector is ghost-free. Runs with k g >> 1 or G_T < 0 publish F_GB as computed, with S5, S9 and S10 passing. | G1-PHYS | OPEN |
+| critic-worker-memory | MEDIUM | The worker job child has no memory cap: a Heisenberg L=14 manifest, which the plugin accepts, needs more than 4 GiB. | G1-RESULTS | OPEN |
+| gate-live-6 | MEDIUM | A failed run shows only 'Run X failed: failed', with no reason. Invalid manifests for the seven non-cosmology domains are accepted, fail in the worker, and use up the monthly run allowance. | G1-RESULTS | OPEN |
+| r2-capabilities-7 | MEDIUM | Agent runs with precision 'high' are sent to the gpu_small class, which no worker serves by default. They are refused on the free plan and wait forever on paid plans. The same config sent from the workbench is queued as cpu. | G1-RESULTS | OPEN |
+| d23-literature | HIGH | The literature tables (public/fixtures/literature and the API's copies) show numbers as literature values under arXiv ids of unrelated papers (R7). | G1-CITE | FIXED `b167803` |
+| d23-preprint-release | MEDIUM | release-please's publish-docs job would publish docs/qcompass/paper/preprint.md at the next release, without the sign-off Decision 23 requires. | G1-OPS | FIXED `9a7a645` (site excludes it; release question to James in LEDGER) |
+| d23-other-citations | LOW | F4, F5 and F7 in F1-F7.json cite papers that do not obviously match; the H2 manifest's DOI could not be verified. | G1-CITE | FIXED `a06ed09` |
+| g1api-scans-500 | MEDIUM | POST /api/qcompass/scans with non-object axes, payload or provenance answers 500 and stores the row; the tenant's scan list is then 500 until the row is deleted. Diff in lanes/W1-g1-api.md. | G1-RESULTS | OPEN |
+| g1api-submit-500 | LOW | POST of a run with a non-object manifest answers 500 (qcompass_routes.py submit_run). | G1-RESULTS | OPEN |
+| g1api-validation-500 | LOW | A lone surrogate in a validated body answers 500, because the 422 handler echoes the refused input (api_errors.py). | G1-RESULTS | OPEN |
+| g1api-worker-test-timing | LOW | test_l3_hung_handler_is_abandoned_and_the_job_fails_with_job_timeout gives its handler 0.5 s to reach Postgres and fails under load. | G1-RESULTS | OPEN |
+| caps-D1 | MEDIUM | The custom-potential checker applies the Float spacing floor to values where a Float cancelled exactly (potentials.py). | R5-CAPS | OPEN |
+| caps-D2 | MEDIUM | The custom-potential checker takes a sum with one Float for a Float when an exact term can cancel it (potentials.py). | R5-CAPS | OPEN |
+| r16-claims-1 | MEDIUM | Five merged W1 lanes changed test assertions and expected values, but LEDGER 'Corrected tests' has no entry for them (R4, R15). Their removals are missing from 'Removals with replacement' too (R2). | coordinator | FIXED `efdf884` |
+| authdb-tenantkey | LOW | Principal.tenant_id for a Supabase caller is the raw X-QCompass-Tenant header, not the canonical tenant. A tenant's UUID matches case-insensitively in resolve_tenant/membership, so one user can authenticate as the same tenant … | G1-API | FIXED `aad55b3` |
+| gate-live-12 | LOW | Several client mistakes return 500 INTERNAL instead of 422. | G1-API | FIXED `aad55b3` |
+| gate-live-15 | LOW | The API's benchmark catalogue is a stub that always returns an empty list, so 'Load from benchmark' is empty in API builds. | G1-API | FIXED `aad55b3` |
+| r2-capabilities-10 | LOW | The benchmark catalogue is hard-coded empty in the API, so an API build's workbench shows '0 benchmarks available' and an empty 'Benchmark catalog' sheet. | G1-API | FIXED `aad55b3` |
+| r2-capabilities-14 | LOW | start_run, stream_run, scan_parameters and save_plan are advertised as tools but answer NOT_FOUND through both MCP and chat. | G1-API | FIXED `aad55b3` |
+| authdb-conscript | LOW | main's 'admins manage members' policy (WITH CHECK tenant_role(tenant_id,auth.uid()) in owner/admin) lets a tenant owner/admin INSERT any user_id into their own tenant's membership, and every authenticated user can read every … | G1-DB | FIXED `d2a25fd` |
+| authdb-null-role | LOW | The SECURITY DEFINER guard `if auth.role() not in ('service_role') then raise` fails open when the session has no role claim: `NULL not in ('service_role')` is NULL (not TRUE), so the raise is skipped and the body runs. … | G1-DB | FIXED `d2a25fd` |
+| ops-seed-unconfirmed | LOW | seed-admin grants the admin role to an existing account whose email was never confirmed (R5-OPS residual, security). | G1-DB | FIXED `d2a25fd` |
+| gate-live-11 | LOW | The gate's own cosmology live test races page hydration and can fail for no product reason. | G1-FE | OPEN |
+| r16-claims-3 | LOW | In every build with VITE_API_URL (staging and production) GET /qa answers 500 instead of the intended 404 page. | G1-FE | OPEN |
+| r2-capabilities-12 | LOW | The HEP and nuclear Research pages show invented 'Measured' values with uncertainties and sigma scores as a leaderboard, with no synthetic label. | G1-FE | OPEN |
+| r2-capabilities-13 | LOW | Four of the seven demo runs on /visualizer have no synthetic badge, while the other three do. | G1-FE | OPEN |
+| r2-capabilities-15 | LOW | The agent demo notebook, which the backend README offers as the end-to-end walkthrough, now fails in its first cell. | G1-OPS | OPEN |
+| r2-capabilities-17 | LOW | The meta-package README lists all eight domains under 'DELIVERED domains (Phase-3 verdict cut)', but the verdict pipeline marks none as delivered. | G1-OPS | OPEN |
+| sec-api-3 | LOW | The 'Enforce physics-reviewed label on golden.lock change' step's if uses contains(github.event.pull_request.changed_files, 'backend/audit/golden.lock'). pull_request.changed_files is an integer (file count) in the webhook … | G1-OPS | OPEN |
+| physics-2 | LOW | Delta N_L is labelled n_L/s at reheating on the claim that n_L a^3 is conserved after inflation. By M4's own anomaly formula it is not: the band's charge falls by at least 2e6 before T_reh. The V4 route makes the same … | G1-PHYS | OPEN |
+| physics-5 | LOW | F_GB is mostly a basis mismatch, not Gauss-Bonnet amplification. M3 starts and projects modes with k instead of omega = k sqrt(1+C), so a constant sound-speed shift alone gives /beta/^2 of about (C/4)^2. On the default config … | G1-PHYS | OPEN |
+| physics-6 | LOW | The V2 paper and the pipeline use anomaly coefficients that differ by 24 in size and in sign, and this is not recorded for P1-08. | G1-PHYS | OPEN |
+| physics-7 | LOW | T_reh is not checked against the energy available at the end of inflation, so Y_L = n_L T_reh/(4 H_end^2) scales linearly past the physical limit. | G1-PHYS | OPEN |
+| r16-claims-2 | LOW | P1-04's 'flag disagreement above 1e-8' between mpmath and scipy is untested, cannot fire in practice, and nothing reads it. | G1-PHYS | OPEN |
+| r2-capabilities-16 | LOW | Domain run results sent to clients contain the worker's absolute filesystem path, which SEC-L4 was meant to remove from the API. | G1-RESULTS | OPEN |
+| r16-claims-4 | NIT | A few evidence and progress statements are wrong or stale. | G1-OPS | OPEN |
+| sec-api-4 | NIT | codeql.yml, e2e-baselines.yml, phase3-verdict.yml and ucglef1-drift-alarm.yml pin actions by floating tag (@v4/@v3/@v2) while ci/deploy/release-please/staging-db pin by commit SHA; ucglef1-drift-alarm.yml also has no top-level … | G1-OPS | OPEN |
+
+## Hand-overs to apply when the Gate 1 lanes merge
+
+The coordinator applies these after the lanes they touch are merged; each lane's notes hold the exact diff.
+
+- From G1-PHYS (`lanes/W1-g1-phys.md`), closes physics-4: `m8_agent/tools/simulator.py` `_scan_cell` publishes NaN when `F_GB_refusal(pr)` is not None, with its test, S10's refs and one text in `tools/research.py`. Also: correct the ledger's "[P1-03] Mapping to Kawai & Kim", "[P1-03] Natural benchmark" and "[PH-M fixture couplings / YAML]" entries; add the conserved-n_L a³ assumption to Decision-by-build 32 and the T_reh bound to 22; `src/lib/validity.ts` calls f_a = 1e8 GeV admissible.
+- From G1-RESULTS: `QCOMPASS_WORKER_MEMORY` (4Gi, 16Gi) in both worker YAMLs with the test, the GPU YAML's header comment and `docs/qcompass/deployment.md`; two texts in `src/lib/serviceErrors.ts` and `src/services/simulator.ts`.
+- From G1-API: the verdict directory variable for `deploy/`; `api_errors.py`'s validation handler.
+- From G1-CITE: `src/components/research/particle-suite.tsx` must not say "Literature" over synthetic rows; the merged row of `LiteratureCompareSheet.tsx` is written out in `lanes/W1-g1-cite.md`.
+- After every merge that touches the API: `scripts/gen_sdk_types.sh`, `scripts/gen_domain_results.py --check`.
+
+## Residuals
+
+LOW and NIT items no review round is started for (LOOP §5.4). The first lane of the next wave owns them.
+
+| ID | Severity | Residual | Owner | State |
+|---|---|---|---|---|
+| critic-incidents | LOW | A dead-lettered job writes a publicly readable incident with the tenant's job and run ids, and /api/public/status stays 503 until an admin resolves it. | W2, first lane | OPEN |
+| critic-python-audit | LOW | No CI job audits locked Python packages; orjson 3.13.0 has open advisories and nothing imports it. | W2, first lane | OPEN |
+| critic-evidence-fields | LOW | 8 of the 13 W1 evidence files record no package versions (R17) and 6 no exit code (R3). | W2, first lane | OPEN |
+| critic-docs-build | LOW | No CI job builds the docs site; its nav points at 15 pages that do not exist. | W2, first lane | OPEN |
+| phys5-budget | LOW | _budget_total's schemeSystematic is nominal; order 4 to 6 moves ΔN_L by 82 % on the fast band. P1-07 replaces it. | W2, first lane | OPEN |
+| phys5-docstrings | NIT | primordial.py:33 and :87, the S6 docstring, v4_route.py's γ⁵ sentence and the evidence's Starobinsky 3.7e-7 need the exact statements listed under "[R5-PHYS merged]". | W2, first lane | OPEN |
+| ops5-seed-warnings | NIT | When the seed fails after the forged-row report, the warning counts are not printed (seed_admin.py:370). | W2, first lane | OPEN |
+| ops5-forged-wording | NIT | 20261130102000's comment calls job_tenant_differs_from_run forgery-only (Decision-by-build 52's caveat). | W2, first lane | OPEN |
+| ops5-backfill-reapply | LOW | Re-applying 20261130100000 where an operator deleted job_events sets genuine API runs back to client. | W2, first lane | OPEN |
+| ops5-redaction | NIT | redact_secrets misses URL-encoded, upper-case, newline-split and default=str tokens. | W2, first lane | OPEN |
+| ops5-start-headers | LOW | Start's own 400 for a malformed path and the 308 for a double slash carry no security headers. | W2, first lane | OPEN |
+| ops5-role-test | NIT | The role insert's "cannot assume service_role" branch has no test. | W2, first lane | OPEN |
+| ops5-ssr-smoke | NIT | ssr_smoke.sh kills npx, not the wrangler it started. | W2, first lane | OPEN |
+| ops5-visualizer-flake | LOW | e2e/visualizer-domain.spec.ts "cosmology keeps its existing visualizer view" fails when the first fixture read is slow. | W2, first lane | CLOSED (a real 404; Decision-by-build 61) |
+| db1-invite-rejoin | LOW | A pending invitation for someone who is already a member survives their removal (20261221100200, line 84). | W2, first lane | OPEN |
+| db1-claim-admin | LOW | claim_admin now works on real projects: after a refused seed, any confirmed user can become the first admin. First item of W2, before anything else. | W2, first lane | OPEN |
+| db1-rls-matrix | LOW | test_db_privileges.py does not fail when a granted table has row-level security off. | W2, first lane | OPEN |
+| d23-h2-constant | LOW | Three package tests hold the old H2 FCI constant -1.1372744, attributed to sources nobody checked; the manifest now has PySCF 2.14.0 at R = 0.74 A. | W2, first lane | OPEN |
+| d23-f1-rows | LOW | F1-F7.json: F1 lists fifteen audit rows citing papers not checked against them. | W2, P4-03 | CLOSED (rows without a checked source cite nothing) |
+| g1api-verdict-artifacts | LOW | phase3_verdict reads artifacts/qcompass/<domain>/, the API writes artifacts/qcompass/<tenant>/<domain>/, so criterion 1 never counts an API run; deploy must set QCOMPASS_VERDICT_DIR. | W4, P6-03 | OPEN |
+| g1api-prompt-tools | LOW | The agent system prompt names tools that cannot be called (stream_run, scan_parameters). | W3, P5-01 | OPEN |
+| cite-guard-audit | LOW | test_citations.py covers neither bibliography.json audit refs, nor the ids m7_infer/audit.py attaches to runs, nor a new literature table file. | W2, first lane | OPEN |
+| cite-cuore-sigma | LOW | The literature sheet gives a sigma distance between the 1+1D toy rate and CUORE, which measure different systems. | W2, P4-03 | OPEN |
+| cite-n2-target | LOW | The N2 bench target -109.276 Ha has no source, and the plugin result is 3.1 mHa away against a tolerance of 1.6 mHa. | W2, P2-06 | OPEN |
+| cite-comments | NIT | Comments in qfull-condmat (-0.4438 for 1/4 - ln 2 = -0.4431) and qfull-chemistry (uncited CCCBDB credits). | W2, first lane | OPEN |
+| g1api-surrogate | LOW | validate_config and POST /api/runs still answer 500 for half a surrogate pair (mcp_server.py, server.py). | W2, first lane | OPEN |
+| g1api-verdict-502 | LOW | A verdict report whose criteria are not mappings answers 500 instead of 502, and a hand-written file with a verdicts key counts as the pipeline report (contract_routes.py). | W2, first lane | OPEN |
+| g1api-bad-database-url | LOW | A malformed DATABASE_URL still stops the API at start-up; only a missing one degrades (db/engine.py). | W2, first lane | OPEN |
+| g1api-run-404-code | NIT | GET /api/runs/{id} answers 404 with code INVALID_INPUT for an id the database refuses. | W2, first lane | OPEN |
 
 ## Gate 0 status (W0 PR #3, head 5afedb5)
 - [x] MERGE-MAP accounts for every conflicted file (50/50).
@@ -202,6 +312,7 @@ These are not secrets; the build sets them:
 ### 3. Account and repository settings only James can click
 
 - `branch-protection-w1` (record after PR #5 merges): add `playwright (live API · chromium)` and `container images (build · smoke)` to `main`'s required checks.
+- `actions-create-prs` (found 2026-12-21): Settings → Actions → General → Workflow permissions → **Allow GitHub Actions to create and approve pull requests**. Without it release-please fails on every push to `main` (twice on 2026-11-02), so no release, PyPI, docs or production deploy can start. Its job is not a required check.
 - `production-environment-protection`: the GitHub `production` environment needs:
   - deployment branches and tags limited to `main` and `qcompass-v*`;
   - a required reviewer with "prevent self-review";

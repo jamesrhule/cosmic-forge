@@ -30,6 +30,15 @@ theme:
 
 docs_dir: docs/qcompass
 
+# JAMES DECISION 23 (docs/build/LEDGER.md): nothing about the V2-V5 papers
+# leaves the repository without James's sign-off. release-please deploys this
+# site on every release, so the preprint draft and its bibliography stay out of
+# it: no nav entry, no link, not copied. backend/tests/test_docs_site_scripts.py
+# checks that. They come back only with his sign-off.
+exclude_docs: |
+  /paper/
+  /references.bib
+
 nav:
   - Home: index.md
   - Architecture:
@@ -50,8 +59,6 @@ nav:
       - StatMech (QAE / Metropolis / TFD): domains/statmech.md
   - Audits: audits.md
   - Deployment: deployment.md
-  - Paper:
-      - arXiv preprint: paper/preprint.md
 
 markdown_extensions:
   - admonition

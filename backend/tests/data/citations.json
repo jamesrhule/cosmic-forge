@@ -1,0 +1,444 @@
+{
+  "about": "Every shipped citation, checked against the paper. backend/tests/test_citations.py reads this file and explains how to add one. \"title\" is the paper's title as arXiv gives it, unless \"note\" says otherwise; \"where\" is where in the paper the number or statement is.",
+  "papers": {
+    "10.1038/s41467-026-68536-8": {
+      "title": "Pathfinding Quantum Simulations of Neutrinoless Double-Beta Decay",
+      "source": "https://arxiv.org/abs/2506.05757",
+      "note": "arXiv lists this DOI for 2506.05757.",
+      "checked": "2026-12-22"
+    },
+    "10.1038/s41586-025-09526-6": {
+      "title": "Observation of constructive interference at the edge of quantum ergodicity",
+      "source": "https://www.nature.com/nature-index/article/10.1038/s41586-025-09526-6",
+      "note": "Title from a web search result for this DOI; nature.com and doi.org are not reachable from the build machine. arXiv:2506.10191 is the preprint.",
+      "checked": "2026-12-22"
+    },
+    "1208.2807": {
+      "title": "Leptogenesis in Inflationary models with Non-Abelian Gauge Fields",
+      "doi": "10.1007/s10714-018-2435-8",
+      "source": "https://arxiv.org/abs/1208.2807",
+      "note": "The closest match to the label \"Maleknejad-Sheikh CS axion\"; the paper that was meant is unknown (LEDGER, Decision 23).",
+      "checked": "2026-12-22"
+    },
+    "1301.2598": {
+      "title": "Gauge Fields and Inflation: Chiral Gravitational Waves, Fluctuations and the Lyth Bound",
+      "doi": "10.1103/PhysRevD.88.021302",
+      "source": "https://arxiv.org/abs/1301.2598",
+      "checked": "2026-12-22"
+    },
+    "1411.0020": {
+      "title": "Matrix product states for Hamiltonian lattice gauge theories",
+      "source": "https://arxiv.org/abs/1411.0020",
+      "checked": "2026-12-22"
+    },
+    "1503.01409": {
+      "title": "A bound on chaos",
+      "doi": "10.1007/JHEP08(2016)106",
+      "source": "https://arxiv.org/abs/1503.01409",
+      "checked": "2026-12-22"
+    },
+    "1702.07689": {
+      "title": "Gauss-Bonnet Chern-Simons gravitational wave leptogenesis",
+      "doi": "10.1016/j.physletb.2018.12.019",
+      "source": "https://arxiv.org/abs/1702.07689",
+      "checked": "2026-12-22"
+    },
+    "1807.06209": {
+      "title": "Planck 2018 results. VI. Cosmological parameters",
+      "doi": "10.1051/0004-6361/201833910",
+      "source": "https://arxiv.org/abs/1807.06209",
+      "checked": "2026-12-22"
+    },
+    "1904.10246": {
+      "title": "Amplitude estimation without phase estimation",
+      "doi": "10.1007/s11128-019-2565-2",
+      "source": "https://arxiv.org/abs/1904.10246",
+      "checked": "2026-12-22"
+    },
+    "1912.01132": {
+      "title": "Big-Bang Nucleosynthesis After Planck",
+      "doi": "10.1088/1475-7516/2020/03/010",
+      "source": "https://arxiv.org/abs/1912.01132",
+      "checked": "2026-12-22"
+    },
+    "2007.08029": {
+      "title": "Renormalization in gravitational leptogenesis with pseudo-scalar-tensor coupling",
+      "doi": "10.1088/1475-7516/2020/10/030",
+      "source": "https://arxiv.org/abs/2007.08029",
+      "checked": "2026-12-22"
+    },
+    "2007.09150": {
+      "title": "ULYSSES: Universal LeptogeneSiS Equation Solver",
+      "doi": "10.1016/j.cpc.2020.107813",
+      "source": "https://arxiv.org/abs/2007.09150",
+      "checked": "2026-12-22"
+    },
+    "2008.02303": {
+      "title": "A Sparse Model of Quantum Holography",
+      "source": "https://arxiv.org/abs/2008.02303",
+      "checked": "2026-12-22"
+    },
+    "2011.03494": {
+      "title": "Even more efficient quantum computations of chemistry through tensor hypercontraction",
+      "doi": "10.1103/PRXQuantum.2.030305",
+      "source": "https://arxiv.org/abs/2011.03494",
+      "checked": "2026-12-22"
+    },
+    "2104.06906": {
+      "title": "Search for Majorana neutrinos exploiting millikelvin cryogenics with CUORE",
+      "doi": "10.1038/s41586-022-04497-4",
+      "source": "https://arxiv.org/abs/2104.06906",
+      "checked": "2026-12-22"
+    },
+    "2110.00483": {
+      "title": "BICEP / Keck XIII: Improved Constraints on Primordial Gravitational Waves using Planck, WMAP, and BICEP/Keck Observations through the 2018 Observing Season",
+      "doi": "10.1103/PhysRevLett.127.151301",
+      "source": "https://arxiv.org/abs/2110.00483",
+      "note": "Abstract: r_0.05 < 0.036 at 95% confidence, the target of V7 in the cosmology runs.",
+      "checked": "2026-12-22"
+    },
+    "2202.09372": {
+      "title": "Quantum Optimization of Maximum Independent Set using Rydberg Atom Arrays",
+      "doi": "10.1126/science.abo6587",
+      "source": "https://arxiv.org/abs/2202.09372",
+      "checked": "2026-12-22"
+    },
+    "2308.04481": {
+      "title": "Scalable Circuits for Preparing Ground States on Digital Quantum Computers: The Schwinger Model Vacuum on 100 Qubits",
+      "doi": "10.1103/PRXQuantum.5.020315",
+      "source": "https://arxiv.org/abs/2308.04481",
+      "note": "arXiv lists the journal reference, PRX Quantum 5 (2024) 2, 020315, without its DOI.",
+      "checked": "2026-12-22"
+    },
+    "2403.09373": {
+      "title": "Gravitational Waves in Chern-Simons-Gauss-Bonnet Gravity",
+      "doi": "10.1103/PhysRevD.109.124012",
+      "source": "https://arxiv.org/abs/2403.09373",
+      "checked": "2026-12-22"
+    },
+    "2412.09490": {
+      "title": "Gravitational ABJ Anomaly, Stochastic Matter Production, and Leptogenesis",
+      "source": "https://arxiv.org/abs/2412.09490",
+      "checked": "2026-12-22"
+    },
+    "2506.05757": {
+      "title": "Pathfinding Quantum Simulations of Neutrinoless Double-Beta Decay",
+      "doi": "10.1038/s41467-026-68536-8",
+      "source": "https://arxiv.org/abs/2506.05757",
+      "checked": "2026-12-22"
+    },
+    "2506.10191": {
+      "title": "Constructive interference at the edge of quantum ergodic dynamics",
+      "source": "https://arxiv.org/abs/2506.10191",
+      "checked": "2026-12-22"
+    },
+    "cond-mat/9809163": {
+      "title": "Introduction to the Bethe ansatz II",
+      "doi": "10.1063/1.168740",
+      "source": "https://arxiv.org/abs/cond-mat/9809163",
+      "checked": "2026-12-22"
+    }
+  },
+  "uses": [
+    {
+      "file": "public/fixtures/literature/lattice-qcd-references.json",
+      "entry": "Buyens et al. 2014, m/g = 0",
+      "id": "1411.0020",
+      "observable": "chiral_condensate",
+      "units": "g",
+      "printed": "-0.159928 (1)",
+      "where": "Table 2, p. 6, row m/g = 0, column \"Σren\"",
+      "says": "Ground-state chiral condensate of the one-flavour Schwinger model, continuum limit, free condensate subtracted. The paper works in units g = 1 (p. 3); its exact massless value is -e^γ/(2π^{3/2}).",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "public/fixtures/literature/lattice-qcd-references.json",
+      "entry": "Buyens et al. 2014, m/g = 0.125",
+      "id": "1411.0020",
+      "observable": "chiral_condensate",
+      "units": "g",
+      "printed": "-0.092019 (2)",
+      "where": "Table 2, p. 6, row m/g = 0.125, column \"Σren\"",
+      "says": "Ground-state chiral condensate of the one-flavour Schwinger model, continuum limit, free condensate subtracted. The paper works in units g = 1 (p. 3); its exact massless value is -e^γ/(2π^{3/2}).",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "public/fixtures/literature/lattice-qcd-references.json",
+      "entry": "Buyens et al. 2014, m/g = 0.5",
+      "id": "1411.0020",
+      "observable": "chiral_condensate",
+      "units": "g",
+      "printed": "-0.042349 (2)",
+      "where": "Table 2, p. 6, row m/g = 0.5, column \"Σren\"",
+      "says": "Ground-state chiral condensate of the one-flavour Schwinger model, continuum limit, free condensate subtracted. The paper works in units g = 1 (p. 3); its exact massless value is -e^γ/(2π^{3/2}).",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "public/fixtures/literature/nuclear-references.json",
+      "entry": "CUORE 2022, ¹³⁰Te",
+      "id": "2104.06906",
+      "observable": "lnv_rate",
+      "units": "yr^{-1}",
+      "printed": "(0.9 ± 1.4) · 10^-26",
+      "where": "PDF p. 5, \"We find the best fit at Γ0ν = …\"",
+      "says": "Best-fit 0νββ decay rate of 130Te. The paper finds no evidence for the decay and sets T1/2 > 2.2 · 10^25 yr (90% credibility interval).",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "packages/qcompass-bench/src/qcompass_bench/manifests/condmat/heisenberg-1d.yaml",
+      "entry": "",
+      "id": "cond-mat/9809163",
+      "where": "Eq. (13) and Table I",
+      "says": "Ground-state energy per site of the infinite periodic spin-1/2 chain: (E_A - E_F)/JN = -ln 2 with E_F/JN = 1/4.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "packages/qcompass-bench/src/qcompass_bench/manifests/condmat/otoc-loschmidt.yaml",
+      "entry": "",
+      "id": "2506.10191",
+      "where": "abstract",
+      "says": "Out-of-time-order correlators OTOC(2) measured on a superconducting processor with repeated time reversal.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "packages/qcompass-bench/src/qcompass_bench/manifests/condmat/otoc-loschmidt.yaml",
+      "entry": "",
+      "id": "10.1038/s41586-025-09526-6",
+      "where": "title page",
+      "says": "The journal version of arXiv:2506.10191: Nature 646, 825 (2025).",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "packages/qcompass-bench/src/qcompass_bench/manifests/cosmology/kawai-kim-natural.yaml",
+      "entry": "",
+      "id": "1702.07689",
+      "where": "Eqs. (2), (5) and (6)",
+      "says": "The action with Gauss-Bonnet and Chern-Simons couplings and the natural-inflation potential. The paper gives no η_B value.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "packages/qcompass-bench/src/qcompass_bench/manifests/cosmology/kawai-kim-natural.yaml",
+      "entry": "",
+      "id": "1807.06209",
+      "where": "Table 2, column TT,TE,EE+lowE+lensing",
+      "says": "Ω_b h² = 0.02237 ± 0.00015, from which the observed η_B follows. The paper prints no η_B.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "packages/qcompass-bench/src/qcompass_bench/manifests/hep/schwinger-1+1d.yaml",
+      "entry": "",
+      "id": "2308.04481",
+      "where": "Eq. (3) and Table I",
+      "says": "Chiral condensate χ of the lattice Schwinger vacuum at m = 0.5, g = 0.3, in a convention that adds 1 (footnote 5). It is not the manifest's target.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "packages/qcompass-bench/src/qcompass_bench/manifests/nuclear/0nbb-1+1d-toy.yaml",
+      "entry": "",
+      "id": "10.1038/s41467-026-68536-8",
+      "where": "abstract",
+      "says": "Lepton-number violation observed in a 1+1D simulation of 0νββ decay; arXiv:2506.05757, which lists this DOI.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "public/fixtures/formulas/F1-F7.json",
+      "entry": "F1",
+      "id": "1702.07689",
+      "where": "Eqs. (1) and (2)",
+      "says": "Lepton number from the gravitational anomaly in an action with Gauss-Bonnet and Chern-Simons couplings. F1's closed form is UCGLE-F1's own.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "public/fixtures/formulas/F1-F7.json",
+      "entry": "F1",
+      "id": "2007.08029",
+      "where": "Sec. 3",
+      "says": "Renormalisation of the Chern-Pontryagin density <RR̃>, which F1 contains.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "public/fixtures/formulas/F1-F7.json",
+      "entry": "F1",
+      "id": "2412.09490",
+      "where": "Eqs. (1) and (8)",
+      "says": "The gravitational ABJ anomaly and the axial charge it produces.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "public/fixtures/formulas/F1-F7.json",
+      "entry": "F1.S3",
+      "id": "2007.08029",
+      "where": "Sec. 1, p. 2, and Sec. 3",
+      "says": "The finite part of <RR̃>, and so the lepton asymmetry, depends on the renormalisation scheme; the paper uses minimal subtraction.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "public/fixtures/formulas/F1-F7.json",
+      "entry": "F1.S4",
+      "id": "1702.07689",
+      "where": "Eq. (7)",
+      "says": "The Friedmann equation with the Gauss-Bonnet term, which reduces to the usual one for ξ_,φ = 0.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "public/fixtures/formulas/F1-F7.json",
+      "entry": "F1.S7",
+      "id": "2007.08029",
+      "where": "Sec. 3.2, Eqs. (3.14) to (3.17)",
+      "says": "The adiabatic vacuum and its frequency Ω_A.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "public/fixtures/formulas/F1-F7.json",
+      "entry": "F1.S13",
+      "id": "1807.06209",
+      "where": "Table 2 and Eq. (42)",
+      "says": "n_s = 0.9649 ± 0.0042 and r_0.002 < 0.10 (95%), TT,TE,EE+lowE+lensing.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "public/fixtures/formulas/F1-F7.json",
+      "entry": "F1.S15",
+      "id": "2007.08029",
+      "where": "Sec. 1, p. 2, and Sec. 3",
+      "says": "The finite part of <RR̃> depends on the renormalisation scheme.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "docs/qcompass/references.bib",
+      "entry": "qcompass-cosmology-kawaikim-2019",
+      "id": "1702.07689",
+      "where": "Eq. (2)",
+      "says": "The action with Gauss-Bonnet and Chern-Simons couplings. The paper gives no η_B value.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "docs/qcompass/references.bib",
+      "entry": "qcompass-chemistry-femoco-thc-2021",
+      "id": "2011.03494",
+      "where": "abstract",
+      "says": "Tensor hypercontraction for quantum computations of chemistry.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "docs/qcompass/references.bib",
+      "entry": "qcompass-hep-schwinger-2024",
+      "id": "2308.04481",
+      "where": "abstract and Table IV",
+      "says": "Schwinger-model vacuum prepared on up to 100 qubits with SC-ADAPT-VQE.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "docs/qcompass/references.bib",
+      "entry": "qcompass-nuclear-0nbb-2026",
+      "id": "2506.05757",
+      "where": "abstract",
+      "says": "0νββ decay simulated in 1+1D QCD on IonQ Forte.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "docs/qcompass/references.bib",
+      "entry": "qcompass-condmat-otoc-2016",
+      "id": "1503.01409",
+      "where": "abstract",
+      "says": "The bound λ_L ≤ 2π k_B T/ħ on the growth of out-of-time-order correlators.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "docs/qcompass/references.bib",
+      "entry": "qcompass-amo-rydberg-2022",
+      "id": "2202.09372",
+      "where": "abstract",
+      "says": "Maximum independent set on Rydberg atom arrays with up to 289 qubits.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "docs/qcompass/references.bib",
+      "entry": "qcompass-statmech-qae-2020",
+      "id": "1904.10246",
+      "where": "abstract",
+      "says": "Amplitude estimation by maximum likelihood, without phase estimation.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "docs/qcompass/references.bib",
+      "entry": "preprint-sparse-syk-2020",
+      "id": "2008.02303",
+      "where": "abstract",
+      "says": "The sparse SYK model. No journal version found.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "docs/qcompass/references.bib",
+      "entry": "preprint-maleknejad-2024",
+      "id": "2412.09490",
+      "where": "Eqs. (1), (7), (8), (12) and (14)",
+      "says": "The gravitational ABJ anomaly route that the V4 cross-check uses.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "docs/qcompass/references.bib",
+      "entry": "kamada-2020",
+      "id": "2007.08029",
+      "where": "Eqs. (3.15) to (3.21)",
+      "says": "The adiabatic subtraction of <RR̃> that M4 uses.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "docs/qcompass/references.bib",
+      "entry": "planck-2018-vi",
+      "id": "1807.06209",
+      "where": "Table 2, column TT,TE,EE+lowE+lensing",
+      "says": "Ω_b h² = 0.02237 ± 0.00015.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "docs/qcompass/references.bib",
+      "entry": "fields-2020",
+      "id": "1912.01132",
+      "where": "Eq. (A24)",
+      "says": "η_10 = 273.754 [1 - 7.131e-3 (Y - 0.245)] ω_b.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "backend/src/ucgle_f1/m8_agent/bibliography.json",
+      "entry": "V2",
+      "id": "1702.07689",
+      "where": "Eqs. (2) to (7)",
+      "says": "The GB and CS mechanism. The paper gives no η_B value.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "backend/src/ucgle_f1/m8_agent/bibliography.json",
+      "entry": "V3",
+      "id": "2007.08029",
+      "where": "Eqs. (3.15) to (3.21)",
+      "says": "The adiabatic subtraction.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "backend/src/ucgle_f1/m8_agent/bibliography.json",
+      "entry": "V4",
+      "id": "2412.09490",
+      "where": "Eqs. (1), (7), (8), (12) and (14)",
+      "says": "The equations the V4 cross-check uses.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "backend/src/ucgle_f1/m8_agent/bibliography.json",
+      "entry": "V5",
+      "id": "2403.09373",
+      "where": "abstract",
+      "says": "Propagation of gravitational waves in CS-GB gravity. We did not find a ghost bound in it (LEDGER, Decision 23).",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "backend/src/ucgle_f1/m8_agent/bibliography.json",
+      "entry": "OBS",
+      "id": "1807.06209",
+      "where": "Table 2, column TT,TE,EE+lowE+lensing",
+      "says": "Ω_b h² = 0.02237 ± 0.00015, from which η_B ≈ 6.1e-10 follows. The paper prints no η_B.",
+      "checked": "2026-12-22"
+    }
+  ]
+}

@@ -124,12 +124,13 @@ def test_r4_3_one_tenant_cannot_hold_every_slot(
     acme's third took a third slot."""
     monkeypatch.setattr(potentials, "compile_potential", helpers.slow_real_compile)
     pot = Potential(**_custom())
+    acme = get_auth_store().ensure_tenant("acme")  # Principal.tenant_id, the route's key (authdb-tenantkey)
     held: list[BaseException | None] = []
 
     def hold() -> None:
         try:
             as_tenant = getattr(check, "compile_tenant", lambda _t: contextlib.nullcontext())
-            with as_tenant("acme"):  # as the route does
+            with as_tenant(acme):  # as the route does
                 check.check_potential(pot)
             held.append(None)
         except BaseException as exc:  # noqa: BLE001 - reported below

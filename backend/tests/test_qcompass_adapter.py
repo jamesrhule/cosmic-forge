@@ -351,12 +351,12 @@ def test_v2_provenance_sidecar_classical_run_fields(
 @pytest.mark.xfail(
     reason=(
         "PROMPT 2 v2 §TESTS asserts the adapter's eta_B equals the "
-        "fixture's published value (6.1e-10). The smoke-test coupling "
-        "profile in m7_infer/pipeline.py emits eta_B=NaN through the "
-        "0.5%% precision-budget gate. Recovery to 6.1e-10 within 10%% "
-        "lands when the V2 (Kawai-Kim 1702.07689) calibration prompt "
-        "ships the M2 trajectory + V3 adiabatic subtraction. The "
-        "assertion is parked here as the documented target."
+        "fixture's eta_B. That number (6.1e-10) is synthetic and equals the "
+        "observed baryon asymmetry (Planck 2018, arXiv:1807.06209); it is not "
+        "a Kawai-Kim prediction, and arXiv:1702.07689 gives no eta_B value "
+        "(LEDGER, Decision 23). The pipeline refuses eta_B (NaN) because n_L "
+        "is not converged at the UV end of the k band (P1-04). P1-08 owns "
+        "what replaces this test."
     ),
     strict=False,
 )

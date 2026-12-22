@@ -118,8 +118,8 @@ class RunPipeline:
         # ── M3 ────────────────────────────────────────────────────────
         # τ-grid spans from deep inside the Bunch-Davies regime
         # (|k τ| ≫ 1) down to horizon crossing. The smoke-test default
-        # is a modest span so DOP853 converges in seconds; V2 recovery
-        # requires ``precision='high'`` (τ_grid is widened there).
+        # is a modest span so DOP853 converges in seconds;
+        # ``precision='high'`` widens τ_grid.
         t0 = time.perf_counter()
         tau_grid = np.linspace(M3_TAU_START, M3_TAU_END[cfg.precision], 501)
 

@@ -127,8 +127,16 @@ def test_verdict_data_matches_verdict_model(app) -> None:
     import yaml
 
     model = _response_model(app, "GET", "/api/verdict/{verdict_id}")
-    for path in sorted((DATA / "verdicts").glob("*.yaml")):
+    samples = sorted((Path(__file__).parent / "data" / "verdicts").glob("*.yaml"))
+    assert samples, "no verdict sample to check the model with"
+    for path in samples:
         TypeAdapter(model).validate_python(yaml.safe_load(path.read_text()))
+
+
+def test_no_verdict_ships_inside_the_api_package() -> None:
+    """r2-capabilities-5: whatever is packaged could be served as the verdict (R7, R18)."""
+    packaged = [p for p in DATA.rglob("*") if p.is_file() and "verdict" in p.as_posix().split("m8_agent", 1)[1]]
+    assert packaged == []
 
 
 def test_no_verdict_data_ships_as_a_public_static_file() -> None:

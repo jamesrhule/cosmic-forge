@@ -18,7 +18,7 @@ import pytest
 
 from .engine import reset_engine
 from .local import find_bindir, start_local_postgres
-from .migrate import apply_migrations
+from .migrate import apply_migrations, migrations_dir
 
 # Tables the backend suite writes; truncated after each test.
 _TEST_TABLES = (
@@ -96,6 +96,35 @@ def truncate(url: str, tables: tuple[str, ...]) -> None:
 
     with psycopg.connect(libpq_url(url), autocommit=True) as conn:
         conn.execute("truncate " + ", ".join(tables) + " restart identity cascade")
+
+
+def grant_as_older_projects_did(url: str) -> None:
+    """The grants a database of main's time had, for a test that rolls back to that time.
+
+    Supabase granted the API roles everything on every new table until
+    2026-05-30, and main's policies were used on such a project. The shim
+    models a new project, where the tables of a rolled-back schema are
+    unreachable. Re-applying the migrations sets every privilege again
+    (20261221100300 revokes first).
+    """
+    import psycopg
+
+    with psycopg.connect(libpq_url(url), autocommit=True) as conn:
+        conn.execute("grant all on all tables in schema public to anon, authenticated, service_role")
+
+
+def restate_grants(url: str) -> None:
+    """Every privilege again, after a test rolled back one older migration.
+
+    Re-applying a migration that creates tables or functions creates them
+    without the grants a later migration gave them. Outside tests, roll back
+    from the newest migration down.
+    """
+    import psycopg
+
+    (grants,) = migrations_dir().glob("20261221100300_*.sql")
+    with psycopg.connect(libpq_url(url), autocommit=True) as conn:
+        conn.execute(grants.read_text(encoding="utf-8"))
 
 
 def _reset_singletons() -> None:

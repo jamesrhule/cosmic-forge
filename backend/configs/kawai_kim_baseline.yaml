@@ -5,10 +5,11 @@
 #   public/fixtures/runs/kawai-kim-natural.json; checked by
 #   tests/unit/test_natural_benchmark.py). M2 units (M_Pl).
 # - couplings: UCGLE-F1's parameters, NOT the paper's values. Decision 11
-#   keeps UCGLE-F1's parameterisation; the paper-valued V2 recovery
+#   keeps UCGLE-F1's parameterisation; the paper-valued V2
 #   config is P1-08's (kawai_kim_v2.yaml).
 # - η_B is not computable yet (P1-04: RunResult η_B is refused, NaN). The
-#   fixture's η_B 6.1e-10 is synthetic (Decision 13), not a target here.
+#   fixture's η_B 6.1e-10 is synthetic (Decision 13) and equals the observed
+#   value (Planck 2018), which the paper does not predict: not a target here.
 potential:
   kind: natural
   params:
@@ -31,4 +32,4 @@ precision: standard
 
 agent:
   conversationId: conv_config_demo
-  hypothesisId: hyp_v2_recovery
+  hypothesisId: hyp_kawai_kim_baseline

@@ -1,4 +1,6 @@
-# QCompass Phase-3 Verdict
+# QCompass Phase-3 Verdict (synthetic sample)
+
+Hand-written test data, not a verdict: no pipeline computed any row of it.
 
 Generated: 2026-05-02T12:03:38.923Z
 Reviewer: qcompass-verdict-bot

@@ -11,8 +11,18 @@ frontend's ``hasRole()`` reads (``src/lib/auth.tsx``) and the verdict API's
   password; Supabase Auth then stores a random password nobody knows, and the
   admin signs in through an emailed link: a magic link or one-time code, or
   the app's "forgot password" flow (``/reset-password``), which is the only
-  emailed-link sign-in the app's UI offers today. A user that already has the
-  email (it signed up, or an earlier run created it) is reused unchanged.
+  emailed-link sign-in the app's UI offers today.
+- **An account that already has the email** gets the role only if an earlier
+  run created it: the create sets ``SEED_MARK`` in ``app_metadata``, which
+  only a service key can write, never the user. An account that already is an
+  admin is left as it is. Any other account is refused and nothing is
+  changed: whoever registered it chose its password and could sign in as the
+  admin the moment the address is confirmed. So is any account whose email is
+  not confirmed. The seed does not take such an account over: a new password
+  revokes its sessions and pending links (supabase/auth
+  ``User.UpdatePassword``) but leaves linked identities, a phone number and
+  MFA factors its creator may have added, and deleting it would delete what
+  belongs to it. That is a person's decision, made in the dashboard.
 - **The role** is inserted over ``DATABASE_URL``, the connection the P3-01
   runner uses, as the ``service_role`` database role when that connection may
   assume it (``set local role``), otherwise as the connection's own role.
@@ -61,6 +71,16 @@ _DB_HOST = re.compile(r"^db\.([a-z0-9]+)\.supabase\.co$")
 _POOLER_HOST = re.compile(r"^[a-z0-9-]+\.pooler\.supabase\.com$")
 _POOLER_USER = re.compile(r"^[^.]+\.([a-z0-9]+)$")  # <role>.<project ref>
 DIFFERENT_PROJECTS = "SUPABASE_URL and DATABASE_URL name different projects"
+# In the app_metadata of the account the seed creates (supabase/auth merges it
+# with "provider" and "providers"). Users can edit user_metadata, never this.
+SEED_MARK = "qcompass_admin_seed"
+UNTRUSTED_ACCOUNT = (
+    "an Auth user with the admin email already exists and {why}, so whoever registered it could "
+    "hold the admin role; nothing was granted or changed. Delete that user in the Supabase "
+    "dashboard (Authentication > Users) and run this job again: it creates the admin itself"
+)
+EMAIL_NOT_CONFIRMED = "its email address is not confirmed"
+NOT_CREATED_HERE = "this job did not create it"
 _PER_PAGE = 200
 _MAX_PAGES = 500  # 100 000 users: far beyond staging; a guard against a looping API
 
@@ -190,7 +210,7 @@ def _is_jwt(key: str) -> bool:
 
 
 class AuthAdmin:
-    """The two Supabase Auth Admin API calls the seed needs.
+    """The Supabase Auth Admin API calls the seed needs.
 
     ``transport`` replaces the network in tests (``httpx.MockTransport``).
     """
@@ -250,8 +270,11 @@ class AuthAdmin:
         raise SeedError(f"Supabase Auth user lookup did not end after {_MAX_PAGES} pages")
 
     def create_user(self, email: str) -> dict[str, Any] | None:
-        """Create a confirmed user with no password; None if the email exists."""
-        resp = self._client.post("/admin/users", json={"email": email, "email_confirm": True})
+        """Create a confirmed, marked user with no password; None if the email exists."""
+        resp = self._client.post(
+            "/admin/users",
+            json={"email": email, "email_confirm": True, "app_metadata": {SEED_MARK: True}},
+        )
         if resp.status_code == 422 and self._body(resp).get("error_code") == "email_exists":
             return None
         if resp.status_code not in (200, 201):
@@ -278,6 +301,25 @@ def ensure_admin_user(auth: AuthAdmin, email: str) -> tuple[dict[str, Any], bool
     if user is None:
         raise SeedError("Supabase Auth reports the email exists but lists no such user")
     return user, False
+
+
+def email_confirmed(user: dict[str, Any]) -> bool:
+    """Not ``confirmed_at``: Supabase Auth also sets that when a phone number is confirmed."""
+    return bool(user.get("email_confirmed_at"))
+
+
+def check_existing_account(user: dict[str, Any], *, is_admin: bool) -> None:
+    """Refuse an account that this job cannot show to be the admin's own.
+
+    ``is_admin``: it already holds the role (an earlier run, or
+    ``claim_admin``), so this run gives it nothing.
+    """
+    if not email_confirmed(user):
+        raise SeedError(UNTRUSTED_ACCOUNT.format(why=EMAIL_NOT_CONFIRMED))
+    metadata = user.get("app_metadata")
+    seeded = isinstance(metadata, dict) and metadata.get(SEED_MARK) is True
+    if not (seeded or is_admin):
+        raise SeedError(UNTRUSTED_ACCOUNT.format(why=NOT_CREATED_HERE))
 
 
 def _libpq(url: str) -> str:
@@ -322,6 +364,15 @@ def check_forged_rows(database_url: str) -> dict[str, int]:
     return warnings
 
 
+def holds_admin_role(database_url: str, user_id: str) -> bool:
+    with psycopg.connect(_libpq(database_url)) as conn:
+        row = conn.execute(
+            "select exists (select 1 from public.user_roles"
+            " where user_id = %s and role = 'admin'::public.app_role)", (user_id,)
+        ).fetchone()
+    return bool(row and row[0])
+
+
 def grant_admin_role(database_url: str, user_id: str) -> tuple[bool, str]:
     """Insert ``(user_id, 'admin')`` into ``public.user_roles``; returns (granted, db_role)."""
     with psycopg.connect(_libpq(database_url)) as conn, conn.transaction():
@@ -360,7 +411,8 @@ def seed_admin(
 
     Order: everything that needs no request (email, URL, key, project refs);
     the database (answers, migrated, no blocking forged-row report row); Auth
-    (look up, create); the role row.
+    (look up, create; an account that was already there must be one an
+    earlier run created, or already be an admin); the role row.
     """
     email = valid_email(email)
     base = https_base(supabase_url)
@@ -375,6 +427,8 @@ def seed_admin(
             user_id = str(uuid.UUID(user_id))
         except ValueError:
             raise SeedError("Supabase Auth returned a user without a UUID id") from None
+        if not created:
+            check_existing_account(user, is_admin=holds_admin_role(database_url, user_id))
         try:
             granted, db_role = grant_admin_role(database_url, user_id)
         except SeedError as exc:
@@ -396,7 +450,7 @@ def seed_admin(
     return SeedResult(
         user_id=user_id,
         user_created=created,
-        email_confirmed=bool(user.get("email_confirmed_at") or user.get("confirmed_at")),
+        email_confirmed=email_confirmed(user),
         role_granted=granted,
         db_role=db_role,
         forged_row_warnings=dict(warnings),
@@ -405,17 +459,21 @@ def seed_admin(
 
 __all__ = [
     "ADMIN_EMAIL",
+    "SEED_MARK",
     "AuthAdmin",
     "ForgedRowsError",
     "SeedError",
     "SeedResult",
     "api_project_ref",
     "check_database",
+    "check_existing_account",
     "check_forged_rows",
     "check_same_project",
     "database_project_ref",
+    "email_confirmed",
     "ensure_admin_user",
     "grant_admin_role",
+    "holds_admin_role",
     "https_base",
     "kind_counts",
     "seed_admin",

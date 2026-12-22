@@ -286,19 +286,21 @@ def _jwks(url: str, *, force: bool = False) -> dict[str, Any]:
     return _await_fetch(url, claim)
 
 
-def verify_supabase_token(token: str) -> dict[str, Any]:
-    """Return the verified claims of a Supabase access token, or raise 401/503."""
-    base = _supabase_url()
+# The two asymmetric algorithms Supabase signs with, and the JWK key type each
+# one needs. HS256 can't be checked against the public JWKS, and `none` is
+# never acceptable.
+_KEY_TYPE_FOR_ALG = {"RS256": "RSA", "ES256": "EC"}
+
+
+def _unverified_header(token: str) -> dict[str, Any]:
     try:
-        header = jwt.get_unverified_header(token)
-    except jwt.PyJWTError as exc:
+        return jwt.get_unverified_header(token)
+    except Exception as exc:  # noqa: BLE001 - the caller wrote these bytes
         raise _unauthorized("malformed token") from exc
-    kid = header.get("kid")
-    alg = header.get("alg")
-    if alg not in {"RS256", "ES256"}:
-        # Asymmetric signing keys only: an HS256 token can't be checked
-        # against the public JWKS, and `none` is never acceptable.
-        raise _unauthorized(f"unsupported token algorithm {alg!r}")
+
+
+def _signing_key(base: str, kid: Any) -> dict[str, Any]:
+    """The published JWK named ``kid``; 401 when there is none, 503 without a key set."""
     jwks_url = f"{base}/auth/v1/.well-known/jwks.json"
     try:
         keys = _jwks(jwks_url).get("keys", [])
@@ -311,11 +313,29 @@ def verify_supabase_token(token: str) -> dict[str, Any]:
         raise HTTPException(503, detail={"code": "UNAVAILABLE", "message": "auth keys unavailable"}) from exc
     if match is None:
         raise _unauthorized("unknown signing key")
+    return match
+
+
+def verify_supabase_token(token: str) -> dict[str, Any]:
+    """Return the verified claims of a Supabase access token, or raise 401/503.
+
+    ``HTTPException`` is the only exception that leaves this function
+    (``authenticate_websocket`` relies on it): the caller controls every byte
+    of the token, and PyJWT raises TypeError and others besides its own
+    errors for some of them (Gate 1, authdb-jwt500).
+    """
+    base = _supabase_url()
+    header = _unverified_header(token)
+    alg = header.get("alg")
+    if not isinstance(alg, str) or alg not in _KEY_TYPE_FOR_ALG:
+        raise _unauthorized(f"unsupported token algorithm {alg!r:.40}")
+    jwk = _signing_key(base, header.get("kid"))
+    if jwk.get("kty") != _KEY_TYPE_FOR_ALG[alg] or jwk.get("alg", alg) != alg:
+        raise _unauthorized("the token's algorithm does not match its signing key")
     try:
-        key = jwt.PyJWK(match).key
         return jwt.decode(
             token,
-            key=key,
+            key=jwt.PyJWK(jwk).key,
             algorithms=[alg],
             audience="authenticated",
             issuer=f"{base}/auth/v1",
@@ -324,6 +344,9 @@ def verify_supabase_token(token: str) -> dict[str, Any]:
     except jwt.ExpiredSignatureError as exc:
         raise HTTPException(401, detail={"code": "AUTH_EXPIRED", "message": "token expired"}) from exc
     except jwt.PyJWTError as exc:
+        raise _unauthorized("invalid token") from exc
+    except Exception as exc:  # noqa: BLE001 - see the docstring
+        log.warning("token refused: PyJWT raised %s", type(exc).__name__)
         raise _unauthorized("invalid token") from exc
 
 
