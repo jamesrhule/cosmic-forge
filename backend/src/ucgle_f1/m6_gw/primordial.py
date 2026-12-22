@@ -269,4 +269,39 @@ def chiral_tensor_spectrum(arrays: CouplingArrays, k: NDArray[np.float64],
     )
 
 
-__all__ = ["X_START_SPECTRUM", "ChiralTensorSpectrum", "chiral_tensor_spectrum"]
+# A change of a coefficient counts as a feature from here on: A relative to its largest value, the
+# others absolutely (C is added to 1, B and ε to 2 − ε).
+_FEATURE_TOL_A, _FEATURE_TOL = 1e-3, 1e-4
+
+
+def feature_rate(arrays: CouplingArrays, aH_max: float = math.inf) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
+    """(N, ω): how fast the coefficients of the mode equation vary, in radians per e-fold.
+
+    Between two turning points of a coefficient that differ by more than the tolerance above it
+    goes through half a period, so ω = π/ΔN there (averaged over four of them where there are as
+    many). Only where aH ≤ ``aH_max``. Empty for coefficients that do not turn.
+    """
+    ch = _M3Chain(arrays)
+    y = ch._s(ch.N)
+    end = int(np.searchsorted(ch._ln_aH, math.log(aH_max))) if aH_max < math.inf else ch.N.size
+    N_mid, rate = [np.empty(0)], [np.empty(0)]
+    for column, tol in ((2, None), (3, _FEATURE_TOL), (4, _FEATURE_TOL), (5, _FEATURE_TOL)):
+        c = y[:end, column]
+        limit = _FEATURE_TOL_A * float(np.max(np.abs(c), initial=0.0)) if tol is None else tol
+        d = np.diff(c)
+        turns = np.concatenate([[0], np.nonzero(d[1:] * d[:-1] < 0.0)[0] + 1, [c.size - 1]])
+        kept = [int(turns[0])]
+        for i in turns[1:]:
+            if abs(c[i] - c[kept[-1]]) > limit:
+                kept.append(int(i))
+        if len(kept) < 4:  # a rise and a fall are the shape of the whole run, not a feature
+            continue
+        N = ch.N[kept]
+        for i in range(N.size - 1):
+            low, high = max(0, i - 1), min(N.size - 1, i + 3)
+            N_mid.append(np.array([0.5 * (N[i] + N[i + 1])]))
+            rate.append(np.array([math.pi * (high - low) / (N[high] - N[low])]))
+    return np.concatenate(N_mid), np.concatenate(rate)
+
+
+__all__ = ["X_START_SPECTRUM", "ChiralTensorSpectrum", "chiral_tensor_spectrum", "feature_rate"]

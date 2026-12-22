@@ -16,8 +16,8 @@ inflation (``primordial.py``), carried to today with the expansion history M4 us
 What it leaves out, and how much that changes the result:
 
 * The horizon crossing is taken in pure radiation at that T. The full solution of
-  arXiv:1803.01038 (its data file) is lower by at most 6.3 %, at 3 nHz (the QCD
-  transition), and by less than 1.2 % from 1e-7 Hz up (``test_m6_sgwb.py``).
+  arXiv:1803.01038 (its data file) is lower by at most 7.5 %, at 2.5 nHz (the QCD
+  transition), and by at most 1.3 % from 1e-7 Hz up (``test_m6_redshift.py``).
 * Reheating is instant. A gradual decay with the same final entropy lowers Ω_gw by at
   most 22 %, near f = f_reh, and changes nothing far from it (same file).
 * Neutrinos damp only modes below about 2e-11 Hz, which enter after neutrino decoupling.
@@ -31,7 +31,11 @@ gets no signal-to-noise ratio (``detectors.py``).
 
 A smooth spectrum is interpolated between a few tens of modes. A potential with a small
 feature gives one that no single polynomial follows, in χ above all: then the mode of
-every published frequency is solved itself.
+every published frequency is solved itself. What the coefficients of the mode equation do
+along the trajectory decides that (``primordial.feature_rate``), not the spectrum at the
+points of an interpolation, between which a narrow feature hides. A feature that varies ω
+radians per e-fold is in step with the phase 2kτ of |h|² at k/(aH) = ω/2, so each mode
+starts well before that. One the trajectory's samples do not resolve gives no spectrum.
 """
 
 from __future__ import annotations
@@ -57,7 +61,7 @@ from ..m1_background.reheating import (
 from ..m3_modes import ChiralModeResult
 from .cmb import A_S, K_PIVOT, SPEED_OF_LIGHT_MPC_PER_S, tensor_cmb
 from .detectors import detector_curves, pta_overlap
-from .primordial import chiral_tensor_spectrum
+from .primordial import chiral_tensor_spectrum, feature_rate
 
 if TYPE_CHECKING:
     from ..m7_infer.couplings import CouplingArrays
@@ -70,12 +74,21 @@ FROZEN = 0.1
 # k/(aH) where a mode starts in its vacuum. For a smooth spectrum starting at 10 instead of
 # 300 changes P_T by less than 2e-4 and χ by less than 4e-4 (``test_m6_sgwb.py``).
 X_START = 10.0
-# Where the spectrum is not smooth. A feature of the potential that lasts δN e-folds acts on
-# modes with k/(aH) up to about 1/δN: with V ∝ 1 + 1e-5 cos(φ/0.004) starting at 10 gets χ
-# wrong by 11 %, starting at 100 by 2e-4.
+# Where the spectrum is not smooth: at least this, and FEATURE_REACH · ω for a feature that varies ω
+# radians per e-fold and acts at k/(aH) = ω/2. With V ∝ 1 + 1e-5 cos(φ/0.004) starting at 10 gets χ
+# wrong by 11 %.
 X_START_FEATURE = 100.0
+FEATURE_REACH = 3.0
+# Coefficients that vary more slowly than this [radians per e-fold] have the shape of a smooth potential.
+SMOOTH_RATE = 3.0
+# Phase of a feature between two samples of the trajectory (0.003 e-folds) up to which the
+# coefficients, second derivatives of it, are good enough: χ is off by 1e-3 at 0.4 and 0.3 % at 0.6.
+MAX_PHASE_PER_SAMPLE = 0.5
 # Accepted error of the interpolation in ln k, in ln P_T and in χ/max|χ|.
 INTERPOLATION_TOL = 1e-3
+
+# The lowest reheating temperature compatible with Big Bang nucleosynthesis, 95 % (arXiv:1511.00672).
+T_REH_MIN_BBN_GEV = 4.1e-3
 
 # The diagnostic schematic model (``RunPipeline.coupling_model``) has no trajectory, so
 # it keeps the original stand-in, labelled as one.
@@ -121,7 +134,49 @@ class PrimordialPower:
         return np.exp(ln_P), chi
 
 
+# Modes solved for the CMB integral of a spectrum that is not smooth, at most.
+MAX_CMB_MODES = 300
+
 Solve = Callable[[NDArray[np.float64]], NDArray[np.float64]]
+
+
+class NotSmoothEnough(RuntimeError):
+    """More modes than are worth solving would be needed for the CMB integral."""
+
+
+@dataclass(frozen=True)
+class Feature:
+    """Where along the trajectory (aH) the mode equation's coefficients vary, and how fast."""
+
+    aH: NDArray[np.float64]
+    rate: NDArray[np.float64]  # radians per e-fold
+
+    def starts(self, k: NDArray[np.float64]) -> NDArray[np.float64]:
+        """k/(aH) at which each mode has to start."""
+        x = np.asarray(k)[:, None] / self.aH
+        reached = np.max(np.where(x <= FEATURE_REACH * self.rate, x, 0.0), axis=1)
+        return np.asarray(np.maximum(X_START_FEATURE, reached))
+
+    def fastest(self, k_min: float, k_max: float) -> float:
+        """The largest rate in step (k/(aH) = rate/2) with a mode of this range; 0 if there is none."""
+        in_step = 0.5 * self.rate * self.aH
+        return float(np.max(self.rate[(in_step >= k_min) & (in_step <= k_max)], initial=0.0))
+
+
+def _feature(arrays: CouplingArrays, k_min: float, k_max: float) -> Feature | None:
+    """What varies in step with a published mode, or None if nothing does faster than a smooth potential.
+
+    Raises ValueError for a feature the trajectory's samples do not resolve."""
+    N, rate = feature_rate(arrays, k_max)
+    feature = Feature(np.exp(np.interp(N, arrays.N, np.log(arrays.a * arrays.H))), rate)
+    fastest = feature.fastest(k_min, k_max)
+    if fastest <= SMOOTH_RATE:
+        return None
+    resolved = MAX_PHASE_PER_SAMPLE / float(np.max(np.diff(arrays.N)))
+    if fastest > resolved:
+        raise ValueError(f"the potential has a feature that varies by up to {fastest:.0f} radians per e-fold, and the "
+                         f"trajectory resolves {resolved:.0f}")
+    return feature
 
 
 def _interpolant(solve: Solve, points: Callable[[int], NDArray[np.float64]],
@@ -152,29 +207,38 @@ def primordial_power(arrays: CouplingArrays, history: ExpansionHistory) -> Primo
         raise ValueError(f"no mode from {GRID_HZ[0]:g} to {GRID_HZ[-1]:g} Hz starts inside the horizon on the run's "
                          "trajectory and is frozen when inflation ends")
 
-    def solve(ln_f: NDArray[np.float64], x_start: float = X_START) -> NDArray[np.float64]:
+    feature = _feature(arrays, k_start, min(FROZEN * history.f_end_Hz, float(GRID_HZ[-1])) * math.exp(-ln_f_per_k))
+
+    def solve(ln_f: NDArray[np.float64], early: bool = False) -> NDArray[np.float64]:
         k = np.exp(ln_f - ln_f_per_k)
+        x_start = X_START if not early else X_START_FEATURE if feature is None else feature.starts(k)
         # A mode that is less than x_start inside the horizon when the trajectory starts, starts there.
         s = chiral_tensor_spectrum(arrays, k, x_start=np.minimum(x_start, X_START * k / k_start), rtol=1e-8)
         return np.column_stack([np.log(s.P_T), s.chi])
 
-    def feature(ln_f: NDArray[np.float64]) -> NDArray[np.float64]:
+    def each(ln_f: NDArray[np.float64]) -> NDArray[np.float64]:
         """The mode of every asked frequency. For the CMB integral, whose frequencies lie far closer
         together than the grid's, a spline through modes a grid step or less apart if it is enough."""
         def early(x: NDArray[np.float64]) -> NDArray[np.float64]:
-            return solve(x, X_START_FEATURE)
+            return solve(x, early=True)
 
+        if ln_f.size <= GRID_HZ.size:
+            return early(ln_f)
+        # A cubic spline follows cos(ω ln k) to 1e-3 up to ω · step = 0.8.
+        k = np.exp(ln_f[[0, -1]] - ln_f_per_k)
         spline = None
-        if ln_f.size > GRID_HZ.size:
+        if feature is None or feature.fastest(k[0], k[1]) * (ln_f[-1] - ln_f[0]) < 0.8 * MAX_CMB_MODES:
             spline = _interpolant(early, lambda n: np.linspace(ln_f[0], ln_f[-1], n + 1), CubicSpline,
-                                  math.ceil((ln_f[-1] - ln_f[0]) / GRID_LN_STEP), ln_f.size // 4)
-        return (spline or early)(ln_f)
+                                  math.ceil((ln_f[-1] - ln_f[0]) / GRID_LN_STEP), MAX_CMB_MODES)
+        if spline is None:
+            raise NotSmoothEnough("the potential's feature is too sharp for their integral over wavenumbers")
+        return spline(ln_f)
 
-    smooth = _interpolant(
+    smooth = None if feature is not None else _interpolant(
         solve, lambda n: 0.5 * (low + high) - 0.5 * (high - low) * np.cos(np.pi * np.arange(n + 1) / n),
         # It permutes its nodes at random: with a seed a configuration gives the same digits every time.
         partial(BarycentricInterpolator, rng=0), 8, 64)
-    return PrimordialPower(math.exp(low), math.exp(high), smooth or feature)
+    return PrimordialPower(math.exp(low), math.exp(high), smooth or each)
 
 
 def reheating_transfer(y: NDArray[np.float64]) -> NDArray[np.float64]:
@@ -209,10 +273,13 @@ def compute_sgwb(
     if arrays is None:
         return _placeholder(modes)
     try:
-        history = ExpansionHistory(float(arrays.H[-1]), T_reh_GeV)
-        power = primordial_power(arrays, history)
+        return _physical(arrays, ExpansionHistory(float(arrays.H[-1]), T_reh_GeV), Gamma_phi_GeV)
     except (ValueError, RuntimeError, ArithmeticError) as exc:
         return SGWBResult(note=f"The gravitational-wave spectrum is not computed: {exc}.")
+
+
+def _physical(arrays: CouplingArrays, history: ExpansionHistory, Gamma_phi_GeV: float | None) -> SGWBResult:
+    power = primordial_power(arrays, history)
     covered = (GRID_HZ >= power.f_min) & (GRID_HZ <= power.f_max)
     f = GRID_HZ[covered]
     P_T, chi = power(f)
@@ -220,10 +287,15 @@ def compute_sgwb(
     # much of a detector's band the run leaves out.
     omega = omega_gw(GRID_HZ, np.interp(np.log(GRID_HZ), np.log(f), P_T), history)
     curves = detector_curves(GRID_HZ, omega, covered)
+    note = _note(history, power, curves, Gamma_phi_GeV)
+    try:
+        # CAMB's transfer functions have a radiation era long before recombination.
+        cmb = tensor_cmb(power) if history.T_reh_GeV >= T_REH_MIN_BBN_GEV else None
+    except NotSmoothEnough as exc:
+        cmb, note = None, f"{note} The CMB spectra are left out: {exc}."
     return SGWBResult(
         f_Hz=f, Omega_gw=omega[covered], chirality=chi, P_T=P_T, f_reh_Hz=history.f_reh_Hz, f_end_Hz=history.f_end_Hz,
-        detectors=curves, pta=pta_overlap(), cmb=tensor_cmb(power),
-        note=_note(history, power, curves, Gamma_phi_GeV),
+        detectors=curves, pta=pta_overlap(), cmb=cmb, note=note,
     )
 
 
@@ -246,7 +318,10 @@ def _note(history: ExpansionHistory, power: PrimordialPower, curves: list[Detect
         text.append(f"No ratio is given for {', '.join(missing)}: the spectrum does not cover the part of the band "
                     "that would carry it.")
     f_pivot = K_PIVOT * SPEED_OF_LIGHT_MPC_PER_S / (2.0 * math.pi)
-    if power.f_min <= f_pivot <= power.f_max:
+    if T < T_REH_MIN_BBN_GEV:
+        text.append(f"Big Bang nucleosynthesis excludes a reheating temperature below {1e3 * T_REH_MIN_BBN_GEV:.2g} MeV "
+                    "(arXiv:1511.00672), so this is no history of our universe; the CMB spectra are left out.")
+    elif power.f_min <= f_pivot <= power.f_max:
         r = float(power(np.array([f_pivot]))[0][0]) / A_S
         text.append(
             f"At 0.05/Mpc the tensor power is {r:.2g} times the measured scalar power; the published upper limit on "

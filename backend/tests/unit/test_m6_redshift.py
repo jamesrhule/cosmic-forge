@@ -51,8 +51,8 @@ def test_omega_gw_today_matches_cosmogw_to_one_percent(case: dict) -> None:
 # arXiv:1803.01038, ancillary file transferfunction.dat: f [Hz], h²Ω_gw/P_T of the full
 # numerical solution, with neutrino damping and the changing equation of state.
 SAIKAWA_SHIRAI = {
-    1.00224e-09: 1.29934e-06, 3.00588e-09: 1.10412e-06, 1.00224e-08: 8.32100e-07, 1.00224e-07: 7.45445e-07,
-    1.00224e-06: 7.17255e-07, 1.00218e-04: 6.79065e-07, 3.00052e-03: 6.78703e-07, 1.00124e00: 6.78123e-07,
+    1.00224e-09: 1.29934e-06, 2.52331e-09: 1.14440e-06, 3.00588e-09: 1.10412e-06, 1.00224e-08: 8.32100e-07, 1.00224e-07: 7.45445e-07,
+    7.16096e-07: 7.26778e-07, 1.00224e-06: 7.17255e-07, 1.00218e-04: 6.79065e-07, 3.00052e-03: 6.78703e-07, 1.00124e00: 6.78123e-07,
     1.00263e02: 6.77743e-07, 1.00030e04: 6.77431e-07,
 }
 
@@ -62,10 +62,11 @@ def test_omega_gw_matches_the_published_transfer_function() -> None:
     f = np.array(list(SAIKAWA_SHIRAI))
     ratio = omega_gw(f, np.ones_like(f), late) / np.array(list(SAIKAWA_SHIRAI.values()))
     assert np.all(np.abs(ratio[f > 1e-5] - 1.0) < 2e-3)      # LISA and ground bands
-    assert np.all(np.abs(ratio[f > 5e-8] - 1.0) < 1.2e-2)
+    assert np.all(np.abs(ratio[f > 5e-8] - 1.0) < 1.35e-2)   # largest of the whole file there: 7.16e-7 Hz
     # Around the QCD transition the horizon is crossed at w < 1/3, which the product's
-    # formula leaves out. It is high there, by up to 6.3 %: the number in the docstring.
-    assert np.max(ratio) == pytest.approx(1.063, abs=2e-3) and np.min(ratio) > 0.999
+    # formula leaves out. It is high there, by up to 7.5 % at 2.52 nHz, the largest of the whole
+    # file from 1e-9 to 1e4 Hz: the number in the docstring.
+    assert np.max(ratio) == pytest.approx(1.0754, abs=1e-3) and np.min(ratio) > 0.999
 
 
 @pytest.mark.parametrize(("T", "g_rho", "g_s"), [
