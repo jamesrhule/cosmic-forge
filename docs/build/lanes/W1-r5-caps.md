@@ -240,6 +240,7 @@ variable was introduced (R9).
   - a feature more than about 355 widths from the starting value, whose V' is NaN in the run (decision 20);
   - a literal width below about 1e-3 M_Pl in a Gaussian (decision 22), and a constant factor such as `exp(-722)` (beyond 709.78): the message says to use a parameter, or gives the limit;
   - a product of more than about 35 `tanh` factors (below).
+- **An overflow float64 hides.** Where a number overflows to inf inside a formula and is then divided by, V is a finite 0: `exp(1000*phi**(1/3))**(1 - phi)` is 0 at phi = 1.3, the value being e\*\*-327. Parameters could always write this (`exp(k*phi)` with k = 1000); since E7 literals can, too. An overflow that ends in inf or NaN is refused (decision 20). The fuzz found one such expression in 60,000, a mutated one.
 - **CPU-limited, not bounded:** V'' of a product of n functions has about n² terms of n factors, so more than about 35 `tanh` factors end at the 4 s limit, with a clear message.
 - **The CPU limit's exception** needs CPython (`PyThreadState_SetAsyncExc`) and lands between bytecodes, so one long C call would not be interrupted. Exact powers were the ones found (D8, E1, E4), and their size is limited where they are computed. Every other integer operation makes a result no longer than its operands together, and Float scales lie within 10\*\*±1e7.
 - **The fuzz's reference** is mpmath at 600 and 1600 digits, and the measurement uses mpmath's elementary functions too (padded by 2\*\*-prec relative after 12 guard bits).

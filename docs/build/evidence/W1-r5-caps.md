@@ -339,9 +339,10 @@ both reports was reproduced there through `check_potential`; `12f8b50` and
 | E8 | The message of a long power | "a constant subexpression may exceed 1000 digits" | "sympy would compute a power of an exact number with more than 30103 digits; write the number or its exponent as a decimal" | `::test_e8_*` |
 | E9 | `phi\r+ m`, `phi + 1  # \0`, … (10) | 4 of 10 wrong | as the backend | 10 vectors; "reads a bare carriage return as a newline and refuses a NUL, as Python does" |
 
-On `4b4fcc3`, OLDFAIL of the new backend tests fail. Five are the E1 and E4
-payloads, which do not finish in 20 s; one fails only because it reads the new
-module. The OLDPASS that pass are guards. 5 linter tests fail there.
+On `4b4fcc3`, 50 of the 58 new backend tests fail. The E1 and E4 payloads of the
+reports do not finish in 20 s there; one test fails only because it reads the new
+module. The 8 that pass are guards. 5 linter tests fail there, and its linter is
+wrong on 4 of the 10 carriage-return and NUL vectors.
 
 **Payloads of every round.** 782 expressions, read from the caps test files,
 this file, the lane notes, both reports and the corpora, went through
@@ -355,9 +356,37 @@ character for character.
 **Fuzz** (at most two or three processes; 14 s of CPU is a timeout). `fuzz4.py` is new. Its
 references are independent of the code under test: python-flint 0.9.0 (arb balls, 4000
 bits) for every number built, and mpmath evaluating the *source* for the
-compiled V (and V' in `bump`). `fuzz3.py` is round 3's.
+compiled V (and V' in `bump`). `fuzz3.py` is round 3's. `gram5.py` adds two grammars
+to `fuzz4.py`: `tower`, random trees with cancelling sums and quotients, and
+`pay5`, the 664 one-line payloads and potentials of all rounds with one to three
+changed nodes, a sixth of them joined in pairs.
 
-FUZZTABLE
+The first run was cut short by a restart of the machine; its finished jobs count.
+The second ran on the code merged with `build/w1-foundations` (`a2b49c8`), with new seeds.
+Both ran the final `potentials.py`, `number_size.py`, `exact_powers.py` and `check.py`.
+
+| Run | Grammar | Expressions | Accepted | Numbers checked | Values of V checked | Unsound | Wrong value | Timeouts | Slowest (CPU) |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | `surd`: merging exact powers and logs | 10,000 | 9,509 | 210,406 | 6,856 | 0 | 0 | 0 | 5.3 s |
+| 1 | `bump`: narrow features on honest bases | 10,000 | 9,948 | 5,626 | 19,735 | 0 | 0 | 0 | 0.6 s |
+| 1 | `huge`: large exp arguments and symbols that cancel | 4,000 | 3,029 | 2,055 | — | 0 | — | 0 | 2.3 s |
+| 1 | round 3's `mix` and `exact` | 26,000 | 21,791 | 91,924 | — | 0 | — | 0 | 4.4 s |
+| 2 | `tower` | 40,000 | 30,165 | 76,714 | 6,902 | 0 | 4, explained | 0 | 4.9 s |
+| 2 | `pay5` | 20,000 | 14,894 | 26,533 | 8,077 | 0 | 1, explained | 0 | 5.0 s |
+| 2 | `surd` and `bump` | 4,000 | 3,904 | 42,873 | 5,316 | 0 | 0 | 0 | 5.2 s |
+| 2 | round 3's `mix` and `exact` | 9,000 | 7,589 | 31,910 | — | 0 | — | 0 | 4.8 s |
+
+123,000 expressions, 73,000 of them in the second run. No exception but ValueError left the
+builder or `compile_potential`. What the second run flagged, each checked by hand:
+
+- *Five values.*
+  - Two are the reference's error: 60 digits lose `phi` beside 1e300. At 1600 digits it agrees with V.
+  - Three are float64's own range at phi = 1.3. In two, `(0.5e-300)**phi` and the like underflow to 0. In the third, `exp(1000*phi**(1/3))**(1 - phi)` is `inf**-0.3`, so V is 0 where the value is 6e-153 (lane notes, Remaining).
+- *Six exceptions*, all after the compile. In five, V itself divides by 0 or overflows at those parameters, and the submit check refuses them. One is a MemoryError of the reference's `tanh` of a complex 1e14; the compile takes 0.5 s and 119 MB.
+
+*Linter:* 11,997 new grammar, mutation, depth and size snippets, no disagreement
+with `_custom_expr` on shape. (Three hold an exp argument beyond 10\*\*7, a
+magnitude limit only the backend has.)
 
 **JAX.** With jax 0.12.2 in a scratch directory (not a dependency of this
 branch), 7 potentials of the table compile with the JAX backend to the same
@@ -370,7 +399,28 @@ file by file with the chunk hashes in names and references masked: of 309 files,
 chunk is the custom-snippet editor, which none of the three pages loads by default. The
 pages were not rendered again.
 
-SUITES4
+**Suites (round 4).** The payloads of both reports were run again through
+`check_potential` on the merged code. Of the 29, 28 are accepted in 1 to 2 s
+each; `V0*exp(-1/(phi - 0.5))` started at its singular point, 0.5, is refused.
+
+| Check | Result |
+|---|---|
+| backend fast, `a2b49c8` (this branch merged with `a058446`) | First run: 1735 passed, 2 failed, 3 deselected, 1 xfailed (the pre-existing V2 xfail). Second run: 1736 passed, 1 failed, same rest. See below |
+| backend fast, `3c3371d` (merged with `d125ed4`) | 1805 passed, 1 failed (`test_l3_hung_handler_…`, below), 3 deselected, 1 xfailed |
+| backend fast, before the merges (`74c8212`) | 1481 passed, 3 deselected, 1 xfailed |
+| backend slow; frozen audit, before the merges | 3 passed; 92 passed, 1 deselected |
+| packages; ruff on packages | 404 passed, 7 skipped (before the merges); "All checks passed!" |
+| drift dirhash | `42805c73538df5eb0f9eb109ead9a541253d5371d71eac5ea04be0ffaf8e92dd` = `golden.lock` |
+| `bunx tsc --noEmit`; `bun run test`, `3c3371d` | exit 0; 36 files, 517 tests passed |
+| `bun run lint`; `bunx prettier --check .`, `a2b49c8` | 0 errors (15 pre-existing warnings); all formatted |
+| `bun run build`, before the merges | exit 0 |
+| `gen_potential_vectors.py --check`; `gen_sdk_types.sh --check`; `uv lock --check`; `check_r19.sh`, `3c3371d` | all pass; "R19 baselines locked: 9 PNGs match R19.sha256" |
+| never-edit paths, against `build/w1-foundations` | no change under `backend/audit`, `.github`, `e2e`, `supabase`, PLAN, LEDGER or PROGRESS |
+
+The failures are wall-clock limits of tests outside this lane, on 4 CPUs with a load
+average of 9 to 20:
+- `test_l3_hung_handler_is_abandoned_and_the_job_fails_with_job_timeout` (all three merged runs) gives its handler 0.5 s to start. PROGRESS lists it as `g1api-worker-test-timing`, open. Run alone, alternating with `build/w1-foundations` (`1a26dde`) under the same load, it failed 3 of 6 times on each.
+- `test_r4_3_one_tenant_cannot_hold_every_slot` (first run) had a compile child beyond 10 s. It passed alone and in the second run.
 
 ## Suites (this branch)
 
