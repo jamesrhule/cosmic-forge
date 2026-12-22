@@ -22,14 +22,6 @@ REPO = Path(__file__).resolve().parents[3]
 
 UNFILLED = {
     "P1-05": ("eta_B.path", "eta_B.path_version", "eta_B.washout_factor", "eta_B.z_i"),
-    "P1-06": (
-        "spectra.detectors",
-        "spectra.pta",
-        "spectra.cmb",
-        "spectra.sgwb.P_T",
-        "spectra.sgwb.f_reh_Hz",
-        "spectra.sgwb.f_end_Hz",
-    ),
     "P1-07": ("eta_B.budget_components",),
 }
 FIELDS = [field for fields in UNFILLED.values() for field in fields]

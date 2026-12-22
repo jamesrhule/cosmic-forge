@@ -1,7 +1,4 @@
-"""healpy (GPL-2.0-only) in its own process: the example of ``gpl-runners/README.md``.
-
-PTAfast and GWBird need healpy, so P1-06's runner is built the same way.
-"""
+"""healpy (GPL-2.0-only) in its own process: the example of ``gpl-runners/README.md``."""
 
 from __future__ import annotations
 

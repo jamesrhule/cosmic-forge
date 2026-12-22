@@ -155,7 +155,8 @@ export interface DetectorSensitivity {
   observation_years?: number | null;
   /** The signal-to-noise ratio a power-law-integrated curve is drawn for. */
   snr_threshold?: number | null;
-  /** Signal-to-noise ratio of this run's spectrum, computed from the curve. */
+  /** Signal-to-noise ratio of this run's spectrum, computed from the curve.
+   *  Null when the spectrum does not cover the part of the band that carries it. */
   snr?: number | null;
 }
 
@@ -182,17 +183,18 @@ export interface CmbSpectra {
 
 export interface SgwbSpectrum {
   f_Hz: number[];
+  /** h²Ω_gw today. */
   Omega_gw: number[];
   chirality: number[];
   /**
-   * M6's placeholder flag: `true` while `f_Hz` is the placeholder
-   * `1e-19 · k` conversion, not a physical frequency (R6). Absent on bundled
-   * fixtures and on results stored before the API carried it.
+   * `true` when `f_Hz` is M6's old `1e-19 · k` stand-in, not a physical frequency
+   * (R6): results stored before P1-06. Absent on bundled fixtures and on
+   * results stored before the API carried it.
    */
   f_Hz_is_placeholder?: boolean | null;
-  /** M6's explanation of the placeholder. */
+  /** What the spectrum assumes, whether a detector would see it, or why it is not published. */
   note?: string | null;
-  /** Primordial tensor power at each `f_Hz`, both helicities; `null` until computed (P1-06). */
+  /** Primordial tensor power at each `f_Hz`, both helicities; absent on results stored before P1-06. */
   P_T?: number[] | null;
   /** Today's frequency of the mode that enters the horizon at reheating (P1-06). */
   f_reh_Hz?: number | null;
@@ -263,7 +265,7 @@ export interface RunResult {
   spectra: {
     sgwb: SgwbSpectrum;
     modes: ModeSpectrum;
-    /** `null` or absent until P1-06 computes them. */
+    /** Absent on results stored before P1-06; `cmb` is `null` where CAMB is not installed. */
     detectors?: DetectorSensitivity[] | null;
     pta?: PtaOverlap | null;
     cmb?: CmbSpectra | null;

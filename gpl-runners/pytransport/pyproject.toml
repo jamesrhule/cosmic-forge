@@ -1,0 +1,28 @@
+# Never part of a QCompass package, extra, lock or image (PLAN R11).
+#
+# PyTransport's metadata and README say MIT and its LICENSE file is empty, but 12 of its
+# source files (evolve.h, moments.h, model.h, PyTransSetup.py and others) carry
+# GPL-3.0-or-later notices.
+[project]
+name = "gpl-runner-pytransport"
+version = "0"
+requires-python = "==3.12.*"
+# gravipy, scipy, sympy and matplotlib: PyTransport imports them and does not declare them.
+dependencies = [
+  "pytransport",
+  "gravipy==0.2.0",
+  "matplotlib==3.10.8",
+  "numpy==2.2.6",
+  "scipy==1.18.1",
+  "sympy==1.14.0",
+]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+# Not on PyPI: `pytransport` there is an unrelated package for beam lines.
+pytransport = { git = "https://github.com/Zer095/PyTransport3.0", rev = "25729d9fc81b4e7a52da5a027638649730241204" }
+
+[tool.qcompass-runner]
+strong-copyleft = ["pytransport"]

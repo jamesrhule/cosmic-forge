@@ -50,7 +50,8 @@ import numpy as np
 from numpy.typing import NDArray
 from scipy.integrate import solve_ivp
 
-from .potentials import ScalarModel
+from ..domain import HILLTOP_P_DEFAULT, Potential
+from .potentials import ScalarModel, compile_potential
 
 
 def potential_args(model: ScalarModel, params: dict[str, float]) -> tuple[float, ...]:
@@ -322,39 +323,48 @@ def solve_trajectory_on_background(
                       N_end_inflation=None, stages=["background:Radau"])
 
 
-# ── PyTransport 3.0 (optional multi-field backend) ─────────────────────
+# ── PyTransport 3.0 (a second, independent solver) ─────────────────────
+
+# The parameters the runner's potentials take, in its order.
+_PYTRANSPORT_POTENTIALS = {"natural": ("Lambda", "f_a"), "starobinsky": ("M",), "hilltop": ("V0", "mu", "p")}
 
 
-def pytransport_available() -> bool:
-    """True when the PyTransport 3.0 package is importable (soft import)."""
-    try:
-        import PyTransport  # type: ignore[import-not-found]  # noqa: F401
-    except ImportError:
-        return False
-    return True
+def solve_trajectory_pytransport(pot: Potential, phi0: float, N: NDArray[np.float64], *,
+                                 rtol: float = 1e-10, timeout: float = 300.0) -> Trajectory:
+    """The inflationary trajectory at the e-folds ``N`` from PyTransport 3.0.
 
-
-def solve_trajectory_pytransport(*_args: Any, **_kwargs: Any) -> Trajectory:
-    """Multi-field backend via PyTransport 3.0 (not on any package index).
-
-    PyTransport must be installed by hand (docs/qcompass/optional-backends.md);
-    P1-06 pins it as a git source. Until then the single-field solver
-    above is the only backend: this raises with a clear message instead
-    of guessing PyTransport's API.
+    Same equations and same start on the attractor as :func:`solve_trajectory`, in
+    another code. PyTransport's sources are GPL-3.0-or-later, so ``gpl-runners/pytransport`` runs it as
+    a separate process; without that runner this raises ``GplToolMissing``. The runner
+    knows the named potentials only, and also solves two fields, which M2 has no potential for.
     """
-    if not pytransport_available():
-        msg = ("PyTransport 3.0 is not installed (optional multi-field backend; "
-               "see docs/qcompass/optional-backends.md). Use solve_trajectory().")
-        raise ImportError(msg)
-    msg = ("PyTransport adapter not wired yet: its 3.0 API is verified when "
-           "P1-06 pins the package (LEDGER correction 3).")
-    raise NotImplementedError(msg)
+    from qcompass_core.gpl_runner import GplTool, run_gpl_tool  # the ``qcompass`` extra
+
+    pot = pot.engine()  # M2's units (no-op for a converted potential)
+    if pot.kind not in _PYTRANSPORT_POTENTIALS:
+        raise ValueError(f"PyTransport is compiled for {sorted(_PYTRANSPORT_POTENTIALS)}, not for a {pot.kind} potential")
+    given = {"p": float(HILLTOP_P_DEFAULT), **pot.params}
+    model = compile_potential(pot)
+    args = potential_args(model, pot.params)
+    V0 = float(model.V(phi0, *args))
+    x0 = -float(model.Vp(phi0, *args)) / V0
+    N = np.asarray(N, dtype=np.float64)
+    out = run_gpl_tool(GplTool("pytransport", {"pytransport": "3.0.0"}), "background", {
+        "potential": pot.kind, "parameters": [float(given[k]) for k in _PYTRANSPORT_POTENTIALS[pot.kind]],
+        "fields": [phi0], "velocities": [float(np.sqrt(V0 / (3.0 - 0.5 * x0 * x0))) * x0],
+        "N": N.tolist(), "rtol": rtol,
+    }, timeout=timeout).output
+    phi, H = np.array(out["fields"])[:, 0], np.array(out["H"])
+    x = np.array(out["velocities"])[:, 0] / H
+    eps = 0.5 * x**2
+    d2 = -(3.0 - eps) * x - np.asarray(model.Vp(phi, *args), dtype=np.float64) / H**2
+    return Trajectory(N=np.array(out["N"]), phi=phi, dphi_dN=x, d2phi_dN2=d2, H=H, epsilon=eps,
+                      rho_r=np.zeros_like(H), N_end_inflation=None, stages=["inflation:PyTransport"])
 
 
 __all__ = [
     "Trajectory",
     "potential_args",
-    "pytransport_available",
     "solve_trajectory",
     "solve_trajectory_on_background",
     "solve_trajectory_pytransport",

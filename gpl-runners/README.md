@@ -4,9 +4,11 @@ QCompass distributes only permissive and weak-copyleft code (PLAN R11). A GPL to
 its own process, from its own environment, and exchanges JSON with QCompass. Nothing in this directory is in
 a package, an extra, the root lock or an image. This is the only pattern for it (R20).
 
-| Runner   | Strong-copyleft package | Used by                                                                                                    |
-| -------- | ----------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `healpy` | healpy (GPL-2.0-only)   | The example. PTAfast and GWBird need healpy, so P1-06's runner is built the same way and may replace this. |
+| Runner        | Strong-copyleft package                              | Used by                                                                                         |
+| ------------- | ---------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `gw`          | CosmoGW (GPL); healpy, which PTAfast and GWBird need | `tables.py` writes the detector table M6 computes with and CosmoGW's reference for P1-06's test |
+| `pytransport` | PyTransport 3.0 (GPL-3.0-or-later source files)      | `ucgle_f1.m2_scalar.trajectory.solve_trajectory_pytransport`. Needs `g++`                       |
+| `healpy`      | healpy (GPL-2.0-only)                                | The example                                                                                     |
 
 ## Use one
 
@@ -26,6 +28,7 @@ answer.output, answer.computed_by  # {...}, "healpy 1.20.1 (separate process)"
 - **Versions.** The runner reports the installed versions before it computes anything. Another version than the
   caller names is an error.
 - **Time.** After `timeout` seconds the tool and every process it started are killed, and the call is an error.
+  When the process that called it dies, they are killed too.
 - **Missing tool.** Without `QCOMPASS_GPL_RUNNERS_DIR`, or without the runner's environment, `fallback` answers. Its
   label is in `computed_by`, which goes wherever the output is shown (R7). Without a fallback the call raises
   `GplToolMissing`. A tool that is installed but fails is always an error, never a fallback.

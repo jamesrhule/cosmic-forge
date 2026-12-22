@@ -246,6 +246,8 @@ def run_s13_sgwb_chirality(pr: PipelineResult) -> AuditCheck:
     name, refs = "SGWB chirality |χ| ≤ 1", ["2403.09373"]
     if (reason := F_GB_refusal(pr)) is not None:
         return _refused("S13", name, refs, "|β|²", reason)
+    if pr.sgwb.chirality.size == 0:  # type: ignore[attr-defined]
+        return _refused("S13", name, refs, "χ(f)", pr.sgwb.note)  # type: ignore[attr-defined]
     chi = np.max(np.abs(pr.sgwb.chirality))  # type: ignore[attr-defined]
     return _mk(
         "S13", name, "PASS_R" if chi <= 1.0 + 1e-9 else "FAIL", value=float(chi),
