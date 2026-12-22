@@ -101,4 +101,7 @@ Exposes:
 - `POST /v1/chat`                        – streaming chat (SSE)
 - All tools at `/tools/{family}/{name}`  – one-shot invocations
 
-See `backend/docs/agent_demo.ipynb` for an end-to-end walkthrough.
+`backend/docs/agent_demo.ipynb` is the written walkthrough of these tools. It
+does not run as it stands: its cells send no credentials, so the first one
+gets a 401, and nothing in it starts the worker that now computes runs, so its
+polling loop would never end. PLAN P1-11 rebuilds it and runs it in CI.

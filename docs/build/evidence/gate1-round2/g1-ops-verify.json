@@ -1,0 +1,357 @@
+[
+ {
+  "branch": "build/w1-g1-ops",
+  "headSha": "da00263e1e1d0836f845a57ac2333e34fd04a995",
+  "items": [
+   {
+    "id": "r2-capabilities-9",
+    "status": "fixed",
+    "fix": "qcompass-bench `run` computes and prints every row first, then prints `BLOCKED-ON-JAMES:DATABASE_URL: 1 of 1 results not recorded`, exit 0. Without DATABASE_URL, `report` and `leaderboard` print the marker and exit 0, no traceback. When a database is configured but fails, `run` still prints its table, and all three commands print one line naming the error type (never the URL) and exit 1. Re-run by hand on the final head: h2 = -1.13728, exit 0 for all three.",
+    "test": "packages/qcompass-bench/tests/test_cli_without_database.py (7 tests; before: 6 failed, 1 passed, the pass being the with-database control)",
+    "failsBefore": "yes"
+   },
+   {
+    "id": "critic-verdict-workflow",
+    "status": "fixed",
+    "fix": "phase3-verdict.yml installs every workspace package from the lock (`uv sync --frozen --no-dev --all-packages --extra qcompass`). No FAILED domain is a green month (awk replaces grep). A new step fails the job when fewer than 8 domains are reported, after the report is uploaded. A third cause was also fixed: the FAILED path never matched `cosmology.ucglef1` (its pattern had no digits) and asked for three labels the repository does not have, so the step now creates them.",
+    "test": "packages/qcompass-bench/tests/test_verdict_workflow.py (4 tests, running the steps' own scripts; before: 4 failed)",
+    "failsBefore": "yes"
+   },
+   {
+    "id": "critic-cuda-build",
+    "status": "fixed",
+    "fix": "The CUDA build, push and GPU deploy moved out of deploy.yml's `gcp` job into a new job `gcp-gpu`, which runs after the API is up and which no other job needs. While GPU_MIN_INSTANCES is 0 it builds and deploys nothing, and sets a GPU worker left by an earlier deploy to 0 instances (R8). P3-07.md says the image has never been built and that its build is CI-PENDING. Tested only against fake docker and gcloud; the image itself is still unbuilt.",
+    "test": "backend/tests/test_deploy_gpu_worker.py (12 tests, running each job's own scripts; before: 12 failed)",
+    "failsBefore": "yes"
+   },
+   {
+    "id": "sec-api-3",
+    "status": "fixed",
+    "fix": "A step in ci.yml's required `licence gate` job compares the PR merge commit with its first parent. If backend/audit/golden.lock differs, it requires the `physics-reviewed` label, read live from the API so a re-run sees a label added later. Unreadable labels fail the step. ucglef1-drift-alarm.yml is untouched (R5).",
+    "test": "backend/tests/test_physics_label_gate.py (11 tests on real merge commits; before: 11 failed)",
+    "failsBefore": "yes"
+   },
+   {
+    "id": "sec-api-4",
+    "status": "fixed",
+    "fix": "codeql.yml, e2e-baselines.yml and phase3-verdict.yml are pinned to commit SHAs, which I re-checked with git ls-remote. Every workflow except the drift alarm now has pinned actions and a top-level permissions block, and the test covers any workflow added later. The drift alarm's diff is written up for James in the lane notes.",
+    "test": "backend/tests/test_ci_actions_pinned.py (12 tests; before: 3 failed, 9 passed)",
+    "failsBefore": "yes"
+   },
+   {
+    "id": "r2-capabilities-17",
+    "status": "fixed",
+    "fix": "packages/qcompass/README.md now has 'Included domains', each 'verdict pending'. The PyPI one-line summary and pyproject comments no longer say DELIVERED. Cosmology is no longer in the list, because `pip install qcompass` does not install it; the README says where it runs and that its verdict is pending too.",
+    "test": "packages/qcompass/tests/test_readme_claims.py (2 tests, against the real verdict pipeline; before: 2 failed)",
+    "failsBefore": "yes"
+   },
+   {
+    "id": "r2-capabilities-15",
+    "status": "fixed",
+    "fix": "Took the brief's second option: the notebook is not repaired. backend/README.md and the notebook's first cell say plainly that it does not run, and that P1-11 rebuilds it and runs it in CI; the README gives the reason (no credentials, so a 401, and no worker, so the polling loop never ends).",
+    "test": "backend/tests/test_agent_demo_notebook.py (1 test; runs the first code cell and fails once the statement stops being true; before: 1 failed)",
+    "failsBefore": "yes"
+   },
+   {
+    "id": "r16-claims-4",
+    "status": "partial",
+    "fix": "Corrected P3-05.md (12 tests), P4-01.md (14 annotations when written, 24 at Gate 1), P3-03.md (provenance-<job>-<attempt>.json) and P1-04.md (DONE on the first Status line). The cuda-image-r11 marker in release-please.yml, deployment.md and Dockerfile.cuda12 now points at Decision-by-build 5. Still wrong: PROGRESS.md row P4-01, which only the coordinator may edit; the diff is handed over.",
+    "test": "backend/tests/test_security_gate1_release_r3b.py covers item (e) (6 tests; before: 1 failed, 5 passed). Items (a) to (d) are text corrections checked against the source, with the commands in evidence/W1-g1-ops.md.",
+    "failsBefore": "yes"
+   },
+   {
+    "id": "d23-preprint-release",
+    "status": "fixed",
+    "fix": "Already fixed by the Decision 23 lane (9a7a645), which this branch contains. I re-checked it: a real mkdocs build on this branch exits 0 with 5 pages and no mention of the preprint, references.bib, 1702.07689 or Kawai. This lane tightened the existing test to refuse any mention of the two paths, not only inline links. It differs from the brief: the test has no automatic exception for a sign-off line in the ledger. It always fails if the pages come back, so restoring them needs a Corrected-tests entry, which is where James's sign-off would be quoted.",
+    "test": "backend/tests/test_docs_site_scripts.py::test_the_preprint_and_its_bibliography_stay_out_of_the_site. The recorded evidence shows it failing with mkdocs.yml as it was before 9a7a645, and on a reference-style link the old test let through; I did not re-run those two failing cases this session.",
+    "failsBefore": "yes"
+   }
+  ],
+  "correctedTests": [
+   "backend/tests/test_security_gate1_release_r3b.py::test_cuda12_image_is_not_published_while_r11_is_open, renamed test_cuda12_image_is_not_published. Old: assert \"BLOCKED-ON-JAMES:cuda-image-r11\" in runs. New: assert \"Decision-by-build 5\" in runs, and neither `cuda-image-r11` nor `until James` anywhere in release-please.yml. Why the old one was wrong: it held the workflow to a question Decision-by-build 5 answered on 2026-11-02. The assertion that only the cpu image is published is unchanged.",
+   "backend/tests/test_security_gate1_deploy_r3b.py::test_gcp_credentials_come_from_the_target_environment. Old: every job other than `gcp` has no secrets.GCP_*. New: every job other than `gcp` and `gcp-gpu` has none, and each of those two must run in the target's environment, hold exactly contents: read and id-token: write, and read the four GCP secrets. Why the old one was wrong: it assumed a single GCP job, which is the critic-cuda-build finding itself.",
+   "Tightened: backend/tests/test_ci_actions_pinned.py::test_one_release_is_one_commit_across_the_pinned_workflows reads every workflow except the drift alarm instead of four.",
+   "Tightened: backend/tests/test_docs_site_scripts.py::test_the_preprint_and_its_bibliography_stay_out_of_the_site refuses any mention of paper/ or references.bib on a published page, not only inline Markdown links."
+  ],
+  "removals": [
+   "deploy.yml job `gcp`: the CUDA build, the worker_gpu output and the GPU deploy. Replaced by the job `gcp-gpu`.",
+   "phase3-verdict.yml: `uv sync --package qcompass_bench || uv sync`, replaced by a locked sync of every package; the step output `report_md`, replaced by the job's REPORT variable.",
+   "run_bench() raising DatabaseNotConfigured before computing anything. Replaced by returning the rows and logging a warning; a configured database that fails still raises, after every fixture has run.",
+   "packages/qcompass/README.md: the 'DELIVERED domains' section and its cosmology entry. Replaced by 'Included domains' and a sentence on where cosmology runs.",
+   "docs/qcompass/deployment.md: the open question to James about publishing the cuda12 image. Replaced by Decision-by-build 5's answer."
+  ],
+  "decisionsByBuild": [
+   "qcompass-bench `report` and `leaderboard` exit 0 with the BLOCKED-ON-JAMES:DATABASE_URL marker when it is unset; a database that is configured but fails is exit 1 for all three commands. Pinned by packages/qcompass-bench/tests/test_cli_without_database.py.",
+   "The golden.lock label is enforced by a step of the already-required `licence gate` job, so branch protection needs no change. Pinned by backend/tests/test_physics_label_gate.py.",
+   "The GPU worker exists only while GPU_MIN_INSTANCES is above 0, and a deploy at 0 stops one that is left running (R8). Pinned by backend/tests/test_deploy_gpu_worker.py.",
+   "The monthly verdict fails below eight domains (MIN_DOMAINS) and creates its own three labels when a domain is FAILED. Pinned by packages/qcompass-bench/tests/test_verdict_workflow.py."
+  ],
+  "handedToOtherLane": [
+   "Coordinator, docs/build/PROGRESS.md row P4-01 (r16-claims-4 b). Replace `contract test: 14 @endpoint annotations, 22 fixtures;` with `contract test: every @endpoint annotation (24 at Gate 1), 22 fixtures;`. The rest of the row is unchanged; the full diff is in docs/build/lanes/W1-g1-ops.md under 'Handed over'.",
+   "Coordinator, LEDGER.md: fold the four Decision-by-build proposals, the Corrected tests and the Removals from docs/build/lanes/W1-g1-ops.md.",
+   "G1-RESULTS: g1api-worker-test-timing (test_l3_hung_handler_is_abandoned_and_the_job_fails_with_job_timeout) still fails under load on this branch. The fix is 8af5ef4 on build/w1-g1-results; no change needed from this lane.",
+   "James (R5, only he may edit it), ucglef1-drift-alarm.yml: add a top-level `permissions: contents: read`; pin actions/checkout@v4 to 11d5960a326750d5838078e36cf38b85af677262 (v4.4.0) and astral-sh/setup-uv@v3 to caf0cab7a618c569241d31dcd442f54681755d39 (v3.2.4). Its label step never fires; ci.yml now enforces that label.",
+   "P1-12: its PR needs the `physics-reviewed` label, which had not been created in the repository when the lane notes were written. After adding it, re-run `licence gate`.",
+   "P1-13: raising GPU_MIN_INSTANCES deploys a GPU worker, but the API refuses gpu_* jobs until QCOMPASS_SERVED_CLASSES is set on it; deploy/qcompass-api.yaml does not set it.",
+   "P1-11: once the notebook's first code cell runs from a clean environment, test_agent_demo_notebook.py fails until the two 'does not run' notes are removed."
+  ],
+  "suites": [
+   "pytest packages -q --import-mode=importlib, on 0fab716: exit 0, 417 passed, 7 skipped",
+   "cd backend && pytest -q -m \"not slow\", on 0fab716: exit 1, 1 failed, 1490 passed, 3 deselected, 1 xfailed. The failure is test_l3_hung_handler_is_abandoned_and_the_job_fails_with_job_timeout: its 0.5 s job limit includes starting the handler's process, so at load 15 to 18 the job is stopped before the handler begins. Known as g1api-worker-test-timing; it passed 3 of 3 runs alone.",
+   "scripts/loop_invariants.sh: exit 0, all nine checks (plan, freeze, physics_hash, r19, secrets, licences, uv_lock, bun_lock, ratchet)",
+   "The 'before' runs repeated on a fresh copy of e050a34 for nine test files: same failure counts as recorded",
+   "mkdocs build: exit 0, 5 pages, no mention of the papers",
+   "ruff check packages: exit 0. prettier --check on deployment.md, deploy and .github/workflows: clean",
+   "gitleaks before each push: no leaks",
+   "Not run: the 3 backend tests marked slow, and the frontend suites (this lane changes no frontend source)"
+  ],
+  "remaining": "An earlier attempt had already done almost all of this work. In this session I checked it, re-ran the suites on the merged head, corrected the evidence file and pushed. The commits after 0fab716 change only docs/build/evidence/W1-g1-ops.md.\n\nOpen:\n- The full backend suite is not green on this branch under load: one timing test fails until G1-RESULTS (8af5ef4) is merged.\n- r16-claims-4 closes when the coordinator applies the PROGRESS.md row P4-01 diff.\n- The CUDA image has never been built (CI-PENDING). The first deploy with GPU_MIN_INSTANCES above 0 is the first build, and whether it fits a hosted runner's disk is unknown.\n- The changed workflows have not run on GitHub as far as I checked; I did not look at CI for this head. deploy.yml has only run against fake docker and gcloud. phase3-verdict.yml next runs on schedule on 1 January, from main.\n- While `gcp-gpu` builds, the next deploy to the same environment waits for it, up to 60 minutes.\n- LOW, not changed: phase3_verdict._discover_domains falls back to a fixed list of eight names if reading the registry raises, which the new count could not tell from eight real plugins. I found no realistic way to reach it.\n- build/w1-foundations has since moved on by a LEDGER.md-only fold; this branch does not contain it but merges with it cleanly."
+ },
+ {
+  "items": [
+   {
+    "id": "r2-capabilities-9",
+    "verdict": "closed",
+    "evidence": "test_cli_without_database.py: old code 6 failed, 1 passed, with a DatabaseNotConfigured traceback and no row; da00263 7 passed. By hand on the new code: with DATABASE_URL unset or empty, `run --domain chemistry --instance h2` prints `| chemistry | h2 | ... | -1.13728 |`, then `BLOCKED-ON-JAMES:DATABASE_URL: 1 of 1 results not recorded`, exit 0. `report`, `report --since 7d` and `leaderboard` print the marker, exit 0, no traceback. Against a real, running but unmigrated Postgres 16, `run` still prints its row plus one line naming ProgrammingError, exit 1. `run --suite particle` exits 0 without a database. Residual (LOW, in findings): a DATABASE_URL that SQLAlchemy cannot parse still gives a traceback and no rows."
+   },
+   {
+    "id": "critic-verdict-workflow",
+    "verdict": "closed",
+    "evidence": "test_verdict_workflow.py: old code 4 failed (no plugin in the sync; grep exit 1 with no FAILED domain; label 'phase-3' not found); lane worktree 4 passed. Another way: I ran every run-step of phase3-verdict.yml in order with the real uv, in a clean Python 3.12.13 environment. All exited 0: 97 packages installed, summary {'DELIVERED': 0, 'PENDING': 8, 'FAILED': 0}, '8 domains reported', 'no FAILED domain'. The job runs on ubuntu-22.04, so I checked uv.lock for glibc 2.35 / cp312 wheels: every third-party package has one except antlr4-python3-runtime 4.9.2, which has an sdist. The test itself depends on a warm uv cache (LOW finding). The workflow has not run on GitHub."
+   },
+   {
+    "id": "critic-cuda-build",
+    "verdict": "closed",
+    "evidence": "test_deploy_gpu_worker.py: old code 12 failed; da00263 12 passed. My own probe with a broken Dockerfile.cuda12: the `gcp` job makes no cuda or gpu call, deploys qcompass-api and qcompass-worker-cpu, and reaches the API URL step. `gcp-gpu` is skipped when gcp fails or is not ready. Mutation: making web-build need gcp-gpu turns 3 tests red, so the check can fail. P3-07.md's first Status line now says the image has never been built and that its build is CI-PENDING. Tested with fake docker and gcloud only; the image is still unbuilt."
+   },
+   {
+    "id": "sec-api-3",
+    "verdict": "closed",
+    "evidence": "test_physics_label_gate.py: old code 11 failed; da00263 11 passed. Another way: I ran the step's script on GitHub's real refs/pull/5/merge (861fa8f, parents 5da2546 and 53a1bf0). Unchanged golden.lock: exit 0. With golden.lock edited, or only its file mode changed, and the real labels API read for PR 5: exit 1 with the physics-reviewed error. Mutation `grep -qx` to `grep -q` turns a test red. ucglef1-drift-alarm.yml is not in the diff (R5). The repository still has no `physics-reviewed` label, as the lane says."
+   },
+   {
+    "id": "sec-api-4",
+    "verdict": "closed",
+    "evidence": "test_ci_actions_pinned.py: old code 3 failed (codeql, e2e-baselines, phase3-verdict), 9 passed; da00263 12 passed. git ls-remote confirms checkout v4.4.0 = 11d5960a, upload-artifact v4.6.2 = ea165f8d, setup-bun v2.2.0 = 0c5077e5, codeql-action v3.39.7 peeled = 107d1bed, setup-uv v6.8.0 = d0cc045d. The v3.2.4 SHA written up for James (caf0cab7) is also right. A new workflow with a floating tag and no permissions block turns the test red. The drift alarm is unedited; its diff for James is in the lane notes."
+   },
+   {
+    "id": "r2-capabilities-17",
+    "verdict": "closed",
+    "evidence": "test_readme_claims.py: old code 2 failed ('DELIVERED' in the package description; no 'Included domains' section); da00263 2 passed. The README lists the seven installed domains, each 'verdict pending', and says cosmology is not part of the package and is pending too. This matches the verdict pipeline I ran (0 DELIVERED, 8 PENDING). Changing one line to 'delivered' turns the test red. A search of README.md, docs/qcompass, package READMEs and pyproject files, src/routes and src/components found no other domain called delivered."
+   },
+   {
+    "id": "r2-capabilities-15",
+    "verdict": "closed",
+    "evidence": "Closed by the brief's second option: the notebook is labelled broken, not repaired. test_agent_demo_notebook.py: old code 1 failed; da00263 1 passed. By hand the first code cell still ends in `TypeError: string indices must be integers, not 'str'`, and code cell 6 still loops on `while True`, as the README and the notebook's first cell now say. Both name P1-11 as the ticket that rebuilds it."
+   },
+   {
+    "id": "r16-claims-4",
+    "verdict": "partial",
+    "evidence": "(a) `vitest run planErrors.test.ts` gives 12 passed, and P3-05.md says 12. (b) grep finds 24 @endpoint annotations now and 14 at 4fd1356; P4-01.md is corrected, but docs/build/PROGRESS.md:21 still says 14. Only the coordinator may edit that file, and the diff is handed over correctly. (c) worker.py:728 writes provenance-<job>-<attempt>.json, and P3-03.md matches. (d) P1-04.md's first Status line is DONE. (e) release-please.yml, deployment.md and Dockerfile.cuda12 cite Decision-by-build 5; the r3b release test fails on the old workflow and passes now. Putting cuda12 back in the publish matrix turns it red. Closes when the PROGRESS row is applied."
+   },
+   {
+    "id": "d23-preprint-release",
+    "verdict": "closed",
+    "evidence": "I built the site from the hash-locked tools: exit 0, five pages, no match for preprint, references.bib, 1702.07689 or Kawai. I re-ran both failing cases the lane had not repeated: with mkdocs.yml from before 9a7a645 the test fails; with a reference-style link to paper/preprint.md this branch's test fails and the earlier version passes. The test has no ledger-line exception, so it is stricter than the brief asked for. docs/ is not in the image build context either. The GitHub Pages settings could not be read through the proxy; origin has no gh-pages branch."
+   }
+  ],
+  "findings": [
+   {
+    "severity": "LOW",
+    "kind": "pre-existing",
+    "file": "packages/qcompass-bench/src/qcompass_bench/runner.py",
+    "line": 72,
+    "summary": "A DATABASE_URL that SQLAlchemy cannot parse still ends every qcompass-bench command in a traceback, computes no rows, and prints part of the password. The new README sentence says this never happens.",
+    "scenario": "Input: DATABASE_URL='postgresql://postgres:Tr0ub4@dor:secretTail9@db.example.invalid:5432/postgres' (a password with an unescaped '@' and a later ':'), then `qcompass-bench run --domain chemistry --instance h2`. Output on da00263: exit 1, a Rich traceback, no h2 row, and a last line `ValueError: invalid literal for int() with base 10: 'secretTail9@db.example.invalid:5432'`. `leaderboard` does the same. The base branch gives the same output, so the behaviour is not a regression. create_engine raises ValueError here, and the lane's handlers catch only DatabaseNotConfigured and SQLAlchemyError. packages/qcompass-bench/README.md:31-33 is new and says `run` still prints its rows and all three commands exit 1 with one line that names the error, never the URL. LOW because it needs a mis-escaped URL and prints only to the user's own terminal.",
+    "fix": "In qcompass_core.db.engine_from_env, catch ValueError from create_engine and raise sqlalchemy.exc.ArgumentError with a fixed text, `from None`. The existing handlers then print one line and the rows. Add this URL to test_a_database_that_refuses_the_rows_still_leaves_the_table, asserting that no part of the password is printed."
+   },
+   {
+    "severity": "LOW",
+    "kind": "new",
+    "file": ".github/workflows/deploy.yml",
+    "line": 319,
+    "summary": "With GPU_MIN_INSTANCES at 0, `gcp-gpu` fails unless the deployer can list Cloud Run services across the project. One of the IAM layouts in deployment.md does not grant that.",
+    "scenario": "docs/qcompass/deployment.md:125-134 says that in a shared GCP project the staging deployer's roles/run.developer goes on each staging service rather than on the project. The new stop step runs `gcloud run services list --project ... --region ...`, which needs run.services.list on the project. Input: the job with GPU_MIN_INSTANCES unset and `services list` refused (fake gcloud). Output: result 'failure', with that one call made. Every staging deploy in that layout would then be red although no GPU worker is wanted. Nothing else is blocked. The IAM behaviour comes from GCP's permission model; I did not run it against a real project.",
+    "fix": "In deployment.md's shared-project paragraph, add roles/run.viewer on the project (or a custom role with run.services.list) for the staging deployer. Keep the step failing when it cannot look, because the lane tests that deliberately."
+   },
+   {
+    "severity": "LOW",
+    "kind": "new",
+    "file": "packages/qcompass-bench/tests/test_verdict_workflow.py",
+    "line": 133,
+    "summary": "test_the_sync_step_installs_every_domain_plugin fails on a correct workflow when uv has not yet built the workspace packages at that path.",
+    "scenario": "The regex accepts only ` + name==version`. When the uv cache has no build of a workspace package, `uv sync --dry-run` prints ` + qfull-hep @ file:///...` instead. Input: a fresh copy of da00263 with an existing virtualenv. Output: 1 failed, 'Extra items in the left set: qfull-condmat, ucgle-f1, qcompass-core, ...', although all 13 packages were in uv's output. After `uv sync` in that copy the same test passes. CI's packages job syncs first, so it should pass there, but a pruned uv cache or a second checkout gives a false failure.",
+    "fix": "Accept both forms: re.findall(r\"^ \\+ ([\\w-]+)(?:==| @ )\", done.stderr, re.MULTILINE)."
+   },
+   {
+    "severity": "NIT",
+    "kind": "pre-existing",
+    "file": "backend/tests/test_deploy_gpu_worker.py",
+    "line": 157,
+    "summary": "The new test treats GPU_MIN_INSTANCES=2 as a working deploy, but the service it renders has a maximum of one instance.",
+    "scenario": "Input: the `gcp-gpu` job with GPU_MIN_INSTANCES=2. Output: 'success', and the rendered annotations are minScale '2' and maxScale '1'. As far as I know, Cloud Run refuses a minimum above the maximum; I did not try it on a real service. maxScale 1 was already in deploy/qcompass-worker-gpu.yaml, and the workflow's number check accepts any whole number. The CUDA image would be built and pushed before the refusal.",
+    "fix": "Refuse a value above the manifest's maxScale in the step 'is a GPU worker wanted', or raise maxScale with the variable. Use 1 in the test."
+   }
+  ],
+  "rules": "Reviewed origin/build/w1-foundations...da00263. No HIGH or MEDIUM found.\n\nR2: nothing dropped. The CUDA build and GPU deploy moved to the job `gcp-gpu`; Dockerfile.cuda12 stays; the notebook stays and is labelled; run_bench returns rows where it used to raise. Each removal has a named replacement in docs/build/lanes/W1-g1-ops.md. The coordinator still has to fold the removals and corrected tests into LEDGER.md.\n\nR4: no test skipped, xfailed or deleted. Two assertions were replaced, and both old ones were wrong for the reason given. The cuda12 test still asserts that only `cpu` is published. The GCP-secrets test allows one more job and adds environment and exact-permission checks on both. Two tests were tightened. I mutated the release matrix, a floating action tag, the label match, the job dependency, the README claim and mkdocs.yml, and each mutation turned a test red.\n\nR5: PLAN, LOOP, LEDGER, PROGRESS, the ratchet, backend/audit/physics, golden.lock, the drift alarm and the screenshots are not in the diff.\n\nR6, R7: no physics value, fixture or result added or changed. The H2 figure is computed at run time (-1.13728). The verdict counts come from the pipeline.\n\nR8: at GPU_MIN_INSTANCES 0 no CUDA image is built, and a GPU worker left running is set to 0 instances. Tested with fake gcloud only.\n\nR9: missing DATABASE_URL degrades to the BLOCKED-ON-JAMES marker. The database errors tested print only the error type; the exception is the unparseable URL in the first finding. No secret in the diff; gitleaks passes in loop_invariants.sh.\n\nSuites I ran in the lane worktree:\n- ten backend workflow, deploy, docs and loop test files: 149 passed\n- packages/qcompass-bench, qcompass and qcompass-core: 154 passed, 1 skipped\n- scripts/loop_invariants.sh: exit 0, all nine checks\n\nNot run: the full backend suite, the frontend suites, actionlint. CI has never run on this branch; there are no check runs for da00263.\n\nMerging: git merge-tree is clean against the current heads of w1-foundations, g1-results, g1-fe, g1-api, g1-phys, g1-db, g1-cite and r5caps. deployment.md says the worker measures jobs against QCOMPASS_WORKER_MEMORY; on this branch nothing reads that variable. The code is in build/w1-g1-results (proc_limits.py) and accepts 4Gi and 16Gi, so that lane must merge too."
+ },
+ {
+  "branch": "build/w1-g1-ops",
+  "headSha": "d39716d88bfd8ab116d574af3d7051b475258d12",
+  "items": [
+   {
+    "id": "r2-capabilities-9",
+    "status": "fixed",
+    "fix": "Closed by the verifier; its LOW on this finding is now fixed too. A DATABASE_URL that cannot be read as a URL (a password with an unescaped `@` and a later `:`) ended run, report and leaderboard in a traceback quoting the end of the password. LeaderboardStore() now raises ArgumentError with a fixed text, so `run` still prints its rows and all three commands print one line and exit 1. Checked by hand with the verifier's URL: h2 = -1.13728 is printed and no part of the password. The README sentence is now true.",
+    "test": "packages/qcompass-bench/tests/test_cli_without_database.py: 8 passed (before this round: 1 failed, 7 passed)",
+    "failsBefore": "yes"
+   },
+   {
+    "id": "critic-verdict-workflow",
+    "status": "fixed",
+    "fix": "Closed by the verifier. Its LOW on the sync test is fixed: the test now also reads uv's `name @ file://...` form, which uv prints for a workspace package it has not built yet. With the old `uv sync --package qcompass_bench` the test still goes red.",
+    "test": "packages/qcompass-bench/tests/test_verdict_workflow.py, run in a copy uv had never built: 4 passed (before: 1 failed, 3 passed)",
+    "failsBefore": "yes"
+   },
+   {
+    "id": "critic-cuda-build",
+    "status": "fixed",
+    "fix": "Closed by the verifier. Two smaller findings on it are fixed. NIT: a GPU_MIN_INSTANCES above the manifest's maxScale (1) is refused before the image is built. LOW: docs/qcompass/deployment.md now gives the staging deployer of a shared GCP project `run.services.list`, which the stop step uses at GPU_MIN_INSTANCES 0; without it every staging deploy in that layout would end red. The step still fails when it cannot look.",
+    "test": "backend/tests/test_deploy_gpu_worker.py: 14 passed (before this round: 2 failed, 12 passed). Run with fake docker and gcloud only.",
+    "failsBefore": "yes"
+   },
+   {
+    "id": "r16-claims-4",
+    "status": "partial",
+    "fix": "Nothing left for this lane to change. The one open part is row P4-01 of docs/build/PROGRESS.md, which still says 14 annotations (there are 24) and which only the coordinator may edit. The diff is handed over, and the row on build/w1-foundations at d125ed4 is still the text it replaces.",
+    "test": "backend/tests/test_security_gate1_release_r3b.py covers part (e), unchanged this round. The PROGRESS row has no test.",
+    "failsBefore": "yes"
+   },
+   {
+    "id": "sec-api-3",
+    "status": "fixed",
+    "fix": "Closed by the verifier; not changed this round.",
+    "test": "backend/tests/test_physics_label_gate.py, passed in this round's backend run",
+    "failsBefore": "yes"
+   },
+   {
+    "id": "sec-api-4",
+    "status": "fixed",
+    "fix": "Closed by the verifier; not changed this round.",
+    "test": "backend/tests/test_ci_actions_pinned.py, passed in this round's backend run",
+    "failsBefore": "yes"
+   },
+   {
+    "id": "r2-capabilities-17",
+    "status": "fixed",
+    "fix": "Closed by the verifier; not changed this round.",
+    "test": "packages/qcompass/tests/test_readme_claims.py, passed in this round's packages run",
+    "failsBefore": "yes"
+   },
+   {
+    "id": "r2-capabilities-15",
+    "status": "fixed",
+    "fix": "Closed by the verifier through the brief's second option: the notebook is labelled broken until P1-11, not repaired. Not changed this round.",
+    "test": "backend/tests/test_agent_demo_notebook.py, passed in this round's backend run",
+    "failsBefore": "yes"
+   },
+   {
+    "id": "d23-preprint-release",
+    "status": "fixed",
+    "fix": "Closed by the verifier; not changed this round.",
+    "test": "backend/tests/test_docs_site_scripts.py, passed in this round's backend run",
+    "failsBefore": "yes"
+   }
+  ],
+  "correctedTests": [
+   "No test on the base branch was changed this round. The four entries from the first pass still stand in docs/build/lanes/W1-g1-ops.md.",
+   "This lane's own, unmerged test_deploy_gpu_worker.py::test_a_minimum_above_zero_builds_and_deploys_the_gpu_worker used GPU_MIN_INSTANCES=2 as a working value while the manifest's maximum is 1. It now uses 1, and a new test asserts that maximum + 1 is refused before any docker or gcloud call.",
+   "Tightened, also this lane's own: test_a_database_that_refuses_the_rows_still_leaves_the_table also runs with the unreadable URL and refuses any part of the password, not only its end."
+  ],
+  "removals": [
+   "None this round. The first pass's removals and their replacements are unchanged in docs/build/lanes/W1-g1-ops.md."
+  ],
+  "decisionsByBuild": [
+   "No new proposal. The four from the first pass stand. Proposal 3 (the GPU worker exists only while GPU_MIN_INSTANCES is above 0) now also has an upper limit: the maxScale in deploy/qcompass-worker-gpu.yaml, pinned by backend/tests/test_deploy_gpu_worker.py."
+  ],
+  "handedToOtherLane": [
+   "Coordinator, docs/build/PROGRESS.md row P4-01 (closes r16-claims-4): replace `contract test: 14 @endpoint annotations, 22 fixtures;` with `contract test: every @endpoint annotation (24 at Gate 1), 22 fixtures;`. The full diff is in docs/build/lanes/W1-g1-ops.md under 'Handed over'.",
+   "Coordinator, LEDGER.md: fold the Decision-by-build proposals, corrected tests and removals from docs/build/lanes/W1-g1-ops.md.",
+   "Coordinator: merge G1-RESULTS before or together with this lane. It has the fix for the timing test (8af5ef4) and the .gitleaksignore line (376ed57) for a false positive in its own commit 3113e66. Until then the secrets check fails on every branch without that line, because it scans every fetched branch.",
+   "Whoever takes the residual g1api-bad-database-url, packages/qcompass-core/src/qcompass_core/db.py: in engine_from_env, wrap `engine = create_engine(url, **ENGINE_KWARGS)` in try / `except ValueError: raise ArgumentError(\"DATABASE_URL cannot be read as a URL\") from None`, importing ArgumentError from sqlalchemy.exc. The router's CalibrationCache() has the same leak: it raises a ValueError quoting the end of the password. I tried the diff in a scratch copy and it fixes both callers; the try in LeaderboardStore.__init__ can then go (R20). The exact diff is in the lane notes.",
+   "Unchanged from the first pass: James (the drift-alarm diff), P1-11, P1-12, P1-13."
+  ],
+  "suites": [
+   "On fbc158c, which contains build/w1-foundations at d125ed4 (G1-PHYS merged). The commits after it change only the lane notes and the evidence file.",
+   "pytest packages -q --import-mode=importlib: exit 0, 418 passed, 7 skipped",
+   "cd backend && pytest -q -m \"not slow\": exit 1, 1 failed, 1561 passed, 3 deselected, 1 xfailed. The failure is test_l3_hung_handler_is_abandoned_and_the_job_fails_with_job_timeout (g1api-worker-test-timing); alone it passed 3 of 3.",
+   "scripts/loop_invariants.sh: exit 1. Eight of nine checks pass; `secrets` fails on G1-RESULTS's commit 3113e66, a comment listing finding ids, not a secret.",
+   "gitleaks git . --log-opts=HEAD (this branch's history): exit 0, 640 commits, no leaks. The full scan of every branch with G1-RESULTS's .gitleaksignore: exit 0.",
+   "ruff check packages: exit 0. actionlint on all workflows, with shellcheck off: exit 0. prettier --check on deployment.md, deploy and .github/workflows: exit 0",
+   "git merge-tree is clean against w1-foundations, w1-g1-results, w1-g1-fe and w1-r5caps",
+   "Not run: the 3 backend tests marked slow, and the frontend suites (this lane changes no frontend source)"
+  ],
+  "remaining": "The verifier left no HIGH or MEDIUM. Its three LOWs and one NIT were on lines this lane wrote, so all four are fixed.\n\nOne slip to know about: I pushed ebffb7c after a gitleaks run that had reported a finding, because I piped its output and lost the exit code. The finding was G1-RESULTS's false positive, and this branch's own history scans clean, so no secret went out. For the two later pushes I scanned this branch's history only and tested the exit code; the unscoped command the brief asks for still fails here until G1-RESULTS is merged.\n\nOpen:\n- r16-claims-4 closes when the coordinator applies the PROGRESS row.\n- The backend suite and loop_invariants.sh are each red on this branch for one reason, and G1-RESULTS fixes both.\n- The CUDA image has never been built (CI-PENDING). deploy.yml has only run against fake docker and gcloud. I did not check CI for this head.\n- I could not check two Google Cloud points against its documentation, because docs.cloud.google.com is blocked in this session: the exact IAM roles, and what Cloud Run does when the minimum exceeds the maximum. gcloud's own client confirms that listing services is a call on the project and region.\n\nResiduals, not fixed:\n- LOW: the router's CalibrationCache() still quotes the end of an unescaped password when DATABASE_URL is unreadable. It is in qcompass-core, which this lane does not own; the diff is handed over.\n- LOW: phase3_verdict._discover_domains falls back to a fixed list of eight names if reading the registry raises, which the new domain count cannot tell from eight real plugins.\n- LOW: a DATABASE_URL for MySQL, or with a host label over 63 characters, still ends qcompass-bench in a traceback. I found these while probing and left them as unrealistic input.\n- While gcp-gpu builds, the next deploy to the same environment waits for it, up to 60 minutes."
+ },
+ {
+  "items": [
+   {
+    "id": "r2-capabilities-9",
+    "verdict": "closed",
+    "evidence": "test_cli_without_database.py: 7 failed, 1 passed on the base sources (d125ed4); 1 failed, 7 passed on 62380e4 (the new unreadable-URL case); 8 passed on d39716d. By hand with the first verifier's URL ('postgresql://postgres:Tr0ub4@dor:secretTail9@db.example.invalid:5432/postgres'), `run --domain chemistry --instance h2` prints the h2 row (-1.13728), then '1 of 1 results not recorded: ArgumentError (is DATABASE_URL a database URL, its password percent-encoded?)', exit 1. `report` and `leaderboard` print 'leaderboard not read: ArgumentError (...)', exit 1. No part of the password appears. Another way: I ran `leaderboard` with 22 more malformed URLs (unescaped @ : ? / # % and a newline, quoted URL, bad port, bad IPv6, unknown scheme, bare password). Every one gave one line, exit 1, no traceback and no password. URLs that name another driver still end in a traceback; that is the LOW in findings."
+   },
+   {
+    "id": "critic-verdict-workflow",
+    "verdict": "closed",
+    "evidence": "test_verdict_workflow.py: 4 failed on the base, 4 passed on the head. The earlier LOW is fixed. In a fresh copy of the head, uv prints ' + qfull-hep @ file:///...' for all 13 workspace packages, and the test passes (4 passed). With the old regex put back, the same copy gives 1 failed, 3 passed. The check can still fail: with the step changed to `uv sync --frozen --package qcompass_bench`, the sync test is red. phase3-verdict.yml has not changed since da00263, where the first verifier ran every step."
+   },
+   {
+    "id": "critic-cuda-build",
+    "verdict": "closed",
+    "evidence": "test_deploy_gpu_worker.py: 14 failed on the base; 2 failed, 12 passed on 62380e4 (maxScale and run.services.list); 14 passed on the head. My own probe ran the two scripts taken from deploy.yml against fake docker and gcloud. GPU_MIN_INSTANCES 0 and 00: not wanted, no call. 1 and 01: built and deployed. 2, 08, 10 and 99999999999999999999: refused with the error that names maxScale, no docker or gcloud call. -1, empty and '1 ': refused in the earlier step. With maxScale unquoted or removed, the deploy is refused ('maxScale ... is missing'). With maxScale 10, 9 and 10 pass and 11 is refused. deployment.md now grants run.services.list on the project. I read gcloud 570.0.0's source: with --region, `run services list` calls namespaces/{project}/services. That is a call on the project, so the new sentence is right, although the evidence file quotes the path of the call made without --region. The image is still unbuilt (CI-PENDING), as P3-07.md says."
+   },
+   {
+    "id": "sec-api-3",
+    "verdict": "closed",
+    "evidence": "Nothing in ci.yml or the test has changed since da00263. test_physics_label_gate.py: 11 failed on the base, 11 passed on the head. It also passes on the merge with build/w1-g1-results. The step still runs in the required `licence gate` job and reads the labels from the API. ucglef1-drift-alarm.yml is not in the diff."
+   },
+   {
+    "id": "sec-api-4",
+    "verdict": "closed",
+    "evidence": "Unchanged since da00263. test_ci_actions_pinned.py: 3 failed, 9 passed on the base (codeql, e2e-baselines, phase3-verdict); 12 passed on the head. Another way: putting `actions/checkout@v4` back in codeql.yml gives 1 failed, 11 passed. actionlint on every workflow (shellcheck off): exit 0."
+   },
+   {
+    "id": "r2-capabilities-17",
+    "verdict": "closed",
+    "evidence": "Unchanged since da00263. test_readme_claims.py: 2 failed on the base, 2 passed on the head."
+   },
+   {
+    "id": "r2-capabilities-15",
+    "verdict": "closed",
+    "evidence": "Unchanged since da00263. test_agent_demo_notebook.py: 1 failed on the base, 1 passed on the head. It is closed by the brief's second option: the notebook is labelled broken until P1-11, not repaired."
+   },
+   {
+    "id": "r16-claims-4",
+    "verdict": "closed",
+    "evidence": "The last open part has been applied. Row P4-01 of PROGRESS.md on origin/build/w1-foundations at 1a26dde now reads 'every @endpoint annotation (24 at Gate 1), 22 fixtures'. The merge of this head with that branch is clean and keeps the row, and grep counts 24 annotations in src/services. In the merged tree, P3-05.md says 12 passed, P3-03.md says provenance-<job>-<attempt>.json, and P1-04.md's first Status line is DONE. 'cuda-image-r11' is gone from .github, docker and docs/qcompass. test_security_gate1_release_r3b.py: 1 failed, 5 passed on the base; 6 passed on the head."
+   },
+   {
+    "id": "d23-preprint-release",
+    "verdict": "closed",
+    "evidence": "Unchanged since da00263; the base already had the fix (9a7a645), so the test passes there too. test_docs_site_scripts.py: 5 passed on the head. With mkdocs.yml from before 9a7a645: 1 failed, 4 passed. With `<a href=\"paper/preprint.md\">` added to index.md: 1 failed, 4 passed."
+   }
+  ],
+  "findings": [
+   {
+    "severity": "LOW",
+    "kind": "pre-existing",
+    "file": "packages/qcompass-bench/src/qcompass_bench/store.py",
+    "line": 53,
+    "summary": "A DATABASE_URL that names another SQLAlchemy driver still ends `run` and `leaderboard` in a traceback, and `run` prints no rows. The README sentence does not cover this. The lane reported only the MySQL and long-host forms, and only in its report, not in its lane notes.",
+    "scenario": "Input: DATABASE_URL='postgresql+psycopg2://u:hunter2@127.0.0.1:9/db', then `qcompass-bench run --domain chemistry --instance h2`. Output on d39716d: exit 1, a Rich traceback ending in \"ModuleNotFoundError: No module named 'psycopg2'\", no h2 row. `postgresql+asyncpg://...` and `mysql://...` do the same; `sqlite://` ends in a TypeError. A host label of 70 characters ends in UnicodeEncodeError, also with no row. qcompass_core.db.sqlalchemy_url rewrites only postgres:// and postgresql://, so these forms reach create_engine unchanged. create_engine then raises ImportError or TypeError, and the handlers catch only ValueError and SQLAlchemyError. The long host label fails later, when connecting. No password was printed in any of these runs. It is LOW because the documented Supabase connection string starts with postgresql://, which works, and because nothing leaks. packages/qcompass-bench/README.md:31-34 says `run` still prints its rows when the database does not answer.",
+    "fix": "Fix it with the residual g1api-bad-database-url. In qcompass_core.db.engine_from_env, turn ValueError, ImportError and TypeError from create_engine into ArgumentError with the fixed text, or rewrite any postgresql+<driver>:// to psycopg. In run_and_record, keep the rows if recording raises anything else, such as UnicodeError. Until then, add these forms to that residual's row in PROGRESS.md."
+   }
+  ],
+  "rules": "I reviewed origin/build/w1-foundations...d39716d, mainly what changed since da00263. The merge 62380e4 is byte-identical to git's automatic merge, so fbc158c is the only commit that changes code. The repair closes the earlier LOWs, the NIT and the open part of r16-claims-4. No HIGH or MEDIUM found.\n\nR2: nothing dropped. The repair adds one refusal (GPU_MIN_INSTANCES above maxScale), one documented permission and one error conversion. The first pass's removals and their replacements are unchanged in docs/build/lanes/W1-g1-ops.md.\n\nR4: no skip, xfail or loosened tolerance.\n- The GPU test's working value went from 2 to 1, because the manifest's maximum is 1. A new test asserts that maximum + 1 is refused before any docker or gcloud call.\n- The password check is stricter: it refuses any part of the password, not only its end.\n- The sync test's regex accepts one more form of uv output and still goes red on the old sync command.\n\nR5: PLAN, LOOP, LEDGER, PROGRESS, the ratchet, backend/audit/physics, golden.lock, the drift alarm and the screenshots are not in the lane's diff.\n\nR6, R7: no physics value, fixture or result added or changed. The h2 figure is computed at run time.\n\nR9: the error text is fixed and the password no longer appears in any qcompass-bench output I tried. The router's CalibrationCache() still quotes the end of the password (shown: \"invalid literal for int() with base 10: 'secretTail9@db.example.invalid:5432'\"). The lane reported this and handed over a diff for qcompass-core. I applied that diff in a scratch copy and the router then raises ArgumentError with the fixed text.\n\nSuites I ran:\n- Lane worktree, pytest packages: 418 passed, 7 skipped.\n- Lane worktree, eight backend workflow, deploy and docs test files: 107 passed.\n- Lane worktree, the hung-handler test (g1api-worker-test-timing) alone: 1 passed.\n- Merged with build/w1-g1-results at 376ed57: qcompass-bench and qcompass gave 93 passed plus 24 release-build tests; the deploy, label, pinning and security_gate1 files gave 98 passed.\n- ruff, prettier and actionlint: exit 0.\n- scripts/loop_invariants.sh: eight of nine checks pass. `secrets` failed in my run because gitleaks was not on PATH.\n- gitleaks run directly over all branches: exit 1 with one hit, backend/tests/test_domain_results.py:311 in 3113e66. That commit belongs to G1-RESULTS and is not in this head. The line is a comment, and G1-RESULTS's .gitleaksignore lists it. This head's own history: exit 0.\n\nNot run: the full backend suite (the lane reports 1561 passed and 1 failed, the timing test above) and the frontend suites; the lane changes no file under src/. CI has never run on this head (no check runs). Nothing was checked against real Google Cloud.\n\nMerging: git merge-tree is clean against w1-foundations (1a26dde), w1-g1-results, w1-g1-fe, w1-g1-phys and w1-r5caps. The unscoped secrets check stays red on this branch until G1-RESULTS is merged. The coordinator still has to fold this lane's corrected tests, removals and Decision-by-build proposals into LEDGER.md, and add the residuals named only in the lane's report to PROGRESS.md. My scratch copies are deleted and the lane worktree is clean at d39716d."
+ }
+]

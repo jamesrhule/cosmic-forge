@@ -24,12 +24,21 @@ qcompass-bench report --since 7d              # markdown report
 qcompass-bench leaderboard                    # every recorded run
 ```
 
+`run` needs no database. It computes and prints its rows; without
+`DATABASE_URL` it then says
+`BLOCKED-ON-JAMES:DATABASE_URL: <n> of <n> results not recorded` and exits 0.
+`report` and `leaderboard` read recorded runs, so without `DATABASE_URL` they
+print the same marker and exit 0. When `DATABASE_URL` is set but cannot be read
+as a URL, or the database does not answer or is not migrated, `run` still
+prints its rows and all three exit 1 with one line that names the error, never
+the URL.
+
 ## Leaderboard schema
 
 Supabase Postgres table `public.bench_runs` (P3-01; migration
 `supabase/migrations/20261031170000_qcompass_package_stores.sql`). The CLI
-and `LeaderboardStore()` connect with `DATABASE_URL`; a missing URL reports
-`BLOCKED-ON-JAMES:DATABASE_URL`. Workers inject their engine with
+and `LeaderboardStore()` connect with `DATABASE_URL`; without it
+`LeaderboardStore()` raises `BLOCKED-ON-JAMES:DATABASE_URL`. Workers inject their engine with
 `LeaderboardStore(engine)`. Anyone may read the table (RLS); only the
 service role writes.
 

@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING, Any
 
 from qcompass_core.db import engine_from_env
 from sqlalchemy import text
+from sqlalchemy.exc import ArgumentError
 
 if TYPE_CHECKING:  # pragma: no cover
     from sqlalchemy import Engine
@@ -47,7 +48,14 @@ class LeaderboardStore:
     """Append-only Postgres store for bench runs."""
 
     def __init__(self, engine: Engine | None = None) -> None:
-        self._engine = engine if engine is not None else engine_from_env()
+        if engine is None:
+            try:
+                engine = engine_from_env()
+            except ValueError:
+                # SQLAlchemy's text quotes what it took for the port, which
+                # can be the end of an unescaped password (R9).
+                raise ArgumentError("DATABASE_URL cannot be read as a URL") from None
+        self._engine = engine
 
     def record(self, entry: BenchEntry) -> int:
         started_at = entry.started_at

@@ -31,42 +31,65 @@ permissions:
   issues: write
   pull-requests: write
 
+env:
+  # As in ci.yml.
+  UV_VERSION: "0.11.32"
+  PYTHON_VERSION: "3.12"
+
 jobs:
   verdict:
     name: run-verdict
     runs-on: ubuntu-22.04
     timeout-minutes: 20
+    env:
+      REPORT: .acceptance/verdict/verdict_report.md
+      # The eight domains of PLAN Part 7. Fewer means a plugin is not
+      # installed, and a report that leaves a domain out says nothing about it.
+      MIN_DOMAINS: "8"
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: astral-sh/setup-uv@v3
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+        with:
+          version: ${{ env.UV_VERSION }}
           enable-cache: true
 
       - name: Set up Python 3.12
-        run: uv python install 3.12
+        run: uv python install "$PYTHON_VERSION"
 
+      # The verdict covers the installed `qcompass.domains` plugins, so every
+      # workspace package is installed, from the lock. `--package
+      # qcompass_bench` alone installs none of them.
       - name: Sync workspace
-        run: uv sync --package qcompass_bench || uv sync
+        run: uv sync --frozen --no-dev --all-packages --extra qcompass
 
       - name: Run verdict pipeline
-        id: verdict
         env:
           QCOMPASS_VERDICT_CUTOFF_DAYS: ${{ inputs.cutoff_days || '90' }}
           QCOMPASS_VERDICT_QA_OVERRIDES: ${{ inputs.quantum_advantage }}
         run: |
-          mkdir -p .acceptance/verdict
-          uv run python -m qcompass_bench.cli verdict run \
+          uv run --no-sync python -m qcompass_bench.cli verdict run \
             --cutoff-days "${QCOMPASS_VERDICT_CUTOFF_DAYS}" \
-            --out-dir .acceptance/verdict \
+            --out-dir "$(dirname "$REPORT")" \
             ${QCOMPASS_VERDICT_QA_OVERRIDES:+--quantum-advantage "$QCOMPASS_VERDICT_QA_OVERRIDES"}
-          echo "report_md=.acceptance/verdict/verdict_report.md" >> "$GITHUB_OUTPUT"
 
       - name: Upload verdict report
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: verdict-report
           path: .acceptance/verdict/verdict_report.*
+
+      - name: every domain is reported
+        run: |
+          set -euo pipefail
+          count="$(awk -F'|' '$3 ~ /^ \*\*(DELIVERED|PENDING|FAILED)\*\* $/ {n++} END {print n+0}' "$REPORT")"
+          echo "$count domains reported"
+          if [ "$count" -lt "$MIN_DOMAINS" ]; then
+            echo "::error::the verdict report covers $count domains, not $MIN_DOMAINS: a domain plugin is not installed"
+            exit 1
+          fi
 
       - name: Open / update FAILED-domain issues
         if: ${{ always() }}
@@ -78,16 +101,19 @@ jobs:
             echo "::warning::gh CLI not available; skipping issue creation."
             exit 0
           fi
-          REPORT="${{ steps.verdict.outputs.report_md }}"
           [ -s "$REPORT" ] || { echo "no report"; exit 0; }
-          # Extract FAILED domains from the markdown table.
-          grep -E '^\| [a-z._]+ \| \*\*FAILED\*\* \|' "$REPORT" \
-            | awk -F '|' '{ gsub(/ /,"",$2); print $2 }' \
-            | while read -r domain; do
-                title="Phase-3 FAILED: ${domain} — descope candidate"
-                body="The Phase-3 verdict for \`${domain}\` is FAILED past the configured cutoff. Review the bundled \`verdict_report.md\` artifact and decide between (a) move-to-research auto-PR, (b) reset green-since anchor with a fresh audit, or (c) extend the cutoff."
-                gh issue list --search "$title in:title" --state open --json number \
-                  | jq -e '.[0]' > /dev/null \
-                  || gh issue create --title "$title" --body "$body" \
-                                     --label phase-3,verdict,descope-candidate
-              done
+          # awk, not grep: grep exits 1 when no domain is FAILED, the normal month.
+          failed="$(awk -F'|' '$3 == " **FAILED** " {gsub(/ /, "", $2); print $2}' "$REPORT")"
+          [ -n "$failed" ] || { echo "no FAILED domain"; exit 0; }
+          # `gh issue create` refuses a label the repository does not have.
+          for label in phase-3 verdict descope-candidate; do
+            gh label create "$label" 2>/dev/null || true # it exists already
+          done
+          for domain in $failed; do
+            title="Phase-3 FAILED: ${domain} — descope candidate"
+            body="The Phase-3 verdict for \`${domain}\` is FAILED past the configured cutoff. Review the bundled \`verdict_report.md\` artifact and decide between (a) move-to-research auto-PR, (b) reset green-since anchor with a fresh audit, or (c) extend the cutoff."
+            gh issue list --search "$title in:title" --state open --json number \
+              | jq -e '.[0]' > /dev/null \
+              || gh issue create --title "$title" --body "$body" \
+                                 --label phase-3,verdict,descope-candidate
+          done

@@ -4,8 +4,9 @@
 # Same environment and targets as docker/Dockerfile.cpu, on NVIDIA's CUDA
 # 12.6 + cuDNN runtime (Ubuntu 24.04), with JAX's CUDA 12 plugin added:
 #   --target worker  -> qcompass-worker (gpu variant; deploy/qcompass-worker-gpu.yaml)
-#   --target api     -> API on the CUDA base (default target; release-please's
-#                       ghcr.io/jamesrhule/qcompass-runtime:cuda12)
+#   --target api     -> API on the CUDA base (default target)
+# Never published (LEDGER Decision-by-build 5: NVIDIA's own licences, R11);
+# deploy.yml pushes it only to the environment's private Artifact Registry.
 #
 # Pinned: CUDA base by digest; CPython 3.12.13 from uv's managed
 # python-build-standalone (portable, so it runs on Ubuntu's glibc; 3.12.13 is
@@ -16,7 +17,8 @@
 # Non-root user `qcompass` (uid 10001).
 #
 # CI builds the CPU images only; this file is checked with
-# `docker build --check` (see .github/workflows/ci.yml, job `images`).
+# `docker build --check` (see .github/workflows/ci.yml, job `images`). It is
+# first built by deploy.yml's GPU job, once GPU_MIN_INSTANCES is above 0.
 
 ARG CUDA_IMAGE=nvidia/cuda:12.6.3-cudnn-runtime-ubuntu24.04@sha256:8aef630a54bc5c5146ae5ce68e6af5caa3df0fb690bb91544175c91f307e4356
 ARG UV_IMAGE=astral/uv:0.11.32@sha256:df4cae8f3a96d175e2e5f992e597550000edbe78fdc2594d5cd8de1a217f504c

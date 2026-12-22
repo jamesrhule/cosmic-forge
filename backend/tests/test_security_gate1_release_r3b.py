@@ -7,8 +7,9 @@ and publish nothing R11 has not cleared.
   failed build, so a partial set could be published.
 - c6-cuda12 residual, publish-docker pushed
   ghcr.io/jamesrhule/qcompass-runtime:cuda12, which carries NVIDIA's CUDA and
-  cuDNN base and nvidia-*-cu12 wheels under NVIDIA's own licences. Until
-  James answers BLOCKED-ON-JAMES:cuda-image-r11 it is not published.
+  cuDNN base and nvidia-*-cu12 wheels under NVIDIA's own licences. It is not
+  published: LEDGER Decision-by-build 5 settled what was
+  BLOCKED-ON-JAMES:cuda-image-r11 (r16-claims-4).
 """
 
 from __future__ import annotations
@@ -142,12 +143,14 @@ def test_publish_pypi_hides_no_failure() -> None:
         assert not re.search(r"\|\|\s*(true|:)\b", str(st.get("run", ""))), st.get("run")
 
 
-def test_cuda12_image_is_not_published_while_r11_is_open() -> None:
+def test_cuda12_image_is_not_published() -> None:
     job = _wf()["jobs"]["publish-docker"]
     matrix = job["strategy"]["matrix"]
     excluded = [e.get("flavour") for e in matrix.get("exclude", [])]
     published = [f for f in matrix["flavour"] if f not in excluded]
     assert published == ["cpu"], f"publish-docker pushes {published}"
     runs = " ".join(str(st.get("run", "")) for st in job["steps"])
-    assert "BLOCKED-ON-JAMES:cuda-image-r11" in runs, "the release says why cuda12 is missing"
+    assert "Decision-by-build 5" in runs, "the release says why cuda12 is missing"
+    text = RELEASE.read_text(encoding="utf-8")
+    assert "cuda-image-r11" not in text and "until James" not in text, "decided, not blocked"
     assert (REPO / "docker" / "Dockerfile.cuda12").exists(), "the image itself stays (R2)"
