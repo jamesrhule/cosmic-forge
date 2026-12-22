@@ -13,6 +13,7 @@ The arguments are DVC's own. What this adds:
 
 from __future__ import annotations
 
+import json
 import os
 import sys
 import tempfile
@@ -46,8 +47,11 @@ def main(arguments: list[str]) -> int:
             "DVC_SYSTEM_CONFIG_DIR": str(Path(home) / "system"),
             "DVC_SITE_CACHE_DIR": str(Path(home) / "cache"),
         }
+        import sqltrie.serialized
         from dvc.cli import main as dvc
 
+        # Without orjson (pyproject.toml says why) sqltrie 0.12.0 calls json.load on a string.
+        sqltrie.serialized.json_loads = json.loads
         return dvc(arguments)
 
 

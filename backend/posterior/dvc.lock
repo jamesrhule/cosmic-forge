@@ -5,8 +5,8 @@ stages:
     deps:
     - path: ../../gpl-runners/cobaya/run.py
       hash: md5
-      md5: a5a30a7c356e3ea9a86c66350db0486a
-      size: 2165
+      md5: c6c45dcc0b6e20035af85bb253c610d4
+      size: 2376
     - path: ../../gpl-runners/cobaya/uv.lock
       hash: md5
       md5: 39e8b4e7f87f903d25474010611b7687
@@ -17,8 +17,8 @@ stages:
       size: 1149
     - path: ../configs/posterior_v2.yaml
       hash: md5
-      md5: 23f14c96953ee4a11e20b89e884bf944
-      size: 3652
+      md5: 7f919457759694cb42453accd46892f1
+      size: 3747
     - path: ../src/ucgle_f1/m2_scalar/natural.py
       hash: md5
       md5: 3083922f7c0dbc3df36935bb7b3b9774
@@ -37,19 +37,19 @@ stages:
       size: 14743
     - path: ../src/ucgle_f1/m7_infer/inference.py
       hash: md5
-      md5: 845cb28d80096232b977dd2ae96d34b4
-      size: 7162
+      md5: 4f3e5085b29d4c9308dc6fda80f2b251
+      size: 7285
     - path: ../src/ucgle_f1/m7_infer/posterior.py
       hash: md5
-      md5: 0739f7420a02e3fa7ab0d3041a1f1dc6
-      size: 13538
+      md5: c3c8c00258a8cabc7318485cbfbf0cba
+      size: 13648
     outs:
     - path: samples
       hash: md5
-      md5: 01527c736cc54ff739c6611a64ff1c39.dir
-      size: 1211111
+      md5: 75f7161a968f2db9432f918b0f86accb.dir
+      size: 2272464
       nfiles: 2
     - path: summary.json
       hash: md5
-      md5: 62f641b128e1f57f12229192fbe3d129
-      size: 8078
+      md5: b8db5037fb3074b526074096e63ccca5
+      size: 8134

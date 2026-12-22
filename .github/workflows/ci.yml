@@ -75,7 +75,9 @@ jobs:
           # GPL packages that only gpl-runners/ locks or will lock (P1-06, P1-09,
           # P2-06). They run as separate processes and are in nothing we
           # distribute: backend/tests/test_gpl_boundary.py checks every other lock.
-          allow-dependencies-licenses: pkg:pypi/healpy, pkg:pypi/cosmogw, pkg:pypi/py-bobyqa, pkg:pypi/pygit2, pkg:pypi/grandalf, pkg:pypi/block2
+          # asyncssh (EPL-2.0 or GPL) and dulwich (Apache-2.0 or GPL) come with DVC; the
+          # action refuses them for the licence we do not choose.
+          allow-dependencies-licenses: pkg:pypi/healpy, pkg:pypi/cosmogw, pkg:pypi/py-bobyqa, pkg:pypi/pygit2, pkg:pypi/grandalf, pkg:pypi/asyncssh, pkg:pypi/dulwich, pkg:pypi/block2
 
   licences:
     name: licence gate

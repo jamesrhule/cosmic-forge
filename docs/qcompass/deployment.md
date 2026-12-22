@@ -231,6 +231,13 @@ from `main`.
   `python -m ucgle_f1.db.migrate up`, which the images contain) once the GA
   project exists.
 
+### Samples of the posterior
+
+The samples behind `backend/posterior/summary.json` go to the private bucket `dvc-store`, which the
+migrations create and no client can reach. No service writes them. An operator does, from a checkout
+with DVC's own environment installed and `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` set, because
+the images may not contain DVC (it needs GPL packages). `backend/posterior/README.md` has the commands.
+
 ## Runtime configuration
 
 The images run as user `qcompass` (uid 10001), Python 3.12 pinned by exact

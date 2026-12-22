@@ -53,7 +53,8 @@ data:
 bilby: {nlive: 1000, dlogz: 0.1}
 
 cobaya:
-  Rminus1_stop: 0.01
+  # The means then scatter from seed to seed by 0.04 of the posterior's width (0.07 at 0.01).
+  Rminus1_stop: 0.003
   max_samples: 200000
   # The widths of the first steps; Cobaya learns the shape of the posterior from there. The
   # chain starts at V2's own three numbers.

@@ -124,6 +124,6 @@ def test_jobs_and_dependency_review_settings_are_unchanged() -> None:
         # of every other lock.
         "allow-dependencies-licenses": (
             "pkg:pypi/healpy, pkg:pypi/cosmogw, pkg:pypi/py-bobyqa, pkg:pypi/pygit2,"
-            " pkg:pypi/grandalf, pkg:pypi/block2"
+            " pkg:pypi/grandalf, pkg:pypi/asyncssh, pkg:pypi/dulwich, pkg:pypi/block2"
         ),
     }

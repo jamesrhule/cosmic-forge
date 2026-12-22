@@ -59,7 +59,10 @@ def test_every_lock_and_every_fork_in_it_is_read() -> None:
                 tuple(line.split()[0].split("==")) for line in text.splitlines() if "==" in line
             }
         assert pins and pins <= found, path
-    assert len([v for n, v in found if n == "antlr4-python3-runtime"]) == 2
+    # The product's lock has two forks, each with its own antlr4 (DVC's lock has a third).
+    product = tomllib.loads((REPO / "uv.lock").read_text(encoding="utf-8"))["package"]
+    forks = {(p["name"], p["version"]) for p in product if p["name"] == "antlr4-python3-runtime"}
+    assert len(forks) == 2 and forks <= found
 
 
 def test_an_advisory_fails_and_its_two_ids_are_one(capsys: pytest.CaptureFixture[str]) -> None:

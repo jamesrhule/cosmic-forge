@@ -7,6 +7,10 @@ dependencies = ["dvc==3.67.1"]
 
 [tool.uv]
 package = false
+# DVC reads its own JSON with orjson where it is installed and with the standard library
+# elsewhere (dvc_data/json_compat.py). No release of orjson is without a high or critical
+# advisory (GHSA-x24x-6cph-g679, GHSA-8w9h-qcf8-jg86), so it is not installed.
+exclude-dependencies = ["orjson"]
 
 # The strong-copyleft distributions in this lock. ci.yml's dependency review
 # allows exactly these names; backend/tests/test_gpl_boundary.py keeps them out
