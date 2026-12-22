@@ -15,6 +15,7 @@ problem before it counts as a run.
 from __future__ import annotations
 
 import math
+import os
 import re
 from typing import Any
 
@@ -37,7 +38,8 @@ _REFERENCE = re.compile(r"\d{1,4}")
 # Not X.e, which PySCF takes for xenon in one place and for a ghost in another.
 _SYMBOL = re.compile(r"(?![Xx][^A-Za-z]+[Ee])[A-Za-z0-9][A-Za-z0-9@^_.:-]{0,31}")
 # A name PySCF ships (6-311++G(d,p), def2-SVP, cc-pVDZ@2s1p): no line break, '/' or '.',
-# so never basis data and never a path.
+# so never basis data and never a path. The name of a file in the working directory still
+# fits; _names_a_file refuses that.
 _BASIS_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9 +*()@,_-]{0,63}")
 # Values on each line of a Z-matrix after the symbol: (reference, number) pairs.
 _ZMATRIX_VALUES = (0, 2, 4)
@@ -119,6 +121,12 @@ def _from_zmatrix(rows: list[list[str]]) -> Atoms:
     return atoms  # type: ignore[return-value]
 
 
+def _names_a_file(basis: str) -> bool:
+    """Whether PySCF would open a file for this name, and evaluate the numbers in it."""
+    name = basis[3:] if basis.lower().startswith("unc") else basis
+    return os.path.isfile(name.split("@")[0])
+
+
 def _without_label(symbol: str) -> str:
     """'Rn12' and 'Rn@2' as 'Rn', 'X-H1' as 'X-H'. One basis set is used for every atom, so a
     label changes nothing except how often PySCF reads that basis set."""
@@ -135,7 +143,7 @@ def build_molecule(geometry: str, basis: str | None, *, charge: int = 0, spin: i
     from pyscf import gto
 
     atoms = parse_geometry(geometry)
-    if not isinstance(basis, str) or not _BASIS_NAME.fullmatch(basis):
+    if not isinstance(basis, str) or not _BASIS_NAME.fullmatch(basis) or _names_a_file(basis):
         raise InvalidMoleculeError("basis", "must be the name of a basis set, such as sto-3g or cc-pvdz")
     try:
         symbols = [_without_label(symbol) for symbol, _ in gto.format_atom(atoms)]

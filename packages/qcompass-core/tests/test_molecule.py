@@ -62,6 +62,20 @@ def test_a_file_is_never_opened(tmp_path: Path, monkeypatch: pytest.MonkeyPatch)
             build_molecule(H2, name)
 
 
+@pytest.mark.parametrize("basis", ["notes", "notes@1s", "uncnotes", "Unc notes"])
+def test_a_basis_that_is_a_file_s_name_is_not_read(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, basis: str,
+) -> None:
+    """PySCF looks for a file of that name in the working directory first, and evaluates its numbers."""
+    marker, expression = _marker(tmp_path)
+    for name in ("notes", " notes"):
+        (tmp_path / name).write_text(f"H S\n1.0 {expression}\n")
+    monkeypatch.chdir(tmp_path)
+    with pytest.raises(InvalidMoleculeError, match="must be the name of a basis set"):
+        build_molecule(H2, basis)
+    assert not marker.exists()
+
+
 @pytest.mark.parametrize("text", [
     "O 0 0 0.1173; H 0 .7572 -0.4692; H 0 -0.7572 -4.692e-1",
     "9,0,0,0; h@1 0 0 1.",
