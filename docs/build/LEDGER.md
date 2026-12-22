@@ -281,6 +281,18 @@
   - **The decision.** `MIN_DOMAINS` is 8, and the workflow creates its own three labels when a domain is FAILED.
   - **Why.** The sync installed no plugin, so the report had no domain in it, and the repository did not have the labels the issue step asks for.
   - **Pinned by.** `packages/qcompass-bench/tests/test_verdict_workflow.py`.
+- **[Decision-by-build 101] A custom potential's constants are measured on the object sympy built; nothing is predicted from the source.** (lane R5-CAPS, decision 17 of `docs/build/lanes/W1-r5-caps.md`)
+  - **Why.** Three rounds of predicted floors were each unsound somewhere and refused honest potentials where nothing could be proved.
+  - **What comes with it** (the lane's numbers; each is explained and pinned there):
+    - 18: a number that cannot be told from 0 at 4096 bits counts as possibly 0;
+    - 19: 2 s of CPU to build and 4 s to compile, refused with a message;
+    - 20: V, V' and V'' must be finite real numbers at the starting field value; V'' only if that can be seen within a CPU second;
+    - 21, F1, F3: integer powers over 100,000 bits, roots of an integer over 4096 bits and primality tests of one are refused where sympy computes them, inside a custom potential's build and compile only;
+    - 22 to 24: float64's limits are for numbers, not for expressions that still hold symbols; long exact integers and large Float terms in an exponent are written so that float64 evaluates them;
+    - 3, 7, 10, 13, 14: literals below 1e-1000 refused; a Float times a surd is one Float; `exp(k*log(x))` capped at |k| ≤ 64; a zero literal is `Float(0)`.
+  - **Pinned by.** `backend/tests/test_r5_caps_round3.py`, `test_r5_caps_round4.py` and the 199 honest potentials in `backend/tests/honest_potentials.txt`.
+- **[Decision-by-build 102] The editor's linter agrees with the backend on shape.** (lane R5-CAPS, decisions 8, 9, 15 and 16) It checks grammar, argument counts, names as Python reads them, and the backend's length, node and depth limits; magnitudes stay with the backend. The preview names the field to fill in and never clamps. Pinned by the backend-generated vectors (`scripts/gen_potential_vectors.py`) and `potential-preview-chart.test.tsx`.
+- **[Severity of the last R5-CAPS finding, 2026-12-22] F3 is LOW by LOOP §5.4, and fixed.** The verifier's brief called an accepted expression that blocks a worker MEDIUM. The measured effect was one tenant's own job failing after up to a minute of its own compute; the submit check stops at 10 s with a share per tenant, and no wrong number was shown. LOOP allows a third further round only for a HIGH, so no review round was started for the fix; its tests fail before it and the verifier's nine payloads were replayed.
 - **[Decision 23 applied, 2026-12-21] Labels, citations and wording** (branch `build/w1-decision23`, from `80ddc50`).
   - **What 6.1e-10 is.** Planck 2018 (arXiv:1807.06209), Table 2, TT,TE,EE+lowE+lensing: Ω_b h² = 0.02237 ± 0.00015. That paper prints no η_B. With η₁₀ = 273.754 Ω_b h² (Fields et al., arXiv:1912.01132, Eq. A24) it gives (6.12 ± 0.04)e-10, and the code keeps two figures (`m8_agent/runs.py::OBSERVED_ETA_B`).
   - **The validation row.** The worker's row was `{id: "V2", label: "Kawai-Kim 1702.07689", arxivId: "1702.07689"}`. It is now `{id: "OBS", label: "Observed η_B (Planck 2018)", arxivId: "1807.06209"}`.
@@ -2154,6 +2166,13 @@ and the M8 `/ws/qcompass/...` route already use.
   - `backend/tests/test_docs_site_scripts.py::test_the_preprint_and_its_bibliography_stay_out_of_the_site` (tightened).
     - Old: refuses an inline link to `paper/` or `references.bib`. New: refuses any mention of the two paths.
     - Why: a link by reference or as HTML passed. It has no exception for a sign-off: bringing the pages back means changing the test, with a "Corrected tests" entry that quotes James's sign-off.
+- **[R5-CAPS] No assertion merged before the lane was changed; the lane's own tests were corrected as its design changed** (lane notes `docs/build/lanes/W1-r5-caps.md` → "Corrected tests").
+  - `test_r5_caps_potential_bounds.py::_bounds`: read `_floor(bound), bound.hi` of the old checker, now `size.lo, size.hi` of the measured size. The assertion, that the 400-digit value lies between them, is unchanged.
+  - `test_r5_2_the_quadratic_floor_needs_a_whole_sum_with_no_real_root` (4 refusals) → `test_r5_2_a_sum_with_a_real_root_or_cancelling_symbols_is_measured`: the four are accepted with the value of their formula. They were refused only because no floor could be predicted; `exp(-1/(phi**2 - 2*phi + 1))` holds no large number.
+  - `test_r5_9_exp_of_k_log_x_keeps_its_factor_cap_with_the_i_pi_term`: `exp(16*log(phi))` refused → equals `phi**16`; 65, -10**30 and 65 inside a sum are refused.
+  - `test_r5_3_sin_of_a_large_real_product_of_two_imaginary_factors_is_accepted_quickly`: refused → accepted with |value| at most 1; the argument is the real number -1e218.
+  - `test_r5_caps_round3.py::test_d1_d2_numbers_no_cap_allows_are_refused_quickly`: 8 of 25 payloads moved to `test_r5_caps_round4.py::test_e2_e6_*` and `::test_e6_*`, accepted with their value at rel 1e-12. The finding was the hang, which the new tests cover.
+  - Child processes are timed in CPU seconds instead of wall seconds (`backend/tests/potential_child.py`), because the limits in the code are CPU limits.
 
 ## Removals with replacement
 
@@ -2365,3 +2384,7 @@ and the M8 `/ws/qcompass/...` route already use.
   - `run_bench()` raising `DatabaseNotConfigured` before it computed anything → a warning after it has.
   - `packages/qcompass/README.md`: "DELIVERED domains" and its cosmology entry → "Included domains" and a sentence on where cosmology runs.
   - `docs/qcompass/deployment.md`: the question to James about publishing the cuda12 image → Decision-by-build 5's answer.
+- **[R5-CAPS]** (lane notes `docs/build/lanes/W1-r5-caps.md` → "Removals with replacement")
+  - `m2_scalar/potentials.py`: `_Bound`, `_Checker`, `_build` and every predicted floor (Float gap, trig, log, tanh, expm1, cos, quadratic, sum) → `_Builder`, which measures each constant as sympy built it, with `number_size.Sizes` and `exact_powers.limited_powers`.
+  - `src/lib/potentialValidator.ts`: the regex rules (`LEGACY_DEF`, `RETURN_LINE`, `STATEMENT`, `KEYWORD`, `COMPARISON`, `OPERATOR`, `ATTRIBUTE`, `UNCALLED`) → a tokenizer, `legacyDef` and `lintExpression`. The exported API and the pinned messages are the same.
+  - `sp.lambdify(..., modules=backend)` for a custom potential → `float64_function`, the same code except for integers a float64 cannot hold.

@@ -171,8 +171,8 @@ Found by the final Gate 1 reviews of 2026-12-21 (`evidence/gate1-round2/gate1-fi
 | g1api-validation-500 | LOW | A lone surrogate in a validated body answers 500, because the 422 handler echoes the refused input (api_errors.py). | G1-RESULTS | FIXED `0858f1b` |
 | g1api-worker-test-timing | LOW | test_l3_hung_handler_is_abandoned_and_the_job_fails_with_job_timeout gives its handler 0.5 s to reach Postgres and fails under load. | G1-RESULTS | FIXED `0858f1b` |
 | g1res-unconverged | HIGH | A CCSD(T) run whose solver stopped before it converged was shown as a normal total energy (R7). Every PySCF solver call now needs its convergence check, and a test finds one without it. | coordinator | FIXED `packages/qfull-chemistry/tests/test_convergence.py` |
-| caps-D1 | MEDIUM | The custom-potential checker applies the Float spacing floor to values where a Float cancelled exactly (potentials.py). | R5-CAPS | OPEN |
-| caps-D2 | MEDIUM | The custom-potential checker takes a sum with one Float for a Float when an exact term can cancel it (potentials.py). | R5-CAPS | OPEN |
+| caps-D1 | MEDIUM | The custom-potential checker applies the Float spacing floor to values where a Float cancelled exactly (potentials.py). | R5-CAPS | FIXED `c27fc7b` |
+| caps-D2 | MEDIUM | The custom-potential checker takes a sum with one Float for a Float when an exact term can cancel it (potentials.py). | R5-CAPS | FIXED `c27fc7b` |
 | r16-claims-1 | MEDIUM | Five merged W1 lanes changed test assertions and expected values, but LEDGER 'Corrected tests' has no entry for them (R4, R15). Their removals are missing from 'Removals with replacement' too (R2). | coordinator | FIXED `efdf884` |
 | authdb-tenantkey | LOW | Principal.tenant_id for a Supabase caller is the raw X-QCompass-Tenant header, not the canonical tenant. A tenant's UUID matches case-insensitively in resolve_tenant/membership, so one user can authenticate as the same tenant … | G1-API | FIXED `aad55b3` |
 | gate-live-12 | LOW | Several client mistakes return 500 INTERNAL instead of 422. | G1-API | FIXED `aad55b3` |
@@ -204,8 +204,8 @@ The coordinator applies these after the lanes they touch are merged; each lane's
 
 - From G1-PHYS (`lanes/W1-g1-phys.md`): applied at the merge, except `src/lib/validity.ts`, which calls f_a = 1e8 GeV admissible (with the rebaseline of Decision-by-build 60).
 - From G1-RESULTS: the worker-memory settings are applied (G1-OPS). Open: two texts in `src/lib/serviceErrors.ts` and `src/services/simulator.ts`.
-- From G1-API: the verdict directory variable for `deploy/`; `api_errors.py`'s validation handler.
-- From G1-CITE: `src/components/research/particle-suite.tsx` must not say "Literature" over synthetic rows; the merged row of `LiteratureCompareSheet.tsx` is written out in `lanes/W1-g1-cite.md`.
+- From G1-API: the verdict directory variable for `deploy/` (residual g1api-verdict-artifacts); the rest is applied (G1-RESULTS).
+- From G1-CITE: applied.
 - After every merge that touches the API: `scripts/gen_sdk_types.sh`, `scripts/gen_domain_results.py --check`.
 
 ## Residuals
@@ -266,6 +266,10 @@ LOW and NIT items no review round is started for (LOOP §5.4). The first lane of
 | g1res-synthetic-list | NIT | The runs list has no synthetic field for NCSM runs. | W2, P4-03 | OPEN |
 | g1res-sqd-text | NIT | On an SQD run the chemistry page says two things about what ran. | W3, P2-07 | OPEN |
 | g1res-jz-comment | NIT | The Heisenberg manifest documents Jz as a ratio; the kernel uses it as a coupling. | W3, P2-08 | OPEN |
+| caps-random-verdict | LOW | Near the compile limits a potential can pass at submit and be refused in the worker, because sympy asks its assumption queries in a random order. | W2, first lane | OPEN |
+| caps-fermi-literal | LOW | A Fermi step written with literals about 0.007 wide is refused although the same step with parameters is accepted (potentials.py _keep_large_term). | W2, first lane | OPEN |
+| caps-nan-later | LOW | A potential whose V-prime becomes NaN below the starting field value fails in the worker with a message that does not name the cause (trajectory.py). | W2, first lane | OPEN |
+| caps-nits | NIT | Two linter shapes (CRLF continuation, mixed tabs), the 64 cap on symbolic exponents, one raw Python digits message, and three statements in lanes/W1-r5-caps.md. | W2, first lane | OPEN |
 
 ## Gate 0 status (W0 PR #3, head 5afedb5)
 - [x] MERGE-MAP accounts for every conflicted file (50/50).
