@@ -6,8 +6,8 @@
  * `e2e/golden/images/<project>/`, from CI's own browsers, and have nothing to do with the
  * locked cosmology pages under `e2e/__screenshots__` (R19).
  *
- * After an intended change: run the projects `golden-*` with `--update-snapshots` on CI's
- * browsers (docs/build/lanes/W2-viz.md says how), and look at them.
+ * After an intended change: dispatch `.github/workflows/golden-images.yml` on the branch (CI's
+ * browsers write them and commit), and look at them.
  */
 import { expect, test, type Page } from "@playwright/test";
 import { ERROR_TEXT, freezeMotion } from "../stable";

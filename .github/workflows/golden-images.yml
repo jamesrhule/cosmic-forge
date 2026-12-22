@@ -1,20 +1,19 @@
 name: golden images
 
-# P4-05: writes the visualizer's golden images on CI's own browsers (chromium, firefox,
-# webkit) and commits them to this branch, as e2e-baselines.yml does for the locked
-# cosmology pages. It touches e2e/golden/images and nothing else. Deleted with P4-05.
-# Run 2: the estimator trace and the lepton-number indicator stay inside their panels.
+# Writes the visualizer's golden images (e2e/golden, P4-05) on CI's own browsers and commits
+# them to the chosen branch, as e2e-baselines.yml does for the locked cosmology pages (R19).
+# It touches e2e/golden/images and nothing else. For a change that is meant to alter a panel:
+# dispatch it on the branch, then look at the images. Never runs on main.
 
 on:
-  push:
-    branches: [build/w2-viz]
-    paths: [.github/workflows/golden-images.yml]
+  workflow_dispatch:
 
 permissions:
   contents: write
 
 jobs:
   write:
+    if: github.ref_name != 'main'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -31,14 +30,16 @@ jobs:
         run: |
           bunx playwright test --project=golden-chromium --project=golden-firefox --project=golden-webkit --update-snapshots
           bunx playwright test --project=golden-chromium --project=golden-firefox --project=golden-webkit --retries=0
-      - name: the panels follow the alignment
-        run: bunx playwright test e2e/visualizer-compare.spec.ts
       - name: commit the images
-        if: always()
+        env:
+          BRANCH: ${{ github.ref_name }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add e2e/golden/images
-          git diff --cached --quiet && exit 0
-          git commit -m "test(P4-05): the visualizer's golden images, from CI's browsers"
-          git push origin "HEAD:${{ github.ref_name }}"
+          if git diff --cached --quiet; then
+            echo "images unchanged"
+            exit 0
+          fi
+          git commit -m "test(e2e): the visualizer's golden images, from CI's browsers"
+          git push origin "HEAD:$BRANCH"

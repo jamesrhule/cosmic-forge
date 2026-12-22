@@ -8,7 +8,7 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, build/w2-viz] # TEMPORARY (P4-05): the proof runs on this branch; removed before the merge
 
 # Every action is pinned to the commit its major tag pointed at when it was
 # pinned (the exact release is in the comment; Gate 1 round 3B), and
