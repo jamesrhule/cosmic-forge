@@ -11,8 +11,10 @@ has the run). Residuals whose code is in a package have their tests there:
 
 from __future__ import annotations
 
+import base64
 import json
 import os
+import random
 import re
 import time
 from pathlib import Path
@@ -423,6 +425,68 @@ def test_a_secret_is_redacted_however_it_is_written(kind: str, form: str) -> Non
     assert redact_secrets([{"note": text}]) == [{"note": "[redacted]"}]
 
 
+_URLSAFE = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
+
+
+def _new_secret(rng: random.Random, kind: str) -> str:
+    def chars(n: int) -> str:
+        return "".join(rng.choice(_URLSAFE) for _ in range(n))
+
+    if kind == "jwt":
+        claims = json.dumps({"sub": chars(rng.randint(3, 40)), "role": "service_role"}).encode()
+        header = SECRETS["jwt"].split(".")[0]
+        return f"{header}.{base64.urlsafe_b64encode(claims).decode().rstrip('=')}.{chars(rng.choice((43, 86)))}"
+    prefix = {"approval": "appr_", "api key": "qcompass-tok_", "supabase": "sb_secret_", "provider": "sk-"}[kind]
+    return prefix + chars({"approval": 22, "api key": 32, "supabase": 31, "provider": 48}[kind])
+
+
+BETWEEN = ("\n", "\r\n", "\n    ", "\n\t", "\n\n", "\\n", "\\r\\n", "\\n  ", "\\\\n", "\\u000a", " ", ",", "...", ".",
+           "'", '","', "|", ";", "\nB=", "\n- ", " and ")
+
+
+@pytest.mark.parametrize("between", BETWEEN)
+@pytest.mark.parametrize("count", [2, 3])
+def test_every_one_of_several_jwts_is_redacted(api: Api, count: int, between: str) -> None:
+    """ops5-redaction's first version took out the first and left the second's payload and
+    signature: a usable token, since the header is always the same."""
+    rng = random.Random(count)
+    keys = [_new_secret(rng, "jwt") for _ in range(count)]
+    get_store().record_tool_call(
+        "c", "search_literature", {"query": f"my keys:\n{between.join(keys)}"}, {}, True, tenant=api.tenant,
+    )
+    ((logged,),) = _sql('select "requestJson" from public.agent_tool_calls')
+    for part in (p for key in keys for p in key.split(".")):
+        assert part not in logged
+    assert logged.count("[redacted]") == (1 if between == "." else count) and "my keys:" in logged
+
+
+def test_no_run_of_secrets_leaves_a_piece_of_one() -> None:
+    """The class: every kind after every other, whole or wrapped, whatever is between them."""
+    # What found them on one line before ops5-redaction: nothing it finds may be left.
+    one_line = re.compile(
+        r"(?<![A-Za-z0-9])(?:appr_[\w-]+|qcompass-tok_[\w-]+|eyJ[\w-]{4,}\.[\w-]{4,}\.[\w-]*|sb_secret_[\w-]+|sk-[\w-]{16,})",
+    )
+    rng = random.Random(20261222)
+    for _ in range(3000):
+        text, secrets = rng.choice(("", "key=", "my keys:\n", "my keys:\\n")), []
+        for _ in range(rng.randint(1, 5)):
+            secret = _new_secret(rng, rng.choice(tuple(SECRETS)))
+            secrets.append(secret)
+            if rng.random() < 0.3:
+                width, wrap = rng.randint(24, 80), rng.choice(("\n", "\r\n", "\n    ", "\\n"))
+                secret = wrap.join(secret[i:i + width] for i in range(0, len(secret), width))
+            text += secret + rng.choice(BETWEEN)
+        if rng.random() < 0.2:
+            text = quote(text)
+        redacted = redact_secrets(text)
+        assert one_line.search(redacted) is None, (text, redacted)
+        unwrapped = re.sub(r"\\{1,4}[rn]|\s", "", redacted)
+        for secret in secrets:
+            for part in secret.split(".")[1:] or [re.sub(r"\A(appr_|qcompass-tok_|sb_secret_|sk-)", "", secret)]:
+                pieces = {part[i:i + 20] for i in range(max(1, len(part) - 19))}
+                assert not any(piece in unwrapped for piece in pieces), (text, redacted)
+
+
 def test_what_json_writes_with_str_is_redacted_too() -> None:
     """The log is ``json.dumps(redact_secrets(x), default=str)``: str() came after the redaction."""
     token = SECRETS["approval"]
@@ -440,7 +504,8 @@ def test_text_without_a_secret_is_logged_as_it_was_written() -> None:
 
 def test_redaction_takes_linear_time() -> None:
     """At 3accb5a 128 kB of "-eyJaaaa" took 3.7 s and 1 MB, the largest body, four minutes."""
-    for unit in ("-eyJaaaa", "eyJaaaa.", "-appr_\n", "sk-aaaaaaaaaaaaaaaa\n", "\\n", "%25"):
+    for unit in ("-eyJaaaa", "eyJaaaa.", "-appr_\n", "sk-aaaaaaaaaaaaaaaa\n", "\\n", "%25", "\\", "a.b\n",
+                 "eyJaaaa.bbbbbbbb.cccccccc\n", "eyJaaaabbbbccccddddeeee\n"):
         started = time.perf_counter()
         redact_secrets(unit * (1_000_000 // len(unit)))
         assert time.perf_counter() - started < 20, unit

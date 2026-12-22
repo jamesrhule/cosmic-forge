@@ -50,9 +50,15 @@ _SECRET_KEY_PARTS = ("token", "secret", "password", "apikey")
 # argument text of a model's tool call. The API's own bearer secrets
 # (approval tokens appr_..., API tokens qcompass-tok_..., memory/store.py and
 # auth.py), JWTs, Supabase secret keys and provider keys (sk-...), in any
-# letter case, percent-encoded, and wrapped over lines (ops5-redaction).
+# letter case, percent-encoded, wrapped over lines (ops5-redaction), and any
+# number of them after one another.
 _CHAR = r"[A-Za-z0-9_-]"
-_BREAK = r"(?:\\[rn]|[\r\n]){1,4}[ \t]{0,40}"  # a line break and indent, or one written as \n
+# Not inside a word, or right after an escape such as the \n that JSON inside a string has.
+_START = r"(?:(?<![A-Za-z0-9])|(?<=\\[bfnrtv0])|(?<=\\x[0-9a-f]{2})|(?<=\\u[0-9a-f]{4}))"
+_KEY_PREFIXES = ("appr_", "qcompass-tok_", "sb_secret_", "sk-")
+_NEXT_KEY = "|".join(map(re.escape, _KEY_PREFIXES))
+# A line break and indent, or one written as \n; never the one between a token and the next.
+_BREAK = rf"(?:\\{{1,4}}[rn]|[\r\n]){{1,4}}[ \t]{{0,40}}(?!{_NEXT_KEY})"
 # A key that goes on after a break goes on for a while; a sentence does not.
 _MORE = rf"(?:{_CHAR}|{_BREAK}(?=[A-Za-z0-9_.-]{{20}}))"
 
@@ -64,7 +70,7 @@ def _key(prefix: str, length: str) -> str:
 
 
 _TOKEN_SHAPED = re.compile(
-    r"(?<![A-Za-z0-9])(?:" + "|".join((
+    "(?=[aqs])" + _START + "(?:" + "|".join((
         _key("appr_", "1,22") + f"{_CHAR}*",  # token_urlsafe(16) is 22 characters
         _key("qcompass-tok_", "1,32") + f"{_CHAR}*",  # token_urlsafe(24) is 32
         _key("sb_secret_", "1,31") + f"{_CHAR}*",
@@ -72,19 +78,42 @@ _TOKEN_SHAPED = re.compile(
     )) + ")",
     re.IGNORECASE,
 )
-# A JWT is looked for inside one dotted run at a time: one expression for the
+# JWTs are looked for inside one dotted run at a time: one expression for the
 # whole of it takes quadratic time on text like "-eyJ-eyJ-eyJ...".
-_DOTTED_RUN = re.compile(rf"(?<![A-Za-z0-9_.-])(?=[A-Za-z0-9_.-])(?:{_MORE}|\.)+")
-_JWT_HEAD = re.compile(r"(?<![A-Za-z0-9])eyJ", re.IGNORECASE)
+_DOTTED_RUN = re.compile(rf"(?<![A-Za-z0-9_.-])(?=[A-Za-z0-9_.-])(?:{_MORE}|\.)+", re.IGNORECASE)
+_DOT = re.compile(r"\.")
+_JWT_HEAD = re.compile("(?=e)" + _START + "eyJ[^.]{4}", re.IGNORECASE)
+_JWT_ON_THE_NEXT_LINE = re.compile(rf"(?<![.\r\n])({_BREAK})(?=eyJ)", re.IGNORECASE)
 
 
-def _redact_jwt(run: re.Match[str]) -> str:
-    parts = run.group().split(".")
-    for i, part in enumerate(parts[:-2]):
-        head = _JWT_HEAD.search(part)
-        if head is not None and len(part) - head.start() >= 7 and len(parts[i + 1]) >= 4:
-            return ".".join([*parts[:i], part[: head.start()] + _REDACTED, *parts[i + 3:]])
-    return run.group()
+def _redact_jwts(run: re.Match[str]) -> str:
+    """A dotted run without its JWTs.
+
+    The parts between the dots need not line up with the tokens: of two JWTs
+    on two lines, the middle part is the signature of the first, a line break
+    and the header of the second. So whatever begins like a JWT and has a
+    payload is taken out with the two parts after it, inside another JWT too.
+    """
+    text, stop = run.string, run.end()
+    ends = [*(m.start() for m in _DOT.finditer(text, run.start(), stop)), stop]
+    starts = [run.start(), *(end + 1 for end in ends[:-1])]
+    last = len(ends) - 1
+    spans: list[list[int]] = []
+    for i in range(last):
+        head = _JWT_HEAD.search(text, starts[i], ends[i])
+        if head is None or ends[i + 1] - starts[i + 1] < 4:
+            continue
+        end = ends[min(i + 2, last)]
+        if spans and head.start() <= spans[-1][1]:
+            spans[-1][1] = end
+        else:
+            spans.append([head.start(), end])
+    out, written = [], run.start()
+    for begin, end in spans:
+        following = (f"{m[1]}{_REDACTED}" for m in _JWT_ON_THE_NEXT_LINE.finditer(text, begin, end))
+        out += [text[written:begin], _REDACTED, *following]
+        written = end
+    return "".join([*out, text[written:stop]])
 
 
 def _redact_text(text: str) -> str:
@@ -94,7 +123,7 @@ def _redact_text(text: str) -> str:
         if "%" not in plain:
             break
         plain = unquote(plain)
-    redacted = _TOKEN_SHAPED.sub(_REDACTED, _DOTTED_RUN.sub(_redact_jwt, plain))
+    redacted = _TOKEN_SHAPED.sub(_REDACTED, _DOTTED_RUN.sub(_redact_jwts, plain))
     return text if redacted == plain else redacted
 
 
