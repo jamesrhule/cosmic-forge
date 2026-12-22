@@ -30,10 +30,12 @@ COMMAND = "python gpl-runners/gw/tables.py"
 PER_BIN = 10
 LMAX = 60
 TRIANGLE = ["ET X", "ET Y", "ET Z"]
+# Detectors, first and last bin. The first bin is the lowest in which some pair has noise curves:
+# LIGO's starts at 3 Hz, Virgo's at 10 Hz, the Einstein Telescope's at 1 Hz, Cosmic Explorer's at 5 Hz.
 NETWORKS = {
-    "LIGO–Virgo–KAGRA (design)": (["LIGO H", "LIGO L", "Virgo", "KAGRA"], 11, 32),
+    "LIGO–Virgo–KAGRA (design)": (["LIGO H", "LIGO L", "Virgo", "KAGRA"], 6, 32),
     "Einstein Telescope (triangle)": (TRIANGLE, 1, 33),
-    "Einstein Telescope + Cosmic Explorer": ([*TRIANGLE, "CE"], 8, 33),
+    "Einstein Telescope + Cosmic Explorer": ([*TRIANGLE, "CE"], 1, 33),
 }
 # arXiv:1310.5300, Sec. III: 100 ns white noise and 20 observations a year for every
 # pulsar, which it calls ambitious. No timing model, no red noise.
@@ -75,7 +77,7 @@ def detectors() -> dict[str, Any]:
         # 90° arms: S_h = (3H²/10π²) Ω/f³, and SNR² = 2T ∫(…)² for a cross-correlation.
         omega = 10.0 * math.pi**2 / (3.0 * H100_PER_S**2) * f**3 * S / math.sqrt(2.0)
         out.append(row(name, 1.0, f"{GWBIRD}: overlap reduction functions and design noise curves of {', '.join(network)}, "
-                       "all pairs", centre, f, omega))
+                       "all pairs, each detector within the range of its noise curve", centre, f, omega))
     xyz = np.array(call("pulsar_positions"))
     x = (1.0 - (xyz @ xyz.T)[np.triu_indices(len(xyz), 1)]) / 2.0
     # The Hellings–Downs curve in closed form: PTAfast sums 60 multipoles for every pair.
@@ -84,8 +86,9 @@ def detectors() -> dict[str, Any]:
     S = 12.0 * math.pi**2 * f**2 * 2.0 * PTA_NOISE_S**2 / PTA_CADENCE_PER_S / math.sqrt(gamma2)
     omega = 2.0 * math.pi**2 / (3.0 * H100_PER_S**2) * f**3 * S / math.sqrt(2.0)
     out.append(row(f"Pulsar timing array ({len(xyz)} pulsars, 100 ns)", PTA_YEARS,
-                   f"NANOGrav 15-year pulsar positions from {GWBIRD}, Hellings–Downs overlap; 100 ns white noise and "
-                   "20 observations a year for every pulsar (arXiv:1310.5300), far better than any existing array", centre, f, omega))
+                   f"Positions of the {len(xyz)} pulsars in the NANOGrav 15-year files of {GWBIRD}, Hellings–Downs overlap; "
+                   "100 ns white noise and 20 observations a year for every pulsar (arXiv:1310.5300), far better than any "
+                   "existing array", centre, f, omega))
     degrees = np.arange(0.0, 181.0, 5.0)
     degrees[0] = 0.01  # PTAfast normalises there, to 1/2
     hd = call("hellings_downs", angle_deg=degrees.tolist(), l_max=LMAX)

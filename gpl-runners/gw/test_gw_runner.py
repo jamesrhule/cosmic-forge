@@ -9,6 +9,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import math
+import subprocess
 from pathlib import Path
 from types import ModuleType
 from typing import Any
@@ -87,6 +88,42 @@ def test_the_three_pairs_of_the_einstein_telescope_are_alike() -> None:
     f = [8.0, 10.0]
     one, three = (np.array(tables.call("ground_network", network=n, f_Hz=f)) for n in (["ET X", "ET Y"], tables.TRIANGLE))
     np.testing.assert_allclose(three, one / math.sqrt(3.0), rtol=1e-4)
+
+
+def test_a_network_uses_each_detector_where_its_noise_curve_reaches() -> None:
+    """Another detector never makes a network worse, and below its noise curve it changes nothing."""
+    f = [2.0, 4.0, 6.0, 12.0, 40.0]                       # Cosmic Explorer's curve starts at 5 Hz
+    without, with_ce = (np.array(tables.call("ground_network", network=n, f_Hz=f))
+                        for n in (tables.TRIANGLE, [*tables.TRIANGLE, "CE"]))
+    np.testing.assert_array_equal(with_ce[:2], without[:2])
+    assert np.all(with_ce[2:] < without[2:])
+
+
+# Runs a script with every directory listed by name, or in the reverse order.
+LISTING_ORDER = """
+import os, runpy, sys
+class Listing(list):
+    __enter__ = lambda self: self
+    __exit__ = lambda self, *error: None
+scandir = os.scandir
+os.scandir = lambda *path: Listing(sorted(scandir(*path), key=lambda e: e.name, reverse=sys.argv[2] == "reversed"))
+runpy.run_path(sys.argv[1])
+"""
+
+
+def test_the_pulsars_do_not_depend_on_the_order_of_the_directory() -> None:
+    """GWBird's own function gives 55 to 59 pulsars, by the order in which it finds their files."""
+    here = Path(__file__).parent
+    answers = []
+    for order in ("sorted", "reversed"):
+        done = subprocess.run(
+            [here / ".venv/bin/python", "-c", LISTING_ORDER, here / "run.py", order], check=True, timeout=300, text=True,
+            input=json.dumps({"operation": "pulsar_positions", "arguments": {}}) + "\n", stdout=subprocess.PIPE)
+        answers.append(json.loads(done.stdout.splitlines()[-1])["output"])
+    assert answers[0] == answers[1] == tables.call("pulsar_positions")
+    xyz = np.array(answers[0])
+    assert xyz.shape == (68, 3)                           # the data set's 68 pulsars, arXiv:2306.16217
+    np.testing.assert_allclose(np.linalg.norm(xyz, axis=1), 1.0, rtol=1e-12)
 
 
 @pytest.mark.parametrize(("operation", "arguments"), [

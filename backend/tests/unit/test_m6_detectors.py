@@ -30,13 +30,21 @@ def test_the_table_says_where_every_curve_comes_from() -> None:
     assert [n.split(" (")[0] for n in names] == [
         "LISA", "Taiji", "LIGO–Virgo–KAGRA", "Einstein Telescope", "Einstein Telescope + Cosmic Explorer",
         "Pulsar timing array"]
+    assert "68 pulsars" in names[-1] and "the 68 pulsars in the NANOGrav 15-year files" in table["detectors"][-1]["source"]
     for row in table["detectors"]:
-        assert row["source"].startswith(("CosmoGW 0.0.40", "GWBird 0.1.0", "NANOGrav")) and row["years"] > 0
+        assert row["source"].startswith(("CosmoGW 0.0.40", "GWBird 0.1.0", "Positions of the 68 pulsars")) and row["years"] > 0
         # On the runs' frequency grid, so no signal is interpolated between frequencies.
         index = [int(np.argmin(np.abs(GRID_HZ / f - 1.0))) for f in row["f_Hz"]
                  if f >= GRID_HZ[0]]
         np.testing.assert_allclose(GRID_HZ[index], [f for f in row["f_Hz"] if f >= GRID_HZ[0]], rtol=1e-8)
         assert min(row["h2_Omega_s"]) > 0.0
+
+
+def test_a_larger_network_is_never_worse() -> None:
+    alone, with_ce = _row("Einstein Telescope (triangle)"), _row("Einstein Telescope + Cosmic Explorer")
+    assert with_ce["f_Hz"] == alone["f_Hz"]
+    assert np.all(np.array(with_ce["h2_Omega_s"]) <= np.array(alone["h2_Omega_s"]))
+    assert min(with_ce["h2_Omega_s"]) < min(alone["h2_Omega_s"])
 
 
 def test_the_curve_is_the_same_as_cosmogws() -> None:

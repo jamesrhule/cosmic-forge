@@ -9,7 +9,10 @@ Not used, because of what they gave with these versions:
 * CosmoGW's ``compute_Oms_LISA_Taiji`` stops with an unpacking error, so the space
   channel is built from the functions it is made of;
 * GWBird's power-law curves divide by its own h = 0.7 and Planck18's H0, a factor
-  0.934 in h²Ω, so only its overlap functions and noise curves are used.
+  0.934 in h²Ω, so only its overlap functions and noise curves are used;
+* GWBird's ``get_NANOGrav_pulsars`` draws a random distance for every pulsar, in the order in
+  which the file system lists the files, and drops those with a negative one. It gave 55 to 59
+  of the 68 pulsars, so the positions are read from its files here.
 """
 
 from __future__ import annotations
@@ -22,7 +25,9 @@ import numpy as np
 from cosmoGW import GW_back, interferometry
 from cosmoGW.utils import A_LISA, L_LISA, P_LISA, A_Taiji, L_Taiji, P_Taiji
 from gwbird import detectors
+from gwbird.NANOGrav import NANOGrav_dir
 from gwbird.overlap import Response
+from pint.models import get_model
 from PTAfast.hellingsdowns import HellingsDowns
 
 sys.path.append(str(Path(__file__).resolve().parents[1]))
@@ -58,20 +63,23 @@ def power_law_integrated(f_Hz: list[float], h2_Omega: list[float], snr: float, y
 
 
 def ground_network(network: list[str], f_Hz: list[float]) -> list[float]:
-    """S(f) [1/Hz] of the network: S⁻² = Σ_{i<j} γ_ij²/(P_i P_j)."""
+    """S(f) [1/Hz] of the network: S⁻² = Σ_{i<j} γ_ij²/(P_i P_j).
+
+    A detector contributes nothing outside the range of its noise curve. A frequency at
+    which no pair is left is refused.
+    """
     if not set(network) <= GROUND:
         raise ValueError(f"unknown detector in {network}")
     f = np.array(f_Hz)
     noise = {}
     for name in network:
-        at, power = detectors.detector_Pn(name)
-        if f[0] < at[0] or f[-1] > at[-1]:
-            raise ValueError(f"{name}'s noise curve covers {at[0]} to {at[-1]} Hz")
-        noise[name] = np.interp(f, at, power)
+        noise[name] = np.interp(f, *detectors.detector_Pn(name), left=np.inf, right=np.inf)
     inverse = np.zeros_like(f)
     for i, a in enumerate(network):
         for b in network[i + 1:]:
             inverse += np.real(Response.overlap(a, b, f, "t", 0.0)) ** 2 / (noise[a] * noise[b])
+    if np.any(inverse == 0.0):
+        raise ValueError(f"no pair of {network} has noise curves at {f[inverse == 0.0].tolist()} Hz")
     return (inverse**-0.5).tolist()
 
 
@@ -88,10 +96,11 @@ def hellings_downs(angle_deg: list[float], l_max: int) -> dict[str, list[float]]
 
 
 def pulsar_positions() -> list[list[float]]:
-    """Unit vectors to the pulsars of the NANOGrav 15-year files that GWBird ships."""
-    _, xyz, _ = detectors.get_NANOGrav_pulsars()
-    xyz = np.asarray(xyz, dtype=float)
-    return (xyz / np.linalg.norm(xyz, axis=1)[:, None]).tolist()
+    """Unit vectors to all pulsars of the NANOGrav 15-year files that GWBird ships, by name."""
+    files = {path.name.partition("_")[0]: path for path in Path(NANOGrav_dir).glob("*.par")}
+    # Three pulsars have further files for one telescope only: B1937+21ao, B1937+21gbt.
+    names = sorted(name for name in files if not name.endswith(("ao", "gbt")))
+    return [get_model(str(files[name])).coords_as_ICRS().cartesian.xyz.value.tolist() for name in names]
 
 
 serve(

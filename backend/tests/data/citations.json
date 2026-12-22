@@ -213,6 +213,11 @@
       "doi": "10.1088/1475-7516/2018/05/035",
       "source": "https://arxiv.org/abs/1803.01038",
       "checked": "2026-12-22"
+    },
+    "2306.16217": {
+      "title": "The NANOGrav 15-year Data Set: Observations and Timing of 68 Millisecond Pulsars",
+      "source": "https://arxiv.org/abs/2306.16217",
+      "checked": "2026-12-22"
     }
   },
   "uses": [
@@ -1249,6 +1254,14 @@
       "id": "2110.00483",
       "where": "abstract",
       "says": "r_0.05 < 0.036 at 95% confidence.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "gpl-runners/gw/test_gw_runner.py",
+      "entry": "test_the_pulsars_do_not_depend_on_the_order_of_the_directory",
+      "id": "2306.16217",
+      "where": "title and abstract",
+      "says": "The 15-year data set has 68 millisecond pulsars.",
       "checked": "2026-12-22"
     }
   ]
