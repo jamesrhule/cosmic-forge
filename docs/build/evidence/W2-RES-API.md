@@ -36,8 +36,8 @@ repository root:
 Exit code 0. Summary lines:
 
 ```
-210 passed in 81.92s (0:01:21)
-142 passed, 2 warnings in 304.12s (0:05:04)
+223 passed in 279.18s (0:04:39)
+149 passed, 2 warnings in 162.78s (0:02:42)
 ```
 
 ## The suites it touches
@@ -47,8 +47,9 @@ Exit code 0. Summary lines:
 | `uv run --frozen pytest packages -q --import-mode=importlib` (CI's command) | 0 | 484 passed, 7 skipped, 2 warnings (926 s) |
 | `(cd backend && uv run --frozen pytest -q -m "not slow")` (CI's command, 2,058 tests), one run | 143 | ended by a SIGTERM from outside after 1,694 tests: 1,690 passed, 1 xfailed (V2 η_B, as before), 3 failed. The two rows below close it |
 | the rest: `pytest -q -m "not slow" tests/unit tests/viz audit` | 0 | 437 passed, 2 deselected (963 s) |
-| the three files with a failure: `pytest -q -m "not slow" tests/test_worker_queue.py tests/test_r4_api_capacity_and_scan.py tests/test_security_gate1.py` | 0 | 86 passed (326 s) |
+| the three files with a failure, corrected: `pytest -q -m "not slow" tests/test_worker_queue.py tests/test_r4_api_capacity_and_scan.py tests/test_security_gate1.py` | 0 | 86 passed (326 s) |
 | `uv run --frozen ruff check packages` | 0 | All checks passed! |
+| `scripts/loop_invariants.sh plan freeze physics_hash r19 secrets uv_lock` and `python3 scripts/test_ratchet.py` | 0, 0 | loop invariants hold; test ratchet OK (no marker added) |
 | `bunx tsc --noEmit` | 0 | |
 | `vitest run src/components/configurator` (renders the regenerated schemas) | 0 | 10 passed |
 | `scripts/gen_sdk_types.sh --check` | 0 | SDK types match the API's OpenAPI document. |
