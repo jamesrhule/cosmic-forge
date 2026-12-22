@@ -377,7 +377,7 @@ def _solve_with_diffrax(inp: ChiralSpectrumInputs) -> ChiralModeResult:
 def _mpmath_refine(
     inp: ChiralSpectrumInputs,
     k: float,
-    dps: int = 30,
+    dps: int = 50,
     columns: int = 10,
 ) -> tuple[complex, complex, complex, complex, float]:
     """h″ = −ω²h in ``dps``-digit arithmetic, for a mode whose drift is above tolerance.

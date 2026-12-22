@@ -6,7 +6,7 @@ Solves (per mode k, per helicity σ = ±1):
 
 with ``A_σ`` from the Chern-Simons coupling and ``B_σ``, ``C_σ`` from the
 Gauss-Bonnet coupling, as an equation for the Bogoliubov coefficients
-(α_k, β_k) themselves, and escalates a mode to 30-digit mpmath when its
+(α_k, β_k) themselves, and escalates a mode to mpmath (dps=50) when its
 unitarity drift ``||α|² − |β|² − 1|`` exceeds the precision's tolerance.
 
 Integrator: scipy's DOP853. The diffrax.Kvaerno5 path (``use_diffrax``) is

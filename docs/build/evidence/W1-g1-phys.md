@@ -18,6 +18,67 @@ files copied in and nothing else. **After** is this branch. Commands run in
 The 13 that pass before are the three measurements of `test_m3_basis.py`, the
 two of physics-2, the runs inside the limits and what these files tested already.
 
+The sections physics-1 to r16-claims-2 below are the first round, on `17c3868`. The further
+round comes first; where it changed a number, the old one is marked in place.
+
+## Further round (2026-12-22), after the verifier's report on `17c3868`
+
+**Before** here is `git archive 17c3868` with this branch's `test_m3_convergence.py` and
+`test_tensor_validity.py` copied in.
+
+| Command | Before | After |
+|---|---|---|
+| `pytest -q tests/unit/test_m3_convergence.py tests/unit/test_tensor_validity.py` | exit 1: 25 failed, 27 passed (219 s) | exit 0: 52 passed (134 s) |
+
+### M3 at the default couplings (`chiral.py:365`, and the main solver)
+
+Kawai–Kim fixture's config, the pipeline's own grids and tolerances. "First order" is
+β = (i/2k) ∫ δω² e^{−2ikτ} dτ by Simpson's rule in ln|τ|: no ODE solver, and |β| ≈ 1e-8, so
+the second order is negligible.
+
+| Precision | F_GB before | F_GB now | First order | Before: error | Now: error, worst mode |
+|---|---|---|---|---|---|
+| `fast` | 2.806134e-17 | 2.80587968e-17 | 2.80587960e-17 | 9.1e-5 | 2.7e-7 |
+| `standard` | 2.458463e-16 | 2.03941245e-16 | 2.03941244e-16 | **20.5 %** (28.6 % at k = 0.117) | 3.6e-8 |
+| `high` | @@HIGH@@ | 7.57066111e-15 | 7.57066126e-15 | @@HIGHERR@@ | 5.2e-7 |
+
+| Mode | Before | Now | First order or direct solution |
+|---|---|---|---|
+| `standard`, k = 0.01: \|β₊\|² / chirality | 6.399e-16 / 0.0188 | 5.092e-16 / 0.0095 | 5.092e-16 / 0.0095 |
+| `high`, k = 0.240 (escalated) \|β₊\|² | 1.961e-16 | 1.347e-15 | 1.347e-15 |
+| `high`, k = 4.16 (escalated) \|β₊\|² | 3.83e-18 | 3.167e-16 | 3.167e-16 |
+| `high`, ξ = 1e6, k = 1.116 (escalated) | 7.36e-9 | 1.7115e-3 | 1.7115e-3 |
+| escalation alone, B = 1e-3/τ², k = 0.01 | 0.0246 | 2466.598432 | 2466.598432 (Hankel functions, 50 digits) |
+
+At ξ = 1e6 and 1e7, `high`, k from 0.009 to 100: (α, β) at rtol 1e-10, 1e-12 and 1e-13 and the
+extrapolated leapfrog in mpmath agree to 2e-7, and h solved directly at rtol 1e-12 agrees to
+1e-6 (in the test). The unitarity drift of the wrong rows above was below 1e-15.
+
+M3's time at `high`: 921 to 1478 s in `evidence/P1-04.md`, 53 s now at a load average of 16
+(34 s of CPU), no mode escalated. At ξ = 1e7, 19 modes escalate (drift < 1e-12 after).
+
+The default run, both trees, same machine:
+
+```
+fast      F_GB 2.806134139836033e-17 -> 2.805879683432352e-17   S1 1.8e-06 FAIL -> 4.4e-16 PASS_P   audit 11/15 -> 12/15
+standard  F_GB 2.458462770955243e-16 -> 2.0394124472629683e-16  S1 1.3e-07 FAIL -> 3.3e-16 PASS_P   audit 11/15 -> 12/15
+unchanged at both: dN_L (-6.299232805525354e-44, -2.8483283006445014e-41), V4, budget 0.0024515301344262526, the other 14 verdicts
+```
+
+### A refused |β|² published elsewhere (`pipeline.py:438`, and scan cells)
+
+f_a = 1e8 GeV, `fast`:
+
+| Field | Before | Now |
+|---|---|---|
+| scan cell `F_GB` (`_scan_cell`) | 0.3418114124866723 | null |
+| `spectra.sgwb` arrays, `spectra.modes` arrays | 8 values each | empty |
+| `spectra.sgwb.note` | "… only the chirality ratio is meaningful." | "The spectrum, its chirality and the mode amplitudes are not published: the tensor sector has a ghost: …" |
+| S2 / S13 | PASS_R 1.036 / PASS_R 0.794 | FAIL, no value, the reason in the notes |
+
+`SGWBPlot` with empty arrays was rendered once in jsdom (not committed): no curve, no NaN, the note is shown.
+`fast` runs that are refused, before → now: f_a = 1e6 GeV 104 s → 18 s; ξ = +1e12 over 150 s (d3f422f) → 1.7 s.
+
 ## physics-1
 
 Before, `test_the_module_docstrings_record_the_corrected_map` fails: neither
@@ -69,7 +130,7 @@ Where the limits come from (exact two-helicity solutions with the full Q_λ and 
 
 The extrema agree with a brute-force loop over every mode, point and helicity.
 
-The default run, both trees, same machine:
+The default run, `d3f422f` and `17c3868`, same machine (superseded: see the further round):
 
 ```
 F_GB 2.806134139836033e-17  ΔN_L -6.299232805525354e-44  V4 -6.299236225211509e-44  budget 0.0024515301344262526
@@ -99,7 +160,7 @@ Before: `test_f_gb_and_eta_b_state_their_assumptions_on_the_wire` fails, the sch
 | k = 5.18 | 1.4e-6 | 1.9e-13 | |
 | k = 0.1 (starts outside the horizon) | 9.8e-8 | 2.9e-3 | |
 
-Default couplings: F_GB 2.80613e-17 at ξ = 0.0085 and at ξ = 0 (equal to 1e-6).
+Default couplings: F_GB 2.80613e-17 (2.80588e-17 since the further round) at ξ = 0.0085 and at ξ = 0 (equal to 1e-6).
 
 ## physics-6
 
@@ -129,7 +190,7 @@ What the check covers: both libraries integrate the same piecewise-linear interp
 run's k-grid and are exact for it, so it catches a failing library. It says nothing about the
 grid's resolution in k. `evidence/P1-04.md` line 13 says "the same piecewise-linear interpolant" already.
 
-## Full suites
+## Full suites, first round (`17c3868`)
 
 CI's selections, run in parts next to other lanes (load average 13 to 23 on 4 CPUs).
 
