@@ -1,6 +1,6 @@
 # W2 lane PHYSICS-GW (`build/w2-physics-gw`)
 
-Ticket: P1-06. Evidence: `docs/build/evidence/P1-06.md`. Base: `3762063`.
+Ticket: P1-06. Evidence: `docs/build/evidence/P1-06.md`. Base: `3762063`; integration merged at `32fda95`.
 
 ## What exists now
 
