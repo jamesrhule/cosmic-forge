@@ -11,7 +11,7 @@ import type { DomainRunResult } from "@/lib/domains/types";
 import { ProvenancePanel } from "@/components/ProvenancePanel";
 import { EnergyComparisonCard } from "@/components/qcompass/energy-comparison-card";
 import { ComingOnlineCard } from "@/components/qcompass-coming-online-card";
-import { quantityFields } from "@/components/results/computed";
+import { quantityFields, quantityNotes } from "@/components/results/computed";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { ChemistryEnergies } from "@/types/qcompass";
 
@@ -55,7 +55,13 @@ export function ChemistryResult({ run }: { run: DomainRunResult }) {
   return (
     <div className="space-y-4" data-testid="chemistry-result">
       <EnergyComparisonCard energies={toChemistryEnergies(run)} />
-      {quantities.length > 0 && <ComingOnlineCard title="Computed values" fields={quantities} />}
+      {quantities.length > 0 && (
+        <ComingOnlineCard
+          title="Computed values"
+          description={quantityNotes(run)}
+          fields={quantities}
+        />
+      )}
       <ProvenancePanel provenance={run.provenance} />
       <Card>
         <CardHeader>

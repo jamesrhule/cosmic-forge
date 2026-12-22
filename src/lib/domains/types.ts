@@ -261,6 +261,8 @@ export interface ResultQuantity {
   value: number;
   uncertainty?: number | null;
   units: string;
+  /** What the number stands for, where its label could mislead. */
+  note?: string | null;
 }
 
 /** A stable code and text that is safe to show. */

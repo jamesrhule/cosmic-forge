@@ -73,13 +73,17 @@ describe("every domain shows what the engine computed", () => {
     for (const q of run.quantities ?? []) {
       expect(text()).toContain(q.label);
       expect(text()).toContain(formatSci(q.value, 3));
+      if (q.note) expect(text()).toContain(q.note);
     }
+    // A caveat is worth nothing unless the reader sees it beside the number.
+    if (run.energies?.classical_note) expect(text()).toContain(run.energies.classical_note);
     for (const [name, obs] of Object.entries(run.particle_obs ?? {})) {
       const row = screen.getByTestId(`observable-${name}`);
       expect(row.textContent).toContain(obs.units);
       expect(row.textContent).toContain(
         typeof obs.value === "number" ? formatSci(obs.value, 3) : "not computed",
       );
+      if (obs.notes) expect(row.textContent).toContain(obs.notes);
     }
     // Something computed (or the engine's "unavailable") is on the page.
     expect(run.energies ?? run.quantities).toBeTruthy();
@@ -88,6 +92,44 @@ describe("every domain shows what the engine computed", () => {
     expect(text()).toMatch(/Provenance/);
     expect(text()).not.toMatch(/PosixPath|sidecar_path/);
   });
+});
+
+describe("a number that is not what the problem's name says (R6, R7)", () => {
+  it("the Schwinger energy is an estimate that names the missing electric field", () => {
+    show(named("hep-schwinger"));
+    expect(text()).toContain("Energy estimate");
+    expect(text()).not.toContain("Ground-state energy");
+    expect(text()).toContain("leaves the electric-field energy out");
+    for (const name of ["chiral_condensate", "anomaly_density"]) {
+      expect(screen.getByTestId(`observable-${name}`).textContent).toContain(
+        "without the electric-field energy",
+      );
+    }
+    expect(screen.getByTestId("observable-string_tension").textContent).toContain(
+      "Not computed from a state",
+    );
+  });
+
+  it("the GSE surrogate says it is not a GSE matrix", () => {
+    show(named("gravity-jt-gse"));
+    expect(screen.getByTestId("gravity-result").textContent).toContain("Not a GSE matrix");
+  });
+
+  it("the OTOC says that it is constant", () => {
+    show(named("condmat-otoc"));
+    expect(text()).toContain("OTOC magnitude at the last step: Taken in the fully polarised state");
+  });
+
+  it.each(["condmat-hubbard", "condmat-frustrated", "amo-rydberg"])(
+    "%s is an estimate with its reason",
+    (name) => {
+      const run = named(name);
+      show(run);
+      expect(text()).toContain("Energy estimate");
+      expect(text()).not.toContain("Ground-state energy");
+      expect(run.energies?.classical_note).toBeTruthy();
+    },
+  );
 });
 
 describe("chemistry (gate-live-4)", () => {
@@ -118,6 +160,7 @@ describe("chemistry (gate-live-4)", () => {
     run.energies = { ...run.energies!, quantum_note: "The quantum path is a placeholder." };
     show(run);
     expect(text()).toContain("The quantum path is a placeholder.");
+    expect(text()).not.toMatch(/chemical accuracy/i);
   });
 });
 

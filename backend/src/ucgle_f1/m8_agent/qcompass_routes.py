@@ -43,6 +43,7 @@ from .._paths import UnsafePathError, safe_component, safe_join
 from .api_errors import invalid_input, status_for
 from .api_models import (
     SSE_RESPONSES,
+    CreateScanRequest,
     DomainsResponse,
     ManifestJsonSchema,
     OkResponse,
@@ -376,6 +377,8 @@ def mount_qcompass_routes(app: FastAPI) -> None:
         """
         domain = _short_domain(domain)
         manifest = body.get("manifest") or body
+        if not isinstance(manifest, dict):
+            raise HTTPException(422, detail={"code": "INVALID_INPUT", "message": "manifest must be an object"})
         # SEC-L2 (round 2): the run's id is always generated here. A runId in
         # the body is the caller's alias for it, unique within the caller's
         # tenant only, so no tenant can take or probe another tenant's names.
@@ -742,17 +745,13 @@ def _mount_scan_routes_at(app: FastAPI, prefix: str) -> None:
         return record.to_envelope()
 
     @app.post(prefix, response_model=ScanEnvelope, status_code=201)
-    def create_scan(body: dict, principal: Principal = Depends(run)) -> dict:
-        domain = str(body.get("domain") or "")
-        kind = str(body.get("kind") or "")
-        if not domain or not kind:
-            raise HTTPException(422, "domain + kind are required")
+    def create_scan(body: CreateScanRequest, principal: Principal = Depends(run)) -> dict:
         record = get_scan_registry().submit(
             tenant_id=principal.tenant_id,
-            domain=domain, kind=kind,
-            axes=body.get("axes") or {},
-            payload=body.get("payload") or {},
-            provenance=body.get("provenance") or {},
+            domain=body.domain, kind=body.kind,
+            axes=body.axes or {},
+            payload=body.payload or {},
+            provenance=body.provenance or {},
         )
         return record.to_envelope()
 

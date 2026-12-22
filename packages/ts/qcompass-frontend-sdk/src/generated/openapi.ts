@@ -712,6 +712,28 @@ export interface components {
             /** Xi */
             xi: number;
         };
+        /**
+         * CreateScanRequest
+         * @description A scan to save. Each part, when given, is an object.
+         */
+        CreateScanRequest: {
+            /** Axes */
+            axes?: {
+                [key: string]: components["schemas"]["JsonValue"];
+            } | null;
+            /** Domain */
+            domain: string;
+            /** Kind */
+            kind: string;
+            /** Payload */
+            payload?: {
+                [key: string]: components["schemas"]["JsonValue"];
+            } | null;
+            /** Provenance */
+            provenance?: {
+                [key: string]: components["schemas"]["JsonValue"];
+            } | null;
+        };
         /** DomainEntry */
         DomainEntry: {
             /** Id */
@@ -786,7 +808,7 @@ export interface components {
             classical_method?: string | null;
             /**
              * Classical Note
-             * @description The engine's caveat on the classical value.
+             * @description Why there is no classical value, or what the value given leaves out.
              */
             classical_note?: string | null;
             /** Label */
@@ -1173,6 +1195,11 @@ export interface components {
             label: string;
             /** Name */
             name: string;
+            /**
+             * Note
+             * @description What the number stands for, where its label could mislead.
+             */
+            note?: string | null;
             /** Uncertainty */
             uncertainty?: number | null;
             /** Units */
@@ -2373,9 +2400,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
+                "application/json": components["schemas"]["CreateScanRequest"];
             };
         };
         responses: {
@@ -2897,9 +2922,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
+                "application/json": components["schemas"]["CreateScanRequest"];
             };
         };
         responses: {

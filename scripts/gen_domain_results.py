@@ -50,6 +50,13 @@ CASES: dict[str, tuple[str, dict[str, Any]]] = {
     "condmat-heisenberg": (
         "condmat.lattice", {"kind": "heisenberg", "backend_preference": "classical", "heisenberg": {"L": 6}},
     ),
+    # Kernels that leave part of the problem out: the number carries a note.
+    "condmat-hubbard": (
+        "condmat.lattice", {"kind": "hubbard", "backend_preference": "classical", "hubbard": {"L": [2, 1]}},
+    ),
+    "condmat-frustrated": (
+        "condmat.lattice", {"kind": "frustrated", "backend_preference": "classical", "frustrated": {"L": 6}},
+    ),
     "condmat-otoc": (
         "condmat.lattice", {"kind": "otoc", "backend_preference": "classical", "otoc": {"L": 4, "n_steps": 5}},
     ),
@@ -87,6 +94,10 @@ CASES: dict[str, tuple[str, dict[str, Any]]] = {
     "gravity-sparse": (
         "gravity.syk", {"kind": "syk_sparse", "syk_sparse": {"N": 8, "sparsity": 0.5}},
     ),
+    # The kernel has no GSE and draws another ensemble.
+    "gravity-jt-gse": (
+        "gravity.syk", {"kind": "jt_matrix", "jt_matrix": {"matrix_size": 16, "ensemble": "GSE"}},
+    ),
     "gravity-learned": (
         "gravity.syk",
         {"kind": "syk_dense", "syk_dense": {"N": 8}, "is_learned_hamiltonian": True,
@@ -95,6 +106,7 @@ CASES: dict[str, tuple[str, dict[str, Any]]] = {
     "statmech-ising": (
         "statmech.sampling", {"kind": "metropolis_ising", "metropolis_ising": {"L": 4}},
     ),
+    "statmech-tfd": ("statmech.sampling", {"kind": "tfd", "tfd": {"L": 4}}),
     "statmech-qae": ("statmech.sampling", {"kind": "qae", "qae": {"n_samples": 4096}}),
     # Accepted by the problem model, refused by the kernel: a failed run.
     "hep-too-large": (

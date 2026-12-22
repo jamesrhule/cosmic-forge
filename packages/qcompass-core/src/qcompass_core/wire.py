@@ -79,7 +79,9 @@ class EnergiesWire(_Wire):
     classical_method: str | None = Field(
         default=None, description="E.g. 'FCI'; 'unavailable' only when the engine has no classical reference.",
     )
-    classical_note: str | None = Field(default=None, description="The engine's caveat on the classical value.")
+    classical_note: str | None = Field(
+        default=None, description="Why there is no classical value, or what the value given leaves out.",
+    )
     quantum_energy: float | None = None
     quantum_note: str | None = Field(default=None, description="Why there is no quantum value, when there is a reason.")
 
@@ -92,6 +94,7 @@ class ResultQuantityWire(_Wire):
     value: float
     uncertainty: float | None = None
     units: str
+    note: str | None = Field(default=None, description="What the number stands for, where its label could mislead.")
 
 
 class RunFailureWire(_Wire):

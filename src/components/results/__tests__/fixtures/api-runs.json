@@ -165,7 +165,8 @@
       "energies": {
         "classical_energy": -1.3481050537984434,
         "classical_method": "rydberg_ed",
-        "label": "Ground-state energy",
+        "classical_note": "Only nearest neighbours repel, with V = 50/R_b⁶, which falls as the blockade radius R_b grows; a blockade needs V = Ω(R_b/r)⁶, which rises.",
+        "label": "Energy estimate",
         "units": "coupling units"
       },
       "id": "qc_amo_amo-rydberg",
@@ -456,6 +457,116 @@
       ],
       "status": "completed"
     },
+    "condmat-frustrated": {
+      "created_at": "2026-01-01T00:00:00Z",
+      "domain": "condmat.lattice",
+      "energies": {
+        "classical_energy": -2.493577133887925,
+        "classical_method": "exact_diag_J1_only",
+        "classical_note": "J2 corrections not yet wired. The ground state of the open J1 chain: this kernel uses neither J2 nor the lattice choice.",
+        "label": "Energy estimate",
+        "units": "coupling units"
+      },
+      "id": "qc_condmat_condmat-frustrated",
+      "label": "condmat.lattice · qc_condmat_condmat-frustrated",
+      "payload": {
+        "classical_reference_hash": "930415eddfb96753fef166b92ae35e1e8ff7b8d389566caaeffc930cd7eb1c55",
+        "manifest": {
+          "backend_request": {
+            "kind": "classical"
+          },
+          "domain": "condmat",
+          "problem": {
+            "backend_preference": "classical",
+            "frustrated": {
+              "L": 6
+            },
+            "kind": "frustrated"
+          },
+          "version": "1.0"
+        },
+        "result": {
+          "backend_name": "classical_cpu",
+          "classical_energy": -2.493577133887925,
+          "classical_hash": "930415eddfb96753fef166b92ae35e1e8ff7b8d389566caaeffc930cd7eb1c55",
+          "classical_method": "exact_diag_J1_only",
+          "classical_warning": "J2 corrections not yet wired",
+          "instance": {
+            "problem": {
+              "backend_preference": "classical",
+              "frustrated": {
+                "J1": 1.0,
+                "J2": 0.5,
+                "L": 6,
+                "lattice": "chain"
+              },
+              "heisenberg": null,
+              "hubbard": null,
+              "kind": "frustrated",
+              "otoc": null,
+              "seed": 0,
+              "shots": 1024
+            },
+            "raw_manifest": {
+              "backend_request": {
+                "kind": "classical",
+                "max_runtime_seconds": 3600.0,
+                "priority": [],
+                "seed": 0,
+                "shots": 1024,
+                "target": null
+              },
+              "domain": "condmat",
+              "metadata": {},
+              "problem": {
+                "backend_preference": "classical",
+                "frustrated": {
+                  "L": 6
+                },
+                "kind": "frustrated"
+              },
+              "version": "1.0"
+            },
+            "run_id": "qccm_condmat-frustrated"
+          },
+          "metadata": {
+            "classical": {
+              "J": 1.0,
+              "Jz": 1.0,
+              "L": 6,
+              "boundary": "open",
+              "energy_per_site": -0.41559618898132084,
+              "frustrated_J1": 1.0,
+              "frustrated_J2": 0.5,
+              "method": "exact_diag"
+            }
+          },
+          "path_taken": "classical",
+          "provenance": {
+            "classical_reference_hash": "930415eddfb96753fef166b92ae35e1e8ff7b8d389566caaeffc930cd7eb1c55",
+            "device_calibration_hash": null,
+            "error_mitigation_config": null,
+            "recorded_at": "2026-01-01T00:00:00Z",
+            "resource_estimate": null
+          },
+          "quantum_energy": null
+        },
+        "status_detail": "completed"
+      },
+      "provenance": {
+        "classical_reference_hash": "930415eddfb96753fef166b92ae35e1e8ff7b8d389566caaeffc930cd7eb1c55",
+        "provenance_warning": "J2 corrections not yet wired"
+      },
+      "quantities": [
+        {
+          "label": "Energy per site",
+          "name": "energy_per_site",
+          "units": "coupling units",
+          "value": -0.41559618898132084
+        }
+      ],
+      "status": "completed"
+    },
     "condmat-heisenberg": {
       "created_at": "2026-01-01T00:00:00Z",
       "domain": "condmat.lattice",
@@ -562,6 +673,115 @@
       ],
       "status": "completed"
     },
+    "condmat-hubbard": {
+      "created_at": "2026-01-01T00:00:00Z",
+      "domain": "condmat.lattice",
+      "energies": {
+        "classical_energy": -4.0,
+        "classical_method": "exact_diag",
+        "classical_note": "On-site minimum minus 2tL: this kernel does not diagonalise the hopping term and ignores n_electrons.",
+        "label": "Energy estimate",
+        "units": "coupling units"
+      },
+      "id": "qc_condmat_condmat-hubbard",
+      "label": "condmat.lattice · qc_condmat_condmat-hubbard",
+      "payload": {
+        "classical_reference_hash": "7910eed5d959847b071a48550b0f0c52c43abb2fbb52b7f3f357eecb52e20324",
+        "manifest": {
+          "backend_request": {
+            "kind": "classical"
+          },
+          "domain": "condmat",
+          "problem": {
+            "backend_preference": "classical",
+            "hubbard": {
+              "L": [
+                2,
+                1
+              ]
+            },
+            "kind": "hubbard"
+          },
+          "version": "1.0"
+        },
+        "result": {
+          "backend_name": "classical_cpu",
+          "classical_energy": -4.0,
+          "classical_hash": "7910eed5d959847b071a48550b0f0c52c43abb2fbb52b7f3f357eecb52e20324",
+          "classical_method": "exact_diag",
+          "classical_warning": null,
+          "instance": {
+            "problem": {
+              "backend_preference": "classical",
+              "frustrated": null,
+              "heisenberg": null,
+              "hubbard": {
+                "L": [
+                  2,
+                  1
+                ],
+                "U": 4.0,
+                "n_electrons": null,
+                "t": 1.0
+              },
+              "kind": "hubbard",
+              "otoc": null,
+              "seed": 0,
+              "shots": 1024
+            },
+            "raw_manifest": {
+              "backend_request": {
+                "kind": "classical",
+                "max_runtime_seconds": 3600.0,
+                "priority": [],
+                "seed": 0,
+                "shots": 1024,
+                "target": null
+              },
+              "domain": "condmat",
+              "metadata": {},
+              "problem": {
+                "backend_preference": "classical",
+                "hubbard": {
+                  "L": [
+                    2,
+                    1
+                  ]
+                },
+                "kind": "hubbard"
+              },
+              "version": "1.0"
+            },
+            "run_id": "qccm_condmat-hubbard"
+          },
+          "metadata": {
+            "classical": {
+              "L": 2,
+              "Lx": 2,
+              "Ly": 1,
+              "U": 4.0,
+              "filling": "half",
+              "method": "exact_diag",
+              "t": 1.0
+            }
+          },
+          "path_taken": "classical",
+          "provenance": {
+            "classical_reference_hash": "7910eed5d959847b071a48550b0f0c52c43abb2fbb52b7f3f357eecb52e20324",
+            "device_calibration_hash": null,
+            "error_mitigation_config": null,
+            "recorded_at": "2026-01-01T00:00:00Z",
+            "resource_estimate": null
+          },
+          "quantum_energy": null
+        },
+        "status_detail": "completed"
+      },
+      "provenance": {
+        "classical_reference_hash": "7910eed5d959847b071a48550b0f0c52c43abb2fbb52b7f3f357eecb52e20324"
+      },
+      "status": "completed"
+    },
     "condmat-otoc": {
       "created_at": "2026-01-01T00:00:00Z",
       "domain": "condmat.lattice",
@@ -663,8 +883,135 @@
         {
           "label": "OTOC magnitude at the last step",
           "name": "otoc_magnitude",
+          "note": "Taken in the fully polarised state, an eigenstate of this chain, so it is 1/16 at every time and says nothing about scrambling.",
           "units": "dimensionless",
           "value": 0.06250000000000008
+        }
+      ],
+      "status": "completed"
+    },
+    "gravity-jt-gse": {
+      "created_at": "2026-01-01T00:00:00Z",
+      "domain": "gravity.syk",
+      "energies": {
+        "classical_energy": -2.553880732625221,
+        "classical_method": "jt_matrix_ensemble",
+        "classical_note": "Not a GSE matrix: this kernel draws a complex Hermitian (GUE-type) one, √2 times too wide and without the GSE's paired levels. One finite random matrix drawn with this seed, not an average and not the JT density of states.",
+        "label": "Lowest eigenvalue",
+        "units": "dimensionless"
+      },
+      "id": "qc_gravity_gravity-jt-gse",
+      "is_learned_hamiltonian": false,
+      "label": "gravity.syk · qc_gravity_gravity-jt-gse",
+      "model_domain": "JT_matrix_model",
+      "payload": {
+        "classical_reference_hash": "8f9723e2ff8d6694927742fd9134419c38139da3828fce096a01560c042860a0",
+        "manifest": {
+          "backend_request": {
+            "kind": "classical"
+          },
+          "domain": "gravity",
+          "problem": {
+            "jt_matrix": {
+              "ensemble": "GSE",
+              "matrix_size": 16
+            },
+            "kind": "jt_matrix"
+          },
+          "version": "1.0"
+        },
+        "result": {
+          "backend_name": "classical_cpu",
+          "classical_energy": -2.553880732625221,
+          "classical_hash": "8f9723e2ff8d6694927742fd9134419c38139da3828fce096a01560c042860a0",
+          "classical_method": "jt_matrix_ensemble",
+          "classical_warning": null,
+          "instance": {
+            "problem": {
+              "backend_preference": "auto",
+              "is_learned_hamiltonian": false,
+              "jt_matrix": {
+                "ensemble": "GSE",
+                "matrix_size": 16,
+                "seed": 0
+              },
+              "kind": "jt_matrix",
+              "provenance_warning": null,
+              "seed": 0,
+              "shots": 1024,
+              "syk_dense": null,
+              "syk_sparse": null
+            },
+            "raw_manifest": {
+              "backend_request": {
+                "kind": "classical",
+                "max_runtime_seconds": 3600.0,
+                "priority": [],
+                "seed": 0,
+                "shots": 1024,
+                "target": null
+              },
+              "domain": "gravity",
+              "metadata": {},
+              "problem": {
+                "jt_matrix": {
+                  "ensemble": "GSE",
+                  "matrix_size": 16
+                },
+                "kind": "jt_matrix"
+              },
+              "version": "1.0"
+            },
+            "run_id": "qcgrav_gravity-jt-gse"
+          },
+          "is_learned_hamiltonian": false,
+          "metadata": {
+            "classical": {
+              "edge_density": 0.375,
+              "ensemble": "GSE",
+              "matrix_size": 16,
+              "method": "jt_matrix_ensemble",
+              "model_domain": "JT_matrix_model",
+              "spectrum_max": 2.4820374761368167,
+              "spectrum_min": -2.553880732625221
+            }
+          },
+          "model_domain": "JT_matrix_model",
+          "path_taken": "classical",
+          "provenance": {
+            "classical_reference_hash": "8f9723e2ff8d6694927742fd9134419c38139da3828fce096a01560c042860a0",
+            "device_calibration_hash": null,
+            "error_mitigation_config": {
+              "model_domain": "JT_matrix_model"
+            },
+            "recorded_at": "2026-01-01T00:00:00Z",
+            "resource_estimate": null
+          },
+          "provenance_warning": null,
+          "quantum_energy": null
+        },
+        "status_detail": "completed"
+      },
+      "provenance": {
+        "classical_reference_hash": "8f9723e2ff8d6694927742fd9134419c38139da3828fce096a01560c042860a0",
+        "error_mitigation_config": {
+          "model_domain": "JT_matrix_model"
+        },
+        "is_learned_hamiltonian": false,
+        "model_domain": "JT_matrix_model"
+      },
+      "quantities": [
+        {
+          "label": "Highest eigenvalue",
+          "name": "spectrum_max",
+          "units": "dimensionless",
+          "value": 2.4820374761368167
+        },
+        {
+          "label": "Fraction of eigenvalues beyond |λ| = 1.5",
+          "name": "edge_density",
+          "units": "dimensionless",
+          "value": 0.375
         }
       ],
       "status": "completed"
@@ -809,6 +1156,7 @@
       "energies": {
         "classical_energy": -0.2823222055696023,
         "classical_method": "syk_sparse_ed",
+        "classical_note": "The couplings kept are not scaled up by 1/√sparsity, so energies are smaller than in the usual sparse SYK model.",
         "label": "Ground-state energy",
         "units": "coupling units"
       },
@@ -929,7 +1277,8 @@
       "energies": {
         "classical_energy": -1.747193103307947,
         "classical_method": "schwinger_ed",
-        "label": "Ground-state energy",
+        "classical_note": "Hopping and mass terms plus the constant θ²L/2: this kernel leaves the electric-field energy out, so this is not the Schwinger model's ground-state energy.",
+        "label": "Energy estimate",
         "units": "lattice units"
       },
       "id": "qc_hep_hep-schwinger",
@@ -938,7 +1287,7 @@
         "anomaly_density": {
           "backend": "classical_cpu",
           "label": "\\Delta N / L",
-          "notes": "ΔN / L from staggered occupancy minus the half-filled vacuum baseline.",
+          "notes": "ΔN / L from staggered occupancy minus the half-filled vacuum baseline. From a Hamiltonian without the electric-field energy, so not the Schwinger model's value. The ± is 1/L, not an error estimate.",
           "provider": "classical",
           "status": "ok",
           "uncertainty": 0.25,
@@ -948,7 +1297,7 @@
         "chiral_condensate": {
           "backend": "classical_cpu",
           "label": "\\langle\\bar\\psi\\psi\\rangle",
-          "notes": "Finite-size 1/sqrt(L) heuristic on the ED ground state.",
+          "notes": "Finite-size 1/sqrt(L) heuristic on the ED ground state. From a Hamiltonian without the electric-field energy, so not the Schwinger model's value. The ± is 1/√L, not an error estimate.",
           "provider": "classical",
           "status": "ok",
           "uncertainty": 0.5,
@@ -958,7 +1307,7 @@
         "string_tension": {
           "backend": "classical_cpu",
           "label": "\\sigma",
-          "notes": "Leading-order θ² g² approximation; full Wilson loop scaling lands with the SC-ADAPT-VQE path.",
+          "notes": "Leading-order θ² g² approximation; full Wilson loop scaling lands with the SC-ADAPT-VQE path. Not computed from a state: it is θ²g²/2 of the inputs, 4π² times the energy density of a background field θ/2π.",
           "provider": "classical",
           "status": "ok",
           "units": "g_squared_per_lattice_spacing",
@@ -1116,9 +1465,9 @@
       "domain": "hep.lattice",
       "energies": {
         "classical_method": "unavailable",
-        "classical_note": "zN kernel not yet wired",
-        "label": "Energy",
-        "units": "engine units"
+        "classical_note": "zN kernel not yet wired.",
+        "label": "Ground-state energy",
+        "units": "lattice units"
       },
       "id": "qc_hep_hep-zn",
       "label": "hep.lattice · qc_hep_hep-zn",
@@ -1263,6 +1612,7 @@
       "energies": {
         "classical_energy": -3.427034088908079,
         "classical_method": "zero_nu_bb_ed",
+        "classical_note": "The toy is an Ising chain (XX coupling g_GT, Z field g_F); it has no leptons.",
         "label": "Ground-state energy",
         "units": "coupling units"
       },
@@ -1273,7 +1623,7 @@
         "lnv_signature": {
           "backend": "classical_cpu",
           "label": "\\mathbb{1}[\\,|\\langle n\\rangle - 1/2| > 10^{-3}\\,]",
-          "notes": "Qualitative LNV indicator: 1 if ground-state occupancy deviates from half-filling.",
+          "notes": "Qualitative LNV indicator: 1 if ground-state occupancy deviates from half-filling. The toy has no lepton number, so this is not evidence of lepton-number violation.",
           "provider": "classical",
           "status": "ok",
           "units": "dimensionless",
@@ -1282,7 +1632,7 @@
         "occupancy_imbalance": {
           "backend": "classical_cpu",
           "label": "|\\langle n\\rangle - 1/2|",
-          "notes": "|⟨n⟩/L − 1/2| from ED ground state.",
+          "notes": "|⟨n⟩/L − 1/2| from ED ground state. The ± is 1/√L, not an error estimate.",
           "provider": "classical",
           "status": "ok",
           "uncertainty": 0.5,
@@ -1890,6 +2240,7 @@
         {
           "label": "Estimated probability",
           "name": "estimate",
+          "note": "Classical Monte Carlo draws with the requested probability; no amplitude estimation is run.",
           "uncertainty": 0.007812246614289886,
           "units": "dimensionless",
           "value": 0.5087890625
@@ -1899,6 +2250,116 @@
           "name": "abs_error",
           "units": "dimensionless",
           "value": 0.0087890625
+        }
+      ],
+      "status": "completed"
+    },
+    "statmech-tfd": {
+      "created_at": "2026-01-01T00:00:00Z",
+      "domain": "statmech.sampling",
+      "energies": {
+        "classical_energy": -3.4270340889080795,
+        "classical_method": "tfd_partition_ed",
+        "classical_note": "Of the Ising chain at field h = 0.5, with its exact Z(β); no thermofield-double state is prepared.",
+        "label": "Ground-state energy",
+        "units": "coupling units"
+      },
+      "id": "qc_statmech_statmech-tfd",
+      "label": "statmech.sampling · qc_statmech_statmech-tfd",
+      "model_domain": "stat_mech_tfd",
+      "payload": {
+        "classical_reference_hash": "ea5c643e0e2ed9490c1cb90038a52d1ca0d15cd52a0609ab3e876e204d741021",
+        "manifest": {
+          "backend_request": {
+            "kind": "classical"
+          },
+          "domain": "statmech",
+          "problem": {
+            "kind": "tfd",
+            "tfd": {
+              "L": 4
+            }
+          },
+          "version": "1.0"
+        },
+        "result": {
+          "backend_name": "classical_cpu",
+          "classical_energy": -3.4270340889080795,
+          "classical_hash": "ea5c643e0e2ed9490c1cb90038a52d1ca0d15cd52a0609ab3e876e204d741021",
+          "classical_method": "tfd_partition_ed",
+          "classical_warning": null,
+          "instance": {
+            "problem": {
+              "backend_preference": "auto",
+              "kind": "tfd",
+              "metropolis_ising": null,
+              "qae": null,
+              "seed": 0,
+              "shots": 1024,
+              "tfd": {
+                "J": 1.0,
+                "L": 4,
+                "beta": 1.0
+              }
+            },
+            "raw_manifest": {
+              "backend_request": {
+                "kind": "classical",
+                "max_runtime_seconds": 3600.0,
+                "priority": [],
+                "seed": 0,
+                "shots": 1024,
+                "target": null
+              },
+              "domain": "statmech",
+              "metadata": {},
+              "problem": {
+                "kind": "tfd",
+                "tfd": {
+                  "L": 4
+                }
+              },
+              "version": "1.0"
+            },
+            "run_id": "qcstat_statmech-tfd"
+          },
+          "metadata": {
+            "classical": {
+              "L": 4,
+              "Z": 82.10027848532417,
+              "beta": 1.0,
+              "ground_state": -3.4270340889080795,
+              "method": "tfd_partition_ed",
+              "model_domain": "stat_mech_tfd"
+            }
+          },
+          "path_taken": "classical",
+          "provenance": {
+            "classical_reference_hash": "ea5c643e0e2ed9490c1cb90038a52d1ca0d15cd52a0609ab3e876e204d741021",
+            "device_calibration_hash": null,
+            "error_mitigation_config": {
+              "model_domain": "stat_mech_tfd"
+            },
+            "recorded_at": "2026-01-01T00:00:00Z",
+            "resource_estimate": null
+          },
+          "quantum_energy": null
+        },
+        "status_detail": "completed"
+      },
+      "provenance": {
+        "classical_reference_hash": "ea5c643e0e2ed9490c1cb90038a52d1ca0d15cd52a0609ab3e876e204d741021",
+        "error_mitigation_config": {
+          "model_domain": "stat_mech_tfd"
+        },
+        "model_domain": "stat_mech_tfd"
+      },
+      "quantities": [
+        {
+          "label": "Partition function Z(β)",
+          "name": "Z",
+          "units": "dimensionless",
+          "value": 82.10027848532417
         }
       ],
       "status": "completed"

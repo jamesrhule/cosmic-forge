@@ -39,10 +39,18 @@ export function quantityFields({ quantities }: DomainRunResult): ComingOnlineFie
   }));
 }
 
-/** The method behind the energy and the engine's caveats on it. */
-export function computedNote({ energies: e }: DomainRunResult): string {
-  if (!e) return "";
+/** What the quantities stand for, each named, where a label alone could mislead. */
+export function quantityNotes({ quantities }: DomainRunResult): string {
+  return (quantities ?? [])
+    .filter((q) => q.note)
+    .map((q) => `${q.label}: ${q.note}`)
+    .join(" ");
+}
+
+/** The method behind the energy, and every caveat on the numbers shown. */
+export function computedNote(run: DomainRunResult): string {
+  const e = run.energies;
   const method =
-    isNumber(e.classical_energy) && e.classical_method ? `Method: ${e.classical_method}.` : "";
-  return [method, e.classical_note, e.quantum_note].filter(Boolean).join(" ");
+    isNumber(e?.classical_energy) && e?.classical_method ? `Method: ${e.classical_method}.` : "";
+  return [method, e?.classical_note, e?.quantum_note, quantityNotes(run)].filter(Boolean).join(" ");
 }

@@ -308,6 +308,59 @@ def test_a_manifest_for_another_domain_is_refused_at_submit(api) -> None:  # typ
     assert "'chemistry'" in resp.json()["detail"]["message"]
 
 
+# ── g1api-submit-500, g1api-scans-500, g1api-validation-500 (handed over by G1-API) ──
+
+
+def _refused(client: Any, url: str, headers: dict[str, str], body: Any) -> dict[str, Any]:
+    """The 422 body for ``body``; a 500 is a response here, not an exception."""
+    from fastapi.testclient import TestClient
+
+    resp = TestClient(client.app, raise_server_exceptions=False).post(
+        url, content=json.dumps(body), headers={**headers, "Content-Type": "application/json"},
+    )
+    assert resp.status_code == 422, (resp.status_code, resp.text)
+    detail: dict[str, Any] = resp.json()["detail"]
+    assert detail["code"] == "INVALID_INPUT"
+    return detail
+
+
+@pytest.mark.parametrize("manifest", [5, True, "schwinger", [1]], ids=["number", "boolean", "text", "list"])
+def test_a_manifest_that_is_not_an_object_is_a_422(api, manifest: Any) -> None:  # type: ignore[no-untyped-def]
+    client, headers = api
+    detail = _refused(client, "/api/qcompass/domains/hep/runs", headers, {"manifest": manifest})
+    assert "manifest must be an object" in detail["message"]
+    assert _stored("runs", "id") == []
+
+
+@pytest.mark.parametrize("part", ["axes", "payload", "provenance"])
+def test_a_malformed_scan_is_refused_and_never_breaks_the_scan_list(api, part: str) -> None:  # type: ignore[no-untyped-def]
+    client, headers = api
+    good = {"domain": "hep", "kind": "schwinger", "axes": {"m": [0.1]}, "payload": {}, "note": "ignored"}
+    for prefix in ("/api/qcompass/scans", "/api/scans"):
+        for bad in (5, True, "x", [1]):
+            detail = _refused(client, prefix, headers, {**good, part: bad})
+            assert detail["errors"][0]["loc"][-1] == part
+        assert _stored("scans", "scan_id") == [], "a refused scan is not saved"
+    assert client.post("/api/qcompass/scans", json=good, headers=headers).status_code == 201
+    assert client.post("/api/qcompass/scans", json={**good, part: None}, headers=headers).status_code == 201
+    listed = client.get("/api/qcompass/scans", headers=headers)
+    assert listed.status_code == 200 and len(listed.json()["scans"]) == 2
+    for missing in ("domain", "kind"):
+        _refused(client, "/api/qcompass/scans", headers, {**good, missing: ""})
+
+
+def test_a_refused_body_is_never_repeated_in_the_422(api) -> None:  # type: ignore[no-untyped-def]
+    """The echoed input could hold a secret, or half a surrogate pair (then the 422 itself was a 500)."""
+    client, headers = api
+    for value in ("lone \ud800 surrogate", ["qcf_" + "s" * 22]):
+        detail = _refused(client, "/api/qcompass/scans", headers, {"domain": value, "kind": "x"})
+        assert set(detail["errors"][0]) == {"type", "loc", "msg"}
+        assert "qcf_" not in json.dumps(detail) and "input" not in detail["errors"][0]
+
+
+# ── gate-live-6: why a run failed ───────────────────────────────────
+
+
 def _run_handler(api: Any, kind: str) -> tuple[dict[str, Any], str, str]:
     """A run whose handler fails with ``handlers.FAILURES[kind]``: API body, its stream, jobs.error."""
     client, headers = api
