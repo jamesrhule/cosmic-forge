@@ -123,6 +123,7 @@ privilege. Re-running each file from 2026-12-21 on changes nothing
 
 | Command | Result |
 |---|---|
+| `pytest -q -m "not slow"` in `backend/`, everything (1980 tests), in two parts | first run: 1822 passed and the 1 known xfail, no failure, then ended by a SIGTERM from outside at test 1823 (exit 143; the machine is shared with other lanes). Second run, the 19 files from there to the end: exit 0, 162 passed, 1 deselected |
 | `pytest -q -m "not slow"` over the 26 backend test files that use the database or roll back a migration | exit 0: 688 passed |
 | `pytest packages/qcompass-router/tests/test_postgres_stores.py packages/qcompass-bench/tests packages/qcompass-core/tests -q --import-mode=importlib` | exit 0: 104 passed, 1 skipped |
 | `vitest run` | exit 0: 48 files, 789 passed |
