@@ -97,9 +97,10 @@ def run_s1_unitarity(pr: PipelineResult) -> AuditCheck:
 
 _NO_TRAJECTORY = "no trajectory to check against (diagnostic coupling model)"
 
-# What M3's solver may be off in |β|². Its loosest tolerance (``fast``) is 1e-6. Measured against the
-# integrals below: 3e-8 on the shipped configuration, 2e-6 where the potential has a ripple.
-_M3_SOLVER = 1e-5
+# What M3's solver may be off in |β|². Measured against the integrals below: 1e-8 on the shipped
+# configuration, and up to 4e-5 for ripples of the potential that M2's samples resolve. One
+# that turns by more than a radian between two samples is beyond it, and fails S3.
+_M3_SOLVER = 1e-4
 # The most that the second order in the couplings may put the integrals off.
 _SECOND_ORDER_MAX = 5e-2
 

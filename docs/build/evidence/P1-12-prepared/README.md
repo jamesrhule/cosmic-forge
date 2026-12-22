@@ -47,8 +47,8 @@ Values are those of the shipped configuration at `fast`.
 | Check | Was | Is | Now |
 |---|---|---|---|
 | S1 | PASS_S up to 1e-8 | at most 1e-12, for which M3 solves a mode again where it has to | PASS_P, 4e-16 |
-| S2 | any asymmetry > 0 passed, and θ_grav = 0 failed | the asymmetry is 4 Re(β_CS β_GB*), two integrals that do not use M3's solver; for θ_grav = 0 it must vanish | PASS_P, off by 1e-8 of |β|² (7e-8 allowed) |
-| S3 | vacuous for |ξ| > 1e-8 | F_GB is its ξ = 0 value plus the ξ² part, both from the same integrals | PASS_P, off by 3e-8 (1e-5) |
+| S2 | any asymmetry > 0 passed, and θ_grav = 0 failed | the asymmetry is 4 Re(β_CS β_GB*), two integrals that do not use M3's solver; for θ_grav = 0 it must vanish | PASS_P, off by 1e-8 of |β|² (5e-8 allowed) |
+| S3 | vacuous for |ξ| > 1e-8 | F_GB is its ξ = 0 value plus the ξ² part, both from the same integrals | PASS_P, off by 2e-9 (1e-4) |
 | S4 | could not fail | ln H = −∫ε dN on M2's trajectory, and H never rises on M1's or M2's | PASS_P, 4e-12 (1e-6) |
 | S5 | (strict since P1-07) | unchanged | PASS_P, 5e-7 (1e-4) |
 | S6 | (strict since round 5) | unchanged | FAIL, 5.04: n_L is not converged at the UV end |

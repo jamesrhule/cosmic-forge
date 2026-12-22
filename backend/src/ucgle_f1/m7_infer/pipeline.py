@@ -185,6 +185,8 @@ class RunPipeline:
 
         # Precision ladder: fast → coarse k-grid + relaxed unitarity
         # tolerance; high → fine grid + mpmath escalation at 1e-12.
+        # ``fast`` has ``standard``'s solver tolerance: 1e-6 put |β|² off by up to
+        # 2e-4 for a potential with a ripple, and 1e-8 costs 0.02 s.
         # k-range is also ladder-scaled: fast runs cap |k τ_end| so the
         # DOP853 path finishes in a few seconds; high precision widens it to
         # [1e-3, 1e3], i.e. up to the mode that crosses the horizon at the end
@@ -192,7 +194,7 @@ class RunPipeline:
         # Kawai & Kim report comes after it. ``benchmarks/kawai_kim.py`` solves it.
         precision_ladder = {
             "fast":     {"nk": 8,  "k_lo": -1.0, "k_hi": 1.0,
-                         "utol": 1e-4,  "rtol": 1e-6,  "atol": 1e-8},
+                         "utol": 1e-4,  "rtol": 1e-8,  "atol": 1e-10},
             "standard": {"nk": 16, "k_lo": -2.0, "k_hi": 2.0,
                          "utol": 1e-4,  "rtol": 1e-8,  "atol": 1e-10},
             "high":     {"nk": 64, "k_lo": -3.0, "k_hi": 3.0,
