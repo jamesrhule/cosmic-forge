@@ -439,6 +439,99 @@ def test_supabase_users_resolve_tenants_through_membership(
 
 
 @pytest.mark.a_audit
+def test_tenant_list_needs_only_the_verified_jwt(
+    client: TestClient, store: AuthStore, supabase_keys,
+) -> None:
+    """r2-capabilities-1: the tenant list is where a user learns which tenant to
+    name, so it cannot require one. It returns that user's memberships only."""
+    user, other = _make_user("lister@example.test"), _make_user("stranger@example.test")
+    store.add_member("acme", user, "member")
+    store.add_member("globex", other, "admin")
+    bearer = {"Authorization": f"Bearer {_supabase_token(supabase_keys, user)}"}
+
+    resp = client.get("/api/qcompass/tenants", headers=bearer)
+    assert resp.status_code == 200, resp.text
+    listed = {t["id"]: t["role"] for t in resp.json()}
+    personal = [t for t in listed if t.startswith("personal-")]  # handle_new_user_tenant
+    assert len(personal) == 1 and listed == {"acme": "member", personal[0]: "admin"}
+    # Every id it offers is usable as X-QCompass-Tenant.
+    for tenant in listed:
+        assert client.get("/api/qcompass/domains", headers={**bearer, "X-QCompass-Tenant": tenant}).status_code == 200
+
+    # A remembered tenant the user has left (or never had) must not lock them out.
+    for stale in ("globex", "no-such-tenant"):
+        again = client.get("/api/qcompass/tenants", headers={**bearer, "X-QCompass-Tenant": stale})
+        assert again.status_code == 200 and again.json() == resp.json(), stale
+
+    # The credential itself is still required and still verified.
+    assert client.get("/api/qcompass/tenants").status_code == 401
+    forged = _supabase_token(supabase_keys, user).rsplit(".", 1)[0] + ".AAAA"
+    assert client.get("/api/qcompass/tenants", headers={"Authorization": f"Bearer {forged}"}).status_code == 401
+    # An API key keeps its own rules: its one tenant, never another's name.
+    key = store.issue("initech", scopes=["read"])
+    assert client.get("/api/qcompass/tenants", headers={"Authorization": f"Bearer {key.token_id}"}).json() == [
+        {"id": "initech", "label": "initech", "role": "viewer"},
+    ]
+    assert client.get("/api/qcompass/tenants", headers=_hdr(key.token_id, "acme")).status_code == 403
+
+
+# Routes that answer without naming a tenant, and why (r2-capabilities-1).
+_TENANT_FREE = {
+    "GET /healthz": "liveness probe",
+    "GET /readyz": "readiness probe",
+    "GET /metrics": "Prometheus scrape (A9)",
+    "GET /api/benchmarks": "public catalogue, no credential",
+    "GET /api/qcompass/literature/lattice-qcd": "public reference values",
+    "GET /api/qcompass/literature/nuclear": "public reference values",
+    "GET /api/qcompass/tenants": "lists the caller's tenants from the JWT alone",
+    "GET /api/qcompass/verdict": "platform admin role, not a tenant role",
+    "GET /api/verdict/{verdict_id}": "platform admin role, not a tenant role",
+}
+
+
+@pytest.mark.a_audit
+def test_every_other_route_still_requires_a_tenant(
+    client: TestClient, store: AuthStore, supabase_keys, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Walks the app's own OpenAPI document and WebSocket routes, so a new route
+    is covered when it is added."""
+    from fastapi.routing import APIWebSocketRoute
+
+    from ucgle_f1.m8_agent import supabase_auth
+
+    monkeypatch.setenv("SUPABASE_PUBLISHABLE_KEY", "publishable-test-key")
+    supabase_auth.set_roles_fetcher(lambda *_a: [])
+    user = _make_user("routes@example.test")
+    store.add_member("acme", user, "owner")
+    bearer = {"Authorization": f"Bearer {_supabase_token(supabase_keys, user)}"}
+    refused, answered = set(), {}
+    try:
+        sockets = [r for r in client.app.routes if isinstance(r, APIWebSocketRoute)]  # type: ignore[attr-defined]
+        for route in sockets:
+            with pytest.raises(WebSocketDisconnect) as closed:
+                with client.websocket_connect(route.path.replace("{", "").replace("}", ""), headers=bearer):
+                    pass
+            assert closed.value.code == 1008, route.path
+        # A body every JSON route's own model accepts or ignores.
+        body = {"scopes": ["start_run"], "conversationId": "c", "messages": [], "modelId": "m"}
+        for path, item in client.app.openapi()["paths"].items():  # type: ignore[attr-defined]
+            for method in item:
+                name = f"{method.upper()} {path}"
+                resp = client.request(method.upper(), path.replace("{", "").replace("}", ""), headers=bearer,
+                                      json=None if method == "get" else body)
+                if resp.status_code == 400 and resp.json()["detail"]["code"] == "TENANT_REQUIRED":
+                    refused.add(name)
+                else:
+                    answered[name] = resp.status_code
+    finally:
+        supabase_auth.set_roles_fetcher(None)
+    assert set(answered) == set(_TENANT_FREE), answered
+    assert len(sockets) == 2
+    assert refused >= {"GET /mcp/tools", "POST /mcp/tools/{name}", "POST /v1/chat", "POST /api/runs",
+                       "GET /api/qcompass/domains/{domain}/runs", "POST /api/approvals"}, sorted(refused)
+
+
+@pytest.mark.a_audit
 def test_ws_rejects_supabase_non_member(client: TestClient, store: AuthStore, supabase_keys) -> None:
     tok = _supabase_token(supabase_keys, _make_user("user-2@example.test"))
     with pytest.raises(WebSocketDisconnect) as exc:

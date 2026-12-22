@@ -71,6 +71,27 @@ class Token:
     issued_at: datetime
     expires_at: datetime | None
     label: str = ""
+    tenant_uuid: str = ""  # the tenant's id; ``tenant_id`` is its slug
+
+    def names_tenant(self, tenant: str) -> bool:
+        """True when ``tenant`` is this key's tenant, by slug or by UUID in any case."""
+        return tenant == self.tenant_id or tenant.lower() == self.tenant_uuid
+
+
+@dataclass(frozen=True)
+class Membership:
+    """A Supabase user's place in one tenant."""
+
+    tenant_uuid: str
+    slug: str
+    role: str
+    # What to send as ``X-QCompass-Tenant``: the slug, or the UUID where the
+    # slug does not resolve to this tenant (a user-owned ``dev``, round 2 c1).
+    header: str
+
+    @property
+    def scopes(self) -> frozenset[str]:
+        return ROLE_SCOPES[self.role]
 
 
 @dataclass(frozen=True)
@@ -106,9 +127,11 @@ class AuthStore:
     ``public.tenants`` / ``public.tenant_members`` (main's tenancy schema)
     and ``public.tenant_budgets``.
 
-    Tenants are addressed by **slug** everywhere outside this class: the
-    ``X-QCompass-Tenant`` header, ``Token.tenant_id`` and artifact paths.
-    A tenant UUID is also accepted wherever a tenant is named.
+    Callers name a tenant by its slug or its UUID (in any letter case), in
+    the ``X-QCompass-Tenant`` header and in every method here. Outside this
+    class the API identifies it by its lowercase UUID only
+    (``Principal.tenant_id``, artifact paths): a slug can be renamed, and one
+    tenant must never look like several.
     """
 
     def __init__(self, engine: Engine | None = None) -> None:
@@ -208,7 +231,7 @@ class AuthStore:
             )
         return Token(
             token_id=token_id, tenant_id=slug, scopes=scope_list,
-            issued_at=now, expires_at=expires, label=label,
+            issued_at=now, expires_at=expires, label=label, tenant_uuid=tenant_uuid,
         )
 
     def _key_tenant(self, tenant: str) -> str:
@@ -251,7 +274,7 @@ class AuthStore:
         with self._engine.connect() as conn:
             row = conn.execute(
                 text(
-                    "select t.slug, k.scopes, k.issued_at, k.expires_at, k.label "
+                    "select t.slug, k.scopes, k.issued_at, k.expires_at, k.label, t.id::text "
                     "from public.api_keys k join public.tenants t on t.id = k.tenant_id "
                     "where k.key_hash = :h and k.revoked_at is null"
                 ),
@@ -261,7 +284,7 @@ class AuthStore:
             return None
         return Token(
             token_id=token_id, tenant_id=row[0], scopes=tuple(row[1] or ()),
-            issued_at=row[2], expires_at=row[3], label=row[4] or "",
+            issued_at=row[2], expires_at=row[3], label=row[4] or "", tenant_uuid=row[5],
         )
 
     def revoke(self, token_id: str) -> bool:
@@ -293,39 +316,35 @@ class AuthStore:
                 {"t": tenant_uuid, "u": user_id, "r": role},
             )
 
-    def membership(self, tenant_id: str, user_id: str) -> tuple[str, frozenset[str]] | None:
-        """(role, scopes) of ``user_id`` in a tenant (slug or UUID), or None."""
-        if not _looks_like_uuid(user_id):
-            return None
+    def membership(self, tenant_id: str, user_id: str) -> Membership | None:
+        """``user_id``'s membership of a tenant (slug or UUID), or None."""
         found = self.resolve_tenant(tenant_id)
         if found is None:
             return None
-        with self._engine.connect() as conn:
-            row = conn.execute(
-                text(
-                    "select role::text from public.tenant_members "
-                    "where tenant_id = cast(:t as uuid) and user_id = cast(:u as uuid)"
-                ),
-                {"t": found[0], "u": user_id},
-            ).first()
-        if row is None:
-            return None
-        return row[0], ROLE_SCOPES[row[0]]
+        return next(iter(self._memberships(user_id, found[0])), None)
 
-    def memberships(self, user_id: str) -> list[tuple[str, str]]:
-        """[(tenant slug, role)] for every tenant ``user_id`` belongs to."""
+    def memberships(self, user_id: str) -> list[Membership]:
+        """Every tenant ``user_id`` belongs to, by slug."""
+        return self._memberships(user_id, None)
+
+    def _memberships(self, user_id: str, tenant_uuid: str | None) -> list[Membership]:
         if not _looks_like_uuid(user_id):
             return []
+        sql = (
+            f"select t.id::text, t.slug, m.role::text, ({_USER_OWNED_DEV.format(t='t')}) "
+            "from public.tenant_members m join public.tenants t on t.id = m.tenant_id "
+            "where m.user_id = cast(:u as uuid)"
+        )
+        params = {"u": user_id}
+        if tenant_uuid is not None:
+            sql += " and t.id = cast(:t as uuid)"
+            params["t"] = tenant_uuid
         with self._engine.connect() as conn:
-            rows = conn.execute(
-                text(
-                    "select t.slug, m.role::text from public.tenant_members m "
-                    "join public.tenants t on t.id = m.tenant_id "
-                    "where m.user_id = cast(:u as uuid) order by t.slug"
-                ),
-                {"u": user_id},
-            ).all()
-        return [(r[0], r[1]) for r in rows]
+            rows = conn.execute(text(sql + " order by t.slug"), params).all()
+        return [
+            Membership(tenant_uuid=r[0], slug=r[1], role=r[2], header=r[0] if r[3] else r[1])
+            for r in rows
+        ]
 
     # ── tenant budgets ────────────────────────────────────────
 
@@ -421,7 +440,7 @@ _USER_OWNED_DEV = "{t}.slug = 'dev' and " + _USER_OWNED
 
 
 def _looks_like_uuid(value: str) -> bool:
-    return bool(_UUID_RE.match(value or ""))
+    return bool(_UUID_RE.fullmatch(value or ""))
 
 
 def _hash_key(key: str) -> str:
@@ -493,7 +512,7 @@ def require_auth(
             "X-QCompass-Tenant header missing",
             code="TENANT_REQUIRED",
         )
-    if tenant_header != token.tenant_id:
+    if not token.names_tenant(tenant_header):
         raise AuthError(
             f"Token tenant {token.tenant_id!r} does not match "
             f"X-QCompass-Tenant {tenant_header!r}",
@@ -590,6 +609,7 @@ def _month_start(now: datetime) -> datetime:
 __all__ = [
     "AuthError",
     "AuthStore",
+    "Membership",
     "Token",
     "TenantBudget",
     "active_tenant",

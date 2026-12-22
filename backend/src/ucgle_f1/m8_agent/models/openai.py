@@ -1,6 +1,6 @@
 """OpenAI ChatProvider — thin adapter.
 
-Requires the optional ``openai`` extra. We keep the surface minimal
+Requires the optional ``openai`` extra and ``OPENAI_API_KEY``. We keep the surface minimal
 (one streaming method) so the same function drives the MCP tool
 path and the /v1/chat SSE path.
 """
@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 from typing import AsyncIterator
 
-from .base import ChatEvent, Message, ProviderConfig
+from .base import ChatEvent, Message, ProviderConfig, require
 
 
 class OpenAIProvider:
@@ -22,10 +22,8 @@ class OpenAIProvider:
         messages: list[Message],
         tools: list[dict],
     ) -> AsyncIterator[ChatEvent]:
-        try:
-            from openai import AsyncOpenAI
-        except ImportError as exc:  # pragma: no cover
-            raise RuntimeError("install backend[openai] to use OpenAIProvider") from exc
+        require(package="openai", key="OPENAI_API_KEY")
+        from openai import AsyncOpenAI
 
         client = AsyncOpenAI()
         payload_messages = [

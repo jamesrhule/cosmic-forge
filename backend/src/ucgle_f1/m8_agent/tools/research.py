@@ -29,6 +29,7 @@ from ...domain import (
 )
 from ..memory import get_store
 from ..runs import get_registry
+from .inputs import RunIdInput
 
 _BIB_PATH = Path(__file__).resolve().parents[1] / "bibliography.json"
 
@@ -54,6 +55,10 @@ class SavePlanInput(BaseModel):
     conversation_id: str
 
 
+class CitePaperInput(BaseModel):
+    arxiv_id: str
+
+
 class ExplainAuditInput(BaseModel):
     run_id: str
     check_id: AuditCheckId
@@ -75,7 +80,7 @@ def propose_experiments(
         "scan couplings.xi over [1e-4, 1e-2] at fixed θ_grav",
         "cross-check F_GB stability with precision='high'",
         "compare η_B with the observed value (Planck 2018) at matched T_reh",
-        "check S10 (ghost check, |β|² proxy) along the scan diagonal",
+        "check S10 (ghosts, first-order validity, worst |β|²) along the scan diagonal",
         "integrate ΔQ_A from Ω_gw^±(q,τ) for the V4 cross-check",
     ]
     citations = [b["arxivId"] for b in _bib()["benchmarks"]]
@@ -197,6 +202,16 @@ def _schema(m: type[BaseModel]) -> dict:
     return m.model_json_schema()
 
 
+TOOL_INPUTS: dict[str, type[BaseModel]] = {
+    "propose_experiments": ProposeExperimentsInput,
+    "record_hypothesis": RecordHypothesisInput,
+    "save_plan": SavePlanInput,
+    "cite_paper": CitePaperInput,
+    "explain_audit": ExplainAuditInput,
+    "summarize_literature": SummarizeLiteratureInput,
+    "suggest_next_parameter_scan": RunIdInput,
+}
+
 TOOL_SPECS: list[ToolSpec] = [
     ToolSpec(
         name="propose_experiments", family="research",
@@ -223,8 +238,7 @@ TOOL_SPECS: list[ToolSpec] = [
         name="cite_paper", family="research",
         description="Resolve an arXiv ID against the shipped bibliography.",
         approvalRequired=False,
-        inputSchema={"properties": {"arxiv_id": {"type": "string"}},
-                     "required": ["arxiv_id"]},
+        inputSchema=_schema(CitePaperInput),
         outputSchema=_schema(CitationRecord),
     ),
     ToolSpec(
@@ -245,8 +259,7 @@ TOOL_SPECS: list[ToolSpec] = [
         name="suggest_next_parameter_scan", family="research",
         description="Propose a follow-up ScanSpec anchored on a completed run.",
         approvalRequired=False,
-        inputSchema={"properties": {"run_id": {"type": "string"}},
-                     "required": ["run_id"]},
+        inputSchema=_schema(RunIdInput),
         outputSchema=_schema(ScanSpec),
     ),
 ]

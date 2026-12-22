@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from typing import AsyncIterator
 
-from .base import ChatEvent, Message, ProviderConfig
+from .base import ChatEvent, Message, ProviderConfig, require
 
 
 class OllamaProvider:
@@ -17,10 +17,8 @@ class OllamaProvider:
         messages: list[Message],
         tools: list[dict],
     ) -> AsyncIterator[ChatEvent]:
-        try:
-            import ollama  # type: ignore[import-untyped]
-        except ImportError as exc:  # pragma: no cover
-            raise RuntimeError("install backend[ollama] to use OllamaProvider") from exc
+        require(package="ollama")
+        import ollama  # type: ignore[import-untyped]
 
         response = await ollama.AsyncClient().chat(
             model=self.config.model_id,

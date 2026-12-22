@@ -106,6 +106,12 @@ def _schema(m: type[BaseModel]) -> dict:
     return m.model_json_schema()
 
 
+TOOL_INPUTS: dict[str, type[BaseModel]] = {
+    "propose_patch": ProposePatchInput,
+    "dry_run_patch": DryRunInput,
+    "request_human_review": RequestReviewInput,
+}
+
 TOOL_SPECS: list[ToolSpec] = [
     ToolSpec(
         name="propose_patch", family="patch",

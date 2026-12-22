@@ -2,9 +2,10 @@
 
 - ``GET /api/qcompass/tenants``: tenants the caller belongs to.
 - ``GET /api/qcompass/verdict``, ``GET /api/verdict/{id}``: Phase-3
-  verdict reports, admin only (correction 9). Data lives with the backend
-  (``data/verdicts/*.yaml`` or ``QCOMPASS_VERDICT_DIR``), not under the
-  frontend's public static files.
+  verdict reports, admin only (correction 9): the files that
+  ``qcompass-bench verdict run --out-dir "$QCOMPASS_VERDICT_DIR"`` writes.
+  Nothing is packaged as a stand-in: with no report the answer is 404, so
+  no invented verdict is ever shown as the latest (R7, R18).
 - ``GET /api/qcompass/literature/lattice-qcd`` and ``/nuclear``: reference
   values for the compare-to-literature sheets. Each row is a number its paper
   prints; ``tests/data/citations.json`` records where.
@@ -16,29 +17,33 @@ Shapes are the frontend's (``src/services/qcompass/*.ts``); verdicts use
 from __future__ import annotations
 
 import json
+import logging
 import os
 from functools import lru_cache
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 import yaml
 from fastapi import Depends, FastAPI, HTTPException
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from qcompass_core import wire
 
 from .._paths import UnsafePathError, safe_component, safe_join
 from .auth import get_auth_store
-from .principal import Principal, require_scope
+from .principal import Principal, SignedInUser, identify_caller
+from .qcompass_routes import _FULL_DOMAIN_ID
 from .supabase_auth import SupabaseUser, require_supabase_admin
 
 _DATA = Path(__file__).resolve().parent / "data"
+
+log = logging.getLogger(__name__)
 
 
 class Tenant(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    id: str
+    id: str = Field(description="What to send as X-QCompass-Tenant to act in this tenant.")
     label: str
     role: Literal["admin", "member", "viewer"]
 
@@ -64,13 +69,57 @@ def _role_for(scopes: frozenset[str]) -> Literal["admin", "member", "viewer"]:
     return "viewer"
 
 
-def _verdict_dir() -> Path:
+def _verdict_dir() -> Path | None:
     env = os.environ.get("QCOMPASS_VERDICT_DIR")
-    return Path(env) if env else _DATA / "verdicts"
+    return Path(env) if env else None
+
+
+def _criterion(c: dict[str, Any]) -> str:
+    detail = f" ({c['detail']})" if c.get("detail") else ""
+    return f"{'met' if c['met'] else 'not met'}: {c['name']}{detail}"
+
+
+def _from_pipeline(report: dict[str, Any]) -> wire.VerdictSample:
+    """``verdict_report.yaml`` (``qcompass_bench.phase3_verdict.render_yaml``) as the response.
+
+    Statuses are the pipeline's; every criterion becomes one evidence line,
+    met or not, with the pipeline's own detail.
+    """
+    return wire.VerdictSample.model_validate({
+        "generated_at": report["generated_at"],
+        "reviewer": f"qcompass-bench verdict run (cutoff {report.get('cutoff_days')} days)",
+        "rows": [
+            {
+                "domain": _FULL_DOMAIN_ID.get(v["domain"], v["domain"]),
+                "status": v["status"],
+                "evidence": [_criterion(c) for c in v["criteria"]],
+            }
+            for v in report["verdicts"] or []
+        ],
+    })
 
 
 def _load_verdict(path: Path) -> wire.VerdictSample:
-    return wire.VerdictSample.model_validate(yaml.safe_load(path.read_text(encoding="utf-8")))
+    """One report. Anything the pipeline did not write is marked ``synthetic``.
+
+    A file that cannot be read is 502 naming it: skipping it could serve an
+    older report as the latest.
+    """
+    try:
+        raw = yaml.safe_load(path.read_text(encoding="utf-8"))
+        if "verdicts" in raw:
+            report = _from_pipeline(raw)
+        else:
+            report = wire.VerdictSample.model_validate({**raw, "synthetic": True})
+        if report.generated_at.tzinfo is None:
+            raise ValueError("generated_at has no time zone")
+        return report
+    except (OSError, yaml.YAMLError, KeyError, TypeError, ValueError) as exc:
+        log.warning("verdict report %s is not readable: %s", path, exc)
+        raise HTTPException(502, detail={
+            "code": "UPSTREAM_FAILURE",
+            "message": f"{path.name} is not a report of the verdict pipeline",
+        }) from exc
 
 
 @lru_cache(maxsize=4)
@@ -81,20 +130,21 @@ def _literature(name: str) -> list[LiteratureReference]:
 
 def mount_contract_routes(app: FastAPI) -> None:
     @app.get("/api/qcompass/tenants", response_model=list[Tenant])
-    def list_tenants(principal: Principal = Depends(require_scope("read"))) -> list[Tenant]:
-        """Tenants the caller can act in (P3-04).
+    def list_tenants(caller: Principal | SignedInUser = Depends(identify_caller)) -> list[Tenant]:
+        """Tenants the caller can act in (P3-04); no tenant needs to be named.
 
-        A Supabase user gets every ``tenant_members`` row; an API key or the
-        dev principal gets its one tenant.
+        A Supabase user gets every ``tenant_members`` row of theirs, from the
+        verified token alone; an API key or the dev principal gets its one
+        tenant.
         """
-        if principal.kind == "supabase":
+        if isinstance(caller, SignedInUser):
             # main's tenant_role has 'owner'; the frontend's Tenant has three
             # roles, and an owner has every admin capability.
             return [
-                Tenant(id=tid, label=tid, role="admin" if role == "owner" else role)  # type: ignore[arg-type]
-                for tid, role in get_auth_store().memberships(principal.subject)
+                Tenant(id=m.header, label=m.slug, role="admin" if m.role == "owner" else m.role)  # type: ignore[arg-type]
+                for m in get_auth_store().memberships(caller.subject)
             ]
-        return [Tenant(id=principal.tenant_id, label=principal.tenant_id, role=_role_for(principal.scopes))]
+        return [Tenant(id=caller.tenant_slug, label=caller.tenant_slug, role=_role_for(caller.scopes))]
 
     @app.get(
         "/api/qcompass/verdict",
@@ -104,9 +154,15 @@ def mount_contract_routes(app: FastAPI) -> None:
     def latest_verdict(
         _admin: SupabaseUser = Depends(require_supabase_admin),
     ) -> wire.VerdictSample:
-        reports = [_load_verdict(p) for p in sorted(_verdict_dir().glob("*.yaml"))]
+        """The newest report the verdict pipeline wrote; 404 ``NO_VERDICT_REPORT`` without one."""
+        root = _verdict_dir()
+        found = [_load_verdict(p) for p in sorted(root.glob("*.yaml"))] if root else []
+        reports = [r for r in found if not r.synthetic]
         if not reports:
-            raise HTTPException(404, "no verdict report")
+            raise HTTPException(404, detail={
+                "code": "NO_VERDICT_REPORT",
+                "message": "the verdict pipeline has not published a report to this server yet",
+            })
         return max(reports, key=lambda r: r.generated_at)
 
     @app.get(
@@ -118,11 +174,13 @@ def mount_contract_routes(app: FastAPI) -> None:
         verdict_id: str,
         _admin: SupabaseUser = Depends(require_supabase_admin),
     ) -> wire.VerdictSample:
+        root = _verdict_dir()
         try:
-            path = safe_join(_verdict_dir(), f"{safe_component(verdict_id, 'verdict id')}.yaml")
+            name = f"{safe_component(verdict_id, 'verdict id')}.yaml"
+            path = safe_join(root, name) if root else None
         except UnsafePathError as exc:
             raise HTTPException(400, str(exc)) from exc
-        if not path.exists():
+        if path is None or not path.exists():
             raise HTTPException(404, f"no verdict {verdict_id!r}")
         return _load_verdict(path)
 

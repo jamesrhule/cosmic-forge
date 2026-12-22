@@ -1,0 +1,365 @@
+[
+ {
+  "branch": "build/w1-g1-api",
+  "headSha": "879691d571b0441ab5de00dbd2d81e6f00cb9806",
+  "items": [
+   {
+    "id": "r2-capabilities-1",
+    "status": "fixed",
+    "fix": "GET /api/qcompass/tenants needs only the verified JWT (new dependency principal.identify_caller) and returns that user's memberships only. Any X-QCompass-Tenant the user sends there is ignored, so a remembered tenant they have left cannot lock them out. Every other route still answers 400 TENANT_REQUIRED. This also covers the API half of gate-live-1. The frontend half (default tenant, refetch, remembered choice) is G1-FE's; its contract is in docs/build/lanes/W1-g1-api.md.",
+    "test": "backend/audit/agent/test_a8_auth_tenancy.py::test_tenant_list_needs_only_the_verified_jwt and ::test_every_other_route_still_requires_a_tenant (walks the OpenAPI document and the WebSocket routes)",
+    "failsBefore": "yes"
+   },
+   {
+    "id": "authdb-tenantkey",
+    "status": "fixed",
+    "fix": "Principal.tenant_id is the tenant's lowercase UUID for Supabase, API-key and dev callers, whether they name the tenant by slug or by UUID in any case. Compile shares, the bound tenant and artifact directories all key on it. Principal.tenant_slug is for display. Database rows were already keyed by UUID, so stored data stays reachable. Old sidecar files under the slug directory are left in place; no code reads them. With no database the dev caller's tenant is the fixed value 'dev'.",
+    "test": "backend/tests/test_g1_api_tenant_identity.py (8 tests; 7 fail on the base, the stored-data test is a guard)",
+    "failsBefore": "yes"
+   },
+   {
+    "id": "authdb-jwt500",
+    "status": "fixed",
+    "fix": "The header's alg is type-checked and compared with the key type of the JWK its kid picks. verify_supabase_token lets only HTTPException out. A WebSocket handshake closes 1008 for a refused caller and 1011 when the check cannot run.",
+    "test": "backend/tests/test_g1_api_jwt_fuzz.py (37 tests; 11 fail on bed040c, where the tenants fix is in and the token fix is not; the other 26 are guards)",
+    "failsBefore": "yes"
+   },
+   {
+    "id": "r2-capabilities-4",
+    "status": "fixed",
+    "fix": "The lifespan logs BLOCKED-ON-JAMES:DATABASE_URL instead of raising. /healthz answers, /readyz is 503, and every route that needs the database is 503 with the marker.",
+    "test": "backend/tests/test_g1_api_no_database.py (enters the lifespan, walks every route, and starts a real uvicorn; the base exits with code 3) and test_postgres_stores.py::test_missing_database_url_is_503_blocked_on_james",
+    "failsBefore": "yes"
+   },
+   {
+    "id": "r2-capabilities-5",
+    "status": "fixed",
+    "fix": "The API serves only what `qcompass-bench verdict run` wrote to QCOMPASS_VERDICT_DIR, converting the CLI's own YAML. No report is 404 NO_VERDICT_REPORT; an unreadable one is 502 naming the file. The sample moved to backend/tests/data/verdicts and is marked synthetic. Any file the pipeline did not write is marked synthetic and is never the latest. This also covers the API half of gate-live-9.",
+    "test": "backend/tests/test_verdict_api.py (runs the real CLI; 13 of 23 fail on the base) and test_frontend_contract.py::test_no_verdict_ships_inside_the_api_package",
+    "failsBefore": "yes"
+   },
+   {
+    "id": "r2-capabilities-8",
+    "status": "fixed",
+    "fix": "A chat ends with message_complete or one typed error event {type, code, message}. A missing key, package, local model, vLLM server or database is UNAVAILABLE and named. Other provider failures are UPSTREAM_FAILURE with the exception's type only; its text is neither sent nor logged (R9). The provider follows modelId, and an unknown model or provider is 422. This also covers the API half of gate-live-8. Live chat stays P5-01; the drawer text is in the lane notes.",
+    "test": "backend/tests/test_g1_api_chat_errors.py (15 tests, one over a real uvicorn socket)",
+    "failsBefore": "yes"
+   },
+   {
+    "id": "gate-live-12",
+    "status": "fixed",
+    "fix": "MCP and chat tool arguments are checked against the model whose schema the tool advertises. POST /api/runs checks its whole body and still answers 200. limit and offset are bounded. A value Postgres refuses is 422 on every route. Messages never repeat a refused value. Three other 500s found by probing sit in files outside this lane and are handed over.",
+    "test": "backend/tests/test_g1_api_tools.py (55 of 60 fail on the base, counted together with r2-capabilities-14)",
+    "failsBefore": "yes"
+   },
+   {
+    "id": "r2-capabilities-10",
+    "status": "fixed",
+    "fix": "GET /api/benchmarks and list_benchmarks serve three configurations from the backend's own file. The natural ones have Decision 15's values. None has an expected eta_B, and each description says why. bench-adshead is left out because its config equals bench-starobinsky's and is not the 'pure CS' it claims to be. All three were run through the pipeline at precision fast; eta_B is refused in each.",
+    "test": "backend/tests/test_g1_api_benchmarks.py (3 of 7 fail on the base)",
+    "failsBefore": "yes"
+   },
+   {
+    "id": "gate-live-15",
+    "status": "fixed",
+    "fix": "Same change as r2-capabilities-10. The live e2e regex that accepts 0 benchmarks is handed to G1-FE.",
+    "test": "backend/tests/test_g1_api_benchmarks.py::test_the_catalogue_is_served_to_the_workbench_and_the_agent",
+    "failsBefore": "yes"
+   },
+   {
+    "id": "r2-capabilities-14",
+    "status": "fixed",
+    "fix": "start_run and save_plan are dispatched over MCP and chat with their existing checks: run scope, tenant, approval, and for start_run the hypothesis and plan limits. stream_run and scan_parameters answer 501 NOT_IMPLEMENTED with what to use instead, and their descriptions say so. scan_parameters would run up to 256 pipelines inside the API process and skip the plan limits.",
+    "test": "backend/tests/test_g1_api_tools.py::test_no_advertised_tool_answers_no_tool, ::test_start_run_tool_has_the_checks_of_its_http_route, ::test_start_run_works_from_chat_too, ::test_save_plan_tool_writes_to_the_tenants_sandbox_once_approved",
+    "failsBefore": "yes"
+   }
+  ],
+  "correctedTests": [
+   "backend/tests/test_security_gate1.py::test_h1_principal_tenant_reaches_sync_endpoints. Old: == {\"tenant\": \"acme\"} and == {\"tenant\": \"globex\"}. New: == {\"tenant\": tenants[\"acme\"][\"uuid\"]} and == {\"tenant\": tenants[\"globex\"][\"uuid\"]}. The old one pinned the raw header as the bound tenant, which is authdb-tenantkey itself (four spellings bind four values on the base).",
+   "backend/tests/test_security_gate1.py::test_l4_submit_returns_a_logical_sidecar_reference. Old: ref == f\"qcompass/acme/cosmology/{run_id}.provenance.json\". New: ref == f\"qcompass/{tenants['acme']['uuid']}/cosmology/{run_id}.provenance.json\". A slug can be renamed and taken by another tenant, and the raw header gave one tenant four directories on the base.",
+   "backend/tests/test_security_gate1.py::test_l4_visualization_requires_a_run_of_the_callers_tenant. Old: nothing written under artifacts/qcompass/acme. New: nothing written under artifacts/qcompass. The old directory no longer exists for any caller, so the assertion could not fail.",
+   "backend/tests/test_postgres_stores.py::test_missing_database_url_is_503_blocked_on_james. Old: client = TestClient(build_app(), ...), never entered. New: with TestClient(build_app(), ...) as client, same assertions. The old form never ran the lifespan that stopped the real process.",
+   "backend/tests/test_verdict_api.py::test_admin_reads_verdict_by_id_and_latest. Old: latest.json() == body, the packaged sample. New: the sample read by id has synthetic true, and the latest equals the report the real CLI wrote. The old one required the finding (R7, R18).",
+   "backend/tests/test_frontend_contract.py::test_verdict_data_matches_verdict_model. Old: looped over m8_agent/data/verdicts. New: reads backend/tests/data/verdicts and requires at least one sample. With the sample moved, the old loop would check nothing.",
+   "backend/tests/test_lovable_contract.py::test_verdict_sample_yaml_round_trips_when_present. Old: skipped when the sample was missing. New: fails when it is missing and requires synthetic true.",
+   "backend/tests/test_r4_api_capacity_and_scan.py::test_r4_3_one_tenant_cannot_hold_every_slot. Old: with as_tenant(\"acme\"). New: with as_tenant(acme), where acme = get_auth_store().ensure_tenant(\"acme\"). The holders stand in for the route, whose key is now the UUID. Every assertion is unchanged."
+  ],
+  "removals": [
+   "backend/src/ucgle_f1/m8_agent/data/verdicts/sample.{yaml,md} -> backend/tests/data/verdicts/sample.{yaml,md}, marked synthetic. The verdict route now serves the pipeline's own report instead.",
+   "AuthStore.membership (role, scopes) and memberships [(slug, role)] -> both return Membership(tenant_uuid, slug, role, header) with .scopes. The only callers were principal.py and contract_routes.py.",
+   "simulator.StreamRequest and six hand-written tool argument schemas -> inputs.RunIdInput, CancelRunInput and CitePaperInput, with the same names and required fields, now also \"type\": \"object\".",
+   "ChatRequest.provider default \"anthropic\" -> null, meaning the model's own provider.",
+   "list_benchmarks's empty stub -> backend/src/ucgle_f1/m8_agent/data/benchmarks.json."
+  ],
+  "decisionsByBuild": [
+   "GET /api/qcompass/tenants offers the slug as id, except for a user-owned tenant called 'dev', which gets its UUID, because that slug never resolves for a user's tenant. Pinned by test_g1_api_tenant_identity.py::test_a_user_whose_tenant_is_called_dev_can_still_use_it.",
+   "The dev caller's tenant is created on first use, so its id is always the UUID. This applies only under QCOMPASS_ENV=dev with the anonymous flag. Pinned by ::test_the_dev_principal_has_the_canonical_id_too.",
+   "Anything in QCOMPASS_VERDICT_DIR that the pipeline did not write is marked synthetic and is never the latest verdict. Pinned by test_verdict_api.py::test_no_pipeline_report_is_404_never_the_sample[only-the-sample].",
+   "scan_parameters is not dispatched: it would run up to 256 pipelines inside the API process and skip the plan's run limits. start_run per cell has both. The function, its caps and its tests stay. Pinned by test_g1_api_tools.py::test_what_cannot_be_called_says_so_and_points_elsewhere.",
+   "The provider follows the model id: a listed GGUF model goes to llama.cpp, a listed safetensors model to vLLM, claude-* to Anthropic, gpt-* to OpenAI, and anything else is 422. Pinned by test_g1_api_chat_errors.py::test_every_listed_model_has_its_own_provider.",
+   "Page bounds: runs 1-500, scans 1-1000 (the old silent clamps), offset 0 to 2^31-1. Outside them is 422, not a clamp. Pinned by test_g1_api_tools.py::test_an_out_of_range_page_is_422."
+  ],
+  "handedToOtherLane": [
+   "G1-RESULTS, qcompass_routes.py create_scan (I would rate it MEDIUM). POST /api/qcompass/scans with a non-object axes, payload or provenance is a 500 and still stores the row; GET /api/qcompass/scans is then 500 for the whole tenant until the row is deleted. Diff: add to api_models.py `class CreateScanRequest(BaseModel): domain: str = Field(min_length=1); kind: str = Field(min_length=1); axes: dict[str, JsonValue] | None = None; payload: dict[str, JsonValue] | None = None; provenance: dict[str, JsonValue] | None = None`. In create_scan: `-def create_scan(body: dict, ...)` `+def create_scan(body: CreateScanRequest, ...)`; drop the domain/kind parsing and its 422; pass `domain=body.domain, kind=body.kind, axes=body.axes or {}, payload=body.payload or {}, provenance=body.provenance or {}`. Then run scripts/gen_sdk_types.sh.",
+   "G1-RESULTS, qcompass_routes.py submit_run. A non-object manifest is a 500. Diff, after `manifest = body.get(\"manifest\") or body`: `+        if not isinstance(manifest, dict):` `+            raise HTTPException(422, detail={\"code\": \"INVALID_INPUT\", \"message\": \"manifest must be an object\"})`.",
+   "G1-RESULTS, for the merge: this lane changed one import and two parameter lines in qcompass_routes.py (Query bounds in list_runs and list_scans). Principal.tenant_id is now a UUID; use Principal.tenant_slug for display.",
+   "G1-RESULTS, a timing flake that the base has too: test_security_gate1.py::test_l3_hung_handler_is_abandoned_and_the_job_fails_with_job_timeout gives its handler 0.5 s to reach Postgres, and fails under CPU load on the base and on this branch alike. Suggested fix: count the timeout from the handler's 'started' file, or use job_timeout_seconds=2 with a sleep of at least 5.",
+   "G1-FE, tenants: call GET /api/qcompass/tenants with the session token only, and again on every session change. Send the chosen id verbatim as X-QCompass-Tenant. Default order: the remembered id if it is listed, else the entry with role admin whose label starts with 'personal-', else the first. On 404 'no tenant' refetch and choose again. Do not mix it with getDefaultTenantId() in src/lib/tenants.ts, which returns UUIDs. admin.verdict.tsx requires tenantId === 'tenant-admin', which never exists in an API build; use hasRole('admin') only.",
+   "G1-FE, verdict page: src/services/qcompass/verdict.ts `-  return (await api((c) => sdk.getVerdict(c, id)))` `+  return (await api((c) => sdk.getLatestVerdict(c)))`, and drop the id = \"sample\" default. Treat 404 NO_VERDICT_REPORT as 'No verdict report has been published yet.' Add `synthetic?: boolean` to VerdictReport and show the synthetic badge when it is true.",
+   "G1-FE, chat drawer: handle {type:'error', code, message} as the last event. For UNAVAILABLE show 'The assistant isn't set up on this server yet.' plus the message; otherwise 'The assistant could not finish its answer.' plus the message. Remove the 'sample data' wording (serviceErrors.ts:111). Make the footer at chat-drawer.tsx:312 follow usesApi(). Do not send provider. In API builds default to a hosted model such as claude-sonnet-4-6.",
+   "G1-FE, benchmarks: src/types/domain.ts `-  expectedEta_B: number;` `+  expectedEta_B?: number | null;`. In ActionsRail.tsx render the eta_B part only when it is a number, because <Sci value={null}> prints 'null'. In e2e/live/workbench-live.spec.ts `-    await expect(page.getByText(/benchmarks available/)).toBeVisible();` `+    await expect(page.getByText(/\\b[1-9]\\d* benchmarks available/)).toBeVisible();`.",
+   "Owner of m8_agent/prompts/system.py (P5-01). Workflow step d names a tool that cannot be called. Diff: `-  (d) stream_run` `+  (d) get_run once the run has ended`. In rule 3 `-3. Before calling ``start_run`` or ``scan_parameters`` you must have` `+3. Before calling ``start_run``, ``cancel_run`` or ``save_plan`` you must have`.",
+   "Owner of api_errors.py (LOW). A lone surrogate in a body FastAPI validates is a 500, because the handler echoes the refused input. Diff in _validation: `-        errors = jsonable_encoder(exc.errors())` `+        errors = jsonable_encoder([{k: v for k, v in e.items() if k in (\"type\", \"loc\", \"msg\")} for e in exc.errors()])`.",
+   "P6-03 / qcompass-bench. phase3_verdict reads <artifacts>/qcompass/<domain>/*.provenance.json, but since P3-04 the API writes <artifacts>/qcompass/<tenant>/<domain>/, so criterion 1 never counts a run made through the API. deploy/ also has to set QCOMPASS_VERDICT_DIR once a report is published."
+  ],
+  "suites": [
+   "backend fast, part 1 (tests without tests/unit): 1049 passed, 1 deselected, 1 xfailed, 1 failed, exit 1. The failure is test_l3_hung_handler_..., a timing flake: an earlier run of the same suite passed it, it passes alone 5 of 5, and under CPU load it fails on the base sources too.",
+   "backend fast, part 2 (audit and tests/unit): 316 passed, 2 deselected, exit 0",
+   "backend slow: 3 passed, exit 0",
+   "packages: 404 passed, 7 skipped, exit 0; ruff on packages clean",
+   "live workbench e2e (chromium, API + worker + workerd): 4 passed, exit 0",
+   "vitest: 34 files, 310 passed, exit 0",
+   "tsc, eslint (0 errors, 15 warnings), prettier on packages/ts: exit 0",
+   "scripts/gen_sdk_types.sh --check: match, exit 0",
+   "scripts/test_ratchet.py: OK, exit 0 (python 1779, typescript 500, py-skip 127 against 128 stored)",
+   "physics dirhash equals golden.lock; R19: 9 PNGs match; gitleaks clean before each push"
+  ],
+  "remaining": "Every finding in the brief is fixed on the API side. Still open:\n- The frontend halves of r2-capabilities-1, -5, -8 and -10 are G1-FE's; the contracts are in docs/build/lanes/W1-g1-api.md. Until they land, a signed-in user still gets no default tenant and the verdict page still asks for 'sample'.\n- Three client mistakes still answer 500. Two are in qcompass_routes.py (G1-RESULTS); the scans one breaks the tenant's scan list, so I would fix it before the gate. The third is in api_errors.py.\n- Live chat is P5-01: the anthropic extra in the image and ANTHROPIC_API_KEY.\n- Backend fast part 1 exits 1 under load because of the worker timing flake described under suites. It is not caused by this lane, but it could turn CI red.\n- Merge note: build/w1-decision23 adds a comment on the line above BenchmarkEntry.expectedEta_B in domain.py, which this lane made optional, so expect a small conflict there and in the generated SDK files. Regenerate those with scripts/gen_sdk_types.sh.\nEvidence: docs/build/evidence/W1-g1-api.md. No new BLOCKED-ON-JAMES items."
+ },
+ {
+  "items": [
+   {
+    "id": "r2-capabilities-1",
+    "verdict": "closed",
+    "evidence": "API half only; the frontend half is G1-FE's. Re-ran both new A8 tests: they pass on 879691d and fail on 307d4b1 (GET /api/qcompass/tenants with a valid JWT and no tenant is 400 TENANT_REQUIRED). My own probe used ES256 tokens for two users. Token only gives each user their own memberships. Naming another user's tenant is ignored and returns the same list. After the membership rows are deleted the list is []. An unknown sub or a non-UUID sub gives []. /api/qcompass/domains without a tenant is still 400 TENANT_REQUIRED, and with another user's tenant it is 404."
+   },
+   {
+    "id": "authdb-tenantkey",
+    "verdict": "closed",
+    "evidence": "7 of 8 identity tests fail on the base for the finding's reason (4 compile slots held where the share is 2; four spellings give four tenant_id values). Second route: I spied on check._tenant_share while calling MCP validate_config, MCP start_run, POST /api/runs and POST /domains/cosmology/runs with the slug and the UUID in lower, upper and title case. Head uses one key, the lowercase UUID. The base uses 'acme' and each raw spelling. The worker already keyed by UUID, and no code reads the old slug directories."
+   },
+   {
+    "id": "authdb-jwt500",
+    "verdict": "closed",
+    "evidence": "The four crafted-header tests and six header-field fuzz tests give 500 on the base and 401 on head. Independent fuzz of about 1,500 tokens (random parts, mutated and truncated valid tokens, random header types, signed tokens with random claim types): every /tenants answer was 401, except two 400 AUTH_MALFORMED. 300 WebSocket handshakes all closed 1008. 215 calls to /api/qcompass/verdict were all 401. There was no 500."
+   },
+   {
+    "id": "r2-capabilities-4",
+    "verdict": "closed",
+    "evidence": "Started the real server entry point (server.run) without DATABASE_URL, in dev and in production mode. It stays up: /healthz 200, /readyz 503 with BLOCKED-ON-JAMES:DATABASE_URL, and the marker is in the start-up log. The base test shows the process exiting. With an unreachable database URL it also stays up, answers 503, and the password never appears in the log. A malformed DATABASE_URL still stops the process (see findings)."
+   },
+   {
+    "id": "r2-capabilities-5",
+    "verdict": "closed",
+    "evidence": "13 of 23 tests in test_verdict_api.py fail on the base (200 with the sample; 500 on the real CLI's report). On head the tests run the real `qcompass_bench.cli verdict run`, and its 8 rows are served with the CLI's own statuses. Unset, missing, empty or sample-only directories give 404 NO_VERDICT_REPORT. No sample is left in the package. Two LOW gaps are in the findings: one malformed shape is still a 500, and any file with a `verdicts` key counts as the pipeline's."
+   },
+   {
+    "id": "r2-capabilities-8",
+    "verdict": "closed",
+    "evidence": "curl against a real uvicorn: claude-sonnet-4-6, gpt-4o-mini and llama-3.1-8b-instruct-q4 each end with one event {type:error, code:UNAVAILABLE} naming the missing key or package of that model's own provider, with curl exit 0. An unknown model is 422. All 15 tests in the file fail on the base. The five provider adapters all emit 'finish' on their normal path, so the new 'stopped before finishing' error does not hit a normal answer. The drawer text is G1-FE's."
+   },
+   {
+    "id": "gate-live-12",
+    "verdict": "closed",
+    "evidence": "With r2-capabilities-14, 55 of 60 tests fail on the base. I sent 1,129 fuzzed calls to all 24 tools (17 odd values per argument, plus nested config fields): 422, 200, 404, 409, 501 and 403 only, no 500. Out-of-range limit and offset are 422. POST /api/runs still answers 200. Remaining client-side 500s: half a surrogate pair in customPython or in the agent ids of /api/runs (findings, LOW), plus the scans, manifest and api_errors cases the lane handed over."
+   },
+   {
+    "id": "r2-capabilities-10",
+    "verdict": "closed",
+    "evidence": "The catalogue serves 3 entries; the natural ones carry Decision 15's values, and no entry has an expected eta_B. I ran all three through RunPipeline at 'fast' (5 to 7 s) and at 'standard', the precision they are served with (about 12 s). All compute, and eta_B is refused in each. The text describing the catalogue to the model makes a false claim about one cited paper (finding 1, MEDIUM). Until G1-FE lands, ActionsRail.tsx:244 would print 'η_B target: null' in an API build (read from formatSci, not rendered); the lane handed over that diff."
+   },
+   {
+    "id": "gate-live-15",
+    "verdict": "closed",
+    "evidence": "Same change as r2-capabilities-10. GET /api/benchmarks and the list_benchmarks tool return the same 3 entries. The live e2e regex that accepts 0 benchmarks is handed to G1-FE and is unchanged here."
+   },
+   {
+    "id": "r2-capabilities-14",
+    "verdict": "closed",
+    "evidence": "No advertised tool answers 'no tool'. start_run over MCP: one approval token used by six concurrent calls starts exactly one run (one 200, five 403); another tenant's token and hypothesis are 409; an extra `tenant` argument is ignored and the run belongs to the caller; a read-only key is 403. save_plan refuses 8 bad conversation ids ('../../x', '..', 'a/b', NUL and others) with 422 and leaves the token unspent. stream_run and scan_parameters are 501 with a pointer. Approval tokens in chat arguments are redacted before logging by the existing redact_secrets (read, not run)."
+   }
+  ],
+  "findings": [
+   {
+    "severity": "MEDIUM",
+    "kind": "new",
+    "file": "backend/src/ucgle_f1/m8_agent/tools/simulator.py",
+    "line": 433,
+    "summary": "The list_benchmarks description says \"None has an expected η_B: the cited papers give none.\" That is false for one of the two papers the catalogue cites, arXiv:2007.08029.",
+    "scenario": "Input: GET /mcp/tools, or any chat, since build_system_prompt puts every tool description in the system prompt. Output: the model and API clients are told that the cited papers give no baryon asymmetry. bench-starobinsky cites 2007.08029 (Kamada, Kume, Yamada). I read its PDF. Eq. 2.31 gives n_B/s = 9.7e-11 at its reference values, and Eq. 4.9 gives n_B/s = 1.3e-16 at its reference values after minimal subtraction. The text adds that the asymmetry is \"only ∼ 10^-16 at most, which is far from the observed value\". The docstring at line 95 (\"no cited paper predicts one (JAMES DECISION 23)\") and the header of tests/test_g1_api_benchmarks.py repeat the claim and credit it to Decision 23, which covers only 1702.07689. I rate it MEDIUM because it is a false statement about other authors' paper, in a public repository, sent on every tool listing and in every system prompt. The entry's own description is accurate, because it says the configuration is not the paper's.",
+    "fix": "Description: \"Return the benchmark configurations. None has an expected η_B: Kawai-Kim (1702.07689) gives no value, and the Starobinsky configuration is UCGLE-F1's own, not one from its cited paper.\" Correct the docstring at line 95 and the test header the same way, and stop crediting Decision 23 for 2007.08029."
+   },
+   {
+    "severity": "LOW",
+    "kind": "pre-existing",
+    "file": "backend/src/ucgle_f1/m8_agent/mcp_server.py",
+    "line": 82,
+    "summary": "Half a surrogate pair is still a 500 in the validate_config tool and in POST /api/runs. The lane notes say of this case \"Tools are covered\".",
+    "scenario": "POST /mcp/tools/validate_config with config.potential = {kind: custom, params: {phi0: 5.5}, customPython: \"\\ud800\"} returns 500 INTERNAL, while start_run with the same config returns 422 'text is not valid Unicode'. validate_config returns before _arguments(), which holds the check. POST /api/runs with config.agent.hypothesisId \"h\\ud800\" is also 500. The base gives 500 for both. The lane disclosed the /api/approvals case, but not these two.",
+    "fix": "Move the json.dumps(payload, ensure_ascii=False).encode() check out of _arguments and run it in _dispatch before the validate_config branch. Apply the same check to the body of POST /api/runs in server.py."
+   },
+   {
+    "severity": "LOW",
+    "kind": "new",
+    "file": "backend/src/ucgle_f1/m8_agent/contract_routes.py",
+    "line": 116,
+    "summary": "A report whose criteria are not mappings is a 500 instead of the intended 502 that names the file.",
+    "scenario": "QCOMPASS_VERDICT_DIR/r.yaml containing `generated_at: 2026-12-01T00:00:00Z` and `verdicts: [{domain: hep, status: PENDING, criteria: [abc]}]`: GET /api/qcompass/verdict and GET /api/verdict/r both return 500 INTERNAL. _criterion calls c.get on a string, which raises AttributeError, and the except tuple does not include it. Only an operator can write that file.",
+    "fix": "Add AttributeError to the except tuple in _load_verdict, and add this case to test_a_broken_report_says_so_and_is_never_skipped."
+   },
+   {
+    "severity": "LOW",
+    "kind": "new",
+    "file": "backend/src/ucgle_f1/m8_agent/contract_routes.py",
+    "line": 111,
+    "summary": "Any file with a `verdicts` key is taken as the pipeline's report, so the proposed decision \"anything the pipeline did not write is marked synthetic\" does not fully hold.",
+    "scenario": "A hand-written r.yaml with `verdicts: [{domain: hep, status: DELIVERED, criteria: []}]` and a generated_at is served by GET /api/qcompass/verdict as the latest: 200, hep.lattice DELIVERED, reviewer 'qcompass-bench verdict run (cutoff None days)', no synthetic flag. The real CLI always writes cutoff_days, and its rows carried four criteria in the lane's tests. The directory is operator-only, so this is defence in depth for R18.",
+    "fix": "In _from_pipeline require cutoff_days and a non-empty criteria list for every verdict, and answer 502 otherwise. Or narrow the wording of the decision to what the code checks."
+   },
+   {
+    "severity": "LOW",
+    "kind": "pre-existing",
+    "file": "backend/src/ucgle_f1/m8_agent/server.py",
+    "line": 77,
+    "summary": "A malformed DATABASE_URL still stops the API at start-up; only a missing one degrades.",
+    "scenario": "DATABASE_URL=notaurl, then the server entry point: 'sqlalchemy.exc.ArgumentError: Could not parse SQLAlchemy URL from given URL string', 'Application startup failed. Exiting.', exit code 3, and /healthz never answers. The finding asked for the missing case, which is fixed. A mis-pasted secret is the nearby realistic one. The value is not printed.",
+    "fix": "Make db.engine.get_engine turn ArgumentError into DatabaseNotConfigured, without the value, so the lifespan, /readyz and the routes degrade as for a missing URL."
+   },
+   {
+    "severity": "NIT",
+    "kind": "new",
+    "file": "backend/src/ucgle_f1/m8_agent/server.py",
+    "line": 170,
+    "summary": "GET /api/runs/{run_id} answers status 404 with code INVALID_INPUT for an id the database refuses.",
+    "scenario": "GET /api/runs/a%00b returns 404 {\"code\":\"INVALID_INPUT\",\"message\":\"invalid arguments for get_run: a value cannot be stored\"}. The sibling /api/runs/a%00b/audit returns 422 with the same code. The route maps every ServiceError to 404.",
+    "fix": "Use HTTPException(status_for(e.code), detail=e.to_dict()), or drop the try/except and let the app's ServiceError handler answer, as the audit route does."
+   }
+  ],
+  "rules": "R2: holds. The sample verdict files moved to backend/tests/data/verdicts, and the pipeline's own report replaces them. No route, tool or test is gone. All 24 tools are still listed; the two that cannot be called through dispatch (stream_run, scan_parameters) answer 501 with a pointer, keep their functions, and were 404 before. bench-adshead is not served, but the API served no benchmark before and the frontend fixture still has it.\n\nR4: holds. I read all eight corrected tests against their old text. Each either tightens the check or replaces an expectation that was the finding itself. One skip became a failure. The diff adds no xfail, skip, filterwarnings or tolerance. On the base sources with this branch's tests, 119 tests fail and 4 error; the counts per finding match the lane's evidence. One of the 119 is the worker timing flake test_l3_hung_handler, which failed on the base under load and passed on the merged tree.\n\nR6 and R7: no η_B or other result is invented, and all three catalogue configurations really run. The exception is one false sentence about arXiv:2007.08029 in a tool description (finding 1, MEDIUM). summarize_literature still says V2 'sets the η_B target', which contradicts Decision 23; it predates this lane, and build/w1-decision23 already rewrites it.\n\nR9: holds. A missing DATABASE_URL, ANTHROPIC_API_KEY or OPENAI_API_KEY is named with the marker and nothing crashes or falls back. Provider exception text reaches neither the user nor the log. Gitleaks over the 9 commits is clean.\n\nOther checks:\n- The physics hash is 42805c73…92dd. The physics audits, golden.lock, e2e, workflows and the coordinator's files are untouched. All 9 commits end with the two required lines.\n- I merged the branch into the current origin/build/w1-foundations (582f1ee, which now includes G1-DB) in a scratch worktree, with no conflict. Backend fast suite there, without tests/unit and test_loop_scripts.py: 1177 passed, 2 deselected, 1 xfailed (V2 η_B), exit 0. Vitest: 310 passed. tsc clean. The OpenAPI document and SDK types regenerate byte for byte.\n- build/w1-decision23 and build/w1-g1-cite each conflict with this branch in domain.py (BenchmarkEntry.expectedEta_B); w1-decision23 also conflicts in LEDGER.md. Keep the optional type and regenerate the SDK types after that merge.\n- Not re-run: the slow audits, the packages suite, the live Playwright run and the test ratchet. For those there is only the lane's own report.\n\nOne HIGH/MEDIUM item is open: finding 1, a one-line text fix plus two comments. The worktrees I made are removed, and the lane's worktree is unchanged."
+ },
+ {
+  "branch": "build/w1-g1-api",
+  "headSha": "d9f9e3ce00d71cd9c159c67712c2e413cc5513e2",
+  "items": [
+   {
+    "id": "r2-capabilities-10 (verifier finding 1, MEDIUM: false claim about arXiv:2007.08029)",
+    "status": "fixed",
+    "fix": "df00322. The list_benchmarks description no longer says \"the cited papers give none\". It now says Kawai-Kim (1702.07689) gives no value, and that the Starobinsky configuration is UCGLE-F1's own, not one from its cited paper. The docstring in simulator.py, the comment on BenchmarkEntry.expectedEta_B in domain.py (the same claim, which the verifier did not list) and the test header are corrected too, and Decision 23 is credited for 1702.07689 only. I checked the claim in 2007.08029's TeX and PDF: n_B/s is 9.7e-11 in Eq. 2.31 and 1.3e-16 in Eq. 4.9, at the paper's reference values.",
+    "test": "backend/tests/test_g1_api_benchmarks.py::test_only_the_paper_without_a_value_is_said_to_give_none. It reads the served GET /mcp/tools and the system prompt, and checks the catalogue's own descriptions.",
+    "failsBefore": "yes"
+   },
+   {
+    "id": "merge of build/w1-foundations (9f0c97e: G1-DB and Decision 23)",
+    "status": "fixed",
+    "fix": "dc1c9c8. Not asked for. I merged the base in because Decision 23 conflicted with this branch in domain.py and the fix concerns the same field. expectedEta_B stays optional, and its comment now covers both the API's catalogue and the offline fixture. The SDK types are regenerated; the only change in them is the validation id OBS. The base has since moved to e050a34 (G1-CITE). That merges without conflict; on a scratch copy of the result the OpenAPI document is byte-identical and 239 affected tests pass.",
+    "test": "scripts/gen_sdk_types.sh --check, plus the suites listed below, all run on the merged tree",
+    "failsBefore": "n/a"
+   },
+   {
+    "id": "lane notes the verifier showed to be inaccurate",
+    "status": "fixed",
+    "fix": "8663df4 and d9f9e3c, docs only. Decision-by-build 3 now says what the code checks: a file without the pipeline's verdicts key is synthetic, and a file with that key is taken as the pipeline's report. The \"Tools are covered\" sentence about lone surrogates is replaced by the three places that still answer 500. The diffs for other lanes are now in docs/build/lanes/W1-g1-api.md; PROGRESS.md already pointed there, but they were not in it.",
+    "test": "n/a",
+    "failsBefore": "n/a"
+   }
+  ],
+  "correctedTests": [
+   "None in this round: one test was added and no assertion was changed. The eight corrected tests of the first round are unchanged and still listed in docs/build/lanes/W1-g1-api.md."
+  ],
+  "removals": [
+   "None in this round."
+  ],
+  "decisionsByBuild": [
+   "No new ones. The six proposals of the first round stand, with number 3 reworded: \"A file in QCOMPASS_VERDICT_DIR without the pipeline's top-level verdicts key is marked synthetic, whatever it says, and is never the latest verdict. A file with that key is taken as the pipeline's report. The API doesn't prove who wrote it: only an operator can write to that directory.\" Please ledger this wording, not the first one."
+  ],
+  "handedToOtherLane": [
+   "G1-RESULTS, g1api-scans-500 (MEDIUM, already open in PROGRESS.md), plus a number or boolean as manifest in submit_run (500). The exact diff for qcompass_routes.py and api_models.py is in docs/build/lanes/W1-g1-api.md, \"Diffs for files this lane doesn't own\". I tried it, together with the api_errors.py diff below, on a copy of dc1c9c8's sources: 36 probe requests give 20 failures without the diffs and none with them, and 180 existing API tests pass with them. G1-RESULTS at 406bf79 does not contain these fixes yet. Run scripts/gen_sdk_types.sh after applying. A trial merge of 406bf79 with this branch, before its last two docs-only commits, had no conflict.",
+   "G1-RESULTS (worker's owner), the timing flake test_security_gate1.py::test_l3_hung_handler_is_abandoned_and_the_job_fails_with_job_timeout. Diff, assertions unchanged: \"sleep\": 2 -> 5, job_timeout_seconds=0.5 -> 2, time.sleep(3) -> time.sleep(6). With two busy loops running: 5 of 5 pass with it, 2 of 5 without. build/w1-foundations without this lane fails at the same rate (1 of 3 on each side, same load).",
+   "R5-CAPS (m2_scalar/check.py), for information, no diff. test_r4_api_capacity_and_scan.py::test_r4_3_one_tenant_cannot_hold_every_slot failed once at load 14. Its last step, the other tenant's compile, passed the 10 s wall limit while the test holds each compile for 4 s. It passes alone 5 of 5, and again in a run of its whole file.",
+   "Owner of api_errors.py (LOW, g1api-surrogate-500). Diff in _validation, in the lane notes and tried: return only type, loc and msg of each error, never the refused input.",
+   "P5-01, prompts/system.py (LOW, g1api-prompt-tools). The diff is in the lane notes. It is text only and was not run.",
+   "G1-FE: the contracts for tenants, verdict page, chat drawer and benchmarks are unchanged from the first round (docs/build/lanes/W1-g1-api.md)."
+  ],
+  "suites": [
+   "Run on dc1c9c8; the two commits after it change only docs/build/lanes/W1-g1-api.md and docs/build/evidence/W1-g1-api.md. Load average was 8 to 26 on 4 CPUs.",
+   "backend fast, part 1 (tests without tests/unit): 1100 passed, 1 deselected, 1 xfailed (V2 eta_B), 2 failed, exit 1. The failures are test_l3_hung_handler_... and test_r4_3_one_tenant_cannot_hold_every_slot, both wall-clock limits under load; each passes alone 5 of 5.",
+   "rerun of those two files in full: 74 passed, 1 failed (the L3 flake), exit 1",
+   "backend fast, part 2 (audit and tests/unit): 316 passed, 2 deselected, exit 0",
+   "backend slow: 3 passed, exit 0",
+   "packages: 404 passed, 7 skipped, exit 0; ruff on packages clean",
+   "live workbench e2e (chromium, API, worker, workerd): 4 passed, exit 0. A first run failed 3 of 4 because I moved the web port without setting LIVE_WEB_ORIGIN, so the CORS allowlist refused the browser (seen in the trace).",
+   "vitest: 34 files, 310 passed, exit 0",
+   "tsc, eslint (0 errors, 15 warnings), prettier on packages/ts: exit 0",
+   "scripts/gen_sdk_types.sh --check: match, exit 0",
+   "scripts/test_ratchet.py: OK, exit 0 (python 1831, typescript 500, py-skip 127 against 128 stored)",
+   "R19: 9 PNGs match. Physics audits, golden.lock, the drift-alarm workflow and screenshots: no change since 307d4b1. gitleaks clean before each push."
+  ],
+  "remaining": "No HIGH or MEDIUM from the verifier is open in this lane. The backend fast suite has not been fully green on this machine: part 1 exits 1 on the two load-sensitive tests above. CI runs only on pull requests, so nothing has run for this branch yet.\n\nResiduals, not fixed because they are not in the lines this fix touches (each has a suggested fix in docs/build/lanes/W1-g1-api.md; please copy them to PROGRESS.md):\n- g1api-surrogate-500 (LOW): half a surrogate pair is still a 500 in the validate_config tool, in the agent ids of POST /api/runs, and in any body FastAPI validates itself.\n- g1api-verdict-500 (LOW): a verdict report whose criteria are not mappings is a 500, not the 502 that names the file.\n- g1api-verdict-shape (LOW): any file with a verdicts key is served as the pipeline's report. Two docstrings in contract_routes.py still use the wider wording.\n- g1api-bad-database-url (LOW): a malformed DATABASE_URL still stops the API at start-up; only a missing one degrades.\n- g1api-run-404-code (NIT): GET /api/runs/{run_id} answers 404 with code INVALID_INPUT for an id the database refuses.\n\nStill open elsewhere:\n- The frontend halves of r2-capabilities-1, -5, -8 and -10 are G1-FE's.\n- The scans 500 (MEDIUM) is G1-RESULTS's.\n- Live chat is P5-01.\n\nCorrection: the message of commit 8663df4 says each diff for other lanes was tried. The one for prompts/system.py was not run; the lane notes and the next commit message say so.\n\nEvidence: docs/build/evidence/W1-g1-api.md, section \"First further round, 2026-12-22\". No new BLOCKED-ON-JAMES items."
+ },
+ {
+  "items": [
+   {
+    "id": "r2-capabilities-10 (repair of the MEDIUM: false claim about arXiv:2007.08029)",
+    "verdict": "closed",
+    "evidence": "On the first round's sources (879691d) the new test fails for the finding's reason: 1 failed, 7 passed, AssertionError ['the cited papers give none.']. On d9f9e3c all 8 pass. Second route: I read both papers' TeX. 2007.08029 prints n_B/s = 9.7e-11 (line 380) and 1.3e-16 (line 626), and names Starobinsky only in its acknowledgements. 1702.07689 has no eta_B value: it compares with the observed asymmetry and picks the cutoff to match. The served text is now true, and GET /mcp/tools, describe_tool and the system prompt all carry the same sentence. A search of backend/src, tests, packages, src, public and docs finds no other copy of the false claim. The three entries still have expectedEta_B null."
+   },
+   {
+    "id": "gate-live-15",
+    "verdict": "closed",
+    "evidence": "GET /api/benchmarks and the list_benchmarks tool return the same 3 entries. A real uvicorn process without a database also serves them. The base answers {\"benchmarks\": []}."
+   },
+   {
+    "id": "r2-capabilities-1",
+    "verdict": "closed",
+    "evidence": "API half. Both new A8 tests fail on the new base (9f0c97e) and pass on head. My probe with ES256 tokens gave each user only their own memberships, and naming another tenant changed nothing. New check against the G1-DB invitations merged in by the repair: a pending invitation does not show the tenant and using it is 404. After accept_tenant_invitation it is listed and usable (200). Other routes without a tenant stay 400 TENANT_REQUIRED."
+   },
+   {
+    "id": "authdb-tenantkey",
+    "verdict": "closed",
+    "evidence": "7 of 8 identity tests fail on the base and all pass on head. A spy on the compile-share key across MCP validate_config, MCP start_run, POST /api/runs and POST /domains/cosmology/runs, with the slug and the UUID in three letter cases, saw one key: the lowercase UUID."
+   },
+   {
+    "id": "authdb-jwt500",
+    "verdict": "closed",
+    "evidence": "Crafted headers sent with a tenant to four routes: the base gives 500 on all four and an uncaught TypeError on the WebSocket, head gives 401 on all four and 1008. 1,500 random or mutated tokens on head: every answer was 401 except two 400 AUTH_MALFORMED, and 300 of 300 WebSocket handshakes closed 1008."
+   },
+   {
+    "id": "r2-capabilities-4",
+    "verdict": "closed",
+    "evidence": "Real uvicorn without DATABASE_URL, on the merge with the current foundations: /healthz 200, /readyz 503 with BLOCKED-ON-JAMES:DATABASE_URL, /api/qcompass/scans 503 with the marker, and the marker is in the start-up log. All 5 no-database tests fail or error on the base."
+   },
+   {
+    "id": "r2-capabilities-5",
+    "verdict": "closed",
+    "evidence": "13 verdict tests fail on the base and all pass on head, including those that run the real qcompass-bench CLI. A sample-only directory gives 404 NO_VERDICT_REPORT. The two LOW gaps from the first round (criteria that are not mappings give 500; any file with a verdicts key counts as the pipeline's) are unchanged and now listed as residuals in the lane notes."
+   },
+   {
+    "id": "r2-capabilities-8",
+    "verdict": "closed",
+    "evidence": "curl against a real uvicorn: claude-sonnet-4-6, gpt-4o-mini and llama-3.1-8b-instruct-q4 each end with one event {type:error, code:UNAVAILABLE} naming that provider's missing key or package, with curl exit 0. An unknown model is 422. All 15 tests fail on the base."
+   },
+   {
+    "id": "gate-live-12",
+    "verdict": "closed",
+    "evidence": "About 1,130 fuzzed calls to all tools: head answered 422, 200, 404, 409, 501 and 403, never 500; the base gave 188 answers of 500. Out-of-range limit and offset are 422 on head and 200 on the base. The lone-surrogate 500s (validate_config, agent ids of /api/runs, bodies FastAPI validates) remain as a recorded LOW residual."
+   },
+   {
+    "id": "r2-capabilities-14",
+    "verdict": "closed",
+    "evidence": "With gate-live-12, 55 of 60 tests fail on the base and all pass on head. One approval token in six concurrent start_run calls starts exactly one run (one 200, five 403). An extra tenant argument is ignored. save_plan refuses 8 bad conversation ids with 422 and leaves the token unspent. stream_run and scan_parameters answer 501 with a pointer."
+   },
+   {
+    "id": "merge of build/w1-foundations into the lane (dc1c9c8)",
+    "verdict": "closed",
+    "evidence": "I redid the merge mechanically: the only difference from the commit is the resolved comment and type of expectedEta_B in domain.py. The lane's own code change is otherwise the same line for line before and after the merge. The OpenAPI document and SDK types regenerate byte for byte on head and on the merge with the current foundations (e050a34), which has no conflict."
+   },
+   {
+    "id": "lane notes corrected (8663df4, d9f9e3c)",
+    "verdict": "closed",
+    "evidence": "Decision-by-build 3 and the surrogate residual now match what my probes show. I applied the handed-over diffs for qcompass_routes.py, api_models.py and api_errors.py to a scratch copy. Before: 12 of 12 bad scan posts are 500, the tenant's scan list is then 500, and 6 of 12 bad manifests are 500. After: all are 422, the list is 200 and a good scan is still 201."
+   }
+  ],
+  "findings": [],
+  "rules": "Result: the MEDIUM is closed, no HIGH or MEDIUM is open in this lane, and I found no new defect from the repair.\n\nR2: holds. The repair removes nothing. It changes one description, a docstring, a comment and a test header, adds one test, and merges the base.\n\nR4: holds. No assertion changed in the repair. The lane's diff adds no skip, xfail, filterwarnings or tolerance. On the new base with this branch's tests, 120 tests fail and 4 error; counts per finding match the lane's evidence, except that the JWT fuzz shows 19 failures rather than 11 because this base also refuses the tenant-free route. On head the same files give 299 passed, exit 0.\n\nR6 and R7: hold. No eta_B is served as a target, and the statement about each paper now matches its source.\n\nR9: holds. Missing keys and a missing DATABASE_URL are named and nothing crashes. Gitleaks over the branch's 12 commits is clean.\n\nR5, R19 and coordinator files: untouched. The physics hash is 42805c73…92dd. All four new commits end with the two required lines.\n\nSuites I ran on the merge of d9f9e3c with the current foundations (e050a34):\n- Backend fast, tests and audit without tests/unit and test_loop_scripts.py: 1218 passed, 2 deselected, 1 xfailed (V2 eta_B), 1 failed, exit 1.\n- The failure is test_security_gate1.py::test_l3_hung_handler_is_abandoned_and_the_job_fails_with_job_timeout. It is not this lane's: at load 14 it failed 6 of 7 times alone on the foundations branch without this lane, and 5 of 8 on the merge. The lane's \"passes alone 5 of 5\" did not reproduce here. It is already recorded as g1api-worker-test-timing.\n- G1-RESULTS carries the timing fix. Head merged with G1-RESULTS (93e5245) has no conflict, and test_security_gate1.py, A8 and four of the lane's test files pass there: 151 passed, exit 0.\n- Vitest: 315 passed, exit 0. tsc: exit 0. qcompass-core and qcompass-bench: 87 passed, 1 skipped.\n\nNot re-run: tests/unit, the slow audits, the other packages' suites, the live Playwright run and the test ratchet. For those there is only the lane's own report.\n\nFor the coordinator:\n- The five residuals (g1api-surrogate-500, g1api-verdict-500, g1api-verdict-shape, g1api-bad-database-url, g1api-run-404-code) are only in the lane notes. PROGRESS.md has no row under those ids yet; g1api-validation-500 covers part of the first.\n- g1api-scans-500 (MEDIUM, owner G1-RESULTS) was not in that lane's branch when I looked at bc7b099. The diff in this lane's notes works.\n- G1-FE conflicted with this branch in domain.py, but its local branch has since merged this one with the same resolution.\n- A qcompass_worker process started from this lane's .venv (pid 16829, parent gone) has been running for over 90 minutes. I did not start it, so I left it running.\n\nI made no worktrees, my scratch copies are deleted, and the lane's worktree is clean at d9f9e3c."
+ }
+]

@@ -94,3 +94,25 @@ def test_a_stored_result_without_the_new_fields_still_validates(wire: dict) -> N
     rr = RunResult.model_validate(legacy)
     assert rr.eta_B.refusal is None
     assert rr.spectra.sgwb.f_Hz_is_placeholder is None and rr.spectra.sgwb.note is None
+
+
+def test_f_gb_and_eta_b_state_their_assumptions_on_the_wire() -> None:
+    """physics-2, -5, -6: the OpenAPI schema's descriptions, which the SDK's types
+    carry, say what the two numbers assume, how large each effect is, and which
+    test measures it."""
+    schema = RunResult.model_json_schema()
+    f_gb = schema["properties"]["F_GB"].get("description", "")
+    for part in ("basis", "not Kawai & Kim's amplification", "(C/4)²", "Chern–Simons", "9.1e-7",
+                 "9.3e-15", "test_m3_basis.py"):
+        assert part in f_gb, part
+    eta = schema["$defs"]["EtaB"].get("description", "")
+    for part in ("T_reh", "4e-7", "test_reheating_assumptions.py", "−3/(384π²)", "3/(16π²)", "−24",
+                 "test_kk_mapping.py"):
+        assert part in eta, part
+
+
+def test_a_result_stored_before_f_gb_could_be_refused_still_validates(wire: dict) -> None:
+    legacy = json.loads(json.dumps(wire))
+    assert legacy.pop("F_GB_refusal", "absent") is None   # published: no reason
+    rr = RunResult.model_validate(legacy)
+    assert rr.F_GB_refusal is None and rr.F_GB == wire["F_GB"]

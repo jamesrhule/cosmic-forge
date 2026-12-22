@@ -2,9 +2,9 @@
 
 Mirrors the TypeScript types in ``src/lib/domains/types.ts``
 (``DomainRunResult``, ``ProvenanceRecordExt``, ``ParticleObservable``,
-``RunSummary``) and the verdict sample in
-``backend/src/ucgle_f1/m8_agent/data/verdicts/sample.yaml`` (served,
-admin-only, by ``GET /api/verdict/{id}``). The FastAPI compute API
+``RunSummary``) and the verdict report (served, admin-only, by
+``GET /api/qcompass/verdict`` and ``GET /api/verdict/{id}``; sample:
+``backend/tests/data/verdicts/sample.yaml``). The FastAPI compute API
 uses these as response models; the frontend fixtures validate against
 them (``backend/tests/test_lovable_contract.py``).
 """
@@ -146,6 +146,7 @@ class VerdictSample(_Wire):
     generated_at: datetime
     reviewer: str
     rows: list[VerdictRow]
+    synthetic: bool | None = None  # true: hand-written data, not a pipeline report (R7)
 
 
 __all__ = [

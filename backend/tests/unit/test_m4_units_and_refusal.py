@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import math
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -27,7 +28,13 @@ from ucgle_f1.m4_anomaly import AnomalyInputs, delta_N_L
 from ucgle_f1.m4_anomaly.anomaly import NORMALISATION_PROBE_C
 from ucgle_f1.m4_anomaly.physical import TensorBackground, lepton_number
 from ucgle_f1.m7_infer.audit import run_audit
-from ucgle_f1.m7_infer.couplings import A_END_H_END, M3_TAU_END, M3_TAU_START, coupling_profile
+from ucgle_f1.m7_infer.couplings import (
+    A_END_H_END,
+    M3_TAU_END,
+    M3_TAU_START,
+    TensorValidity,
+    coupling_profile,
+)
 from ucgle_f1.m7_infer.pipeline import (
     ETA_B_MAX_REL_UNCERTAINTY,
     PipelineResult,
@@ -155,20 +162,31 @@ def test_run_result_refuses_eta_b_while_the_uv_band_is_unconverged(pr: PipelineR
     assert pr.anomaly.uv_band_sensitivity >= single  # type: ignore[attr-defined]
 
 
+# A tensor sector with no ghost and no coupling at all (G_T = F_T = 1, g = 0).
+_FREE = TensorValidity(min_G_T=1.0, min_F_T=1.0, min_Q=1.0, min_P=1.0,
+                       max_delta_T=0.0, max_Delta=0.0, max_kg=0.0, truncation=0.0)
+
+
 def _fake(drift: float, resid: float, *, subtracted: bool | None = True,
-          v4: float | None = 0.0, uv: float | None = 0.0, n_l: float | None = 1.0) -> PipelineResult:
+          v4: float | None = 0.0, uv: float | None = 0.0, n_l: float | None = 1.0,
+          quad_flag: bool | None = False, validity: TensorValidity | None = _FREE,
+          diverged: str | None = None) -> PipelineResult:
     """A PipelineResult with only what eta_B_refusal reads. ``subtracted`` is
     M4's adiabatic-subtraction flag (None: an AnomalyResult without it); v4,
-    uv and n_l are P1-04's V4 disagreement, UV-band share and n_L (None: absent)."""
+    uv and n_l are P1-04's V4 disagreement, UV-band share and n_L, quad_flag its
+    quadrature flag (None: absent); validity and diverged are the tensor
+    sector's (couplings.TensorValidity, ChiralModeResult.diverged)."""
     anomaly = SimpleNamespace(normalisation_residual=resid)
     if subtracted is not None:
         anomaly.adiabatic_subtraction_implemented = subtracted
-    for name, val in (("v4_rel_disagreement", v4), ("uv_band_sensitivity", uv), ("n_L_end", n_l)):
+    for name, val in (("v4_rel_disagreement", v4), ("uv_band_sensitivity", uv), ("n_L_end", n_l),
+                      ("quad_flag", quad_flag)):
         if val is not None:
             setattr(anomaly, name, val)
     return PipelineResult(
         background=None, scalar_model=None, sgwb=None, eta_B=6.1e-10,
-        modes=SimpleNamespace(unitarity_drift=np.array([drift])), anomaly=anomaly,
+        modes=SimpleNamespace(unitarity_drift=np.array([drift]), diverged=diverged), anomaly=anomaly,
+        tensor_validity=validity,
     )
 
 
@@ -194,6 +212,20 @@ def test_eta_b_refusal_rule() -> None:
     assert "UV" in (eta_B_refusal(_fake(1e-6, 0.0, uv=float("nan"))) or "")
     assert "UV" in (eta_B_refusal(_fake(1e-6, 0.0, uv=None)) or "")
     assert eta_B_refusal(_fake(1e-6, 1e-3, v4=1e-3, uv=1e-3)) is None
+    # r16-claims-2: the quadrature flag, ahead of the UV rule; fails closed.
+    assert "quadrature" in (eta_B_refusal(_fake(1e-6, 0.0, quad_flag=True)) or "")
+    assert "quadrature" in (eta_B_refusal(_fake(1e-6, 0.0, quad_flag=True, uv=0.84)) or "")
+    assert "quadrature" in (eta_B_refusal(_fake(1e-6, 0.0, quad_flag=None)) or "")
+    # physics-3/-4: the tensor sector's own reason comes first; not checked fails closed.
+    ghost = replace(_FREE, min_G_T=-1.5, min_Q=-1.5)
+    for bad in (_fake(4.0, 9.0, validity=ghost), _fake(1e-6, 0.0, validity=ghost, uv=0.84)):
+        assert "ghost" in (eta_B_refusal(bad) or "")
+    assert "gradient" in (eta_B_refusal(_fake(1e-6, 0.0, validity=replace(_FREE, min_P=0.0))) or "")
+    assert "first-order" in (eta_B_refusal(_fake(1e-6, 0.0, validity=replace(_FREE, max_kg=1.0))) or "")
+    assert eta_B_refusal(_fake(4.0, 0.0, diverged="M3 diverged: …")) == "M3 diverged: …"
+    assert "not checked" in (eta_B_refusal(_fake(1e-6, 0.0, validity=None)) or "")
+    # The first-order truncation is part of the budget.
+    assert "budget" in (eta_B_refusal(_fake(1e-6, 0.0, validity=replace(_FREE, truncation=6e-3))) or "")
 
 
 def test_m4_reports_whether_it_applied_the_adiabatic_subtraction(pr: PipelineResult) -> None:

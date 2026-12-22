@@ -77,7 +77,7 @@ class CosmologyResult:
     instance: CosmologyInstance
     run_result: RunResult
     eta_B: float
-    F_GB: float
+    F_GB: float | None  # NaN when refused (run_result.F_GB_refusal)
     provenance: "ProvenanceRecord"
     sidecar_path: Path
     backend_name: str
