@@ -1,0 +1,33 @@
+# Never part of a QCompass package, extra, lock or image (PLAN R11).
+#
+# CosmoGW is GPL (its LICENSE file is version 2, its README says version 3). PTAfast and GWBird are MIT, and both
+# import healpy (GPL-2.0-only) at the top of their modules.
+[project]
+name = "gpl-runner-gw"
+version = "0"
+requires-python = "==3.12.*"
+dependencies = [
+  "cosmogw==0.0.40",
+  "ptafast==0.0.2",
+  "gwbird",
+  "healpy==1.20.1",
+  "numpy==2.2.6",
+  "scipy==1.14.1", # GWBird needs scipy<1.15
+]
+
+[tool.uv]
+package = false
+# py3nj is an sdist that needs gfortran. Only PTAfast's tensor, vector and scalar
+# modules import it; the runner uses hellingsdowns.
+override-dependencies = ["py3nj==0.2.1 ; sys_platform == 'never'"]
+
+[tool.uv.sources]
+# Not on PyPI. This commit fixes the A, E, T channels at low frequency (gwbird
+# gives its version as 0.1.0 before and after it).
+gwbird = { git = "https://github.com/ilariacaporali/GWBird", rev = "458cb36de9fd2b47cdef1e97e421f6924ea5dc8e" }
+
+# The strong-copyleft distributions in this lock. ci.yml's dependency review
+# allows exactly these names; backend/tests/test_gpl_boundary.py keeps them out
+# of everything QCompass distributes.
+[tool.qcompass-runner]
+strong-copyleft = ["cosmogw", "healpy"]

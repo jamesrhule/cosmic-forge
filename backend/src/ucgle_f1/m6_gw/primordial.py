@@ -59,8 +59,7 @@ V4 Eq. 7's per-mode bracket is then (``helicity_bracket``)
 
     Σ_λ λ k (|h_λ′|² − k² |h_λ|²) = (2π²/k²) (χ_K P_K − k² χ P_T).
 
-Frequencies: none. ``sgwb.py``'s f_Hz is a placeholder (no expansion
-history to today); this module works in comoving k only.
+This module works in comoving k only; ``sgwb.py`` carries the spectrum to today.
 """
 
 from __future__ import annotations
@@ -256,7 +255,8 @@ def chiral_tensor_spectrum(arrays: CouplingArrays, k: NDArray[np.float64],
         P_K[i] = c3 * 2.0 * abs(hp) ** 2
         # Σ_λ λ|h_λ|² = 4 Re(h₀* δh), Σ_λ |h_λ|² = 2|h₀|² (first order).
         chi[i] = 2.0 * (h.conjugate() * dh).real / abs(h) ** 2
-        chi_K[i] = 2.0 * (hp.conjugate() * dhp).real / abs(hp) ** 2
+        # Far outside the horizon h′ is zero to round-off and has no chirality to speak of.
+        chi_K[i] = 2.0 * (hp.conjugate() * dhp).real / abs(hp) ** 2 if hp != 0.0 else math.nan
     aH, a, *_ = ch.at(ch.N_end)
     return ChiralTensorSpectrum(
         k=k, P_T=P_T, chi=chi, P_K=P_K, chi_K=chi_K, a_end=a, H_end=aH / a, N_end=ch.N_end,

@@ -1,4 +1,4 @@
-"""W1 PHYS3 + P1-04: M4 units (Decision 11), ΔN_L normalisation, the η_B refusal rule, M6 placeholder.
+"""W1 PHYS3 + P1-04: M4 units (Decision 11), ΔN_L normalisation, the η_B refusal rule, M6's flag.
 
 * T_reh reaches M4 in M_Pl (converted at the API boundary). On 9c6bf4c the
   legacy proxy divided by T_reh in GeV³, off by M_PL_GEV³ ≈ 1.44e55. The
@@ -27,6 +27,7 @@ from ucgle_f1.m3_modes import ChiralSpectrumInputs, solve_chiral_modes
 from ucgle_f1.m4_anomaly import AnomalyInputs, delta_N_L
 from ucgle_f1.m4_anomaly.anomaly import NORMALISATION_PROBE_C
 from ucgle_f1.m4_anomaly.physical import TensorBackground, lepton_number
+from ucgle_f1.m6_gw.sgwb import GRID_HZ, compute_sgwb
 from ucgle_f1.m7_infer.audit import run_audit
 from ucgle_f1.m7_infer.couplings import (
     A_END_H_END,
@@ -270,12 +271,16 @@ def test_a_zero_source_run_does_not_publish_eta_b_zero() -> None:
             assert c.verdict == "FAIL" and c.value is None, (c.id, c.value)
 
 
-def test_m6_frequencies_are_flagged_as_placeholder(pr: PipelineResult) -> None:
+def test_m6_frequencies_are_physical_and_only_the_schematic_model_keeps_the_placeholder(pr: PipelineResult) -> None:
+    """P1-06 replaced f = 1e-19·k by the expansion history. The diagnostic model has no
+    trajectory to take one from, so it still returns the stand-in, flagged as one."""
     sg = pr.sgwb
-    assert sg.f_Hz_is_placeholder is True  # type: ignore[attr-defined]
-    assert "placeholder" in sg.note  # type: ignore[attr-defined]
-    # The values themselves (and so the API spectra and R19 pages) are unchanged.
-    np.testing.assert_array_equal(sg.f_Hz, 1.0e-19 * np.asarray(pr.modes.k))  # type: ignore[attr-defined]
+    assert sg.f_Hz_is_placeholder is False  # type: ignore[attr-defined]
+    assert "placeholder" not in sg.note  # type: ignore[attr-defined]
+    np.testing.assert_allclose(sg.f_Hz, GRID_HZ)  # type: ignore[attr-defined]
+    schematic = compute_sgwb(pr.modes)  # type: ignore[arg-type]
+    assert schematic.f_Hz_is_placeholder is True and "placeholder" in schematic.note
+    np.testing.assert_array_equal(schematic.f_Hz, 1.0e-19 * np.asarray(pr.modes.k))  # type: ignore[attr-defined]
 
 
 def test_s8_s14_do_not_publish_a_refused_eta_b(pr: PipelineResult) -> None:

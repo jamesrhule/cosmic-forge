@@ -6,8 +6,10 @@ Reheating → radiation-dominated transition, continuous H(τ),
 solver reports stiffness.
 
 The module produces a :class:`Background` object holding interpolants
-that M2–M6 consume. CosmoGW helpers are used when available (via the
-``cosmo`` optional extra); otherwise the pure-scipy path runs.
+that M2–M6 consume.
+
+``reheating.py`` holds the matching from the end of inflation through the run's T_reh to
+today, which M4's dilution and M6's frequencies use.
 """
 
 from __future__ import annotations

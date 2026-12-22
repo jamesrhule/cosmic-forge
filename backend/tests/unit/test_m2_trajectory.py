@@ -4,13 +4,13 @@ from __future__ import annotations
 
 import numpy as np
 import pytest
+from qcompass_core.gpl_runner import RUNNERS_DIR, GplToolMissing
 from scipy.integrate import cumulative_trapezoid
 
 from ucgle_f1.domain import Potential
 from ucgle_f1.m1_background import BackgroundInputs, solve_background
 from ucgle_f1.m2_scalar import compile_potential
 from ucgle_f1.m2_scalar.trajectory import (
-    pytransport_available,
     solve_trajectory,
     solve_trajectory_on_background,
     solve_trajectory_pytransport,
@@ -77,8 +77,12 @@ def test_test_field_on_m1_background(quad_model) -> None:  # type: ignore[no-unt
     assert np.max(np.abs(tr.phi[-400:])) < np.max(np.abs(tr.phi[:400]))
 
 
-def test_pytransport_is_a_soft_import() -> None:
-    if pytransport_available():
-        pytest.skip("PyTransport installed")
-    with pytest.raises(ImportError, match="PyTransport 3.0 is not installed"):
-        solve_trajectory_pytransport()
+def test_pytransport_runs_only_as_a_separate_process(monkeypatch: pytest.MonkeyPatch) -> None:
+    """``gpl-runners/pytransport`` compares it with ``solve_trajectory`` (CI job "gpl runners")."""
+    monkeypatch.delenv(RUNNERS_DIR, raising=False)
+    natural = Potential(kind="natural", params={"f_a": 8.7, "Lambda": 7.1e-3})
+    with pytest.raises(GplToolMissing, match="pytransport runs only as a separate process"):
+        solve_trajectory_pytransport(natural, 14.0, np.array([0.0, 1.0]))
+    # A user's own expression never reaches it: it would be compiled as C++.
+    with pytest.raises(ValueError, match="not for a custom potential"):
+        solve_trajectory_pytransport(QUADRATIC, 14.0, np.array([0.0, 1.0]))
