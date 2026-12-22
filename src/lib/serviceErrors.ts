@@ -49,6 +49,8 @@ export interface UserError {
   description: string;
   /** Stable code for telemetry / DataErrorPanel styling. */
   code: ServiceErrorCode | "FIXTURE_INVALID" | "UNKNOWN";
+  /** The compute API's own `detail.code`, e.g. `NO_VERDICT_REPORT`. */
+  apiCode?: string;
   /** What the user has to do before a retry can help. */
   action?: "sign-in";
 }
@@ -155,7 +157,7 @@ export function toUserError(err: unknown, scope: ServiceScope): UserError {
 
   if (err instanceof ServiceError) {
     const fromApi = DATA_SOURCE === "api" ? describeApiError(err) : null;
-    if (fromApi) return { title, code: err.code, ...fromApi };
+    if (fromApi) return { title, code: err.code, apiCode: err.apiCode, ...fromApi };
     switch (err.code) {
       case "NOT_FOUND":
         return {

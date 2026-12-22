@@ -3,7 +3,7 @@
   "name": "tanstack-start-app",
   "compatibility_date": "2025-09-24",
   "compatibility_flags": ["nodejs_compat"],
-  "main": "@tanstack/react-start/server-entry",
+  "main": "src/server.ts",
 
   // Cache hints for the Worker assets binding. Hashed Vite output under
   // `/_build/assets/*` is content-addressed and safe to cache forever;

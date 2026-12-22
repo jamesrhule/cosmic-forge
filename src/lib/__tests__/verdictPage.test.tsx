@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 
 // r2-capabilities-6 (with gate-live-10): the page required the tenant id
@@ -31,10 +31,18 @@ vi.mock("@/lib/fixtures", () => ({
 const h = vi.hoisted(() => ({
   user: { id: "7fc54d06-7179-4000-8000-000000000001", email: "admin@example.test" },
   roles: [] as string[],
+  /** Why the role lookup fails: Postgres says so, or the request never arrives. */
+  rolesDown: null as null | "refused" | "thrown",
+  listeners: new Set<(event: string, session: unknown) => void>(),
 }));
 vi.mock("@/integrations/supabase/client", () => {
   const session = { access_token: "jwt", user: h.user };
   const from = (table: string) => {
+    if (table === "user_roles" && h.rolesDown === "thrown") throw new Error("Failed to fetch");
+    if (table === "user_roles" && h.rolesDown === "refused") {
+      const failed = { data: null, error: { message: "canceling statement due to timeout" } };
+      return { select: () => ({ eq: async () => failed }) };
+    }
     const rows = {
       data: table === "user_roles" ? h.roles.map((role) => ({ role })) : null,
       error: null,
@@ -47,7 +55,10 @@ vi.mock("@/integrations/supabase/client", () => {
       from,
       auth: {
         getSession: async () => ({ data: { session } }),
-        onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }),
+        onAuthStateChange: (fn: (event: string, session: unknown) => void) => {
+          h.listeners.add(fn);
+          return { data: { subscription: { unsubscribe: () => h.listeners.delete(fn) } } };
+        },
       },
     },
   };
@@ -78,6 +89,7 @@ let verdict: { status: number; body: unknown };
 const asked: string[] = [];
 beforeEach(() => {
   h.roles = ["admin"];
+  h.rolesDown = null;
   verdict = { status: 200, body: REPORT };
   asked.length = 0;
   useAuth.getState().signOut();
@@ -90,7 +102,8 @@ beforeEach(() => {
         ]),
       );
     }
-    return new Response(JSON.stringify(verdict.body), { status: verdict.status });
+    const { status, body } = verdict;
+    return new Response(typeof body === "string" ? body : JSON.stringify(body), { status });
   });
 });
 afterEach(() => {
@@ -137,6 +150,60 @@ describe("/admin/verdict in an API build", () => {
       "No verdict report has been published yet.",
     );
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  // g1fe-verdict-404: only the API's own code says that nothing was published.
+  it.each([
+    [
+      "a tenant the API doesn't know",
+      refusal(404, "NOT_FOUND", "no tenant 'personal-7fc54d067179'"),
+      "no tenant 'personal-7fc54d067179'",
+    ],
+    ["a server without this route", { status: 404, body: { detail: "Not Found" } }, "Not Found"],
+    ["something else at this address", { status: 404, body: "<h1>404</h1>" }, "<h1>404</h1>"],
+  ])("a 404 from %s is an error with a retry, not 'none published'", async (_, answer, says) => {
+    verdict = answer;
+    open();
+    const error = await screen.findByTestId("verdict-error");
+    expect(error.textContent).toContain("Couldn't load the verdict report");
+    expect(error.textContent).toContain(says);
+    expect(screen.queryByTestId("verdict-none")).toBeNull();
+    verdict = { status: 200, body: REPORT };
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByText("chemistry.molecular")).toBeTruthy();
+  });
+
+  it.each([
+    ["refused", "canceling statement due to timeout"],
+    ["thrown", "Failed to fetch"],
+  ] as const)(
+    "an admin whose roles can't be read (%s) is not told they are no admin",
+    async (how, why) => {
+      h.rolesDown = how;
+      open();
+      const error = await screen.findByTestId("verdict-access-error");
+      expect(error.textContent).toContain("Couldn't check your access");
+      expect(error.textContent).toContain(why);
+      expect(screen.queryByTestId("verdict-blocked")).toBeNull();
+      // Nobody has said that this is an admin either.
+      expect(asked.filter((u) => u.includes("verdict"))).toEqual([]);
+
+      h.rolesDown = null;
+      fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+      expect(await screen.findByText("chemistry.molecular")).toBeTruthy();
+    },
+  );
+
+  it("a later lookup that fails (a tab focus) takes nothing away from an admin", async () => {
+    open();
+    expect(await screen.findByText("chemistry.molecular")).toBeTruthy();
+    h.rolesDown = "refused";
+    await act(async () => {
+      for (const fn of h.listeners) fn("SIGNED_IN", { access_token: "jwt", user: h.user });
+      await new Promise((r) => setTimeout(r, 20)); // the lookup is deferred out of the callback
+    });
+    expect(screen.getByText("chemistry.molecular")).toBeTruthy();
+    expect(screen.queryByTestId("verdict-access-error")).toBeNull();
   });
 
   it("a report the pipeline did not write is labelled synthetic (R7)", async () => {

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { MessageSquare, X, Send, Loader2, Trash2 } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -6,6 +6,7 @@ import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
+import { useAuth } from "@/lib/auth";
 import { useChat } from "@/store/ui";
 import { sendMessage } from "@/services/assistant";
 import { usesApi } from "@/lib/sdk";
@@ -37,6 +38,8 @@ const newId = (): string => {
   return `id-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 };
 
+const NOTHING: ChatMessage[] = [];
+
 /**
  * Minimal assistant drawer.
  *
@@ -49,7 +52,7 @@ const newId = (): string => {
 export function ChatDrawer() {
   const open = useChat((s) => s.open);
   const setOpen = useChat((s) => s.setOpen);
-  const messages = useChat((s) => s.messages);
+  const stored = useChat((s) => s.messages);
   const draft = useChat((s) => s.draft);
   const setDraft = useChat((s) => s.setDraft);
   const appendMessage = useChat((s) => s.appendMessage);
@@ -63,6 +66,12 @@ export function ChatDrawer() {
   const removeContext = useChat((s) => s.removeContext);
   const clearContext = useChat((s) => s.clearContext);
   const newConversation = useChat((s) => s.newConversation);
+
+  // A conversation this browser kept is shown once its owner is known to be
+  // the one who is here (`belongTo` drops anyone else's).
+  const { loading } = useAuth();
+  const checking = useChat((s) => s.owner !== null) && loading;
+  const messages = checking ? NOTHING : stored;
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const composerRef = useRef<HTMLTextAreaElement>(null);
@@ -83,35 +92,37 @@ export function ChatDrawer() {
     }
   }, [open]);
 
+  /** Stop the answer in progress, if there is one, and free the composer. */
+  const stop = useCallback(() => {
+    if (!abortRef.current) return;
+    abortRef.current.abort();
+    abortRef.current = null;
+    setStreaming(false);
+    setSubmitting(false);
+  }, [setStreaming]);
+
   // Abort any in-flight stream when the drawer closes or unmounts.
   // Without this, a generator started from `sendMessage` keeps yielding
   // (and patching the assistant message) after the user closed the UI.
   useEffect(() => {
-    if (!open && abortRef.current) {
-      abortRef.current.abort();
-      abortRef.current = null;
-      setStreaming(false);
-      setSubmitting(false);
-    }
-  }, [open, setStreaming]);
-
-  useEffect(
-    () => () => {
-      abortRef.current?.abort();
-      abortRef.current = null;
-    },
-    [],
-  );
+    if (!open) stop();
+  }, [open, stop]);
+  useEffect(() => stop, [stop]);
 
   const handleSend = async () => {
     const text = draft.trim();
-    if (!text || submitting) return;
+    if (!text || submitting || checking) return;
     setSubmitting(true);
     setStreaming(true);
     const conversationId = ensureConversationId();
 
     const controller = new AbortController();
     abortRef.current = controller;
+    // The conversation can end while it is being answered: "Clear", or its
+    // owner has signed out, here or in another tab. The answer ends with it.
+    const unwatch = useChat.subscribe((s) => {
+      if (s.conversationId !== conversationId && abortRef.current === controller) stop();
+    });
 
     const userMsg: ChatMessage = {
       id: newId(),
@@ -125,6 +136,8 @@ export function ChatDrawer() {
       content: "",
       createdAt: new Date().toISOString(),
       modelId: selectedModelId,
+      // R7: known before the first token. An answer that is cut off keeps it.
+      ...(usesApi() ? {} : { synthetic: true }),
     };
     appendMessage(userMsg);
     appendMessage(assistantMsg);
@@ -209,9 +222,8 @@ export function ChatDrawer() {
       });
       markLastAssistant({ error: { title, message: description } });
     } finally {
-      if (abortRef.current === controller) abortRef.current = null;
-      setSubmitting(false);
-      setStreaming(false);
+      unwatch();
+      if (abortRef.current === controller) stop();
     }
   };
 
@@ -222,7 +234,7 @@ export function ChatDrawer() {
     }
   };
 
-  const sendDisabled = submitting || isStreaming || draft.trim().length === 0;
+  const sendDisabled = submitting || isStreaming || checking || draft.trim().length === 0;
 
   return (
     <Sheet open={open} onOpenChange={setOpen}>
@@ -248,8 +260,6 @@ export function ChatDrawer() {
                 ) {
                   return;
                 }
-                abortRef.current?.abort();
-                abortRef.current = null;
                 newConversation();
                 clearContext();
               }}
@@ -295,7 +305,9 @@ export function ChatDrawer() {
           aria-relevant="additions text"
           aria-label="Assistant conversation"
         >
-          {messages.length === 0 ? (
+          {checking ? (
+            <p className="text-center text-xs text-muted-foreground">Checking your session…</p>
+          ) : messages.length === 0 ? (
             <EmptyState />
           ) : (
             <div className="space-y-4">

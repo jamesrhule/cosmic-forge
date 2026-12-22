@@ -16,6 +16,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -25,7 +26,9 @@ import { endSession } from "@/integrations/supabase/endSession";
 import { lovable } from "@/integrations/lovable";
 import { clearProfileCache, getProfile, type Profile } from "@/lib/profiles";
 import { enforceRateLimit, LIMITS } from "@/lib/rateLimit";
-import { onSession } from "@/lib/tenantSession";
+import { callerKey, onSession } from "@/lib/tenantSession";
+import { useAuth as useApiAuth } from "@/store/auth";
+import { useChat } from "@/store/ui";
 
 export type AppRole = "viewer" | "researcher" | "admin";
 
@@ -37,6 +40,10 @@ interface AuthContextValue {
   loading: boolean;
   /** Signed in, but `roles` has not been read yet: too early to say "no". */
   rolesLoading: boolean;
+  /** The roles could not be read, so `roles` is empty without meaning "none". */
+  rolesError: Error | null;
+  /** Read the roles again after `rolesError`. */
+  retryRoles: () => Promise<void>;
   hasRole: (role: AppRole) => boolean;
   signInWithPassword: (email: string, password: string) => Promise<{ error: Error | null }>;
   signUp: (email: string, password: string) => Promise<{ error: Error | null }>;
@@ -52,19 +59,38 @@ interface AuthContextValue {
   refreshProfile: () => Promise<void>;
 }
 
+/** What is known of one user's roles. */
+interface Access {
+  userId: string;
+  roles: AppRole[];
+  error: Error | null;
+}
+
+async function readRoles(userId: string): Promise<Access> {
+  try {
+    const { data, error } = await supabase.from("user_roles").select("role").eq("user_id", userId);
+    if (error) return { userId, roles: [], error: new Error(error.message) };
+    return { userId, roles: (data ?? []).map((r) => r.role as AppRole), error: null };
+  } catch (err) {
+    return { userId, roles: [], error: err instanceof Error ? err : new Error(String(err)) };
+  }
+}
+
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
-  const [roles, setRoles] = useState<AppRole[]>([]);
+  const [access, setAccess] = useState<Access | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
-  const [rolesFor, setRolesFor] = useState<string | null>(null);
+  /** The session as of now, for what runs outside a render. */
+  const current = useRef<Session | null>(null);
 
   const fetchRoles = useCallback(async (userId: string) => {
-    const { data, error } = await supabase.from("user_roles").select("role").eq("user_id", userId);
-    setRoles(error ? [] : (data ?? []).map((r) => r.role as AppRole));
-    setRolesFor(userId);
+    const read = await readRoles(userId);
+    if (current.current?.user.id !== userId) return; // signed out, or someone else by now
+    // A failed look says nothing new: what is known of this user stands.
+    setAccess((known) => (read.error && known?.userId === userId && !known.error ? known : read));
   }, []);
 
   const fetchProfile = useCallback(async (userId: string) => {
@@ -72,14 +98,35 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setProfile(p);
   }, []);
 
+  // Everything that is kept per caller follows the session, at once: on
+  // sign-out the user may close the tab right after the click.
+  const follow = useCallback((next: Session | null) => {
+    current.current = next;
+    setSession(next);
+    onSession(next);
+    useChat.getState().belongTo(callerKey(next));
+  }, []);
+
   const showSignedOut = useCallback(() => {
-    setSession(null);
-    onSession(null);
-    setRoles([]);
-    setRolesFor(null);
+    follow(null);
+    setAccess(null);
     setProfile(null);
     clearProfileCache();
-  }, []);
+  }, [follow]);
+
+  // A pasted API key is a caller too: setting, changing or dropping one ends
+  // the conversation that was held without it.
+  useEffect(
+    () =>
+      useApiAuth.subscribe((now, was) => {
+        if (now.token === was.token) return;
+        const chat = useChat.getState();
+        chat.newConversation();
+        chat.clearContext();
+        chat.belongTo(callerKey(current.current));
+      }),
+    [],
+  );
 
   useEffect(() => {
     let mounted = true;
@@ -88,8 +135,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const { data: sub } = supabase.auth.onAuthStateChange((_event, next) => {
       if (!mounted) return;
       if (!next?.user) return showSignedOut();
-      setSession(next);
-      onSession(next);
+      follow(next);
       // Defer reads out of the auth callback to avoid re-entrant
       // supabase calls.
       setTimeout(() => {
@@ -101,8 +147,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // 2. Then resolve the existing session.
     supabase.auth.getSession().then(({ data }) => {
       if (!mounted) return;
-      setSession(data.session);
-      onSession(data.session);
+      follow(data.session);
       if (data.session?.user) {
         void fetchRoles(data.session.user.id);
         void fetchProfile(data.session.user.id);
@@ -114,17 +159,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       mounted = false;
       sub.subscription.unsubscribe();
     };
-  }, [fetchRoles, fetchProfile, showSignedOut]);
+  }, [fetchRoles, fetchProfile, follow, showSignedOut]);
+
+  const userId = session?.user.id;
+  const known = userId !== undefined && access?.userId === userId ? access : null;
 
   const value = useMemo<AuthContextValue>(
     () => ({
       user: session?.user ?? null,
       session,
-      roles,
+      roles: known?.roles ?? [],
       profile,
       loading,
-      rolesLoading: loading || (session?.user.id ?? null) !== rolesFor,
-      hasRole: (role) => roles.includes(role),
+      rolesLoading: loading || (userId !== undefined && known === null),
+      rolesError: known?.error ?? null,
+      retryRoles: async () => {
+        if (userId === undefined) return;
+        setAccess(null);
+        await fetchRoles(userId);
+      },
+      hasRole: (role) => known?.roles.includes(role) ?? false,
       signInWithPassword: async (email, password) => {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         return { error: error ? new Error(error.message) : null };
@@ -198,7 +252,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         await fetchProfile(session.user.id);
       },
     }),
-    [session, roles, rolesFor, profile, loading, fetchRoles, fetchProfile, showSignedOut],
+    [session, userId, known, profile, loading, fetchRoles, fetchProfile, showSignedOut],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
@@ -215,6 +269,8 @@ export function useAuth(): AuthContextValue {
       profile: null,
       loading: false,
       rolesLoading: false,
+      rolesError: null,
+      retryRoles: async () => {},
       hasRole: () => false,
       signInWithPassword: async () => ({ error: new Error("AuthProvider missing") }),
       signUp: async () => ({ error: new Error("AuthProvider missing") }),
