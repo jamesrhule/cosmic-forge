@@ -56,18 +56,19 @@ Numbers are proposals; the coordinator numbers them in the ledger.
 
 - `.github/workflows/ci.yml`: `--extra boltzmann` in `UV_SYNC`, and `boltzmann` out of the comment's list of what is left out.
 - `docker/Dockerfile.cpu` and `docker/Dockerfile.cuda12`: `--extra boltzmann` in `uv sync`; the CPU file's comment names the one sdist (progressbar, not antlr4).
+- `scripts/container_smoke.sh`: one step, M5 in the worker image.
 - `openapi.json` and the generated SDK: only `EtaB`'s description. Regenerate with `scripts/gen_sdk_types.sh` after the merge.
 - `physics/**` (P1-10's, handed over by it): one recovery, one engine check, one locked value (0.013, 2007.09150 Eq. 14; `SHA256SUMS` relocked, so the ledger needs the line), and the LEGEND-1000 paragraph of the memo, which said that M1 enters no result.
 
 ### What others need
 
 - **P1-07.** The four budget terms carry nothing from M5. What it can use: `Transport.washout_factor_spectators` (scheme); `UCGLE_F1(Y_L, M_R, T_reh, lightest_eV=, ordering=, delta_deg=, rtol=)` for input propagation and tolerance, about 0.4 s a call after the import; the table in the evidence for the size. ULYSSES's m* is 1.0e-3 eV, while its own constants give 1.07e-3. Once the budget carries the washout, the "M1 < 16 T_reh" reason can go for the ULYSSES path. The fallback has to keep it.
-- **P1-08.** V2 needs M1 near the paper's cutoff (10¹⁴ to 10¹⁶ GeV). Then M5 has no objection and the washout factor is 1. With the fixture's 1e10 GeV M5 refuses after the UV rule does.
+- **P1-08.** V2 needs M1 near the paper's cutoff (10¹⁴ to 10¹⁶ GeV). Then M5 has no objection and the washout factor is 1. With the fixture's 1e10 GeV M5 refuses after the UV rule does. The sign of η_B is now that of θ_grav: the fixture's Y_L is −6.3e-44 and its raw η_B +1.6e-43 (refused), where the old formula gave a negative one.
 - **M1 and M2 matching** (Decision-by-build 22, which names P1-05 to P1-07): not done here. M5 uses the input T_reh, as M4 does; Γ_φ stays unused by both. P1-06 owns `reheating.py` and is the place for it.
 - **Frontend.** Nothing shows `eta_B.path` yet. When η_B can be published, "analytic-fallback" must be visible next to the number (R18).
 - **P1-06, if it writes `NOTICE`:** a line for ulysses 3.0.2 (MIT), with odeintw (BSD-3-Clause) and cquadpack (MIT, ESSS) inside its wheel.
 
 ### Remaining
 
-- CI has to confirm the images: Docker is not available here. The container smoke test runs a real job in them.
+- CI has to confirm the images: Docker is not available here. `scripts/container_smoke.sh` now runs M5 in the worker image and fails when it is not ULYSSES. The same call passed here in an environment made with the image's `uv sync` line, warnings as errors.
 - `m8_agent/sandbox/dry_run.py` maps `m5_boltzmann` to `tests/unit/test_m5.py` and `audit/physics/test_s8.py`. Neither exists, nor do most of its other targets. Not this lane's file.
