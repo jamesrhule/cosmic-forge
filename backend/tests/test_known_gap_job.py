@@ -78,6 +78,13 @@ def test_the_deselected_test_exists_and_is_slow() -> None:
         ("raise ValueError('bad config')", 1, "broke before its assertion: ValueError: bad config"),
         ("from pytest import skip; skip('no solver')", 1, "nothing was measured"),
         (None, 1, "0 tests ran instead of one"),
+        # base-known-gap-frame: an assertion inside what the test calls is not its own.
+        ("import engine; engine.run()", 1, "An assertion failed in engine.py, not in the test"),
+        (
+            "import engine; assert engine.eta() is None, 'refused'",
+            0,
+            "The gap is open. AssertionError: refused",
+        ),
     ],
 )
 def test_only_the_recorded_failure_is_green(
@@ -85,6 +92,8 @@ def test_only_the_recorded_failure_is_green(
 ) -> None:
     name = "test_other" if body is None else "test_gap"
     (tmp_path / "test_it.py").write_text(f"def {name}():\n    {body or 'pass'}\n")
+    engine = "def run():\n    assert False, 'sizes differ'\n\n\ndef eta():\n    return 1.0\n"
+    (tmp_path / "engine.py").write_text(engine)
     monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(tmp_path / "summary.md"))
     script = REPO / "scripts/known_gap.py"
     out = subprocess.run(

@@ -331,6 +331,33 @@ def _plane_wave_integral(tau: NDArray[np.float64], f: NDArray[np.float64],
     return np.sum(start * h * (f[:, :-1] * flat + np.diff(f, axis=1) * slope), axis=1)
 
 
+def first_order_beta(
+    ar: CouplingArrays, k: NDArray[np.float64], tau_start: float, tau_end: float,
+) -> tuple[NDArray[np.complex128], NDArray[np.complex128], float]:
+    """M3's β_k to first order in the couplings, without M3's solver.
+
+    β = (i/2k) ∫ δω² e^{−2ik(τ−τ_start)} dτ with δω² = λkA + (k²C + B). Returned are the
+    Chern–Simons part for λ = +1, the Gauss–Bonnet part, and the largest ∫|δω²|/2k dτ of the
+    band, which is the size of what the first order leaves out. The parts add in β, so
+
+        |β₊|² − |β₋|² = 4 Re(β_CS β_GB*),   ½(|β₊|² + |β₋|²) = |β_CS|² + |β_GB|²:
+
+    the helicities differ only when both terms are there, and F_GB is quadratic in ξ above
+    its ξ = 0 value. S2 and S3 hold the run to that (``audit.py``).
+    """
+    aH = ar.a * ar.H
+    near = ar.tau > tau_start - 1.0
+    inside = (ar.tau > tau_start) & (ar.tau < tau_end)
+    tau = np.concatenate([[tau_start], ar.tau[inside], [tau_end]])
+    A, B, C = (CubicSpline(ar.tau[near], y[near])(tau) for y in (
+        _op(ar.g, ar.N, aH, ar.eps), -_op(ar.delta_T, ar.N, aH, ar.eps), ar.Delta))
+    cs, gb = k[:, None] * A, k[:, None] ** 2 * C + B
+    bound = float(np.max(np.trapezoid(np.abs(cs) + np.abs(gb), tau, axis=1) / (2.0 * k)))
+    shifted = tau - tau_start
+    return (0.5j / k * _plane_wave_integral(shifted, cs, k),
+            0.5j / k * _plane_wave_integral(shifted, gb, k), bound)
+
+
 def _gauss_bonnet_truncation(ar: CouplingArrays, k: NDArray[np.float64],
                              window: NDArray[np.bool_]) -> float:
     """How far the first-order GB coefficients put F_GB off, from the coefficients themselves.
@@ -562,6 +589,7 @@ __all__ = [
     "CouplingProfile",
     "TensorValidity",
     "coupling_profile",
+    "first_order_beta",
     "initial_field",
     "kawai_kim_equivalents",
     "tensor_validity",

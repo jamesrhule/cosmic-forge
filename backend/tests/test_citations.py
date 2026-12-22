@@ -370,7 +370,7 @@ def test_an_unverified_id_on_an_audit_check_fails() -> None:
     """At 3accb5a either place could name the Ockham's razor paper and every test passed."""
     source = (REPO / AUDIT).read_text(encoding="utf-8")
     listed = _load(BIBLIOGRAPHY)["audit"]
-    s10 = 'references=["2007.08029", "2403.09373"], notes=notes,'
+    s10 = 'references=["2007.08029", "1911.02657"], notes=notes,'
     assert s10 in source
     changed = source.replace(s10, 'references=["2007.08029", "2102.04893"], notes=notes,')
     found = "\n".join(audit_problems(changed, listed, RECORD))

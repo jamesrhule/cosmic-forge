@@ -79,6 +79,10 @@ class PipelineResult:
     transport: Transport | None = None
     # The configuration's inputs in the uncertainty budget (``budget.propagate_inputs``).
     input_budget: list[BudgetComponent] | None = None
+    # M2's trajectory with the tensor couplings on it, and M3's conformal-time window: what
+    # S2 to S4, S11 and S12 check the run against. None for the diagnostic schematic model.
+    tensor_background: CouplingArrays | None = None
+    window: tuple[float, float] | None = None
 
 
 @dataclass
@@ -285,6 +289,8 @@ class RunPipeline:
             tensor_validity=validity,
             transport=baryons,
             input_budget=inputs,
+            tensor_background=profile.arrays if self.coupling_model == "physical" else None,
+            window=(float(tau_grid[0]), float(tau_grid[-1])),
         )
         # From here on ``modes.F_GB_per_mode()`` is NaN when the rule refuses it, so a
         # caller that does not ask the rule cannot publish the number either.
