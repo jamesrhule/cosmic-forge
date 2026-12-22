@@ -12,7 +12,7 @@
      "parameters": {
       "allow_swaps": false
      },
-     "runtime_ms": 21670,
+     "runtime_ms": 15556,
      "versions": {
       "qiskit": "2.6.1",
       "pytket": "2.18.6",
@@ -63,7 +63,7 @@
       "max_qwc_groups": 10,
       "max_paulis": 2000
      },
-     "runtime_ms": 1095,
+     "runtime_ms": 804,
      "versions": {
       "qiskit": "2.6.1",
       "qiskit-addon-obp": "0.3.0",
@@ -80,8 +80,8 @@
      "compiled_two_qubit_depth_before": 123,
      "compiled_two_qubit_depth_after": 117,
      "circuits": 8,
-     "sampling_overhead": 1.4430827596862392,
-     "error_bound": 0.008832381927541069,
+     "sampling_overhead": 1.440088292936788,
+     "error_bound": 0.009487703519326594,
      "fidelity_loss": 0.0
     }
    ],
@@ -94,10 +94,10 @@
     0.000513017652126524
    ],
    "error_after": [
-    0.0007980694131171917,
-    0.00021973255536394953
+    0.0009162877589315166,
+    0.00017009115796923213
    ],
-   "moved": 0.0009863549029788532,
+   "moved": 0.001104573248793178,
    "sampled": false
   },
   {
@@ -115,7 +115,7 @@
       "trotter_steps": "3,4,5",
       "steps": 20
      },
-     "runtime_ms": 406,
+     "runtime_ms": 287,
      "versions": {
       "qiskit": "2.6.1",
       "qiskit-addon-mpf": "0.3.0"
@@ -166,7 +166,7 @@
       "trotter_steps": "1,2,3",
       "steps": 20
      },
-     "runtime_ms": 220,
+     "runtime_ms": 170,
      "versions": {
       "qiskit": "2.6.1",
       "qiskit-addon-mpf": "0.3.0"
@@ -193,7 +193,7 @@
       "max_qwc_groups": 10,
       "max_paulis": 2000
      },
-     "runtime_ms": 419,
+     "runtime_ms": 383,
      "versions": {
       "qiskit": "2.6.1",
       "qiskit-addon-obp": "0.3.0",
@@ -242,15 +242,16 @@
      "parameters": {
       "max_subcircuit_width": 6,
       "max_sampling_overhead": 1024.0,
+      "max_experiments": 4096,
       "seed": 0
      },
-     "runtime_ms": 1385,
+     "runtime_ms": 4342,
      "versions": {
       "qiskit": "2.6.1",
       "qiskit-addon-cutting": "0.10.1"
      },
      "applied": false,
-     "notes": "Not applied: the cheapest cuts found need 1.8e+57 times the shots, more than the 1024 allowed.",
+     "notes": "Not applied: the cheapest cuts found need 1.22e+05 times the shots, more than the 1024 allowed.",
      "depth_before": 1041,
      "depth_after": 1041,
      "two_qubit_depth_before": 480,
@@ -286,9 +287,10 @@
      "parameters": {
       "max_subcircuit_width": 6,
       "max_sampling_overhead": 1024.0,
+      "max_experiments": 4096,
       "seed": 0
      },
-     "runtime_ms": 468,
+     "runtime_ms": 614,
      "versions": {
       "qiskit": "2.6.1",
       "qiskit-addon-cutting": "0.10.1"
@@ -296,9 +298,9 @@
      "applied": true,
      "notes": "At most 6 qubits at a time.",
      "depth_before": 53,
-     "depth_after": 29,
+     "depth_after": 54,
      "two_qubit_depth_before": 24,
-     "two_qubit_depth_after": 9,
+     "two_qubit_depth_after": 24,
      "compiled_depth_before": 28,
      "compiled_depth_after": 28,
      "compiled_two_qubit_depth_before": 9,
@@ -318,10 +320,10 @@
     0.24217320653225693
    ],
    "error_after": [
-    -0.054037151610645734,
-    0.23134802714652491
+    -0.040845214110645706,
+    0.26352596464652495
    ],
-   "moved": 0.01115543305566949,
+   "moved": 0.02135275811426801,
    "sampled": true
   },
   {
@@ -387,7 +389,7 @@
      "parameters": {
       "allow_swaps": false
      },
-     "runtime_ms": 27201,
+     "runtime_ms": 19200,
      "versions": {
       "qiskit": "2.6.1",
       "pytket": "2.18.6",
@@ -435,7 +437,7 @@
       "max_qwc_groups": 10,
       "max_paulis": 2000
      },
-     "runtime_ms": 1922,
+     "runtime_ms": 691,
      "versions": {
       "qiskit": "2.6.1",
       "qiskit-addon-obp": "0.3.0",
@@ -452,8 +454,8 @@
      "compiled_two_qubit_depth_before": 242,
      "compiled_two_qubit_depth_after": 230,
      "circuits": 8,
-     "sampling_overhead": 1.4040717932950273,
-     "error_bound": 0.009958339000245777,
+     "sampling_overhead": 1.4040717932950242,
+     "error_bound": 0.009958339000245776,
      "fidelity_loss": 0.0
     }
    ],
@@ -464,9 +466,9 @@
     3.9571407328686803e-07
    ],
    "error_after": [
-    0.0037500584523250113
+    0.003750058452323901
    ],
-   "moved": 0.0037496627382517245,
+   "moved": 0.0037496627382506142,
    "sampled": false
   },
   {
@@ -484,7 +486,7 @@
       "trotter_steps": "3,4,5",
       "steps": 20
      },
-     "runtime_ms": 344,
+     "runtime_ms": 222,
      "versions": {
       "qiskit": "2.6.1",
       "qiskit-addon-mpf": "0.3.0"
@@ -532,7 +534,7 @@
       "trotter_steps": "1,2,3",
       "steps": 20
      },
-     "runtime_ms": 220,
+     "runtime_ms": 193,
      "versions": {
       "qiskit": "2.6.1",
       "qiskit-addon-mpf": "0.3.0"
@@ -559,7 +561,7 @@
       "max_qwc_groups": 10,
       "max_paulis": 2000
      },
-     "runtime_ms": 800,
+     "runtime_ms": 498,
      "versions": {
       "qiskit": "2.6.1",
       "qiskit-addon-obp": "0.3.0",
@@ -605,15 +607,16 @@
      "parameters": {
       "max_subcircuit_width": 5,
       "max_sampling_overhead": 1024.0,
+      "max_experiments": 4096,
       "seed": 0
      },
-     "runtime_ms": 2660,
+     "runtime_ms": 3681,
      "versions": {
       "qiskit": "2.6.1",
       "qiskit-addon-cutting": "0.10.1"
      },
      "applied": false,
-     "notes": "Not applied: the cheapest cuts found need 3.23e+114 times the shots, more than the 1024 allowed.",
+     "notes": "Not applied: the cheapest cuts found need 1.48e+10 times the shots, more than the 1024 allowed.",
      "depth_before": 2081,
      "depth_after": 2081,
      "two_qubit_depth_before": 960,
@@ -647,9 +650,10 @@
      "parameters": {
       "max_subcircuit_width": 5,
       "max_sampling_overhead": 1024.0,
+      "max_experiments": 4096,
       "seed": 0
      },
-     "runtime_ms": 638,
+     "runtime_ms": 1729,
      "versions": {
       "qiskit": "2.6.1",
       "qiskit-addon-cutting": "0.10.1"
@@ -742,7 +746,7 @@
      "parameters": {
       "allow_swaps": false
      },
-     "runtime_ms": 12555,
+     "runtime_ms": 15048,
      "versions": {
       "qiskit": "2.6.1",
       "pytket": "2.18.6",
@@ -793,24 +797,24 @@
       "max_qwc_groups": 10,
       "max_paulis": 2000
      },
-     "runtime_ms": 756,
+     "runtime_ms": 888,
      "versions": {
       "qiskit": "2.6.1",
       "qiskit-addon-obp": "0.3.0",
       "qiskit-addon-utils": "0.4.0"
      },
      "applied": true,
-     "notes": "7 slices moved into the observables.",
+     "notes": "8 slices moved into the observables.",
      "depth_before": 1621,
-     "depth_after": 1597,
+     "depth_after": 1594,
      "two_qubit_depth_before": 840,
-     "two_qubit_depth_after": 830,
+     "two_qubit_depth_after": 828,
      "compiled_depth_before": 1332,
-     "compiled_depth_after": 1310,
+     "compiled_depth_after": 1307,
      "compiled_two_qubit_depth_before": 642,
-     "compiled_two_qubit_depth_after": 636,
-     "circuits": 9,
-     "sampling_overhead": 1.2171665342024618,
+     "compiled_two_qubit_depth_after": 634,
+     "circuits": 10,
+     "sampling_overhead": 1.214482770309644,
      "error_bound": 0.009986597825803368,
      "fidelity_loss": 0.0
     }
@@ -824,10 +828,10 @@
     -9.405661192851689e-05
    ],
    "error_after": [
-    0.0024352750148501773,
-    0.00046733310708771403
+    0.002435275014850191,
+    0.000398702519241928
    ],
-   "moved": 0.0023450577864281737,
+   "moved": 0.0023450577864281875,
    "sampled": false
   },
   {
@@ -845,7 +849,7 @@
       "trotter_steps": "3,4,5",
       "steps": 20
      },
-     "runtime_ms": 104,
+     "runtime_ms": 66,
      "versions": {
       "qiskit": "2.6.1",
       "qiskit-addon-mpf": "0.3.0"
@@ -896,7 +900,7 @@
       "trotter_steps": "1,2,3",
       "steps": 20
      },
-     "runtime_ms": 494,
+     "runtime_ms": 61,
      "versions": {
       "qiskit": "2.6.1",
       "qiskit-addon-mpf": "0.3.0"
@@ -923,7 +927,7 @@
       "max_qwc_groups": 10,
       "max_paulis": 2000
      },
-     "runtime_ms": 340,
+     "runtime_ms": 606,
      "versions": {
       "qiskit": "2.6.1",
       "qiskit-addon-obp": "0.3.0",
@@ -972,15 +976,16 @@
      "parameters": {
       "max_subcircuit_width": 4,
       "max_sampling_overhead": 1024.0,
+      "max_experiments": 4096,
       "seed": 0
      },
-     "runtime_ms": 1759,
+     "runtime_ms": 3898,
      "versions": {
       "qiskit": "2.6.1",
       "qiskit-addon-cutting": "0.10.1"
      },
      "applied": false,
-     "notes": "Not applied: the cheapest cuts found need inf times the shots, more than the 1024 allowed.",
+     "notes": "Not applied: the cheapest cuts found need 1.35e+10 times the shots, more than the 1024 allowed.",
      "depth_before": 1621,
      "depth_after": 1621,
      "two_qubit_depth_before": 840,
@@ -1016,15 +1021,16 @@
      "parameters": {
       "max_subcircuit_width": 4,
       "max_sampling_overhead": 1024.0,
+      "max_experiments": 4096,
       "seed": 0
      },
-     "runtime_ms": 138,
+     "runtime_ms": 546,
      "versions": {
       "qiskit": "2.6.1",
       "qiskit-addon-cutting": "0.10.1"
      },
      "applied": false,
-     "notes": "Not applied: the cheapest cuts found need 1.5e+17 times the shots, more than the 1024 allowed.",
+     "notes": "Not applied: the cheapest cuts found need 4.98e+06 times the shots, more than the 1024 allowed.",
      "depth_before": 82,
      "depth_after": 82,
      "two_qubit_depth_before": 42,

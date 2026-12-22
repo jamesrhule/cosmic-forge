@@ -14,7 +14,7 @@ What the manifests do not say is chosen here. All three evolve by the schedule o
 state: from all spins up, where the OTOC kernel starts, neither chain moves.
 
 Commuting terms are ordered bond by bond, even bonds before odd ones, as one would write
-such a circuit by hand. In another order the same formula is seven times deeper, and
+such a circuit by hand. In another order the same formula is almost eight times deeper, and
 any compiler would look good on it.
 
 Qiskit is imported on use; ``qcompass-router[transforms]`` brings it.

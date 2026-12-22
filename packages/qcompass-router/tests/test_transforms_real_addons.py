@@ -335,6 +335,27 @@ def test_without_the_add_ons_every_transform_passes_the_circuit_through(monkeypa
     assert {(r.applied, r.notes) for r in records} == {(False, "SDK absent — pass-through.")}
 
 
+def test_the_transforms_never_reach_orjson(monkeypatch: pytest.MonkeyPatch) -> None:
+    """obp brings it into the images, and it has a critical advisory without a fixed release
+    (``scripts/python_audit_exceptions.toml``)."""
+    import orjson
+
+    def _called(*_args: Any, **_kwargs: Any) -> Any:
+        raise AssertionError("orjson was called")
+
+    monkeypatch.setattr(orjson, "dumps", _called)
+    monkeypatch.setattr(orjson, "loads", _called)
+    _, records = apply_transforms(
+        evolution(4, 4), ["mpf", "obp", "pytket"], observables=middle(4),
+        parameters={"mpf": {"family": lambda k: evolution(4, k), "steps": 4, "trotter_steps": (1, 2)}},
+    )
+    _, (cut,) = apply_transforms(
+        two_halves(), ["cutting"], observables=middle(4), parameters={"cutting": {"max_subcircuit_width": 2}},
+    )
+    _, (aqc,) = apply_transforms(evolution(4, 8), ["aqc_tensor"], parameters={"aqc_tensor": {"ansatz": evolution(4, 1)}})
+    assert all(r.applied for r in (*records, cut, aqc)), [r.notes for r in (*records, cut, aqc)]
+
+
 def test_records_are_json() -> None:
     _, records = apply_transforms(evolution(4, 3), ["obp", "pytket"], observables=middle(4), parameters={
         "obp": {"threshold": 0.05}})

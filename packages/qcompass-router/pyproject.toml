@@ -120,7 +120,9 @@ module = [
   "qiskit.*", "qiskit_aer.*", "qiskit_ibm_runtime.*",
   "braket.*", "boto3.*", "azure.*", "ionq_core.*", "iqm.*", "exa.*",
   "bloqade.*", "pulser.*", "pasqal_cloud.*",
-  "pennylane.*", "pennylane_lightning.*", "qcompass_core.*",
+  "pennylane.*", "pennylane_lightning.*", "qcompass_core.*", "scipy.*",
+  "qiskit_addon_aqc_tensor.*", "qiskit_addon_cutting.*", "qiskit_addon_mpf.*",
+  "qiskit_addon_obp.*", "qiskit_addon_utils.*",
 ]
 ignore_missing_imports = true
 

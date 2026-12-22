@@ -21,7 +21,7 @@ def apply_pytket(
 
     def _call(program: Program) -> Outcome:
         from pytket import OpType
-        from pytket.extensions.qiskit import qiskit_to_tk, tk_to_qiskit
+        from pytket.extensions.qiskit.qiskit_convert import qiskit_to_tk, tk_to_qiskit
         from pytket.passes import FullPeepholeOptimise
 
         optimise = FullPeepholeOptimise(

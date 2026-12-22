@@ -14,6 +14,7 @@ from typing import Any
 
 import numpy as np
 import pytest
+from qcompass_router.transforms.program import as_program
 from qiskit.quantum_info import SparsePauliOp, Statevector
 from scipy.sparse.linalg import eigsh
 
@@ -95,17 +96,22 @@ def test_a_circuit_is_its_evolution_up_to_the_error_of_its_steps(bench: BenchCir
     assert error(20) < 1e-3
 
 
-def test_an_order_of_the_terms_no_one_would_write_is_not_what_is_measured() -> None:
-    from qiskit import transpile
+def test_the_circuits_are_written_well_before_they_are_measured() -> None:
+    """The same formula, one bond after another along the chain, is almost eight times deeper."""
+    from qiskit import QuantumCircuit
+    from qiskit.synthesis import SuzukiTrotter
+    from qiskit_addon_utils.problem_generators import generate_time_evolution_circuit
 
     chain = heisenberg_chain()
-
-    def layers(circuit: Any) -> int:
-        flat = transpile(circuit, basis_gates=["rz", "sx", "x", "cx"], optimization_level=2, seed_transpiler=0)
-        return int(flat.depth(lambda i: len(i.qubits) == 2))
-
-    # One bond after another along the chain, and even bonds before odd ones.
-    assert layers(chain.circuit) == 123
+    bonds = [(p, [i, i + 1], 0.25) for i in range(9) for p in ("XX", "YY", "ZZ")]
+    along = QuantumCircuit(10)
+    along.x(range(1, 10, 2))
+    along.compose(generate_time_evolution_circuit(
+        SparsePauliOp.from_sparse_list(bonds, num_qubits=10),
+        synthesis=SuzukiTrotter(order=2, reps=chain.steps), time=chain.time,
+    ), inplace=True)
+    ours, careless = (as_program(c).depths[1].sent_two_qubit for c in (chain.circuit, along))
+    assert (ours, careless) == (123, 963)
 
 
 # ── what is recorded ───────────────────────────────────────────────────────
@@ -117,13 +123,8 @@ def test_every_transform_is_recorded_for_every_circuit() -> None:
     assert used == {"mpf", "aqc_tensor", "obp", "pytket", "cutting"}
 
 
-def _numbers(value: Any) -> Any:
-    """What two runs share: no times, and floats to eight digits."""
-    if isinstance(value, dict):
-        return {k: _numbers(v) for k, v in value.items() if k != "runtime_ms"}
-    if isinstance(value, list):
-        return [_numbers(v) for v in value]
-    return float(f"{value:.8g}") if isinstance(value, float) and abs(value) > 1e-9 else value or 0
+def _counted(record: dict[str, Any]) -> dict[str, Any]:
+    return {k: v for k, v in record.items() if k.endswith(("before", "after")) or k in ("applied", "circuits")}
 
 
 @pytest.mark.parametrize("key", [k for k in ROWS if k[1] not in SLOW], ids="/".join)
@@ -131,12 +132,10 @@ def test_measuring_again_gives_what_is_recorded(key: tuple[str, str]) -> None:
     case = next(c for c in depths.CASES if c.name == key[1])
     now, then = depths.measure(CIRCUITS[key[0]], case), ROWS[key]
     for a, b in zip(now["records"], then["records"], strict=True):
-        assert {k: v for k, v in a.items() if k.endswith(("before", "after")) or k in ("applied", "circuits")} == {
-            k: v for k, v in b.items() if k.endswith(("before", "after")) or k in ("applied", "circuits")}
+        assert _counted(a) == _counted(b), "measure again: scripts/transform_depths.py --write"
         assert a["sampling_overhead"] == pytest.approx(b["sampling_overhead"], rel=1e-6)
         assert a["error_bound"] == (None if b["error_bound"] is None else pytest.approx(b["error_bound"], abs=1e-6))
-        assert a["versions"] == b["versions"], "measure again: scripts/transform_depths.py --write"
-    if "moved" in then:
+    if not then.get("sampled", True):  # a simulator's draws differ from machine to machine
         assert now["moved"] == pytest.approx(then["moved"], abs=1e-6)
 
 

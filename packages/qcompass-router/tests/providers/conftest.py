@@ -1,7 +1,7 @@
 """Fixtures for the provider adapters' tests, and what needs the SDKs.
 
-The provider SDKs are not in the environment most CI jobs install (Qiskit alone
-switches other packages' code paths). Files that need them are collected only
+The provider SDKs are not in the environment most CI jobs install, which is that of
+the images without them. Files that need them are collected only
 where they are installed, which is the CI job ``providers``; that job sets
 ``QCOMPASS_REQUIRE_PROVIDER_SDKS=1``, and there a missing SDK is an error.
 ``test_provider_job.py`` holds the job to that.
