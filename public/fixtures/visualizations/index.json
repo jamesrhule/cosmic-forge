@@ -1,0 +1,44 @@
+[
+  {
+    "runId": "kawai-kim-natural",
+    "synthetic": true,
+    "frameCount": 240,
+    "kModes": 24
+  },
+  {
+    "runId": "starobinsky-standard",
+    "synthetic": true,
+    "frameCount": 240,
+    "kModes": 24
+  },
+  {
+    "runId": "gb-off-control",
+    "synthetic": true,
+    "frameCount": 240,
+    "kModes": 24
+  },
+  {
+    "runId": "f2-nieh-yan-demo",
+    "synthetic": true,
+    "frameCount": 240,
+    "kModes": 24
+  },
+  {
+    "runId": "f3-large-N-demo",
+    "synthetic": true,
+    "frameCount": 240,
+    "kModes": 24
+  },
+  {
+    "runId": "f5-resonance-demo",
+    "synthetic": true,
+    "frameCount": 240,
+    "kModes": 24
+  },
+  {
+    "runId": "f7-stacked-demo",
+    "synthetic": true,
+    "frameCount": 240,
+    "kModes": 24
+  }
+]

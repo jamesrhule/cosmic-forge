@@ -1,5 +1,6 @@
 {
   "run_id": "hubbard-4x4",
+  "synthetic": true,
   "domain": "condmat",
   "schema_version": 1,
   "frames": [

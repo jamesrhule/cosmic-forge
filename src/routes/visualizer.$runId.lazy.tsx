@@ -41,7 +41,7 @@ function VisualizerRunRoute() {
     apiRuns.state === "fixtures"
       ? fixtureRunIds
       : apiRuns.state === "ready"
-        ? apiRuns.runs.map((r) => r.id)
+        ? apiRuns.data.map((r) => r.id)
         : [];
 
   // Telemetry — fire once per (runId, partner) combo on mount.
@@ -167,7 +167,7 @@ function VisualizerRunRoute() {
               ← runs
             </Link>
             <span className="font-mono text-muted-foreground">{params.runId}</span>
-            {syntheticRunIds.includes(params.runId) && <SyntheticBadge />}
+            {(a.synthetic || syntheticRunIds.includes(params.runId)) && <SyntheticBadge />}
             <span className="font-mono text-foreground/60">↔</span>
             <RunPicker
               currentRunId={params.runId}
@@ -175,7 +175,7 @@ function VisualizerRunRoute() {
               availableRunIds={availableRunIds}
               onChange={handlePartnerChange}
             />
-            {b && syntheticRunIds.includes(b.runId) && <SyntheticBadge />}
+            {b && (b.synthetic || syntheticRunIds.includes(b.runId)) && <SyntheticBadge />}
           </div>
         }
       />

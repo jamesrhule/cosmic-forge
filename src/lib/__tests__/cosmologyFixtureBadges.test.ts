@@ -42,21 +42,37 @@ describe("cosmology run fixture badges (Decisions 13a, 16)", () => {
     expect(all.find((s) => s.id === "kawai-kim-natural")?.couplings).toEqual(KK_COUPLINGS);
   });
 
-  it("the /visualizer loader badges every listed run whose fixture is flagged", async () => {
+  it("the /visualizer loader badges every listed run: each timeline is flagged", async () => {
     const loader = (VisualizerLayoutRoute.options as unknown as { loader: () => Promise<unknown> })
       .loader;
     const data = (await loader()) as { runIds: string[]; syntheticRunIds: string[] };
-    expect(data.syntheticRunIds.sort()).toEqual([
-      "gb-off-control",
+    // The four demo timelines have no run fixture; their own flag badges them
+    // (r2-capabilities-13).
+    expect(data.runIds).toEqual([
       "kawai-kim-natural",
       "starobinsky-standard",
-    ]);
-    // The demo timelines have no run fixture, so no flag of their own (routed).
-    expect(data.runIds.filter((id) => !data.syntheticRunIds.includes(id)).sort()).toEqual([
+      "gb-off-control",
       "f2-nieh-yan-demo",
       "f3-large-N-demo",
       "f5-resonance-demo",
       "f7-stacked-demo",
+    ]);
+    expect(data.syntheticRunIds).toEqual(data.runIds);
+  });
+
+  it("the badge follows the timeline's flag, not a list of ids", async () => {
+    const index = JSON.parse(
+      readFileSync(resolve(root, "visualizations/index.json"), "utf8"),
+    ) as Array<{ runId: string; synthetic: boolean }>;
+    h.broken.set(
+      "visualizations/index.json",
+      index.map((s) => (s.runId === "f3-large-N-demo" ? { ...s, synthetic: false } : s)),
+    );
+    const loader = (VisualizerLayoutRoute.options as unknown as { loader: () => Promise<unknown> })
+      .loader;
+    const data = (await loader()) as { runIds: string[]; syntheticRunIds: string[] };
+    expect(data.runIds.filter((id) => !data.syntheticRunIds.includes(id))).toEqual([
+      "f3-large-N-demo",
     ]);
   });
 

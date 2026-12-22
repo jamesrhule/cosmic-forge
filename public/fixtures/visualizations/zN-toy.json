@@ -1,5 +1,6 @@
 {
   "run_id": "zN-toy",
+  "synthetic": true,
   "domain": "hep",
   "schema_version": 1,
   "frames": [

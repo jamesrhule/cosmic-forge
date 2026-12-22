@@ -47,6 +47,7 @@ export const BenchmarkIndexShape = z.object({
         description: z.string(),
         config: RunConfigShape,
         expectedEta_B: finiteNumber,
+        synthetic: z.boolean().optional(),
       }),
     )
     .min(1, "benchmarks list is empty"),
@@ -156,6 +157,7 @@ export const ScanResultShape = z
       log: z.boolean(),
     }),
     eta_B_grid: z.array(z.array(finiteNumber).min(1)).min(1),
+    synthetic: z.boolean().optional(),
   })
   .superRefine((scan, ctx) => {
     const ny = scan.yAxis.values.length;
@@ -229,7 +231,21 @@ export const VisualizationTimelineShape = z
   .object({
     runId: z.string().min(1),
     formulaVariant: z.enum(FORMULA_VARIANTS),
+    /** R7: frames the engine never computed. */
+    synthetic: z.boolean().optional(),
     frames: z.array(VisualizationFrameShape).min(1, "timeline has no frames"),
     meta: VisualizationTimelineMetaShape,
   })
   .passthrough();
+
+/** `visualizations/index.json`: what the `/visualizer` cards show, read off the timelines. */
+export const VisualizationIndexShape = z
+  .array(
+    z.object({
+      runId: z.string().min(1),
+      synthetic: z.boolean(),
+      frameCount: z.number().int().positive(),
+      kModes: z.number().int().positive(),
+    }),
+  )
+  .min(1, "no visualization is listed");

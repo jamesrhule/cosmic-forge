@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
@@ -27,6 +29,8 @@ vi.mock("@/config/features", async (importOriginal) => {
 const h = vi.hoisted(() => ({
   fixtureReads: [] as string[],
   storageReads: [] as string[],
+  /** What a signed-in user uploaded to the viz-timelines bucket, by run id. */
+  uploads: {} as Record<string, unknown>,
   dbTables: [] as string[],
   dbRunRows: [] as Array<Record<string, unknown>>,
   route: {
@@ -54,7 +58,7 @@ vi.mock("@/lib/persistence", async (importOriginal) => {
     ...real,
     loadTimelineFromStorage: async (id: string) => {
       h.storageReads.push(id);
-      return null;
+      return h.uploads[id] ?? null;
     },
     setRunStatus: async () => ({ ok: true }),
     persistRunResult: async () => ({ ok: true }),
@@ -134,6 +138,16 @@ const BUNDLED = [
   "f5-resonance-demo",
   "f7-stacked-demo",
 ];
+/** A renderable timeline that says nothing about being made up. */
+const FORGED = (() => {
+  const { synthetic: _, ...rest } = JSON.parse(
+    readFileSync(
+      resolve(__dirname, "../../../public/fixtures/visualizations/f2-nieh-yan-demo.json"),
+      "utf8",
+    ),
+  );
+  return rest;
+})();
 const RUNS_URL = "http://api.test/api/qcompass/domains/cosmology.ucglef1/runs";
 let apiRuns: Array<Record<string, unknown>> = [];
 const fetchMock = vi.fn();
@@ -141,6 +155,7 @@ const fetchMock = vi.fn();
 beforeEach(() => {
   h.fixtureReads.length = 0;
   h.storageReads.length = 0;
+  h.uploads = {};
   h.dbTables.length = 0;
   h.dbRunRows = [];
   apiRuns = [];
@@ -180,7 +195,7 @@ afterEach(() => {
 
 describe("/visualizer in an API build lists real runs, never the bundled catalogue (c5)", () => {
   it("the loader and catalogue helpers return no bundled id and read no fixture", async () => {
-    expect(listVisualizationSummaries()).toEqual([]);
+    expect(await listVisualizationSummaries()).toEqual([]);
     expect(listVisualizationRunIds()).toEqual([]);
     expect(BUNDLED.some((id) => hasVisualization(id))).toBe(false);
     const loader = (VisualizerLayoutRoute.options as unknown as { loader: () => Promise<unknown> })
@@ -226,25 +241,26 @@ describe("/visualizer in an API build lists real runs, never the bundled catalog
   });
 });
 
-describe("no Postgres or Storage reads for bundled demo ids in an API build (c5)", () => {
-  it("getVisualization skips Storage for a bundled id and still consults it for a real one", async () => {
-    await expect(getVisualization("kawai-kim-natural")).rejects.toMatchObject({
-      code: "NOT_FOUND",
-    });
+// critic-forged-timeline (R7): only browsers write the viz-timelines bucket and
+// run_results, so in an API build neither is ever shown as a computed run.
+describe("an API build shows nothing a browser uploaded (c5, critic-forged-timeline)", () => {
+  it("getVisualization has no timeline for any run, whatever a user uploaded for it", async () => {
+    for (const id of ["qc_real_1", "kawai-kim-natural"]) {
+      h.uploads[id] = { ...FORGED, runId: id };
+      await expect(getVisualization(id)).rejects.toMatchObject({ code: "NOT_FOUND" });
+    }
     expect(h.storageReads).toEqual([]);
-    await expect(getVisualization("qc_real_1")).rejects.toMatchObject({ code: "NOT_FOUND" });
-    expect(h.storageReads).toEqual(["qc_real_1"]);
     expect(h.fixtureReads).toEqual([]);
   });
 
-  it("getRun skips Postgres for a bundled id and asks the API, which does not have it", async () => {
+  it("getRun asks the API only, for a bundled id and for a real one", async () => {
     await expect(getRun("kawai-kim-natural")).rejects.toMatchObject({ code: "NOT_FOUND" });
     expect(h.dbTables).toEqual([]);
     expect(fetchMock.mock.calls.map((c) => String(c[0]))).toEqual([
       `${RUNS_URL}/kawai-kim-natural`,
     ]);
     await expect(getRun("qc_real_1")).rejects.toMatchObject({ code: "NOT_FOUND" });
-    expect(h.dbTables).toEqual(["run_results"]);
+    expect(h.dbTables).toEqual([]);
   });
 
   it("listRuns drops rows backfilled from bundled fixtures", async () => {
