@@ -7,8 +7,8 @@
   ``eta_B.refusal`` so the UI can say "η_B not published — <reason>"
   instead of showing nothing or "NaN".
 * M6's ``SGWBResult.f_Hz_is_placeholder`` and ``note`` reach
-  ``RunResult.spectra.sgwb``, so the API, SDK and UI can label the
-  frequency axis as placeholder (R6).
+  ``RunResult.spectra.sgwb``, so the API, SDK and UI know whether the
+  frequencies are physical and what the spectrum assumes (R6).
 
 Both tests read only the JSON dump (dict keys), so they run unchanged on a
 tree without the new fields and fail there for the missing information.
@@ -23,7 +23,7 @@ import pytest
 
 from ucgle_f1.domain import RunConfig, RunResult
 from ucgle_f1.jobs import _dumps
-from ucgle_f1.m6_gw.sgwb import PLACEHOLDER_NOTE
+from ucgle_f1.m6_gw.sgwb import PLACEHOLDER_NOTE, compute_sgwb
 from ucgle_f1.m7_infer.audit import run_audit
 from ucgle_f1.m7_infer.pipeline import PipelineResult, RunPipeline, build_run_result, eta_B_refusal
 
@@ -72,16 +72,24 @@ def test_refused_eta_b_carries_its_reason_on_the_wire(
         assert RunResult.model_validate(body).eta_B.refusal == reason
 
 
-def test_sgwb_spectrum_carries_the_m6_placeholder_flag(
+def test_sgwb_spectrum_says_whether_its_frequencies_are_physical(
     pr: PipelineResult, wire: dict, stored: dict,
 ) -> None:
-    assert pr.sgwb.f_Hz_is_placeholder is True  # type: ignore[attr-defined]
+    assert pr.sgwb.f_Hz_is_placeholder is False  # type: ignore[attr-defined]
     for body in (wire, stored):
         sgwb = body["spectra"]["sgwb"]
-        assert sgwb.get("f_Hz_is_placeholder") is True
-        assert sgwb.get("note") == PLACEHOLDER_NOTE
-        # The values are unchanged: still M6's placeholder conversion.
+        assert sgwb.get("f_Hz_is_placeholder") is False
+        assert sgwb.get("note") == pr.sgwb.note and "T_reh" in sgwb["note"]  # type: ignore[attr-defined]
         assert sgwb["f_Hz"] == [float(f) for f in pr.sgwb.f_Hz]  # type: ignore[attr-defined]
+        assert len(sgwb["f_Hz"]) == len(sgwb["Omega_gw"]) == len(sgwb["P_T"]) == len(sgwb["chirality"]) > 100
+
+
+def test_the_diagnostic_models_placeholder_flag_reaches_the_wire() -> None:
+    cfg = _cfg()
+    pr = RunPipeline(seed=0).run(cfg)
+    pr.sgwb = compute_sgwb(pr.modes)  # type: ignore[arg-type]
+    sgwb = json.loads(build_run_result("fe3-wire", cfg, pr).model_dump_json())["spectra"]["sgwb"]
+    assert sgwb["f_Hz_is_placeholder"] is True and sgwb["note"] == PLACEHOLDER_NOTE
 
 
 def test_a_stored_result_without_the_new_fields_still_validates(wire: dict) -> None:

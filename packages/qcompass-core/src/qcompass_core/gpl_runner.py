@@ -20,6 +20,7 @@ import json
 import os
 import signal
 import subprocess
+import sys
 import tempfile
 import threading
 from collections.abc import Callable, Mapping
@@ -36,6 +37,20 @@ PROTOCOL = 1
 # The runner gets these and nothing else from this process's environment, so no
 # secret reaches it.
 _PASSED_ON = ("PATH", "LANG", "LC_ALL", "OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS")
+
+# Starts the tool and stops it, with everything it started, when the client is gone. A
+# separate process, because a tool inside a C library may not answer to one of its own
+# threads. Standard library only; stdin and stdout pass straight through to the tool.
+_GUARD = """
+import os, select, signal, subprocess, sys
+client = select.poll()
+client.register(0, 0)  # no data, only the hang-up when the client closes its end or dies
+tool = subprocess.Popen(sys.argv[1:])
+while tool.poll() is None:
+    if client.poll(200):
+        os.killpg(0, signal.SIGKILL)
+sys.exit(tool.returncode if tool.returncode >= 0 else 128 - tool.returncode)
+"""
 
 
 class GplToolMissing(QCompassError):
@@ -76,7 +91,7 @@ def _interpreter(tool: GplTool) -> tuple[Path, Path] | str:
     root = os.environ.get(RUNNERS_DIR)
     if not root:
         return f"{RUNNERS_DIR} is not set"
-    home = Path(root) / tool.name
+    home = Path(root).absolute() / tool.name  # the tool runs in another directory
     python, script = home / ".venv" / "bin" / "python", home / "run.py"
     if not script.is_file():
         return f"there is no runner {tool.name!r} in {RUNNERS_DIR}"
@@ -104,7 +119,8 @@ def run_gpl_tool(
 
     The fallback answers only for a tool that is missing. A tool that is there
     but has another version, fails or runs out of time raises
-    :class:`GplToolError`, so that a broken installation is seen.
+    :class:`GplToolError`, so that a broken installation is seen. When this
+    process dies, the tool is stopped too.
     """
     found = _interpreter(tool)
     if isinstance(found, str):
@@ -121,7 +137,7 @@ def run_gpl_tool(
         environment |= {"HOME": work, "TMPDIR": work}
         with (Path(work) / "stderr.log").open("w+", encoding="utf-8", errors="replace") as log:
             process = subprocess.Popen(
-                [str(python), "-I", str(script)],
+                [sys.executable, "-I", "-c", _GUARD, str(python), "-I", str(script)],
                 cwd=work,
                 env=environment,
                 stdin=subprocess.PIPE,

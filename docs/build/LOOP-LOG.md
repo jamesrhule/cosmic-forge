@@ -10,3 +10,5 @@ One line per iteration (LOOP.md §3): UTC start–end | selected | result | clos
 - 2026-12-22 09:05 | PR #6 merged into main @ 182d3fc: a run's geometry was evaluated as code in the worker (HIGH, older than W1); W2 opening lanes running (base, res-backend, res-frontend, harness) | closed 20/77
 - 2026-12-22 13:22 | W2 (§3.4, §3.2b): res-frontend, P1-10 and W2-BASE merged; one red backend check on a3c969d fixed (a test role without a password); lanes res-backend, viz, physics, router running | closed 21/77
 - 2026-12-22 14:43 | W2 (§3.4): res-backend and g2-ecp merged, ledger folded to Decision-by-build 145; 43 of W1's residuals closed; lanes viz, physics, router, physics-gw running | no HIGH or MEDIUM open | closed 21/77
+- 2026-12-22 19:34 | W2 (§3.1): resumed after a usage limit and a container restart; nothing lost; P1-06 merged with one MEDIUM open; five lanes resumed from their journals | closed 22/77
+- 2026-12-22 21:17 | W2 (§3.2, §3.4): g2-gw-features fixed and merged; the red gpl-runners check on c9c7659 was a test stand-in, fixed; physics verified (two MEDIUM, repair running); lanes viz, router, science, inference running | closed 22/77

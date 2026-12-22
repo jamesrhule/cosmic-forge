@@ -1,14 +1,11 @@
 {
-  "closed": 21,
+  "closed": 22,
   "openFindings": [
-    "base-dockerfile-comment",
     "base-down-alone",
     "base-down-vouches",
     "base-hep4-sentinel",
     "base-known-gap-frame",
     "base-readmes",
-    "base-runner-orphan",
-    "base-runner-path",
     "cite-cuore-sigma",
     "cite-n2-target",
     "g1api-prompt-tools",
@@ -20,12 +17,14 @@
     "g1res-literature-note",
     "g1res-sqd-text",
     "g1res-synthetic-list",
+    "g2-background-join",
     "hz-empty-dimensions",
     "hz-given-premise",
     "hz-memo-config",
     "hz-memo-digits",
     "hz-minus-helicity",
     "hz-printed-value",
+    "p108-hilltop-default",
     "phys1-gb-off-config",
     "phys1-quad-nan",
     "phys1-sgwb-two-runs",
@@ -44,6 +43,6 @@
     "w2fe-owner-test",
     "w2fe-slow-listing"
   ],
-  "evidence": "de0423e6dab3ba96c42d5546b8bb503550309ae82a5ccca4ee2ece905661a17c",
+  "evidence": "62fd1984457f2f3e3d51e661e8be700a62622dc4d0de885a9736cec9d3222e1c",
   "stall": 0
 }

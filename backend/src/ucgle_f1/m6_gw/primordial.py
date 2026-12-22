@@ -62,8 +62,7 @@ V4 Eq. 7's per-mode bracket is then (``helicity_bracket``)
 
     Σ_λ λ k (|h_λ′|² − k² |h_λ|²) = (2π²/k²) (χ_K P_K − k² χ P_T).
 
-Frequencies: none. ``sgwb.py``'s f_Hz is a placeholder (no expansion
-history to today); this module works in comoving k only.
+This module works in comoving k only; ``sgwb.py`` carries the spectrum to today.
 """
 
 from __future__ import annotations
@@ -103,7 +102,7 @@ class ChiralTensorSpectrum:
     # Background at the end of inflation from this module's own chain, in the
     # form V3's adiabatic expansion reads (``m4_anomaly.adiabatic.Background``).
     end_background: Background
-    x_start: float = X_START_SPECTRUM
+    x_start: float | NDArray[np.float64] = X_START_SPECTRUM
 
     def omega_pm(self) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
         """(1 + χ)/2 · P_T and (1 − χ)/2 · P_T: V4 Eq. 12's split of the spectrum."""
@@ -245,21 +244,24 @@ def _mode(ch: _M3Chain, k: float, x_start: float, rtol: float) -> tuple[complex,
 
 
 def chiral_tensor_spectrum(arrays: CouplingArrays, k: NDArray[np.float64],
-                           x_start: float = X_START_SPECTRUM,
+                           x_start: float | NDArray[np.float64] = X_START_SPECTRUM,
                            rtol: float = SPECTRUM_RTOL) -> ChiralTensorSpectrum:
-    """P_T, χ, P_K, χ_K at the end of inflation on the comoving k-grid (module docstring)."""
+    """P_T, χ, P_K, χ_K at the end of inflation on the comoving k-grid (module docstring).
+
+    ``x_start`` is one start for all modes, or one for each."""
     ch = _M3Chain(arrays)
     k = np.asarray(k, dtype=float)
     P_T, chi = np.empty_like(k), np.empty_like(k)
     P_K, chi_K = np.empty_like(k), np.empty_like(k)
-    for i, kk in enumerate(k):
-        h, hp, dh, dhp = _mode(ch, float(kk), x_start, rtol)
+    for i, (kk, x0) in enumerate(zip(k, np.broadcast_to(x_start, k.shape), strict=True)):
+        h, hp, dh, dhp = _mode(ch, float(kk), float(x0), rtol)
         c3 = kk**3 / (2.0 * math.pi**2)
         P_T[i] = c3 * 2.0 * abs(h) ** 2
         P_K[i] = c3 * 2.0 * abs(hp) ** 2
         # Σ_λ λ|h_λ|² = 4 Re(h₀* δh), Σ_λ |h_λ|² = 2|h₀|² (first order).
         chi[i] = 2.0 * (h.conjugate() * dh).real / abs(h) ** 2
-        chi_K[i] = 2.0 * (hp.conjugate() * dhp).real / abs(hp) ** 2
+        # Far outside the horizon h′ is zero to round-off and has no chirality to speak of.
+        chi_K[i] = 2.0 * (hp.conjugate() * dhp).real / abs(hp) ** 2 if hp != 0.0 else math.nan
     aH, a, *_ = ch.at(ch.N_end)
     return ChiralTensorSpectrum(
         k=k, P_T=P_T, chi=chi, P_K=P_K, chi_K=chi_K, a_end=a, H_end=aH / a, N_end=ch.N_end,
@@ -267,4 +269,39 @@ def chiral_tensor_spectrum(arrays: CouplingArrays, k: NDArray[np.float64],
     )
 
 
-__all__ = ["X_START_SPECTRUM", "ChiralTensorSpectrum", "chiral_tensor_spectrum"]
+# A change of a coefficient counts as a feature from here on: A relative to its largest value, the
+# others absolutely (C is added to 1, B and ε to 2 − ε).
+_FEATURE_TOL_A, _FEATURE_TOL = 1e-3, 1e-4
+
+
+def feature_rate(arrays: CouplingArrays, aH_max: float = math.inf) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
+    """(N, ω): how fast the coefficients of the mode equation vary, in radians per e-fold.
+
+    Between two turning points of a coefficient that differ by more than the tolerance above it
+    goes through half a period, so ω = π/ΔN there (averaged over four of them where there are as
+    many). Only where aH ≤ ``aH_max``. Empty for coefficients that do not turn.
+    """
+    ch = _M3Chain(arrays)
+    y = ch._s(ch.N)
+    end = int(np.searchsorted(ch._ln_aH, math.log(aH_max))) if aH_max < math.inf else ch.N.size
+    N_mid, rate = [np.empty(0)], [np.empty(0)]
+    for column, tol in ((2, None), (3, _FEATURE_TOL), (4, _FEATURE_TOL), (5, _FEATURE_TOL)):
+        c = y[:end, column]
+        limit = _FEATURE_TOL_A * float(np.max(np.abs(c), initial=0.0)) if tol is None else tol
+        d = np.diff(c)
+        turns = np.concatenate([[0], np.nonzero(d[1:] * d[:-1] < 0.0)[0] + 1, [c.size - 1]])
+        kept = [int(turns[0])]
+        for i in turns[1:]:
+            if abs(c[i] - c[kept[-1]]) > limit:
+                kept.append(int(i))
+        if len(kept) < 4:  # a rise and a fall are the shape of the whole run, not a feature
+            continue
+        N = ch.N[kept]
+        for i in range(N.size - 1):
+            low, high = max(0, i - 1), min(N.size - 1, i + 3)
+            N_mid.append(np.array([0.5 * (N[i] + N[i + 1])]))
+            rate.append(np.array([math.pi * (high - low) / (N[high] - N[low])]))
+    return np.concatenate(N_mid), np.concatenate(rate)
+
+
+__all__ = ["X_START_SPECTRUM", "ChiralTensorSpectrum", "chiral_tensor_spectrum", "feature_rate"]

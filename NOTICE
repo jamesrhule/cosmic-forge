@@ -1,9 +1,11 @@
 QCompass
-Copyright QCompass authors
+Copyright (c) 2026 the QCompass authors. MIT licence.
 
-This repository is distributed under the MIT licence. It contains code adapted
-from the projects below (PLAN R11). Each keeps its own licence, next to the
-code; the files say what was changed.
+Adapted code
+------------
+
+This repository contains code adapted from the two projects below (PLAN R11). Each
+keeps its own licence, next to the code; the files say what was changed.
 
 QREChem
   https://github.com/Argonne-QIS/QREChem
@@ -23,3 +25,63 @@ TFermion
   packages/qcompass-core/src/qcompass_core/m12_resource_estimator/_vendor/tfermion/
   The numbers of its parameters/ and results/ files that
   packages/qcompass-core/tests/test_m12.py compares with are its authors' too.
+
+CAMB (in the compute images, and installed by the extra ucgle_f1[cosmo])
+------------------------------------------------------------------------
+
+The images contain CAMB 2.0.5, unmodified, as the wheel published on PyPI. QCompass
+uses it for the tensor part of the CMB spectra (backend/src/ucgle_f1/m6_gw/cmb.py).
+Source: https://github.com/cmbant/CAMB. Licence: GNU Lesser General Public License,
+version 3 or later, with the conditions below; the full text is in the images at
+camb-2.0.5.dist-info/licenses/LICENCE.txt.
+
+    Copyright 2000-2025 Antony Lewis and Anthony Challinor.
+
+CAMB's conditions, which apply to whoever uses its results:
+
+    - Any publication using results of the code must be submitted to arXiv.org at
+      the same time as, or before, submitting to a journal. arXiv must be updated
+      with a version equivalent to that accepted by the journal on journal
+      acceptance.
+    - If you identify any bugs you report them as soon as confirmed.
+    - The license, the copyright notices and the disclaimer appear on ALL copies of
+      the software and documentation, including modifications that you make for
+      internal use or for distribution.
+
+In a QCompass result these are the spectra under "cmb".
+
+Portions of CAMB were originally based on CMBFAST by Uros Seljak and Matias
+Zaldarriaga, itself based on Boltzmann code written by Edmund Bertschinger, Chung-Pei
+Ma and Paul Bode:
+
+    Copyright 1996 by Harvard-Smithsonian Center for Astrophysics and the
+    Massachusetts Institute of Technology.  All rights reserved.
+
+    THIS SOFTWARE IS PROVIDED "AS IS", AND M.I.T. OR C.f.A. MAKE NO REPRESENTATIONS
+    OR WARRANTIES, EXPRESS OR IMPLIED. By way of example, but not limitation, M.I.T.
+    AND C.f.A MAKE NO REPRESENTATIONS OR WARRANTIES OF MERCHANTABILITY OR FITNESS FOR
+    ANY PARTICULAR PURPOSE OR THAT THE USE OF THE LICENSED SOFTWARE OR DOCUMENTATION
+    WILL NOT INFRINGE ANY THIRD PARTY PATENTS, COPYRIGHTS, TRADEMARKS OR OTHER RIGHTS.
+
+Portions of CAMB are based on the COSMICS package of E. Bertschinger:
+
+    Copyright 1995 by the Massachusetts Institute of Technology.  All rights
+    reserved.
+
+    THIS SOFTWARE IS PROVIDED "AS IS", AND M.I.T. MAKES NO REPRESENTATIONS OR
+    WARRANTIES, EXPRESS OR IMPLIED.  By way of example, but not limitation, M.I.T.
+    MAKES NO REPRESENTATIONS OR WARRANTIES OF MERCHANTABILITY OR FITNESS FOR ANY
+    PARTICULAR PURPOSE OR THAT THE USE OF THE LICENSED SOFTWARE OR DOCUMENTATION WILL
+    NOT INFRINGE ANY THIRD PARTY PATENTS, COPYRIGHTS, TRADEMARKS OR OTHER RIGHTS.
+
+    The name of the Massachusetts Institute of Technology or M.I.T. may NOT be used
+    in advertising or publicity pertaining to distribution of the software.  Title to
+    copyright in this software and any associated documentation shall at all times
+    remain with M.I.T., and USER agrees to preserve same.
+
+Detector and pulsar-timing tables (backend/src/ucgle_f1/m6_gw/data)
+-------------------------------------------------------------------
+
+detectors.json holds numbers computed by CosmoGW 0.0.40 (GPL), PTAfast 0.0.2 (MIT)
+and GWBird 0.1.0 (MIT), which ran as a separate process (gpl-runners/gw). No code or
+data file of these packages is in QCompass. The file names the tool behind every curve.
