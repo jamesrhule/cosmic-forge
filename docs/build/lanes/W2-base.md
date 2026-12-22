@@ -258,3 +258,17 @@ Left out:
   runs past 30 s of CPU instead of being refused. No image and no CI job installs that extra. Either make the limits hold there or
   refuse custom potentials when it is installed.
 - **Everyone.** `scripts/gen_sdk_types.sh` after the merge, not a hand-merge of the two generated files.
+- **Lane res-backend, LOW: `test_r4_3_one_tenant_cannot_hold_every_slot`** holds a compile for 4 s inside a 10 s limit of wall time. On
+  a machine at a load of 27 it fails, on the base commit too. `tests/potential_child.py` counts CPU time for that reason.
+- **Frontend lane, LOW: `strips in linear time, whatever whitespace is inside the snippet`** allows 400 ms of wall time and takes 450 to
+  620 ms in a full local run (211 ms alone). Comparing two lengths would show "linear" without a clock limit. Not touched here (R4).
+
+### Remaining
+
+- **`scripts/loop_invariants.sh` exits 1 until the ledger names the deselected test** (first item of "What others need"). With that entry
+  added in memory the ratchet finds nothing; the other eight checks pass.
+- The five jobs have not run on GitHub: `ci.yml` runs on pull requests and `main`. Each command was run here.
+- The images were not built here (no Docker daemon). The CPU image's package list was compared: it loses hydra-core, antlr4 and orjson
+  and has OmegaConf 2.4.0.
+- `physics-verify` verifies nothing until P1-10 is on the branch, and says so.
+- P1-08's gap is open, as recorded: no η_B is published on the V2 configuration.

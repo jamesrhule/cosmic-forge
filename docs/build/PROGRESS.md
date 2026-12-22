@@ -188,22 +188,22 @@ LOW and NIT items no review round is started for (LOOP §5.4). The first lane of
 | ID | Severity | Residual | Owner | State |
 |---|---|---|---|---|
 | critic-incidents | LOW | A dead-lettered job writes a publicly readable incident with the tenant's job and run ids, and /api/public/status stays 503 until an admin resolves it. | W2, first lane | OPEN |
-| critic-python-audit | LOW | No CI job audits locked Python packages; orjson 3.13.0 has open advisories and nothing imports it. | W2, first lane | OPEN |
-| critic-evidence-fields | LOW | 8 of the 13 W1 evidence files record no package versions (R17) and 6 no exit code (R3). | W2, first lane | OPEN |
-| critic-docs-build | LOW | No CI job builds the docs site; its nav points at 15 pages that do not exist. | W2, first lane | OPEN |
+| critic-python-audit | LOW | No CI job audits locked Python packages; orjson 3.13.0 has open advisories and nothing imports it. | W2, first lane | FIXED `c46a8d0` |
+| critic-evidence-fields | LOW | 8 of the 13 W1 evidence files record no package versions (R17) and 6 no exit code (R3). | W2, first lane | FIXED `c46a8d0` |
+| critic-docs-build | LOW | No CI job builds the docs site; its nav points at 15 pages that do not exist. | W2, first lane | FIXED `c46a8d0` |
 | phys5-budget | LOW | _budget_total's schemeSystematic is nominal; order 4 to 6 moves ΔN_L by 82 % on the fast band. P1-07 replaces it. | W2, first lane | OPEN |
 | phys5-docstrings | NIT | primordial.py:33 and :87, the S6 docstring, v4_route.py's γ⁵ sentence and the evidence's Starobinsky 3.7e-7 need the exact statements listed under "[R5-PHYS merged]". | W2, first lane | OPEN |
-| ops5-seed-warnings | NIT | When the seed fails after the forged-row report, the warning counts are not printed (seed_admin.py:370). | W2, first lane | OPEN |
-| ops5-forged-wording | NIT | 20261130102000's comment calls job_tenant_differs_from_run forgery-only (Decision-by-build 52's caveat). | W2, first lane | OPEN |
-| ops5-backfill-reapply | LOW | Re-applying 20261130100000 where an operator deleted job_events sets genuine API runs back to client. | W2, first lane | OPEN |
+| ops5-seed-warnings | NIT | When the seed fails after the forged-row report, the warning counts are not printed (seed_admin.py:370). | W2, first lane | FIXED `c46a8d0` |
+| ops5-forged-wording | NIT | 20261130102000's comment calls job_tenant_differs_from_run forgery-only (Decision-by-build 52's caveat). | W2, first lane | FIXED `c46a8d0` |
+| ops5-backfill-reapply | LOW | Re-applying 20261130100000 where an operator deleted job_events sets genuine API runs back to client. | W2, first lane | FIXED `c46a8d0` |
 | ops5-redaction | NIT | redact_secrets misses URL-encoded, upper-case, newline-split and default=str tokens. | W2, first lane | OPEN |
 | ops5-start-headers | LOW | Start's own 400 for a malformed path and the 308 for a double slash carry no security headers. | W2, first lane | FIXED `445d6c8` |
-| ops5-role-test | NIT | The role insert's "cannot assume service_role" branch has no test. | W2, first lane | OPEN |
+| ops5-role-test | NIT | The role insert's "cannot assume service_role" branch has no test. | W2, first lane | FIXED `c46a8d0` |
 | ops5-ssr-smoke | NIT | ssr_smoke.sh kills npx, not the wrangler it started. | W2, first lane | FIXED `445d6c8` |
 | ops5-visualizer-flake | LOW | e2e/visualizer-domain.spec.ts "cosmology keeps its existing visualizer view" fails when the first fixture read is slow. | W2, first lane | CLOSED (a real 404; Decision-by-build 61) |
-| db1-invite-rejoin | LOW | A pending invitation for someone who is already a member survives their removal (20261221100200, line 84). | W2, first lane | OPEN |
-| db1-claim-admin | LOW | claim_admin now works on real projects: after a refused seed, any confirmed user can become the first admin. First item of W2, before anything else. | W2, first lane | OPEN |
-| db1-rls-matrix | LOW | test_db_privileges.py does not fail when a granted table has row-level security off. | W2, first lane | OPEN |
+| db1-invite-rejoin | LOW | A pending invitation for someone who is already a member survives their removal (20261221100200, line 84). | W2, first lane | FIXED `c46a8d0` |
+| db1-claim-admin | LOW | claim_admin now works on real projects: after a refused seed, any confirmed user can become the first admin. First item of W2, before anything else. | W2, first lane | FIXED `c46a8d0` |
+| db1-rls-matrix | LOW | test_db_privileges.py does not fail when a granted table has row-level security off. | W2, first lane | FIXED `c46a8d0` |
 | d23-h2-constant | LOW | Three package tests hold the old H2 FCI constant -1.1372744, attributed to sources nobody checked; the manifest now has PySCF 2.14.0 at R = 0.74 A. | W2, first lane | OPEN |
 | d23-f1-rows | LOW | F1-F7.json: F1 lists fifteen audit rows citing papers not checked against them. | W2, P4-03 | CLOSED (rows without a checked source cite nothing) |
 | g1api-verdict-artifacts | LOW | phase3_verdict reads artifacts/qcompass/<domain>/, the API writes artifacts/qcompass/<tenant>/<domain>/, so criterion 1 never counts an API run; deploy must set QCOMPASS_VERDICT_DIR. | W4, P6-03 | OPEN |
@@ -260,6 +260,14 @@ LOW and NIT items no review round is started for (LOOP §5.4). The first lane of
 | hz-memo-config | LOW | The memo says the engine refuses eta_B for its benchmark, but the check runs another configuration (memo.py). | W2, lane physics (P1-08) | OPEN |
 | hz-printed-value | LOW | A locked value is not compared with its own printed text, so a slip plus a relock passes (references.py). | W2, lane physics (P1-08) | OPEN |
 | hz-memo-digits | NIT | Two memo numbers are a literal or carry one digit more than the source (memo.py). | W2, lane physics (P1-08) | OPEN |
+| base-down-alone | LOW | Rolling back and re-applying 20261221100100 alone reopens the first-admin claim, and 20261221100200 alone the old invitation policy; their downs should refuse while the newer migration is applied. | W3, first lane | OPEN |
+| base-down-vouches | LOW | The down of 20261130100000 vouches for every api run, one it had judged planted included, after an out-of-order rollback of 20261102120000. | W3, first lane | OPEN |
+| base-hep4-sentinel | LOW | With quimb installed, test_s_hep_4 passes although it compares nothing (packages/qfull-hep/.../test_s_hep_4.py), and the comment on --extra tn in ci.yml says otherwise. | W2, P2-06 | OPEN |
+| base-known-gap-frame | LOW | The known-gap job is green for any AssertionError, one raised inside the engine included (scripts/known_gap.py). | W2, P1-08 | OPEN |
+| base-runner-path | LOW | A relative QCOMPASS_GPL_RUNNERS_DIR or an interpreter that cannot run gives a bare OSError (gpl_runner.py). | W2, P1-06 | OPEN |
+| base-runner-orphan | LOW | The time limit of a GPL tool exists only in the client, so a killed client leaves the tool running (gpl_runner.py). | W2, P1-06 | OPEN |
+| base-readmes | NIT | The READMEs of qfull-gravity and qfull-statmech still call the packages placeholders; the docs site links to them. | W3, first lane | OPEN |
+| base-dockerfile-comment | NIT | A build comment in docker/Dockerfile.cpu names antlr4, which the image no longer has. | W2, P1-06 | OPEN |
 
 ## Gate 0 status (W0 PR #3, head 5afedb5)
 - [x] MERGE-MAP accounts for every conflicted file (50/50).
