@@ -135,10 +135,12 @@ class _GuardedQueue:
 
     def __init__(self, conn: Connection) -> None:
         self._conn = conn
+        self._lock = threading.Lock()  # one request at a time: the live view sends from a thread of its own
 
     def _call(self, name: str, *args: Any) -> Any:
-        self._conn.send(("call", name, args))
-        status, value = self._conn.recv()
+        with self._lock:
+            self._conn.send(("call", name, args))
+            status, value = self._conn.recv()
         if status != "ok":
             raise JobCancelled(value)
         return value
@@ -164,6 +166,10 @@ class _GuardedQueue:
     def store_timeline(self, run_id: str, store: bytes, manifest: dict[str, Any]) -> RunFailure | None:
         """The baked store in viz-timelines and its row; None, or why there is none."""
         return self._call("store_timeline", run_id, store, manifest)  # type: ignore[no-any-return]
+
+    def store_live(self, run_id: str, messages: list[tuple[int, int, bytes]]) -> None:
+        """Frames of the run while it is computed (P4-05): ``(slot, seq, message)``."""
+        self._call("store_live", run_id, messages)
 
     def emit(self, job: Job, run_id: str, tenant_uuid: str, type_: str, payload: dict[str, Any]) -> None:
         self._call("emit", run_id, type_, payload)
@@ -235,12 +241,95 @@ def _leave_viz_source(ctx: JobContext, tree: Callable[[], dict[str, Any]]) -> st
     return None if status == "stored" else status
 
 
+class _LiveView:
+    """The frames of a UCGLE-F1 run while it is computed (P4-05).
+
+    It can't change the run: whatever goes wrong in it is logged and ends the live
+    view only. And it doesn't hold the run up: :meth:`_offer` puts messages where a
+    thread takes them, the newest of each place in the timeline, so a slow database
+    makes frames skip and never wait. What it computes on the way, the run's modes
+    along τ, is what the export needs at the end, and is not computed twice.
+    """
+
+    def __init__(self, ctx: JobContext) -> None:
+        from .artifacts import ArtifactStore
+
+        self._ctx = ctx
+        self._stage: Any = None
+        self._timeline: Any = None
+        self._waiting: dict[int, Any] = {}
+        self._changed = threading.Condition()
+        self._closing = False
+        self._sender: threading.Thread | None = None
+        if not ArtifactStore.configured():
+            return  # no timeline will be kept, and the visualizer says why
+        try:
+            from cosmic_forge_viz.live import LiveTimeline
+        except ImportError:  # pragma: no cover - the worker's image has the viz extra
+            return
+        self._timeline = LiveTimeline(ctx.run_id, self._offer)
+        self._sender = threading.Thread(target=self._send, name="live-view", daemon=True)
+        self._sender.start()
+
+    def _offer(self, messages: list[Any]) -> None:
+        with self._changed:
+            for m in messages:
+                self._waiting.pop(m.slot, None)  # to the end: messages leave in the order they were made
+                self._waiting[m.slot] = m
+            self._changed.notify()
+
+    def _send(self) -> None:
+        while True:
+            with self._changed:
+                self._changed.wait_for(lambda: self._waiting or self._closing)
+                batch, self._waiting = list(self._waiting.values()), {}
+            if not batch:
+                return
+            try:
+                self._ctx.queue.store_live(self._ctx.run_id, [(m.slot, m.seq, m.data) for m in batch])
+            except Exception:  # noqa: BLE001 - the run goes on without a live view
+                log.warning("run %s: the live view stopped", self._ctx.run_id, exc_info=True)
+                return
+
+    def on_modes(self, pr: Any) -> Any:
+        """``RunPipeline.run(on_modes=...)``: the first frames, and the stage the export goes on from."""
+        if self._timeline is not None:
+            from .viz_export import mode_stage
+
+            try:
+                self._stage = mode_stage(pr, self._timeline)
+            except Exception:  # noqa: BLE001 - the export says it again, for the run's page
+                log.warning("run %s: no live view", self._ctx.run_id, exc_info=True)
+        return self._stage
+
+    @property
+    def stage(self) -> Any:
+        return self._stage
+
+    def finished(self, tree: dict[str, Any]) -> dict[str, Any]:
+        """The run's export, on its way to the file: what its end added to the frames."""
+        if self._timeline is not None and self._stage is not None:
+            try:
+                self._timeline.finished(tree)
+            except Exception:  # noqa: BLE001
+                log.warning("run %s: the live view's end could not be sent", self._ctx.run_id, exc_info=True)
+        return tree
+
+    def close(self) -> None:
+        """End the stream and wait until what is waiting has been handed over."""
+        if self._sender is None:
+            return
+        if self._stage is not None:
+            self._timeline.close()
+        with self._changed:
+            self._closing = True
+            self._changed.notify()
+        self._sender.join()
+
+
 def handle_ucgle_f1_run(ctx: JobContext) -> dict[str, Any]:
     """UCGLE-F1 M1→M6 run; events use the backend's RunEvent shapes."""
-    from .domain import LogEvent, MetricEvent, ProgressEvent, RunConfig, StatusEvent
-    from .m7_infer.audit import run_audit
-    from .m7_infer.pipeline import RunPipeline, build_run_result
-    from .m8_agent.runs import validation_benchmarks_for
+    from .domain import LogEvent, ProgressEvent, RunConfig, StatusEvent
 
     def emit(ev: Any) -> None:
         ctx.emit(ev.type, ev.model_dump(mode="json"))
@@ -258,7 +347,20 @@ def handle_ucgle_f1_run(ctx: JobContext) -> dict[str, Any]:
         ))
         ctx.check_cancelled()
 
-    pr = RunPipeline(seed=0).run(cfg, on_module=on_module)
+    live = _LiveView(ctx)
+    try:
+        return _ucgle_f1_run(ctx, cfg, live, on_module, emit)
+    finally:
+        live.close()
+
+
+def _ucgle_f1_run(ctx: JobContext, cfg: Any, live: _LiveView, on_module: Any, emit: Any) -> dict[str, Any]:
+    from .domain import MetricEvent, StatusEvent
+    from .m7_infer.audit import run_audit
+    from .m7_infer.pipeline import RunPipeline, build_run_result
+    from .m8_agent.runs import validation_benchmarks_for
+
+    pr = RunPipeline(seed=0).run(cfg, on_module=on_module, on_modes=live.on_modes)
     result = build_run_result(
         run_id=ctx.run_id, cfg=cfg, pr=pr, audit_runner=run_audit,
         validation_benchmarks=validation_benchmarks_for(pr),
@@ -280,7 +382,7 @@ def handle_ucgle_f1_run(ctx: JobContext) -> dict[str, Any]:
     from .viz_export import cosmology_source
 
     return {"run_id": ctx.run_id, "eta_B": result.eta_B.value,
-            "timeline": _leave_viz_source(ctx, lambda: cosmology_source(pr))}
+            "timeline": _leave_viz_source(ctx, lambda: live.finished(cosmology_source(pr, live.stage)))}
 
 
 def _jsonable(obj: Any) -> Any:
@@ -328,10 +430,23 @@ def resolve_simulation(domain: str) -> Any:
 
 
 def handle_qcompass_run(ctx: JobContext) -> dict[str, Any]:
-    """A domain run through the qcompass plugin registry (prepare → run)."""
+    """A domain run through the qcompass plugin registry (prepare → run).
+
+    A plugin with an ``on_modes`` attribute, the UCGLE-F1 adapter, has a live view.
+    """
+    domain = str(ctx.job.payload["domain"])
+    if domain != "cosmology":
+        return _qcompass_run(ctx, domain, None)
+    live = _LiveView(ctx)
+    try:
+        return _qcompass_run(ctx, domain, live)
+    finally:
+        live.close()
+
+
+def _qcompass_run(ctx: JobContext, domain: str, live: _LiveView | None) -> dict[str, Any]:
     from qcompass_core import Manifest
 
-    domain = str(ctx.job.payload["domain"])
     manifest = ctx.job.payload["manifest"]
     ctx.queue.set_run_status(ctx.run_id, "running")
     ctx.emit("status", {"status": "running", "at": _now()})
@@ -342,6 +457,8 @@ def handle_qcompass_run(ctx: JobContext) -> dict[str, Any]:
     t0 = time.perf_counter()
     qmanifest = Manifest.model_validate(manifest)
     sim = sim_cls()
+    if live is not None and hasattr(sim, "on_modes"):
+        sim.on_modes = live.on_modes
     instance = sim.prepare(qmanifest)
     ctx.emit("progress", {"stage": "prepare", "fraction": 0.5, "seconds": time.perf_counter() - t0})
     ctx.check_cancelled()
@@ -367,7 +484,9 @@ def handle_qcompass_run(ctx: JobContext) -> dict[str, Any]:
     arrays = getattr(sim, "viz_arrays", None)
     return {"run_id": ctx.run_id, "classical_reference_hash": classical_hash, "timeline": (
         "This plugin has no visualizer output." if arrays is None
-        else _leave_viz_source(ctx, lambda: arrays(instance, result))
+        else _leave_viz_source(ctx, lambda: (
+            arrays(instance, result) if live is None else live.finished(arrays(instance, result))
+        ))
     )}
 
 
@@ -580,6 +699,19 @@ class _Attempt:
     lost: threading.Event
     refused_at: float | None = None  # when the database refused one of its writes
     run_ended: bool = False  # its run is over: no more liveness events, and it can't fail any more
+
+
+def _live_messages(messages: Any) -> list[tuple[int, int, bytes]]:
+    """What a job's process may store as live frames: at most one timeline, of bounded messages."""
+    from cosmic_forge_viz.live import END, MAX_FRAMES, MAX_MESSAGE_BYTES
+
+    out = [(int(slot), int(seq), bytes(data)) for slot, seq, data in messages]
+    if len(out) > MAX_FRAMES + 2:
+        raise ValueError(f"{len(out)} live messages at once")
+    for slot, seq, data in out:
+        if not (END <= slot < MAX_FRAMES and seq > 0 and 0 < len(data) <= MAX_MESSAGE_BYTES):
+            raise ValueError(f"a live message of {len(data)} bytes for slot {slot}")
+    return out
 
 
 # ── loop ───────────────────────────────────────────────────────────────
@@ -893,6 +1025,8 @@ class Worker:
             elif name == "emit":
                 ok = self.queue.emit(job, run_id, job.tenant_id, str(args[1]), args[2],
                                      worker_id=self.worker_id, attempt=job.attempts)
+            elif name == "store_live":
+                ok = self.queue.store_live(run_id, _live_messages(args[1]), **lease)
             elif name == "record_provenance":
                 ok = self._record_provenance(attempt, args[1])
             elif name in ("store_viz_source", "viz_source", "store_timeline"):

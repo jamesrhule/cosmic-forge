@@ -27,6 +27,7 @@ import json
 import os
 import secrets
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -99,6 +100,10 @@ class LeptogenesisSimulation:
         self._seed = int(seed)
         # The raw module outputs by run id, for the visualizer's export; not part of a result.
         self._pipelines: dict[str, Any] = {}
+        # Called with what M1 to M3 computed before M4 starts (``RunPipeline.run``); what it
+        # returns is the first half of the visualizer's export, reused at the end (P4-05).
+        self.on_modes: Callable[[Any], Any] | None = None
+        self._stages: dict[str, Any] = {}
         self._artifacts_root = (
             Path(artifacts_root)
             if artifacts_root is not None
@@ -126,7 +131,13 @@ class LeptogenesisSimulation:
 
     def run(self, instance: CosmologyInstance, backend: object) -> CosmologyResult:
         t0 = time.perf_counter()
-        pr = RunPipeline(seed=self._seed).run(instance.cfg)
+        watch = self.on_modes
+
+        def on_modes(partial: Any) -> None:
+            if watch is not None:
+                self._stages[instance.run_id] = watch(partial)
+
+        pr = RunPipeline(seed=self._seed).run(instance.cfg, on_modes=on_modes)
         self._pipelines[instance.run_id] = pr
         run_result = build_run_result(
             run_id=instance.run_id,
@@ -184,7 +195,7 @@ class LeptogenesisSimulation:
         """What the visualizer draws of this run (``qcompass_core.viz``, ``ucgle_f1.viz_export``)."""
         from ..viz_export import cosmology_source
 
-        return cosmology_source(self._pipelines[instance.run_id])
+        return cosmology_source(self._pipelines[instance.run_id], self._stages.get(instance.run_id))
 
     @classmethod
     def manifest_schema(cls) -> dict[str, Any]:

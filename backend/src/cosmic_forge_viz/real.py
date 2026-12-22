@@ -97,13 +97,38 @@ def _active_terms(config: dict[str, Any], phases: list[str]) -> dict[str, list[s
     return {p: terms if p in ("inflation", "gb_window") else [] for p in phases}
 
 
+@dataclass(frozen=True)
+class Kept:
+    """The points of the source that become frames and modes."""
+
+    window: list[int]              # points of M3's τ grid, in frame order
+    modes: list[int]               # points of the k grid
+    tachyonic: NDArray[np.bool_]   # ω² < 0, (len(τ grid), len(k))
+    band: NDArray[np.bool_]        # the modes with ω² < 0 anywhere
+
+
+def kept_points(source: Tree) -> Kept:
+    """Which points are drawn. It needs the couplings only, so a live view keeps the same ones."""
+    window, to_end = source["window"], source["to_end"]
+    tachyonic = np.asarray(window["omega_sq_min"]) < 0.0
+    band = tachyonic.any(axis=0) | (np.asarray(to_end["omega_sq_min"]) < 0.0).any(axis=0)
+    return Kept(_window_indices(len(window["N"])), k_grid_indices([bool(v) for v in band], MAX_MODES), tachyonic, band)
+
+
 def bake_cosmology(source: Tree, run_id: str) -> Baked:
     """The six-panel timeline of one UCGLE-F1 run (module docstring)."""
+    tree, manifest = cosmology_tree(source, run_id)
+    with tempfile.TemporaryDirectory(prefix="qcompass-bake-") as tmp:
+        return Baked(pack_store(write_arrays(tree, Path(tmp) / "store", manifest)), manifest)
+
+
+def cosmology_tree(source: Tree, run_id: str) -> tuple[Tree, VisualizationManifest]:
+    """The store's arrays and manifest; ``source`` may lack its modes, spectrum and anomaly."""
     attrs = source["attrs"]
     window, to_end, expansion = source["window"], source["to_end"], source["expansion"]
     modes: Tree | None = source.get("modes")
-    n_window = len(window["N"])
-    wi = _window_indices(n_window)
+    kept = kept_points(source)
+    n_window, wi = len(window["N"]), kept.window
     ei = downsample_indices(len(to_end["N"]), END_FRAMES)
 
     starts: dict[str, float] = attrs["phase_starts"]
@@ -114,17 +139,16 @@ def bake_cosmology(source: Tree, run_id: str) -> Baked:
     for j, phase in enumerate(names):
         first = int(np.searchsorted(N1, starts[phase]))
         last = int(np.searchsorted(N1, starts[names[j + 1]])) - 1 if j + 1 < len(names) else len(N1) - 1
-        kept = [first + i for i in downsample_indices(last - first + 1, PHASE_FRAMES[phase])]
-        xi_ += kept
-        late += [phase] * len(kept)
+        drawn = [first + i for i in downsample_indices(last - first + 1, PHASE_FRAMES[phase])]
+        xi_ += drawn
+        late += [phase] * len(drawn)
     # N = 0 is the last frame of inflation; M1's own first point repeats it.
     if xi_ and N1[xi_[0]] == 0.0:
         xi_[0] += 1
 
-    tachyonic = np.asarray(window["omega_sq_min"]) < 0.0
+    tachyonic, band = kept.tachyonic, kept.band
     tachyonic_later = np.asarray(to_end["omega_sq_min"]) < 0.0
-    band = tachyonic.any(axis=0) | tachyonic_later.any(axis=0)
-    ki = k_grid_indices([bool(v) for v in band], MAX_MODES) if modes is not None else []
+    ki = kept.modes if modes is not None else []
     inside = np.concatenate([tachyonic.any(axis=1)[wi], tachyonic_later.any(axis=1)[ei]])
     early = ["inflation"] * (len(wi) + len(ei))
     if inside.any():
@@ -230,8 +254,17 @@ def bake_cosmology(source: Tree, run_id: str) -> Baked:
         },
     )
     check_provenance(manifest.transform_provenance)
-    with tempfile.TemporaryDirectory(prefix="qcompass-bake-") as tmp:
-        return Baked(pack_store(write_arrays(tree, Path(tmp) / "store", manifest)), manifest)
+    return tree, manifest
+
+
+def mode_samples(k: Any, row: Tree, inside: Any) -> list[dict[str, Any]]:
+    """The modes of one frame, as :class:`~.schema.CosmologyFrame` has them."""
+    return [
+        {"k": float(k[j]), "in_tachyonic_window": bool(inside[j]),
+         **{n: float(row[n][j]) for n in ("h_plus_re", "h_plus_im", "h_minus_re", "h_minus_im",
+                                          "chirality", "alpha_sq_minus_beta_sq")}}
+        for j in range(len(k))
+    ]
 
 
 def cosmology_frames(tree: Tree, manifest: VisualizationManifest) -> list[dict[str, Any]]:
@@ -255,12 +288,10 @@ def cosmology_frames(tree: Tree, manifest: VisualizationManifest) -> list[dict[s
             },
         }
         if modes is not None and i < modes["attrs"]["frames"]:
-            frame["modes"] = [
-                {"k": float(modes["k"][j]), "in_tachyonic_window": bool(modes["in_tachyonic_window"][i, j]),
-                 **{n: float(modes[n][i, j]) for n in ("h_plus_re", "h_plus_im", "h_minus_re", "h_minus_im",
-                                                       "chirality", "alpha_sq_minus_beta_sq")}}
-                for j in range(len(modes["k"]))
-            ]
+            frame["modes"] = mode_samples(
+                modes["k"], {n: a[i] for n, a in modes.items() if n not in ("k", "attrs")},
+                modes["in_tachyonic_window"][i],
+            )
         if sgwb is not None and i == sgwb["attrs"]["frame"]:
             frame["sgwb_snapshot"] = {
                 **{n: [float(v) for v in sgwb[n]] for n in ("f_Hz", "Omega_gw", "chirality")},
@@ -313,4 +344,16 @@ def read_baked(store: bytes) -> tuple[VisualizationManifest, list[dict[str, Any]
         return manifest, read_payloads(path)
 
 
-__all__ = ["MAX_MODES", "Baked", "bake_cosmology", "bake_domain", "bake_run", "cosmology_frames", "read_baked"]
+__all__ = [
+    "MAX_MODES",
+    "Baked",
+    "Kept",
+    "bake_cosmology",
+    "bake_domain",
+    "bake_run",
+    "cosmology_frames",
+    "cosmology_tree",
+    "kept_points",
+    "mode_samples",
+    "read_baked",
+]

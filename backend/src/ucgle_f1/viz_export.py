@@ -27,16 +27,22 @@ M1 stops at N = 30, above the electroweak scale. The same equations are solved
 further, to one e-fold past the temperature at which M5 freezes the sphalerons
 (:data:`T_SPHALERON_GEV`), and must agree with the run's own solution where both
 exist.
+
+Everything up to M3 (:func:`mode_stage`) is there before M4 starts, which takes most
+of a run's time. A :class:`Watcher` is given it as it is computed, the modes row by
+row of the τ grid (P4-05: the live view); the export at the end of the run reuses it.
 """
 
 from __future__ import annotations
 
 import math
-from typing import Any
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+from typing import Any, Protocol
 
 import numpy as np
 from numpy.typing import NDArray
-from scipy.integrate import cumulative_trapezoid, solve_ivp
+from scipy.integrate import DOP853, cumulative_trapezoid
 from scipy.interpolate import CubicSpline
 from scipy.optimize import brentq
 
@@ -67,45 +73,99 @@ _BG_RTOL = 1e-8                 # agreement of the longer M1 solution with the r
 _N_TO_END = 241                 # points from the end of M3's window to ε = 1
 
 
-def mode_histories(profile: CouplingProfile, k: NDArray[np.float64], tau: NDArray[np.float64],
-                   rtol: float, atol: float) -> dict[str, NDArray[Any]]:
-    """M3's modes on the τ grid: (len(tau), len(k)) arrays, and the end-point β.
+class Watcher(Protocol):
+    """Who sees the stage while it is computed (``cosmic_forge_viz.live.LiveTimeline``)."""
 
-    ``h_±`` are √(2k) h_±: |h| = 1 for a wave the couplings do not touch.
-    ``chirality`` is (|h₊|² − |h₋|²)/(|h₊|² + |h₋|²), from the difference of the
-    helicities, so that it keeps its digits when they are nearly equal.
+    def began(self, source: Tree) -> None:
+        """Couplings and expansion are known; ``source`` has no modes, spectrum or anomaly yet."""
+
+    def modes(self, index: int, k: NDArray[np.float64], row: dict[str, Any]) -> None:
+        """Every mode has reached point ``index`` of M3's τ grid; ``row`` holds the values there."""
+
+
+class _Mode:
+    """One mode of M3's equation, its solution kept on the τ grid and advanced on demand.
+
+    The steps are those of ``solve_ivp(method="DOP853", t_eval=tau)``: the same solver
+    object, and the same dense output for the points a step passes.
     """
-    nt, nk = len(tau), len(k)
-    A, B, C = profile.A_of_tau, profile.B_of_tau, profile.C_of_tau
-    A_g, B_g, C_g = (np.array([f(float(t)) for t in tau]) for f in (A, B, C))
-    h_p, h_m = np.empty((nt, nk), complex), np.empty((nt, nk), complex)
-    b_p, b_m = np.empty((nt, nk), complex), np.empty((nt, nk), complex)
-    norm = np.empty((nt, nk))
-    for i, kk in enumerate(np.asarray(k, dtype=float)):
-        bound = float(np.trapezoid(np.max(np.abs(A_g * kk + B_g + C_g * kk**2), axis=1), tau) / (2.0 * kk))
-        sol = solve_ivp(
-            _ode_rhs, (float(tau[0]), float(tau[-1])), np.zeros(4, dtype=np.complex128), method="DOP853",
-            t_eval=tau, args=(float(kk), float(tau[0]), A, B, C),
-            rtol=rtol, atol=max(atol * min(1.0, bound), float(np.finfo(float).tiny)),
+
+    def __init__(self, k: float, tau: NDArray[np.float64], couplings: tuple[Any, Any, Any],
+                 rtol: float, atol: float) -> None:
+        self.k, self.tau = k, tau
+        self.y = np.empty((4, len(tau)), dtype=np.complex128)
+        self.known = 0   # points of the grid the solver has passed
+        self._solver = DOP853(
+            lambda t, y: _ode_rhs(t, y, k, float(tau[0]), *couplings),
+            float(tau[0]), np.zeros(4, dtype=np.complex128), float(tau[-1]), rtol=rtol, atol=atol,
         )
-        if not sol.success or sol.y.shape[1] != nt:
-            raise VizSourceError(f"the history of mode k = {kk:.3g} could not be computed: {sol.message}")
-        phase = np.exp(-1j * kk * (tau - tau[0]))
-        a_p, bp, a_m, bm = 1.0 + sol.y[0], sol.y[1], 1.0 + sol.y[2], sol.y[3]
-        h_p[:, i], h_m[:, i] = a_p * phase + bp / phase, a_m * phase + bm / phase
-        b_p[:, i], b_m[:, i] = bp, bm
-        norm[:, i] = 0.5 * ((np.abs(a_p) ** 2 - np.abs(bp) ** 2) + (np.abs(a_m) ** 2 - np.abs(bm) ** 2))
-    power = np.abs(h_p) ** 2 + np.abs(h_m) ** 2
+
+    def advance(self, index: int) -> None:
+        """Integrate until the grid's point ``index`` is known."""
+        while self.known <= index:
+            message = self._solver.step()
+            if self._solver.status == "failed":
+                raise VizSourceError(f"the history of mode k = {self.k:.3g} could not be computed: {message}")
+            passed = int(np.searchsorted(self.tau, self._solver.t, side="right"))
+            if passed > self.known:
+                self.y[:, self.known:passed] = self._solver.dense_output()(self.tau[self.known:passed])
+                self.known = passed
+            if self._solver.status == "finished" and self.known <= index:
+                raise VizSourceError(f"the history of mode k = {self.k:.3g} ends before the window does")
+
+
+def _fields(k: NDArray[np.float64], tau: NDArray[np.float64], tau_start: float,
+            y: NDArray[np.complex128]) -> dict[str, NDArray[Any]]:
+    """What is drawn of the solutions ``y`` (4, len(tau), len(k)) at the points ``tau``."""
+    phase = np.exp(-1j * k * (tau[:, None] - tau_start))
+    a_p, b_p, a_m, b_m = 1.0 + y[0], y[1], 1.0 + y[2], y[3]
+    h_p, h_m = a_p * phase + b_p / phase, a_m * phase + b_m / phase
     beta = np.abs(b_p) ** 2 + np.abs(b_m) ** 2
     with np.errstate(invalid="ignore", divide="ignore"):
         per_mode = np.where(beta > 0.0, (np.abs(b_p) ** 2 - np.abs(b_m) ** 2) / beta, np.nan)
     return {
         "h_plus_re": h_p.real, "h_plus_im": h_p.imag, "h_minus_re": h_m.real, "h_minus_im": h_m.imag,
-        "chirality": np.real((h_p - h_m) * np.conj(h_p + h_m)) / power,
-        "alpha_sq_minus_beta_sq": norm,
+        "chirality": np.real((h_p - h_m) * np.conj(h_p + h_m)) / (np.abs(h_p) ** 2 + np.abs(h_m) ** 2),
+        "alpha_sq_minus_beta_sq": 0.5 * (
+            (np.abs(a_p) ** 2 - np.abs(b_p) ** 2) + (np.abs(a_m) ** 2 - np.abs(b_m) ** 2)),
         "chiral_gw": np.mean(per_mode, axis=1),   # NaN where no mode has mixed yet
-        "beta_end": np.stack([np.abs(b_p[-1]), np.abs(b_m[-1])]),
     }
+
+
+def mode_histories(profile: CouplingProfile, k: NDArray[np.float64], tau: NDArray[np.float64],
+                   rtol: float, atol: float,
+                   on_row: Callable[[int, dict[str, NDArray[Any]]], None] | None = None) -> dict[str, NDArray[Any]]:
+    """M3's modes on the τ grid: (len(tau), len(k)) arrays, and the end-point β.
+
+    ``h_±`` are √(2k) h_±: |h| = 1 for a wave the couplings do not touch.
+    ``chirality`` is (|h₊|² − |h₋|²)/(|h₊|² + |h₋|²), from the difference of the
+    helicities, so that it keeps its digits when they are nearly equal.
+    ``on_row(i, values)`` is called for each point of the grid in turn, once every
+    mode is known there.
+    """
+    nk = len(k)
+    A, B, C = profile.A_of_tau, profile.B_of_tau, profile.C_of_tau
+    A_g, B_g, C_g = (np.array([f(float(t)) for t in tau]) for f in (A, B, C))
+    modes = []
+    for kk in np.asarray(k, dtype=float):
+        bound = float(np.trapezoid(np.max(np.abs(A_g * kk + B_g + C_g * kk**2), axis=1), tau) / (2.0 * kk))
+        modes.append(_Mode(float(kk), tau, (A, B, C), rtol,
+                           max(atol * min(1.0, bound), float(np.finfo(float).tiny))))
+
+    def values(points: slice) -> dict[str, NDArray[Any]]:
+        y = np.stack([m.y[:, points] for m in modes], axis=-1) if nk else np.empty((4, 0, 0), complex)
+        return _fields(np.asarray(k, dtype=float), tau[points], float(tau[0]), y)
+
+    if on_row is not None:
+        for i in range(len(tau)):
+            for mode in modes:
+                mode.advance(i)
+            on_row(i, {name: v[0] for name, v in values(slice(i, i + 1)).items()})
+    for mode in modes:
+        mode.advance(len(tau) - 1)
+    out = values(slice(None))
+    out["beta_end"] = np.stack([np.abs([m.y[1, -1] for m in modes]), np.abs([m.y[3, -1] for m in modes])])
+    return out
 
 
 def omega_sq_min(profile: CouplingProfile, k: NDArray[np.float64], tau: NDArray[np.float64]) -> NDArray[np.float64]:
@@ -179,8 +239,24 @@ def _expansion(pr: PipelineResult) -> tuple[Background, dict[str, float]]:
     return bg, marks
 
 
-def cosmology_source(pr: PipelineResult) -> Tree:
-    """The visualization tree of one pipeline result (module docstring)."""
+@dataclass(frozen=True)
+class ModeStage:
+    """What a run leaves up to M3: the couplings, the modes and the expansion."""
+
+    tree: Tree               # window, to_end, expansion and, unless refused, modes
+    background: Background
+    marks: dict[str, float]  # N of M1's crossings
+    modes_refused: str | None
+    residual: float | None   # of the modes' end point against the run's
+    a_end: float             # M2's scale factor at the end of inflation
+    H_end: float
+
+
+ETA_B_PENDING = "not computed yet: the run is still working on M4 and M5"
+
+
+def mode_stage(pr: PipelineResult, watch: Watcher | None = None) -> ModeStage:
+    """The part of the export that M1 to M3 decide (``RunPipeline.run(on_modes=...)``)."""
     cfg = pr.config
     if cfg is None or getattr(pr, "tensor_validity", None) is None:
         raise VizSourceError("the diagnostic coupling model has no timeline")
@@ -209,19 +285,74 @@ def cosmology_source(pr: PipelineResult) -> Tree:
     # ``high``, whose window ends there.
     after = np.nonzero(ar.N > N_grid[-1])[0]
     picked = after[np.unique(np.linspace(0, len(after) - 1, min(_N_TO_END, len(after))).round().astype(int))]
-
-    modes_refused = F_GB_refusal(pr)
-    eta_refused = eta_B_refusal(pr)
+    bg, marks = _expansion(pr)
+    knots = np.unique(np.concatenate([bg.N[::4], bg.N[-1:], list(marks.values())]))
+    if "sphaleron" in marks:
+        knots = knots[knots <= marks["sphaleron"] + 1.0]
     tree: Tree = {
         "window": couplings_at(tau_grid, N_grid),
         "to_end": couplings_at(ar.tau[picked], ar.N[picked]),
+        "expansion": {
+            "N": knots, "H": bg.H_of_N(knots), "rho_phi": bg.rho_phi_of_N(knots), "rho_r": bg.rho_r_of_N(knots),
+            "T_GeV": CubicSpline(bg.N, bg.T)(knots) * M_PL_GEV,
+        },
     }
+    refused = F_GB_refusal(pr)
     residual: float | None = None
-    if modes_refused is None:
-        history = mode_histories(profile, k, tau_grid, *TOLERANCES[cfg.precision])
+
+    def stage() -> ModeStage:
+        return ModeStage(tree, bg, marks, refused, residual, float(ar.a[-1]), float(ar.H[-1]))
+
+    if watch is not None:
+        watch.began({**tree, "k": k, "attrs": _attrs(pr, stage(), eta_refused=ETA_B_PENDING)})
+    if refused is None:
+        history = mode_histories(
+            profile, k, tau_grid, *TOLERANCES[cfg.precision],
+            on_row=None if watch is None else lambda i, row: watch.modes(i, k, row),
+        )
         residual = _check_end_point(history, pr)
         history.pop("beta_end")
         tree["modes"] = {"k": k, **history}
+    return stage()
+
+
+def _attrs(pr: PipelineResult, stage: ModeStage, *, eta_refused: str | None,
+           lepton: Sequence[float | None] = (None, None, None)) -> Tree:
+    cfg = pr.config
+    assert cfg is not None
+    bg, marks = stage.background, stage.marks
+    return {
+        "domain": "cosmology",
+        "formula_variant": "F1",
+        "config": cfg.model_dump(mode="json"),
+        "axis": {"label": "N − N_end", "unit": "e-folds", "zero": "the end of inflation (ε_H = 1)"},
+        "refusals": {name: why for name, why in (("modes", stage.modes_refused), ("eta_B", eta_refused)) if why},
+        "lepton": dict(zip(("n_L", "Y_L", "eta_B"), lepton)),
+        "phase_starts": {"reheating": 0.0, **marks},
+        "phase_conditions": {
+            "reheating": "ε_H = 1 on M2's trajectory (M1 starts after it, at ε_H = 1.5)",
+            "radiation": "ρ_r = ρ_φ in M1",
+            "sphaleron": f"T = {T_SPHALERON_GEV:g} GeV in M1, where M5 freezes the sphalerons",
+        },
+        "join": {
+            "H_end_M2": stage.H_end, "H_start_M1": float(bg.H[0]),
+            "T_at_equality_GeV": None if "radiation" not in marks else float(
+                CubicSpline(bg.N, bg.T)(marks["radiation"]) * M_PL_GEV),
+            "T_reh_input_GeV": float(cfg.reheating.T_reh_GeV),
+        },
+        "history_residual": stage.residual,
+        "tolerances": {"rtol": TOLERANCES[cfg.precision][0], "atol": TOLERANCES[cfg.precision][1]},
+    }
+
+
+def cosmology_source(pr: PipelineResult, stage: ModeStage | None = None) -> Tree:
+    """The visualization tree of one pipeline result (module docstring).
+
+    ``stage`` is this run's own :func:`mode_stage`, when it was computed on the way.
+    """
+    stage = stage or mode_stage(pr)
+    tree: Tree = dict(stage.tree)
+    if stage.modes_refused is None:
         sgwb = pr.sgwb  # type: ignore[assignment]
         chi = np.asarray(sgwb.chirality, dtype=float)  # type: ignore[attr-defined]
         tree["sgwb"] = {
@@ -235,10 +366,11 @@ def cosmology_source(pr: PipelineResult) -> Tree:
 
     anomaly = pr.anomaly
     integrand = np.asarray(anomaly.rr_dual, dtype=float)  # type: ignore[attr-defined]
-    if modes_refused is None and anomaly.physical_error is None and np.all(np.isfinite(integrand)):  # type: ignore[attr-defined]
+    if stage.modes_refused is None and anomaly.physical_error is None and np.all(np.isfinite(integrand)):  # type: ignore[attr-defined]
+        k = np.asarray(pr.modes.k, dtype=float)  # type: ignore[attr-defined]
         log_k = np.log(k)
         # M4's n_L is this integral; a mismatch means the integrand is not what M4 used.
-        total = ANOMALY_PREFACTOR * float(np.trapezoid(integrand, log_k)) / float(ar.a[-1]) ** 3
+        total = ANOMALY_PREFACTOR * float(np.trapezoid(integrand, log_k)) / stage.a_end ** 3
         n_l = float(anomaly.n_L_end)  # type: ignore[attr-defined]
         if not abs(total - n_l) <= 1e-9 * abs(n_l):
             raise VizSourceError("the anomaly integrand does not integrate to the run's own lepton number")
@@ -246,44 +378,10 @@ def cosmology_source(pr: PipelineResult) -> Tree:
             "k": k, "integrand": integrand, "running_integral": running_share(log_k, integrand),
             "attrs": {"uv_band_sensitivity": _finite(anomaly.uv_band_sensitivity)},  # type: ignore[attr-defined]
         }
-
-    bg, marks = _expansion(pr)
-    knots = np.unique(np.concatenate([bg.N[::4], bg.N[-1:], list(marks.values())]))
-    if "sphaleron" in marks:
-        knots = knots[knots <= marks["sphaleron"] + 1.0]
-    rho_r = bg.rho_r_of_N(knots)
-    tree["expansion"] = {
-        "N": knots, "H": bg.H_of_N(knots), "rho_phi": bg.rho_phi_of_N(knots), "rho_r": rho_r,
-        "T_GeV": CubicSpline(bg.N, bg.T)(knots) * M_PL_GEV,
-    }
-
-    published = eta_refused is None
-    tree["attrs"] = {
-        "domain": "cosmology",
-        "formula_variant": "F1",
-        "config": cfg.model_dump(mode="json"),
-        "axis": {"label": "N − N_end", "unit": "e-folds", "zero": "the end of inflation (ε_H = 1)"},
-        "refusals": {name: why for name, why in (("modes", modes_refused), ("eta_B", eta_refused)) if why},
-        "lepton": {
-            "n_L": _finite(anomaly.n_L_end) if published else None,  # type: ignore[attr-defined]
-            "Y_L": _finite(anomaly.delta_N_L) if published else None,  # type: ignore[attr-defined]
-            "eta_B": _finite(pr.eta_B) if published else None,
-        },
-        "phase_starts": {"reheating": 0.0, **marks},
-        "phase_conditions": {
-            "reheating": "ε_H = 1 on M2's trajectory (M1 starts after it, at ε_H = 1.5)",
-            "radiation": "ρ_r = ρ_φ in M1",
-            "sphaleron": f"T = {T_SPHALERON_GEV:g} GeV in M1, where M5 freezes the sphalerons",
-        },
-        "join": {
-            "H_end_M2": float(ar.H[-1]), "H_start_M1": float(bg.H[0]),
-            "T_at_equality_GeV": None if "radiation" not in marks else float(
-                CubicSpline(bg.N, bg.T)(marks["radiation"]) * M_PL_GEV),
-            "T_reh_input_GeV": float(cfg.reheating.T_reh_GeV),
-        },
-        "history_residual": residual,
-        "tolerances": {"rtol": TOLERANCES[cfg.precision][0], "atol": TOLERANCES[cfg.precision][1]},
-    }
+    eta_refused = eta_B_refusal(pr)
+    tree["attrs"] = _attrs(pr, stage, eta_refused=eta_refused, lepton=(None, None, None) if eta_refused else (
+        _finite(anomaly.n_L_end), _finite(anomaly.delta_N_L), _finite(pr.eta_B),  # type: ignore[attr-defined]
+    ))
     return tree
 
 
@@ -293,12 +391,16 @@ def _finite(value: Any) -> float | None:
 
 
 __all__ = [
+    "ETA_B_PENDING",
     "HISTORY_RTOL",
     "N_TAU",
     "TOLERANCES",
     "T_SPHALERON_GEV",
+    "ModeStage",
+    "Watcher",
     "cosmology_source",
     "mode_histories",
+    "mode_stage",
     "omega_sq_min",
     "running_share",
 ]

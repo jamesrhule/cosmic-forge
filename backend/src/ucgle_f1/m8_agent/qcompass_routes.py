@@ -59,7 +59,7 @@ from ..jobs import TERMINAL_RUN_STATUSES, get_queue
 from ..m2_scalar.check import CompileCapacityError, compile_tenant
 from .auth import get_auth_store
 from .domain_results import generated_numbers, public_payload, result_fields
-from .principal import Principal, authenticate_websocket, require_scope
+from .principal import Principal, accept_websocket, authenticate_websocket, require_scope
 from .scans import ScanRecord, get_scan_registry
 from .settings import STREAM_TERMINAL_GRACE_SECONDS, StreamBound
 
@@ -550,7 +550,7 @@ def mount_qcompass_routes(app: FastAPI) -> None:
         except HTTPException:
             await websocket.close(code=1008)
             return
-        await websocket.accept()
+        await accept_websocket(websocket)
         queue = get_queue()
         after = 0
         bound = StreamBound()  # SF1: never poll forever

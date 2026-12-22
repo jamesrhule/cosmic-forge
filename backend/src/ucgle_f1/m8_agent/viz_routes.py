@@ -1,12 +1,19 @@
-"""The timeline of a computed run (P4-04).
+"""The timeline of a computed run (P4-04), and of one that is being computed (P4-05).
 
   GET  /api/qcompass/domains/{id}/runs/{run_id}/visualization         frames as JSON
   GET  /api/qcompass/domains/{id}/runs/{run_id}/visualization/store   the Zarr v3 store, zipped
   WS   /ws/qcompass/domains/{id}/runs/{run_id}/visualization          frames as a stream
 
-All three serve what the worker baked from the run's own numbers
+All three serve what the worker computed from the run's own numbers
 (``cosmic_forge_viz.real``), and nothing else: a run without a baked timeline gets
 ``status: "not-baked"`` and the reason, never frames that stand in for it (R7).
+
+The stream (docs/protocol.md) of a run that is not over follows it. A UCGLE-F1 run
+sends its frames as it computes them (``cosmic_forge_viz.live``); any other domain's
+kernel says nothing until it is done, so its frames come when they are baked. One
+reader per run asks the database every :data:`LIVE_POLL_SECONDS`, however many watch
+(:class:`_Feed`); a viewer that can't keep up loses frames and is told how many,
+and holds up neither the run nor the other viewers (``cosmic_forge_viz.stream``).
 
 The row in ``public.baked_timelines`` is the worker's; the object it names is read
 with the token the worker left there, and refused when it is not the object the
@@ -18,6 +25,8 @@ NOTE: no ``from __future__ import annotations`` here, as in
 
 import asyncio
 import hashlib
+import logging
+import time
 from typing import Any
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Response, WebSocket
@@ -25,8 +34,21 @@ from fastapi import Depends, FastAPI, HTTPException, Query, Response, WebSocket
 from ..artifacts import ArtifactStore
 from ..jobs import RunRecord, get_queue
 from .api_models import VisualizationResponse
-from .principal import Principal, authenticate_websocket, require_scope
+from .observability import get_metrics_registry
+from .principal import Principal, accept_websocket, authenticate_websocket, require_scope
 from .qcompass_routes import short_domain, stored_run
+from .settings import StreamBound
+
+log = logging.getLogger(__name__)
+
+# How often the one reader of a run looks for new frames, and how often it looks
+# whether the run and its bake are over.
+LIVE_POLL_SECONDS = 0.05
+SETTLE_POLL_SECONDS = 0.5
+# At most one message about dropped frames per viewer in this time.
+STATS_SECONDS = 1.0
+# How long the socket stays open for the client to close it, once everything is sent.
+CLOSE_GRACE_SECONDS = 30.0
 
 _NOT_EXPORTED = "What the run computed could not be exported for drawing."
 
@@ -117,8 +139,6 @@ def mount_viz_routes(app: FastAPI) -> None:
 
     @app.websocket(f"/ws/{base}")
     async def ws_visualization(websocket: WebSocket, domain: str, run_id: str) -> None:
-        from cosmic_forge_viz import protocol
-
         # Same check as the HTTP routes (P3-04); closes 1008 on failure.
         principal = await authenticate_websocket(websocket, "read")
         if principal is None:
@@ -129,30 +149,189 @@ def mount_viz_routes(app: FastAPI) -> None:
         except HTTPException:
             await websocket.close(code=1008)
             return
-        await websocket.accept()
+        await accept_websocket(websocket)
+        # Reading is how a server learns that the client has left.
+        gone = asyncio.create_task(_until_gone(websocket))
+        stream = asyncio.create_task(_stream(websocket, rec))
         try:
-            body = await asyncio.to_thread(timeline_of, rec)
-        except HTTPException as exc:
-            await websocket.send_bytes(protocol.encode(protocol.envelope(
-                "error", payload={"message": str(exc.detail)},
-            )))
+            await asyncio.wait({gone, stream}, return_when=asyncio.FIRST_COMPLETED)
+            if gone.done():
+                return
+            if (exc := stream.exception()) is not None:
+                log.warning("the visualization stream of run %s failed", rec.id, exc_info=exc)
+                await websocket.close(code=1011)
+                return
+            # Everything is sent; the client closes when it has it.
+            done, _ = await asyncio.wait({gone}, timeout=CLOSE_GRACE_SECONDS)
+            if not done:
+                await websocket.close(code=1000)
+        finally:
+            for task in (gone, stream):
+                task.cancel()
+            await asyncio.wait({gone, stream})
+            for task in (gone, stream):
+                if not task.cancelled():
+                    task.exception()   # a send to a client that left; seen, not raised
+
+
+async def _until_gone(websocket: WebSocket) -> None:
+    while (await websocket.receive())["type"] != "websocket.disconnect":
+        pass
+
+
+async def _send(websocket: WebSocket, type_: Any, payload: dict[str, Any], *, seq: int = 0, tau: float = 0.0) -> None:
+    from cosmic_forge_viz import protocol
+
+    await websocket.send_bytes(protocol.encode(protocol.envelope(type_, seq=seq, tau=tau, payload=payload)))
+
+
+async def _stream(websocket: WebSocket, rec: RunRecord) -> None:
+    """A run's frames: as they are computed while it is not over, else the baked ones."""
+    try:
+        body = await asyncio.to_thread(timeline_of, rec)
+        counts: dict[str, int] = {}
+        if body.get("pending"):
+            live = await _follow(websocket, rec, body)
+            if live is None:
+                return
+            body = await _settled(rec)
+            if live["frames_sent"]:
+                # The timeline just shown is baked now, or won't be: the client fetches it or says why.
+                await _send(websocket, "end", {k: body.get(k) for k in ("status", "pending", "detail")} | live)
+                return
+            counts = live
+    except HTTPException as exc:
+        await _send(websocket, "error", {"message": str(exc.detail)})
+        await websocket.close(code=1011)
+        return
+    frames = body.pop("frames")
+    await _send(websocket, "header", body)
+    for seq, frame in enumerate(frames, start=1):
+        await _send(websocket, "frame", frame, seq=seq, tau=float(frame["tau"]))
+        await asyncio.sleep(0)
+    await _send(websocket, "end", {**counts, "status": body["status"], "detail": body.get("detail")})
+
+
+class _Feed:
+    """The one reader of a run's live frames, shared by everyone who watches it on this server."""
+
+    # By event loop, because its waiters belong to one; a server has one loop.
+    _open: dict[tuple[int, str], "_Feed"] = {}
+
+    def __init__(self, rec: RunRecord) -> None:
+        from cosmic_forge_viz.stream import FrameLog
+
+        self.rec, self.log = rec, FrameLog()
+        self.read = asyncio.Event()   # the first look at the database is done
+        self.ended = False            # the run said that it has sent everything
+        self._after = (0, 0)
+        self._task: asyncio.Task[None] | None = None
+
+    @classmethod
+    async def of(cls, rec: RunRecord) -> "_Feed":
+        key = (id(asyncio.get_running_loop()), rec.id)
+        feed = cls._open.get(key)
+        if feed is None:
+            feed = cls._open[key] = cls(rec)
+            feed._task = asyncio.create_task(feed._run(key))
+        await feed.read.wait()
+        return feed
+
+    async def _run(self, key: tuple[int, str]) -> None:
+        queue, bound, idle_since = get_queue(), StreamBound(), time.monotonic()
+        reason = "over"
+        try:
+            while True:
+                rows = await asyncio.to_thread(
+                    queue.live_frames, self.rec.id, tenant_uuid=self.rec.tenant_id, after=self._after)
+                self._take(rows)
+                self.read.set()
+                if self.ended:
+                    return
+                if rows:
+                    bound.saw_event()
+                elif bound.run_check_due():
+                    if not await asyncio.to_thread(_pending, self.rec):
+                        return   # baked, failed or cancelled without a last message
+                    bound.saw_event()   # quiet while M4 works, and alive
+                if self.log.viewers:
+                    idle_since = time.monotonic()
+                elif time.monotonic() - idle_since > 1.0:
+                    return
+                if (expired := bound.expired()) is not None:
+                    reason = expired
+                    return
+                await asyncio.sleep(LIVE_POLL_SECONDS)
+        except Exception:  # noqa: BLE001 - its viewers are told, and may connect again
+            log.warning("live frames of run %s could not be read", self.rec.id, exc_info=True)
+            reason = "the run's frames could not be read"
+        finally:
+            if self._open.get(key) is self:
+                del self._open[key]
+            self.log.close(reason)
+            self.read.set()
+
+    def _take(self, rows: list[tuple[int, int, int, bytes]]) -> None:
+        from cosmic_forge_viz.live import END
+        from cosmic_forge_viz.stream import Entry
+
+        for attempt, slot, seq, data in rows:
+            if attempt > self._after[0]:
+                if self._after[0]:
+                    self.log.restart()
+                self.ended = False
+            self._after = (attempt, seq)
+            if slot == END:
+                self.ended = True
+            else:
+                self.log.add([Entry(slot, seq, data)])
+
+
+def _pending(rec: RunRecord) -> bool:
+    """Whether a timeline of the run is still to come."""
+    queue = get_queue()
+    now = queue.get_run(rec.id, tenant_uuid=rec.tenant_id)
+    if now is None or queue.timeline(rec.id, tenant_uuid=rec.tenant_id) is not None:
+        return False
+    return _missing(now)[0]
+
+
+async def _follow(websocket: WebSocket, rec: RunRecord, body: dict[str, Any]) -> dict[str, int] | None:
+    """Send a run's frames as they come; what this viewer got and missed, or None when the stream was cut."""
+    await _send(websocket, "header", {k: v for k, v in body.items() if k != "frames"})
+    feed = await _Feed.of(rec)
+    viewer = feed.log.viewer()
+    metrics, domain = get_metrics_registry(), str(rec.config.get("domain"))
+    told, told_at = 0, 0.0
+
+    def counts() -> dict[str, int]:
+        return {"frames_sent": viewer.sent, "frames_dropped": viewer.dropped}
+
+    try:
+        while (entry := await viewer.next()) is not None:
+            if viewer.dropped > told and time.monotonic() - told_at >= STATS_SECONDS:
+                metrics.add_viz_frames(domain=domain, dropped=viewer.dropped - told)
+                told, told_at = viewer.dropped, time.monotonic()
+                await _send(websocket, "stats", counts())
+            await websocket.send_bytes(entry.data)
+            metrics.add_viz_frames(domain=domain, sent=1)
+        if feed.log.closed != "over":
+            await _send(websocket, "error", {"code": "STREAM_ABORTED", "message": feed.log.closed, **counts()})
             await websocket.close(code=1011)
-            return
-        frames = body.pop("frames")
-        await websocket.send_bytes(protocol.encode(protocol.envelope("header", seq=0, payload=body)))
-        for seq, frame in enumerate(frames, start=1):
-            await websocket.send_bytes(protocol.encode(protocol.envelope(
-                "frame", seq=seq, tau=float(frame["tau"]), payload=frame,
-            )))
-            await asyncio.sleep(0)
-        await websocket.send_bytes(protocol.encode(protocol.envelope("end")))
-        # Hold the channel open until the client disconnects so
-        # starlette's TestClient processes the queued bytes (matches
-        # the cosmic_forge_viz.server pattern).
-        try:
-            await websocket.receive()
-        except Exception:
-            return
+            return None
+        return counts()
+    finally:
+        viewer.leave()
+        metrics.add_viz_frames(domain=domain, dropped=viewer.dropped - told)
+
+
+async def _settled(rec: RunRecord) -> dict[str, Any]:
+    """The run's timeline once nothing more is to come, or the reason there is none."""
+    bound = StreamBound()
+    while await asyncio.to_thread(_pending, rec) and bound.expired() is None:
+        await asyncio.sleep(SETTLE_POLL_SECONDS)
+    now = await asyncio.to_thread(lambda: get_queue().get_run(rec.id, tenant_uuid=rec.tenant_id))
+    return await asyncio.to_thread(timeline_of, now or rec)
 
 
 __all__ = ["mount_viz_routes", "timeline_of"]

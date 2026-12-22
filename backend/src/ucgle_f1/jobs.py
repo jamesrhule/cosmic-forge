@@ -523,6 +523,8 @@ class JobQueue:
                 {"id": run_id, "t": tenant_uuid, **{c: row[c] for c in columns},
                  "manifest": _dumps(row["manifest"]), **params},
             )
+            if res.rowcount > 0:  # the live frames have done their work
+                conn.execute(text("delete from public.viz_live_frames where run_id = :id"), {"id": run_id})
         return res.rowcount > 0
 
     def timeline(self, run_id: str, *, tenant_uuid: str) -> dict[str, Any] | None:
@@ -537,6 +539,63 @@ class JobQueue:
                 {"id": run_id, "tenant": tenant_uuid},
             ).mappings().first()
         return dict(row) if row else None
+
+    # ── frames of a run that is being computed (P4-05) ────────────────
+
+    LIVE_KEPT = "1 hour"   # how long a live frame may outlive its run
+    LIVE_BATCH = 512       # rows of one read
+
+    def store_live(
+        self, run_id: str, messages: list[tuple[int, int, bytes]], *, job_id: str, worker_id: str, attempt: int,
+    ) -> bool:
+        """Store ``(slot, seq, message)`` rows of this attempt; False when the lease is lost.
+
+        A newer message of a slot replaces the older one, and an attempt what an
+        earlier one left. A header (slot -1) also takes away what is older than
+        :attr:`LIVE_KEPT`, of any run.
+        """
+        _, lease = self._lease_clause(run_id, job_id, worker_id, attempt)
+        newest = {slot: (seq, data) for slot, seq, data in sorted(messages, key=lambda m: m[1])}
+        with self._engine.begin() as conn:
+            if not conn.execute(text(f"select {self._LEASE}"), lease).scalar_one():
+                return False
+            conn.execute(
+                text("delete from public.viz_live_frames where run_id = :r and attempt < :a"),
+                {"r": run_id, "a": attempt},
+            )
+            if -1 in newest:
+                conn.execute(text(
+                    f"delete from public.viz_live_frames where created_at < now() - interval '{self.LIVE_KEPT}'"
+                ))
+            conn.execute(
+                text(
+                    "insert into public.viz_live_frames (run_id, attempt, slot, seq, message) "
+                    "select :r, :a, u.slot, u.seq, u.message from unnest("
+                    "cast(:slots as integer[]), cast(:seqs as bigint[]), cast(:messages as bytea[])"
+                    ") as u(slot, seq, message) "
+                    "on conflict (run_id, slot) do update set attempt = excluded.attempt, seq = excluded.seq, "
+                    "message = excluded.message, created_at = now()"
+                ),
+                {"r": run_id, "a": attempt, "slots": list(newest), "seqs": [s for s, _ in newest.values()],
+                 "messages": [m for _, m in newest.values()]},
+            )
+        return True
+
+    def live_frames(
+        self, run_id: str, *, tenant_uuid: str, after: tuple[int, int] = (0, 0),
+    ) -> list[tuple[int, int, int, bytes]]:
+        """``(attempt, slot, seq, message)`` of one of the tenant's own runs, newer than ``after`` = (attempt, seq)."""
+        with self._engine.connect() as conn:
+            rows = conn.execute(
+                text(
+                    "select f.attempt, f.slot, f.seq, f.message from public.viz_live_frames f "
+                    "join public.runs r on r.id = f.run_id "
+                    f"where f.run_id = :r and r.tenant_id = cast(:tenant as uuid) and r.{self._API_RUN} "
+                    f"and (f.attempt, f.seq) > (:a, :s) order by f.attempt, f.seq limit {self.LIVE_BATCH}"
+                ),
+                {"r": run_id, "tenant": tenant_uuid, "a": after[0], "s": after[1]},
+            ).all()
+        return [(int(a), int(slot), int(seq), bytes(m)) for a, slot, seq, m in rows]
 
     def timeline_jobs(self, run: RunRecord) -> dict[str, dict[str, Any]]:
         """The newest job of each side of a run's timeline: ``run`` computed the run (its

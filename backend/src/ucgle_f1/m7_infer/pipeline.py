@@ -93,9 +93,12 @@ class RunPipeline:
         self,
         cfg: RunConfig,
         on_module: Callable[[str, float], None] | None = None,
+        on_modes: Callable[[PipelineResult], object] | None = None,
     ) -> PipelineResult:
         """Run M1→M6. ``on_module(module, seconds)`` is called as each module
-        finishes (P3-02: real per-module progress, never pre-emitted)."""
+        finishes (P3-02: real per-module progress, never pre-emitted).
+        ``on_modes`` gets what M1 to M3 computed, before M4 starts (P4-05: the live
+        visualizer); its ``anomaly`` and ``sgwb`` are None and its ``eta_B`` is NaN."""
         rng = np.random.default_rng(self.seed)
         times: dict[str, float] = {}
 
@@ -200,6 +203,11 @@ class RunPipeline:
         times["M3"] = time.perf_counter() - t0
         if on_module is not None:
             on_module("M3", times["M3"])
+        if on_modes is not None:
+            on_modes(PipelineResult(
+                background=bg, scalar_model=scalar, modes=modes, anomaly=None, sgwb=None, eta_B=float("nan"),
+                module_seconds=dict(times), config=cfg, tensor_validity=validity,
+            ))
 
         # ── M4 ────────────────────────────────────────────────────────
         t0 = time.perf_counter()

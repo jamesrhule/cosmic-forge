@@ -1,0 +1,120 @@
+"""P4-05: the frames a run sends while it is computed.
+
+They must be the baked timeline's own frames, only earlier: whoever keeps the newest
+message of every place holds, at the end, exactly what the worker bakes.
+"""
+
+from __future__ import annotations
+
+import copy
+from typing import Any
+
+import pytest
+
+from cosmic_forge_viz.live import END, HEADER, LiveMessage, LiveTimeline
+from cosmic_forge_viz.protocol import decode
+from cosmic_forge_viz.real import bake_cosmology, kept_points, read_baked
+from ucgle_f1.domain import RunConfig
+from ucgle_f1.m7_infer.pipeline import PipelineResult, RunPipeline
+from ucgle_f1.viz_export import ETA_B_PENDING, cosmology_source, mode_stage
+
+CONFIG: dict[str, Any] = {
+    "potential": {"kind": "natural", "params": {"f": 2.118624e19, "Lambda4": 2.563334027300118e-9}},
+    "couplings": {"xi": 0.0085, "theta_grav": 0.78, "f_a": 1e16, "M_star": 2.4e18, "M1": 1e10, "S_E2": 0.046},
+    "reheating": {"Gamma_phi": 1e8, "T_reh_GeV": 1.5e9}, "precision": "fast",
+}
+
+
+def config(xi: float) -> RunConfig:
+    raw = copy.deepcopy(CONFIG)
+    raw["couplings"]["xi"] = xi
+    return RunConfig.model_validate(raw)
+
+
+class Run:
+    """One run watched from the inside: every message, and what was known when M4 started."""
+
+    def __init__(self, xi: float) -> None:
+        self.batches: list[list[LiveMessage]] = []
+        self.order: list[str] = []
+        live = LiveTimeline("run_live", self.batches.append)
+
+        def on_modes(pr: PipelineResult) -> None:
+            assert pr.anomaly is None and pr.sgwb is None and pr.eta_B != pr.eta_B
+            self.stage = mode_stage(pr, live)
+            self.order.append("live")
+
+        self.pr = RunPipeline(seed=0).run(
+            config(xi), on_module=lambda m, _s: self.order.append(m), on_modes=on_modes)
+        self.source = cosmology_source(self.pr, self.stage)
+        self.during = len(self.batches)
+        live.finished(self.source)
+        live.close()
+        self.messages = [m for batch in self.batches for m in batch]
+
+
+@pytest.fixture(scope="module")
+def run() -> Run:
+    return Run(0.0085)
+
+
+def test_the_newest_message_of_every_place_is_the_baked_timeline(run: Run) -> None:
+    manifest, frames = read_baked(bake_cosmology(run.source, "run_live").store)
+    newest = {m.slot: decode(m.data) for m in run.messages}
+    assert sorted(newest) == [END, HEADER, *range(len(frames))]
+    assert [newest[i]["payload"] for i in range(len(frames))] == frames
+    assert newest[HEADER]["payload"]["manifest"] == manifest.model_dump(mode="json")
+    assert newest[END]["type"] == "end" and newest[END]["payload"] == {}
+
+
+def test_the_frames_come_before_m4_and_the_modes_in_the_order_of_time(run: Run) -> None:
+    assert run.order == ["M1", "M2", "M3", "live", "M4", "M5", "M6"]
+    first, *steps = run.batches[: run.during]
+    header, *couplings = [decode(m.data) for m in first]
+    payload = header["payload"]
+    assert (header["type"], payload["status"], payload["synthetic"], payload["pending"]) == ("header", "live", False, True)
+    assert payload["n_frames"] == len(couplings) and [m["frame"] for m in couplings] == list(range(len(couplings)))
+    # What M4 and M5 decide is not known yet, and nothing stands in for it.
+    assert payload["manifest"]["metadata"]["refusals"] == {"eta_B": ETA_B_PENDING}
+    for m in couplings:
+        frame = m["payload"]
+        assert frame["modes"] == [] and frame["sgwb_snapshot"] is None and frame["anomaly_integrand"] is None
+        assert {v for k, v in frame["lepton_flow"].items() if k != "links"} == {None}
+    marched = [decode(m.data) for batch in steps for m in batch]
+    assert [m["frame"] for m in marched] == list(range(126))
+    assert all(len(m["payload"]["modes"]) == 8 for m in marched)
+
+
+def test_messages_are_numbered_without_a_gap_and_say_when_they_were_made(run: Run) -> None:
+    assert [m.seq for m in run.messages] == list(range(1, len(run.messages) + 1))
+    decoded = [decode(m.data) for m in run.messages]
+    assert [d["seq"] for d in decoded] == [m.seq for m in run.messages]
+    times = [d["at"] for d in decoded]
+    assert times == sorted(times) and times[0] > 1.7e9
+
+
+def test_the_end_of_the_run_sends_only_what_it_added(run: Run) -> None:
+    header, *added = [decode(m.data) for m in run.batches[run.during]]
+    assert header["type"] == "header"
+    with_spectrum = [m for m in added if m["payload"]["sgwb_snapshot"]]
+    with_anomaly = [m for m in added if m["payload"]["anomaly_integrand"]]
+    assert len(added) == 2 and len(with_spectrum) == len(with_anomaly) == 1
+    assert header["payload"]["manifest"]["metadata"]["refusals"]["eta_B"] != ETA_B_PENDING
+
+
+def test_a_run_whose_modes_are_refused_sends_no_mode() -> None:
+    """|xi| far beyond the first-order range: F_GB is refused, so live too the modes stay away."""
+    refused = Run(1e10)
+    assert refused.stage.modes_refused is not None
+    decoded = [decode(m.data) for m in refused.messages]
+    assert all(m["payload"]["modes"] == [] for m in decoded if m["type"] == "frame")
+    first = decoded[0]["payload"]["manifest"]["metadata"]["refusals"]
+    assert first["modes"] == refused.stage.modes_refused
+
+
+def test_a_tachyonic_run_keeps_the_band_of_the_baked_timeline() -> None:
+    windowed = Run(-1e7)
+    _, frames = read_baked(bake_cosmology(windowed.source, "run_live").store)
+    newest = {m.slot: decode(m.data)["payload"] for m in windowed.messages}
+    assert [newest[i] for i in range(len(frames))] == frames
+    assert any(f["phase"] == "gb_window" for f in frames) and kept_points(windowed.source).band.any()
