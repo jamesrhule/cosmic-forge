@@ -6,9 +6,20 @@ Lane notes: `docs/build/lanes/W2-res-frontend.md`.
 
 **Versions.** bun 1.4.4, Node 22.23.5, TypeScript 5.9.3, vitest 4.1.12, jsdom 29.0.2, @testing-library/react 16.3.2, @playwright/test 1.59.1, Chrome for Testing 158.0.8127.36, vite 7.3.8, wrangler 4.82.2, @cloudflare/vite-plugin 1.32.2, react 19.2.5, zustand 5.0.12, @tanstack/react-start 1.168.60, @tanstack/start-server-core 1.169.39, @tanstack/react-router 1.170.41, @supabase/supabase-js 2.104.1. Python 3.12.13, pytest 9.2.0, fastapi 0.162.0, SQLAlchemy 2.1.6.
 
-## Unit tests, per residual
+## The done-when check
 
-`bunx vitest run <file>`. The first seven files on the base commit: 26 failed, 112 passed, exit 1 (the first six) and 4 failed, exit 1 (`ssr_smoke.test.ts`). `serverEntry.test.ts` tests a file the base commit does not have. After: all pass.
+Each residual has a test that fails on the base commit and passes here. After `bun run build`:
+
+```
+bunx vitest run src/lib/__tests__/{chatOwner,verdictPage,tenantSession,signInAgain,streamDropped,apiOutage}.test.tsx \
+  src/lib/__tests__/serverEntry.test.ts scripts/ssr_smoke.test.ts && scripts/ssr_smoke.sh
+```
+
+Exit 0 (`SSR_SMOKE_PORT=5410`): `Test Files  8 passed (8)`, `Tests  147 passed (147)`, then ten `ssr_smoke.sh` lines, `headers 400 /%ff` and `headers 308 //r5-probe/` among them.
+
+On the base commit: the six `.test.tsx` files 26 failed, 112 passed, exit 1; `ssr_smoke.test.ts` 4 failed, exit 1; this branch's `ssr_smoke.sh` on the base commit's build, exit 1. `serverEntry.test.ts` tests a file the base commit does not have.
+
+## Unit tests, per residual
 
 | Residual | Test | Before | What the failure says before |
 |---|---|---|---|
@@ -38,7 +49,7 @@ A probe on the base commit, for what the report had only inferred: ana asks, sig
 - **Processes left by the script** (`pgrep`, after it ended): the base commit's script leaves four, wrangler twice and workerd twice, still listening. This one leaves none.
 - **Deploy allowlist**: `node scripts/check_wrangler_deploy_config.mjs dist/server/wrangler.json`, exit 0. `pytest backend/tests/test_security_gate1_deploy.py backend/tests/test_security_gate1_deploy_r3b.py`: 68 passed, exit 0.
 - **`vite dev`** uses the same entry: `/%ff` 400 and `//r5-probe/` 308 carry the dev headers.
-- **All-domains build** (CI's second half of the job): LIVE_ALLDOMAINS
+- **All-domains build** (CI's second half of the job): exit 0, 35 routes 200, the four header checks included.
 
 ## In a browser, on the real stack
 
@@ -51,7 +62,7 @@ A probe on the base commit, for what the report had only inferred: ana asks, sig
 | a refused session, signed in again from a page without API data | fails: no tenant after the sign-in | passes |
 | back up for a user with no tenant: the strip's Retry mends the page below too | fails: `The compute API can't be reached` stays | passes |
 
-Before, these four: 4 failed, exit 1. After, the whole suite: LIVE_FULL
+Before, these four: 4 failed, exit 1. After, the whole suite: **24 passed, exit 0** (20 on the base commit's list, and these).
 
 ## R19
 
@@ -73,13 +84,17 @@ Each page has renders that are byte-identical on both builds. The variants exist
 
 | Command | Exit | Summary |
 |---|---|---|
-| VITEST_ROW |
+| `bunx vitest run --maxWorkers=1` | 0 | 50 files, 823 passed (787 on the base commit) |
 | `bunx tsc --noEmit` | 0 | |
 | `bun run lint` | 0 | 0 errors, 15 warnings, as on the base commit |
 | `bunx prettier --check .` | 0 | |
-| RATCHET_ROW |
+| `python scripts/test_ratchet.py` | 0 | python 2387, typescript 1054; no marker count rose |
 | `gitleaks git . --redact --exit-code 1` | 0 | no leaks found |
 
 ## Not run
 
 Firefox, WebKit and CI.
+
+## One wall-clock test under load
+
+Three earlier full runs, at a machine load of 11 to 25 (three other lanes), ended with 822 passed and 1 failed: `potentialValidator.test.ts` "strips in linear time, whatever whitespace is inside the snippet", 483 to 523 ms against its limit of 400 ms. This branch changes neither that file nor the linter. The base commit failed the same test in the same way (480 ms; 786 passed, 1 failed), and the file alone passed on both (251). The run in the table above had its processes at `nice -5`.

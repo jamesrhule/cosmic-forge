@@ -1,6 +1,6 @@
 # W2, lane res-frontend (`build/w2-res-frontend`)
 
-Base `3accb5a` (`build/w2-integration`). Work item W2-RES-FE: the frontend and edge residuals that PROGRESS.md gives to the first lane of W2. Evidence: `docs/build/evidence/W2-RES-FE.md`. Each residual was reproduced on the base commit first; every recorded text was right. Two were wider than recorded; that is said below.
+Base `3accb5a` (`build/w2-integration`). Work item W2-RES-FE: the frontend and edge residuals that PROGRESS.md gives to the first lane of W2. Evidence: `docs/build/evidence/W2-RES-FE.md`. Each residual was reproduced on the base commit; every recorded text was right. Two were wider than recorded; that is said below.
 
 ## State of each residual
 
@@ -65,4 +65,6 @@ No locked page changes. The locked pages were rendered from the base commit's bu
 ## Remaining
 
 - Not a residual, found on the way (P5-01, live chat): an API answer cut off by closing the drawer keeps what had arrived, with nothing that says it is unfinished, and goes back to the model with the next question. If nothing had arrived, an empty assistant message goes.
-- `scripts/e2e_serve.sh` stops its supervisors but not the wranglers when it is run by hand. Playwright starts it in a process group of its own and kills that, so the suites are not affected.
+  Seen in a probe: the second question sent `assistant: ` (empty) and the third `assistant: half an ans`. It was so before this lane.
+- `potentialValidator.test.ts` "strips in linear time …" measures wall-clock time against 400 ms and fails on a loaded machine, on the base commit too (evidence). It belongs to the lane that owns the linter.
+- By reading: `scripts/e2e_serve.sh` stops its supervisors but not the wranglers when it is run by hand. Playwright starts it in a process group of its own and kills that, so the suites are not affected.
