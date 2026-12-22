@@ -115,7 +115,7 @@
       "trotter_steps": "3,4,5",
       "steps": 20
      },
-     "runtime_ms": 287,
+     "runtime_ms": 347,
      "versions": {
       "qiskit": "2.6.1",
       "qiskit-addon-mpf": "0.3.0"
@@ -486,7 +486,7 @@
       "trotter_steps": "3,4,5",
       "steps": 20
      },
-     "runtime_ms": 222,
+     "runtime_ms": 228,
      "versions": {
       "qiskit": "2.6.1",
       "qiskit-addon-mpf": "0.3.0"
@@ -849,7 +849,7 @@
       "trotter_steps": "3,4,5",
       "steps": 20
      },
-     "runtime_ms": 66,
+     "runtime_ms": 140,
      "versions": {
       "qiskit": "2.6.1",
       "qiskit-addon-mpf": "0.3.0"
@@ -1104,6 +1104,116 @@
    ],
    "moved": 0.004199787746945238,
    "sampled": false
+  }
+ ],
+ "fewer_steps": [
+  {
+   "circuit": "heisenberg-1d",
+   "steps": 1,
+   "compiled_two_qubit_depth": 9,
+   "error": 0.24217320653225693
+  },
+  {
+   "circuit": "heisenberg-1d",
+   "steps": 2,
+   "compiled_two_qubit_depth": 15,
+   "error": 0.05347553289339352
+  },
+  {
+   "circuit": "heisenberg-1d",
+   "steps": 3,
+   "compiled_two_qubit_depth": 21,
+   "error": 0.023213693766700794
+  },
+  {
+   "circuit": "heisenberg-1d",
+   "steps": 5,
+   "compiled_two_qubit_depth": 33,
+   "error": 0.008259200851253923
+  },
+  {
+   "circuit": "heisenberg-1d",
+   "steps": 10,
+   "compiled_two_qubit_depth": 63,
+   "error": 0.0020546106527450925
+  },
+  {
+   "circuit": "heisenberg-1d",
+   "steps": 20,
+   "compiled_two_qubit_depth": 123,
+   "error": 0.000513017652126524
+  },
+  {
+   "circuit": "otoc-loschmidt",
+   "steps": 1,
+   "compiled_two_qubit_depth": 14,
+   "error": 1.901292636008467e-05
+  },
+  {
+   "circuit": "otoc-loschmidt",
+   "steps": 2,
+   "compiled_two_qubit_depth": 26,
+   "error": 1.901292636008467e-05
+  },
+  {
+   "circuit": "otoc-loschmidt",
+   "steps": 3,
+   "compiled_two_qubit_depth": 38,
+   "error": 1.3488302707531652e-05
+  },
+  {
+   "circuit": "otoc-loschmidt",
+   "steps": 5,
+   "compiled_two_qubit_depth": 62,
+   "error": 5.825077961651992e-06
+  },
+  {
+   "circuit": "otoc-loschmidt",
+   "steps": 10,
+   "compiled_two_qubit_depth": 122,
+   "error": 1.5576803457095778e-06
+  },
+  {
+   "circuit": "otoc-loschmidt",
+   "steps": 20,
+   "compiled_two_qubit_depth": 242,
+   "error": 3.9571407328686803e-07
+  },
+  {
+   "circuit": "schwinger-1plus1d",
+   "steps": 1,
+   "compiled_two_qubit_depth": 34,
+   "error": 0.29987916900882583
+  },
+  {
+   "circuit": "schwinger-1plus1d",
+   "steps": 2,
+   "compiled_two_qubit_depth": 66,
+   "error": 0.009219937546361637
+  },
+  {
+   "circuit": "schwinger-1plus1d",
+   "steps": 3,
+   "compiled_two_qubit_depth": 98,
+   "error": 0.003280066374392848
+  },
+  {
+   "circuit": "schwinger-1plus1d",
+   "steps": 5,
+   "compiled_two_qubit_depth": 162,
+   "error": 0.0014047023820192572
+  },
+  {
+   "circuit": "schwinger-1plus1d",
+   "steps": 10,
+   "compiled_two_qubit_depth": 322,
+   "error": 0.0003714703545490694
+  },
+  {
+   "circuit": "schwinger-1plus1d",
+   "steps": 20,
+   "compiled_two_qubit_depth": 642,
+   "error": 9.405661192851689e-05
   }
  ]
 }

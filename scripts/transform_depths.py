@@ -119,6 +119,20 @@ def measure(bench: BenchCircuit, case: Case) -> dict[str, Any]:
     return row
 
 
+def fewer_steps(bench: BenchCircuit) -> list[dict[str, Any]]:
+    """What a transform has to beat: the same formula with fewer steps, and nothing else."""
+    from qcompass_router.transforms.program import as_program
+
+    out, exact = [], bench.exact_values()
+    for steps in (1, 2, 3, 5, 10, bench.steps):
+        program = as_program(bench.family(steps), bench.observables)
+        out.append({
+            "circuit": bench.id, "steps": steps, "compiled_two_qubit_depth": program.depths[1].sent_two_qubit,
+            "error": max(abs(v - e) for v, e in zip(values(program), exact, strict=True)),
+        })
+    return out
+
+
 def table(rows: list[dict[str, Any]]) -> str:
     lines = [
         "| circuit | transform | as sent | compiled | circuits | shots | bound | value moved by | error before | error after |",
@@ -169,8 +183,11 @@ def main() -> None:
         rows += [r for r in old if (r["circuit"], r["case"]) not in done]
         order = {c.name: i for i, c in enumerate(CASES)}
         rows.sort(key=lambda r: (r["circuit"], order[r["case"]]))
-        RECORD.write_text(json.dumps({"rows": rows}, indent=1) + "\n")
+        plain = [row for bench in bench_circuits() for row in fewer_steps(bench)]
+        RECORD.write_text(json.dumps({"rows": rows, "fewer_steps": plain}, indent=1) + "\n")
         print(table(rows))
+        for row in plain:
+            print(f"| {row['circuit']} | {row['steps']} | {row['compiled_two_qubit_depth']} | {row['error']:.1e} |")
 
 
 if __name__ == "__main__":

@@ -34,7 +34,8 @@ assert _spec is not None and _spec.loader is not None
 depths = sys.modules["transform_depths"] = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(depths)
 
-ROWS = {(r["circuit"], r["case"]): r for r in json.loads(depths.RECORD.read_text())["rows"]}
+RECORD = json.loads(depths.RECORD.read_text())
+ROWS = {(r["circuit"], r["case"]): r for r in RECORD["rows"]}
 CIRCUITS = {b.id: b for b in bench_circuits()}
 SLOW = {"aqc_tensor"}
 
@@ -83,7 +84,7 @@ def test_the_echo_measures_the_correlator() -> None:
     assert echo.exact_values() == pytest.approx([correlator], abs=1e-9)
 
 
-@pytest.mark.parametrize("bench", CIRCUITS.values(), ids=str)
+@pytest.mark.parametrize("bench", CIRCUITS.values(), ids=lambda b: b.id)
 def test_a_circuit_is_its_evolution_up_to_the_error_of_its_steps(bench: BenchCircuit) -> None:
     def error(steps: int) -> float:
         state = Statevector(bench.family(steps))
@@ -139,6 +140,13 @@ def test_measuring_again_gives_what_is_recorded(key: tuple[str, str]) -> None:
         assert now["moved"] == pytest.approx(then["moved"], abs=1e-6)
 
 
+@pytest.mark.parametrize("bench", CIRCUITS.values(), ids=lambda b: b.id)
+def test_the_same_formula_with_fewer_steps_is_recorded_beside_them(bench: BenchCircuit) -> None:
+    recorded = [r for r in RECORD["fewer_steps"] if r["circuit"] == bench.id]
+    for now, then in zip(depths.fewer_steps(bench), recorded, strict=True):
+        assert now == {**then, "error": pytest.approx(then["error"], abs=1e-8)}
+
+
 @pytest.mark.parametrize("circuit", CIRCUITS)
 def test_the_depth_goes_down_and_the_answer_stays(circuit: str) -> None:
     """The done-when: a measured reduction on every bench circuit, beyond what Qiskit's compiler
@@ -155,9 +163,12 @@ def test_the_depth_goes_down_and_the_answer_stays(circuit: str) -> None:
     for case in ("obp", "aqc_tensor"):
         row = ROWS[circuit, case]
         assert 0 < row["moved"] <= row["records"][0]["error_bound"]
-    # No bound here, so the comparison is with the exact evolution: not worse than before.
-    mpf = ROWS[circuit, "mpf"]
-    assert max(map(abs, mpf["error_after"])) < max(map(abs, mpf["error_before"]))
+    # No bound here, so the comparison is with the exact evolution: better than before, and
+    # far better than its deepest circuit alone.
+    mpf = max(map(abs, ROWS[circuit, "mpf"]["error_after"]))
+    assert mpf < max(map(abs, ROWS[circuit, "mpf"]["error_before"]))
+    (alone,) = [r for r in RECORD["fewer_steps"] if (r["circuit"], r["steps"]) == (circuit, 5)]
+    assert alone["compiled_two_qubit_depth"] == deepest("mpf")[1] and mpf < alone["error"] / 20
     # And what does not help is recorded as that.
     assert deepest("pytket")[0] == deepest("pytket")[1]
     assert not ROWS[circuit, "cutting"]["records"][0]["applied"]

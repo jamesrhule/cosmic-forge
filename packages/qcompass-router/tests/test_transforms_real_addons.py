@@ -19,8 +19,9 @@ import pytest
 from qiskit import QuantumCircuit
 from qiskit.quantum_info import SparsePauliOp, Statevector
 
-from qcompass_router import apply_transforms
+from qcompass_router import LocalAerAdapter, Router, RouterRequest, apply_transforms
 from qcompass_router.providers.circuits import Expectation, gate_program, to_openqasm2
+from qcompass_router.router import DEFAULT_AUTO_TRANSFORMS
 from qcompass_router.transforms import Program, auto_select_transforms, circuit_depth
 from qcompass_router.transforms.program import as_program
 
@@ -362,6 +363,23 @@ def test_records_are_json() -> None:
     for record in records:
         assert json.loads(record.model_dump_json()) == record.model_dump(mode="json")
         assert record.applied and record.runtime_ms > 0
+
+
+def test_the_router_shortens_a_circuit_too_deep_for_every_device() -> None:
+    """Nobody asked for a transform: the automatic stack, on a circuit read as counts."""
+    lines = ["OPENQASM 2.0;", 'include "qelib1.inc";', "qreg q[2];", "creg c[2];", "h q[0];"]
+    lines += ["cx q[0], q[1];", "rz(0.01) q[1];", "cx q[0], q[1];", "rx(0.01) q[0];"] * 200 + ["measure q -> c;"]
+    router = Router(providers=[LocalAerAdapter()])
+    decision, program = router.plan(RouterRequest(circuit_qasm="\n".join(lines), budget_usd=0.0))
+    records = {r.name: r for r in decision.transforms_applied}
+    assert tuple(records) == DEFAULT_AUTO_TRANSFORMS
+    assert records["pytket"].applied and records["pytket"].two_qubit_depth_before == 400
+    assert circuit_depth(program) == records["pytket"].depth_after < 20
+    assert all("has none" in records[name].notes for name in ("obp", "cutting"))
+    # A circuit short enough comes back as it was sent.
+    short = "\n".join([*lines[:9], lines[-1]])
+    decision, program = router.plan(RouterRequest(circuit_qasm=short, budget_usd=0.0))
+    assert program == short and decision.transforms_applied == []
 
 
 # ── depth ──────────────────────────────────────────────────────────────────
