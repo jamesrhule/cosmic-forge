@@ -54,15 +54,15 @@ def _url() -> str:
 
 
 def _user(conn: psycopg.Connection, email: str) -> str:
-    return str(conn.execute("insert into auth.users (email) values (%s) returning id", (email,)).fetchone()[0])
+    return str(conn.execute(
+        "insert into auth.users (email, email_confirmed_at) values (%s, now()) returning id", (email,),
+    ).fetchone()[0])
 
 
-def _as(conn: psycopg.Connection, user_id: str, *, verified: bool = False) -> None:
+def _as(conn: psycopg.Connection, user_id: str) -> None:
     """Act as a Supabase ``authenticated`` user (PostgREST's convention)."""
     conn.execute("set local role authenticated")
-    claims: dict[str, Any] = {"sub": user_id, "role": "authenticated"}
-    if verified:
-        claims["email_verified"] = True
+    claims = {"sub": user_id, "role": "authenticated"}
     conn.execute("select set_config('request.jwt.claims', %s, true)", (json.dumps(claims),))
 
 
@@ -274,13 +274,13 @@ def test_h1_tenant_slug_dev_and_uuid_shapes_are_reserved() -> None:
               "{0b9c0e1e-6a8e-4c1e-9d52-0d6a3c1b2f10}")
     for slug in shaped:
         with psycopg.connect(url) as conn:
-            _as(conn, mallory, verified=True)
+            _as(conn, mallory)
             with pytest.raises(psycopg.errors.CheckViolation):
                 conn.execute(
                     "insert into public.tenants (name, slug, created_by) values ('x', %s, %s)", (slug, mallory),
                 )
     with psycopg.connect(url) as conn:
-        _as(conn, mallory, verified=True)
+        _as(conn, mallory)
         conn.execute("insert into public.tenants (name, slug, created_by) values ('m', 'mallory-co', %s)", (mallory,))
         conn.commit()
     with psycopg.connect(url) as conn, pytest.raises(psycopg.errors.CheckViolation):
@@ -844,7 +844,8 @@ def test_sf1_sf2_queue_migration_is_reversible() -> None:
             )}
 
     assert "_job_id uuid, _worker_id text, _result jsonb, _error text" in procs()
-    # 20261102105000 replaces these bodies too, so it is rolled back first.
+    # 20261102105000 and 20261221100000 replace these bodies too, so they are rolled back first.
+    rollback("20261221100000", url)
     rollback("20261102105000", url)
     rollback("20261031200300", url)
     try:
@@ -853,7 +854,7 @@ def test_sf1_sf2_queue_migration_is_reversible() -> None:
             body = conn.execute("select prosrc from pg_proc where proname = 'reap_expired_jobs'").fetchone()[0]
         assert "job_events" not in body, "down restores the 20261031180000 janitor"
     finally:
-        assert apply_migrations(url) == ["20261031200300", "20261102105000"]
+        assert apply_migrations(url) == ["20261031200300", "20261102105000", "20261221100000"]
     assert procs() == {
         "_job_id uuid, _result jsonb, _error text",
         "_job_id uuid, _worker_id text, _result jsonb, _error text",
@@ -902,7 +903,8 @@ def test_sf4_agent_memory_is_tenant_scoped(tenants: dict[str, Any]) -> None:
         with psycopg.connect(url) as conn:
             _as(conn, user)
             assert conn.execute("select count(*) from public.agent_patches").fetchone()[0] == expected
-            assert conn.execute("select count(*) from public.agent_approval_tokens").fetchone()[0] == 0
+            with pytest.raises(psycopg.errors.InsufficientPrivilege):  # a token id is a bearer secret
+                conn.execute("select count(*) from public.agent_approval_tokens")
             conn.rollback()
 
 

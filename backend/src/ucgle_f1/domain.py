@@ -406,8 +406,10 @@ class AuditReport(_Frozen):
 
 
 ValidationStatus = Literal["match", "degraded", "miss"]
+# V1–V8 are the benchmark papers; OBS is the observed η_B (Planck 2018), which
+# no benchmark paper predicts (LEDGER, JAMES DECISION 23).
 ValidationBenchmarkId = Literal[
-    "V1", "V2", "V3", "V4", "V5", "V6", "V7", "V8"
+    "V1", "V2", "V3", "V4", "V5", "V6", "V7", "V8", "OBS"
 ]
 
 
@@ -526,7 +528,10 @@ class BenchmarkEntry(_Frozen):
     arxivId: str
     description: str
     config: RunConfig
-    expectedEta_B: float | None = None  # None: no source gives a value for this configuration
+    # The η_B to compare with, never a prediction of the cited paper (Decision 23).
+    # The API's catalogue leaves it out: no source gives a value for its configurations.
+    # The offline fixture holds the observed value or a synthetic number, as its description says.
+    expectedEta_B: float | None = None
 
 
 class BenchmarkIndex(_Frozen):

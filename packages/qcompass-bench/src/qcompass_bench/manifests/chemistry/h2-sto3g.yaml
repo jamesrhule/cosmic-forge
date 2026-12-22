@@ -22,12 +22,12 @@ payload_inline:
   spin: 0
 budget:
   metric: classical_energy
-  target: -1.1372744
+  target: -1.1372838
   tolerance: 1.0e-4
   relative: false
   notes: >-
-    H2 STO-3G FCI textbook ground-state energy. PySCF converges to
-    roughly 6-digit precision; tolerance kept well below chemical
-    accuracy (1.6 mHa) but loose enough for run-to-run stability.
-references:
-  - "10.1007/978-3-319-16729-9"
+    Computed, not a literature value: PySCF 2.14.0, RHF then FCI, at
+    this geometry (R = 0.74 Å) gives -1.13728383 Ha. Tolerance kept well
+    below chemical accuracy (1.6 mHa) but loose enough for run-to-run
+    stability.
+references: []

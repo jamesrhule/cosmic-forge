@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import statistics
 import time
 
 import pytest
@@ -56,14 +57,21 @@ def test_full_timeline_with_max_frames(client: TestClient) -> None:
 
 
 def test_full_timeline_under_150ms(client: TestClient) -> None:
-    """Latency budget for the 60-frame chemistry timeline on localhost."""
+    """Latency budget for the 60-frame chemistry timeline on localhost.
+
+    The median of nine requests: one garbage collection late in a long test
+    session can take longer than the whole budget by itself.
+    """
     # Warmup once to amortize fixture-cache + JSON serialization paths.
     client.get("/api/runs/chemistry/perf/visualization?total=60")
-    start = time.perf_counter()
-    res = client.get("/api/runs/chemistry/perf/visualization?total=60")
-    elapsed_ms = (time.perf_counter() - start) * 1000
-    assert res.status_code == 200
-    assert elapsed_ms < 150.0, f"full-timeline took {elapsed_ms:.1f} ms (>150 ms)"
+    samples_ms = []
+    for _ in range(9):
+        start = time.perf_counter()
+        res = client.get("/api/runs/chemistry/perf/visualization?total=60")
+        samples_ms.append((time.perf_counter() - start) * 1000)
+        assert res.status_code == 200
+    median_ms = statistics.median(samples_ms)
+    assert median_ms < 150.0, f"full-timeline took {median_ms:.1f} ms (>150 ms): {samples_ms}"
 
 
 def test_render_post(client: TestClient) -> None:

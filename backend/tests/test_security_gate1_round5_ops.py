@@ -42,6 +42,7 @@ from fastapi.testclient import TestClient
 from pydantic import BaseModel, ValidationError
 
 from ucgle_f1.db.migrate import apply_migrations, rollback
+from ucgle_f1.db.pytest_plugin import grant_as_older_projects_did
 from ucgle_f1.m8_agent.auth import get_auth_store
 from ucgle_f1.m8_agent.server import build_app
 
@@ -73,15 +74,15 @@ def _sql(sql: str, *params: Any) -> list[tuple[Any, ...]]:
 
 
 def _user(email: str) -> str:
-    return str(_sql("insert into auth.users (email) values (%s) returning id", email)[0][0])
+    return str(_sql("insert into auth.users (email, email_confirmed_at) values (%s, now()) returning id", email)[0][0])
 
 
 @contextmanager
 def _as(user_id: str) -> Iterator[psycopg.Connection]:
-    """A connection acting as a verified Supabase ``authenticated`` user (PostgREST's convention)."""
+    """A connection acting as a Supabase ``authenticated`` user (PostgREST's convention)."""
     with psycopg.connect(_url()) as conn:
         conn.execute("set local role authenticated")
-        claims = {"sub": user_id, "role": "authenticated", "email_verified": True}
+        claims = {"sub": user_id, "role": "authenticated"}
         conn.execute("select set_config('request.jwt.claims', %s, true)", (json.dumps(claims),))
         yield conn
 
@@ -153,6 +154,7 @@ def test_r5_a_planted_run_with_a_client_job_is_never_an_api_run(tenants: dict[st
     versions = _applied_from("20261102120000")
     for v in reversed(versions):  # back to before the origin marker, newest first
         rollback(v, _url())
+    grant_as_older_projects_did(_url())
     eve = _user("eve-planter@example.test")
     try:
         get_auth_store().add_member("globex", eve, "member")
@@ -222,6 +224,7 @@ def test_r5_a_worker_event_on_a_planted_job_is_no_api_evidence(
     versions = _applied_from("20261102120000")
     for v in reversed(versions):
         rollback(v, _url())
+    grant_as_older_projects_did(_url())
     eve = _user("eve-worker-planter@example.test")
     try:
         get_auth_store().add_member("globex", eve, "member")

@@ -29,6 +29,7 @@ from ucgle_f1.db import migrate as migrate_mod
 from ucgle_f1.db import seed_admin as seed_mod
 from ucgle_f1.db import staging
 from ucgle_f1.db.migrate import migrations_dir
+from ucgle_f1.db.pytest_plugin import grant_as_older_projects_did
 
 
 def _b64url_json(obj: dict[str, str]) -> str:
@@ -134,7 +135,7 @@ class FakeAuthAdmin:
             return httpx.Response(200, json={"aud": "authenticated", "users": []})
         rows = _sql(
             self.db_url,
-            "select id, email, email_confirmed_at from auth.users"
+            "select id, email, email_confirmed_at, raw_app_meta_data from auth.users"
             " where %s = '' or email ilike '%%' || %s || '%%'"
             " order by created_at desc, id limit %s offset %s",
             flt,
@@ -147,6 +148,7 @@ class FakeAuthAdmin:
                 "id": str(r[0]),
                 "email": r[1],
                 "email_confirmed_at": r[2] and r[2].isoformat(),
+                "app_metadata": r[3],
                 "aud": "authenticated",
             }
             for r in rows
@@ -165,6 +167,8 @@ class FakeAuthAdmin:
                     "msg": "A user with this email address has already been registered",
                 },
             )
+        # adminUserCreate merges the caller's app_metadata into its own two keys.
+        app_metadata = {"provider": "email", "providers": ["email"], **body.get("app_metadata", {})}
         if self.detached:
             user = {
                 "id": str(uuid.uuid4()),
@@ -175,10 +179,11 @@ class FakeAuthAdmin:
             return httpx.Response(200, json=user)
         row = _sql(
             self.db_url,
-            "insert into auth.users (email, email_confirmed_at)"
-            " values (%s, case when %s then now() end) returning id, email_confirmed_at",
+            "insert into auth.users (email, email_confirmed_at, raw_app_meta_data)"
+            " values (%s, case when %s then now() end, %s::jsonb) returning id, email_confirmed_at",
             email,
             bool(body.get("email_confirm")),
+            json.dumps(app_metadata),
         )[0]
         return httpx.Response(
             200,
@@ -233,7 +238,9 @@ def test_seed_creates_the_admin_once_with_no_password_and_grants_the_role() -> N
     assert rc == 0, err
 
     assert len(fake.created) == 1
-    assert fake.created[0] == {"email": DECISION_20_EMAIL, "email_confirm": True}  # no password
+    assert fake.created[0] == {  # no password; marked as this job's, where only a service key can write
+        "email": DECISION_20_EMAIL, "email_confirm": True, "app_metadata": {seed_mod.SEED_MARK: True},
+    }
     rows = _sql(db, "select id, email, email_confirmed_at from auth.users")
     assert len(rows) == 1
     user_id, email, confirmed_at = rows[0]
@@ -274,38 +281,110 @@ def test_seed_is_idempotent_on_rerun() -> None:
     )
 
 
-def test_seed_reuses_a_user_who_signed_up_and_leaves_it_unchanged() -> None:
+def _account(
+    db: str, *, confirmed: bool, metadata: dict[str, Any] | None = None, email: str = DECISION_20_EMAIL
+) -> str:
+    """An Auth user that was there before the seed ran."""
+    return str(
+        _sql(
+            db,
+            "insert into auth.users (email, email_confirmed_at, raw_app_meta_data, raw_user_meta_data)"
+            " values (%s, case when %s then now() end, %s::jsonb, %s::jsonb) returning id",
+            email,
+            confirmed,
+            json.dumps({"provider": "email", "providers": ["email"], **(metadata or {})}),
+            # What the account's holder can write; never proof.
+            json.dumps({"email_verified": True, seed_mod.SEED_MARK: True}),
+        )[0][0]
+    )
+
+
+_REFUSED = (
+    "admin seed failed: an Auth user with the admin email already exists and {why}, so whoever "
+    "registered it could hold the admin role; nothing was granted or changed. Delete that user in "
+    "the Supabase dashboard (Authentication > Users) and run this job again: it creates the admin "
+    "itself\n"
+)
+_UNCONFIRMED = "its email address is not confirmed"
+_NOT_OURS = "this job did not create it"
+
+
+@pytest.mark.parametrize(
+    ("confirmed", "metadata", "why"),
+    [
+        (False, None, _UNCONFIRMED),
+        (True, None, _NOT_OURS),
+        (True, {seed_mod.SEED_MARK: "true"}, _NOT_OURS),  # only what the seed writes
+        (False, {seed_mod.SEED_MARK: True}, _UNCONFIRMED),
+    ],
+)
+@pytest.mark.parametrize("found_by", ["lookup", "create"])
+def test_seed_refuses_an_account_it_did_not_create(
+    confirmed: bool, metadata: dict[str, Any] | None, why: str, found_by: str
+) -> None:
+    """Whoever registered the admin's address first knows that account's password. The seed made
+    them admin, "unchanged"; a click on the confirmation link would have let them in."""
     db = _test_db()
-    user_id = _sql(
-        db, "insert into auth.users (email) values (%s) returning id", DECISION_20_EMAIL.upper()
-    )[0][0]
+    user_id = _account(
+        db, confirmed=confirmed, metadata=metadata, email=DECISION_20_EMAIL.capitalize()
+    )
+    before = _sql(db, "select * from auth.users")
+    fake = FakeAuthAdmin(db)
+    # "create": it appears between the lookup and the create, or the filter missed it.
+    fake.ignore_filter_once = found_by == "create"
+    rc, out, err = _run(["seed-admin"], _env(db), fake)
+    assert (rc, out) == (1, "")
+    assert err == _REFUSED.format(why=why)
+    assert DECISION_20_EMAIL not in err.lower() and user_id not in err  # names no address
+    assert _counts(db) == (1, 0)
+    assert _sql(db, "select * from auth.users") == before
+    assert {r.method for r in fake.requests} == ({"GET"} if found_by == "lookup" else {"GET", "POST"})
+    # What the message says works: with that user gone, the seed creates the admin itself.
+    _sql(db, "delete from auth.users where id = %s", user_id)
+    rc, out, err = _run(["seed-admin"], _env(db), fake)
+    assert rc == 0, err
+    assert _counts(db) == (1, 1) and user_id not in out
+
+
+def test_seed_does_not_take_a_confirmed_phone_for_a_confirmed_email() -> None:
+    """Supabase Auth's confirmed_at is the earlier of the email's and the phone's."""
+    user = {"confirmed_at": "2026-12-21T00:00:00Z", "phone_confirmed_at": "2026-12-21T00:00:00Z",
+            "app_metadata": {seed_mod.SEED_MARK: True}}
+    assert not seed_mod.email_confirmed(user)
+    with pytest.raises(seed_mod.SeedError, match=_UNCONFIRMED):
+        seed_mod.check_existing_account(user, is_admin=True)
+
+
+def test_seed_finishes_what_an_interrupted_run_started() -> None:
+    """The user was created and the role insert failed: the next run grants it to that account."""
+    db = _test_db()
+    user_id = _account(db, confirmed=True, metadata={seed_mod.SEED_MARK: True})
     fake = FakeAuthAdmin(db)
     rc, out, err = _run(["seed-admin"], _env(db), fake)
     assert rc == 0, err
     assert fake.created == []
-    assert all(r.method == "GET" for r in fake.requests)
-    assert _sql(db, "select email, email_confirmed_at from auth.users") == [
-        (DECISION_20_EMAIL.upper(), None)
-    ]
-    assert _sql(db, "select public.has_role(%s, 'admin')", user_id) == [(True,)]
-    assert out.startswith(
-        f"admin user {user_id}: already present, unchanged (email confirmed: no)\n"
+    assert _counts(db) == (1, 1)
+    assert out == (
+        f"admin user {user_id}: already present, unchanged (email confirmed: yes)\n"
+        "admin role: granted (public.user_roles, as database role service_role)\n"
     )
 
 
-def test_seed_handles_email_exists_from_the_create() -> None:
-    """The user appears between the lookup and the create (or the filter missed it)."""
+@pytest.mark.parametrize("found_by", ["lookup", "create"])
+def test_seed_leaves_an_account_that_already_is_admin_unchanged(found_by: str) -> None:
+    """The admin claimed the role in the app (claim_admin): there is nothing to grant."""
     db = _test_db()
-    user_id = _sql(
-        db, "insert into auth.users (email) values (%s) returning id", DECISION_20_EMAIL
-    )[0][0]
+    user_id = _account(db, confirmed=True)
+    _sql(db, "insert into public.user_roles (user_id, role) values (%s, 'admin')", user_id)
     fake = FakeAuthAdmin(db)
-    fake.ignore_filter_once = True
+    fake.ignore_filter_once = found_by == "create"
     rc, out, err = _run(["seed-admin"], _env(db), fake)
     assert rc == 0, err
-    assert len(fake.created) == 1  # answered 422 email_exists, nothing created
     assert _counts(db) == (1, 1)
-    assert out.startswith(f"admin user {user_id}: already present, unchanged")
+    assert out == (
+        f"admin user {user_id}: already present, unchanged (email confirmed: yes)\n"
+        "admin role: already held, unchanged (public.user_roles, as database role service_role)\n"
+    )
 
 
 def test_seed_pages_through_the_user_list(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -892,7 +971,7 @@ def test_seed_names_the_stray_user_when_it_cannot_delete_it() -> None:
 
 def test_seed_never_deletes_a_user_it_did_not_create(monkeypatch: pytest.MonkeyPatch) -> None:
     db = _test_db()
-    _sql(db, "insert into auth.users (email) values (%s)", DECISION_20_EMAIL)
+    _account(db, confirmed=True, metadata={seed_mod.SEED_MARK: True})  # an earlier run's
     fake = FakeAuthAdmin(db)
 
     def refuse(_url: str, user_id: str) -> tuple[bool, str]:
@@ -947,7 +1026,9 @@ def _refusal(n: int, kinds: str) -> str:
 
 
 def _user(db: str, email: str) -> str:
-    return str(_sql(db, "insert into auth.users (email) values (%s) returning id", email)[0][0])
+    return str(
+        _sql(db, "insert into auth.users (email, email_confirmed_at) values (%s, now()) returning id", email)[0][0]
+    )
 
 
 def _tenant(db: str, slug: str, owner: str) -> str:
@@ -966,10 +1047,10 @@ def _member(db: str, tenant: str, user: str, role: str) -> None:
 
 @contextmanager
 def _as_user(db: str, user_id: str) -> Iterator[psycopg.Connection]:
-    """A connection acting as a verified ``authenticated`` user (PostgREST's convention)."""
+    """A connection acting as an ``authenticated`` user (PostgREST's convention)."""
     with psycopg.connect(db) as conn:
         conn.execute("set local role authenticated")
-        claims = {"sub": user_id, "role": "authenticated", "email_verified": True}
+        claims = {"sub": user_id, "role": "authenticated"}
         conn.execute("select set_config('request.jwt.claims', %s, true)", (json.dumps(claims),))
         yield conn
 
@@ -985,6 +1066,7 @@ def _rolled_back_from(db: str, version: str) -> Iterator[None]:
     )]
     for v in reversed(versions):
         migrate_mod.rollback(v, db)
+    grant_as_older_projects_did(db)
     try:
         yield
     finally:

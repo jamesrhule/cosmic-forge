@@ -8,13 +8,24 @@ flips each domain to DELIVERED._
 
 QCompass is a vendor-neutral protocol layer + router + benchmark
 harness + frontend visualizer for quantum + classical research.
-The reference cosmology kernel (UCGLE-F1) reproduces the
-Kawai-Kim 2024 V1-V8 recovery suite at the frozen
-`ucglef1-v1.0.0` tag. Seven additional domain plugins (chemistry,
-condensed matter, high-energy physics, nuclear, AMO, gravity,
-statistical mechanics) follow the same protocol contract, share
-the cost-aware router and the bundled-manifest leaderboard, and
-flow into a single particle-research-aware visualizer.
+The reference cosmology kernel (UCGLE-F1) computes chiral
+gravitational-wave modes on a natural-inflation background with
+Kawai and Kim's potential [`qcompass-cosmology-kawaikim-2019`],
+and the gravitational lepton number with a fourth-order adiabatic
+subtraction [`kamada-2020`]. A second route to that number, with its
+own mode solver but the same background, quantisation and
+counterterm, agrees with the first to 5.4e-7, 1.8e-7 and 1.75e-6 at
+the kernel's three precision settings
+(`docs/build/evidence/P1-04.md`). The kernel publishes no baryon
+asymmetry η_B: the lepton number is not yet converged at the UV end
+of the momentum band, so η_B is refused with that reason. The value
+it would be compared with, 6.1e-10, is the observed one
+[`planck-2018-vi`]; Kawai and Kim give no η_B value. Seven
+additional domain plugins (chemistry, condensed matter, high-energy
+physics, nuclear, AMO, gravity, statistical mechanics) follow the
+same protocol contract, share the cost-aware router and the
+bundled-manifest leaderboard, and flow into a single
+particle-research-aware visualizer.
 
 ## 1. Introduction
 
@@ -38,9 +49,11 @@ flow into a single particle-research-aware visualizer.
 ## 3. Domains
 
 For each domain: kinds, classical reference, per-domain audit
-contract. Tables of pinned numerical results (η_B for cosmology,
-chiral condensate for HEP, etc.) cite the per-domain references
-in the bibliography.
+contract. Tables of pinned numerical results (chiral condensate for
+HEP, etc.) cite the per-domain references in the bibliography. The
+cosmology table will hold mechanism quantities only, once P1-08 lands
+with its committed script; it will have no η_B row while the kernel
+refuses η_B (`docs/build/evidence/P1-04.md`).
 
 ## 4. Phase-3 verdict pipeline
 
@@ -66,8 +79,9 @@ audit trail.
 
 ## References
 
-See `references.bib`. Per-domain entries match the verdict
-pipeline's `qcompass-<domain>` namespace.
+See `references.bib`. Peer-reviewed per-domain entries match the
+verdict pipeline's `qcompass-<domain>` namespace; preprints and method
+references have keys outside it.
 
 ---
 

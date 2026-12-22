@@ -1,12 +1,13 @@
 # Cosmology — Kawai-Kim natural-inflation baseline.
-# Targets the V2 (Kawai & Kim 1702.07689 / PLB 789, 145, 2019)
-# observed baryon-asymmetry value.
+# The potential is Kawai & Kim's (arXiv:1702.07689, Phys. Lett. B 789, 145, 2019).
+# The η_B it is compared with is the observed one (Planck 2018), not theirs.
 id: kawai-kim-natural
 name: Kawai-Kim natural inflation baseline
 domain: cosmology
 kind: bundled_manifest
 description: |
-  V2 (Kawai-Kim 1702.07689) sGB-CS gravitational-leptogenesis baseline.
+  Natural inflation with Kawai & Kim's potential (arXiv:1702.07689) and
+  UCGLE-F1's own sGB-CS couplings. The paper gives no η_B value.
   The bench loads the existing cosmic-forge run fixture and routes it
   through the cosmology.ucglef1 plugin for re-execution.
 qcompass_simulation: cosmology.ucglef1
@@ -17,7 +18,9 @@ budget:
   tolerance: 0.10
   relative: true
   notes: >-
-    Target band: 10% relative error around the observed
-    cosmological baryon asymmetry η_B = 6.1×10⁻¹⁰.
+    Reference: the observed baryon asymmetry η_B = 6.1×10⁻¹⁰ (Planck 2018,
+    arXiv:1807.06209, Table 2, Ω_b h² = 0.02237 ± 0.00015), 10% relative
+    band. It is not a prediction or recovery target of arXiv:1702.07689.
 references:
   - "1702.07689"
+  - "1807.06209"

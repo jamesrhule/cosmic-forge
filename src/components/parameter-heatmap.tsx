@@ -14,7 +14,8 @@ export interface ParameterHeatmapProps {
 
 /**
  * Custom-SVG ξ × θ heatmap. Color scale is log-distance from the
- * Planck-band center (default 6.1×10⁻¹⁰), perceptually uniform within a
+ * Planck-band center (default 6.1×10⁻¹⁰, the observed η_B, Planck 2018),
+ * perceptually uniform within a
  * ±2 decade window.
  */
 export function ParameterHeatmap({

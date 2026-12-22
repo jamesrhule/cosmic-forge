@@ -328,17 +328,17 @@
     "benchmarks": [
       {
         "id": "V1",
-        "label": "Adshead-Martinec 2013 chirality",
-        "arxivId": "1308.4399",
+        "label": "Adshead-Martinec-Wyman 2013 chirality (synthetic target)",
+        "arxivId": "1301.2598",
         "target": 0.78,
         "observed": 0.7544,
         "relativeError": 0.0328,
         "status": "match"
       },
       {
-        "id": "V2",
-        "label": "Kawai-Kim natural \u03b7_B",
-        "arxivId": "1702.07689",
+        "id": "OBS",
+        "label": "Observed \u03b7_B (Planck 2018)",
+        "arxivId": "1807.06209",
         "target": 6.1e-10,
         "observed": 5.769e-10,
         "relativeError": 0.0542,
@@ -346,8 +346,8 @@
       },
       {
         "id": "V3",
-        "label": "Bastero-Gil GB inflation",
-        "arxivId": "1607.04489",
+        "label": "Gauss-Bonnet inflation (synthetic target, no source)",
+        "arxivId": "",
         "target": 0.31,
         "observed": 0.2962,
         "relativeError": 0.0446,
@@ -355,8 +355,8 @@
       },
       {
         "id": "V4",
-        "label": "Maleknejad-Sheikh CS axion",
-        "arxivId": "1208.4173",
+        "label": "Maleknejad-Noorbala-Sheikh-Jabbari 2012 (synthetic target)",
+        "arxivId": "1208.2807",
         "target": 0.0012,
         "observed": 0.001087,
         "relativeError": 0.0942,
@@ -364,8 +364,8 @@
       },
       {
         "id": "V5",
-        "label": "ULYSSES leptogenesis baseline",
-        "arxivId": "2007.10977",
+        "label": "ULYSSES leptogenesis baseline (synthetic target)",
+        "arxivId": "2007.09150",
         "target": 6.05e-10,
         "observed": 5.563e-10,
         "relativeError": 0.0805,
@@ -373,7 +373,7 @@
       },
       {
         "id": "V6",
-        "label": "Planck ns recovery",
+        "label": "Observed n_s (Planck 2018)",
         "arxivId": "1807.06209",
         "target": 0.965,
         "observed": 0.8918,
@@ -391,7 +391,7 @@
       },
       {
         "id": "V8",
-        "label": "Reheating consistency",
+        "label": "Reheating consistency (synthetic target)",
         "arxivId": "2412.09490",
         "target": 1.0,
         "observed": 0.9199,

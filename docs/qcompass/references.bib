@@ -4,30 +4,45 @@
 % citation key starts with `qcompass-<domain>` to satisfy the
 % "peer-reviewed citation" criterion. New domains MUST add at least
 % one such entry before they can flip to DELIVERED.
+%
+% Every entry was checked against arXiv (or the publisher's DOI) on
+% 2026-12-21 (LEDGER, JAMES DECISION 23). A preprint with no journal
+% version gets a key outside that namespace, so it cannot count as a
+% peer-reviewed citation.
 
-@article{qcompass-cosmology-kawaikim-2024,
-  author  = {Kawai, H. and Kim, J. E.},
-  title   = {sGB-CS gravitational leptogenesis: V1-V8 recovery suite},
-  journal = {Phys. Rev. D},
-  volume  = {110},
-  pages   = {123456},
-  year    = {2024},
-  note    = {Anchors the frozen UCGLE-F1 v1.0.0 reference run.}
+@article{qcompass-cosmology-kawaikim-2019,
+  author  = {Kawai, Shinsuke and Kim, Jinsu},
+  title   = {Gauss-Bonnet Chern-Simons gravitational wave leptogenesis},
+  journal = {Phys. Lett. B},
+  volume  = {789},
+  pages   = {145},
+  year    = {2019},
+  doi     = {10.1016/j.physletb.2018.12.019},
+  eprint  = {1702.07689},
+  archivePrefix = {arXiv},
+  note    = {Mechanism reference for UCGLE-F1's sGB-CS couplings. The
+             paper gives no eta_B value and UCGLE-F1 does not
+             reproduce one.}
 }
 
-@article{qcompass-chemistry-h2-fci-2021,
-  author  = {Lee, J. and others},
+@article{qcompass-chemistry-femoco-thc-2021,
+  author  = {Lee, Joonho and Berry, Dominic W. and Gidney, Craig and
+             Huggins, William J. and McClean, Jarrod R. and
+             Wiebe, Nathan and Babbush, Ryan},
   title   = {Even More Efficient Quantum Computations of Chemistry
              Through Tensor Hypercontraction},
   journal = {PRX Quantum},
   volume  = {2},
   pages   = {030305},
   year    = {2021},
-  doi     = {10.1103/PRXQuantum.2.030305}
+  doi     = {10.1103/PRXQuantum.2.030305},
+  eprint  = {2011.03494},
+  archivePrefix = {arXiv}
 }
 
 @article{qcompass-hep-schwinger-2024,
-  author  = {Farrell, R. C. and others},
+  author  = {Farrell, Roland C. and Illa, Marc and
+             Ciavarella, Anthony N. and Savage, Martin J.},
   title   = {Scalable Circuits for Preparing Ground States on
              Digital Quantum Computers: The Schwinger Model
              Vacuum on 100 Qubits},
@@ -35,52 +50,131 @@
   volume  = {5},
   pages   = {020315},
   year    = {2024},
-  eprint  = {2401.04188},
-  archivePrefix = {arXiv},
+  doi     = {10.1103/PRXQuantum.5.020315},
+  eprint  = {2308.04481},
+  archivePrefix = {arXiv}
 }
 
 @article{qcompass-nuclear-0nbb-2026,
-  author  = {Chernyshev, S. and others},
-  title   = {Lepton-number-violation toy from a 1+1D quantum
-             simulator},
+  author  = {Chernyshev, Ivan A. and Farrell, Roland C. and
+             Illa, Marc and Savage, Martin J. and others},
+  title   = {Pathfinding quantum simulations of neutrinoless
+             double-$\beta$ decay},
   journal = {Nature Communications},
   volume  = {17},
-  pages   = {68536},
+  pages   = {1826},
   year    = {2026},
-  doi     = {10.1038/s41467-026-68536-8}
+  doi     = {10.1038/s41467-026-68536-8},
+  eprint  = {2506.05757},
+  archivePrefix = {arXiv}
 }
 
-@article{qcompass-condmat-otoc-2023,
-  author  = {Maldacena, J. and Stanford, D. and Yang, Z.},
-  title   = {Out-of-time-order correlators and the chaos bound},
+@article{qcompass-condmat-otoc-2016,
+  author  = {Maldacena, Juan and Shenker, Stephen H. and
+             Stanford, Douglas},
+  title   = {A bound on chaos},
   journal = {J. High Energy Phys.},
-  year    = {2023},
+  volume  = {2016},
+  number  = {8},
+  pages   = {106},
+  year    = {2016},
+  doi     = {10.1007/JHEP08(2016)106},
+  eprint  = {1503.01409},
+  archivePrefix = {arXiv},
   note    = {Reference for the OTOC butterfly heatmap audit.}
 }
 
 @article{qcompass-amo-rydberg-2022,
-  author  = {Ebadi, S. and others},
+  author  = {Ebadi, Sepehr and Keesling, Alexander and
+             Cain, Madelyn and others},
   title   = {Quantum optimization of maximum independent set
              using Rydberg atom arrays},
   journal = {Science},
   volume  = {376},
   pages   = {1209},
-  year    = {2022}
+  year    = {2022},
+  doi     = {10.1126/science.abo6587},
+  eprint  = {2202.09372},
+  archivePrefix = {arXiv}
 }
 
-@article{qcompass-gravity-syk-2020,
-  author  = {Xu, S. and Susskind, L.},
-  title   = {Sparse SYK and traversable wormholes},
-  journal = {arXiv:2008.02303},
-  year    = {2020}
-}
-
-@article{qcompass-statmech-qae-2021,
-  author  = {Suzuki, Y. and others},
-  title   = {Iterative quantum amplitude estimation without phase
-             estimation},
+@article{qcompass-statmech-qae-2020,
+  author  = {Suzuki, Yohichi and Uno, Shumpei and Raymond, Rudy and
+             Tanaka, Tomoki and Onodera, Tamiya and
+             Yamamoto, Naoki},
+  title   = {Amplitude estimation without phase estimation},
   journal = {Quantum Inf. Process.},
-  volume  = {20},
-  pages   = {1},
-  year    = {2021}
+  volume  = {19},
+  pages   = {75},
+  year    = {2020},
+  doi     = {10.1007/s11128-019-2565-2},
+  eprint  = {1904.10246},
+  archivePrefix = {arXiv}
+}
+
+% Preprints (no journal version found): not counted as peer-reviewed.
+
+@misc{preprint-sparse-syk-2020,
+  author  = {Xu, Shenglong and Susskind, Leonard and Su, Yuan and
+             Swingle, Brian},
+  title   = {A Sparse Model of Quantum Holography},
+  year    = {2020},
+  eprint  = {2008.02303},
+  archivePrefix = {arXiv}
+}
+
+@misc{preprint-maleknejad-2024,
+  author  = {Maleknejad, Azadeh},
+  title   = {Gravitational ABJ Anomaly, Stochastic Matter Production,
+             and Leptogenesis},
+  year    = {2024},
+  eprint  = {2412.09490},
+  archivePrefix = {arXiv}
+}
+
+% Methods and data the preprint draft cites.
+
+@article{kamada-2020,
+  author  = {Kamada, Kohei and Kume, Jun'ya and Yamada, Yusuke},
+  title   = {Renormalization in gravitational leptogenesis with
+             pseudo-scalar-tensor coupling},
+  journal = {J. Cosmol. Astropart. Phys.},
+  volume  = {2020},
+  number  = {10},
+  pages   = {030},
+  year    = {2020},
+  doi     = {10.1088/1475-7516/2020/10/030},
+  eprint  = {2007.08029},
+  archivePrefix = {arXiv}
+}
+
+@article{planck-2018-vi,
+  author  = {{Planck Collaboration} and Aghanim, N. and others},
+  title   = {Planck 2018 results. VI. Cosmological parameters},
+  journal = {Astron. Astrophys.},
+  volume  = {641},
+  pages   = {A6},
+  year    = {2020},
+  doi     = {10.1051/0004-6361/201833910},
+  eprint  = {1807.06209},
+  archivePrefix = {arXiv},
+  note    = {Table 2 (TT,TE,EE+lowE+lensing): baryon density
+             0.02237 +/- 0.00015, from which the observed baryon
+             asymmetry 6.1e-10 follows.}
+}
+
+@article{fields-2020,
+  author  = {Fields, Brian D. and Olive, Keith A. and Yeh, Tsung-Han
+             and Young, Charles},
+  title   = {Big-Bang Nucleosynthesis After Planck},
+  journal = {J. Cosmol. Astropart. Phys.},
+  volume  = {2020},
+  number  = {03},
+  pages   = {010},
+  year    = {2020},
+  doi     = {10.1088/1475-7516/2020/03/010},
+  eprint  = {1912.01132},
+  archivePrefix = {arXiv},
+  note    = {Eq. A24 converts the baryon density to the
+             baryon-to-photon ratio.}
 }

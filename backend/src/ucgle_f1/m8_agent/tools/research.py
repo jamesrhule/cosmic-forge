@@ -79,8 +79,8 @@ def propose_experiments(
     steps = [
         "scan couplings.xi over [1e-4, 1e-2] at fixed θ_grav",
         "cross-check F_GB stability with precision='high'",
-        "compare η_B against V2 (Kawai-Kim) at matched T_reh",
-        "check S10 ghost bound along the scan diagonal",
+        "compare η_B with the observed value (Planck 2018) at matched T_reh",
+        "check S10 (ghost check, |β|² proxy) along the scan diagonal",
         "integrate ΔQ_A from Ω_gw^±(q,τ) for the V4 cross-check",
     ]
     citations = [b["arxivId"] for b in _bib()["benchmarks"]]
@@ -171,7 +171,8 @@ def summarize_literature(topic: str, k: int = 5) -> LiteratureSummary:
     ]
     summary = (
         f"{len(entries)} references covering {topic}. "
-        "Primary benchmark V2 (Kawai-Kim 1702.07689) sets the η_B target."
+        "V2 (Kawai-Kim, arXiv:1702.07689) is the mechanism benchmark and gives no η_B "
+        "value; the η_B reference is the observed one (Planck 2018, arXiv:1807.06209)."
     )
     return LiteratureSummary(topic=topic, entries=entries, summary=summary)
 
