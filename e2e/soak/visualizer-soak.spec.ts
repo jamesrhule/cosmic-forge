@@ -7,7 +7,8 @@
  * - the run's page, in Chromium: its JavaScript heap must not grow;
  * - a viewer that keeps up: it must miss nothing, and stay under 150 ms;
  * - a viewer that stops reading: it must lose frames, and be told how many;
- * - a socket nobody drains, as of a laptop that fell asleep: the server drops it.
+ * - a socket nobody drains, as of a laptop that fell asleep: it must cost nobody else
+ *   anything, and the server gives it up.
  *
  * The API's resident memory must not grow either. What is allowed is a tenth of what one
  * viewer is sent in that time, so a server or a page that kept its frames would not pass.
@@ -69,13 +70,12 @@ function viewer(run: string, reads: boolean) {
   return { seen, resume };
 }
 
-/** A connection that answers nothing and drains nothing, opened again when the server drops it. */
+/** A connection that answers nothing and drains nothing; opened again should it end. */
 function asleep(run: string) {
   const { hostname, port } = new URL(LIVE_API_URL);
-  const state = { opened: 0, stop: false };
+  const state = { stop: false };
   const open = () => {
     if (state.stop) return;
-    state.opened++;
     const socket = connect(Number(port), hostname, () => {
       socket.write(
         `GET ${path(run)} HTTP/1.1\r\nHost: ${hostname}:${port}\r\nUpgrade: websocket\r\n` +
@@ -164,7 +164,7 @@ test(`streaming for ${SECONDS} s grows nothing`, async ({ page }, info) => {
     `API memory ${growth("server").toFixed(1)} MB more, page heap ${growth("heap").toFixed(1)} MB more, ` +
       `last quarter against the first after ${WARM_UP_S} s`,
     `the stalled viewer got ${window} frames and missed ${missed}`,
-    `the sleeping one was dropped ${sleeping.opened - 1} times`,
+    `a socket nobody drained was open too`,
   ].join("; ");
   info.annotations.push({ type: "soak", description: said });
   console.log(said);

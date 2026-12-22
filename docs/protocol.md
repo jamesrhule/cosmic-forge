@@ -84,6 +84,7 @@ done: their stream waits, then replays the frames that were baked.
   only while the first burst is under way and it has not reported yet). One that never reports is sent
   everything as fast as its socket takes it.
 
+- **A socket nobody drains,** as of a laptop that fell asleep, is given up after 60 seconds in which it took nothing.
 - **In the page.** What it has not read yet is bounded too (512 frames), and it draws at a rate that leaves its thread free.
 
 `GET /metrics` counts `qcompass_viz_frames_sent_total` and `qcompass_viz_frames_dropped_total` per domain.

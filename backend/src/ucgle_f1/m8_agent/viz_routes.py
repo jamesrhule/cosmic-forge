@@ -56,6 +56,10 @@ WINDOW_FRAMES = 128
 STATS_SECONDS = 1.0
 # How long the socket stays open for the client to close it, once everything is sent.
 CLOSE_GRACE_SECONDS = 30.0
+# A viewer whose socket takes nothing for this long is gone, whatever the connection says:
+# a laptop that fell asleep. The server's own keepalive closes such a connection only when
+# its buffer has drained, which it never does.
+SEND_SECONDS = 60.0
 
 _NOT_EXPORTED = "What the run computed could not be exported for drawing."
 
@@ -167,12 +171,12 @@ def mount_viz_routes(app: FastAPI) -> None:
                 return
             if (exc := stream.exception()) is not None:
                 log.warning("the visualization stream of run %s failed", rec.id, exc_info=exc)
-                await websocket.close(code=1011)
+                await _close(websocket, 1011)
                 return
             # Everything is sent; the client closes when it has it.
             done, _ = await asyncio.wait({gone}, timeout=CLOSE_GRACE_SECONDS)
             if not done:
-                await websocket.close(code=1000)
+                await _close(websocket, 1000)
         finally:
             for task in (gone, stream):
                 task.cancel()
@@ -217,6 +221,15 @@ async def _send(websocket: WebSocket, type_: Any, payload: dict[str, Any], *, se
     await websocket.send_bytes(protocol.encode(protocol.envelope(type_, seq=seq, tau=tau, payload=payload)))
 
 
+async def _close(websocket: WebSocket, code: int) -> None:
+    """Close, without waiting for ever for a client that takes nothing."""
+    try:
+        async with asyncio.timeout(5.0):
+            await websocket.close(code=code)
+    except TimeoutError:
+        log.info("a visualization socket could not be closed; its client reads nothing")
+
+
 async def _stream(websocket: WebSocket, rec: RunRecord, window: _Window) -> None:
     """A run's frames: as they are computed while it is not over, else the baked ones."""
     try:
@@ -234,7 +247,7 @@ async def _stream(websocket: WebSocket, rec: RunRecord, window: _Window) -> None
             counts = live
     except HTTPException as exc:
         await _send(websocket, "error", {"message": str(exc.detail)})
-        await websocket.close(code=1011)
+        await _close(websocket, 1011)
         return
     frames = body.pop("frames")
     await _send(websocket, "header", body)
@@ -345,14 +358,19 @@ async def _follow(
                 metrics.add_viz_frames(domain=domain, dropped=viewer.dropped - told)
                 told, told_at = viewer.dropped, time.monotonic()
                 await _send(websocket, "stats", counts())
-            await websocket.send_bytes(entry.data)
+            try:
+                async with asyncio.timeout(SEND_SECONDS):
+                    await websocket.send_bytes(entry.data)
+            except TimeoutError:
+                await _close(websocket, 1011)
+                return None
             metrics.add_viz_frames(domain=domain, sent=1)
             # A send that finds room in the socket's buffer doesn't yield: in a burst nobody
             # else would have a turn, and what this viewer says it has read would go unheard.
             await asyncio.sleep(0)
         if feed.log.closed != "over":
             await _send(websocket, "error", {"code": "STREAM_ABORTED", "message": feed.log.closed, **counts()})
-            await websocket.close(code=1011)
+            await _close(websocket, 1011)
             return None
         return counts()
     finally:

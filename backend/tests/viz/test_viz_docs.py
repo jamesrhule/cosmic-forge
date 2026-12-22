@@ -56,10 +56,11 @@ def test_the_protocol_names_every_route_and_no_other() -> None:
 
 def test_the_protocol_names_every_message_type_and_the_numbers_of_the_code() -> None:
     table = PROTOCOL.split("## Messages")[1].split("## A run that")[0]
-    assert set(re.findall(r"^\| `(\w+)` \|", table, re.M)) - {"type"} == set(get_args(protocol.MessageType))
+    assert set(re.findall(r"^\| `(\w+)`\s*\|", table, re.M)) - {"type"} == set(get_args(protocol.MessageType))
     for said in (
         f"every {viz_routes.LIVE_POLL_SECONDS:g} s", f"at most {stream.CAPACITY} messages",
         f"at most {viz_routes.WINDOW_FRAMES} frames", f"for {viz_routes.CLOSE_GRACE_SECONDS:g} seconds",
+        f"after {viz_routes.SEND_SECONDS:g} seconds in which",
         principal.WS_PROTOCOL, "qcompass.bearer.", "qcompass.tenant.",
     ):
         assert said in PROTOCOL, said

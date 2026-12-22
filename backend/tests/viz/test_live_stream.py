@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import os
 import subprocess
 import sys
@@ -28,7 +29,7 @@ from cosmic_forge_viz import live
 from cosmic_forge_viz.live import END, HEADER
 from cosmic_forge_viz.protocol import decode, encode, envelope
 from ucgle_f1 import jobs
-from ucgle_f1.jobs import Job, JobQueue
+from ucgle_f1.jobs import Job, JobQueue, reset_queue
 from ucgle_f1.m8_agent import viz_routes
 from ucgle_f1.m8_agent.auth import get_auth_store
 from ucgle_f1.m8_agent.observability import get_metrics_registry, reset_metrics_registry
@@ -233,6 +234,39 @@ def test_a_viewer_that_stops_reading_gets_a_window_and_no_more(client: TestClien
                 stalled.send_text(text)
             assert decode(stalled.receive_bytes())["seq"] == 1402
             assert queue.set_run_status("run_stalled", "failed", **lease)
+
+
+def test_a_socket_that_takes_nothing_is_given_up(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A laptop that fell asleep: the connection is there, and no send to it ever ends."""
+    queue, job, lease = claimed("run_asleep", "acme")
+    assert queue.store_live("run_asleep", [frame(i, i + 1) for i in range(5)], **lease)
+    monkeypatch.setattr(viz_routes, "SEND_SECONDS", 0.2)
+    reset_queue()
+
+    class Asleep:
+        taken = 0
+        closing = False
+
+        async def send_bytes(self, _data: bytes) -> None:
+            if self.taken == 2:   # the header and one frame fit its buffer
+                await asyncio.Event().wait()
+            self.taken += 1
+
+        async def close(self, code: int) -> None:
+            self.closing = code == 1011
+            await asyncio.Event().wait()
+
+    async def scenario() -> tuple[Any, Asleep, int]:
+        socket, rec = Asleep(), queue.get_run("run_asleep", tenant_uuid=job.tenant_id)
+        assert rec is not None
+        ended = await asyncio.wait_for(viz_routes._follow(
+            socket, rec, {"status": "not-baked", "pending": True, "frames": []}, viz_routes._Window(),  # type: ignore[arg-type]
+        ), 20)
+        (feed,) = viz_routes._Feed._open.values()
+        return ended, socket, feed.log.viewers
+
+    ended, socket, viewers = asyncio.run(scenario())
+    assert ended is None and socket.closing and viewers == 0
 
 
 def test_two_viewers_share_one_reader(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
