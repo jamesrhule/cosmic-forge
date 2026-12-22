@@ -40,7 +40,7 @@ ARCHIVES = {
 TABLES = Path(__file__).resolve().parents[1] / "backend/src/ucgle_f1/m8_agent/data/detector_sensitivity"
 
 # Largest distance, in decades, between a row left out and the line through its neighbours.
-TOLERANCE_DEX = 0.005
+TOLERANCE_DEX = 0.001
 YEAR_S = 365.2425 * 86400.0  # "one average year in the Gregorian calendar" (the paper)
 
 # name, how it is searched for, and the observing time the paper takes (its Sec. 2 and Appendix A).
@@ -170,14 +170,25 @@ def tables(source: Path) -> dict[str, str]:
     return out
 
 
-def envelope(x: list[float], y_noise: list[float], years: float, n_det: int, at: list[float]) -> list[float]:
+def power_range(x: list[float], y: list[float], kept: list[int]) -> tuple[int, int]:
+    """The power laws a published curve is the envelope of: its own steepest slopes, rounded outwards.
+
+    The paper gives no range. It shows only at the ends of the band, where the envelope
+    is the steepest power law used.
+    """
+    slopes = [(y[b] - y[a]) / (x[b] - x[a]) for a, b in zip(kept, kept[1:])]
+    return math.floor(min(slopes)), math.ceil(max(slopes))
+
+
+def envelope(x: list[float], y_noise: list[float], years: float, n_det: int, powers: tuple[int, int],
+             at: list[float]) -> list[float]:
     """log10 of the power-law-integrated sensitivity at ``at`` (the definition in Appendix A, SNR 1)."""
     f = [10.0 ** v for v in x]
     width = [(f[min(i + 1, len(f) - 1)] - f[max(i - 1, 0)]) / 2.0 for i in range(len(f))]
     weight = [w * 10.0 ** (-2.0 * n) for w, n in zip(width, y_noise)]
     mid = (x[0] + x[-1]) / 2.0
     best = [-math.inf] * len(at)
-    for step in range(-80, 81):
+    for step in range(4 * powers[0], 4 * powers[1] + 1):
         p = step / 4.0
         peak = max(2.0 * p * (v - mid) for v in (x[0], x[-1]))
         total = math.fsum(w * 10.0 ** (2.0 * p * (v - mid) - peak) for w, v in zip(weight, x))
@@ -198,15 +209,17 @@ def check(source: Path) -> int:
     noise = members(source / "strain_noise_power_spectra.tar.gz")
     for ident, (_, search, years) in DETECTORS.items():
         x, y = columns(plis[f"plis_{ident}.dat"])
-        gap = worst_gap(x, y, thin(x, y))
+        kept = thin(x, y)
+        gap, powers = worst_gap(x, y, kept), power_range(x, y, kept)
         nx, ny = columns(noise[f"strain_{ident}.dat"])
         at = list(range(0, len(x), max(1, len(x) // 60)))
-        ours = envelope(nx, ny, years, 1 if search == "auto-correlation" else 2, [x[i] for i in at])
-        off = max(abs(o - y[i]) for o, i in zip(ours, at))
+        ours = envelope(nx, ny, years, 1 if search == "auto-correlation" else 2, powers, [x[i] for i in at])
+        off, where = max((abs(o - y[i]), x[i]) for o, i in zip(ours, at))
         ok = gap <= TOLERANCE_DEX * (1.0 + 1e-9) and off <= 0.02
         wrong += not ok
         print(f"{'ok  ' if ok else 'BAD '} {ident}: thinned rows within {gap:.5f} dex; "
-              f"envelope of the published noise within {off:.4f} dex of the published curve")
+              f"envelope of the published noise over powers {powers[0]} to {powers[1]} within {off:.4f} dex "
+              f"of the published curve (worst at 1e{where:.2f} Hz)")
     return 1 if wrong else 0
 
 
