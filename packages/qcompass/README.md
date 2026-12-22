@@ -1,9 +1,9 @@
 # `qcompass` — meta-package
 
-PROMPT 10 v2 §E. `pip install qcompass` pulls every DELIVERED
-qfull-* plugin plus the qcompass-core / qcompass-router /
-qcompass-bench layer. Use this when you want a one-shot install
-of the entire workbench. Per-domain installs (`pip install
+PROMPT 10 v2 §E. `pip install qcompass` pulls the seven qfull-*
+domain plugins plus the qcompass-core / qcompass-router /
+qcompass-bench layer. Use this when you want them in one
+install. Per-domain installs (`pip install
 qfull-chemistry`) remain available for slimmer footprints.
 
 ## Quick start
@@ -16,7 +16,7 @@ from qcompass import (
     run_verdict,
 )
 
-print(list_domains())            # ≥8 domains after PROMPT 9 v2
+print(list_domains())            # the seven domains below, and "null"
 
 sim_cls = get_simulation("chemistry")
 manifest = Manifest(
@@ -44,10 +44,20 @@ verdict = run_verdict(cutoff_days=90)
   reserved for the Microsoft Quantum + IonQ FT toolchains as they
   land)
 
-## DELIVERED domains (Phase-3 verdict cut)
+## Included domains
 
-The list below is updated by the monthly `phase3-verdict` workflow
-when a domain promotes to 1.0:
+Each is pending its Phase-3 verdict. The `phase3-verdict` workflow
+evaluates them every month; none has met all four of its criteria
+yet, so none is described as delivered.
 
-- chemistry, condmat, amo, hep, nuclear, gravity, statmech
-- cosmology (frozen at `ucglef1-v1.0.0`)
+- `chemistry` (`qfull-chemistry`): verdict pending
+- `condmat` (`qfull-condmat`): verdict pending
+- `amo` (`qfull-amo`): verdict pending
+- `hep` (`qfull-hep`): verdict pending
+- `nuclear` (`qfull-nuclear`): verdict pending
+- `gravity` (`qfull-gravity`): verdict pending
+- `statmech` (`qfull-statmech`): verdict pending
+
+The cosmology domain (`cosmology.ucglef1`, frozen at
+`ucglef1-v1.0.0`) is not part of this package. It runs from the
+repository's `backend/`, and its verdict is pending too.

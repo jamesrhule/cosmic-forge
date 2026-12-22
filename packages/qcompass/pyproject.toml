@@ -1,9 +1,9 @@
 # qcompass — meta-package (PROMPT 10 v2 §E).
 #
-# `pip install qcompass` pulls every DELIVERED qfull-* plugin plus
-# the qcompass-core / qcompass-router / qcompass-bench layer. PENDING
-# / FAILED domains are NOT pulled by the meta-package; they remain
-# installable directly via `pip install qfull-<domain>`.
+# `pip install qcompass` pulls the seven qfull-* plugins plus the
+# qcompass-core / qcompass-router / qcompass-bench layer. Each domain is
+# pending its Phase-3 verdict (R18); each also installs on its own via
+# `pip install qfull-<domain>`.
 
 [build-system]
 requires = ["hatchling>=1.24"]
@@ -12,7 +12,7 @@ build-backend = "hatchling.build"
 [project]
 name = "qcompass"
 version = "0.1.0"
-description = "QCompass meta-package — qcompass-core + router + bench + DELIVERED qfull-* plugins."
+description = "QCompass meta-package — qcompass-core + router + bench + the qfull-* domain plugins."
 readme = "README.md"
 requires-python = ">=3.12"
 license = { text = "MIT" }
@@ -22,9 +22,8 @@ dependencies = [
   "qcompass-core>=0.1,<0.2",
   "qcompass-router>=0.1,<0.2",
   "qcompass-bench>=0.2,<0.3",
-  # DELIVERED domain plugins as of the v2 cut. The Phase-3 verdict
-  # workflow (see .github/workflows/phase3-verdict.yml) controls
-  # which packages graduate into this list.
+  # The domain plugins. Being here says nothing about a domain's Phase-3
+  # verdict (.github/workflows/phase3-verdict.yml reports those).
   "qfull-chemistry>=0.1,<0.2",
   "qfull-condmat>=0.1,<0.2",
   "qfull-amo>=0.1,<0.2",
