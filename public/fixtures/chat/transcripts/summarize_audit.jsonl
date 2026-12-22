@@ -50,7 +50,7 @@
 {"type": "token", "delta": "\n"}
 {"type": "token", "delta": "\n"}
 {"type": "tool_call", "call": {"id": "call_summarize_audit_1", "name": "summarize_audit", "arguments": {"runId": "kawai-kim-natural"}}}
-{"type": "tool_result", "result": {"id": "call_summarize_audit_1", "ok": true, "output": {"passed": 15, "total": 15, "closest_to_fail": "S6"}}}
+{"type": "tool_result", "result": {"synthetic": true, "id": "call_summarize_audit_1", "ok": true, "output": {"passed": 15, "total": 15, "closest_to_fail": "S6"}}}
 {"type": "token", "delta": "\n"}
 {"type": "token", "delta": "\n"}
 {"type": "token", "delta": "*"}
@@ -136,4 +136,4 @@
 {"type": "token", "delta": "d"}
 {"type": "token", "delta": "."}
 {"type": "token", "delta": "\n"}
-{"type": "message_complete", "message": {"id": "msg_summarize_audit", "role": "assistant", "content": "I'll use the **summarize_audit** tool to do that.\n\n\n\n**Done.** All 15 audit checks pass; only S6 sits within 30% of its tolerance band.\n", "toolCalls": [{"id": "call_summarize_audit_1", "name": "summarize_audit", "arguments": {"runId": "kawai-kim-natural"}}], "toolResults": [{"id": "call_summarize_audit_1", "ok": true, "output": {"passed": 15, "total": 15, "closest_to_fail": "S6"}}], "createdAt": "2025-04-22T10:00:00Z", "modelId": "llama-3.1-8b-instruct-q4"}}
+{"type": "message_complete", "message": {"synthetic": true, "id": "msg_summarize_audit", "role": "assistant", "content": "I'll use the **summarize_audit** tool to do that.\n\n\n\n**Done.** All 15 audit checks pass; only S6 sits within 30% of its tolerance band.\n", "toolCalls": [{"id": "call_summarize_audit_1", "name": "summarize_audit", "arguments": {"runId": "kawai-kim-natural"}}], "toolResults": [{"id": "call_summarize_audit_1", "ok": true, "output": {"passed": 15, "total": 15, "closest_to_fail": "S6"}}], "createdAt": "2025-04-22T10:00:00Z", "modelId": "llama-3.1-8b-instruct-q4"}}

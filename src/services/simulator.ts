@@ -148,8 +148,11 @@ export async function awaitRun(id: string): Promise<RunResult> {
 /**
  * Fetch a single completed (or failed) run by id.
  *
- * Resolution order: Postgres (Supabase `run_results`) → then either the
- * compute API (with `VITE_API_URL`; errors propagate) or the bundled fixture.
+ * With `VITE_API_URL`: the compute API, and nothing else; errors propagate.
+ * `run_results` in Postgres is written by the browser, so a row there may hold
+ * anything its author liked and is never shown as the run's result (R7, the
+ * same defect as critic-forged-timeline). Without it: Postgres, then the
+ * bundled fixture.
  *
  * SF5 (R20): the live cosmology path has one shape, the platform route
  * `/api/qcompass/domains/cosmology.ucglef1/runs/{id}`, which serves both
@@ -159,7 +162,12 @@ export async function awaitRun(id: string): Promise<RunResult> {
  * @endpoint GET /api/qcompass/domains/{domain}/runs/{id}
  */
 export async function getRun(id: string): Promise<RunResult> {
-  if (FEATURES.persistRuns && !(usesApi() && isBundledRunId(id))) {
+  if (usesApi()) {
+    const run = await api((c) => sdk.getRun(c, COSMOLOGY, id));
+    return cosmologyRunResult(run as unknown as LiveRun);
+  }
+
+  if (FEATURES.persistRuns) {
     try {
       const { data, error } = await supabase
         .from("run_results")
@@ -176,11 +184,6 @@ export async function getRun(id: string): Promise<RunResult> {
         message: err instanceof Error ? err.message : String(err),
       });
     }
-  }
-
-  if (usesApi()) {
-    const run = await api((c) => sdk.getRun(c, COSMOLOGY, id));
-    return cosmologyRunResult(run as unknown as LiveRun);
   }
 
   const fixture = await loadRunFixture(id);

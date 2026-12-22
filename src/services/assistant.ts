@@ -30,7 +30,7 @@ export async function* sendMessage(params: {
     // ChatRequest (generated from the API's OpenAPI document).
     const body: sdk.JsonRequest<"/v1/chat", "post"> = {
       conversationId: params.conversationId,
-      messages: params.messages as unknown as sdk.Schemas["ChatMessage"][],
+      messages: params.messages.filter((m) => !m.error && !m.synthetic).map(toWire),
       modelId: params.modelId,
       runContext: params.runContext ?? null,
     };
@@ -48,6 +48,20 @@ export async function* sendMessage(params: {
     80,
     params.signal,
   );
+}
+
+/** The API's `ChatMessage`, which refuses fields it doesn't know. */
+function toWire(m: ChatMessage): sdk.Schemas["ChatMessage"] {
+  const { id, role, content, toolCalls, toolResults, createdAt, modelId } = m;
+  return {
+    id,
+    role,
+    content,
+    toolCalls,
+    toolResults,
+    createdAt,
+    modelId,
+  } as sdk.Schemas["ChatMessage"];
 }
 
 const TRANSCRIPT_KEYWORDS: Array<{ keywords: string[]; transcript: ToolName }> = [

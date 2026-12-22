@@ -23,6 +23,8 @@ export interface SuiteRow {
 export interface SuitePayload {
   suite: string;
   generated_at: string;
+  /** R7: rows of the bundled demo leaderboard, not of a benchmark run. */
+  synthetic?: boolean;
   rows: SuiteRow[];
 }
 

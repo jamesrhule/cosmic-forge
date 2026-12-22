@@ -11,6 +11,8 @@ import { useAuth } from "@/lib/auth";
 
 const searchSchema = z.object({
   redirect: z.string().optional().default("/"),
+  /** The API refused the session the user has (`signInHref`): show the form anyway. */
+  again: z.literal(1).optional().catch(undefined),
 });
 
 export const Route = createFileRoute("/login")({
@@ -28,7 +30,7 @@ export const Route = createFileRoute("/login")({
 });
 
 function LoginRoute() {
-  const { redirect } = Route.useSearch();
+  const { redirect, again } = Route.useSearch();
   const navigate = useNavigate();
   const { user, signInWithPassword, signUp, signInWithGoogle, claimAdmin, requestPasswordReset } =
     useAuth();
@@ -50,10 +52,10 @@ function LoginRoute() {
   // the router and triggers a React warning + duplicate navigate on
   // fast refresh.
   useEffect(() => {
-    if (user) {
+    if (user && !again) {
       void navigate({ to: redirect, replace: true });
     }
-  }, [user, redirect, navigate]);
+  }, [user, again, redirect, navigate]);
 
   const validate = () => {
     let ok = true;
@@ -157,6 +159,11 @@ function LoginRoute() {
           <p className="text-xs text-muted-foreground">UCGLE-F1 Workbench · authoring access</p>
         </CardHeader>
         <CardContent className="space-y-4">
+          {again && user ? (
+            <p role="status" className="text-xs text-muted-foreground">
+              The compute API no longer accepts your session. Sign in again to continue.
+            </p>
+          ) : null}
           <Button
             type="button"
             variant="outline"

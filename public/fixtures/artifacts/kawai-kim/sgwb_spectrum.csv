@@ -1,3 +1,4 @@
+# synthetic: true (bundled demo data, not a computed result)
 f_Hz,Omega_gw,chirality
 1e-12,9.202e-15,-0.5984
 1.122e-12,9.941e-15,-0.5983

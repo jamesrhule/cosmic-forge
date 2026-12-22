@@ -1,5 +1,6 @@
 {
   "run_id": "h2-sto3g",
+  "synthetic": true,
   "domain": "chemistry",
   "schema_version": 1,
   "frames": [

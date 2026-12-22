@@ -148,8 +148,14 @@ public/fixtures/
 │  ├─ run-kawai-kim.jsonl             RunEvent stream
 │  └─ install-llama-8b.jsonl          InstallEvent stream
 ├─ chat/transcripts/<tool>.jsonl      AssistantEvent streams (one per ToolName)
+├─ visualizations/<run>.json          VisualizationTimeline
+├─ visualizations/index.json          One line per timeline, for the /visualizer cards
 └─ artifacts/                         Sample download blobs
 ```
+
+Every file that carries a result says `"synthetic": true`, and the views label
+it (R7). `src/lib/__tests__/syntheticFixtures.test.ts` reads all of them and
+fails on a number or verdict that is not labelled.
 
 To replace fixtures with real data: swap files in place — schemas in
 `src/types/domain.ts` are the contract.

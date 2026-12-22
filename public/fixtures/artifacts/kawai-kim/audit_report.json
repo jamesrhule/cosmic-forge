@@ -1,4 +1,5 @@
 {
+  "synthetic": true,
   "checks": [
     {
       "id": "S1",

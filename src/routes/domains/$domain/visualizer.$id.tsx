@@ -6,7 +6,9 @@ import { openDomainStream } from "@/services/visualizerStream";
 import { FEATURES } from "@/config/features";
 import { usesApi } from "@/lib/sdk";
 import { DomainVisualizerSurface } from "@/components/visualizer/domain-layouts/surface";
-import type { VisualizationTimeline } from "@/lib/domains/types";
+import { ServiceErrorPanel } from "@/components/service-error";
+import { useServiceData } from "@/hooks/use-service-data";
+import type { UserError } from "@/lib/serviceErrors";
 import type { DomainTimelineResponse } from "@/types/manifest";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -56,21 +58,29 @@ function VisualizerDetail() {
   return <DomainPanelsDetail />;
 }
 
+function NoTimeline() {
+  return (
+    <p className="text-xs text-muted-foreground" data-testid="visualizer-unavailable">
+      No visualizer timeline is available for this run.
+    </p>
+  );
+}
+
+/** "There is none" and "it could not be loaded" are different answers. */
+function TimelineError({ error, retry }: { error: UserError; retry: () => void }) {
+  if (error.code === "NOT_FOUND") return <NoTimeline />;
+  return <ServiceErrorPanel error={error} onRetry={retry} />;
+}
+
 function DomainPanelsDetail() {
   const domain = useDomain();
   const { id } = Route.useParams();
+  const loaded = useServiceData(() => getDomainVisualization(domain.id, id), "visualization", [
+    domain.id,
+    id,
+  ]);
   const [tl, setTl] = useState<DomainTimelineResponse | null | undefined>(undefined);
-
-  useEffect(() => {
-    let cancelled = false;
-    setTl(undefined);
-    getDomainVisualization(domain.id, id)
-      .then((r) => !cancelled && setTl(r))
-      .catch(() => !cancelled && setTl(null));
-    return () => {
-      cancelled = true;
-    };
-  }, [domain.id, id]);
+  useEffect(() => setTl(loaded.state === "ready" ? loaded.data : undefined), [loaded]);
 
   // Live stream only for backend-sourced runs (never for fixtures).
   const vizDomain = tl && tl.manifest.metadata.synthetic !== true ? tl.manifest.domain : null;
@@ -108,12 +118,12 @@ function DomainPanelsDetail() {
 
   return (
     <DomainShell domain={domain} active="visualizer">
-      {tl === undefined ? (
+      {loaded.state === "error" ? (
+        <TimelineError {...loaded} />
+      ) : tl === undefined ? (
         <p className="text-xs text-muted-foreground">Loading timeline…</p>
       ) : tl === null ? (
-        <p className="text-xs text-muted-foreground" data-testid="visualizer-unavailable">
-          No visualizer timeline is available for this run.
-        </p>
+        <NoTimeline />
       ) : (
         <div
           className="flex min-h-[640px] flex-col rounded-md border"
@@ -146,27 +156,18 @@ function DomainPanelsDetail() {
 function CosmologyVisualizerDetail() {
   const domain = useDomain();
   const { id } = Route.useParams();
-  const [tl, setTl] = useState<VisualizationTimeline | null | undefined>(undefined);
-
-  useEffect(() => {
-    let cancelled = false;
-    setTl(undefined);
-    getVisualization(domain.id, id)
-      .then((r) => !cancelled && setTl(r))
-      .catch(() => !cancelled && setTl(null));
-    return () => {
-      cancelled = true;
-    };
-  }, [domain.id, id]);
+  const loaded = useServiceData(() => getVisualization(domain.id, id), "visualization", [
+    domain.id,
+    id,
+  ]);
+  const tl = loaded.state === "ready" ? loaded.data : null;
 
   return (
     <DomainShell domain={domain} active="visualizer">
-      {tl === undefined ? (
-        <p className="text-xs text-muted-foreground">Loading timeline…</p>
+      {loaded.state === "error" ? (
+        <TimelineError {...loaded} />
       ) : tl === null ? (
-        <p className="text-xs text-muted-foreground" data-testid="visualizer-unavailable">
-          No visualizer timeline is available for this run.
-        </p>
+        <p className="text-xs text-muted-foreground">Loading timeline…</p>
       ) : (
         <Card className="space-y-3 p-4" data-testid="visualizer-coming-online">
           <header className="flex items-center justify-between">

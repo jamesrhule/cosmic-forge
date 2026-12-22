@@ -1,5 +1,6 @@
 {
   "runId": "f3-large-N-demo",
+  "synthetic": true,
   "formulaVariant": "F3",
   "frames": [
     {

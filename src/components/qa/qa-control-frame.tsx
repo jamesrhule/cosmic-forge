@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
 import { SGWBPlot } from "@/components/sgwb-plot";
+import { SyntheticBadge } from "@/components/qcompass/synthetic-badge";
 import { cn } from "@/lib/utils";
 import { etaBNotPublished, readEtaB } from "@/lib/etaB";
 import type { RunResult } from "@/types/domain";
@@ -45,7 +46,7 @@ export function QaControlFrame({ runs }: QaControlFrameProps) {
 
   return (
     <ResizablePanelGroup orientation="horizontal" className="h-full">
-      <ResizablePanel defaultSize={26} minSize={20} maxSize={40}>
+      <ResizablePanel defaultSize="26%" minSize="20%" maxSize="40%">
         <div className="h-full overflow-y-auto border-r bg-muted/30 p-3">
           <div className="mb-2 px-1 text-xs font-medium text-muted-foreground">
             Runs ({runs.length})
@@ -67,6 +68,7 @@ export function QaControlFrame({ runs }: QaControlFrameProps) {
                   <div className="font-mono text-[11px] text-muted-foreground">
                     {etaBLine(r.eta_B)} · {r.status}
                   </div>
+                  {r.synthetic && <SyntheticBadge className="mt-1" />}
                 </button>
               </li>
             ))}
@@ -76,7 +78,7 @@ export function QaControlFrame({ runs }: QaControlFrameProps) {
 
       <ResizableHandle withHandle />
 
-      <ResizablePanel defaultSize={74} minSize={40}>
+      <ResizablePanel defaultSize="74%" minSize="40%">
         <div className="h-full overflow-y-auto p-4">
           <div className="mb-3 flex items-baseline justify-between gap-2">
             <h2 className="text-base font-semibold tracking-tight">{selected?.id ?? "—"}</h2>

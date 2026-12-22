@@ -1,0 +1,402 @@
+[
+ {
+  "branch": "build/w1-g1-fe",
+  "headSha": "722058765dbc64e479029fcfbd5e4539152653f1",
+  "items": [
+   {
+    "id": "r2-capabilities-1 (with gate-live-1)",
+    "status": "fixed",
+    "fix": "New src/lib/tenantSession.ts. When the caller changes, it lists their tenants with the credential alone and selects one: the remembered tenant if still listed, else their own, else the first. Every API call waits for that and sends X-QCompass-Tenant. The choice is kept per user id across reloads. A 404 'no tenant' answer makes it choose again. A user with no tenant is told what to do, in the picker and on the pages. The auth strip's Sign out now ends the session.",
+    "test": "src/lib/__tests__/tenantSession.test.tsx (9). Browser: e2e/live/signed-in.spec.ts signs in against a mock Supabase whose ES256 tokens the real API verifies, completes a run, reloads, signs out and signs in as another user.",
+    "failsBefore": "yes"
+   },
+   {
+    "id": "gate-live-3",
+    "status": "fixed",
+    "fix": "All panel sizes are percentage strings (home page and three QA frames). ResizablePanel's type now refuses numbers, so tsc catches a repeat. The chosen potential and precision are highlighted; the old :checked selector could never match a Radix radio.",
+    "test": "e2e/configurator-layout.spec.ts at 1024, 1440 and 1920, plus dragging the handle. Before, every window gave a 40 px form and a 32 px rail. Now form/centre/rail are 286/511/225, 403/719/316 and 537/959/422.",
+    "failsBefore": "yes"
+   },
+   {
+    "id": "r2-capabilities-13",
+    "status": "fixed",
+    "fix": "All seven demo timelines carry synthetic: true. The /visualizer cards read visualizations/index.json, which a test holds equal to the timelines. A run's own page reads the flag from its timeline.",
+    "test": "cosmologyFixtureBadges.test.ts, the index check in syntheticFixtures.test.ts, and e2e/synthetic-fixture-badge.spec.ts.",
+    "failsBefore": "yes"
+   },
+   {
+    "id": "gate-live-5",
+    "status": "fixed",
+    "fix": "runEventStream reconnects after a dropped, refused or prematurely closed connection, a 5xx or a 429. It waits 0.5 s to 15 s between tries and skips replayed events by id until the run has ended. The page shows 'Reconnecting to the run…' and keeps the run's last status. After 20 fruitless connections it shows 'connection lost' with a Reconnect button, never 'failed'.",
+    "test": "streamDropped.test.tsx (8) kills a real HTTP server mid-stream. Browser: api-outage.spec.ts kills the real API with SIGKILL mid-run. On the old build that browser test failed earlier, because of gate-live-3 (the precision label could not be clicked). The unit test is therefore the before-proof for this finding.",
+    "failsBefore": "yes"
+   },
+   {
+    "id": "gate-live-7 (with r2-capabilities-11)",
+    "status": "fixed",
+    "fix": "One hook (useServiceData) and one panel (ServiceErrorPanel) keep loading, error and empty apart. They cover the run lists, /visualizer, the run and timeline pages, the domain form, the leaderboard, the literature sheet, the verdict page, the benchmark list and the tenant picker. A 401 offers Sign in. The home page loader no longer calls the API, so an outage can't make it a 500. API builds never mention sample data or fixtures.",
+    "test": "apiOutage.test.tsx (28), and api-outage.spec.ts with the API unreachable.",
+    "failsBefore": "yes"
+   },
+   {
+    "id": "gate-live-11",
+    "status": "fixed",
+    "fix": "The live spec waits for the three hydrated panels, then clicks the precision label. The same race in the badge spec is fixed too.",
+    "test": "With the CPU throttled 8x, the old steps selected Fast 0 of 4 times and the new steps 4 of 4.",
+    "failsBefore": "yes"
+   },
+   {
+    "id": "r16-claims-3 (with gate-live-14)",
+    "status": "fixed",
+    "fix": "/qa throws not-found in beforeLoad in every built app, before its loader runs. A dev server pointed at an API says the harness needs the bundled runs.",
+    "test": "qaRoute.test.ts, e2e/smoke.spec.ts, and api-outage.spec.ts on all three tabs (500 before, 404 now).",
+    "failsBefore": "yes"
+   },
+   {
+    "id": "r2-capabilities-6 (with gate-live-10)",
+    "status": "fixed",
+    "fix": "/admin/verdict needs only the verified admin role; the fixture tenant id is gone. It shows the newest published report, 'No verdict report has been published yet.' on a 404, the API's own refusal otherwise, and the synthetic badge when the report is flagged.",
+    "test": "verdictPage.test.tsx (5), and signed-in.spec.ts as an admin and as a non-admin against the real API.",
+    "failsBefore": "yes"
+   },
+   {
+    "id": "r2-capabilities-12",
+    "status": "fixed",
+    "fix": "The content check found 28 unlabelled fixture files, not one. All are flagged. The leaderboard, QA frames, scripted chat answers and made-up η_B references are labelled in the UI.",
+    "test": "syntheticFixtures.test.ts reads every file under public/fixtures and refuses any unlabelled number or verdict by default. It is also shown refusing made-up bad fixtures. syntheticLabels.test.tsx covers the views.",
+    "failsBefore": "yes"
+   },
+   {
+    "id": "critic-forged-timeline",
+    "status": "fixed",
+    "fix": "With VITE_API_URL, getVisualization never reads Storage. simulator.getRun had the same defect (it read browser-written run_results first) and now asks only the API. In fixture builds a stored copy is always labelled synthetic.",
+    "test": "visualizerApiMode.test.tsx. Before the fix, the uploaded timeline came back as the run's own.",
+    "failsBefore": "yes"
+   },
+   {
+    "id": "r2-capabilities-8 (chat drawer half)",
+    "status": "fixed",
+    "fix": "A failed or cut-off answer says so in the conversation, with the server's message. The footer follows the build. API builds ask claude-sonnet-4-6, never name a provider, and never send failed or scripted messages back.",
+    "test": "chatDrawer.test.tsx (6).",
+    "failsBefore": "yes"
+   },
+   {
+    "id": "hand-over G1-DB: emailVerification.ts comment",
+    "status": "fixed",
+    "fix": "The comment now names auth.users.email_confirmed_at as what claim_admin and the client both read.",
+    "test": "none (comment only)",
+    "failsBefore": "n/a"
+   }
+  ],
+  "correctedTests": [
+   "visualizerApiMode.test.tsx, getVisualization: old `expect(h.storageReads).toEqual([\"qc_real_1\"])`; new: an uploaded timeline answers NOT_FOUND and storageReads is []. The old assertion required critic-forged-timeline.",
+   "visualizerApiMode.test.tsx, getRun: old `expect(h.dbTables).toEqual([\"run_results\"])`; new `toEqual([])`. Browsers write run_results.",
+   "visualizerApiMode.test.tsx: listVisualizationSummaries() is awaited because it now reads the index file. Same expectation.",
+   "cosmologyFixtureBadges.test.ts: old expected three badged runs and four demo ids listed as unbadged; new expects all seven badged, plus a test that the badge follows the flag. The old one pinned r2-capabilities-13.",
+   "e2e/synthetic-fixture-badge.spec.ts, 'every bundled run card is badged; the demo timelines … are not': badge count 3 -> 7, each card checked by name, plus a demo's own page. Same reason.",
+   "e2e/synthetic-fixture-badge.spec.ts, 'home F1 summary badges …': waits for three [data-panel] before its first click, which was lost before hydration under load. No assertion changed.",
+   "etaBDisplay.test.tsx: ActionsRail's benchmarks prop is `{ state: \"ready\", data: { benchmarks: [] } }` instead of `[]`. No assertion changed.",
+   "e2e/live/workbench-live.spec.ts: focus plus Space on a hidden radio -> wait for three [data-panel], then click the label. The aria-checked assertion is unchanged, and the test is stricter."
+  ],
+  "removals": [
+   "VISUALIZATION_SUMMARIES (hand-kept counts) -> public/fixtures/visualizations/index.json, held equal to the timelines by a test",
+   "services/qcompass/auth.ts listTenants -> loadTenants there, plus the request in src/lib/tenantSession.ts",
+   "sdk.ts authHeaders -> tenantSession.ts requestHeaders; toServiceError moved to apiErrors.ts and is still exported from sdk.ts",
+   "getVerdictReport(id = \"sample\") -> getVerdictReport(), the newest report; sdk.getVerdict by id stays in the SDK",
+   "/qa's 404 inside the component -> beforeLoad, rendered by the root route",
+   "The 'Assistant error' toast -> the error shown in the conversation"
+  ],
+  "decisionsByBuild": [
+   "A user starts in the tenant they last chose, else their own (personal-<first 12 hex digits of the user id>), else the first the API lists. Pinned by tenantSession.test.tsx.",
+   "A lost connection is never a run status. 20 connections in a row without a new event (about four minutes) end in 'connection lost' with a Reconnect button. Pinned by streamDropped.test.tsx.",
+   "In a fixture build, a timeline from Storage is always labelled synthetic until P4-04. Pinned by cosmologyFixtureBadges.test.ts.",
+   "A number or verdict in a fixture counts as a result unless syntheticFixtures.test.ts lists what else it is, with a reason. New fixtures are refused by default.",
+   "An API build's assistant asks a hosted model by default, and a model id stored by an earlier build is reset once; no screen ever let anyone choose one. Pinned by chatDrawer.test.tsx."
+  ],
+  "handedToOtherLane": [
+   "Coordinator, R19 (Decision-by-build 60): exactly SIX of the nine PNGs change: cosmology-default.png and cosmology-visualizer-index.png in chromium, firefox and webkit. The three cosmology-visualizer-kawai-kim-natural.png stay (0 pixels differ in Chromium). Take the six from CI's browsers and update R19.sha256. Until then those six comparisons are red on this branch. Regions, text comparison and before/after/diff images: docs/build/evidence/r19-rebaseline-c.md and r19-rebaseline-c/. Firefox and WebKit are not installed here, so their changes are inferred from Chromium.",
+   "Coordinator, merge of build/w1-g1-results: src/components/LiteratureCompareSheet.tsx conflicts with the citation lane's version already in build/w1-foundations. Keep this branch's `loaded` / `refs` lines (useServiceData, ServiceErrorPanel) and choose the row body between the other two lanes. On 2026-12-22 this branch also merged without conflict with the then-current build/w1-foundations, w1-g1-cite, w1-g1-phys, w1-r5caps and w1-g1-db.",
+   "Coordinator, for information: outside my file list I changed playwright.live.config.ts, scripts/e2e_live_serve.sh, scripts/live_stack.py, scripts/gen_visualizer_fixtures.py and README.md. CI runs the live specs through the first three, and the sign-in test needs a mock Supabase. ci.yml is unchanged.",
+   "Coordinator, LESSONS.md: the row 'Sample or synthetic data shown without its label' can now name syntheticFixtures.test.ts as the check, instead of 'Pending G1-FE'.",
+   "G1-OPS, optional: in scripts/ssr_smoke.sh change `header_routes+=(\"/admin/verdict 404\" \"/domains/chemistry.molecular/configurator 404\"` to `header_routes+=(\"/admin/verdict 404\" \"/qa 404\" \"/domains/chemistry.molecular/configurator 404\"`. The e2e smoke spec and the live spec already check /qa.",
+   "P4-04: replace the NOT_FOUND at the top of src/services/visualizer.ts getVisualization with the engine's timelines, and never read the bucket for a run the worker did not write."
+  ],
+  "suites": [
+   "npx vitest run: 42 files, 469 passed, exit 0 on the final head. An earlier full run had one 5 s timeout in apiOutage.test.tsx at a machine load of 24; the file's limit is now 30 s, one lookup no longer uses a role query, and its assertions are unchanged.",
+   "bunx playwright test -c playwright.live.config.ts (real API, worker, Postgres, mock Supabase; Chromium): 11 passed, exit 0, before and after the last merge. The seven new tests on the old build: 6 failed, 1 passed.",
+   "bunx playwright test --project=chromium: 66 passed, 3 failed, exit 1. All three failures are the byte-identity screenshots, which also fail on the old build here because this Chromium is not CI's. '/' and '/visualizer' need the rebaseline; kawai-kim-natural differs by the same 8804 px before and after.",
+   "This lane's new and corrected unit test files on the code before the fixes: 83 failed, 94 passed, exit 1.",
+   "tsc exit 0; eslint 0 errors, 15 warnings; prettier exit 0; check_r19.sh 9 PNGs match; gen_sdk_types.sh --check clean; test_ratchet OK (python 1871, typescript 687, no new skip marker)",
+   "pytest test_frontend_contract, test_lovable_contract, test_frontend_potential_configs, test_citations, test_g1_api_benchmarks: 187 passed, exit 0",
+   "loop_invariants.sh, run before the last merges: every check ok except secrets, which failed only because gitleaks is not on PATH here. gitleaks run directly before each push: no leaks.",
+   "Firefox and WebKit: not run (not installed here); CI covers them. CI has not been checked on this branch."
+  ],
+  "remaining": "The six R19 PNGs must come from CI before the 3-browser job can be green. No finding is left open. Routed on: (1) simulator.listRuns still reads browser-written run_results in an API build; no view calls it (P4-06). (2) Control and Research, the parameter heatmap and the SGWB plot work only on a dev server without VITE_API_URL (P4-03, P4-07). (3) Live chat itself, a model picker and the anthropic extra in the image (P5-01). (4) Browsers cannot send a token or tenant on a WebSocket, so liveDomainStream stays off (P4-04). (5) Input typed before hydration is still lost. (6) src/lib/tenants.ts still has no caller (P4-06). Lane notes: docs/build/lanes/W1-g1-fe.md; evidence: docs/build/evidence/W1-g1-fe.md. Nothing new is blocked on James."
+ },
+ {
+  "items": [
+   {
+    "id": "r2-capabilities-1 (with gate-live-1)",
+    "verdict": "closed",
+    "evidence": "Re-ran tenantSession.test.tsx on 7220587: 9 of 9 pass. On the old tree f647482 the same tests fail with the finding's own error (tenant header missing).\n\nReal browser, API, worker, Postgres and mock Supabase: signed-in.spec.ts passes (sign in, complete a run, reload, sign out, second user). The no-tenant user gets instructions after 1 to 2 requests.\n\nOther way: I put a foreign tenant into localStorage and reloaded. The first call was /tenants with no tenant header, and the next one sent personal-a11a00000000, not the forged value.\n\nOne serious side effect: when /tenants fails, the new tenant lookup loops. See the MEDIUM finding; it is counted under gate-live-7."
+   },
+   {
+    "id": "gate-live-3",
+    "verdict": "closed",
+    "evidence": "Measured in Chromium on both builds.\n- Old: 40/950/32 at 1024, 40/1206/32 at 1280, 40/1366/32 at 1440.\n- New: 286/511/225 at 1024, 358/639/281 at 1280, 403/719/316 at 1440, 537/959/422 at 1920, 716/1279/563 at 2560. No horizontal page overflow at any width.\n\nconfigurator-layout.spec.ts passes. I added a panel with maxSize={40} and tsc refused it (TS2322), so the type guard works. /qa in dev went from 40/1366/32 to 403/719/316."
+   },
+   {
+    "id": "r2-capabilities-13",
+    "verdict": "closed",
+    "evidence": "Text comparison of old and new builds: /visualizer gains exactly four 'Synthetic fixture — not a computed result' labels, and nothing disappears. /visualizer/f2-nieh-yan-demo gains one.\n\nThe flag comes from the data: turning one flag off in the index removes that badge (cosmologyFixtureBadges.test.ts). index.json equals what the generator script writes.\n\nR19: /visualizer/kawai-kim-natural rendered with the same screenshot hash in all 4 new-build renders and 3 of 4 old-build renders. /login, /pricing and /visualizer/starobinsky-standard have identical text. The claim that six PNGs change and three do not holds in Chromium. Firefox and WebKit were not run, and no CI run exists for this head."
+   },
+   {
+    "id": "gate-live-5",
+    "verdict": "closed",
+    "evidence": "streamDropped.test.tsx passes. On the old code 'killed twice mid-stream' and 'says it is reconnecting' fail.\n\nOther ways, signed in on the real stack:\n- API killed with SIGKILL mid-run: the page showed 'running 0%', 'Reconnecting to the run…', 'running 50%', 'running 100%', 'completed'.\n- The same with SIGTERM instead of SIGKILL: the same sequence, also 'completed'.\n\nNeither run ever showed 'failed'. One LOW residual: the Reconnect button shows 'queued'."
+   },
+   {
+    "id": "gate-live-7 (with r2-capabilities-11)",
+    "verdict": "partial",
+    "evidence": "Closed for a signed-out caller: apiOutage.test.tsx (28) and the 'unreachable' browser test pass, and the home page answers 200.\n\nNot closed for a signed-in user or an API-key user, who are the real users. Both the unit tests and the browser test run signed out, so they miss it. When GET /api/qcompass/tenants fails, the lists and forms never reach the error state. They alternate between loading states and re-request /tenants without any pause.\n\nMeasured in the browser on 7220587, signed in:\n- API unreachable, runs page: 438 requests in 6 s, no error shown.\n- API answers 401: 698 requests in 10 s, 'Sign in' offered in 0 of 92 samples.\n- Home page, API unreachable: 'Loading benchmarks…' for the full 30 s, never 'Benchmarks unavailable'.\n\nSee the MEDIUM finding."
+   },
+   {
+    "id": "gate-live-11",
+    "verdict": "closed",
+    "evidence": "At 6x CPU throttling on the live build, the old steps selected 'Fast' in 0 of 3 tries and the new steps in 3 of 3. The aria-checked assertion is unchanged. workbench-live.spec.ts passes in the full live run (11 passed)."
+   },
+   {
+    "id": "r16-claims-3 (with gate-live-14)",
+    "verdict": "closed",
+    "evidence": "/qa?tab=research on the live build and /qa on the fixture build both answer 404. The old fixture build answers 200. qaRoute.test.ts passes on the new code, and its production-build test fails on the old. The live spec checks /qa and its control and research tabs."
+   },
+   {
+    "id": "r2-capabilities-6 (with gate-live-10)",
+    "verdict": "closed",
+    "evidence": "verdictPage.test.tsx passes 5 of 5; on the old tree its main tests fail. On the live stack an admin in their own tenant reaches GET /api/qcompass/verdict and sees the 404 message, and a non-admin is stopped before the API is asked. No code uses the 'tenant-admin' id any more. Two LOW inaccuracies on the page are listed as one finding."
+   },
+   {
+    "id": "r2-capabilities-12",
+    "verdict": "closed",
+    "evidence": "I compared every changed fixture before and after with the flag removed. All fixtures this lane changed differ only by the flag, so no value was altered or invented. The other content changes come from merged lanes.\n\nThe content test fails on the old tree for the particle suite, transcripts, scan, formulas, CSV files and timelines, and it refuses its own made-up bad fixtures. The leaderboard badge shows on both research pages.\n\nTwo LOW gaps remain: an interrupted scripted answer keeps no label, and the /qa research frame that the label test covers cannot render."
+   },
+   {
+    "id": "critic-forged-timeline",
+    "verdict": "closed",
+    "evidence": "visualizerApiMode.test.tsx passes; on the old tree the uploaded timeline is returned as the run's own.\n\nOther way, in the browser: signed in on the API build, with Storage set up to serve a forged unlabelled timeline for qc_forged. /visualizer/qc_forged says 'No visualization for qc_forged' and the domain page says 'No visualizer timeline is available for this run.' The only Supabase paths asked were user_roles and profiles. Storage was never contacted."
+   },
+   {
+    "id": "r2-capabilities-8 (chat drawer half)",
+    "verdict": "closed",
+    "evidence": "chatDrawer.test.tsx passes 6 of 6; all six fail on the old tree. Live: asking 'hello' on the API build sent claude-sonnet-4-6 and showed 'The assistant isn't set up on this server yet. BLOCKED-ON-JAMES:ANTHROPIC_API_KEY; …' in the conversation, with the footer 'Live backend'. The claim that scripted messages are never sent back fails for older stored history (LOW finding)."
+   },
+   {
+    "id": "hand-over G1-DB: emailVerification.ts comment",
+    "verdict": "closed",
+    "evidence": "The comment now names auth.users.email_confirmed_at as what claim_admin, the policies and the client read. That matches migration 20261221100100_qcompass_email_confirmed_source.sql, lines 32 and 57."
+   }
+  ],
+  "findings": [
+   {
+    "severity": "MEDIUM",
+    "kind": "regression",
+    "file": "src/lib/tenantSession.ts",
+    "line": 95,
+    "summary": "When GET /api/qcompass/tenants fails for a signed-in user or a pasted API key, every page that loads data re-requests it in an endless loop with no pause, and never shows an error, a retry or 'Sign in'.",
+    "scenario": "Cause: load() sets tenantStatus to 'loading'. useApiIdentity (src/hooks/use-service-data.ts:20) then reports 'not ready', so useServiceData cancels its request. The failure sets 'error', which makes it ready again, and it starts over.\n\nMeasured in Chromium on 7220587 against the real API:\n- Signed in, API unreachable, /domains/chemistry.molecular/runs: 438 requests in 6 s, stuck on 'Loading runs…', no error.\n- Signed in, API 503: 379 requests in 6 s on the same page.\n- Signed in, API 401 (expired or revoked session): 698 requests in 10 s, 'Sign in' offered in 0 of 92 samples.\n- Home page, API unreachable: 89 requests in 30 s, 'Loading benchmarks…' throughout.\n- Mistyped API key with a healthy API: 507 to 660 requests in 10 s, stuck on 'Loading runs…'.\n- Real 3 s API kill with a reload during it: one tab sent 397 and 428 /tenants requests in two tries before the list came back.\n\nThe last case means each open tab hits the API at about 60 requests per second while it restarts.\n\nUnit reproduction (AuthProvider plus the runs page, /tenants answering 503, 401 or refused): the old tree f647482 makes fewer than 6 requests in 3 s; the new one makes 638, 668 and 690. The lane's tests miss it because apiOutage.test.tsx and api-outage.spec.ts run signed out.",
+    "fix": "In load(), do not go back to 'loading' when the same caller's last listing failed. Tried in scratch: `const { caller: was, tenantStatus: before } = useAuth.getState(); if (!(was === caller.key && before === \"error\")) useAuth.setState({ … \"loading\" … })`. With it my reproduction, tenantSession.test.tsx and apiOutage.test.tsx all pass (40 of 40).\n\nAdd tests with a signed-in session and with an API key, for unreachable, 503 and 401. Each should assert that the error panel (or 'Sign in') appears and that the number of requests is bounded. Run the 'unreachable' browser test signed in as well."
+   },
+   {
+    "severity": "LOW",
+    "kind": "pre-existing",
+    "file": "src/lib/fixtureSchemas.ts",
+    "line": 159,
+    "summary": "/qa?tab=research, the only page that shows the parameter heatmap, crashes on load in every build where it exists. The lane's label test and its hand-over note both say it works.",
+    "scenario": "ScanResultShape does not list planckBand, so zod drops it, and ParameterHeatmap then reads scan.planckBand.low. On a dev server without VITE_API_URL, /qa?tab=research shows 'QA harness failed to load. Cannot read properties of undefined (reading 'low')'. The old tree does the same.\n\nThe lane edited this schema to add `synthetic`. Its test 'labels every bundled run and the η_B grid' reads the JSON file directly and skips the schema, so it passes on a frame the page cannot render. The lane report says Control and Research and the heatmap 'work only on a dev server without VITE_API_URL'; for Research that is not true. The heatmap is a PLAN Part 7 item.",
+    "fix": "Add `planckBand: z.object({ low: finiteNumber, high: finiteNumber })` to ScanResultShape (tried in scratch: the heatmap renders). Make the label test load the scan through getScan, and correct the note for P4-07."
+   },
+   {
+    "severity": "LOW",
+    "kind": "pre-existing",
+    "file": "src/store/ui.ts",
+    "line": 218,
+    "summary": "The new chat-history migration keeps scripted answers stored by an earlier build without a label. An API build then shows them under 'Live backend' and sends them to the hosted model.",
+    "scenario": "I put a version 1 'ucgle-chat' history holding the scripted answer 'All 15 audit checks pass; only S6 sits within 30% of its tolerance band.' in localStorage, then loaded the API build. The drawer showed it with 0 synthetic badges and the footer 'Live backend'.\n\nAfter I asked 'hello', the request to /v1/chat contained that answer as an assistant message. The lane reports that scripted messages are never sent back. This needs a browser that used a fixture build, or main's transcript fallback, on the same origin.",
+    "fix": "In migrate, mark every stored version 1 assistant message as synthetic, or drop the stored messages. Test with a version 1 store."
+   },
+   {
+    "severity": "LOW",
+    "kind": "new",
+    "file": "src/components/chat/chat-drawer.tsx",
+    "line": 178,
+    "summary": "In a fixture build a scripted answer is labelled synthetic only by its last event, so an answer interrupted by closing the drawer stays in the history without a label.",
+    "scenario": "Fixture build: I asked 'summarize the audit' and closed the drawer once 'All 15 audit checks pass' was visible. On reopening, and again after a full reload, the message is still there with 0 synthetic badges. While it is being written it is also unlabelled. The footer does say 'Fixture mode (no live backend)'.",
+    "fix": "Set `synthetic: true` on the assistant message when it is created whenever usesApi() is false, instead of waiting for message_complete. Test a stream aborted half-way."
+   },
+   {
+    "severity": "LOW",
+    "kind": "new",
+    "file": "src/routes/admin.verdict.tsx",
+    "line": 52,
+    "summary": "The verdict page says 'No verdict report has been published yet.' for any 404, and tells a real admin 'Admin only' when the role lookup fails.",
+    "scenario": "As an admin, with GET /api/qcompass/verdict answering 404 `no tenant 'personal-ad0000000000'`, and again with a bare 404 'Not Found' (wrong base URL or older API), the page says 'No verdict report has been published yet.' both times. The API sends a specific code, NO_VERDICT_REPORT, which the page ignores.\n\nWith the user_roles query answering 500, a real admin reads 'Sign in with an admin account to view the Phase-3 verdict report.' (src/lib/auth.tsx:65 turns the error into 'no roles').",
+    "fix": "Show the 'none published' text only when the API's own code is NO_VERDICT_REPORT: carry apiCode into UserError, and use the error panel for every other 404. Keep a failed role lookup separate from 'no roles' and offer a retry."
+   },
+   {
+    "severity": "LOW",
+    "kind": "pre-existing",
+    "file": "src/components/visualizer/panels/hep/ParticleObservablesTable.tsx",
+    "line": 31,
+    "summary": "'Compare to literature' in the HEP observables table still hides a failed request: the button changes and nothing else happens.",
+    "scenario": "API build with the API unreachable: clicking 'Compare to literature' changes the label to 'Hide literature'. No text, no error and no retry appears (0 alerts). The cause is `.catch(() => undefined)`. The brief asks for separate loading, error and empty states on every list; the lane fixed the literature sheet but not this table.",
+    "fix": "Load the references with useServiceData when the section is opened, and show the loading text or ServiceErrorPanel."
+   },
+   {
+    "severity": "NIT",
+    "kind": "new",
+    "file": "src/components/configurator/ActionsRail.tsx",
+    "line": 75,
+    "summary": "After 'connection lost', pressing Reconnect shows the run as 'queued' while the API is still away, although it was last seen running.",
+    "scenario": "I extended the lane's own test: the run is at 'running 50%', the connection is given up, and Reconnect is pressed with the API still down. Three seconds later the status is 'queued' with 'Reconnecting to the run…'. This is a run status the API did not report, which the lane says it avoids.",
+    "fix": "Keep the last known status and progress when following a run again, and set 'queued' only for a newly started run."
+   }
+  ],
+  "rules": "R2: no capability, route, fixture, view or test was dropped. The listed removals each have a working replacement. The Research heatmap (Part 7) crashes in dev, but it did so before this lane too (LOW finding).\n\nR4: I read every corrected test. None is loosened, and no skip, only or xfail was added; the old assertions pinned the defects. The test ratchet passes (python 1871, typescript 687). Two of the lane's tests prove less than claimed: the outage tests run signed out, and the label test for the η_B grid bypasses the schema. The coordinator still has to record the corrected tests in the LEDGER.\n\nR6: no physics value changed. Comparing the fixtures with the flag removed shows that this lane added only labels. The numeric changes in the diff come from the merged API and citation lanes.\n\nR7: Storage and run_results are no longer shown as computed in an API build. Three LOW or NIT gaps remain: two unlabelled scripted chat answers and the 'queued' status after Reconnect.\n\nR9: gitleaks scanned 688 commits and found none. The mock Supabase and its users are test-only. A missing model key shows BLOCKED-ON-JAMES:ANTHROPIC_API_KEY in the drawer. No insecure default was found.\n\nR19: the nine baseline PNGs are untouched and check_r19.sh is green. My own Chromium renders agree that only '/' and '/visualizer' change.\n\nScope: the lane did not edit a forbidden file; PROGRESS.md appears in the diff only through merges. The files changed outside its list are declared in its report.\n\nWhat I ran on 7220587:\n- vitest: 469 passed.\n- Live browser suite: 11 passed, twice.\n- Chromium fixture suite: 66 passed, 3 failed. The three are the byte-identity screenshots, which cannot match in this sandbox's Chromium.\n- pytest contract tests: 187 passed.\n- tsc: clean. eslint: no errors in src, e2e and scripts. prettier: clean. SDK types: in sync.\n- The lane's tests on the old tree: 85 failed, 96 passed. The lane reported 83 and 94 before it added the literature-sheet tests.\n\nAn earlier attempt at this check was interrupted. I reused its builds and two of its logs from the same head: the old-tree unit run and the Chromium fixture suite. Everything else I ran again.\n\nNot verified: Firefox, WebKit and CI. The GitHub API returned no check runs for this head. My servers are stopped and both scratch worktrees are removed."
+ },
+ {
+  "branch": "build/w1-g1-fe",
+  "headSha": "f9ef775e17eb425712ad74d849bc07b1ee7434fe",
+  "items": [
+   {
+    "id": "gate-live-7 (with r2-capabilities-11): the verifier's MEDIUM, endless /tenants requests and no error for a signed-in user or an API key",
+    "status": "fixed",
+    "fix": "src/lib/tenantSession.ts load(): when the same caller's last tenant listing failed, the status stays 'error' while it is asked again. It used to go back to 'loading', which made useServiceData cancel its own call and start over. A page now makes two listings while the API is away, then stops until the user presses Retry.\n\nRequests counted in Chromium, before -> after:\n- run list, API unreachable, 6 s: 251 -> 3\n- run list, API answers 503, 6 s: 209 -> 2\n- run list, API answers 401, 10 s: 508 -> 2, now with 'Sign in'\n- home page, API unreachable, 30 s: 140 -> 2\n- API really killed for 3 s and the page reloaded meanwhile: no error in 30 s -> 2 requests until the API is back, and one Retry loads the list and the tenant",
+    "test": "apiOutage.test.tsx: 7 views and the home page, for a signed-in user and an API key, with the API unreachable, answering 503 or 401, and back after Retry; it checks that requests stop. tenantSession.test.tsx: a Retry that fails too. e2e/live/api-outage.spec.ts: 'unreachable' now runs signed out and signed in, plus 'a mistyped token'. The final test files on 7220587: 60 failed, 38 passed; now 98 passed.",
+    "failsBefore": "yes"
+   },
+   {
+    "id": "gate-live-7: 'Sign in' led nowhere when the API refuses a session Supabase still holds (found while fixing the MEDIUM)",
+    "status": "fixed",
+    "fix": "/login sent every signed-in user straight back to the page that had just said 401. signInHref now adds again=1 for such a user, and /login then shows its form with one line of explanation. An ordinary visit still returns a signed-in user at once. A refused pasted token is described as that, not as an ended session. The tenant picker offers 'Sign in' on a 401 and shows 'Loading tenants…' during a Retry.",
+    "test": "signInAgain.test.tsx (new, 2), and e2e/live/api-outage.spec.ts 'a session the API refuses: the page asks to sign in, and doing so mends it'. Of the two unit tests, the second (an ordinary visit to /login) passes before and after by design.",
+    "failsBefore": "yes"
+   }
+  ],
+  "correctedTests": [
+   "None in this round: no existing assertion was changed or removed. The eight corrected tests of the first round stand as listed in docs/build/lanes/W1-g1-fe.md.",
+   "For information: e2e/live/api-outage.spec.ts 'unreachable: the home page renders …' is now two tests, signed out and signed in, with every old assertion kept and a request bound added. apiOutage.test.tsx mocks the auth flag as on, because an API key is only used then."
+  ],
+  "removals": [
+   "None in this round. The first round's removals stand as listed in docs/build/lanes/W1-g1-fe.md."
+  ],
+  "decisionsByBuild": [
+   "None new. The five proposed in the first round stand (docs/build/lanes/W1-g1-fe.md)."
+  ],
+  "handedToOtherLane": [
+   "Coordinator, live-suite port clash: G1-RESULTS and this lane both used ports 8891 and 4412, and playwright.live.config.ts reuses a server that is already listening. The G1-RESULTS live run started about 03:57:54 UTC therefore ran against my old build and my API. I stopped my servers at about 03:59 so that it fails instead of passing wrongly, and messaged the main session. G1-RESULTS must run its live suite again, and any live result it got between 03:51 and 03:59 UTC is suspect. To prevent it, in playwright.live.config.ts change the three `reuseExistingServer: !process.env.CI,` to `reuseExistingServer: !!process.env.LIVE_REUSE,`; a busy port is then an error. I did not make that change.",
+   "Coordinator / G1-RESULTS, gitleaks: a scan of the whole repository now reports 1 finding, in commit 3113e665 on build/w1-g1-results, backend/tests/test_domain_results.py line 311. It is a comment listing finding ids ('g1api-submit-500, g1api-scans-500, …'), not a secret, but it will turn the secrets check red. The id is in the history, so it needs the fingerprint 3113e6654037c8d917b37d4517393cd6b65bcdd1:backend/tests/test_domain_results.py:generic-api-key:311 in .gitleaksignore. Scanned alone, this branch has no leaks.",
+   "Coordinator, merge: the first round's note about a conflict in LiteratureCompareSheet.tsx is out of date. In a scratch tree this branch merged with build/w1-foundations, w1-g1-results, w1-g1-ops and w1-r5caps without a conflict; tsc exit 0, vitest 45 files, 773 passed.",
+   "Coordinator, R19: unchanged. Six of the nine PNGs still have to come from CI's browsers (cosmology-default and cosmology-visualizer-index in all three). This round moves nothing on the locked pages. The first round's other hand-overs (LESSONS.md row, ssr_smoke.sh, P4-04) also stand."
+  ],
+  "suites": [
+   "npx vitest run: 43 files, 530 passed, exit 0",
+   "bunx playwright test -c playwright.live.config.ts (real API, worker, Postgres, mock Supabase; Chromium): 14 passed, exit 0. On the old build the three new cases fail (unreachable signed in, refused session, mistyped token) and 'unreachable, signed out' passes.",
+   "bunx playwright test --project=chromium: 66 passed, 3 failed, exit 1. The three are the byte-identity screenshots, with the same pixel counts as in the first round (159466, 27056 and 8804).",
+   "tsc exit 0; eslint 0 errors, 15 warnings; prettier exit 0; check_r19.sh 9 PNGs match; gen_sdk_types.sh --check in sync; test_ratchet OK (python 1871, typescript 751, no new skip marker)",
+   "pytest test_frontend_contract, test_lovable_contract, test_frontend_potential_configs, test_citations, test_g1_api_benchmarks: 187 passed, exit 0",
+   "gitleaks on this branch's history: no leaks. My last push went out although the whole-repository scan had reported the G1-RESULTS comment, because my push script hid gitleaks' exit code; nothing of this branch was affected and the script is fixed.",
+   "Firefox, WebKit and CI: not run."
+  ],
+  "remaining": "No HIGH or MEDIUM is open in this lane. The verifier's LOW and NIT findings are not in the lines I touched, so they are residuals, each with its fix in docs/build/lanes/W1-g1-fe.md:\n- g1fe-scan-planck-band (LOW): /qa?tab=research crashes on a dev server because ScanResultShape drops planckBand. The first round's note that Research works there was wrong and is corrected. Fix before P4-07 moves the heatmap.\n- g1fe-chat-v1-history (LOW): scripted answers stored by an older build stay unlabelled and are sent to the model.\n- g1fe-chat-aborted-label (LOW): a scripted answer cut off half-way keeps no label.\n- g1fe-verdict-404 (LOW): any 404 reads as 'No verdict report has been published yet.', and a failed role lookup reads as 'Admin only'.\n- g1fe-hep-literature (LOW): 'Compare to literature' hides a failed request.\n- g1fe-reconnect-queued (NIT): Reconnect shows 'queued' until the API answers.\nThe two chat rows concern R7 labels. The verifier graded them LOW and I kept that grade; the coordinator may want them done first.\n\nStill to do by the coordinator: the six R19 PNGs from CI. The first round's items for P4-03, P4-04, P4-06, P4-07 and P5-01 are unchanged. Nothing new is blocked on James."
+ },
+ {
+  "items": [
+   {
+    "id": "gate-live-7 (with r2-capabilities-11)",
+    "verdict": "closed",
+    "evidence": "The first round's MEDIUM (endless /tenants requests, no error for a signed-in user or an API key) is closed.\n\nUnit tests: apiOutage, tenantSession and signInAgain give 98 passed on f9ef775. The same files on 7220587 give 60 failed, 38 passed, for the finding's reason: no role=\"alert\", no 'Benchmarks unavailable'. Putting the return to 'loading' back into load() fails 58 tests.\n\nBrowser suite, on my own ports with real API, worker, Postgres and mock Supabase: 14 passed on the new build. The new api-outage.spec.ts on the old build fails exactly three cases: unreachable signed in, refused session, mistyped token.\n\nOther way, my own request counts, signed in, 6 s each, old -> new:\n- run list, API unreachable: 309 -> 2\n- run list, 503: 262 -> 2\n- run list, 401: 300 -> 2, now with 'Sign in'\n- run list, slow 500: 19 -> 2\n- home page: 4 to 25 -> 2, now 'Benchmarks unavailable'\n\nReal SIGHUP kill of the API with a reload during it: old 327 requests and no error. New: 2 requests, the error panel, then one Retry loads the list and the tenant.\n\nNine more pages with the API at 503 as admin: 1 or 2 requests, then none, and an alert. The keys bad1, bad2, right, bad3 in turn: two /tenants requests and an error for each bad key; the right one loads."
+   },
+   {
+    "id": "gate-live-7, second fix of this round: 'Sign in' when the API refuses a session Supabase still holds",
+    "verdict": "partial",
+    "evidence": "It works when the page the user returns to loads data. The live spec passes on the new build and fails on the old. Removing either half of the change (the again check in login.tsx, or again=1 in signInHref) fails signInAgain.test.tsx. The 'Sign in' in the refused-submit toast also reaches the form.\n\nIt does not work when that page loads no API data, for example /pricing. After a successful sign-in no request goes out and the strip still says 'Couldn't load your tenants. Sign in'. See the LOW finding."
+   },
+   {
+    "id": "r2-capabilities-1 (with gate-live-1)",
+    "verdict": "closed",
+    "evidence": "Closed in the first check; the repair changes load() in the same file. Re-ran: tenantSession.test.tsx passes. signed-in.spec.ts passes live: sign in, complete a run, reload, sign out, and the no-tenant user.\n\nOther way: when the first listing fails and the second succeeds, the page loads in personal-a11a00000000 by itself. Signing out during an outage and signing in as admin gives personal-ad0000000000."
+   },
+   {
+    "id": "gate-live-3",
+    "verdict": "closed",
+    "evidence": "Closed in the first check; the repair does not touch the panels. configurator-layout.spec.ts passes in the Chromium fixture suite I ran on f9ef775 (66 passed, 3 failed; the three are the locked screenshots)."
+   },
+   {
+    "id": "r2-capabilities-13",
+    "verdict": "closed",
+    "evidence": "Closed in the first check and not touched since. synthetic-fixture-badge.spec.ts and the unit tests pass on f9ef775. The three locked Chromium screenshots differ by 159466, 27056 and 8804 pixels, the same counts as in the first round, so this repair moves nothing there. check_r19.sh: the nine PNGs match their lock file."
+   },
+   {
+    "id": "gate-live-5",
+    "verdict": "closed",
+    "evidence": "Closed in the first check. Re-ran on f9ef775: the live test 'killed mid-run and restarted: the page follows the run to its end' passes, and streamDropped.test.tsx passes in the full unit run."
+   },
+   {
+    "id": "gate-live-11",
+    "verdict": "closed",
+    "evidence": "Closed in the first check. workbench-live.spec.ts passes in the live run of 14, at a machine load above 10."
+   },
+   {
+    "id": "r16-claims-3 (with gate-live-14)",
+    "verdict": "closed",
+    "evidence": "Closed in the first check. '/qa is a 404 in a build that has an API' passes on the rebuilt live app, and qaRoute.test.ts passes."
+   },
+   {
+    "id": "r2-capabilities-6 (with gate-live-10)",
+    "verdict": "closed",
+    "evidence": "Closed in the first check. Both verdict-page tests pass live. With the API at 503 an admin sees 'Couldn't load the verdict report' after 2 requests. The LOW g1fe-verdict-404 is still open and is recorded in the lane notes."
+   },
+   {
+    "id": "r2-capabilities-12",
+    "verdict": "closed",
+    "evidence": "Closed in the first check. The repair changes no file under public/, backend/ or packages/. syntheticFixtures.test.ts passes in the full unit run."
+   },
+   {
+    "id": "critic-forged-timeline",
+    "verdict": "closed",
+    "evidence": "Closed in the first check and not touched since. visualizerApiMode.test.tsx passes. On the API build /visualizer/qc_x answers 404 with 'No visualization for qc_x' and says that timelines for computed runs arrive with P4-04."
+   },
+   {
+    "id": "r2-capabilities-8 (chat drawer half)",
+    "verdict": "closed",
+    "evidence": "Closed in the first check and not touched since. chatDrawer.test.tsx passes. The two LOW label gaps (g1fe-chat-v1-history, g1fe-chat-aborted-label) are still open and are recorded in the lane notes."
+   },
+   {
+    "id": "hand-over G1-DB: emailVerification.ts comment",
+    "verdict": "closed",
+    "evidence": "Closed in the first check; the file is unchanged since 7220587."
+   }
+  ],
+  "findings": [
+   {
+    "severity": "LOW",
+    "kind": "new",
+    "file": "src/lib/tenantSession.ts",
+    "line": 170,
+    "summary": "After the API refuses a session, signing in again as the same user from a page that loads no API data changes nothing. The strip still says 'Couldn't load your tenants. Sign in', and the second click opens a form that wrongly says the API doesn't accept the session.",
+    "scenario": "Cause: onSession returns early when the caller is unchanged, and the caller key holds only the user id. A new, valid session for the same user therefore never clears tenantStatus 'error'. Only a page that makes its own API call recovers.\n\nShown in Chromium on f9ef775 against the real API, with ana's first token refused:\n1. /pricing shows 'Couldn't load your tenants. Sign in'.\n2. The link leads to /login?redirect=%2Fpricing&again=1. Signing in succeeds and returns to /pricing.\n3. Four seconds later no API request has been made, and the strip still says 'Couldn't load your tenants. Sign in'.\n4. Clicking the link again opens the form with 'The compute API no longer accepts your session', while the strip on that same page shows personal-a11a00000000.\n\nPages that load nothing include /pricing and /domains/<domain>/research. A reload, or a client-side move to a page with data, recovers. The old build offered 'Retry' in the strip here; the new one offers only 'Sign in'. The lane's tests return to the run list, so they miss it.",
+    "fix": "In onSession, return early only when the last listing did not fail: `const { caller: was, tenantStatus } = useAuth.getState(); if (was === caller.key && tenantStatus !== \"error\") return;`.\n\nTried in scratch: my reproduction (first token refused, then a SIGNED_IN event with a new token) fails on f9ef775 with no request sent and passes with the change. All 98 tests of the three files still pass.\n\nAdd that test. On /login, show the 'no longer accepts your session' line only while tenantStatus is 'error'."
+   },
+   {
+    "severity": "NIT",
+    "kind": "new",
+    "file": "src/hooks/use-service-data.ts",
+    "line": 19,
+    "summary": "For a user with no tenant, the strip's own Retry succeeds but the page below keeps the outdated error 'The compute API can't be reached'.",
+    "scenario": "Signed in as nobody, with the run list opened while the API was unreachable. The API comes back and I press Retry in the strip. The strip then says 'Your account doesn't belong to a tenant…'. The page still says 'Couldn't load the run list. The compute API can't be reached' until its own Retry is pressed.\n\nThe tenant stays null, so the hook's key does not change and nothing loads again. For ana, who has a tenant, the same click also reloads the page's list.",
+    "fix": "Load again when tenantStatus changes from 'error' to 'ready', for example by counting successful listings in the auth store and including the count in the key."
+   }
+  ],
+  "rules": "No HIGH or MEDIUM is open in this lane. New from this repair: one LOW and one NIT. The six LOW and NIT findings of the first check are not fixed. They are listed with their fixes under 'Residuals' in docs/build/lanes/W1-g1-fe.md; the coordinator still has to copy them to PROGRESS.md.\n\nR2: nothing was dropped. On a 401 the tenant picker offers 'Sign in' in place of 'Retry'; other errors keep Retry. The sign-in helpers moved unchanged from signed-in.spec.ts to e2e/live/sign-in.ts.\n\nR4: no assertion was loosened or removed, and no skip, only, xfail or lint suppression was added. The 'unreachable' browser test keeps every old assertion, now runs signed out and signed in, and has a request limit. apiOutage.test.tsx now runs with the auth flag on, as staging and production do. Test ratchet OK: python 1871, typescript 751, one xfail as before.\n\nR6: no physics value or fixture changed. The repair touches only src, e2e and two documents.\n\nR7: no invented output found. The request counts in the evidence file are of the same order as mine.\n\nR9: gitleaks scanned the 203 commits in origin/main..HEAD and found no leaks. Error texts quote the API's message, not the token. The refused sessions and keys in the tests are made up.\n\nR19: the nine baseline PNGs are untouched. The pixel counts equal the first round's, so the list of six PNGs to retake stands.\n\nWhat I ran on f9ef775:\n- vitest: 43 files, 530 passed.\n- Live browser suite: 14 passed.\n- Chromium fixture suite: 66 passed, 3 failed (the locked screenshots).\n- tsc exit 0; eslint 0 errors, 15 warnings; prettier clean.\n- Trial merges with w1-foundations, w1-g1-results, w1-g1-ops and w1-r5caps: no conflicts. I did not run tests on a merged tree.\n\nNot run: Firefox, WebKit and CI (GitHub shows no check runs for this head). I also did not repeat the pytest contract files or the SDK type check, because the repair changes no backend, package or script file. I did not check the lane's report of a gitleaks hit in the G1-RESULTS branch.\n\nMy servers are stopped and both scratch worktrees are removed. The tracked tree is clean and still at f9ef775."
+ }
+]

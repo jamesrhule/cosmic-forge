@@ -1,10 +1,9 @@
-import { createFileRoute, Link, useLoaderData, useSearch } from "@tanstack/react-router";
+import { createFileRoute, notFound, useLoaderData, useSearch } from "@tanstack/react-router";
 import { z } from "zod";
 import { getRun, getScan } from "@/services/simulator";
 import { QaShell, type QaTab } from "@/components/qa/qa-shell";
-import { ErrorPage } from "@/components/error-page";
-import { Button } from "@/components/ui/button";
-import type { RunResult, ScanResult } from "@/types/domain";
+import { usesApi } from "@/lib/sdk";
+import { ServiceError, type RunResult, type ScanResult } from "@/types/domain";
 
 const tabSchema = z.enum(["configurator", "control", "research", "checklist"]);
 
@@ -25,8 +24,20 @@ export const Route = createFileRoute("/qa")({
     ],
   }),
   validateSearch: qaSearchSchema,
+  // The QA harness is an internal developer tool: in a built app the page does
+  // not exist. Decided here, before the loader asks for runs that an API build
+  // does not have (r16-claims-3); the root route renders the 404.
+  beforeLoad: () => {
+    if (!import.meta.env.DEV) throw notFound();
+  },
   loader: async (): Promise<{ runs: RunResult[]; scan: ScanResult }> => {
     try {
+      if (usesApi()) {
+        throw new ServiceError(
+          "NOT_IMPLEMENTED",
+          "The QA harness shows the bundled demo runs. Start the dev server without VITE_API_URL to use it; Control and Research on live runs arrive with P4-03 and P4-07.",
+        );
+      }
       const [a, b, scan] = await Promise.all([
         getRun("kawai-kim-natural"),
         getRun("starobinsky-standard"),
@@ -57,34 +68,10 @@ export const Route = createFileRoute("/qa")({
       </div>
     </div>
   ),
-  notFoundComponent: () => (
-    <div className="flex min-h-screen items-center justify-center text-sm text-muted-foreground">
-      Not found.
-    </div>
-  ),
 });
 
 function QaRoute() {
   const { runs, scan } = useLoaderData({ from: "/qa" });
   const { tab } = useSearch({ from: "/qa" }) as { tab: QaTab };
-  // The QA harness is an internal developer tool — exposing it on the
-  // production build leaks a parallel UI surface that confuses users
-  // and inflates indexable URLs (already noindexed, but still
-  // reachable). Render the same 404 the root route uses when the
-  // current build is not a dev build.
-  if (!import.meta.env.DEV) {
-    return (
-      <ErrorPage
-        eyebrow="404"
-        title="Page not found"
-        description="The page you're looking for doesn't exist or has been moved."
-        primaryAction={
-          <Button asChild>
-            <Link to="/">Go home</Link>
-          </Button>
-        }
-      />
-    );
-  }
   return <QaShell tab={tab} runs={runs} scan={scan} />;
 }

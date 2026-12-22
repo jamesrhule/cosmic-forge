@@ -1,5 +1,6 @@
 {
   "runId": "gb-off-control",
+  "synthetic": true,
   "formulaVariant": "F2",
   "frames": [
     {

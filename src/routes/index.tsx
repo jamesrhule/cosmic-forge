@@ -17,6 +17,8 @@ import {
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useMediaQuery } from "@/hooks/use-media-query";
+import { useServiceData, type ServiceData } from "@/hooks/use-service-data";
+import { usesApi } from "@/lib/sdk";
 import { EquationBlock } from "@/components/equation-block";
 import { ValidityLight } from "@/components/validity-light";
 import { CostBadge } from "@/components/cost-badge";
@@ -94,20 +96,19 @@ export const Route = createFileRoute("/")({
       { name: "twitter:image", content: "/og/default.jpg" },
     ],
   }),
-  loader: async (): Promise<{ benchmarks: BenchmarkIndex; runFixtures: RunFixtureSummary[] }> => {
-    try {
-      const [benchmarks, runFixtures] = await Promise.all([
-        getBenchmarks(),
-        listRunFixtureSummaries(),
-      ]);
-      return { benchmarks, runFixtures };
-    } catch (err) {
-      // Toast is best-effort — on SSR sonner becomes a no-op, which is
-      // fine; the route's errorComponent still renders.
-      const { notifyServiceError } = await import("@/lib/serviceErrors");
-      notifyServiceError(err, "benchmarks");
-      throw err;
-    }
+  loader: async (): Promise<{
+    benchmarks: BenchmarkIndex | null;
+    runFixtures: RunFixtureSummary[];
+  }> => {
+    // The catalogue is one optional list on this page, so it never takes the
+    // page down (gate-live-7). With VITE_API_URL it loads in the browser, where
+    // it has its own error state and the user's session; a bundled catalogue
+    // that can't be read here is tried again there.
+    const [benchmarks, runFixtures] = await Promise.all([
+      usesApi() ? null : getBenchmarks().catch(() => null),
+      listRunFixtureSummaries(),
+    ]);
+    return { benchmarks, runFixtures };
   },
   component: ConfiguratorRoute,
   pendingComponent: ConfiguratorSkeleton,
@@ -115,7 +116,8 @@ export const Route = createFileRoute("/")({
 });
 
 function ConfiguratorRoute() {
-  const { benchmarks, runFixtures } = useLoaderData({ from: "/" });
+  const { benchmarks: loaded, runFixtures } = useLoaderData({ from: "/" });
+  const benchmarks = useServiceData(getBenchmarks, "benchmarks", [], loaded);
 
   return (
     <div className="flex min-h-screen flex-col bg-background text-foreground">
@@ -165,7 +167,7 @@ function ConfiguratorRoute() {
       </header>
 
       <main className="flex-1">
-        <Configurator benchmarks={benchmarks.benchmarks} runFixtures={runFixtures} />
+        <Configurator benchmarks={benchmarks} runFixtures={runFixtures} />
       </main>
 
       <footer className="border-t px-6 py-3 text-[11px] text-muted-foreground">
@@ -225,7 +227,7 @@ function Configurator({
   benchmarks,
   runFixtures,
 }: {
-  benchmarks: BenchmarkIndex["benchmarks"];
+  benchmarks: ServiceData<BenchmarkIndex>;
   runFixtures: RunFixtureSummary[];
 }) {
   const isWide = useMediaQuery("(min-width: 1024px)");
@@ -312,7 +314,16 @@ function Configurator({
         </CardHeader>
         <CardContent className="flex flex-wrap gap-2">
           <ContextChip kind="config" label={`${deferred.potential.kind} · ${deferred.precision}`} />
-          <ContextChip kind="benchmark" label={`${benchmarks.length} benchmarks available`} />
+          <ContextChip
+            kind="benchmark"
+            label={
+              benchmarks.state === "ready"
+                ? `${benchmarks.data.benchmarks.length} benchmarks available`
+                : benchmarks.state === "loading"
+                  ? "Loading benchmarks…"
+                  : "Benchmarks unavailable"
+            }
+          />
         </CardContent>
       </Card>
 
@@ -362,21 +373,21 @@ function Configurator({
   return (
     <ResizablePanelGroup orientation="horizontal" className="min-h-[calc(100vh-3.5rem-2.5rem)]">
       {/* LEFT: form cards */}
-      <ResizablePanel defaultSize={28} minSize={22} maxSize={40}>
+      <ResizablePanel defaultSize="28%" minSize="22%" maxSize="40%">
         <div className="h-full overflow-y-auto border-r bg-muted/30 p-4">{formCards}</div>
       </ResizablePanel>
 
       <ResizableHandle withHandle />
 
       {/* CENTER: previews */}
-      <ResizablePanel defaultSize={50} minSize={36}>
+      <ResizablePanel defaultSize="50%" minSize="36%">
         <div className="h-full overflow-y-auto px-6 py-5">{previews}</div>
       </ResizablePanel>
 
       <ResizableHandle withHandle />
 
       {/* RIGHT: actions */}
-      <ResizablePanel defaultSize={22} minSize={18} maxSize={32}>
+      <ResizablePanel defaultSize="22%" minSize="18%" maxSize="32%">
         <div className="h-full overflow-y-auto p-4">{actions}</div>
       </ResizablePanel>
     </ResizablePanelGroup>

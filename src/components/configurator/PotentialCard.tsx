@@ -55,7 +55,7 @@ export function PotentialCard({ control, watch, setValue, errors }: PotentialCar
               <Label
                 key={k.value}
                 htmlFor={`potkind-${k.value}`}
-                className="flex cursor-pointer items-start gap-2 rounded-md border bg-background p-2 text-xs has-[:checked]:border-primary has-[:checked]:bg-accent"
+                className="flex cursor-pointer items-start gap-2 rounded-md border bg-background p-2 text-xs has-[[data-state=checked]]:border-primary has-[[data-state=checked]]:bg-accent"
               >
                 <RadioGroupItem id={`potkind-${k.value}`} value={k.value} className="mt-0.5" />
                 <span>

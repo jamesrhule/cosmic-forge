@@ -7,7 +7,15 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 // (no id list of its own), and the badge fails closed: a bundled fixture that
 // cannot be loaded or parsed is badged, not silently unbadged (physics review).
 const root = resolve(__dirname, "../../../public/fixtures");
-const h = vi.hoisted(() => ({ broken: new Map<string, unknown>() }));
+const h = vi.hoisted(() => ({
+  broken: new Map<string, unknown>(),
+  /** What the viz-timelines bucket holds for the asked run. */
+  stored: null as unknown,
+}));
+vi.mock("@/lib/persistence", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/persistence")>()),
+  loadTimelineFromStorage: async () => h.stored,
+}));
 
 vi.mock("@/lib/fixtures", () => ({
   loadFixture: async (path: string, opts: { validate?: (raw: unknown) => unknown } = {}) => {
@@ -22,12 +30,16 @@ vi.mock("@/lib/fixtures", () => ({
 }));
 
 import { getRunFixtureSummary, listRunFixtureSummaries } from "@/services/simulator";
+import { getVisualization } from "@/services/visualizer";
 import { Route as VisualizerLayoutRoute } from "@/routes/visualizer";
 
 const KK_COUPLINGS = JSON.parse(readFileSync(resolve(root, "runs/kawai-kim-natural.json"), "utf8"))
   .config.couplings;
 
-beforeEach(() => h.broken.clear());
+beforeEach(() => {
+  h.broken.clear();
+  h.stored = null;
+});
 
 describe("cosmology run fixture badges (Decisions 13a, 16)", () => {
   it("every bundled cosmology run fixture is listed with its own flag", async () => {
@@ -42,22 +54,48 @@ describe("cosmology run fixture badges (Decisions 13a, 16)", () => {
     expect(all.find((s) => s.id === "kawai-kim-natural")?.couplings).toEqual(KK_COUPLINGS);
   });
 
-  it("the /visualizer loader badges every listed run whose fixture is flagged", async () => {
+  it("the /visualizer loader badges every listed run: each timeline is flagged", async () => {
     const loader = (VisualizerLayoutRoute.options as unknown as { loader: () => Promise<unknown> })
       .loader;
     const data = (await loader()) as { runIds: string[]; syntheticRunIds: string[] };
-    expect(data.syntheticRunIds.sort()).toEqual([
-      "gb-off-control",
+    // The four demo timelines have no run fixture; their own flag badges them
+    // (r2-capabilities-13).
+    expect(data.runIds).toEqual([
       "kawai-kim-natural",
       "starobinsky-standard",
-    ]);
-    // The demo timelines have no run fixture, so no flag of their own (routed).
-    expect(data.runIds.filter((id) => !data.syntheticRunIds.includes(id)).sort()).toEqual([
+      "gb-off-control",
       "f2-nieh-yan-demo",
       "f3-large-N-demo",
       "f5-resonance-demo",
       "f7-stacked-demo",
     ]);
+    expect(data.syntheticRunIds).toEqual(data.runIds);
+  });
+
+  it("the badge follows the timeline's flag, not a list of ids", async () => {
+    const index = JSON.parse(
+      readFileSync(resolve(root, "visualizations/index.json"), "utf8"),
+    ) as Array<{ runId: string; synthetic: boolean }>;
+    h.broken.set(
+      "visualizations/index.json",
+      index.map((s) => (s.runId === "f3-large-N-demo" ? { ...s, synthetic: false } : s)),
+    );
+    const loader = (VisualizerLayoutRoute.options as unknown as { loader: () => Promise<unknown> })
+      .loader;
+    const data = (await loader()) as { runIds: string[]; syntheticRunIds: string[] };
+    expect(data.runIds.filter((id) => !data.syntheticRunIds.includes(id))).toEqual([
+      "f3-large-N-demo",
+    ]);
+  });
+
+  it("a timeline carries its flag to its own page, a copy from Storage included", async () => {
+    expect((await getVisualization("f2-nieh-yan-demo")).synthetic).toBe(true);
+    // No engine writes the bucket: a copy that doesn't say so is labelled too.
+    const { synthetic: _, ...copy } = JSON.parse(
+      readFileSync(resolve(root, "visualizations/f2-nieh-yan-demo.json"), "utf8"),
+    );
+    h.stored = { ...copy, runId: "someones-upload" };
+    expect((await getVisualization("someones-upload")).synthetic).toBe(true);
   });
 
   it("fails closed: an unreadable or malformed bundled fixture is reported synthetic", async () => {

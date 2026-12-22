@@ -1,5 +1,6 @@
 {
   "run_id": "0nbb-1plus1d-toy",
+  "synthetic": true,
   "domain": "nuclear",
   "schema_version": 1,
   "frames": [

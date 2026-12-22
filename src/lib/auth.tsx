@@ -24,6 +24,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable";
 import { clearProfileCache, getProfile, type Profile } from "@/lib/profiles";
 import { enforceRateLimit, LIMITS } from "@/lib/rateLimit";
+import { onSession } from "@/lib/tenantSession";
 
 export type AppRole = "viewer" | "researcher" | "admin";
 
@@ -33,6 +34,8 @@ interface AuthContextValue {
   roles: AppRole[];
   profile: Profile | null;
   loading: boolean;
+  /** Signed in, but `roles` has not been read yet: too early to say "no". */
+  rolesLoading: boolean;
   hasRole: (role: AppRole) => boolean;
   signInWithPassword: (email: string, password: string) => Promise<{ error: Error | null }>;
   signUp: (email: string, password: string) => Promise<{ error: Error | null }>;
@@ -55,14 +58,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [roles, setRoles] = useState<AppRole[]>([]);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
+  const [rolesFor, setRolesFor] = useState<string | null>(null);
 
   const fetchRoles = useCallback(async (userId: string) => {
     const { data, error } = await supabase.from("user_roles").select("role").eq("user_id", userId);
-    if (error) {
-      setRoles([]);
-      return;
-    }
-    setRoles((data ?? []).map((r) => r.role as AppRole));
+    setRoles(error ? [] : (data ?? []).map((r) => r.role as AppRole));
+    setRolesFor(userId);
   }, []);
 
   const fetchProfile = useCallback(async (userId: string) => {
@@ -77,6 +78,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const { data: sub } = supabase.auth.onAuthStateChange((_event, next) => {
       if (!mounted) return;
       setSession(next);
+      onSession(next);
       if (next?.user) {
         // Defer reads out of the auth callback to avoid re-entrant
         // supabase calls.
@@ -86,6 +88,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }, 0);
       } else {
         setRoles([]);
+        setRolesFor(null);
         setProfile(null);
         clearProfileCache();
       }
@@ -95,6 +98,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     supabase.auth.getSession().then(({ data }) => {
       if (!mounted) return;
       setSession(data.session);
+      onSession(data.session);
       if (data.session?.user) {
         void fetchRoles(data.session.user.id);
         void fetchProfile(data.session.user.id);
@@ -115,6 +119,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       roles,
       profile,
       loading,
+      rolesLoading: loading || (session?.user.id ?? null) !== rolesFor,
       hasRole: (role) => roles.includes(role),
       signInWithPassword: async (email, password) => {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
@@ -188,7 +193,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         await fetchProfile(session.user.id);
       },
     }),
-    [session, roles, profile, loading, fetchRoles, fetchProfile],
+    [session, roles, rolesFor, profile, loading, fetchRoles, fetchProfile],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
@@ -204,6 +209,7 @@ export function useAuth(): AuthContextValue {
       roles: [],
       profile: null,
       loading: false,
+      rolesLoading: false,
       hasRole: () => false,
       signInWithPassword: async () => ({ error: new Error("AuthProvider missing") }),
       signUp: async () => ({ error: new Error("AuthProvider missing") }),

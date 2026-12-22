@@ -37,7 +37,7 @@ export function checkConfigValidity(config: RunConfig): ValidityResult {
 
   const message =
     level === "ok"
-      ? "Configuration is physically admissible."
+      ? "Inputs are in their usual ranges. The run itself checks for ghosts and the validity of the expansion (S10)."
       : level === "warn"
         ? "Configuration is admissible but has unusual values."
         : "Configuration violates a hard constraint.";

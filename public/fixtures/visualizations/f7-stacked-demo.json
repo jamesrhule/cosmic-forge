@@ -1,5 +1,6 @@
 {
   "runId": "f7-stacked-demo",
+  "synthetic": true,
   "formulaVariant": "F7",
   "frames": [
     {

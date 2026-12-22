@@ -1,9 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
 import { DomainShell, resolveDomain } from "@/components/domain-shell";
 import { listRuns } from "@/services/qcompass/runs";
+import { useServiceData } from "@/hooks/use-service-data";
+import { ServiceErrorPanel } from "@/components/service-error";
 import { SyntheticBadge } from "@/components/qcompass/synthetic-badge";
-import type { RunSummary } from "@/lib/domains/types";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 
@@ -22,20 +22,19 @@ export const Route = createFileRoute("/domains/$domain/runs/")({
 
 function RunsPage() {
   const domain = resolveDomain(Route.useLoaderData().domainId);
-  const [runs, setRuns] = useState<RunSummary[]>([]);
-  useEffect(() => {
-    listRuns(domain.id)
-      .then(setRuns)
-      .catch(() => setRuns([]));
-  }, [domain.id]);
+  const runs = useServiceData(() => listRuns(domain.id), "runs", [domain.id]);
 
   return (
     <DomainShell domain={domain} active="runs">
-      {runs.length === 0 ? (
+      {runs.state === "loading" ? (
+        <p className="text-sm text-muted-foreground">Loading runs…</p>
+      ) : runs.state === "error" ? (
+        <ServiceErrorPanel error={runs.error} onRetry={runs.retry} />
+      ) : runs.data.length === 0 ? (
         <p className="text-sm text-muted-foreground">No runs yet.</p>
       ) : (
         <ul className="grid gap-3 sm:grid-cols-2">
-          {runs.map((r) => (
+          {runs.data.map((r) => (
             <li key={r.id}>
               <Link
                 to="/domains/$domain/runs/$id"

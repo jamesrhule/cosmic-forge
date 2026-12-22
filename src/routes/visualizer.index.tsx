@@ -2,6 +2,7 @@ import { createFileRoute, getRouteApi, Link } from "@tanstack/react-router";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyPanel } from "@/components/visualizer/empty-panel";
 import { SyntheticBadge } from "@/components/qcompass/synthetic-badge";
+import { ServiceErrorPanel } from "@/components/service-error";
 import type { VisualizationSummary } from "@/services/visualizer";
 import { useCosmologyRuns, type CosmologyRuns } from "@/hooks/use-cosmology-runs";
 import type { VisualizerSearch } from "@/lib/visualizerSearch";
@@ -21,14 +22,12 @@ export const Route = createFileRoute("/visualizer/")({
       { title: "Visualizer — Pick a run" },
       {
         name: "description",
-        content:
-          "Choose a completed UCGLE-F1 run to replay across six synchronized visualization panels.",
+        content: "Choose a UCGLE-F1 run to replay across six synchronized visualization panels.",
       },
       { property: "og:title", content: "Visualizer — UCGLE-F1 Workbench" },
       {
         property: "og:description",
-        content:
-          "Choose a completed UCGLE-F1 run to replay across six synchronized visualization panels.",
+        content: "Choose a UCGLE-F1 run to replay across six synchronized visualization panels.",
       },
       { property: "og:url", content: "/visualizer" },
       { property: "og:image", content: "/og/default.jpg" },
@@ -138,22 +137,22 @@ function ApiRunIndex({
         <p className="text-xs text-muted-foreground">Loading your cosmology runs…</p>
       )}
       {runs.state === "error" && (
-        <EmptyPanel
+        <ServiceErrorPanel
           title="Couldn’t list your cosmology runs"
-          reason={runs.message}
-          action={backToConfigurator}
+          error={runs.error}
+          onRetry={runs.retry}
         />
       )}
-      {runs.state === "ready" && runs.runs.length === 0 && (
+      {runs.state === "ready" && runs.data.length === 0 && (
         <EmptyPanel
           title="No cosmology runs yet"
           reason="Runs you submit from the Configurator are listed here."
           action={backToConfigurator}
         />
       )}
-      {runs.state === "ready" && runs.runs.length > 0 && (
+      {runs.state === "ready" && runs.data.length > 0 && (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {runs.runs.map((r) => (
+          {runs.data.map((r) => (
             <Link
               key={r.id}
               to="/visualizer/$runId"
