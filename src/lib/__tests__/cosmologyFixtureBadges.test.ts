@@ -7,7 +7,15 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 // (no id list of its own), and the badge fails closed: a bundled fixture that
 // cannot be loaded or parsed is badged, not silently unbadged (physics review).
 const root = resolve(__dirname, "../../../public/fixtures");
-const h = vi.hoisted(() => ({ broken: new Map<string, unknown>() }));
+const h = vi.hoisted(() => ({
+  broken: new Map<string, unknown>(),
+  /** What the viz-timelines bucket holds for the asked run. */
+  stored: null as unknown,
+}));
+vi.mock("@/lib/persistence", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/persistence")>()),
+  loadTimelineFromStorage: async () => h.stored,
+}));
 
 vi.mock("@/lib/fixtures", () => ({
   loadFixture: async (path: string, opts: { validate?: (raw: unknown) => unknown } = {}) => {
@@ -22,12 +30,16 @@ vi.mock("@/lib/fixtures", () => ({
 }));
 
 import { getRunFixtureSummary, listRunFixtureSummaries } from "@/services/simulator";
+import { getVisualization } from "@/services/visualizer";
 import { Route as VisualizerLayoutRoute } from "@/routes/visualizer";
 
 const KK_COUPLINGS = JSON.parse(readFileSync(resolve(root, "runs/kawai-kim-natural.json"), "utf8"))
   .config.couplings;
 
-beforeEach(() => h.broken.clear());
+beforeEach(() => {
+  h.broken.clear();
+  h.stored = null;
+});
 
 describe("cosmology run fixture badges (Decisions 13a, 16)", () => {
   it("every bundled cosmology run fixture is listed with its own flag", async () => {
@@ -74,6 +86,16 @@ describe("cosmology run fixture badges (Decisions 13a, 16)", () => {
     expect(data.runIds.filter((id) => !data.syntheticRunIds.includes(id))).toEqual([
       "f3-large-N-demo",
     ]);
+  });
+
+  it("a timeline carries its flag to its own page, a copy from Storage included", async () => {
+    expect((await getVisualization("f2-nieh-yan-demo")).synthetic).toBe(true);
+    // No engine writes the bucket: a copy that doesn't say so is labelled too.
+    const { synthetic: _, ...copy } = JSON.parse(
+      readFileSync(resolve(root, "visualizations/f2-nieh-yan-demo.json"), "utf8"),
+    );
+    h.stored = { ...copy, runId: "someones-upload" };
+    expect((await getVisualization("someones-upload")).synthetic).toBe(true);
   });
 
   it("fails closed: an unreadable or malformed bundled fixture is reported synthetic", async () => {

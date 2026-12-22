@@ -121,6 +121,7 @@ test.describe("cosmology synthetic fixture badges (Decision 16)", () => {
     await page.goto("/");
     const summary = page.getByTestId("f1-summary-header");
     await expect(summary.getByTestId("synthetic-fixture-badge")).toHaveText(LABEL);
+    await expect(page.locator("[data-panel]")).toHaveCount(3); // hydrated: a click counts now
     // The Starobinsky benchmark's couplings are starobinsky-standard's.
     await page.getByRole("button", { name: /Load from benchmark/ }).click();
     await page.getByRole("button", { name: /Starobinsky R² \(standard couplings\)/ }).click();

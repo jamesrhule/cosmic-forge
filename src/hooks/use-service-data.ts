@@ -15,8 +15,11 @@ function useApiIdentity(): { ready: boolean; key: string } {
   const tenantId = useAuth((s) => s.tenantId);
   const hasKey = useAuth((s) => s.token !== null);
   if (!usesApi()) return { ready: true, key: "fixtures" };
-  const caller = hasKey ? "api-key" : (user?.id ?? "anonymous");
-  return { ready: !loading && tenantStatus !== "loading", key: `${caller}|${tenantId ?? ""}` };
+  const caller = hasKey ? "api-key" : user?.id;
+  return {
+    ready: !loading && !(caller && tenantStatus === "loading"),
+    key: `${caller ?? "anonymous"}|${tenantId ?? ""}`,
+  };
 }
 
 export type ServiceData<T> =
