@@ -2,7 +2,7 @@
 
 ## P1-09: inference live
 
-Evidence: `docs/build/evidence/P1-09.md`. Base: `a47acfc`; `build/w2-integration` @ `c9c7659` (with P1-06) is merged in.
+Evidence: `docs/build/evidence/P1-09.md`. Base: `a47acfc`; `build/w2-integration` @ `c1dcda7` (with P1-06 and its repair) is merged in.
 An earlier session was cut off by a usage limit and wrote most of this. The second one checked it, found the wrong header for the storage key (decision 13), added the check without a sampler (decision 14) and corrected decision 7.
 
 ### What exists now
