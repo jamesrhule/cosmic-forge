@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 
 // r2-capabilities-1 (with gate-live-1): in an API build a signed-in Supabase
 // user could do nothing, because every route needs X-QCompass-Tenant and only
@@ -244,5 +244,18 @@ describe("the tenant picker", () => {
     tenantsDown = false;
     screen.getByRole("button", { name: "Retry" }).click();
     expect((await screen.findByRole("combobox")).textContent).toContain("personal-7fc54d067179");
+  });
+
+  it("a Retry that fails too asks once, shows that it is asking, and says so again", async () => {
+    auth.session = session(ANA);
+    tenantsDown = true;
+    const page = await loadPage();
+    page.picker();
+    await screen.findByRole("alert");
+    const asked = calls.length;
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(screen.getByText("Loading tenants…")).toBeTruthy();
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    expect(calls.length).toBe(asked + 1);
   });
 });

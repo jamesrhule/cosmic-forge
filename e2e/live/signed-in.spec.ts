@@ -5,32 +5,11 @@
  * the page must find out which. The build has staging's auth flag, the mock
  * Supabase signs the tokens and the API verifies them.
  */
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
+import { personalTenant, signIn, tenantPicker, user } from "./sign-in";
 import { LIVE_API_URL } from "./urls";
 
-interface LiveUser {
-  name: string;
-  id: string;
-  email: string;
-  password: string;
-}
-const USERS = JSON.parse(
-  readFileSync(join(process.cwd(), "e2e", "live", "users.json"), "utf8"),
-) as LiveUser[];
-const user = (name: string) => USERS.find((u) => u.name === name)!;
-const personalTenant = (u: LiveUser) => `personal-${u.id.replaceAll("-", "").slice(0, 12)}`;
-
 const RUNS = "/domains/chemistry.molecular/runs";
-const tenantPicker = (page: Page) => page.getByRole("combobox", { name: "Tenant" });
-
-async function signIn(page: Page, u: LiveUser, landing: RegExp): Promise<void> {
-  await page.getByLabel("Email").fill(u.email);
-  await page.getByLabel("Password").fill(u.password);
-  await page.locator("form").getByRole("button", { name: "Sign in" }).click();
-  await page.waitForURL(landing);
-}
 
 /** `X-QCompass-Tenant` of every API call but the one that lists the tenants. */
 function recordTenants(page: Page): Array<[path: string, tenant: string | undefined]> {

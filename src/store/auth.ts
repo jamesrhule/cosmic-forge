@@ -22,6 +22,8 @@ export interface Tenant {
 
 /**
  * - `idle`: not asked yet.
+ * - `loading`: asked for the first time for this caller.
+ * - `error`: the last listing failed. It stays so while it is asked again.
  * - `ready`: `tenants` is the caller's list (possibly empty).
  * - `signed-out`: the API wants a signed-in caller.
  */

@@ -4,8 +4,30 @@
  * statement about runs.
  */
 import { readFileSync } from "node:fs";
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
+import { personalTenant, signIn, tenantPicker, user } from "./sign-in";
 import { LIVE_API_URL, LIVE_STACK_PIDFILE } from "./urls";
+
+const RUNS = "/domains/chemistry.molecular/runs";
+
+/** The API requests the page makes, in order. */
+function apiRequests(page: Page): string[] {
+  const seen: string[] = [];
+  page.on("request", (r) => {
+    if (r.url().startsWith(LIVE_API_URL) && r.method() !== "OPTIONS") {
+      seen.push(new URL(r.url()).pathname);
+    }
+  });
+  return seen;
+}
+
+/** The page has said what is wrong and stopped: a few requests, then none. */
+async function expectSettled(page: Page, asked: string[], where: string): Promise<void> {
+  const before = asked.length;
+  expect(before, `${where}: ${asked.join(" ")}`).toBeLessThanOrEqual(8);
+  await page.waitForTimeout(1_500);
+  expect(asked.slice(before), where).toEqual([]);
+}
 
 test.describe("the API goes away", () => {
   test("killed mid-run and restarted: the page follows the run to its end", async ({ page }) => {
@@ -35,29 +57,96 @@ test.describe("the API goes away", () => {
     expect(seen).not.toContain("lost");
   });
 
-  test("unreachable: the home page renders, lists say so and offer a retry", async ({ page }) => {
-    await page.route(`${LIVE_API_URL}/**`, (route) => route.abort("connectionrefused"));
-    const home = await page.goto("/");
-    expect(home?.status()).toBe(200);
-    await expect(page.getByText("Benchmarks unavailable")).toBeVisible();
-    await expect(page.getByRole("button", { name: /Run simulation/ })).toBeVisible();
+  // A signed-in user's calls first ask which tenant they act in, and that request fails too.
+  for (const who of ["signed out", "signed in"]) {
+    test(`unreachable, ${who}: the home page renders, lists say so and offer a retry`, async ({
+      page,
+    }) => {
+      if (who === "signed in") {
+        await page.goto("/login?redirect=%2Fpricing");
+        await signIn(page, user("ana"), /\/pricing$/);
+      }
+      const asked = apiRequests(page);
+      await page.route(`${LIVE_API_URL}/**`, (route) => route.abort("connectionrefused"));
+      asked.length = 0;
+      const home = await page.goto("/");
+      expect(home?.status()).toBe(200);
+      await expect(page.getByText("Benchmarks unavailable")).toBeVisible();
+      await expect(page.getByRole("button", { name: /Run simulation/ })).toBeVisible();
+      await expectSettled(page, asked, "/");
 
-    for (const [path, title] of [
-      ["/domains/chemistry.molecular/runs", "Couldn't load the run list"],
-      ["/domains/chemistry.molecular/visualizer", "Couldn't load the run list"],
-      ["/domains/chemistry.molecular/configurator", "Couldn't load this domain's form"],
-      ["/visualizer", "Couldn’t list your cosmology runs"],
-    ]) {
-      await page.goto(path);
-      const alert = page.getByRole("alert").filter({ hasText: title });
-      await expect(alert, path).toContainText("The compute API can't be reached");
-      await expect(page.getByText(/No (cosmology )?runs yet|sample data/), path).toHaveCount(0);
-    }
+      for (const [path, title] of [
+        [RUNS, "Couldn't load the run list"],
+        ["/domains/chemistry.molecular/visualizer", "Couldn't load the run list"],
+        ["/domains/chemistry.molecular/configurator", "Couldn't load this domain's form"],
+        ["/visualizer", "Couldn’t list your cosmology runs"],
+      ]) {
+        asked.length = 0;
+        await page.goto(path);
+        const alert = page.getByRole("alert").filter({ hasText: title });
+        await expect(alert, path).toContainText("The compute API can't be reached");
+        await expect(page.getByText(/No (cosmology )?runs yet|sample data/), path).toHaveCount(0);
+        await expectSettled(page, asked, path);
+      }
 
-    // Back up: the same page recovers without a reload.
-    await page.unrouteAll();
-    await page.getByRole("alert").getByRole("button", { name: "Retry" }).last().click();
-    await expect(page.getByRole("alert").filter({ hasText: "Couldn’t list" })).toHaveCount(0);
+      // Back up: the same page recovers without a reload.
+      await page.unrouteAll();
+      await page.getByRole("alert").getByRole("button", { name: "Retry" }).last().click();
+      await expect(page.getByRole("alert").filter({ hasText: "Couldn’t list" })).toHaveCount(0);
+      if (who === "signed in") {
+        await expect(tenantPicker(page)).toContainText(personalTenant(user("ana")));
+      }
+    });
+  }
+
+  test("a session the API refuses: the page asks to sign in, and doing so mends it", async ({
+    page,
+  }) => {
+    await page.goto(`/login?redirect=${encodeURIComponent(RUNS)}`);
+    const listed = page.waitForRequest(`${LIVE_API_URL}/api/qcompass/tenants`);
+    await signIn(page, user("ana"), /\/runs$/);
+    const session = (await listed).headers().authorization;
+    await expect(tenantPicker(page)).toContainText(personalTenant(user("ana")));
+
+    // From here on the API refuses this session's token, as after a key rotation.
+    const asked = apiRequests(page);
+    await page.route(`${LIVE_API_URL}/**`, (route) =>
+      route.request().headers().authorization === session
+        ? route.fulfill({
+            status: 401,
+            headers: { "access-control-allow-origin": "*" },
+            json: { detail: { code: "AUTH_INVALID", message: "Unknown bearer token" } },
+          })
+        : route.continue(),
+    );
+    asked.length = 0;
+    await page.goto(RUNS);
+    const alert = page.getByRole("alert").filter({ hasText: "Couldn't load the run list" });
+    await expect(alert).toContainText("your session has ended");
+    await expectSettled(page, asked, RUNS);
+
+    await alert.getByRole("link", { name: "Sign in" }).click();
+    await expect(page.getByText("no longer accepts your session")).toBeVisible();
+    await signIn(page, user("ana"), /\/runs$/);
+    await expect(tenantPicker(page)).toContainText(personalTenant(user("ana")));
+    await expect(page.getByRole("alert")).toHaveCount(0);
+  });
+
+  test("a mistyped token: the page says the API doesn't accept it, once", async ({ page }) => {
+    await page.goto(RUNS);
+    await expect(tenantPicker(page)).toBeVisible();
+    const asked = apiRequests(page);
+    await page.getByRole("button", { name: "Set token" }).click();
+    await page.getByRole("dialog").getByRole("textbox").fill("qck_mistyped");
+    await page.getByRole("button", { name: "Save" }).click();
+    const alert = page.getByRole("alert").filter({ hasText: "Couldn't load the run list" });
+    await expect(alert).toContainText("doesn't accept the token you set");
+    await expectSettled(page, asked, RUNS);
+
+    // Without it the page is back to the caller it had before.
+    await page.getByRole("button", { name: "Sign out" }).click();
+    await expect(tenantPicker(page)).toBeVisible();
+    await expect(alert).toHaveCount(0);
   });
 
   test("/qa is a 404 in a build that has an API", async ({ request }) => {

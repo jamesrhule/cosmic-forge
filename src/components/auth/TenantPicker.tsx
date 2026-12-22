@@ -7,7 +7,7 @@
  *
  * @example <TenantPicker />
  */
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import {
   Select,
   SelectContent,
@@ -24,12 +24,13 @@ import { useAuth } from "@/store/auth";
 export function TenantPicker() {
   const { loading } = useSession();
   const { tenantId, tenants, tenantStatus: status, tenantError } = useAuth();
+  const [retrying, setRetrying] = useState(false);
 
   useEffect(() => {
     if (!loading && status === "idle") void loadTenants();
   }, [loading, status]);
 
-  if (status === "idle" || status === "loading") {
+  if (status === "idle" || status === "loading" || retrying) {
     return <span className="text-muted-foreground">Loading tenants…</span>;
   }
   if (status === "signed-out") {
@@ -40,13 +41,23 @@ export function TenantPicker() {
     );
   }
   if (status === "error") {
-    const { title, description } = toUserError(tenantError, "tenants");
+    const { title, description, action } = toUserError(tenantError, "tenants");
+    const retry = () => {
+      setRetrying(true);
+      void loadTenants().finally(() => setRetrying(false));
+    };
     return (
       <span role="alert" className="text-destructive" title={description}>
         {title}.{" "}
-        <button type="button" className="underline" onClick={() => void loadTenants()}>
-          Retry
-        </button>
+        {action === "sign-in" ? (
+          <a href={signInHref()} className="underline">
+            Sign in
+          </a>
+        ) : (
+          <button type="button" className="underline" onClick={retry}>
+            Retry
+          </button>
+        )}
       </span>
     );
   }

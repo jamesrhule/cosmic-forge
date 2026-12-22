@@ -5,14 +5,16 @@ import type { ReactNode } from "react";
 // gate-live-7 (with r2-capabilities-11): in an API build "loading", "failed"
 // and "there is none" are three answers. An unreachable API must not read as
 // "No runs yet.", a 401 asks to sign in, nothing talks about sample data, and
-// the home page renders without its benchmark list.
+// the home page renders without its benchmark list. All of it for every kind of
+// caller: a signed-in user's calls first ask which tenant they act in, and that
+// request fails with the rest.
 vi.mock("@/config/features", async (importOriginal) => {
   const real = await importOriginal<typeof import("@/config/features")>();
   return {
     ...real,
     API_BASE_URL: "http://api.test",
     DATA_SOURCE: "api",
-    FEATURES: { ...real.FEATURES, liveBackend: true, persistRuns: false, qcompassAuth: false },
+    FEATURES: { ...real.FEATURES, liveBackend: true, persistRuns: false, qcompassAuth: true },
   };
 });
 vi.mock("@/lib/fixtures", () => ({
@@ -22,6 +24,20 @@ vi.mock("@/lib/fixtures", () => ({
   loadJsonlFixture: async function* () {},
   sleep: async () => {},
 }));
+const supabaseSession = vi.hoisted(() => ({ current: null as unknown }));
+vi.mock("@/integrations/supabase/client", () => {
+  const none = async () => ({ data: null, error: null });
+  const query = { select: () => query, eq: () => ({ maybeSingle: none, then: undefined }) };
+  return {
+    supabase: {
+      from: () => query,
+      auth: {
+        getSession: async () => ({ data: { session: supabaseSession.current } }),
+        onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }),
+      },
+    },
+  };
+});
 const route = vi.hoisted(() => ({ loaderData: {} as Record<string, unknown> }));
 vi.mock("@tanstack/react-router", async (importOriginal) => {
   const real = await importOriginal<typeof import("@tanstack/react-router")>();
@@ -59,6 +75,8 @@ vi.mock("sonner", () => {
 import "@/lib/domains/cosmology.ucglef1";
 import { LiteratureCompareSheet } from "@/components/LiteratureCompareSheet";
 import { QcompassManifestForm } from "@/components/configurator/QcompassManifestForm";
+import { AuthProvider } from "@/lib/auth";
+import { useAuth } from "@/store/auth";
 import { Route as DomainRuns } from "@/routes/domains/$domain/runs.index";
 import { Route as DomainRun } from "@/routes/domains/$domain/runs.$id";
 import { Route as DomainVisualizers } from "@/routes/domains/$domain/visualizer.index";
@@ -141,6 +159,49 @@ const SURFACES: Array<{
 const EMPTY =
   /No runs yet|No cosmology runs yet|No visualizer timeline is available|No literature references/;
 
+/** The two callers with a credential, whose calls wait for their tenants. */
+const CALLERS = [
+  {
+    who: "a signed-in user",
+    enter: () => {
+      supabaseSession.current = {
+        access_token: "jwt",
+        user: { id: "7fc54d06-7179-4000-8000-000000000001", email: "ana@example.test" },
+      };
+    },
+  },
+  { who: "an API key", enter: () => useAuth.getState().setToken("qck_pasted") },
+];
+const refused = () => {
+  throw new TypeError("Failed to fetch");
+};
+const FAILURES: Array<{ what: string; answer: () => Response; says: string | RegExp }> = [
+  { what: "is unreachable", answer: refused, says: "The compute API can't be reached" },
+  {
+    what: "answers 503",
+    answer: () => json({ detail: { code: "UNAVAILABLE", message: "database is away" } }, 503),
+    says: "database is away",
+  },
+  {
+    what: "answers 401",
+    answer: unauthorized,
+    says: /your session has ended.*Sign in|doesn't accept the token you set/,
+  },
+];
+/** Answered in a later task, as a network does: a request loop must fail a test, not hang it. */
+const soon = (answer: () => Response) => () =>
+  new Promise<Response>((resolve, reject) =>
+    setTimeout(() => {
+      try {
+        resolve(answer());
+      } catch (err) {
+        reject(err);
+      }
+    }, 5),
+  );
+const tenantRequests = () =>
+  fetchMock.mock.calls.filter(([url]) => url.endsWith("/api/qcompass/tenants")).length;
+
 const fetchMock = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>();
 beforeEach(() => {
   vi.stubGlobal("__APP_BUILD_DATE__", "2026-12-21"); // vite.config.ts `define`
@@ -153,6 +214,8 @@ beforeEach(() => {
     runIds: [],
     syntheticRunIds: [],
   };
+  supabaseSession.current = null;
+  useAuth.getState().signOut();
   fetchMock.mockReset();
   vi.stubGlobal("fetch", fetchMock);
 });
@@ -193,6 +256,47 @@ describe.each(SURFACES)("$name", ({ View, loading, empty, title }) => {
     expect(document.body.textContent).not.toMatch(EMPTY);
   });
 
+  describe.each(CALLERS)("for $who", ({ enter }) => {
+    it.each(FAILURES)("says so and stops when the API $what", async ({ answer, says }) => {
+      enter();
+      fetchMock.mockImplementation(soon(answer));
+      render(<View />, { wrapper: AuthProvider });
+      const alert = await screen.findByRole("alert");
+      expect(alert.textContent).toContain(title);
+      expect(alert.textContent).toMatch(says);
+
+      // It has settled: no request goes out until the user asks for one.
+      const asked = fetchMock.mock.calls.length;
+      expect(asked).toBeLessThanOrEqual(3);
+      await act(() => new Promise((resolve) => setTimeout(resolve, 150)));
+      expect(fetchMock.mock.calls.length).toBe(asked);
+      expect(screen.getByRole("alert")).toBe(alert);
+      expect(document.body.textContent).not.toMatch(EMPTY);
+    });
+
+    it("Retry loads it in the caller's tenant once the API is back", async () => {
+      enter();
+      fetchMock.mockImplementation(soon(refused));
+      render(<View />, { wrapper: AuthProvider });
+      await screen.findByRole("alert");
+      const before = tenantRequests();
+      fetchMock.mockImplementation((url) =>
+        url.endsWith("/api/qcompass/tenants")
+          ? soon(() => json([{ id: "acme", label: "acme", role: "member" }]))()
+          : new Promise(() => {}),
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+      expect(await screen.findByText(loading)).toBeTruthy();
+      const loads = () =>
+        fetchMock.mock.calls.filter(
+          ([, init]) => (init?.headers as Record<string, string>)["X-QCompass-Tenant"] === "acme",
+        );
+      await vi.waitFor(() => expect(loads().length).toBeGreaterThan(0));
+      expect(tenantRequests()).toBe(before + 1);
+      expect(screen.queryByRole("alert")).toBeNull();
+    });
+  });
+
   if (empty) {
     it("says there is none only when the API says so", async () => {
       fetchMock.mockImplementation(async () => json([]));
@@ -227,6 +331,20 @@ describe("the home page", () => {
     expect((await screen.findByRole("alert")).textContent).toContain(
       "Couldn't load the benchmark catalog",
     );
+  });
+
+  it.each(CALLERS)("the same for $who, and the page stops asking", async ({ enter }) => {
+    enter();
+    route.loaderData = { benchmarks: null, runFixtures: [] };
+    fetchMock.mockImplementation(soon(refused));
+    render(<Page />, { wrapper: AuthProvider });
+    // The page is slow to render here: only the end state is timed generously.
+    expect(await screen.findByText("Benchmarks unavailable", {}, { timeout: 10_000 })).toBeTruthy();
+    const asked = fetchMock.mock.calls.length;
+    expect(asked).toBeLessThanOrEqual(3);
+    await act(() => new Promise((resolve) => setTimeout(resolve, 150)));
+    expect(fetchMock.mock.calls.length).toBe(asked);
+    expect(screen.getByText("Benchmarks unavailable")).toBeTruthy();
   });
 
   it("a refused submit says why, never that sample data is shown", async () => {

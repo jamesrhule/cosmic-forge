@@ -11,6 +11,7 @@
 import { toast } from "sonner";
 import { ZodError } from "zod";
 import { DATA_SOURCE } from "@/config/features";
+import { useAuth } from "@/store/auth";
 import { ServiceError, type ServiceErrorCode } from "@/types/domain";
 import { trackError } from "@/lib/telemetry";
 
@@ -99,6 +100,11 @@ function describeApiError(err: ServiceError): Pick<UserError, "description" | "a
   if (err.apiCode === "TENANT_REQUIRED") return { description: NO_TENANT_HELP };
   switch (err.code) {
     case "UNAUTHORIZED":
+      if (useAuth.getState().token) {
+        return {
+          description: `The compute API doesn't accept the token you set (${err.message}). Change it, or sign out to drop it.`,
+        };
+      }
       return {
         description: "You're not signed in, or your session has ended. Sign in to continue.",
         action: "sign-in",
@@ -255,10 +261,15 @@ export function notifyServiceError(
   return ue;
 }
 
-/** The sign-in page, returning to the page the user is on. */
+/**
+ * The sign-in page, returning to the page the user is on. `again` when the API
+ * refuses the session the user has: without it /login sends a signed-in user
+ * straight back.
+ */
 export function signInHref(): string {
   const here = typeof window === "undefined" ? "/" : window.location.pathname;
-  return `/login?redirect=${encodeURIComponent(here)}`;
+  const again = useAuth.getState().caller?.startsWith("user:") ? "&again=1" : "";
+  return `/login?redirect=${encodeURIComponent(here)}${again}`;
 }
 
 /** Clear the toast for a scope (e.g. on Retry). */

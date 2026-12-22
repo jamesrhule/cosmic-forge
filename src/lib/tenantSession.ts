@@ -92,13 +92,19 @@ let inflight: { key: string; done: Promise<void> } | null = null;
 let newestLoad = 0;
 
 async function load(caller: Caller): Promise<void> {
-  useAuth.setState({
-    caller: caller.key,
-    tenantId: null,
-    tenants: [],
-    tenantStatus: "loading",
-    tenantError: null,
-  });
+  // Asking again after a failure stays "error" until the answer is in. Views
+  // wait while the status is "loading" and then make their call, and their call
+  // comes here: going back to "loading" would start them over, without end.
+  const { caller: was, tenantStatus } = useAuth.getState();
+  if (was !== caller.key || tenantStatus !== "error") {
+    useAuth.setState({
+      caller: caller.key,
+      tenantId: null,
+      tenants: [],
+      tenantStatus: "loading",
+      tenantError: null,
+    });
+  }
   // Whoever signed in, signed out or pasted another key meanwhile must not get
   // this answer.
   const id = ++newestLoad;
