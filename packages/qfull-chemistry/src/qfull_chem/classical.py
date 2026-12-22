@@ -54,7 +54,8 @@ _UNAVAILABLE = "unavailable"
 def check_molecule(problem: ChemistryProblem) -> None:
     """Refuse a molecule that no path can build, before anything is computed.
 
-    A ``ValidationError`` naming the field, as if the model had refused it. Called by ``ChemistrySimulation.prepare``, so the API answers 422 at submit
+    A ``ValidationError`` naming the field, as if the model had refused it.
+    ``ChemistrySimulation.prepare`` calls this, so the API answers 422 at submit
     for what the worker would otherwise fail on. Where PySCF is not installed
     nothing is checked here; the run builds the same molecule.
     """

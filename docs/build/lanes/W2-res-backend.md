@@ -9,17 +9,20 @@ the base first.
 
 ### Found while doing it: HIGH, fixed here
 
-**w2res-geometry-eval.** A chemistry run's `geometry` and `basis` are a
+**g1-geometry-eval** (the coordinator's name for it). A chemistry run's `geometry` and `basis` are a
 tenant's text, and they went to PySCF as they were. PySCF passes a coordinate it
 cannot read as a number to Python's `eval`, does the same for numbers in basis
 data, and opens a string that names a file. So a member with the `run` scope
 could have had the worker evaluate an expression, with the worker's
-environment, or open a file. Present on `main` since the chemistry plugin;
-nothing is deployed. `qcompass_core.m13_classical_reference.molecule` now reads
-the text and gives PySCF symbols, numbers and a basis set's name only. The
-coordinator has a separate branch for `main` (`build/w1-geometry-eval`);
-`molecule.py` is the same file there. A class test finds any other call that
-would hand text to PySCF.
+environment, or open a file. Present on `main` since the chemistry plugin.
+`qcompass_core.m13_classical_reference.molecule` now reads the text and gives
+PySCF symbols, numbers and a basis set's name only. The coordinator took the fix
+to `main` on a branch of its own (`build/w1-geometry-eval`) and had it reviewed;
+`molecule.py`, `test_molecule.py`, `test_geometry_text.py` and
+`test_request_text_is_not_code.py` here are that branch's files, byte for byte
+(`7d8931c`), with the review's two changes: a number pattern without quadratic
+time, and comments after an atom. This branch adds the check at submit
+(`check_molecule`) and the other models' limits.
 
 ### State of each residual
 

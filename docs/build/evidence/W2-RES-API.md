@@ -27,6 +27,7 @@ repository root:
 ```
 (cd backend && uv run --frozen pytest -q tests/test_w2_res_api.py tests/test_citations.py \
    tests/test_verdict_api.py tests/test_g1_api_no_database.py tests/test_manifest_schemas.py \
+   tests/test_request_text_is_not_code.py tests/test_worker_queue.py \
    audit/agent/test_a8_auth_tenancy.py audit/agent/test_a9_observability.py) \
 && uv run --frozen pytest -q --import-mode=importlib packages/conftest.py \
    packages/qcompass-core/tests/test_molecule.py packages/qcompass-bench/tests packages/qfull-chemistry/tests
@@ -44,12 +45,20 @@ Exit code 0. Summary lines:
 | Command | Exit | Summary |
 |---|---|---|
 | `uv run --frozen pytest packages -q --import-mode=importlib` (CI's command) | 0 | 484 passed, 7 skipped, 2 warnings (926 s) |
-@BACKEND@
+| `(cd backend && uv run --frozen pytest -q -m "not slow")` (CI's command, 2,058 tests), one run | 143 | ended by a SIGTERM from outside after 1,694 tests: 1,690 passed, 1 xfailed (V2 η_B, as before), 3 failed. The two rows below close it |
+| the rest: `pytest -q -m "not slow" tests/unit tests/viz audit` | 0 | 437 passed, 2 deselected (963 s) |
+| the three files with a failure: `pytest -q -m "not slow" tests/test_worker_queue.py tests/test_r4_api_capacity_and_scan.py tests/test_security_gate1.py` | 0 | 86 passed (326 s) |
 | `uv run --frozen ruff check packages` | 0 | All checks passed! |
 | `bunx tsc --noEmit` | 0 | |
 | `vitest run src/components/configurator` (renders the regenerated schemas) | 0 | 10 passed |
 | `scripts/gen_sdk_types.sh --check` | 0 | SDK types match the API's OpenAPI document. |
 | `scripts/gen_domain_results.py --check` | 0 | |
+
+The three failures of the interrupted run:
+
+- `test_worker_queue.py::test_heartbeat_janitor_requeue_and_dead_letter` required the job's id in the public incident, which is critic-incidents itself. Corrected (lane notes, "Corrected tests" 3).
+- `test_security_gate1.py::test_sf6_backend_and_package_engines_resolve_urls_identically[sqlite:///x]`: this branch checked the URL in `database_url()`, which that test holds to a plain rewrite. The check moved to `get_engine()`; the test is unchanged.
+- `test_r4_api_capacity_and_scan.py::test_r4_3_one_tenant_cannot_hold_every_slot`: two real compiles did not finish in 10 s at a load of 12 to 14 on four CPUs. The base fails the same way at that load (two of two runs); it passes in the last row.
 
 ## Before and after
 
@@ -63,7 +72,7 @@ Exit code 0. Summary lines:
 | g1api-run-404-code | `test_a_run_s_routes_agree_on_status_and_code` | 404 with `INVALID_INPUT` | 422 |
 | g1res-scan-list-row | the two scan tests | 2 of 2 fail: 500 for the list; 255 levels are stored, answered with 500, and break the list | pass |
 | g1res-model-limits | `test_a_problem_its_kernel_cannot_take_…` (21 cases), `test_parameters_too_large_…` | 22 of 22 fail: 202, then "internal error" or a number | pass |
-| w2res-geometry-eval (new, HIGH) | `test_molecule.py`, `test_an_expression_in_a_geometry_…` | the expression ran in all five geometry forms and both basis-data forms; a geometry that named an `.xyz` file was read and computed (−1.11676 Ha) | refused, nothing ran, nothing opened |
+| g1-geometry-eval (found here, HIGH) | `test_molecule.py`, `test_geometry_text.py`, `test_request_text_is_not_code.py`, `test_an_expression_in_a_geometry_…` | the expression ran in all five geometry forms and both basis-data forms; a geometry that named an `.xyz` file was read and computed (−1.11676 Ha) | refused, nothing ran, nothing opened |
 | g1res-bench-quantum | `test_quantum_results.py` | 6 of 7 fail (the seventh tests the helper alone): the placeholder's number is stored and printed | pass |
 | sec-api-1, sec-api-2 | `test_the_literature_routes_…`, `test_metrics_need_…`, `test_only_these_routes_answer_without_a_credential`, A8 | 4 of 4 fail: 200 without a credential | pass |
 | sec-api-5 | `test_a_model_id_is_never_a_path`, `test_the_model_routes_answer_4xx_…` | 6 of 6 fail. Run by hand on the base: `install_model("../../escaped")` writes `~/escaped.gguf` and `~/escaped.manifest.json` | pass |
