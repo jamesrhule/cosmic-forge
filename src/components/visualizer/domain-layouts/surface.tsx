@@ -26,8 +26,11 @@ export interface DomainVisualizerSurfaceProps {
  */
 export function DomainVisualizerSurface({ manifest, timeline }: DomainVisualizerSurfaceProps) {
   const total = timeline.frames.length;
-  const [frameIdx, setFrameIdx] = useState(0);
-  const safeIdx = Math.min(frameIdx, Math.max(0, total - 1));
+  // Until it is moved, the scrubber is at the end: the state the run's result
+  // is about, and the newest frame of a live stream.
+  const [frameIdx, setFrameIdx] = useState<number | null>(null);
+  const last = Math.max(0, total - 1);
+  const safeIdx = Math.min(frameIdx ?? last, last);
   const currentFrame = timeline.frames[safeIdx] ?? null;
   const synthetic = manifest.metadata.synthetic === true;
 
@@ -49,7 +52,7 @@ export function DomainVisualizerSurface({ manifest, timeline }: DomainVisualizer
         <div className="flex min-h-0 flex-1 flex-col">
           <div
             data-testid="domain-visualizer-panels"
-            className="grid min-h-0 flex-1 auto-rows-[minmax(240px,1fr)] gap-3 overflow-auto p-3 md:grid-cols-2"
+            className="grid min-h-0 flex-1 content-start gap-3 overflow-auto p-3 md:grid-cols-2"
           >
             <DomainPanels manifest={manifest} frame={currentFrame} frames={timeline.frames} />
           </div>
@@ -59,7 +62,7 @@ export function DomainVisualizerSurface({ manifest, timeline }: DomainVisualizer
             </span>
             <Slider
               min={0}
-              max={Math.max(0, total - 1)}
+              max={last}
               value={[safeIdx]}
               onValueChange={(v) => setFrameIdx(v[0] ?? 0)}
               className="flex-1"

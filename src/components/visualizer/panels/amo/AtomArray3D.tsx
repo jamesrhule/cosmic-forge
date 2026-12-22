@@ -31,6 +31,15 @@ export function AtomArray3D({ frame }: AtomArray3DProps) {
     };
     return [mid("x"), mid("y"), mid("z")] as const;
   }, [positions]);
+  // Far enough back to see the whole array, however long.
+  const camera = useMemo<[number, number, number]>(() => {
+    const across = (k: "x" | "y") => {
+      const v = positions.map((p) => p[k]);
+      return v.length > 0 ? Math.max(...v) - Math.min(...v) : 0;
+    };
+    const back = Math.max(1, Math.max(across("x"), across("y")) / 17);
+    return [10 * back, 8 * back, 18 * back];
+  }, [positions]);
   const excited = positions.filter((p) => p.rydberg === true).length;
   const known = positions.some((p) => p.rydberg !== null);
 
@@ -49,7 +58,7 @@ export function AtomArray3D({ frame }: AtomArray3DProps) {
     >
       <WebGLGate title="Atom array (3D)">
         <Canvas
-          camera={{ position: [10, 8, 18], fov: 45 }}
+          camera={{ position: camera, fov: 45, far: 5000 }}
           dpr={[1, 1.5]}
           style={{ width: "100%", height: "100%" }}
         >

@@ -42,6 +42,15 @@ export function LatticeWithBondColors({ frame }: LatticeWithBondColorsProps) {
     ] as const;
   }, [sites]);
 
+  // Far enough back to see the whole lattice, however long.
+  const camera = useMemo<[number, number, number]>(() => {
+    const across = (v: number[]) => (v.length > 0 ? Math.max(...v) - Math.min(...v) : 0);
+    // The panel is wider than high.
+    const extent = Math.max(across(sites.map((s) => s.x)) / 1.3, across(sites.map((s) => s.y)));
+    const back = Math.max(1, (extent + 1) / 9);
+    return [3 * back, 3 * back, 10 * back];
+  }, [sites]);
+
   const bondMeshes = useMemo<BondMesh[]>(() => {
     if (sites.length === 0 || bonds.length === 0) return [];
     const byIndex = new Map(sites.map((s) => [s.index, s]));
@@ -85,7 +94,7 @@ export function LatticeWithBondColors({ frame }: LatticeWithBondColorsProps) {
     >
       <WebGLGate title="Lattice bonds (3D)">
         <Canvas
-          camera={{ position: [3, 3, 10], fov: 45 }}
+          camera={{ position: camera, fov: 45, far: 5000 }}
           dpr={[1, 1.5]}
           style={{ width: "100%", height: "100%" }}
         >

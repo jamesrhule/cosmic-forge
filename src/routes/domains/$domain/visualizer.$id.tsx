@@ -112,7 +112,7 @@ function DomainPanelsDetail() {
         <NoTimeline />
       ) : (
         <div
-          className="flex min-h-[640px] flex-col rounded-md border"
+          className="flex min-h-[420px] flex-col rounded-md border"
           data-testid="domain-visualizer"
         >
           <div className="flex items-center justify-between border-b px-4 py-2 text-xs">

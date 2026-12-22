@@ -16,6 +16,7 @@ vi.mock("3dmol/build/3Dmol.es6-min.js", () => ({
     return {
       addModel: (data: string, format: string) => h.models.push([data, format]),
       setStyle: () => undefined,
+      rotate: () => undefined,
       zoomTo: () => undefined,
       render: () => undefined,
       destroy: () => (h.destroyed += 1),

@@ -21,6 +21,7 @@ import { Badge } from "@/components/ui/badge";
 import { ArxivLink } from "@/components/arxiv-link";
 import { ServiceErrorPanel } from "@/components/service-error";
 import { useServiceData } from "@/hooks/use-service-data";
+import { Math as TeX } from "@/components/math";
 import { Sci } from "@/components/sci";
 import {
   getLatticeQCDReferences,
@@ -100,7 +101,7 @@ export function LiteratureCompareSheet({
         <SheetHeader>
           <SheetTitle>Literature comparison</SheetTitle>
           <SheetDescription>
-            <span className="font-mono text-xs">{observableLabel}</span>
+            <TeX tex={observableLabel} />
             <span className="mt-1 block text-xs">
               Each published value is for the system its row names. A distance in σ is given only
               for the model the run computed, and tests the run only if the parameters are the same.

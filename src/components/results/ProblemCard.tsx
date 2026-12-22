@@ -55,16 +55,18 @@ const LABELS: Record<string, string> = {
   molecule: "Molecule",
   charge: "Charge",
   spin: "2S (unpaired electrons)",
+  backend_preference: "Requested path",
   active_space: "Active space (electrons, orbitals)",
-  reference: "Classical reference",
+  reference: "Reference method",
   n_electrons: "Electrons",
 };
 
-/** As submitted: "20", "0.1", "[4, 4]". Rounding an input would hide what ran. */
-function shown(value: unknown): string | null {
+/** As submitted, unrounded: "20", "0.1", "4 × 4". */
+function shown(key: string, value: unknown): string | null {
   if (typeof value === "number" || typeof value === "boolean") return String(value);
   if (typeof value === "string") return value.trim() === "" ? null : value;
-  if (Array.isArray(value) && value.every((v) => typeof v === "number")) return value.join(" × ");
+  if (Array.isArray(value) && value.every((v) => typeof v === "number"))
+    return value.join(key === "L" ? " × " : ", ");
   return null;
 }
 
@@ -93,7 +95,7 @@ export function ProblemCard({
     );
   }
   const fields = Object.entries(problem.params).flatMap(([key, value]): ValueField[] => {
-    const text = hidden.includes(key) ? null : shown(value);
+    const text = hidden.includes(key) ? null : shown(key, value);
     return text === null ? [] : [{ label: LABELS[key] ?? key, value: text }];
   });
   const kind = problem.kind ?? "";

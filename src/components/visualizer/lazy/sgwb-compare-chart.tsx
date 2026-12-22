@@ -8,6 +8,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { formatLogTick, logTicks } from "@/lib/utils";
 
 export interface SgwbCompareChartProps {
   width: number;
@@ -45,7 +46,8 @@ export default function SgwbCompareChart({
         scale="log"
         domain={["auto", "auto"]}
         type="number"
-        tickFormatter={(v: number) => `10^${Math.round(Math.log10(v))}`}
+        ticks={logTicks(data.map((d) => d.f))}
+        tickFormatter={formatLogTick}
         tick={{ fontSize: 11, fontFamily: "var(--font-mono)" }}
         label={{
           value: placeholderFrequencies ? PLACEHOLDER_FREQUENCY_LABEL : "f [Hz]",
@@ -58,7 +60,7 @@ export default function SgwbCompareChart({
         scale="log"
         domain={[1e-22, 1e-8]}
         type="number"
-        tickFormatter={(v: number) => `10^${Math.round(Math.log10(v))}`}
+        tickFormatter={formatLogTick}
         tick={{ fontSize: 11, fontFamily: "var(--font-mono)" }}
         label={{
           value: "ΩGW",

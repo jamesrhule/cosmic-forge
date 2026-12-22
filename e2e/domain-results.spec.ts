@@ -201,7 +201,7 @@ for (const d of DOMAINS) {
     }) => {
       for (const tab of ["runs", "research", "visualizer"]) {
         await page.goto(`/domains/${d.id}/${tab}`);
-        await expect(page.locator("main main")).toContainText(/\S/);
+        await expect(page.locator("main").last()).toContainText(/\S/);
         await expect(page.getByText(/^Loading/)).toHaveCount(0);
         expect(await page.locator("body").innerText()).not.toMatch(PLACEHOLDER);
       }
@@ -226,8 +226,8 @@ test.describe("what the panels and results draw", () => {
     for (const [path, mark] of [
       ["/domains/chemistry.molecular/visualizer/h2-sto3g", ".recharts-line-curve"],
       ["/domains/hep.lattice/visualizer/schwinger-1plus1d", ".recharts-line-curve"],
-      ["/domains/nuclear.structure/visualizer/ovbb-1plus1d", ".recharts-bar-rectangle path"],
-      ["/domains/amo.rydberg/visualizer/blockade-ground", ".recharts-scatter-symbol path"],
+      ["/domains/nuclear.structure/visualizer/ovbb-1plus1d", ".recharts-rectangle"],
+      ["/domains/amo.rydberg/visualizer/blockade-ground", ".recharts-symbols"],
     ]) {
       await page.goto(path);
       const drawn = page.locator(mark).first();
@@ -258,6 +258,39 @@ test.describe("what the panels and results draw", () => {
   });
 });
 
+/** Width over height of what is drawn on a plain background, 0 when nothing is. */
+async function drawnBox(page: Page, png: Buffer): Promise<number> {
+  return page.evaluate(async (b64) => {
+    const image = new Image();
+    image.src = `data:image/png;base64,${b64}`;
+    await image.decode();
+    const canvas = document.createElement("canvas");
+    [canvas.width, canvas.height] = [image.width, image.height];
+    const context = canvas.getContext("2d")!;
+    context.drawImage(image, 0, 0);
+    const { data } = context.getImageData(0, 0, image.width, image.height);
+    const at = (x: number, y: number) => 4 * (y * image.width + x);
+    const background = at(12, 12);
+    const xs: number[] = [];
+    const ys: number[] = [];
+    for (let y = 12; y < image.height - 12; y++) {
+      for (let x = 12; x < image.width - 12; x++) {
+        const differs = [0, 1, 2].some(
+          (c) => Math.abs(data[at(x, y) + c] - data[background + c]) > 40,
+        );
+        if (differs) {
+          xs.push(x);
+          ys.push(y);
+        }
+      }
+    }
+    if (xs.length === 0) return 0;
+    const size = (v: number[]) =>
+      v.reduce((a, b) => Math.max(a, b)) - v.reduce((a, b) => Math.min(a, b)) + 1;
+    return size(xs) / size(ys);
+  }, png.toString("base64"));
+}
+
 test.describe("the molecule (3Dmol)", () => {
   test.use({ baseURL: DOMAINS_URL });
 
@@ -282,8 +315,10 @@ test.describe("the molecule (3Dmol)", () => {
       return Boolean(c.getContext("webgl2") || c.getContext("webgl"));
     });
     if (webgl) {
-      const canvas = molecule.getByTestId("molecule-3d").locator("canvas");
-      await expect(canvas).toBeVisible();
+      const view = molecule.getByTestId("molecule-3d");
+      await expect(view.locator("canvas")).toBeVisible();
+      // Both atoms are seen, side by side: H2 lies along the line of sight as given.
+      await expect.poll(async () => drawnBox(page, await view.screenshot())).toBeGreaterThan(1.5);
       expect(
         scripts.some((u) => /3dmol/i.test(u)),
         "its own lazy chunk",

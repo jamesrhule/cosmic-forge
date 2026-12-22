@@ -8,6 +8,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { formatLogTick, logTicks } from "@/lib/utils";
 
 export interface AnomalyChartProps {
   width: number;
@@ -37,7 +38,8 @@ export default function AnomalyChart({
         type="number"
         scale="log"
         domain={["auto", "auto"]}
-        tickFormatter={(v: number) => `10^${Math.round(Math.log10(v))}`}
+        ticks={logTicks(data.map((d) => d.k))}
+        tickFormatter={formatLogTick}
         tick={{
           fontSize: 11,
           fontFamily: "var(--font-mono)",

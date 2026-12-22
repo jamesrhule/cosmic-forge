@@ -64,6 +64,19 @@ describe("normalizeDomainTimeline (flat fixtures)", () => {
     expect(f.shell_occupation[0].energy_MeV).toBeNull();
   });
 
+  it("hep: bare plaquette numbers are energies on a line of cells, fluxes unknown", () => {
+    expect(
+      normalizeDomainFrame({ domain: "hep", tau: 0, plaquettes: [0.1, -0.2], string_tension: 0.4 }),
+    ).toMatchObject({
+      plaquettes: [
+        { cell: [0, 0, 0], flux: null, energy: 0.1 },
+        { cell: [1, 0, 0], flux: null, energy: -0.2 },
+      ],
+      string_tension: 0.4,
+      chiral_condensate: null,
+    });
+  });
+
   it("structured frames pass through", () => {
     const f = normalizeDomainFrame({
       domain: "hep",

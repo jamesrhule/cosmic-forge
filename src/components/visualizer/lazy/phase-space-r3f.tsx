@@ -122,7 +122,13 @@ function ParticleField({ timeline, isPartner, partnerOffset }: ParticleFieldProp
       }
       dummy.updateMatrix();
       mesh.setMatrixAt(i, dummy.matrix);
-      tmpColor.setRGB(colors[off] || 0.4, colors[off + 1] || 0.4, colors[off + 2] || 0.4);
+      // The palette (visualizerColors.ts) is in sRGB.
+      tmpColor.setRGB(
+        colors[off] || 0.4,
+        colors[off + 1] || 0.4,
+        colors[off + 2] || 0.4,
+        THREE.SRGBColorSpace,
+      );
       mesh.setColorAt(i, tmpColor);
     }
     mesh.instanceMatrix.needsUpdate = true;
@@ -136,11 +142,9 @@ function ParticleField({ timeline, isPartner, partnerOffset }: ParticleFieldProp
       frustumCulled={false}
     >
       <sphereGeometry args={[1, 12, 12]} />
-      <meshStandardMaterial
-        vertexColors
-        toneMapped={false}
-        emissiveIntensity={isPartner ? 0.4 : 0.6}
-      />
+      {/* Unlit, so a point has exactly its palette colour. `vertexColors` stays off:
+          the sphere has no per-vertex colours, and with it every point was black. */}
+      <meshBasicMaterial toneMapped={false} transparent={isPartner} opacity={isPartner ? 0.7 : 1} />
     </instancedMesh>
   );
 }

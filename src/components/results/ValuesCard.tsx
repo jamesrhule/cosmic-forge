@@ -35,9 +35,8 @@ export function ValuesCard({ title, description, fields, children, testId }: Val
         <dl className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           {fields.map((f) => (
             <div key={f.label} className="flex flex-col gap-0.5">
-              <dt className="text-[10px] uppercase tracking-wider text-muted-foreground">
-                {f.label}
-              </dt>
+              {/* Not in capitals: the labels hold symbols, and t is not T. */}
+              <dt className="text-xs text-muted-foreground">{f.label}</dt>
               <dd className="font-mono text-sm">
                 {typeof f.value === "number" ? <Sci value={f.value} /> : (f.value ?? "—")}
                 {f.units ? (

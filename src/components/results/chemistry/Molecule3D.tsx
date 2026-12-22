@@ -55,6 +55,10 @@ function MoleculeCanvas({ xyz }: { xyz: string }) {
           viewer = createViewer(element, { backgroundAlpha: 0 });
           viewer.addModel(xyz, "xyz");
           viewer.setStyle({}, { stick: { radius: 0.12 }, sphere: { scale: 0.3 } });
+          // A diatomic is usually given along z, the line of sight: seen from the
+          // side, or it looks like one atom.
+          viewer.rotate(90, "y");
+          viewer.rotate(20, "x");
           viewer.zoomTo();
           viewer.render();
         } catch {

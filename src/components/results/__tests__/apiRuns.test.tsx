@@ -167,14 +167,15 @@ describe("each domain's own Result component (P4-03)", () => {
   it("the estimate is drawn with the engine's uncertainty beside its target", () => {
     show(named("statmech-qae"));
     const line = screen.getByRole("img", { name: "Estimate and target value" });
-    expect(line.textContent).toBe("estimatetarget");
-    expect(line.querySelectorAll("line")).toHaveLength(4); // axis, band, two marks
+    // On the whole axis of a probability, so that 0.009 apart looks like it.
+    expect(line.textContent).toBe("01estimate 0.509target 0.5");
+    expect(line.querySelectorAll("line")).toHaveLength(6); // axis, its ends, band, two marks
   });
 
   it("both ends of the spectrum are the engine's, and no level between them is", () => {
     show(named("gravity-jt-gse"));
     expect(screen.getByRole("img", { name: "Ends of the spectrum" }).textContent).toBe(
-      "lowestzerohighest",
+      "lowest -2.55zero 0highest 2.48",
     );
     expect(text()).toContain("The levels between them are not part of the result.");
   });

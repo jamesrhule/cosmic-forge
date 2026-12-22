@@ -6,7 +6,7 @@
 import type { ReactNode } from "react";
 import type { DomainRunResult } from "@/lib/domains/types";
 import type { AuditReport, RunResult, ValidationBenchmark } from "@/types/domain";
-import { ValuesCard } from "@/components/results/ValuesCard";
+import { ValuesCard, type ValueField } from "@/components/results/ValuesCard";
 import { ProvenancePanel } from "@/components/ProvenancePanel";
 import { ArxivLink } from "@/components/arxiv-link";
 import { Sci } from "@/components/sci";
@@ -26,6 +26,12 @@ function storedResult(run: DomainRunResult): RunResult | null {
   }
 }
 
+/** An input with every digit it was given; long ones in scientific notation. */
+function exact(value: number): string {
+  const size = Math.abs(value);
+  return size >= 1e6 || (size > 0 && size < 1e-3) ? value.toExponential() : String(value);
+}
+
 /** The number, or why the engine doesn't give one. */
 function Published({
   label,
@@ -38,7 +44,7 @@ function Published({
 }) {
   return (
     <div className="space-y-0.5">
-      <dt className="text-[10px] uppercase tracking-wider text-muted-foreground">{label}</dt>
+      <dt className="text-xs text-muted-foreground">{label}</dt>
       <dd className="text-sm">{value ?? <span data-testid="not-published">{reason}</span>}</dd>
     </div>
   );
@@ -154,7 +160,16 @@ export function CosmologyResult({ run }: { run: DomainRunResult }) {
     );
   }
   const { config } = result;
-  const inputs = { ...config.potential.params, ...config.couplings, ...config.reheating };
+  // By group: the potential and the couplings each have an f_a, in other units.
+  const inputs = [
+    ...Object.entries(config.potential.params).map(([k, v]) => [`potential.${k}`, v] as const),
+    ...Object.entries(config.couplings).map(([k, v]) => [`couplings.${k}`, v] as const),
+    ...Object.entries(config.reheating).map(([k, v]) => [`reheating.${k}`, v] as const),
+  ];
+  const fields: ValueField[] = inputs.map(([label, value]) => ({ label, value: exact(value) }));
+  if (config.potential.customPython) {
+    fields.push({ label: "potential V(φ)", value: config.potential.customPython });
+  }
   return (
     <div className="space-y-4" data-testid="cosmology-result">
       <Headline result={result} />
@@ -168,7 +183,7 @@ export function CosmologyResult({ run }: { run: DomainRunResult }) {
         testId="run-problem"
         title={`Potential: ${config.potential.kind} · precision: ${config.precision}`}
         description="The configuration this run was given."
-        fields={Object.entries(inputs).map(([label, value]) => ({ label, value: String(value) }))}
+        fields={fields}
       />
       <ProvenancePanel provenance={run.provenance} />
     </div>

@@ -138,8 +138,10 @@ function RunRow({ domainId, summary, run }: Row & { domainId: DomainId }) {
         >
           {summary.label}
         </Link>
-        {(run?.synthetic || summary.synthetic) && <SyntheticBadge />}
-        <ModelDomainBadge value={run?.model_domain} />
+        <div className="flex flex-wrap gap-1">
+          {(run?.synthetic || summary.synthetic) && <SyntheticBadge />}
+          <ModelDomainBadge value={run?.model_domain} />
+        </div>
       </td>
       <td className="px-3 py-2">
         <dl className="space-y-1">

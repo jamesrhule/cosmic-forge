@@ -23,6 +23,7 @@ function EstimateLine({ run }: { run: DomainRunResult }) {
   return (
     <NumberLine
       label="Estimate and target value"
+      range={[0, 1]}
       marks={[
         { label: "estimate", value: estimate.value, uncertainty: estimate.uncertainty },
         { label: "target", value: target, reference: true },

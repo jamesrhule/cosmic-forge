@@ -27,9 +27,7 @@ N_FRAMES = 16
 TAU_MAX = 30.0
 
 # Written by an earlier generator in the flat wire shape, which the panels read too.
-EARLIER = frozenset({
-    "h2-sto3g", "lih-631g", "hubbard-4x4", "rydberg-mis", "schwinger-1plus1d", "ovbb-1plus1d", "zN-lattice",
-})
+EARLIER = frozenset({"h2-sto3g", "lih-631g", "hubbard-4x4", "rydberg-mis", "ovbb-1plus1d"})
 
 
 def _quantity(run: dict[str, Any], *names: str) -> float | None:

@@ -1,4 +1,5 @@
 import { CartesianGrid, Line, LineChart, Tooltip, XAxis, YAxis } from "recharts";
+import { formatLogTick, logTicks } from "@/lib/utils";
 import type { SgwbSnapshot } from "@/types/visualizer";
 
 export interface SgwbChartProps {
@@ -31,7 +32,8 @@ export default function SgwbChart({
         type="number"
         scale="log"
         domain={["auto", "auto"]}
-        tickFormatter={(v: number) => `10^${Math.round(Math.log10(v))}`}
+        ticks={logTicks(data.map((d) => d.f))}
+        tickFormatter={formatLogTick}
         tick={{
           fontSize: 11,
           fontFamily: "var(--font-mono)",
@@ -49,7 +51,8 @@ export default function SgwbChart({
         type="number"
         scale="log"
         domain={["auto", "auto"]}
-        tickFormatter={(v: number) => `10^${Math.round(Math.log10(v))}`}
+        ticks={logTicks(data.flatMap((d) => [d.omegaA, d.omegaB ?? d.omegaA]))}
+        tickFormatter={formatLogTick}
         tick={{
           fontSize: 11,
           fontFamily: "var(--font-mono)",

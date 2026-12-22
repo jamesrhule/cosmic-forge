@@ -187,10 +187,13 @@ export interface AxisMark {
 /** Engine values on a number line, each at its place, with their uncertainties. */
 export function NumberLine({
   marks,
+  range,
   label,
   caption,
 }: {
   marks: AxisMark[];
+  /** The whole axis, for a quantity that has one (a probability), so that a small distance looks small. */
+  range?: [number, number];
   label: string;
   caption: ReactNode;
 }) {
@@ -199,7 +202,8 @@ export function NumberLine({
     m.value + (m.uncertainty ?? 0),
   ]);
   if (marks.length < 2 || !ends.every(Number.isFinite)) return null;
-  const [low, high] = [Math.min(...ends), Math.max(...ends)];
+  const shown = [...ends, ...(range ?? [])];
+  const [low, high] = [Math.min(...shown), Math.max(...shown)];
   if (!(high > low)) return null;
   const width = 480;
   const pad = 70;
@@ -215,6 +219,14 @@ export function NumberLine({
         aria-label={label}
       >
         <line x1={20} x2={width - 20} y1={y} y2={y} stroke="currentColor" strokeOpacity={0.35} />
+        {(range ?? []).map((end) => (
+          <g key={end} fill="currentColor" stroke="currentColor" strokeOpacity={0.35}>
+            <line x1={x(end)} x2={x(end)} y1={y - 5} y2={y + 5} />
+            <text x={x(end)} y={y + 20} fontSize={11} textAnchor="middle" stroke="none">
+              {end}
+            </text>
+          </g>
+        ))}
         {marks.map((m, i) => (
           <g key={m.label}>
             {m.uncertainty ? (
@@ -244,7 +256,7 @@ export function NumberLine({
               textAnchor="middle"
               fill="currentColor"
             >
-              {m.label}
+              {m.label} {Number(m.value.toPrecision(3))}
             </text>
           </g>
         ))}
