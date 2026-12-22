@@ -13,11 +13,16 @@
 #       backend:         specific backend label (matches
 #                        BackendInfo.name)
 #       per_second_usd:  dollars per second of QPU time
+#       per_minute_usd:  dollars per minute of a cloud simulator
 #       per_task_usd:    fixed dollars per submitted task
 #       per_shot_usd:    dollars per shot (most cloud QPUs)
 #       per_credit_usd:  for credit-based providers
 #       free_minutes_per_month:  free-tier monthly allowance
 #       free_credits_per_month:  ditto for credit-based providers
+#       price_source:            who published the price, and when. Without
+#                                it the price is a planning estimate only and
+#                                the live-spend cap refuses the backend
+#                                (qcompass_router.spend, R8)
 #       fidelity_estimate:       static 2Q fidelity floor (0..1)
 #       queue_time_s_estimate:   typical queue time in seconds
 #       free_tier:               (v2) explicit free-tier override
@@ -84,6 +89,8 @@ providers:
     backend: ionq_aria_1
     per_task_usd: 0.30
     per_shot_usd: 0.030
+    price_source: >-
+      AWS Price List API, AmazonBraket, published 2026-09-11 (read 2026-12-22)
     fidelity_estimate: 0.995
     queue_time_s_estimate: 600
 
@@ -92,6 +99,8 @@ providers:
     backend: ionq_forte_1
     per_task_usd: 0.30
     per_shot_usd: 0.080
+    price_source: >-
+      AWS Price List API, AmazonBraket, published 2026-09-11 (read 2026-12-22)
     fidelity_estimate: 0.997
     queue_time_s_estimate: 900
 
@@ -100,6 +109,8 @@ providers:
     backend: rigetti_ankaa_3
     per_task_usd: 0.30
     per_shot_usd: 0.0009
+    price_source: >-
+      AWS Price List API, AmazonBraket, published 2026-09-11 (read 2026-12-22)
     fidelity_estimate: 0.97
     queue_time_s_estimate: 120
 
@@ -108,15 +119,19 @@ providers:
     backend: iqm_garnet
     per_task_usd: 0.30
     per_shot_usd: 0.00145
+    price_source: >-
+      AWS Price List API, AmazonBraket, published 2026-09-11 (read 2026-12-22)
     fidelity_estimate: 0.98
     queue_time_s_estimate: 60
 
   braket_sv1:
     provider: braket
     backend: sv1
-    per_task_usd: 0.0
-    per_shot_usd: 0.0
+    # Billed by duration. A job is priced at, and stopped after, one minute.
+    per_minute_usd: 0.075
     free_minutes_per_month: 60
+    price_source: >-
+      AWS Price List API, AmazonBraket, published 2026-09-11 (read 2026-12-22)
     fidelity_estimate: 1.0
     queue_time_s_estimate: 5
 
@@ -157,7 +172,10 @@ providers:
   quera_aquila:
     provider: quera
     backend: aquila
+    per_task_usd: 0.30
     per_shot_usd: 0.010
+    price_source: >-
+      AWS Price List API, AmazonBraket, published 2026-09-11 (read 2026-12-22)
     fidelity_estimate: 0.95
     queue_time_s_estimate: 300
 

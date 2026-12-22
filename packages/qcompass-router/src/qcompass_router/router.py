@@ -10,7 +10,8 @@ and the router branch). Decision flow:
      records land in ``RoutingDecision.transforms_applied``.
   1. ``budget_usd == 0``:
      - ``require_real_hardware`` → route to a real backend only when a
-       free tier in the :class:`FreeTierLedger` covers the job; else
+       free tier in the :class:`FreeTierLedger` covers the job and the
+       account's keys are there (``ProviderAdapter.can_submit``); else
        raise :class:`BudgetExceeded` (code ``BUDGET_EXCEEDED``).
      - else route to ``local_aer``, falling back to ``local_lightning``
        (circuits above :data:`LARGE_CIRCUIT_QUBIT_THRESHOLD` qubits
@@ -42,6 +43,8 @@ from importlib import resources
 from pathlib import Path
 from typing import Any
 
+from qcompass_core.errors import BackendUnavailableError
+
 from . import pricing_stub
 from .budget import BudgetExceeded
 from .calibration import (
@@ -53,7 +56,7 @@ from .calibration import (
 from .decision import RouterRequest, RoutingDecision, TransformRecord
 from .pricing import Cost, FreeTierLedger, PricingEngine
 from .providers import ProviderAdapter, list_providers
-from .providers.base import BackendInfo
+from .providers.base import BackendInfo, JobHandle
 from .transforms import apply_transforms, circuit_depth
 
 # PROMPT 6 v2 §"free-tier preference": IBM Open Plan > IQM Starter
@@ -189,6 +192,23 @@ class Router:
             decision = decision.model_copy(update={"transforms_applied": records})
         return decision
 
+    def submit(
+        self, decision: RoutingDecision, circuit: Any, shots: int, *, client_token: str | None = None,
+    ) -> JobHandle:
+        """Send ``circuit`` to the backend ``decision`` chose.
+
+        A cloud backend reserves the job's price first and refuses with
+        :class:`~qcompass_router.job_protocol.SpendRefused` when it would cross
+        ``QCOMPASS_MAX_LIVE_SPEND_USD`` (:mod:`qcompass_router.spend`).
+        """
+        for adapter in self._providers:
+            if adapter.name == decision.provider:
+                if client_token is None:
+                    return adapter.submit(circuit, shots, decision.backend)
+                return adapter.submit(circuit, shots, decision.backend, client_token=client_token)
+        msg = f"This router has no provider {decision.provider!r}."
+        raise BackendUnavailableError(msg)
+
     # ── transforms ───────────────────────────────────────────────
 
     def _transform_records(
@@ -254,7 +274,8 @@ class Router:
         """budget=0 + real hardware: allowed only on a covering free tier."""
         runtime_s = req.shots * _SECONDS_PER_SHOT
         for adapter in self._providers:
-            if adapter.kind == "local" or not adapter.is_available():
+            # A free tier belongs to an account: without its keys there is none.
+            if adapter.kind == "local" or not adapter.can_submit():
                 continue
             for raw in adapter.list_backend_infos():
                 info = raw.with_priors(adapter.kind)

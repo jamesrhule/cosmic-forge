@@ -13,7 +13,7 @@ and account credits (``account_credits:``).
 Schema invariants (enforced when parsing):
 - Each entry under ``providers:`` has ``provider``, ``backend``,
   ``fidelity_estimate``, ``queue_time_s_estimate``.
-- At least one of ``per_second_usd``, ``per_shot_usd``,
+- At least one of ``per_second_usd``, ``per_minute_usd``, ``per_shot_usd``,
   ``per_task_usd``, ``per_credit_usd``, ``hqc_per_circuit``,
   ``per_run_usd``, ``min_program_usd`` is present.
 - ``free_*_per_month`` is optional and surfaces via
@@ -209,6 +209,7 @@ def estimate_entry(
 
     - ``per_shot_usd`` x shots, ``per_task_usd``, ``per_run_usd``;
     - ``per_second_usd`` x shots/1024 (1 s per 1024 shots placeholder);
+    - ``per_minute_usd`` x 1 minute: the adapter stops a job then;
     - ``per_credit_usd`` x shots/1024 (1 credit per 1024 shots);
     - ``per_1q_shot_usd`` (else ``per_2q_shot_usd``) x shots — Azure
       gate-shot pricing without gate counting;
@@ -228,6 +229,7 @@ def estimate_entry(
     _add("per_task", _rate("per_task_usd"))
     _add("per_run", _rate("per_run_usd"))
     _add("per_second", _rate("per_second_usd") * (shots / 1024.0))
+    _add("per_minute", _rate("per_minute_usd"))
     _add("per_credit", _rate("per_credit_usd") * (shots / 1024.0))
     gate_shot = _rate("per_1q_shot_usd") or _rate("per_2q_shot_usd")
     _add("per_gate_shot", gate_shot * shots)

@@ -1,53 +1,159 @@
-"""Native IonQ adapter (qiskit-ionq fallback when present)."""
+"""IonQ adapter: its v0.4 REST API through ``ionq-core``, IonQ's own client.
+
+``ionq-core`` replaces the PyPI package ``ionq`` this adapter used to import.
+``ionq`` needs pydantic<2, which excludes qcompass-core, and has only alpha
+releases (docs/build/evidence/P2-01.md).
+"""
 
 from __future__ import annotations
 
-from typing import ClassVar
+import json
+import warnings
+from typing import Any, ClassVar
 
-from .base import BackendInfo, JobHandle, ProviderAdapter, ProviderKind
+from .. import pricing_stub
+from ..job_protocol import JobResult, JobState, JobStatus
+from . import circuits
+from ._cloud import CloudAdapter
+from .base import JobHandle, ProviderKind
+
+_STATES = {
+    "submitted": JobState.SUBMITTED, "ready": JobState.QUEUED, "started": JobState.RUNNING,
+    "completed": JobState.COMPLETED, "failed": JobState.FAILED, "canceled": JobState.CANCELLED,
+}
+_HISTOGRAM = "ionq.result.histogram.json.v1"
+# How many of the newest jobs are searched for a lost one. The API has no filter
+# for metadata, and a lost job is looked for minutes after it was sent.
+_RECENT = 100
 
 
-class IonQAdapter(ProviderAdapter):
+class IonQAdapter(CloudAdapter):
     name: ClassVar[str] = "ionq"
     kind: ClassVar[ProviderKind] = "cloud-ion"
+    sdk: ClassVar[tuple[str, ...]] = ("ionq_core",)
+    simulators: ClassVar[tuple[str, ...]] = ("simulator",)
+    devices: ClassVar[tuple[str, ...]] = ("qpu.forte-1", "qpu.forte-enterprise-1")
+    retired: ClassVar[dict[str, str]] = {
+        "aria": "IonQ's API lists only simulator, qpu.forte-1 and qpu.forte-enterprise-1 "
+                "(v0.4 specification of 2026-10-01)",
+    }
 
-    def is_available(self) -> bool:
-        # Native IonQ Python SDK is `ionq`. Fall back to qiskit-ionq.
-        for module in ("ionq", "qiskit_ionq"):
-            try:
-                __import__(module)
-                return True
-            except ImportError:
-                continue
-        return False
-
-    def list_backend_infos(self) -> list[BackendInfo]:
-        from .. import pricing_stub
-
-        return [
-            BackendInfo(
-                name=entry.backend,
-                provider=self.name,
-                kind=self.kind,
-                fidelity_estimate=entry.fidelity_estimate,
-                queue_time_s_estimate=entry.queue_time_s_estimate,
-                free_tier=entry.is_free_tier,
-                notes=f"IonQ native {entry.backend}.",
-            )
-            for entry in pricing_stub.list_entries()
-            if entry.provider == self.name
-        ]
+    def _note(self, backend: str) -> str:
+        return f"IonQ native {backend}."
 
     def estimate_cost_stub(self, circuit: object, shots: int) -> float:
-        from .. import pricing_stub
-
         return pricing_stub.estimate(self.name, "aria", shots)
 
-    def submit(
-        self,
-        circuit: object,
-        shots: int,
-        backend: str,
-    ) -> JobHandle:
-        msg = "PROMPT 6A IonQ submit() is contract-only."
-        raise NotImplementedError(msg)
+    def _client(self, *, retries: int) -> Any:
+        from ionq_core import ClientExtension, IonQClient
+
+        options: dict[str, Any] = {}
+        if self._replica_url:
+            options["base_url"] = f"{self._replica_url}/ionq/v0.4"
+        with warnings.catch_warnings():
+            if self._replica_url:  # plain HTTP to loopback, with a placeholder key
+                warnings.filterwarnings("ignore", message=".*does not use HTTPS", category=UserWarning)
+            return IonQClient(
+                api_key=self._keys()["IONQ_API_KEY"], max_retries=retries,
+                extension=ClientExtension(user_agent_token="qcompass-router"), **options,
+            )
+
+    def _translate(self, circuit: object, target: str) -> Any:
+        return circuits.gate_program(circuit)
+
+    def _connect(self, target: str) -> Any:
+        # The client's default repeats a POST after a 5xx, which could create
+        # the job twice.
+        return self._client(retries=0)
+
+    def _describe(self, program: Any) -> dict[str, Any]:
+        return {"layout": circuits.layout(program)}
+
+    def _send(
+        self, connection: Any, program: Any, shots: int, target: str, token: str,
+    ) -> tuple[str, dict[str, Any]]:
+        from ionq_core.api.default import create_job
+        from ionq_core.models.circuit_job_creation_payload import CircuitJobCreationPayload
+
+        body = CircuitJobCreationPayload.from_dict({
+            "type": "ionq.circuit.v1", "backend": target, "shots": shots,
+            "name": f"qcompass-{token}", "metadata": {"qcompass": token},
+            "input": circuits.to_ionq(program),
+        })
+        created = create_job.sync(client=connection, body=body)
+        return str(created.id), {}
+
+    def _find(self, token: str, target: str) -> tuple[str, dict[str, Any]] | None:
+        from ionq_core.api.default import get_jobs
+
+        page = get_jobs.sync(client=self._client(retries=2), limit=_RECENT, target=target)
+        for job in page.jobs:
+            if job.name == f"qcompass-{token}":
+                return str(job.id), {}
+        return None
+
+    def _job(self, handle: JobHandle) -> Any:
+        from ionq_core.api.default import get_job
+
+        return get_job.sync(uuid=handle.job_id, client=self._client(retries=2))
+
+    @staticmethod
+    def _status_of(job: Any) -> JobStatus:
+        word = str(job.status)
+        failure = job.failure
+        detail = "" if failure is None else f"{failure.code}: {failure.message}"
+        return JobStatus(_STATES.get(word, JobState.SUBMITTED), word, detail)
+
+    def status(self, handle: JobHandle) -> JobStatus:
+        return self._status_of(self._job(handle))
+
+    def cancel(self, handle: JobHandle) -> JobStatus:
+        from ionq_core.api.default import cancel_job
+
+        before = self.status(handle)
+        if before.state.terminal:
+            return before
+        cancel_job.sync(uuid=handle.job_id, client=self._client(retries=2))
+        return self.status(handle)
+
+    def result(self, handle: JobHandle) -> JobResult:
+        from ionq_core.api.default import get_job_cost, get_job_probabilities
+
+        job = self._job(handle)
+        self._finished(handle, self._status_of(job))
+        client = self._client(retries=2)
+        program = circuits.from_layout(handle.metadata["layout"])
+        probabilities = get_job_probabilities.sync(uuid=handle.job_id, client=client).to_dict()
+        raw: dict[str, Any] = {"job": job.to_dict(), "probabilities": probabilities}
+        counts = None
+        histogram = self._histogram(job, client)
+        if histogram is not None:
+            raw["histogram"] = histogram
+            counts = {k: int(v) for k, v in circuits.ionq_distribution(program, histogram).items()}
+        price = get_job_cost.sync(uuid=handle.job_id, client=client).to_dict()
+        raw["cost"] = price
+        cost = price.get("cost") or {}
+        billed = float(cost["value"]) if str(cost.get("unit", "")).lower() == "usd" else None
+        return self._result(
+            handle, shots=sum(counts.values()) if counts else 0, key_order="clbit", counts=counts,
+            probabilities=circuits.ionq_distribution(program, probabilities), raw=raw,
+            billed_usd=billed, billed_source=None if billed is None else "IonQ GET /jobs/{id}/cost",
+            metadata={} if counts else {
+                "note": "IonQ's ideal simulator returns exact probabilities; no shots were drawn.",
+            },
+        )
+
+    @staticmethod
+    def _histogram(job: Any, client: Any) -> dict[str, float] | None:
+        """The shot counts, where the job has them (hardware and noisy simulation)."""
+        from ionq_core.api.default import get_job_artifact
+
+        listed = job.results.to_dict() if job.results else {}
+        artifact = listed.get(_HISTOGRAM)
+        if artifact is None:
+            return None
+        answer = get_job_artifact.sync_detailed(uuid=job.id, artifact_id=artifact["id"], client=client)
+        return dict(json.loads(answer.content))
+
+
+__all__ = ["IonQAdapter"]
