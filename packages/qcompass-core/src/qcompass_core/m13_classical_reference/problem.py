@@ -115,9 +115,10 @@ def electronic_problem(problem: dict[str, Any]) -> ElectronicProblem:
     one, constant = space.get_h1cas()
     # get_h2cas has one row and column for each pair of orbitals p >= q.
     pair = np.zeros((orbitals, orbitals), dtype=int)
-    pair[np.tril_indices(orbitals)] = np.arange(orbitals * (orbitals + 1) // 2)
+    pairs = orbitals * (orbitals + 1) // 2
+    pair[np.tril_indices(orbitals)] = np.arange(pairs)
     pair = np.maximum(pair, pair.T)
-    two = np.asarray(space.get_h2cas())[pair[:, :, None, None], pair]
+    two = np.asarray(space.get_h2cas()).reshape(pairs, pairs)[pair[:, :, None, None], pair]
     metadata = {
         "basis": payload["basis"], "n_electron": sum(electrons), "n_orbital": orbitals, "e_hf": float(mf.e_tot),
     }

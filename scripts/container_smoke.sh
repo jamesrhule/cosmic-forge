@@ -13,7 +13,9 @@
 #   4. the worker starts, answers its /healthz, and connects to the queue;
 #   5. a real job flows through both: an API key (issued in the api image)
 #      submits an H2/STO-3G chemistry run, the worker container computes it,
-#      and the API returns it completed with a classical-reference hash.
+#      and the API returns it completed with a classical-reference hash;
+#   6. quimb and ipie compute in the worker image and agree with PySCF, and
+#      block2 (GPL) is not there (P2-06, PLAN R11).
 set -euo pipefail
 API_IMAGE="${1:?api image}"
 WORKER_IMAGE="${2:?worker image}"
@@ -108,4 +110,23 @@ done
 hash="$(python3 -c 'import json,sys; print(json.load(sys.stdin)["provenance"]["classical_reference_hash"])' <<<"$run")"
 [ -n "$hash" ] || fail "completed run has no classical-reference hash"
 echo "run $run_id completed in the worker container; classical_reference_hash=$hash"
+
+echo "── 6. the classical-reference solvers of the worker image"
+docker run --rm --entrypoint python "$WORKER_IMAGE" -c '
+from importlib.util import find_spec
+from qcompass_core import IpieAdapter, PySCFAdapter, QuimbAdapter
+
+assert find_spec("block2") is None and find_spec("pyblock2") is None
+lih = {"atom": "Li 0 0 0; H 0 0 1.595", "basis": "sto-3g"}
+exact = PySCFAdapter().compute(lih | {"method": "fci"})["energy"]
+dmrg = QuimbAdapter().compute(lih)
+assert abs(dmrg["energy"] - exact) < 1e-6, (dmrg, exact)
+h2 = {"atom": "H 0 0 0; H 0 0 0.74", "basis": "sto-3g"}
+exact_h2 = PySCFAdapter().compute(h2 | {"method": "fci"})["energy"]
+afqmc = IpieAdapter().compute(h2 | {"n_walkers": 50, "max_uncertainty": 5e-3})
+assert abs(afqmc["energy"] - exact_h2) < 0.01, (afqmc, exact_h2)
+for name, found, reference in (("LiH", dmrg, exact), ("H2", afqmc, exact_h2)):
+    by, energy = found["metadata"]["computed_by"], found["energy"]
+    print(f"{name}: {by} {energy:.6f} Ha, full CI {reference:.6f} Ha")
+' || fail "a classical-reference solver does not work in the worker image"
 echo "container smoke: OK"

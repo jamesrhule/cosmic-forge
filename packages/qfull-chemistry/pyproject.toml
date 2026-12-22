@@ -2,7 +2,7 @@
 #
 # Implements the qcompass_core.Simulation protocol so callers route
 # molecular-electronic-structure problems through three execution
-# paths: classical (PySCF; block2 DMRG not installed, see [chem]), Qiskit SQD,
+# paths: classical (PySCF; DMRG in block2 or quimb, see [chem]), Qiskit SQD,
 # and Dice SHCI.
 # Heavy SDKs are optional extras so the base install stays lean.
 #
@@ -39,10 +39,9 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-# block2 (pyblock2, GPL-3.0-only): no extra installs it (PLAN R11). The
-# separate-process DMRG runner is delivered by P2-06 (M13); until then, a
-# pyblock2 you install yourself is imported into your own process by the
-# DMRG path. setuptools>=84.1.0: the security floor above (pyscf pulls it).
+# block2 (GPL-3.0-only): no extra installs it (PLAN R11). It runs in a separate
+# process, from gpl-runners/block2 in the repository; without it the DMRG path
+# uses quimb (qcompass-core[tn]). setuptools>=84.1.0: the security floor above (pyscf pulls it).
 chem = [
   "pyscf>=2.7",
   "setuptools>=84.1.0",

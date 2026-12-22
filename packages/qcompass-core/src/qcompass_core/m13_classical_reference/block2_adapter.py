@@ -45,11 +45,12 @@ class Block2Adapter:
             "max_bond": max_bond,
             "seed": int(problem.get("seed", 0)),
         }
-        fallback = self._fallback
+        fallback = None
+        if (other := self._fallback) is not None:
+            fallback = Fallback(other.name, lambda: other.compute(problem))
         try:
             answer = run_gpl_tool(
-                BLOCK2, "ground_state", arguments, timeout=TIMEOUT_SECONDS,
-                fallback=fallback and Fallback(fallback.name, lambda: fallback.compute(problem)),
+                BLOCK2, "ground_state", arguments, timeout=TIMEOUT_SECONDS, fallback=fallback,
             )
         except GplToolMissing as exc:
             raise ClassicalReferenceError(

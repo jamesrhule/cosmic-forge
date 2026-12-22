@@ -22,17 +22,21 @@ from .base import ClassicalReferenceResult, hash_payload, require
 from .problem import electronic_problem, first_order_determinants
 
 STEPS_PER_BLOCK = 25
-# Imaginary time in atomic units before the average starts.
+# In atomic units of imaginary time: what is left out before the average, and the stretches whose
+# averages count as independent. Energies 1 a.u. apart still have a correlation of 0.3 for LiH, and
+# ipie's own analysis gave errors two to three times too small (docs/build/evidence/P2-06.md).
 EQUILIBRATION = 4.0
+STRETCH = 2.0
 
 
 class IpieAdapter:
     """Phaseless AFQMC in ipie, for a molecule or an FCIDUMP (see :mod:`.problem`).
 
     ``metadata["uncertainty"]`` is one standard error of the mean. It does not
-    cover the bias of the phaseless constraint or of the time step, so the
-    energy may also lie below the exact one. ``n_walkers``, ``n_blocks`` (of 25
-    steps), ``timestep`` and ``seed`` set the calculation;
+    cover the bias of the phaseless constraint, of the time step and of a
+    small population, so the energy may lie below the exact one: LiH in STO-3G
+    by 3 mHa with 50 walkers and 0.6 mHa with 200. ``n_walkers``, ``n_blocks``
+    (of 25 steps), ``timestep`` and ``seed`` set the calculation;
     ``max_uncertainty`` (default 1e-3 hartree) refuses a noisy one.
     """
 
@@ -40,7 +44,6 @@ class IpieAdapter:
 
     def compute(self, problem: dict[str, Any]) -> ClassicalReferenceResult:
         try:
-            from ipie.analysis.autocorr import reblock_by_autocorr
             from ipie.analysis.extraction import extract_observable
         except ImportError as exc:  # pragma: no cover - optional
             msg = "ipie is not installed. `pip install qcompass-core[afqmc]` to enable IpieAdapter."
@@ -49,11 +52,14 @@ class IpieAdapter:
             msg = "ipie cannot start: mpi4py is installed here without an MPI library. Remove mpi4py or install one."
             raise ClassicalReferenceError(msg) from exc
 
-        walkers, blocks = int(problem.get("n_walkers", 100)), int(problem.get("n_blocks", 160))
+        walkers, blocks = int(problem.get("n_walkers", 200)), int(problem.get("n_blocks", 160))
         timestep, seed = float(problem.get("timestep", 0.005)), int(problem.get("seed", 0))
         limit = float(problem.get("max_uncertainty", 1e-3))
-        skipped = math.ceil(EQUILIBRATION / (timestep * STEPS_PER_BLOCK))
-        require(blocks >= skipped + 50, f"n_blocks must be at least {skipped + 50} at this time step.")
+        skipped, stretch = (
+            math.ceil(time / (timestep * STEPS_PER_BLOCK)) for time in (EQUILIBRATION, STRETCH)
+        )
+        needed = skipped + 8 * stretch
+        require(blocks >= needed, f"n_blocks must be at least {needed} at this time step.")
         electronic = electronic_problem(problem)
 
         with tempfile.TemporaryDirectory(prefix="qcompass-ipie-") as work:
@@ -71,20 +77,17 @@ class IpieAdapter:
                 np.random.set_state(state)
             energies = extract_observable(output)["ETotal"].to_numpy()[skipped + 1 :]
         require(bool(np.isfinite(energies).all()), "AFQMC in ipie diverged, so there is no energy to report.")
-        if np.ptp(energies) < 1e-10:  # an exact guide: every block gives the same energy
-            mean, error, samples = float(energies.mean()), 0.0, len(energies)
-        else:
-            summary = reblock_by_autocorr(energies)
-            mean, error = float(summary["ETotal_ac"][0]), float(summary["ETotal_error_ac"][0])
-            samples = int(summary["ETotal_nsamp_ac"][0])
+        samples = len(energies) // stretch
+        averages = energies[-samples * stretch :].reshape(samples, stretch).mean(axis=1)
+        error = float(averages.std(ddof=1) / math.sqrt(samples))
         require(
-            samples >= 5 and error <= limit,
-            f"AFQMC in ipie reached ±{error:.1e} hartree from {samples} independent samples, not ±{limit:.1e}, so "
-            "there is no energy to report. Use more walkers or blocks.",
+            error <= limit,
+            f"AFQMC in ipie reached ±{error:.1e} hartree, not ±{limit:.1e}, so there is no energy to report. "
+            "Use more walkers or blocks.",
         )
         return {
             "hash": hash_payload(electronic.payload | {"method": "afqmc"}),
-            "energy": mean,
+            "energy": float(averages.mean()),
             "metadata": electronic.metadata | {
                 "method": "AFQMC", "computed_by": f"ipie {version('ipie')}", "uncertainty": error,
                 "independent_samples": samples, "n_walkers": walkers, "n_blocks": blocks, "timestep": timestep,

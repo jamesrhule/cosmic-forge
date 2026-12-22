@@ -24,7 +24,7 @@ class PySCFAdapter:
 
     def compute(self, problem: dict[str, Any]) -> ClassicalReferenceResult:
         try:
-            from pyscf import fci, mcscf, scf  # type: ignore[import-not-found]
+            from pyscf import fci, mcscf, scf
         except ImportError as exc:  # pragma: no cover - optional
             msg = (
                 "PySCF is not installed. Run `pip install qcompass-core[chem]` "

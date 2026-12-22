@@ -42,7 +42,7 @@ COPY packages packages
 COPY workers workers
 COPY supabase/migrations supabase/migrations
 # The API, the worker and every domain plugin, without dev tooling.
-RUN uv sync --frozen --no-dev --all-packages --extra qcompass --extra viz --extra ft \
+RUN uv sync --frozen --no-dev --all-packages --extra qcompass --extra viz --extra ft --extra tn --extra afqmc \
     && rm -rf /root/.cache
 
 # ── runtime: no compilers, unprivileged user ─────────────────────────

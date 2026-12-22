@@ -43,7 +43,7 @@ COPY backend backend
 COPY packages packages
 COPY workers workers
 COPY supabase/migrations supabase/migrations
-RUN uv sync --frozen --no-dev --all-packages --extra qcompass --extra viz --extra ft --extra jax --extra cuda12 \
+RUN uv sync --frozen --no-dev --all-packages --extra qcompass --extra viz --extra ft --extra tn --extra afqmc --extra jax --extra cuda12 \
         --python "${PYTHON_VERSION}" \
     && rm -rf /root/.cache
 

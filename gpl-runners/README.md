@@ -6,6 +6,7 @@ a package, an extra, the root lock or an image. This is the only pattern for it 
 
 | Runner   | Strong-copyleft package | Used by                                                                                                    |
 | -------- | ----------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `block2` | block2 (GPL-3.0-only)   | `qcompass_core.Block2Adapter`: DMRG for molecules. Its x86-64 wheel also needs Intel MKL (proprietary).    |
 | `healpy` | healpy (GPL-2.0-only)   | The example. PTAfast and GWBird need healpy, so P1-06's runner is built the same way and may replace this. |
 
 ## Use one

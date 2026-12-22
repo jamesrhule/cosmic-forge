@@ -30,5 +30,5 @@ Must NOT import from `ucgle_f1` or any other `qfull_*`.
 | S-amo-1 | Rydberg ground-state energy lies in physical band for L ≤ 12 |
 | S-amo-2 | MIS toy problem: optimal independent set is the global ground state |
 | S-amo-3 | Adiabatic schedule fidelity ≥ 0.95 for L=4 reference schedule |
-| S-amo-4 | Classical-NQS path skipped cleanly when netket absent |
+| S-amo-4 | A chain above the ED limit is refused, by the manifest and by the kernel, which names netket's NQS |
 | S-amo-5 | ProvenanceRecord present + classical_reference_hash recorded |
