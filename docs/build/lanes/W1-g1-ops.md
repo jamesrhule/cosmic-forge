@@ -11,7 +11,7 @@ are fixed here. Evidence: `docs/build/evidence/W1-g1-ops.md`.
 
 - **r2-capabilities-9** (`qcompass_bench/{runner,cli}.py`). `run` built the leaderboard store before the first fixture. It now computes and prints every row, then says what it could not record.
   - No `DATABASE_URL`: `BLOCKED-ON-JAMES:DATABASE_URL: <n> of <n> results not recorded`, exit 0. `report` and `leaderboard` print the marker, exit 0.
-  - `DATABASE_URL` set, but the database is down or not migrated: `run` still prints its table. All three print one line with the error's type, never its text or the URL, and exit 1.
+  - `DATABASE_URL` set, but it cannot be read as a URL, or the database is down or not migrated: `run` still prints its table. All three print one line with the error's type, never its text or the URL, and exit 1.
   - `run_bench()` returns its rows and logs the marker when nothing is configured. It still raises when a configured database refuses a row, but only after every fixture has run. `run_and_record()` gives a caller both the rows and the error.
 - **critic-verdict-workflow** (`phase3-verdict.yml`). Three causes, not two:
   - `uv sync --package qcompass_bench` installs no plugin, so the report had no domain in it. Every workspace package is installed now, from the lock.
@@ -21,6 +21,7 @@ are fixed here. Evidence: `docs/build/evidence/W1-g1-ops.md`.
 - **critic-cuda-build** (`deploy.yml`, new job `gcp-gpu`). The CUDA image was built in one step with the API image, before any push.
   - It is now built, pushed and deployed by its own job, after the API is up. No job needs that one, so its failure is red and blocks nothing.
   - While `GPU_MIN_INSTANCES` is 0 it builds and deploys nothing. If an earlier deploy left a GPU worker, it sets that one to 0 instances: skipping alone would have left the L4 running, and billed, after the variable went back to 0 (R8).
+  - Above the manifest's `maxScale` (1) it is refused before the build.
   - `P3-07.md` says the image has never been built and that its build is CI-PENDING.
 - **sec-api-3** (`ci.yml`, a step of the required `licence gate` job). The PR's merge commit is compared with its first parent. If `backend/audit/golden.lock` differs, the PR needs the `physics-reviewed` label. The labels are read from the API, because a re-run keeps the event it was started with and would not see a label added since. Unreadable labels fail the step.
 - **sec-api-4**. `codeql.yml`, `e2e-baselines.yml` and `phase3-verdict.yml` are pinned to the commits their tags point at today. The test covers every workflow file, so a new one is held to it. The drift alarm is not edited (R5); see "For James".
@@ -29,6 +30,17 @@ are fixed here. Evidence: `docs/build/evidence/W1-g1-ops.md`.
 - **r16-claims-4**. `P3-05.md` (12 tests), `P4-01.md` (24 annotations now, 14 when written), `P3-03.md` (one provenance object per attempt), `P1-04.md` (current status first), and the `cuda-image-r11` marker in `release-please.yml`, `deployment.md` and `Dockerfile.cuda12`. The PROGRESS row is under "Handed over".
 - **d23-preprint-release**. Checked, not redone: the site built from this branch with the locked tools has neither file and no mention of the papers. The test on `mkdocs.yml` catches every form of link now, not only inline ones. It has no exception for a sign-off: bringing the pages back means changing the test, which needs a "Corrected tests" entry, and that is where James's sign-off is quoted.
 - **critic-worker-memory**, the part G1-RESULTS handed over: both worker manifests set `QCOMPASS_WORKER_MEMORY`, and a test keeps it equal to `resources.limits.memory`.
+
+## Further round 1 (LOOP §5.4)
+
+The verifier found no HIGH or MEDIUM and closed every finding except
+`r16-claims-4`, which waits for the PROGRESS row under "Handed over". Its
+three LOWs and one NIT were on lines this lane wrote, so they are fixed too:
+
+- **Unreadable `DATABASE_URL`** (LOW). A password with an unescaped `@` and a later `:` makes SQLAlchemy raise a `ValueError` that quotes the end of the password. All three commands ended in that traceback, and `run` computed nothing. `LeaderboardStore()` now raises an `ArgumentError` with a fixed text, which the commands already handled as one line.
+- **`run.services.list`** (LOW). At `GPU_MIN_INSTANCES` 0, `gcp-gpu` lists the project's services. The staging deployer of a shared project has roles on single services only, so every staging deploy there would have ended red. `deployment.md` adds that one permission. The step still fails when it cannot look.
+- **The sync test** (LOW). It read `name==version` only. uv prints `name @ file://...` for a workspace package it has not built at that path, so a fresh checkout failed on a correct workflow. Both forms are read now.
+- **`GPU_MIN_INSTANCES` above `maxScale`** (NIT). Refused before the build, with the file to change named. The lane's own test used 2 as a working value; it uses 1 now.
 
 ## Decision-by-build proposals
 
@@ -73,6 +85,23 @@ are fixed here. Evidence: `docs/build/evidence/W1-g1-ops.md`.
 +| W1 | P4-01 | DONE | evidence/P4-01.md | contract test: every @endpoint annotation (24 at Gate 1), 22 fixtures; correction 9 verdict API behind admin role; static verdict 404 |
 ```
 
+`packages/qcompass-core/src/qcompass_core/db.py`, for the lane that takes the
+residual `g1api-bad-database-url`: the router's `CalibrationCache()` gets the
+same `ValueError` from `engine_from_env()`, with the end of the password in
+it. With this in place the `try` in `LeaderboardStore.__init__` can go
+(R20):
+
+```diff
+             from sqlalchemy import create_engine
++            from sqlalchemy.exc import ArgumentError
+ 
+-            engine = create_engine(url, **ENGINE_KWARGS)
++            try:
++                engine = create_engine(url, **ENGINE_KWARGS)
++            except ValueError:  # its text quotes the end of an unescaped password (R9)
++                raise ArgumentError("DATABASE_URL cannot be read as a URL") from None
+```
+
 ## For James (R5: only he may edit the drift alarm)
 
 `ucglef1-drift-alarm.yml` runs two actions by floating tag, has no
@@ -95,6 +124,7 @@ number). `ci.yml` now enforces the label. The rest, if he wants it:
 
 ## Remaining
 
+- The roles in `deployment.md` and what Cloud Run does with a minimum above the maximum were not checked against Google's documentation, which this session could not reach. gcloud 570.0.0's own client shows that listing is a call on a project and region, not on a service.
 - The CUDA image has still never been built. The first deploy with `GPU_MIN_INSTANCES` above 0 is the first build; whether it fits a hosted runner's disk is unknown.
 - While that job builds, the next deploy to the same environment waits for it (one deploy at a time, 60 minutes at most). It cannot fail the next one.
 - `gcp-gpu`, like the rest of `deploy.yml`, has run only against a fake `docker` and `gcloud`. `phase3-verdict.yml` next runs on 1 January, from `main`.

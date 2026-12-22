@@ -111,10 +111,24 @@ Fixed by `9a7a645`, before this lane. Checked on this branch:
 - `test_docs_site_scripts.py` with `mkdocs.yml` as it was before `9a7a645`: exit 1, `test_the_preprint_and_its_bibliography_stay_out_of_the_site` fails.
 - With a reference-style link to `paper/preprint.md` added to `index.md`: exit 1 with this branch's test. The earlier test passed it.
 
+## Further round 1: the verifier's three LOWs and one NIT
+
+**Before** is `62380e4` with the new tests; **after** is `fbc158c`.
+
+| Item | Test | Before | After |
+|---|---|---|---|
+| `DATABASE_URL` that is not a URL | `test_cli_without_database.py` | exit 1: 1 failed, 7 passed | exit 0: 8 passed |
+| `run.services.list`, `maxScale` | `test_deploy_gpu_worker.py` | exit 1: 2 failed, 12 passed | exit 0: 14 passed |
+| the sync test, in a copy uv never built | `test_verdict_workflow.py` | exit 1: 1 failed, 3 passed | exit 0: 4 passed |
+
+- By hand, with the verifier's URL (`postgresql://postgres:<a>@<b>:<c>@db.example.invalid:5432/postgres`). Before: exit 1 for all three commands, a traceback that ends in `ValueError: invalid literal for int()` and quotes `<c>`, no row. After: `run` prints the h2 row (-1.13728) and `1 of 1 results not recorded: ArgumentError (is DATABASE_URL a database URL, its password percent-encoded?)`; `report` and `leaderboard` print `leaderboard not read:` and the same; exit 1, no part of the password.
+- The two checks still fail on a broken input: with the old `uv sync --package qcompass_bench` the sync test is red; with a manifest whose `maxScale` cannot be read, the deploy is refused before the build.
+- Not checked against Google's documentation (`docs.cloud.google.com` is not reachable from here): the IAM roles, and what Cloud Run does with a minimum above the maximum. gcloud 570.0.0's client has `services.list` as `v1/projects/*/locations/*/services`, a call on the project and region.
+
 ## Suites
 
-On `0fab716`, which contains `build/w1-foundations` at `a058446` (G1-API and
-Decision 23 merged). The commits after it change only this file.
+First pass, on `0fab716`, which contains `build/w1-foundations` at `a058446`
+(G1-API and Decision 23 merged).
 
 | Command | Result |
 |---|---|
@@ -133,6 +147,23 @@ here) the job is stopped before the handler begins and the test's `started`
 file is missing. The job itself ends as it should, with `JOB_TIMEOUT`.
 `build/w1-g1-results` has the fix (`8af5ef4`). This lane changes no backend
 source, only tests, `README.md` and the notebook's first cell.
+
+Further round 1, on `fbc158c`, which contains `build/w1-foundations` at
+`d125ed4` (G1-PHYS merged). The commits after it change only this file and the
+lane notes.
+
+| Command | Result |
+|---|---|
+| `.venv/bin/python -m pytest packages -q --import-mode=importlib` | exit 0: 418 passed, 7 skipped |
+| `cd backend && ../.venv/bin/python -m pytest -q -m "not slow"` | exit 1: 1 failed, 1561 passed, 3 deselected, 1 xfailed |
+| that one failure alone, three times | exit 0 each time: 1 passed, 43 deselected |
+| `scripts/loop_invariants.sh` | exit 0: all nine checks |
+| `.venv/bin/ruff check packages` | exit 0 |
+| `actionlint -shellcheck= .github/workflows/*.yml` | exit 0 |
+| `bunx prettier --check docs/qcompass/deployment.md deploy .github/workflows` | exit 0 |
+
+The one failure is again `g1api-worker-test-timing`, and `8af5ef4` is on
+`build/w1-g1-results` only.
 
 The "before" figures in the first table were run a second time, on a fresh
 copy of `e050a34`, for the nine test files that have one: the same counts.
