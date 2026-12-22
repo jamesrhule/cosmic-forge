@@ -21,9 +21,10 @@ from __future__ import annotations
 
 from typing import Any, TypedDict
 
+from pydantic import ValidationError
 from qcompass_core import PySCFAdapter, hash_payload
 from qcompass_core.errors import ClassicalReferenceError
-from qcompass_core.m13_classical_reference import require_converged
+from qcompass_core.m13_classical_reference import InvalidMoleculeError, build_molecule, require_converged
 
 from .manifest import ChemistryProblem
 
@@ -44,6 +45,25 @@ class ClassicalOutcome(TypedDict):
 
 
 _UNAVAILABLE = "unavailable"
+
+
+def check_molecule(problem: ChemistryProblem) -> None:
+    """Refuse a molecule that no path can build, before anything is computed.
+
+    A ``ValidationError`` naming the field, as if the model had refused it. Called by ``ChemistrySimulation.prepare``, so the API answers 422 at submit
+    for what the worker would otherwise fail on. Where PySCF is not installed
+    nothing is checked here; the run builds the same molecule.
+    """
+    if problem.molecule == "FeMoco_toy" or problem.geometry is None:
+        return  # no path builds a molecule from these
+    try:
+        build_molecule(problem.geometry, problem.basis, charge=problem.charge, spin=problem.spin)
+    except ImportError:
+        return
+    except InvalidMoleculeError as exc:
+        raise ValidationError.from_exception_data("ChemistryProblem", [
+            {"type": "value_error", "loc": (exc.field,), "input": None, "ctx": {"error": ValueError(exc.problem)}},
+        ]) from None
 
 
 def compute_reference(problem: ChemistryProblem) -> ClassicalOutcome:
@@ -110,7 +130,7 @@ def _ccsd_t(problem: ChemistryProblem, canonical_hash: str) -> ClassicalOutcome:
     here rather than enriching the core protocol.
     """
     try:
-        from pyscf import cc, gto, scf
+        from pyscf import cc, scf
     except ImportError as exc:  # pragma: no cover - optional path
         msg = "pyscf is required for CCSD(T); install backend[chem]"
         raise ClassicalReferenceError(msg) from exc
@@ -119,13 +139,7 @@ def _ccsd_t(problem: ChemistryProblem, canonical_hash: str) -> ClassicalOutcome:
         msg = "CCSD(T) path requires problem.geometry"
         raise ClassicalReferenceError(msg)
 
-    mol = gto.Mole()
-    mol.atom = problem.geometry
-    mol.basis = problem.basis
-    mol.charge = problem.charge
-    mol.spin = problem.spin
-    mol.verbose = 0
-    mol.build()
+    mol = build_molecule(problem.geometry, problem.basis, charge=problem.charge, spin=problem.spin)
 
     mf = scf.RHF(mol)
     mf.verbose = 0
@@ -173,7 +187,7 @@ def _dmrg(problem: ChemistryProblem, canonical_hash: str) -> ClassicalOutcome:
         )
         raise ClassicalReferenceError(msg) from exc
     try:
-        from pyscf import gto, scf
+        from pyscf import scf
     except ImportError as exc:  # pragma: no cover - optional path
         msg = "pyscf is required for the DMRG integral build."
         raise ClassicalReferenceError(msg) from exc
@@ -182,13 +196,7 @@ def _dmrg(problem: ChemistryProblem, canonical_hash: str) -> ClassicalOutcome:
         msg = "DMRG path requires problem.geometry"
         raise ClassicalReferenceError(msg)
 
-    mol = gto.Mole()
-    mol.atom = problem.geometry
-    mol.basis = problem.basis
-    mol.charge = problem.charge
-    mol.spin = problem.spin
-    mol.verbose = 0
-    mol.build()
+    mol = build_molecule(problem.geometry, problem.basis, charge=problem.charge, spin=problem.spin)
 
     mf = scf.RHF(mol)
     mf.verbose = 0

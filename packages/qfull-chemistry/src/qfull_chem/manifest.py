@@ -137,6 +137,11 @@ class ChemistryProblem(BaseModel):
                 raise ValueError(msg)
         if self.reference is None:
             object.__setattr__(self, "reference", "FCI")
+        if self.active_space is not None:
+            electrons, orbitals = self.active_space
+            if orbitals < 1 or not 1 <= electrons <= 2 * orbitals:
+                msg = "active_space is (electrons, orbitals): 1 to 2 * orbitals electrons in at least 1 orbital"
+                raise ValueError(msg)
         if self.molecule == "FeMoco_toy" and self.fcidump_path is None:
             # We don't *require* a path during planning, but the
             # classical path will refuse to run without one. Surface

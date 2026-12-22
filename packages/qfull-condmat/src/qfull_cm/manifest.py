@@ -26,15 +26,23 @@ BackendPreference = Literal["classical", "ibm", "analog", "auto"]
 
 
 class HubbardParams(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
     L: tuple[int, int]              # (Lx, Ly); chain when Ly == 1
     U: float = 4.0
     t: float = 1.0
     n_electrons: int | None = None  # None → half-filling
 
+    @model_validator(mode="after")
+    def _is_a_lattice(self) -> HubbardParams:
+        if min(self.L) < 1:
+            raise ValueError("L is (Lx, Ly), each at least 1")
+        if self.n_electrons is not None and not 0 <= self.n_electrons <= 2 * self.L[0] * self.L[1]:
+            raise ValueError("n_electrons must be from 0 to 2 per site")
+        return self
+
 
 class HeisenbergParams(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
     L: int = Field(ge=2)
     J: float = 1.0
     Jz: float = 1.0                 # Jz / J anisotropy
@@ -42,7 +50,7 @@ class HeisenbergParams(BaseModel):
 
 
 class FrustratedParams(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
     L: int = Field(ge=4)
     J1: float = 1.0
     J2: float = 0.5
@@ -52,17 +60,24 @@ class FrustratedParams(BaseModel):
 class OtocParams(BaseModel):
     """Loschmidt-echo OTOC parameters."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
     L: int = Field(ge=4, description="Number of sites / qubits.")
     n_steps: int = Field(default=20, ge=1)
     dt: float = Field(default=0.1, gt=0.0)
     operator_site: int = Field(default=0, ge=0)
 
+    @model_validator(mode="after")
+    def _operator_is_on_the_chain(self) -> OtocParams:
+        if self.operator_site >= self.L:
+            msg = f"operator_site {self.operator_site} is not on the chain: its {self.L} sites are 0 to {self.L - 1}"
+            raise ValueError(msg)
+        return self
+
 
 class CondMatProblem(BaseModel):
     """Typed payload for ``Manifest.problem`` when ``domain='condmat'``."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
 
     kind: ProblemKind
     backend_preference: BackendPreference = "auto"
