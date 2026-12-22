@@ -44,6 +44,17 @@ which is used here; its Eq. 8 prints N_χ/(24·4π), with which this module's
 Y_L is 4π times the route's (relative disagreement 11.6,
 ``tests/unit/test_m4_v4_route.py``).
 
+The anomaly coefficient N_{R−L}/(24 (4π)²) = −3/(384π²) and Kawai & Kim's
+(arXiv:1702.07689, Eq. 1: 3/(16π²)) differ by a factor −24. Both papers
+define RR̃ = ½ε RR and write ⟨RR̃⟩ as the same integral of their mode
+functions, so for the same mode functions their n_L (Eq. 17) is −24 times
+this module's. It is a difference in normalisation between the papers: the
+pipeline keeps V3's coefficient, and a comparison with 1702.07689 converts
+that paper's n_L. The mode functions differ in normalisation too, |h_k|² →
+1/(a²k) there (Eqs. 10, 13) and 2/(a²k) here, which makes the printed cut-off
+results (their Eq. 19, V3 Eq. 2.30) differ by −12 for the same CS coupling.
+``tests/unit/test_kk_mapping.py`` checks both factors.
+
 Mode equation (V3 Eq. 2.14 with the Gauss–Bonnet sound speed of
 ``m7_infer/couplings.py``): u″ + [k² P/Q − z″/z] u = 0, u = z h,
 Q_λ = 1 + δ_T − λ k g, P_λ = Q_λ + Δ. Unlike M3 (which integrates only the

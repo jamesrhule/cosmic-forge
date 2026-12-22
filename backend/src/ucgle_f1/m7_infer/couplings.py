@@ -36,42 +36,58 @@ S_T = (1/8)∫dt d³x a³[𝒢_T ḣ² − ℱ_T (∂h)²/a²]:
 
 Mapping to Kawai & Kim's normalisation (LEDGER, JAMES DECISION 11)
 ------------------------------------------------------------------
-Kawai & Kim write the gravitational couplings as
+Kawai & Kim write the gravitational couplings as (their Eqs. 2 and 6)
 
-    −(1/16) ξ_KK(φ) R²_GB + (1/16) ϑ(φ) R R̃,
-    ξ_KK(φ) = −δ ln[2 e^φ η⁴(i e^φ)],  δ = −1,      ϑ(φ) = γ φ,  γ = 1,
+    −(1/16) ξ_KK(φ_KK) R²_GB + (1/16) ϑ(φ_KK) R R̃,
+    ξ_KK(φ_KK) = −δ ln[2 e^{φ_KK} η⁴(i e^{φ_KK})],  δ = −1,
+    ϑ(φ_KK) = γ φ_KK,  γ = 1,
 
-with η the Dedekind eta function. Term by term:
+with η the Dedekind eta function. Their field is not M2's: it rolls up to
+the minimum of V = Λ⁴(1 + cos φ_KK/f) at φ_KK = π f, M2's rolls down to
+the minimum of Λ⁴(1 − cos φ/f_a) at φ = 0. So (``m2_scalar/natural.py``)
 
-* GB. −½ ξ(φ) R²_GB ≡ −(1/16) ξ_KK(φ) R²_GB  ⇔  ξ(φ) = ξ_KK(φ)/8. Then
-  G_T = 1 − ½ H ξ̇_KK, the Satoh–Soda form (arXiv:0806.4594) that Kawai
-  & Kim use. Only ξ̇ and ξ̈ enter, so only ξ_KK′ and ξ_KK″ matter:
-  ξ_KK′(φ) = −δ [1 − (π/3) e^φ E₂(i e^φ)], with E₂ the weight-2
-  Eisenstein series (d ln η(τ)/dτ = (iπ/12) E₂(τ)).
-* CS. With the same reduction, (1/16) ϑ R R̃ gives
-  z_λ² ∝ a² (1 − λ k ϑ′/(2a²)), so f(φ) = ϑ(φ)/2 = γ φ/2 in the
-  normalisation above.
+    φ_KK = π f_a − φ,    dφ_KK = −dφ,
 
-UCGLE-F1 keeps its own coupling parameters (Decision 11). They map onto
-Kawai & Kim as follows:
+and ξ_KK must be evaluated at φ_KK. Term by term:
+
+* GB. −½ ξ R²_GB ≡ −(1/16) ξ_KK R²_GB  ⇔  ξ(φ) = ξ_KK(φ_KK)/8. Then
+  G_T = 1 − ½ H ξ̇_KK and F_T = 1 − ½ ξ̈_KK, the GB parts of their A^±
+  and B^± (Eq. 4; the Satoh–Soda form, arXiv:0806.4594). Only ξ̇ and ξ̈
+  enter, so only the derivatives matter:
+  ξ_KK′(φ_KK) = −δ [1 − (π/3) e^{φ_KK} E₂(i e^{φ_KK})], with E₂ the
+  weight-2 Eisenstein series (d ln η(τ)/dτ = (iπ/12) E₂(τ)).
+* CS. Their A^± = … ∓ (k/a) ϑ̇/2 is Q_λ = … − λ k f′/a² with λ = ±1, so
+  f(φ) = ϑ(φ_KK)/2. The signs are the same helicities: their "+" dyad
+  obeys k × e = −ik e, as λ = +1 does here and in arXiv:2007.08029
+  Eq. 2.6 (that paper calls it right-handed, Kawai & Kim left-handed).
+
+UCGLE-F1 keeps its own coupling parameters (Decision 11). At M2's field φ
+the ones that give Kawai & Kim's tensor coefficients are
+(:func:`kawai_kim_equivalents`):
 
 * ``xi`` (dimensionless): UCGLE-F1's coupling function is linear,
-  ξ(φ) = xi·φ, so xi plays the role of ξ_KK′(φ)/8 over M3's window.
-  The linear model has ξ_φφ = 0, so it does not carry Kawai & Kim's
-  ξ_KK″ term. This is a model difference, not a fit: no value of xi is
-  derived from δ.
+  ξ(φ) = xi·φ, so xi stands for dξ/dφ = −ξ_KK′(φ_KK)/8. For δ = −1 that is
+  +1.98e8 at τ = −5, +3.42e8 at τ = −1 and +3.55e10 at the end of inflation
+  (φ_KK = 21.1, 21.7 and 26.3). It changes by a factor 180 over the window,
+  so no constant xi represents it. The linear model has ξ_φφ = 0 and does
+  not carry the ξ_KK″ term either. This is a model difference, not a fit: no
+  value of xi is derived from δ.
 * ``theta_grav`` (dimensionless) and ``f_a`` (GeV at the API, f̂_a =
-  f_a/M_PL_GEV here): f(φ) = theta_grav·φ/f̂_a, so Kawai & Kim's γ = 1
-  corresponds to theta_grav/f̂_a = γ/2 = 1/2.
+  f_a/M_PL_GEV here): f(φ) = theta_grav·φ/f̂_a, so theta_grav/f̂_a = −γ/2
+  = −1/2 for γ = 1.
+
+With these values |½Hξ̇_KK| = 1.72 and |½ξ̈_KK| = 2.10 at the end of
+inflation: order one, as in the paper's Fig. 1, and far outside the first
+order in the couplings used below. ``tests/unit/test_kk_mapping.py`` evaluates ξ_KK independently and
+checks the map, the values and both signs. Two more differences matter for
+a comparison with the paper, both P1-08 work: M2's background has no GB
+back-reaction (their Eq. 7), and the growth they report happens after
+ε = 1, where M3 and M4 stop at every precision.
 * ``M_star``, ``M1`` (GeV) and ``S_E2`` (dimensionless): the EFT cutoff,
   the lightest right-handed neutrino mass and the sphaleron coefficient
   of the boxed F1 estimate. They do not enter the tensor action, so they
   have no counterpart in −(1/16)ξ_KK R²_GB + (1/16)ϑ RR̃, and the M1–M6
   chain does not read them.
-
-Kawai & Kim's equation numbers (beyond Eq. 2 above) could not be
-checked: arXiv is unreachable from the build sandbox. The coefficient
-mapping above is the one Decision 11 records.
 
 Canonical mode and first-order coefficients
 -------------------------------------------
@@ -86,8 +102,13 @@ u″ + [k² P_λ/Q_λ − z_λ″/z_λ] u = 0. To first order in the couplings
     A_λ = λ (½ g″ + ℋ g′)
 
 The pure-GR −a″/a term is *not* in B. M3 integrates the
-coupling-induced deviation in its Minkowski/WKB basis, so F_GB = |β|²
-measures coupling-induced mixing, as in the original M3 design.
+coupling-induced deviation in a plane-wave basis of frequency k, so
+F_GB = |β|² measures coupling-induced mixing in that basis, as in the
+original M3 design. C does not fall off at large k, so sub-horizon modes
+read |β|² ≈ (C/4)² without being excited; at ξ = 1e7, k = 10 that is 9.1e-7
+against 9.3e-15 in the basis of ω itself (``m3_modes/chiral.py``,
+``tests/unit/test_m3_basis.py``). With the default couplings F_GB is
+Chern–Simons mixing only: 2.80613e-17 with ξ = 0.0085 and with ξ = 0.
 Including −a″/a needs the M3 basis change tracked with P1-07. M4 does not
 depend on it: since P1-04 it solves the canonical tensor modes, −z″/z
 included, on the full trajectory (``m4_anomaly/physical.py``,
@@ -159,7 +180,7 @@ from scipy.interpolate import CubicSpline
 from ..domain import Couplings, Potential
 from ..m1_background.background import M_PL_GEV
 from ..m2_scalar import compile_potential
-from ..m2_scalar.natural import KK_N_E, natural_phi_star
+from ..m2_scalar.natural import KK_N_E, kawai_kim_field, natural_phi_star
 from ..m2_scalar.trajectory import Trajectory, solve_trajectory
 
 # M3's conformal-time window (pipeline τ-grid): start, and end per precision.
@@ -220,6 +241,23 @@ class CouplingArrays:
     Delta: NDArray[np.float64]
     g: NDArray[np.float64]
     a_end_H_end: float
+
+
+def kawai_kim_equivalents(phi: float, f_a: float, *, delta: float = -1.0,
+                          gamma: float = 1.0) -> tuple[float, float]:
+    """(xi, theta_grav/f̂_a) that give Kawai & Kim's tensor coefficients at M2's φ.
+
+    Module docstring, "Mapping": xi = −ξ_KK′(φ_KK)/8 and theta_grav/f̂_a = −γ/2
+    with φ_KK = π f_a − φ. The record behind the P1-08 comparison; no run path
+    uses it. ``phi`` and ``f_a`` in M_Pl, 0 ≤ φ ≤ π f_a.
+    """
+    t = float(np.exp(kawai_kim_field(phi, f_a)))
+    # E₂(i t) = 1 − 24 Σ n qⁿ/(1 − qⁿ), q = e^{−2πt} (t ≥ 1 here: q < 2e-3).
+    n = np.arange(1.0, 9.0)
+    qn = np.exp(-2.0 * np.pi * t * n)
+    E2 = 1.0 - 24.0 * float(np.sum(n * qn / (1.0 - qn)))
+    xi_kk_prime = -delta * (1.0 - (np.pi / 3.0) * t * E2)
+    return float(-xi_kk_prime / 8.0), -gamma / 2.0
 
 
 @dataclass
@@ -330,4 +368,5 @@ __all__ = [
     "CouplingProfile",
     "coupling_profile",
     "initial_field",
+    "kawai_kim_equivalents",
 ]
