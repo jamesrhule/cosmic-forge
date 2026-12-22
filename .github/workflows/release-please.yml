@@ -3,8 +3,8 @@ name: release-please
 # PROMPT 10 v2 §E. Drives the QCompass release train:
 #   - PyPI publishes via OIDC trusted publisher.
 #   - The Docker image pushes to ghcr.io/jamesrhule/qcompass-runtime:cpu. The
-#     cuda12 image is not pushed while BLOCKED-ON-JAMES:cuda-image-r11 is open
-#     (publish-docker's matrix excludes it).
+#     cuda12 image is never published (LEDGER Decision-by-build 5;
+#     publish-docker's matrix excludes it).
 #   - mkdocs site rebuilds on every tagged release.
 #
 # release-please opens / maintains a Release PR per workspace
@@ -21,9 +21,9 @@ name: release-please
 # only pinned code: uv 0.11.32 checked against its release checksum, and the
 # build backend from the hash-locked packages/build-constraints.txt. A
 # package that fails to build fails the job, so nothing partial is
-# published. The cuda12 image is not published until James decides whether
-# NVIDIA's licences may ship in a public image
-# (BLOCKED-ON-JAMES:cuda-image-r11, docs/qcompass/deployment.md).
+# published. The cuda12 image is not published at all: it carries NVIDIA's
+# libraries under NVIDIA's licences, which R11 keeps out of distributed
+# images (LEDGER Decision-by-build 5, docs/qcompass/deployment.md).
 #
 # Gate 1 round 4: packages/qcompass/tests/test_release_builds.py runs
 # publish-pypi's build step verbatim, with the real uv, in CI's packages job,
@@ -111,17 +111,18 @@ jobs:
     strategy:
       matrix:
         flavour: [cpu, cuda12]
-        # BLOCKED-ON-JAMES:cuda-image-r11. The cuda12 image carries NVIDIA's
-        # CUDA/cuDNN base and nvidia-*-cu12 wheels under NVIDIA's own
+        # Decision-by-build 5: never published. The cuda12 image carries
+        # NVIDIA's CUDA/cuDNN base and nvidia-*-cu12 wheels under NVIDIA's own
         # licences; R11 allows only permissive or weak-copyleft code in
-        # distributed images. Remove this exclude once James approves.
+        # distributed images. deploy.yml builds it for the GPU worker and
+        # pushes it to the private Artifact Registry only.
         exclude:
           - flavour: cuda12
     steps:
       - name: cuda12 image not published
         run: |
-          echo "::notice::BLOCKED-ON-JAMES:cuda-image-r11 — ghcr.io/jamesrhule/qcompass-runtime:cuda12 is not published"
-          echo "\`BLOCKED-ON-JAMES:cuda-image-r11\`: the cuda12 image is not published until James decides whether NVIDIA's licences may ship in a public image (R11)." >> "$GITHUB_STEP_SUMMARY"
+          echo "::notice::ghcr.io/jamesrhule/qcompass-runtime:cuda12 is not published (LEDGER Decision-by-build 5, R11)"
+          echo "The cuda12 image is not published: it carries NVIDIA's libraries under NVIDIA's licences (LEDGER Decision-by-build 5, R11). Build it from \`docker/Dockerfile.cuda12\`." >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
