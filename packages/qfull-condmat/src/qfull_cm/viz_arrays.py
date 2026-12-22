@@ -18,8 +18,8 @@ import numpy as np
 import scipy.linalg
 import scipy.sparse as sp
 import scipy.sparse.linalg as spla
-from scipy.sparse.csgraph import connected_components
 from qcompass_core.viz import NothingToDraw, same
+from scipy.sparse.csgraph import connected_components
 
 from .classical import bond_terms
 from .manifest import CondMatProblem, HeisenbergParams
