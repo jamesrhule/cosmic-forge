@@ -88,6 +88,27 @@ not a Kawai–Kim prediction: V2 gives no η_B value. The smoke-test
 configurations in `backend/configs/` use `precision='fast'` so tests
 complete in CI budget; use `high` for the widest k band.
 
+### Uncertainty budget
+
+`RunResult.eta_B.budget` is computed in every run, relative to η_B, and η_B is
+refused above 0.5 %. `eta_B.budget_components` lists what it adds up from: the
+k grid and the background halved, tolerances ten times looser, V3's minimal
+against its adiabatic subtraction, the washout, and the inputs. A component
+that could not be computed is `null`, and so is the total. On the shipped
+configuration the total is 9.7×10⁵ at `fast`, 886 at `standard` and 3.0 at
+`high` (`docs/build/evidence/P1-07.md`).
+
+An input counts as exact unless the configuration states its uncertainty, one
+standard deviation in the input's own unit:
+
+```json
+"inputUncertainties": {"reheating.T_reh_GeV": 1e7, "potential.params.f": 1e17}
+```
+
+The run then draws those inputs 16 times. `couplings.{xi,theta_grav,f_a,M1}`,
+`reheating.T_reh_GeV` and the potential's own parameters are accepted. A stated
+parameter of the potential, or ξ, costs 16 more solutions of M4's band.
+
 ## Agent orchestrator (M8)
 
 ```bash
