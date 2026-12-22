@@ -211,6 +211,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       },
       signOut: async () => {
         const token = session?.access_token;
+        // An API key set beside the session would outlive it, for the next user too.
+        useApiAuth.getState().signOut();
         showSignedOut();
         await endSession(token);
       },

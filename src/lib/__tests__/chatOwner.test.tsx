@@ -357,6 +357,22 @@ describe("a conversation ends with its owner's session (g1pass-chat-after-signou
     expect(await screen.findByText("No conversation yet.")).toBeTruthy();
     expect(stored()).not.toMatch(/qc_ana|from ben|qck_/);
   });
+
+  it("signing out forgets an API key the user had set as well", async () => {
+    h.session = session("ana");
+    const page = await loadPage();
+    await act(async () => page.keys.getState().setToken("qck_ana"));
+    await converse(ANA, ANSWER);
+    fireEvent.click(screen.getByTestId("who")); // the user menu's "Sign out"
+    expect(page.keys.getState().token).toBeNull();
+    expect(await screen.findByText("No conversation yet.")).toBeTruthy();
+    await announce("SIGNED_IN", session("ben"));
+    await converse("hello from ben", "Hello.");
+    expect(sent.at(-1)).toMatchObject({
+      authorization: "Bearer jwt-ben",
+      messages: ["user: hello from ben"],
+    });
+  });
 });
 
 describe("its owner keeps it", () => {

@@ -197,9 +197,9 @@ LOW and NIT items no review round is started for (LOOP §5.4). The first lane of
 | ops5-forged-wording | NIT | 20261130102000's comment calls job_tenant_differs_from_run forgery-only (Decision-by-build 52's caveat). | W2, first lane | OPEN |
 | ops5-backfill-reapply | LOW | Re-applying 20261130100000 where an operator deleted job_events sets genuine API runs back to client. | W2, first lane | OPEN |
 | ops5-redaction | NIT | redact_secrets misses URL-encoded, upper-case, newline-split and default=str tokens. | W2, first lane | OPEN |
-| ops5-start-headers | LOW | Start's own 400 for a malformed path and the 308 for a double slash carry no security headers. | W2, first lane | OPEN |
+| ops5-start-headers | LOW | Start's own 400 for a malformed path and the 308 for a double slash carry no security headers. | W2, first lane | FIXED `445d6c8` |
 | ops5-role-test | NIT | The role insert's "cannot assume service_role" branch has no test. | W2, first lane | OPEN |
-| ops5-ssr-smoke | NIT | ssr_smoke.sh kills npx, not the wrangler it started. | W2, first lane | OPEN |
+| ops5-ssr-smoke | NIT | ssr_smoke.sh kills npx, not the wrangler it started. | W2, first lane | FIXED `445d6c8` |
 | ops5-visualizer-flake | LOW | e2e/visualizer-domain.spec.ts "cosmology keeps its existing visualizer view" fails when the first fixture read is slow. | W2, first lane | CLOSED (a real 404; Decision-by-build 61) |
 | db1-invite-rejoin | LOW | A pending invitation for someone who is already a member survives their removal (20261221100200, line 84). | W2, first lane | OPEN |
 | db1-claim-admin | LOW | claim_admin now works on real projects: after a refused seed, any confirmed user can become the first admin. First item of W2, before anything else. | W2, first lane | OPEN |
@@ -224,13 +224,13 @@ LOW and NIT items no review round is started for (LOOP §5.4). The first lane of
 | phys1-gb-off-config | LOW | The gb-off-control fixture config cannot be run by the engine (its trajectory starts too late). | W2, P1-08 | OPEN |
 | ops1-foreign-driver | LOW | A DATABASE_URL that names another SQLAlchemy driver still ends qcompass-bench run in a traceback; fix it with g1api-bad-database-url. | W2, first lane | OPEN |
 | g1fe-scan-planck-band | LOW | /qa?tab=research crashes on a dev server: the scan schema drops planckBand (src/lib/fixtureSchemas.ts). | W2, P4-03 | OPEN |
-| g1fe-chat-v1-history | LOW | Scripted chat answers stored by an earlier build stay unlabelled and are sent to the model (src/store/ui.ts). | W2, first lane | OPEN |
-| g1fe-chat-aborted-label | LOW | A scripted answer cut off by closing the drawer has no synthetic label (chat-drawer.tsx). | W2, first lane | OPEN |
-| g1fe-verdict-404 | LOW | The verdict page says none was published for any 404, and tells an admin Admin only when the role lookup fails. | W2, first lane | OPEN |
+| g1fe-chat-v1-history | LOW | Scripted chat answers stored by an earlier build stay unlabelled and are sent to the model (src/store/ui.ts). | W2, first lane | FIXED `445d6c8` |
+| g1fe-chat-aborted-label | LOW | A scripted answer cut off by closing the drawer has no synthetic label (chat-drawer.tsx). | W2, first lane | FIXED `445d6c8` |
+| g1fe-verdict-404 | LOW | The verdict page says none was published for any 404, and tells an admin Admin only when the role lookup fails. | W2, first lane | FIXED `445d6c8` |
 | g1fe-hep-literature | LOW | Compare to literature in the HEP observables table hides a failed request. | W2, P4-03 | OPEN |
-| g1fe-same-user-signin | LOW | After the API refuses a session, signing in again as the same user from a page without API data changes nothing (tenantSession.ts, one-line fix in the evidence). | W2, first lane | OPEN |
-| g1fe-reconnect-queued | NIT | Reconnect after a lost connection shows queued until the API answers. | W2, first lane | OPEN |
-| g1fe-stale-error | NIT | For a user with no tenant, the strip Retry leaves the page below with the old error. | W2, first lane | OPEN |
+| g1fe-same-user-signin | LOW | After the API refuses a session, signing in again as the same user from a page without API data changes nothing (tenantSession.ts, one-line fix in the evidence). | W2, first lane | FIXED `445d6c8` |
+| g1fe-reconnect-queued | NIT | Reconnect after a lost connection shows queued until the API answers. | W2, first lane | FIXED `445d6c8` |
+| g1fe-stale-error | NIT | For a user with no tenant, the strip Retry leaves the page below with the old error. | W2, first lane | FIXED `445d6c8` |
 | g1res-scan-list-row | LOW | One bad row, or a payload nested 254 levels, still makes a tenant scan list answer 500 (ScanRecord.to_envelope). | W2, first lane | OPEN |
 | g1res-class-rule | LOW | compute_class_for misses the workbench route config; fix before high moves to gpu_small. | W2, P1-13 | OPEN |
 | g1res-model-limits | LOW | Some invalid problems pass the submit check, use a run and fail with an internal error (operator_site, basis, mis_toy edges). | W2, first lane | OPEN |
@@ -248,7 +248,12 @@ LOW and NIT items no review round is started for (LOOP §5.4). The first lane of
 | sec-api-5 | NIT | models/registry.py builds a file name from the model id without safe_component; not reachable through the route, which is admin-only and single-segment. | W2, first lane | OPEN |
 | g1pass-verdict-cosmology | LOW | The verdict looks for a citation key qcompass-cosmology.ucglef1, but the entry is qcompass-cosmology-kawaikim-2019, so cosmology can never count as delivered; the artifact folder has the same mismatch (phase3_verdict.py:117). | W2, first lane | OPEN |
 | g1pass-explain-audit | LOW | The explain_audit tool leaves out check.notes, so its text on a refused S10 names a value inside the tolerance (tools/research.py:151). | W2, first lane | OPEN |
-| g1pass-chat-after-signout | LOW | The assistant conversation stays in the browser after sign-out and is shown to the next user there (src/store/ui.ts:140). Fix with g1fe-chat-v1-history, in the same store. | W2, first lane | OPEN |
+| g1pass-chat-after-signout | LOW | The assistant conversation stays in the browser after sign-out and is shown to the next user there (src/store/ui.ts:140). Fix with g1fe-chat-v1-history, in the same store. | W2, first lane | FIXED `445d6c8` |
+| w2fe-offline-session | LOW | A page loaded with an expired token while Supabase cannot be reached deletes the stored conversation of a user who is still signed in, and a rejected getSession leaves the drawer on Checking your session (src/lib/auth.tsx). | W3, first lane | OPEN |
+| w2fe-slow-listing | LOW | Signing in again while the refused session is still listing its tenants is ignored until the next API call (tenantSession.ts). | W3, first lane | OPEN |
+| w2fe-new-admin | NIT | A user who has just become admin still reads Admin only when the role lookup that follows fails (src/lib/auth.tsx). | W3, first lane | OPEN |
+| w2fe-owner-test | NIT | No test pins that nothing is stored before the owner of a conversation is known (src/store/ui.ts). | W3, first lane | OPEN |
+| w2fe-cut-answer | LOW | An API answer cut off by closing the drawer is kept without saying so and goes back to the model. | W3, P5-01 | OPEN |
 
 ## Gate 0 status (W0 PR #3, head 5afedb5)
 - [x] MERGE-MAP accounts for every conflicted file (50/50).
