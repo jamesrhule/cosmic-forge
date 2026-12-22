@@ -167,6 +167,15 @@ class SpendGuard:
             return price.usd
         return self._reserve_db(token, price, cap, provider, backend, origin)
 
+    def held(self, token: str) -> Decimal | None:
+        """What is reserved or settled for ``token``, or None."""
+        if self._engine is None:
+            with self._lock:
+                entry = self._memory.get(token)
+                return entry.usd if entry is not None and entry.state != "released" else None
+        with self._engine.connect() as conn:
+            return _held(conn, token)
+
     def settle(self, token: str, usd: Decimal | float, *, source: str) -> None:
         """Replace the reservation by what the provider billed."""
         amount = Decimal(str(usd))
@@ -219,13 +228,9 @@ class SpendGuard:
         assert self._engine is not None and price.usd is not None
         with self._engine.begin() as conn:
             conn.execute(text("select pg_advisory_xact_lock(hashtextextended('qpu_spend_ledger', 0))"))
-            held = conn.execute(
-                text("select coalesce(settled_usd, estimate_usd) from public.qpu_spend_ledger "
-                     "where client_token = :token and state <> 'released'"),
-                {"token": token},
-            ).scalar_one_or_none()
+            held = _held(conn, token)
             if held is not None:
-                return Decimal(held)
+                return held
             _check(price.usd, _spent(conn, origin), cap, provider, backend)
             conn.execute(
                 text(
@@ -240,6 +245,17 @@ class SpendGuard:
                  "origin": origin, "usd": price.usd, "basis": price.basis, "cap": cap},
             )
         return price.usd
+
+
+def _held(conn: Any, token: str) -> Decimal | None:
+    from sqlalchemy import text
+
+    amount = conn.execute(
+        text("select coalesce(settled_usd, estimate_usd) from public.qpu_spend_ledger "
+             "where client_token = :token and state <> 'released'"),
+        {"token": token},
+    ).scalar_one_or_none()
+    return None if amount is None else Decimal(amount)
 
 
 def _spent(conn: Any, origin: Origin) -> Decimal:

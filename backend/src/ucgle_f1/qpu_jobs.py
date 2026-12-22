@@ -1,0 +1,487 @@
+"""Jobs at quantum providers: the worker's ``qpu.submit`` and ``qpu.poll`` (P2-01).
+
+``qpu.submit`` sends one program to one provider and queues the first poll.
+``qpu.poll`` asks the provider once, and either stores the result, queues the
+next poll with a growing delay (``jobs.scheduled_at``), or cancels. No worker
+waits for a provider.
+
+**One submission, never two.** ``public.qpu_jobs`` gets its row, with the token
+the provider is sent, before the provider is called; the token is the same for
+every attempt at one queue job. If an attempt finds the row already there, its
+answer was lost: the job is looked up by its token. Only where the provider
+itself refuses to create a second job for the same token (``adapter.idempotent``)
+is it sent again. Otherwise the run fails, an incident is opened, and the money
+stays reserved.
+
+**Writes.** A run's status, result and events go through the worker process
+like every handler's (``worker.py``). The two tables of this module are written
+here, in the job's own process, because the row has to be committed before the
+provider is called and the provider's job id after it, even when the lease is
+gone by then: that id is what a cancellation needs. A row belongs to one queue
+job (its token is made from the job's id), so attempts never disagree about it.
+
+A provider's own texts go to the worker's log. A client reads a stable code and
+a sentence of ours: a provider's message can name the account.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import logging
+import uuid
+from datetime import UTC, datetime
+from decimal import Decimal
+from typing import TYPE_CHECKING, Any, NoReturn
+
+from sqlalchemy import Engine, text
+
+from .db import get_engine
+from .domain import ServiceError
+from .jobs import _FAILURE, Job, JobQueue, _dumps
+
+if TYPE_CHECKING:
+    from qcompass_router.providers import JobHandle
+    from qcompass_router.providers._cloud import CloudAdapter
+
+    from .worker import JobContext
+
+log = logging.getLogger(__name__)
+
+# Seconds until the next poll: quick at first, then every ten minutes.
+_FIRST_POLL_S, _POLL_GROWTH, _LONGEST_POLL_S = 5.0, 1.6, 600.0
+# Polls in a row a provider may fail to answer before a person has to look.
+_MAX_UNANSWERED = 20
+# A provider that has not finished a job after this long is asked to drop it.
+MAX_JOB_AGE_S = 14 * 86_400
+_NAMESPACE = uuid.UUID("6f2c5d1e-0b1f-5c57-9f0e-2f4b7f9a1d23")
+
+_MAX_CANCELS = 50
+_UNCONFIRMED = (
+    "The provider did not confirm the job. It was not sent a second time, because that could run "
+    "and bill it twice."
+)
+_NO_RESULT = "The provider ended the job without a result."
+
+PROGRAM_KINDS = ("openqasm", "analog")
+_OPEN = ("submitting", "submitted", "queued", "running")
+
+
+def client_token(job_id: str) -> str:
+    return str(uuid.uuid5(_NAMESPACE, job_id))
+
+
+def poll_delay(polls: int) -> float:
+    return min(_FIRST_POLL_S * _POLL_GROWTH**min(polls, 40), _LONGEST_POLL_S)
+
+
+def enqueue_qpu_job(
+    queue: JobQueue, *, tenant_uuid: str, provider: str, backend: str, shots: int,
+    program: dict[str, str], label: str = "", created_by: str | None = None,
+) -> str:
+    """Queue ``program`` for ``provider``/``backend``; the run's id.
+
+    ``program`` is ``{"kind": "openqasm" | "analog", "source": text}``. The
+    tenant's plan limits apply as to any run. ``NOT_IMPLEMENTED`` when no
+    worker of this deployment serves the ``qpu`` class.
+    """
+    if program.get("kind") not in PROGRAM_KINDS or not isinstance(program.get("source"), str):
+        raise ServiceError("INVALID_INPUT", "A program is an OpenQASM text or an analog program.")
+    run_id = f"qpu_{uuid.uuid4().hex}"
+    payload = {"provider": provider, "backend": backend, "shots": shots,
+               "program": {"kind": program["kind"], "source": program["source"]}}
+    queue.enqueue_run(
+        run_id=run_id, tenant_uuid=tenant_uuid, kind="qpu.submit", payload=payload,
+        label=label or f"{provider}/{backend}", compute_class="qpu", created_by=created_by,
+        config={"kind": "qpu.submit", "provider": provider, "backend": backend, "shots": shots,
+                "program_sha256": _sha256(program["source"])},
+    )
+    return run_id
+
+
+def _sha256(source: str) -> str:
+    return hashlib.sha256(source.encode("utf-8")).hexdigest()
+
+
+# ── the two tables ─────────────────────────────────────────────────────────
+
+
+class QpuStore:
+    """``public.qpu_jobs``, follow-up jobs and incidents, as the service."""
+
+    def __init__(self, engine: Engine | None = None) -> None:
+        self.engine = engine or get_engine()
+
+    def begin(self, job: Job, *, token: str, provider: str, backend: str, shots: int,
+              program_sha256: str, origin: str) -> bool:
+        """Create the row before the provider is called; False if it was there already."""
+        with self.engine.begin() as conn:
+            created = conn.execute(
+                text(
+                    "insert into public.qpu_jobs (tenant_id, run_id, provider, backend, client_token, "
+                    "shots, program_sha256, origin, calibration) values (cast(:tenant as uuid), :run, "
+                    ":provider, :backend, :token, :shots, :sha, :origin, ("
+                    # The newest snapshot of the device this deployment has (R7).
+                    " select to_jsonb(c) from public.router_calibration_devices c "
+                    " where c.provider = :provider and c.backend = :backend "
+                    " order by c.recorded_at desc limit 1)) "
+                    "on conflict (client_token) do nothing returning id"
+                ),
+                {"tenant": job.tenant_id, "run": job.run_id, "provider": provider, "backend": backend,
+                 "token": token, "shots": shots, "sha": program_sha256, "origin": origin},
+            ).first()
+        return created is not None
+
+    def get(self, *, qpu_job_id: str | None = None, token: str | None = None) -> dict[str, Any] | None:
+        where = "id = cast(:id as uuid)" if qpu_job_id is not None else "client_token = :token"
+        with self.engine.connect() as conn:
+            row = conn.execute(
+                text(f"select *, id::text as id, tenant_id::text as tenant_id, extract(epoch from "
+                     f"now() - created_at) as age_s, extract(epoch from now() - running_at) as running_s "
+                     f"from public.qpu_jobs where {where}"),
+                {"id": qpu_job_id, "token": token},
+            ).mappings().first()
+        return dict(row) if row else None
+
+    def submitted(self, token: str, handle: JobHandle) -> None:
+        """The provider has the job: keep its id, whatever became of our lease."""
+        with self.engine.begin() as conn:
+            conn.execute(
+                text(
+                    "update public.qpu_jobs set state = 'submitted', provider_job_id = :job, "
+                    "handle = cast(:handle as jsonb), estimate_usd = :estimate, error = null, "
+                    "submitted_at = coalesce(submitted_at, now()), updated_at = now() "
+                    "where client_token = :token and state in ('submitting', 'unknown')"
+                ),
+                {"token": token, "job": public_job_id(handle.job_id), "handle": _dumps(handle.to_dict()),
+                 "estimate": Decimal(str(handle.metadata.get("estimate_usd", 0)))},
+            )
+
+    def progress(self, token: str, state: str, *, provider_status: str = "") -> None:
+        """What the provider said while the job is open."""
+        with self.engine.begin() as conn:
+            conn.execute(
+                text(
+                    "update public.qpu_jobs set state = :state, provider_status = :word, "
+                    "running_at = case when :state = 'running' then coalesce(running_at, now()) "
+                    "else running_at end, updated_at = now() where client_token = :token "
+                    "and state in ('submitted', 'queued', 'running')"
+                ),
+                {"token": token, "state": state, "word": provider_status},
+            )
+
+    def end(self, token: str, state: str, *, provider_status: str = "", error: str | None = None,
+            raw: Any = None, billed_usd: float | None = None, billed_source: str | None = None) -> None:
+        """The job's last state. A state that is final already stays."""
+        with self.engine.begin() as conn:
+            conn.execute(
+                text(
+                    "update public.qpu_jobs set state = :state, "
+                    "provider_status = coalesce(nullif(:word, ''), provider_status), error = :error, "
+                    "raw_result = coalesce(cast(:raw as jsonb), raw_result), billed_usd = :billed, "
+                    "billed_source = :source, finished_at = now(), updated_at = now() "
+                    "where client_token = :token and state not in ('completed', 'failed', 'cancelled')"
+                ),
+                {"token": token, "state": state, "word": provider_status, "error": error,
+                 "raw": None if raw is None else _dumps(raw), "billed": billed_usd,
+                 "source": billed_source},
+            )
+
+    def poll_later(self, job: Job, qpu_job_id: str, delay_s: float, **payload: Any) -> None:
+        """Queue the next poll; at most one is open per provider job."""
+        with self.engine.begin() as conn:
+            conn.execute(
+                text(
+                    "insert into public.jobs (tenant_id, run_id, kind, payload, compute_class, "
+                    "max_attempts, scheduled_at) select cast(:tenant as uuid), :run, 'qpu.poll', "
+                    "cast(:payload as jsonb), 'qpu'::public.compute_class, 5, "
+                    "now() + make_interval(secs => :delay) where not exists (select 1 from public.jobs o "
+                    " where o.run_id = :run and o.kind = 'qpu.poll' and o.status = 'queued' "
+                    " and o.payload ->> 'qpu_job_id' = :id)"
+                ),
+                {"tenant": job.tenant_id, "run": job.run_id, "id": qpu_job_id, "delay": delay_s,
+                 "payload": json.dumps({"qpu_job_id": qpu_job_id, **payload})},
+            )
+
+    def incident(self, qpu_job_id: str, what: str) -> None:
+        """For an operator. Incidents are on the public status page: no tenant, no account."""
+        with self.engine.begin() as conn:
+            conn.execute(
+                text("insert into public.system_incidents (title, severity, status, body) "
+                     "values (:title, 'major', 'investigating', :body)"),
+                {"title": "A quantum job needs an operator",
+                 "body": f"{what} See public.qpu_jobs {qpu_job_id}."},
+            )
+
+
+def public_job_id(job_id: str) -> str:
+    """The provider's id without the account: a Braket ARN holds the AWS account number."""
+    return job_id.rsplit("/", 1)[-1]
+
+
+def _guard(engine: Engine, tenant_id: str) -> Any:
+    from qcompass_router.spend import SpendGuard
+
+    class TenantGuard(SpendGuard):
+        """The deployment's cap (R8), and then the tenant's own budget (P3-05)."""
+
+        def reserve(self, token: str, price: Any, **where: Any) -> Decimal:
+            held = self.held(token)
+            if held is not None:
+                return held
+            amount = super().reserve(token, price, **where)
+            if amount > 0 and not _charge(engine, tenant_id, amount):
+                super().release(token)
+                raise ServiceError("BUDGET_EXCEEDED", "The job's price is more than your workspace's remaining budget.")
+            return amount
+
+        def release(self, token: str) -> None:
+            held = self.held(token)
+            super().release(token)
+            if held:
+                _charge(engine, tenant_id, -held)
+
+    return TenantGuard(engine, tenant_id=tenant_id)
+
+
+def _charge(engine: Engine, tenant_id: str, amount: Decimal) -> bool:
+    """Add ``amount`` to what the tenant has spent this month, in one statement.
+
+    False when that would pass its budget. A tenant without a budget row has no
+    limit of its own (``auth.tenant_budget_remaining``).
+    """
+    with engine.begin() as conn:
+        charged = conn.execute(
+            text("update public.tenant_budgets set spent_usd = greatest(0, spent_usd + :a) "
+                 "where tenant_id = cast(:t as uuid) and (:a <= 0 or spent_usd + :a <= monthly_budget_usd)"),
+            {"a": float(amount), "t": tenant_id},
+        ).rowcount
+        if charged:
+            return True
+        return conn.execute(
+            text("select 1 from public.tenant_budgets where tenant_id = cast(:t as uuid)"), {"t": tenant_id},
+        ).first() is None
+
+
+def _adapter(provider: str, engine: Engine, tenant_id: str) -> CloudAdapter:
+    try:
+        from qcompass_router.providers import ALL_ADAPTERS
+        from qcompass_router.providers._cloud import CloudAdapter
+    except ImportError:
+        raise ServiceError("NOT_IMPLEMENTED", "This worker cannot reach quantum providers.") from None
+    for cls in ALL_ADAPTERS:
+        if cls.name == provider and issubclass(cls, CloudAdapter):
+            return cls(guard=_guard(engine, tenant_id))
+    raise ServiceError("INVALID_INPUT", "There is no such quantum provider.")
+
+
+# ── qpu.submit ─────────────────────────────────────────────────────────────
+
+
+def handle_qpu_submit(ctx: JobContext) -> dict[str, Any]:
+    """Send the job's program to its provider, at most once."""
+    from qcompass_router.job_protocol import SubmitUnknown
+
+    store, job, request = QpuStore(), ctx.job, ctx.job.payload
+    provider, backend, shots = str(request["provider"]), str(request["backend"]), request["shots"]
+    source = request["program"]["source"]
+    ctx.queue.set_run_status(ctx.run_id, "running")
+    _emit(ctx, "submitting", provider=provider, backend=backend)
+    adapter, token = _adapter(provider, store.engine, job.tenant_id), client_token(job.id)
+    first = store.begin(
+        job, token=token, provider=provider, backend=backend, shots=max(1, int(shots)),
+        program_sha256=_sha256(source), origin=adapter.origin,
+    )
+    row = store.get(token=token)
+    assert row is not None
+    if row["state"] in ("submitted", "queued", "running"):  # an earlier attempt got this far
+        store.poll_later(job, row["id"], poll_delay(0))
+        return _answer(row["id"], row["provider_job_id"])
+    if row["state"] != "submitting":  # or ended the job, and died before it could say so
+        _ended(row)
+    handle: JobHandle | None = None
+    try:
+        if not first:
+            handle = _look_up(adapter, source, shots, backend, token)
+            if handle is None and not adapter.idempotent:
+                raise SubmitUnknown("an earlier attempt's answer was lost")
+        if handle is None:
+            handle = adapter.submit(source, shots, backend, client_token=token)
+    except SubmitUnknown:
+        log.warning("qpu job %s: submission not confirmed", row["id"], exc_info=True)
+        handle = _look_up(adapter, source, shots, backend, token)
+    except Exception as exc:
+        log.warning("qpu job %s: not submitted", row["id"], exc_info=True)
+        problem = _problem(exc)
+        store.end(token, "failed", error=f"{problem.code}: {problem}")
+        raise ServiceError(problem.code, str(problem)) from None  # type: ignore[arg-type]
+    if handle is None:
+        store.end(token, "unknown", error=_UNCONFIRMED)
+        store.incident(row["id"], "A provider did not confirm a submission. The job may exist and may be "
+                                  "billed; its price stays reserved and it was not sent again.")
+        raise ServiceError("UPSTREAM_FAILURE", _UNCONFIRMED)
+    store.submitted(token, handle)
+    store.poll_later(job, row["id"], poll_delay(0))
+    _emit(ctx, "submitted", provider=provider, backend=backend, job_id=public_job_id(handle.job_id))
+    return _answer(row["id"], public_job_id(handle.job_id))
+
+
+def _look_up(adapter: CloudAdapter, source: str, shots: int, backend: str, token: str) -> JobHandle | None:
+    """The job an earlier submission created, if the provider can say."""
+    try:
+        return adapter.find(source, shots, backend, token)
+    except Exception:
+        log.warning("could not look up a submission at %s", adapter.name, exc_info=True)
+        return None
+
+
+def _ended(row: dict[str, Any]) -> NoReturn:
+    """Say again why the job ended: an attempt recorded it here but not on the run."""
+    known = _FAILURE.fullmatch(row["error"] or "")
+    if known is None:
+        raise ServiceError("UPSTREAM_FAILURE", row["error"] or _NO_RESULT)
+    raise ServiceError(known[1], known[2])  # type: ignore[arg-type]
+
+
+def _problem(exc: Exception) -> ServiceError:
+    """Why a job was not sent, in words a client may read."""
+    from qcompass_core.errors import BackendUnavailableError
+    from qcompass_router.job_protocol import (
+        MissingCredentials,
+        SpendRefused,
+        SubmitRejected,
+        UnsupportedProgram,
+    )
+
+    if isinstance(exc, ServiceError):
+        return exc
+    if isinstance(exc, SpendRefused):  # its text names what the deployment has spent
+        return ServiceError("BUDGET_EXCEEDED", "This deployment's spending limit for quantum hardware does not "
+                                               "allow the job, or the backend has no published price.")
+    if isinstance(exc, MissingCredentials):
+        return ServiceError("NOT_IMPLEMENTED", "This deployment has no account at that provider.")
+    if isinstance(exc, UnsupportedProgram):
+        return ServiceError("INVALID_INPUT", str(exc))
+    if isinstance(exc, BackendUnavailableError):
+        return ServiceError("INVALID_INPUT", "The provider has no such backend that takes jobs.")
+    if isinstance(exc, ImportError):
+        return ServiceError("NOT_IMPLEMENTED", "This worker cannot reach that provider.")
+    if isinstance(exc, SubmitRejected):
+        return ServiceError("UPSTREAM_FAILURE", "The provider refused the job.")
+    return ServiceError("UPSTREAM_FAILURE", "The provider could not be reached; the job was not sent.")
+
+
+# ── qpu.poll ───────────────────────────────────────────────────────────────
+
+
+def handle_qpu_poll(ctx: JobContext) -> dict[str, Any]:
+    """Ask the provider once about one job, and act on the answer."""
+    from qcompass_router.job_protocol import JobState
+    from qcompass_router.providers import JobHandle
+
+    store, request = QpuStore(), ctx.job.payload
+    row = store.get(qpu_job_id=str(request["qpu_job_id"]))
+    if row is None or row["run_id"] != ctx.run_id or row["tenant_id"] != ctx.job.tenant_id:
+        raise ServiceError("INVALID_INPUT", "This poll names a job of another run.")
+    token, polls = row["client_token"], int(request.get("polls", 0)) + 1
+    cancel = bool(request.get("cancel"))
+    if row["state"] not in _OPEN:
+        if row["state"] == "completed" and not cancel:
+            ctx.queue.set_run_status(ctx.run_id, "completed")  # an attempt died just before this
+        elif not cancel:
+            _ended(row)
+        return _answer(row["id"], row["provider_job_id"], state=row["state"])
+    adapter = _adapter(row["provider"], store.engine, row["tenant_id"])
+    if adapter.origin != row["origin"]:
+        # A replica must never answer for a provider, nor the other way round (R7).
+        raise ServiceError("UPSTREAM_FAILURE", "The job was sent through another connection than this worker's.")
+    if row["handle"] is None:  # cancelled while it was being submitted
+        store.end(token, "unknown", error=_UNCONFIRMED)
+        store.incident(row["id"], "A run was cancelled while its job was being submitted. The provider may "
+                                  "have it, and may bill it.")
+        return _answer(row["id"], None, state="unknown")
+    handle = JobHandle.from_dict(row["handle"])
+    limit = handle.metadata.get("max_runtime_s")
+    overrun = limit is not None and row["running_s"] is not None and row["running_s"] > limit
+    try:
+        stop = cancel or overrun or row["age_s"] > MAX_JOB_AGE_S
+        status = adapter.cancel(handle) if stop else adapter.status(handle)
+        result = adapter.result(handle) if status.state is JobState.COMPLETED else None
+    except Exception:
+        unanswered = int(request.get("unanswered", 0)) + 1
+        log.warning("qpu job %s: no answer (%d)", row["id"], unanswered, exc_info=True)
+        if unanswered < _MAX_UNANSWERED:
+            store.poll_later(ctx.job, row["id"], poll_delay(polls), polls=polls, unanswered=unanswered,
+                             cancel=cancel)
+            return _answer(row["id"], row["provider_job_id"], state=row["state"])
+        reason = "The provider stopped answering about this job."
+        store.end(token, "unknown", error=reason)
+        store.incident(row["id"], "A provider stopped answering about a job that may still run.")
+        raise ServiceError("UPSTREAM_FAILURE", reason) from None
+    state = str(status.state)
+    if not status.state.terminal:
+        store.progress(token, state, provider_status=status.provider_status)
+        if cancel and polls >= _MAX_CANCELS:
+            store.end(token, "unknown", error="The provider did not cancel the job.")
+            store.incident(row["id"], "A provider did not cancel a job whose run was cancelled.")
+            return _answer(row["id"], row["provider_job_id"], state="unknown")
+        if not cancel:
+            _emit(ctx, state, provider=row["provider"], backend=row["backend"],
+                  queue_position=status.queue_position)
+        store.poll_later(ctx.job, row["id"], poll_delay(polls), polls=polls, cancel=cancel)
+        return _answer(row["id"], row["provider_job_id"], state=state)
+    if result is not None and not cancel:
+        return _finish(ctx, store, row, status.provider_status, result)
+    if status.detail:
+        log.warning("qpu job %s ended %s: %s", row["id"], state, status.detail)
+    reason = _NO_RESULT if not overrun else (
+        f"The job ran longer than the {limit} seconds it was priced for and was stopped."
+    )
+    store.end(token, state, provider_status=status.provider_status, error=None if cancel else reason,
+              raw=None if result is None else result.raw)
+    if not cancel:
+        raise ServiceError("UPSTREAM_FAILURE", reason)
+    return _answer(row["id"], row["provider_job_id"], state=state)
+
+
+def _finish(ctx: JobContext, store: QpuStore, row: dict[str, Any], word: str, result: Any) -> dict[str, Any]:
+    """Keep the raw result and the provider's id (R7), then end the run.
+
+    The run's result is stored first and its status set last, so an attempt
+    that dies in between leaves a state the next one can finish.
+    """
+    counted = result.to_dict()
+    counted.pop("raw")
+    counted["job_id"] = row["provider_job_id"]
+    ctx.queue.record_provenance(ctx.run_id, {
+        "classical_reference_hash": "", "device_calibration": row["calibration"],
+        "qpu": counted, "program_sha256": row["program_sha256"], "qpu_job_id": row["id"],
+    })
+    ctx.queue.save_result(ctx.run_id, {
+        "status_detail": "completed", "synthetic": result.synthetic, "qpu": counted,
+    })
+    store.end(row["client_token"], "completed", provider_status=word, raw=result.raw,
+              billed_usd=result.billed_usd, billed_source=result.billed_source)
+    ctx.queue.set_run_status(ctx.run_id, "completed")
+    ctx.emit("status", {"status": "completed", "at": datetime.now(UTC).isoformat()})
+    return _answer(row["id"], row["provider_job_id"], state="completed")
+
+
+def _emit(ctx: JobContext, stage: str, **about: Any) -> None:
+    ctx.emit("progress", {"stage": f"qpu.{stage}", "at": datetime.now(UTC).isoformat(), **about})
+
+
+def _answer(qpu_job_id: str, provider_job_id: str | None, *, state: str = "submitted") -> dict[str, Any]:
+    return {"qpu_job_id": qpu_job_id, "provider_job_id": provider_job_id, "state": state}
+
+
+__all__ = [
+    "PROGRAM_KINDS",
+    "QpuStore",
+    "client_token",
+    "enqueue_qpu_job",
+    "handle_qpu_poll",
+    "handle_qpu_submit",
+    "poll_delay",
+    "public_job_id",
+]
