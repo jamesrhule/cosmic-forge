@@ -121,3 +121,68 @@ $ pytest -q -m "not slow" tests/test_domain_results.py tests/test_worker_memory.
 | `scripts/gen_sdk_types.sh` | no change |
 
 Not run after the merge: the browser suites and the rest of the backend suite.
+
+# Further round (LOOP §5.4), 2026-12-22
+
+On the verifier's findings against `93e5245`. **Before** is `git archive
+6c8380a` (that head with `build/w1-foundations` merged in) in its own
+directory, with the new test files copied in and `PYTHONPATH` on its sources;
+**after** is this branch. Commands run in `backend/` unless they say otherwise.
+
+## The numbers, checked independently
+
+`tests/test_domain_result_labels.py` builds each problem's Hamiltonian as its
+name defines it and compares. L, m, g and θ of the Schwinger rows are the
+verifier's:
+
+| Problem | Kernel | Independent | On the page now |
+|---|---|---|---|
+| Schwinger L=8, m=0.1, g=1, θ=π | +34.6946 | −3.3142 with the electric field | Energy estimate, "leaves the electric-field energy out" |
+| Schwinger L=8, θ=0, condensate | −0.0618 | −0.1931 | "not the Schwinger model's value" |
+| JT matrix, GSE, n=64, mean lowest level of 20 seeds | −2.68 | −2 (GUE: −1.90, GOE: −1.92) | "Not a GSE matrix" |
+| Rydberg L=4, Δ=Ω=1, R_b=3 | −4.682 | −1.936 with V = Ω(R_b/r)⁶ | Energy estimate, "V = 50/R_b⁶, which falls …" |
+| H2 FCI on AO integrals taken as orthonormal | −1.5916 Ha | −1.1373 Ha | "Not this molecule's energy" (DMRG only) |
+| Heisenberg, OTOC chain, 0νββ toy, two-state, MIS, dense SYK, both Ising kinds, H2 FCI and CCSD(T) | | equal to 1e-9 (chemistry 1e-4) | |
+
+## Tests that fail before
+
+| Command | Before | After |
+|---|---|---|
+| `pytest -q tests/test_domain_result_labels.py` | exit 1: 21 failed, 30 passed | exit 0: 51 passed |
+| `pytest -q tests/test_domain_results.py -k "malformed or not_an_object or refused_body"` | exit 1: 8 failed | exit 0: 8 passed |
+| `npx vitest run src/components/results` (repository root) | exit 1: 6 failed, 31 passed | exit 0: 41 passed |
+
+Before, for the findings' reasons:
+
+- HIGH: `hep.schwinger`, `condmat.frustrated`, `amo.rydberg_ground_state`, `gravity.syk_sparse` and `gravity.jt_matrix` differ from the independent value and have no note; on the page `Ground-state energy -1.75×10⁰ lattice units` with nothing beside it.
+- MEDIUM: for SQD and for `auto` with stand-in SDKs, `quantum_energy` is −1.1372838. For HEP and nuclear, `assert 'ionq' == 'classical'`: the observables named a provider that ran nothing.
+- g1api-scans-500: each malformed part answered 500; g1api-submit-500: `TypeError: argument of type 'int' is not iterable`; g1api-validation-500: `UnicodeEncodeError … surrogates not allowed`.
+
+## Suites on the merged tree (`build/w1-foundations` at `d125ed4` in it)
+
+| Command | Result |
+|---|---|
+| `pytest -q -m "not slow" tests audit/agent --ignore=tests/unit` | exit 0: 1299 passed, 1 deselected, 1 xfailed (V2 η_B) |
+| `pytest -q -m "not slow" audit tests/unit` | exit 0: 385 passed, 2 deselected |
+| `pytest packages -q --import-mode=importlib` (repository root) | exit 0: 412 passed, 7 skipped |
+| `npx vitest run` | exit 0: 36 files, 356 passed |
+| `LIVE_API_PORT=28957 LIVE_WEB_PORT=24467 LIVE_WEB_ORIGIN=http://127.0.0.1:24467 PW_CHROMIUM_PATH=/opt/pw-browsers/chromium npx playwright test -c playwright.live.config.ts` | exit 0: 7 passed (one is new: the Schwinger page) |
+| `E2E_PORT_DEFAULT=25510 E2E_PORT_DOMAINS=25511 PW_CHROMIUM_PATH=/opt/pw-browsers/chromium npx playwright test --project=chromium chemistry-h2-flow hep-particle nuclear-observables gravity-provenance synthetic-fixture domain-shell visualizer-domain` | exit 0: 42 passed |
+| `npx tsc --noEmit`; `ruff check packages`; `npx prettier --check src e2e packages/ts` | exit 0 each |
+| `scripts/gen_sdk_types.sh --check`; `scripts/gen_domain_results.py --check` | exit 0 each |
+| `python scripts/test_ratchet.py` | exit 0: python 2043, typescript 549, no new marker |
+| `pytest -q tests/test_security_gate1.py -k test_l3_hung`, five times at load 8 to 14 | 5 of 5 passed |
+
+Three live runs before that one failed for reasons outside the code, and none
+of their results is used. The first found lane G1-FE's stack on port 8891,
+which Playwright reuses. The second had no `LIVE_WEB_ORIGIN`, which a web
+port other than 4312 needs for CORS. The third had it, but reused the servers
+the second had left running.
+
+`gitleaks` flagged one comment in `3113e66`, a list of finding ids that reads
+like a key assignment. It is no secret. The push had already gone out because
+the command piped the scan to `tail` and lost its exit code. The comment is
+reworded, the fingerprint is in `.gitleaksignore`, and every later push was
+gated on the exit code itself.
+
+Not run: the slow audits, and Firefox and WebKit.
