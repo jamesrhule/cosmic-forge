@@ -105,7 +105,7 @@
         "references": [
           "2412.09490"
         ],
-        "notes": ""
+        "notes": "The tolerance is a nominal budget: fixed figures per module and the tensor sector's truncation, not an estimate of this run's error."
       },
       {
         "id": "S6",
@@ -145,7 +145,7 @@
         "value": 0.0024515301344262526,
         "tolerance": 0.01,
         "references": [],
-        "notes": ""
+        "notes": "The value is a nominal budget: fixed figures per module and the tensor sector's truncation, not an estimate of this run's error."
       },
       {
         "id": "S10",

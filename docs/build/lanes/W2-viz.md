@@ -277,3 +277,108 @@ Each pinned the synthetic frames or results this ticket replaces, or a value the
   synthetic and labelled.
 - `useServiceData` loads twice when the caller's tenant is worked out after the first load, so a store is fetched twice on a first visit. It did
   before; the store is about 0.1 MB.
+
+## P4-05: visualizer spec completion
+
+Status: see `docs/build/evidence/P4-05.md`.
+
+| Item of the ticket | State | Where |
+|---|---|---|
+| Schmitz's detector curves at `/api/detector_sensitivity/{detector}.csv` | done, 14 detectors, CC BY 4.0 | `m8_agent/detector_sensitivity.py`, `scripts/plisc_data.py`, CI job `detector curves (Zenodo record)`, `NOTICE` |
+| `/api/runs/compare?ids=A,B` with phase alignment | done | `m8_agent/run_comparison.py`, `cosmic_forge_viz/alignment.py` |
+| The "sync to phase" UI | done: every panel shows the partner's aligned frame (only the 3D panel did) | `src/hooks/useFrameAt.ts`, `visualizer-context.tsx`, `visualizer-layout.tsx` |
+| Live-run subscription, drop not block, `frames_dropped` | done | `viz_export.py::mode_stage`, `cosmic_forge_viz/{live,stream}.py`, `worker.py::_LiveView`, `viz_routes.py`, `useLiveTimeline.ts` |
+| Golden images | done | `cosmic_forge_viz/plots.py` with pytest-mpl (9 images), `e2e/golden/` (10 per browser) |
+| Under 150 ms from the worker to the browser | done | `e2e/live/visualizer-live.spec.ts` |
+| Ten-minute soak | done | `e2e/soak/`, `playwright.soak.config.ts`, CI job `visualizer soak (10 minutes)` |
+| Four documents | done | `docs/{accuracy_contract,schema_reference,protocol,novelty_note}.md`, `scripts/gen_viz_docs.py` |
+
+### Decisions (proposals for a Decision-by-build number)
+
+23. **The detector curves ship, thinned, with their credit.**
+    - *Decision.* The record (doi:10.5281/zenodo.3689582, version v1) is CC BY 4.0, read from Zenodo's API in CI and written down in the index, every CSV
+      and `NOTICE`. We ship 1,096 of its 232,485 rows, chosen so that straight lines in log-log stay within 0.001 decades of the rest.
+    - *How the data came here.* This session can't reach Zenodo or the store for Actions' artifacts. A workflow on this branch fetched the
+      record, checked both SHA-256 and printed the thinned tables in its log; that text is what was committed. The CI job derives the tables again from the pinned record and
+      compares every byte.
+    - *Check.* The job also builds each curve from the record's own noise data by the paper's definition. Thirteen agree to 0.02 decades up to
+      three decades above their best value, the O2 network (measured noise with narrow lines) to 0.07. At the ends of the bands the difference is
+      up to 0.22 decades, in LISA's last row. Which power laws the envelope runs over is not in the paper; the job takes them from each curve's own end slopes.
+    - *Pinned by* `test_detector_sensitivity.py` (LISA from the paper's printed formulas), the CI job.
+24. **A detector curve is drawn only beside frequencies the engine calls physical** (`f_Hz_is_placeholder` is `false`, not absent). Today no run on this branch has them:
+    the curves appear with P1-06. *Pinned by* `detector-curves.test.tsx`.
+25. **The routes for curves and comparison need the `read` scope,** like the literature tables. *Pinned by* the two route walks (`test_w2_res_api.py`,
+    `test_a8_auth_tenancy.py`), unchanged.
+26. **Which frame stands beside which is worked out in Python,** for the bundled runs too (`visualizations/alignments.json`). By phase: the start and end of every
+    shared phase coincide, and in between the fraction of the phase on the axis is equal. By axis: the same N − N_end, and none beyond the partner's timeline.
+    Frames used to be paired by their number. *Pinned by* `test_alignment.py`, `frameAlignment.test.tsx`, `visualizer-compare.spec.ts`.
+27. **What a run shows live.** After M3 the couplings and the expansion, then the modes as they are integrated along τ, then what M4 to M6 add. M4 takes
+    most of a run (10 of 11 s at `fast`, 23 of 25 at `standard`), so nearly all of it is there while the run works. The numbers are the baked timeline's own. It is
+    not a view into the solver's steps, and `docs/protocol.md` says so. Other domains' kernels say nothing until they are done, so their stream waits and then replays.
+    *Pinned by* `test_live.py` (the newest message of every place is the baked timeline).
+28. **The live view can't change or hold up a run.** It runs in the job's process, its messages leave through a thread, and any failure in it is logged and ends
+    it alone. The mode histories it needs are the ones the export needs, computed once, now before M4 instead of after the run: the result comes
+    0.6 s later at `fast` and about 4 s at `standard`, and the timeline as much sooner. *Pinned by* `test_live_stream.py` "a live view that breaks …".
+29. **Frames travel through one table,** `viz_live_frames`: a row per place, unlogged, service only, gone when the timeline is baked. Not `job_events`: those rows are kept,
+    every member can read them, and the run's event streams would carry the frames too. *Pinned by* `test_live_stream.py`, `test_db_privileges.py`.
+30. **A viewer says how many frames it has read, and the server keeps at most 128 on their way.** A socket or a browser buffers any amount, so without
+    this a slow page would fall behind instead of dropping. *Pinned by* `test_live_stream.py` "a viewer that stops reading …", the soak.
+31. **A browser signs in on a WebSocket with subprotocols** (`qcompass.v1`, `qcompass.bearer.…`, `qcompass.tenant.…`). It can't send headers there, so until now a signed-in
+    user's stream was always refused; only the dev caller had one. The same check decides, the server answers with the first name only, and the token is in no URL. For the
+    security review. *Pinned by* `test_live_stream.py` "a browser signs in …", `visualizerStream.test.ts`.
+32. **The 3D panel draws on demand.** It redrew 60 times a second although nothing moved, which without a GPU kept the page's thread busy for ever. The panels are
+    drawn again only for another timeline or frame, not for every poll of the page around them.
+33. **150 ms is measured at the browser's socket,** from the worker's stamp on the frame, on a page of the app that draws nothing. On the visualizer's page messages also wait
+    for its redraws; that figure is printed and bounded too, not claimed.
+34. **The golden images show synthetic timelines only,** so a change of the physics changes none, and they live under `e2e/golden/`, apart from the R19 baselines.
+    `golden-images.yml` writes them on CI's browsers when dispatched.
+35. **`--mpl` is in the backend's pytest options.** Without it pytest-mpl's tests pass on any picture. *Pinned by* `test_golden.py::test_the_images_are_compared`.
+
+### Corrected tests
+
+Coverage is kept or raised in each.
+
+| Test | Old | New | Why the old one was wrong |
+|---|---|---|---|
+| `visualizerApiMode.test.tsx` "streamVisualization is NOT_IMPLEMENTED and reads no fixture" | `rejects.toMatchObject({ code: "NOT_IMPLEMENTED" })` | "yields the run's own frames and reads no fixture", an error message is an error, and the page follows a run and then shows its store | it pinned the gap this ticket closes |
+| the same file, "the six-panel surface shows no stream toggle" | no button named "stream", no text "Live" | the same assertions, as "a baked run's surface shows no stream toggle" | renamed: a run that is being computed has the toggle now |
+| `test_api_hardening.py::test_openapi_document_is_valid_and_every_route_is_typed` | JSON, an event stream, text, or a zip | or exactly `text/csv` as a string | a new kind of answer, declared in the document |
+| `test_ci_actions_pinned.py::test_jobs_and_dependency_review_settings_are_unchanged` | 17 jobs | the same 17 and `detector-curves`, `viz-soak` | two new jobs; still an exact comparison |
+| `syntheticFixtures.test.ts` | a fixture's numbers are synthetic, an input or a published value in a row with its paper | also frame numbers (`alignments.json`), and the files in `detector_sensitivity/` when each names its DOI, paper and licence; a table that doesn't is still refused | two new kinds of file |
+| `test_db_privileges.py` | the matrix without the table | with `viz_live_frames` (service: select, insert, update, delete) | Decision-by-build 63 |
+
+### Removals with replacement
+
+| Removed | Replaced by |
+|---|---|
+| `mapFrameByPhase` and `pickFrame` in `useFrameAt.ts` (the browser's own pairing, by the frame's number within a phase) | the served alignment: `cosmic_forge_viz.alignment`, `useFrameOf` |
+| `VisualizerMasterContext` | `VisualizerPairContext`: master, partner and their alignment |
+| `openSseStream` and the options `transport`, `totalFrames`, `fps` of `openDomainStream` | the WebSocket. The API has no SSE route for frames (`domainVisualizationPath("sse")` is null for every domain), so the branch could not run |
+| the SDK's synchronous `openVisualizationStream` | the same name, now a promise of a signed-in socket |
+| `VisualizerLayout`'s "there is no frame stream until P4-05" | `LiveRunControl` |
+
+### Shared and other lanes' files touched
+
+- `backend/src/ucgle_f1/m7_infer/pipeline.py`: `RunPipeline.run(on_modes=…)`, ten lines after M3's `on_module`. Lane physics edits the file elsewhere.
+- `worker.py`, `jobs.py`, `adapters/qcompass.py`, `m8_agent/{server,principal,qcompass_routes,observability}.py`; `packages/ts/qcompass-frontend-sdk/src/{client,services}.ts`.
+- `.github/workflows/ci.yml` (two jobs), `golden-images.yml` (new), `backend/pyproject.toml` (`addopts`), `playwright.config.ts`.
+- `NOTICE`: lanes physics-gw and router add one too. Keep one header and every lane's sections.
+- `backend/tests/data/citations.json`: 1310.5300 is added by physics-gw as well, with the same content.
+- Migration `20261223110100_qcompass_viz_live_frames.sql`, on the timestamp reserved for this ticket.
+- `openapi.json` and the generated SDK: `scripts/gen_sdk_types.sh`, never merge by hand.
+
+### What others need
+
+- **P1-06, when it meets this branch.** Three things then change by themselves: the bundled runs' spectra (write them with `scripts/gen_cosmology_fixtures.py`), the detector curves beside them, and the
+  axis labels. `viz_export` still labels the spectrum "end of M3's window" (`real.py`, `stage`); it is today's then. Show `spectra.sgwb.note` whenever it is set. `m6_gw/data/detectors.json` has its own curves for a
+  signal-to-noise ratio of 10 and other observing times: they are not these, so don't mix them in one plot without saying which is which.
+- **P1-05, P1-07.** `cosmology_source(pr, stage)` takes the first half from `mode_stage`. A longer M5 or budget makes the live view more useful, and needs nothing.
+- **P2-06 to P2-11.** A kernel that reports while it works can stream: send messages through the job context's `store_live`, as `LiveTimeline` does.
+- **P4-07 and whoever changes a panel.** Dispatch `golden-images.yml` on your branch and look at the images.
+- **Coordinator.** Make `visualizer soak` and `detector curves` required, or not: both need more than ten minutes or an outside host, so they are not.
+
+### Remaining
+
+- The live view was never used against a real Supabase project: with its pooler each look is a round trip, so the latency there is the network's.
+- WebSocket viewers per tenant are not limited. Each costs a place in a list and a socket, and each run watched costs one reader (about 40 small queries a second).
+- The seam between M2 and M1 (decision 13) and the synthetic demos are as P4-04 left them.
