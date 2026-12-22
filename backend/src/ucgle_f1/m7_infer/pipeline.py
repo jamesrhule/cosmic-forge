@@ -14,6 +14,7 @@ from datetime import UTC, datetime
 from typing import Callable
 
 import numpy as np
+from numpy.typing import NDArray
 
 from ..domain import (
     AuditCheck,
@@ -241,7 +242,7 @@ class RunPipeline:
 
         _ = rng  # reserved for Monte-Carlo subcycles
 
-        return PipelineResult(
+        pr = PipelineResult(
             background=bg,
             scalar_model=scalar,
             modes=modes,
@@ -252,6 +253,10 @@ class RunPipeline:
             config=cfg,
             tensor_validity=validity,
         )
+        # From here on ``modes.F_GB_per_mode()`` is NaN when the rule refuses it, so a
+        # caller that does not ask the rule cannot publish the number either.
+        modes.refusal = F_GB_refusal(pr)
+        return pr
 
 
 def _budget_total(result: PipelineResult) -> UncertaintyBudget:
@@ -293,6 +298,10 @@ def _tensor_refusal(pr: PipelineResult) -> str | None:
 
 def F_GB_refusal(pr: PipelineResult) -> str | None:  # noqa: N802 - named after F_GB
     """Why this run's F_GB must not be published, or ``None`` when it may be.
+
+    The same rule covers everything else computed from M3's |β|²: the GW
+    spectrum, its chirality and the mode amplitudes (:func:`build_run_result`),
+    ``F_GB_per_mode()`` in scan cells, and the values of S2, S3 and S13.
 
     F_GB is the solution of a linear, first-order mode equation, and M3 returns
     a number for any coupling. It means nothing when the tensor sector has a
@@ -432,19 +441,25 @@ def build_run_result(
         ),
     )
 
+    def published(values: NDArray[np.float64]) -> list[float]:
+        # The spectra are the same |β|² as F_GB: refused with it, all arrays empty.
+        return [] if f_gb_refusal is not None else list(map(float, values))
+
     spectra = RunSpectra(
         sgwb=SgwbSpectrum(
-            f_Hz=list(map(float, sgwb.f_Hz)),
-            Omega_gw=list(map(float, sgwb.Omega_gw)),
-            chirality=list(map(float, sgwb.chirality)),
+            f_Hz=published(sgwb.f_Hz),
+            Omega_gw=published(sgwb.Omega_gw),
+            chirality=published(sgwb.chirality),
             # M6's placeholder flag and note reach the API (R6).
             f_Hz_is_placeholder=bool(sgwb.f_Hz_is_placeholder),
-            note=sgwb.note,
+            note=sgwb.note if f_gb_refusal is None else (
+                f"The spectrum, its chirality and the mode amplitudes are not published: {f_gb_refusal}."
+            ),
         ),
         modes=ModeSpectrum(
-            k=list(map(float, modes.k)),
-            h_plus=list(map(float, np.abs(modes.beta_plus))),
-            h_minus=list(map(float, np.abs(modes.beta_minus))),
+            k=published(modes.k),
+            h_plus=published(np.abs(modes.beta_plus)),
+            h_minus=published(np.abs(modes.beta_minus)),
         ),
     )
 

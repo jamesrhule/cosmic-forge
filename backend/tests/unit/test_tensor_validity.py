@@ -37,6 +37,7 @@ from ucgle_f1.m7_infer.pipeline import (
     build_run_result,
     eta_B_refusal,
 )
+from ucgle_f1.m8_agent.tools.simulator import _scan_cell
 
 _FIXTURE = (
     Path(__file__).resolve().parents[3] / "public" / "fixtures" / "runs" / "kawai-kim-natural.json"
@@ -66,6 +67,11 @@ def run_with() -> Callable[..., Run]:
         return cache[key]
 
     return run
+
+
+def _raw_f_gb(pr: PipelineResult) -> float:
+    """The mean |β|² M3 computed, whether or not it may be published."""
+    return float(np.mean([np.abs(b) ** 2 for b in (pr.modes.beta_plus, pr.modes.beta_minus)]))  # type: ignore[attr-defined]
 
 
 def _check(rr: RunResult, cid: str):  # type: ignore[no-untyped-def]
@@ -146,22 +152,45 @@ def test_an_invalid_tensor_sector_fails_s10_and_publishes_nothing(
 ) -> None:
     couplings, word = INVALID[case]
     pr, rr = run_with(**couplings)
-    raw = float(np.mean(pr.modes.F_GB_per_mode()))  # type: ignore[attr-defined]
+    raw = _raw_f_gb(pr)
     s10 = _check(rr, "S10")
     assert s10.verdict == "FAIL", f"S10 = {s10.verdict} with F_GB = {raw:.3g} published ({couplings})"
     assert math.isnan(rr.F_GB or 0.0) and rr.F_GB_refusal is not None
     assert word in rr.F_GB_refusal and word in s10.notes
     assert eta_B_refusal(pr) == rr.F_GB_refusal == rr.eta_B.refusal
-    assert _check(rr, "S3").value is None                 # S3 reports F_GB: not there either
+    # Everything else computed from the same |β|² is refused with it.
+    for cid in ("S2", "S3", "S13"):
+        check = _check(rr, cid)
+        assert (check.verdict, check.value) == ("FAIL", None), cid
+        assert rr.F_GB_refusal in check.notes, cid
+    wire = json.loads(rr.model_dump_json())["spectra"]
+    published = {f"{part}.{key}": vals for part in ("sgwb", "modes") for key, vals in wire[part].items()
+                 if isinstance(vals, list) and vals}
+    assert published == {}, f"|β|² (F_GB = {raw:.3g}, refused) still published in {sorted(published)}"
+    assert rr.F_GB_refusal in wire["sgwb"]["note"]        # the page prints this note under the chart
+    assert "is meaningful" not in wire["sgwb"]["note"]
     if "xi" in couplings:                                 # the truncation is in the budget
         assert _check(rr, "S9").verdict == "FAIL"
+
+
+def test_a_scan_cell_does_not_publish_a_refused_f_gb(run_with: Callable[..., Run]) -> None:
+    """``simulator._scan_cell`` reads ``modes.F_GB_per_mode()``, not ``RunResult.F_GB``."""
+    pr, _ = run_with(f_a=1.0e8)
+    cell = _scan_cell({"couplings.f_a": 1.0e8}, pr)
+    assert math.isnan(cell.F_GB), f"F_GB = {cell.F_GB} in a scan cell, refused in the run"
+    assert json.loads(cell.model_dump_json())["F_GB"] is None
+    valid, rr = run_with()
+    assert _scan_cell({}, valid).F_GB == rr.F_GB
 
 
 def test_the_default_run_is_inside_the_valid_range(run_with: Callable[..., Run]) -> None:
     pr, rr = run_with()
     s10 = _check(rr, "S10")
     assert s10.verdict == "PASS_S"
-    assert rr.F_GB_refusal is None and rr.F_GB == pytest.approx(2.80613e-17, rel=1e-5, abs=0)
+    assert rr.F_GB_refusal is None and rr.F_GB == pytest.approx(2.80588e-17, rel=1e-5, abs=0)
+    assert rr.spectra.modes.h_minus == list(np.abs(pr.modes.beta_minus))  # type: ignore[attr-defined]
+    assert len(rr.spectra.sgwb.chirality) == 8 and "chirality ratio is meaningful" in (rr.spectra.sgwb.note or "")
+    assert all(_check(rr, cid).value is not None for cid in ("S2", "S3", "S13"))
     assert _budget_total(pr).total == pytest.approx(2.4515e-3, rel=1e-3)
     v = pr.tensor_validity
     assert v is not None and v.problem() is None
@@ -271,7 +300,7 @@ def test_the_truncation_estimate_is_the_measured_error_of_f_gb(
     """F_GB ∝ coefficient², and each coefficient is first order in the GB terms, so
     F_GB is off by about 2·max(|δ_T|, |Δ|). Measured: 0.50 % at ξ = 1e7, 5.2 % at 1e8."""
     pr, rr = run_with(xi=xi, theta_grav=0.0)
-    raw = float(np.mean(pr.modes.F_GB_per_mode()))  # type: ignore[attr-defined]
+    raw = _raw_f_gb(pr)
     error = abs(raw / _exact_f_gb(_cfg(xi=xi, theta_grav=0.0)) - 1.0)
     v = pr.tensor_validity
     assert v is not None and v.truncation == pytest.approx(error, rel=0.1)

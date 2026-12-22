@@ -34,7 +34,21 @@ def _mk(
     )
 
 
+def _refused(cid: AuditCheckId, name: str, references: list[str], what: str,
+             reason: str) -> AuditCheck:
+    # A refused number (pipeline.eta_B_refusal, F_GB_refusal) is not published
+    # here either: FAIL, no value, the reason in the notes.
+    return _mk(cid, name, "FAIL", value=None, references=references,
+               notes=f"{what} refused: {reason}")
+
+
 def run_s1_unitarity(pr: PipelineResult) -> AuditCheck:
+    """||α|² − |β|² − 1| of M3's modes.
+
+    Necessary, not sufficient: it is small for any solution of the mode equation
+    with the wrong couplings too (``m3_modes/chiral.py``, "How it is solved").
+    ``tests/unit/test_m3_convergence.py`` tests |β|² itself.
+    """
     drift = float(np.max(pr.modes.unitarity_drift))  # type: ignore[attr-defined]
     tol = 1e-12
     return _mk(
@@ -49,30 +63,29 @@ def run_s1_unitarity(pr: PipelineResult) -> AuditCheck:
 
 def run_s2_parity_flip(pr: PipelineResult) -> AuditCheck:
     # Parity flip ⟺ β_+ ↔ β_-. We compute the modulus symmetry.
+    name, refs = "Parity asymmetry non-trivial", ["1702.07689"]
+    if (reason := F_GB_refusal(pr)) is not None:
+        return _refused("S2", name, refs, "|β|²", reason)
     symm = float(np.max(np.abs(
         np.abs(pr.modes.beta_plus) ** 2  # type: ignore[attr-defined]
         - np.abs(pr.modes.beta_minus) ** 2  # type: ignore[attr-defined]
     )))
     return _mk(
-        "S2", "Parity asymmetry non-trivial", "PASS_R" if symm > 0.0 else "FAIL",
+        "S2", name, "PASS_R" if symm > 0.0 else "FAIL",
         value=symm,
-        references=["1702.07689"],
+        references=refs,
     )
 
 
 def run_s3_gb_decoupling(pr: PipelineResult) -> AuditCheck:
     # GB → 0 should give F_GB → 0 in the limit xi=0.
+    name, refs = "GB→0 decoupling", ["2403.09373"]
+    if (reason := F_GB_refusal(pr)) is not None:
+        return _refused("S3", name, refs, "F_GB", reason)
     xi = float(pr.config.couplings.xi) if pr.config else 0.0  # type: ignore[union-attr]
     F = float(np.mean(pr.modes.F_GB_per_mode()))  # type: ignore[attr-defined]
     ok = (abs(xi) > 1e-8) or (F < 1e-6)
-    # A refused F_GB (pipeline.F_GB_refusal) is not published here either.
-    refused = F_GB_refusal(pr)
-    return _mk(
-        "S3", "GB→0 decoupling", "PASS_P" if ok and refused is None else "FAIL",
-        value=F if refused is None else None,
-        references=["2403.09373"],
-        notes="" if refused is None else f"F_GB refused: {refused}",
-    )
+    return _mk("S3", name, "PASS_P" if ok else "FAIL", value=F, references=refs)
 
 
 def run_s4_reheating_continuity(pr: PipelineResult) -> AuditCheck:
@@ -155,17 +168,10 @@ def run_s7_energy_conservation(pr: PipelineResult) -> AuditCheck:
     return _mk("S7", "Energy positivity", "PASS_R" if ok else "FAIL")
 
 
-def _refused_eta(cid: AuditCheckId, name: str, reason: str) -> AuditCheck:
-    # A refused η_B (pipeline.eta_B_refusal) is not published here either:
-    # FAIL, no value, the reason in the notes.
-    return _mk(cid, name, "FAIL", value=None, references=["1807.06209"],
-               notes=f"η_B refused: {reason}")
-
-
 def run_s8_sphaleron_decoupling(pr: PipelineResult) -> AuditCheck:
     # Sanity: η_B within observationally plausible range [1e-15, 1e-7].
     if (reason := eta_B_refusal(pr)) is not None:
-        return _refused_eta("S8", "η_B within physical band", reason)
+        return _refused("S8", "η_B within physical band", ["1807.06209"], "η_B", reason)
     eta = pr.eta_B
     ok = 1e-15 < abs(eta) < 1e-7 if np.isfinite(eta) else False
     return _mk(
@@ -227,11 +233,13 @@ def run_s12_horizon_crossing(pr: PipelineResult) -> AuditCheck:
 
 
 def run_s13_sgwb_chirality(pr: PipelineResult) -> AuditCheck:
+    name, refs = "SGWB chirality |χ| ≤ 1", ["2403.09373"]
+    if (reason := F_GB_refusal(pr)) is not None:
+        return _refused("S13", name, refs, "|β|²", reason)
     chi = np.max(np.abs(pr.sgwb.chirality))  # type: ignore[attr-defined]
     return _mk(
-        "S13", "SGWB chirality |χ| ≤ 1",
-        "PASS_R" if chi <= 1.0 + 1e-9 else "FAIL", value=float(chi),
-        references=["2403.09373"],
+        "S13", name, "PASS_R" if chi <= 1.0 + 1e-9 else "FAIL", value=float(chi),
+        references=refs,
     )
 
 
@@ -243,7 +251,7 @@ def run_s14_validation_v2(pr: PipelineResult) -> AuditCheck:
     # the reference) lies inside it. Not a comparison at 10 %, and not a recovery
     # of Kawai & Kim, who give no η_B value (Decision 23).
     if (reason := eta_B_refusal(pr)) is not None:
-        return _refused_eta("S14", _S14_NAME, reason)
+        return _refused("S14", _S14_NAME, ["1807.06209"], "η_B", reason)
     eta = pr.eta_B
     ok = 1e-14 < abs(eta) < 1e-7 if np.isfinite(eta) else False
     return _mk(

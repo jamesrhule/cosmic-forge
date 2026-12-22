@@ -109,7 +109,7 @@ original M3 design. C does not fall off at large k, so sub-horizon modes
 read |β|² ≈ (C/4)² without being excited; at ξ = 1e7, k = 10 that is 9.1e-7
 against 9.3e-15 in the basis of ω itself (``m3_modes/chiral.py``,
 ``tests/unit/test_m3_basis.py``). With the default couplings F_GB is
-Chern–Simons mixing only: 2.80613e-17 with ξ = 0.0085 and with ξ = 0.
+Chern–Simons mixing only: 2.80588e-17 with ξ = 0.0085 and with ξ = 0.
 Including −a″/a needs the M3 basis change tracked with P1-07. M4 does not
 depend on it: since P1-04 it solves the canonical tensor modes, −z″/z
 included, on the full trajectory (``m4_anomaly/physical.py``,

@@ -99,5 +99,5 @@ def test_f_gb_on_the_default_couplings_is_chern_simons_mixing() -> None:
     on = float(np.mean(RunPipeline(seed=0).run(_cfg()).modes.F_GB_per_mode()))  # type: ignore[attr-defined]
     off = float(np.mean(RunPipeline(seed=0).run(_cfg(xi=0.0)).modes.F_GB_per_mode()))  # type: ignore[attr-defined]
     assert _cfg().couplings.xi == 0.0085
-    assert on == pytest.approx(2.80613e-17, rel=1e-5, abs=0)
+    assert on == pytest.approx(2.80588e-17, rel=1e-5, abs=0)   # test_m3_convergence.py checks it
     assert on == pytest.approx(off, rel=1e-6, abs=0)

@@ -523,13 +523,16 @@ class RunResult(_Frozen):
         "it depends on that basis and is not Kawai & Kim's amplification (arXiv:1702.07689), which "
         "happens after the end of inflation. A sound-speed shift C alone gives a sub-horizon mode "
         "|β|² ≈ (C/4)²: at xi = 1e7 and k = 10, 9.1e-7 here against 9.3e-15 in the basis of the mode's "
-        "own frequency. With the default couplings the value is Chern–Simons mixing only (2.80613e-17 "
+        "own frequency. With the default couplings the value is Chern–Simons mixing only (2.80588e-17 "
         "with xi = 0.0085 and with xi = 0). Measured by tests/unit/test_m3_basis.py. Null when it is "
         "not published; F_GB_refusal says why."
     ))
     # ``m7_infer.pipeline.F_GB_refusal``: a ghost, an invalid expansion or a
     # diverging mode. None when published, and for results stored before it existed.
-    F_GB_refusal: str | None = None
+    F_GB_refusal: str | None = Field(default=None, description=(
+        "Why F_GB is not published, or null when it is. The arrays of spectra.sgwb and spectra.modes "
+        "are the same |β|² and are empty when this is set; spectra.sgwb.note then says so."
+    ))
     audit: AuditReport
     spectra: RunSpectra
     timing: RunTiming
