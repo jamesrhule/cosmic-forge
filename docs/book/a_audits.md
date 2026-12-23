@@ -12,8 +12,8 @@ kernelspec:
 # A1 to A9: the agent's audits
 
 These audits are about the agent and its API, not about physics: a tool call matches its schema, a
-cited paper exists, one tenant cannot read another's runs. The cell below runs them, against the commit this book is built from. The build stops if one
-of them fails.
+cited paper exists, one tenant cannot read another's runs. The cell below runs them, against the
+commit this book is built from. The build stops if one of them fails.
 
 ```{code-cell} ipython3
 :tags: [hide-input]
