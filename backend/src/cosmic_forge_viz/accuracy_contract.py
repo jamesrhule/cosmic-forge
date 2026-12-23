@@ -119,6 +119,9 @@ _COSMOLOGY = (
     _q("cosmology.join.H_end_M2", "M_Pl", f"{_EXPORT}.cosmology_source", note="At ε_H = 1 on M2's trajectory."),
     _q("cosmology.join.H_start_M1", "M_Pl", f"{_EXPORT}.cosmology_source", note="Where M1's expansion starts."),
     _q("cosmology.join.T_at_equality_GeV", "GeV", f"{_EXPORT}.cosmology_source", note="At ρ_r = ρ_φ in M1."),
+    _q("cosmology.join.Gamma_phi_GeV", "GeV", f"{_EXPORT}.cosmology_source",
+       note="In M1: the rate with which it reheats at the configured T_reh."),
+    _q("cosmology.join.Gamma_phi_input_GeV", "GeV", f"{_EXPORT}.cosmology_source", note="The run's configuration. M1 takes it only if T_reh cannot be reached."),
     _q("cosmology.join.T_reh_input_GeV", "GeV", f"{_EXPORT}.cosmology_source", note="The run's configuration."),
 )
 

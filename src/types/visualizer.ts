@@ -178,14 +178,17 @@ export interface EngineTimelineMeta {
   /** Why something is not published: `eta_B`, `modes`, or the spectrum alone (`sgwb`). */
   refusals: Partial<Record<"eta_B" | "modes" | "sgwb", string>>;
   /**
-   * What the two solutions the axis joins have where they meet: M2's inflation ends
-   * at one Hubble rate and M1's expansion starts at another (P4-04).
+   * What the two solutions the axis joins have where they meet, and how M1's expansion
+   * reheats: at the configured T_reh, with the decay rate that gives it (P4-04).
    */
   join: {
     H_end_M2: number;
     H_start_M1: number;
     T_at_equality_GeV: number | null;
     T_reh_input_GeV: number;
+    /** Absent in timelines stored before M1 followed T_reh. */
+    Gamma_phi_GeV?: number | null;
+    Gamma_phi_input_GeV?: number;
   };
   /** Ends of display scales. */
   display: { chirality_scale?: number; coupling_linear_below?: number };

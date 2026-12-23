@@ -17,7 +17,7 @@ const ARTIFACTS_BY_RUN: Record<string, ArtifactRef[]> = {
       name: "audit_report.json",
       path: "kawai-kim/audit_report.json",
       mimeType: "application/json",
-      sizeBytes: 4_864,
+      sizeBytes: 5561,
       description: "Full S1–S15 audit report with references.",
     },
     {

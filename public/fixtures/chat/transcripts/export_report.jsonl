@@ -8,7 +8,7 @@
 {"type": "token", "delta": " that."}
 {"type": "token", "delta": "\n\n"}
 {"type": "tool_call", "call": {"id": "call_export_report_1", "name": "export_report", "arguments": {"runId": "kawai-kim-natural", "format": "json"}}}
-{"type": "tool_result", "result": {"synthetic": true, "id": "call_export_report_1", "ok": true, "output": {"url": "/fixtures/artifacts/kawai-kim/audit_report.json", "sizeBytes": 4864}}}
+{"type": "tool_result", "result": {"synthetic": true, "id": "call_export_report_1", "ok": true, "output": {"url": "/fixtures/artifacts/kawai-kim/audit_report.json", "sizeBytes": 5561}}}
 {"type": "token", "delta": "\n\n**Done.**"}
 {"type": "token", "delta": " The"}
 {"type": "token", "delta": " audit"}
@@ -20,7 +20,7 @@
 {"type": "token", "delta": " JSON"}
 {"type": "token", "delta": " file"}
 {"type": "token", "delta": " of"}
-{"type": "token", "delta": " 4,864"}
+{"type": "token", "delta": " 5,561"}
 {"type": "token", "delta": " bytes:"}
 {"type": "token", "delta": " /fixtures/artifacts/kawai-kim/audit_report.json."}
 {"type": "token", "delta": " This"}
@@ -36,4 +36,4 @@
 {"type": "token", "delta": " bundled"}
 {"type": "token", "delta": " files."}
 {"type": "token", "delta": "\n"}
-{"type": "message_complete", "message": {"synthetic": true, "id": "msg_export_report", "role": "assistant", "content": "I'll use the **export_report** tool to do that.\n\n\n\n**Done.** The audit report of kawai-kim-natural is a JSON file of 4,864 bytes: /fixtures/artifacts/kawai-kim/audit_report.json. This answer is scripted; its numbers are those of the bundled files.\n", "toolCalls": [{"id": "call_export_report_1", "name": "export_report", "arguments": {"runId": "kawai-kim-natural", "format": "json"}}], "toolResults": [{"id": "call_export_report_1", "ok": true, "output": {"url": "/fixtures/artifacts/kawai-kim/audit_report.json", "sizeBytes": 4864}}], "createdAt": "2025-04-22T10:00:00Z", "modelId": "llama-3.1-8b-instruct-q4"}}
+{"type": "message_complete", "message": {"synthetic": true, "id": "msg_export_report", "role": "assistant", "content": "I'll use the **export_report** tool to do that.\n\n\n\n**Done.** The audit report of kawai-kim-natural is a JSON file of 5,561 bytes: /fixtures/artifacts/kawai-kim/audit_report.json. This answer is scripted; its numbers are those of the bundled files.\n", "toolCalls": [{"id": "call_export_report_1", "name": "export_report", "arguments": {"runId": "kawai-kim-natural", "format": "json"}}], "toolResults": [{"id": "call_export_report_1", "ok": true, "output": {"url": "/fixtures/artifacts/kawai-kim/audit_report.json", "sizeBytes": 5561}}], "createdAt": "2025-04-22T10:00:00Z", "modelId": "llama-3.1-8b-instruct-q4"}}

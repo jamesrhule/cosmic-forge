@@ -1,5 +1,5 @@
 import { detectWebGL } from "@/lib/webgl";
-import { Suspense, forwardRef, lazy, useEffect, useRef, useState } from "react";
+import { Fragment, Suspense, forwardRef, lazy, useEffect, useRef, useState } from "react";
 import { ClientOnly } from "@/components/client-only";
 import { EmptyPanel } from "@/components/visualizer/empty-panel";
 import { PanelContextMenu } from "@/components/visualizer/panel-context-menu";
@@ -76,7 +76,7 @@ export function PhaseSpaceCanvas({ timelineA, timelineB, height = "100%" }: Phas
             </Suspense>
           )}
         </ClientOnly>
-        <ModeNote timeline={timelineA} />
+        <ModeNote timeline={timelineA} other={timelineB ?? null} />
         <PinFrameCorner timelineA={timelineA} />
       </div>
     </PanelContextMenu>
@@ -172,12 +172,22 @@ function drawTimeline(
 
 /* ─── What the points are, for a computed timeline ─────────────── */
 
-function ModeNote({ timeline }: { timeline: BakedVisualizationTimeline }) {
+/** What the points are. Each run's points are coloured on its own scale, so an overlay states both. */
+function ModeNote({
+  timeline,
+  other,
+}: {
+  timeline: BakedVisualizationTimeline;
+  other: BakedVisualizationTimeline | null;
+}) {
   const frame = useFrameOf(timeline) ?? 0;
   const engine = timeline.meta.engine;
   if (!engine) return null;
   const modes = timeline.frames[frame]?.modes.length ?? 0;
-  const end = engine.display.chirality_scale;
+  const scales = [timeline, other].flatMap((t) => {
+    const end = t?.meta.engine?.display.chirality_scale;
+    return t && end ? [{ runId: t.runId, end }] : [];
+  });
   return (
     <div
       data-testid="phase-space-note"
@@ -190,14 +200,15 @@ function ModeNote({ timeline }: { timeline: BakedVisualizationTimeline }) {
       ) : (
         <>
           {modes} modes · log₁₀ k against Re √(2k) h₊
-          {end ? (
-            <>
-              {" · colour: χ from −"}
+          {scales.map(({ runId, end }, i) => (
+            <Fragment key={i}>
+              {i === 0 ? " · colour: χ from −" : "; from −"}
               <Served quantity="cosmology.modes.chirality" value={end} />
               {" to +"}
               <Served quantity="cosmology.modes.chirality" value={end} />
-            </>
-          ) : null}
+              {other ? ` in ${runId}` : null}
+            </Fragment>
+          ))}
         </>
       )}
     </div>

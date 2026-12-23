@@ -53,6 +53,8 @@ Each is monotone or a lookup, so a reader can go back from the picture to the nu
 | `cosmology.join.H_end_M2` | M_Pl | `ucgle_f1.viz_export.cosmology_source` | — | At ε_H = 1 on M2's trajectory. |
 | `cosmology.join.H_start_M1` | M_Pl | `ucgle_f1.viz_export.cosmology_source` | — | Where M1's expansion starts. |
 | `cosmology.join.T_at_equality_GeV` | GeV | `ucgle_f1.viz_export.cosmology_source` | — | At ρ_r = ρ_φ in M1. |
+| `cosmology.join.Gamma_phi_GeV` | GeV | `ucgle_f1.viz_export.cosmology_source` | — | In M1: the rate with which it reheats at the configured T_reh. |
+| `cosmology.join.Gamma_phi_input_GeV` | GeV | `ucgle_f1.viz_export.cosmology_source` | — | The run's configuration. M1 takes it only if T_reh cannot be reached. |
 | `cosmology.join.T_reh_input_GeV` | GeV | `ucgle_f1.viz_export.cosmology_source` | — | The run's configuration. |
 
 ### domain

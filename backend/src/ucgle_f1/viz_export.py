@@ -19,9 +19,9 @@ What is left out, and why:
 
 The axis is N − N_end, e-folds from the end of inflation. M2's trajectory (ε = 1
 is its end) and M3's window lie before 0. After 0 it is M1's expansion, whose own
-N starts there. The two are joined by that convention only: M1 starts from a fixed
-energy density, not from M2's (``attrs["join"]`` states both), so quantities of one
-side are not continued into the other.
+N starts there with M2's Hubble rate (``attrs["join"]`` states both), and it reheats at the
+configured T_reh, as M4 to M6 take it. The field is M2's before 0 and an energy density
+after it, so ε_H goes from 1 to 1.5 there and no other quantity is continued across.
 
 M1 stops at N = 30, above the electroweak scale. The same equations are solved
 further, to one e-fold past the temperature at which M5 freezes the sphalerons
@@ -37,7 +37,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Protocol
 
 import numpy as np
@@ -46,7 +46,7 @@ from scipy.integrate import DOP853, cumulative_trapezoid
 from scipy.interpolate import CubicSpline
 from scipy.optimize import brentq
 
-from .m1_background import BackgroundInputs, solve_background
+from .m1_background import solve_background
 from .m1_background.background import M_PL_GEV, Background
 from .m3_modes.chiral import _delta_omega_sq, _ode_rhs
 from .m4_anomaly.physical import ANOMALY_PREFACTOR
@@ -60,15 +60,15 @@ from .viz_source import Tree, VizSourceError
 # point that does not match (HISTORY_RTOL).
 N_TAU = 501
 TOLERANCES: dict[str, tuple[float, float]] = {
-    "fast": (1e-6, 1e-8), "standard": (1e-8, 1e-10), "high": (1e-10, 1e-12),
+    "fast": (1e-8, 1e-10), "standard": (1e-8, 1e-10), "high": (1e-10, 1e-12),
 }
 # Largest accepted |β_history − β_run| / max|β_run| at the end of the window. The
-# solver is the same, so it is zero to rounding; a mode the run recomputed with
-# mpmath (its norm drifted above tolerance) differs by its DOP853 error.
+# solver is the same, so it is zero to rounding; a mode the run solved again, at a
+# tighter tolerance or with mpmath (its norm drifted above tolerance), differs by the
+# error of the first solution.
 HISTORY_RTOL = 1e-6
 # Where M5 freezes the sphalerons, "T ≈ 130 GeV" (131.7).
 T_SPHALERON_GEV = float(AsymmetryInputs(delta_N_L=0.0, T_reh_GeV=0.0).T_sph_GeV)
-_BG_START = (1.0e-9, 1.0e-20)   # (ρ_φ, ρ_r) the pipeline gives M1, M_Pl⁴
 _BG_RTOL = 1e-8                 # agreement of the longer M1 solution with the run's
 _N_TO_END = 241                 # points from the end of M3's window to ε = 1
 
@@ -200,18 +200,15 @@ def running_share(log_k: NDArray[np.float64], integrand: NDArray[np.float64]) ->
 
 def _expansion(pr: PipelineResult) -> tuple[Background, dict[str, float]]:
     """M1 from the end of inflation to past the sphaleron freeze-out, and the N of its crossings."""
-    assert pr.config is not None
     run: Background = pr.background  # type: ignore[assignment]
+    assert run.inputs is not None
     n_final, bg = float(run.N[-1]), run
     for _ in range(4):
         t_end = float(bg.T[-1]) * M_PL_GEV
         if t_end < T_SPHALERON_GEV * math.exp(-1.0) or n_final >= 80.0:
             break
         n_final = min(80.0, math.ceil(n_final + math.log(t_end / T_SPHALERON_GEV) + 1.5))
-        bg = solve_background(BackgroundInputs(
-            rho_phi_init=_BG_START[0], rho_r_init=_BG_START[1],
-            Gamma_phi=pr.config.reheating.Gamma_phi / M_PL_GEV, N_final=n_final,
-        ))
+        bg = solve_background(replace(run.inputs, N_final=n_final))
     drift = float(np.max(np.abs(bg.H_of_N(run.N) / run.H - 1.0)))
     if not drift <= _BG_RTOL:
         raise VizSourceError(f"the expansion past N = {run.N[-1]:g} differs from the run's own by {drift:.2g}")
@@ -329,7 +326,7 @@ def _attrs(pr: PipelineResult, stage: ModeStage, *, eta_refused: str | None, sgw
         "lepton": dict(zip(("n_L", "Y_L", "eta_B"), lepton)),
         "phase_starts": {"reheating": 0.0, **marks},
         "phase_conditions": {
-            "reheating": "ε_H = 1 on M2's trajectory (M1 starts after it, at ε_H = 1.5)",
+            "reheating": "ε_H = 1 at the end of M2's trajectory, where M1 goes on with the same H",
             "radiation": "ρ_r = ρ_φ in M1",
             "sphaleron": f"T = {T_SPHALERON_GEV:g} GeV in M1, where M5 freezes the sphalerons",
         },
@@ -338,6 +335,8 @@ def _attrs(pr: PipelineResult, stage: ModeStage, *, eta_refused: str | None, sgw
             "T_at_equality_GeV": None if "radiation" not in marks else float(
                 CubicSpline(bg.N, bg.T)(marks["radiation"]) * M_PL_GEV),
             "T_reh_input_GeV": float(cfg.reheating.T_reh_GeV),
+            "Gamma_phi_GeV": float(bg.inputs.Gamma_phi) * M_PL_GEV if bg.inputs is not None else None,
+            "Gamma_phi_input_GeV": float(cfg.reheating.Gamma_phi),
         },
         "history_residual": stage.residual,
         "tolerances": {"rtol": TOLERANCES[cfg.precision][0], "atol": TOLERANCES[cfg.precision][1]},

@@ -62,8 +62,7 @@ function RunProvenance({ timeline }: { timeline: VisualizationTimeline }) {
         ))}
       </ul>
       <p data-testid="timeline-join">
-        The axis puts two solutions side by side: M2&apos;s inflation and M1&apos;s expansion, which
-        starts from its own energy density. They meet at 0 by that convention only.{" "}
+        The axis joins two solutions at 0: M2&apos;s inflation and M1&apos;s expansion after it.{" "}
         <Served
           quantity="cosmology.join.H_end_M2"
           value={engine.join.H_end_M2}
@@ -88,6 +87,23 @@ function RunProvenance({ timeline }: { timeline: VisualizationTimeline }) {
           label="the configured T_reh:"
         />{" "}
         GeV.
+        {engine.join.Gamma_phi_GeV != null && engine.join.Gamma_phi_input_GeV != null ? (
+          <>
+            {" "}
+            <Served
+              quantity="cosmology.join.Gamma_phi_GeV"
+              value={engine.join.Gamma_phi_GeV}
+              label="Decay rate in M1:"
+            />{" "}
+            GeV,{" "}
+            <Served
+              quantity="cosmology.join.Gamma_phi_input_GeV"
+              value={engine.join.Gamma_phi_input_GeV}
+              label="the configured Γ_φ:"
+            />{" "}
+            GeV.
+          </>
+        ) : null}
       </p>
       {Object.entries(engine.refusals).map(([what, why]) => (
         <p key={what}>

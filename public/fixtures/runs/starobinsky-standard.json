@@ -33,18 +33,157 @@
     "value": null,
     "uncertainty": null,
     "budget": {
-      "statistical": 0.0001,
-      "gridSystematic": 0.002,
-      "schemeSystematic": 0.001,
-      "inputPropagation": 0.001,
-      "total": 0.0024515301344262526
+      "statistical": 0.0,
+      "gridSystematic": 5.465288911227233,
+      "schemeSystematic": 270187.0270632526,
+      "inputPropagation": 0.0,
+      "total": 270187.02711852797
     },
-    "refusal": "ΔN_L is not converged in the UV: the UV end of the run's k band (its last ln k interval, or one grid step beyond it) carries 5.46 of n_L. The band stops below the horizon scale at the end of inflation, where the integrand still grows; beyond it the fourth-order adiabatic subtraction leaves the Λ² and ln Λ terms of 2007.08029 Eq. 3.21 (P1-04 gap)",
-    "budget_components": null,
-    "path": null,
-    "path_version": null,
-    "washout_factor": null,
-    "z_i": null
+    "refusal": "ΔN_L is not converged in the UV: the UV end of the run's k band (its last ln k interval, or one grid step beyond it) carries 5.46 of n_L. The band stops below the horizon scale at the end of inflation, where the integrand still grows; beyond it the fourth-order adiabatic subtraction leaves the Λ² and ln Λ terms of 2007.08029 Eq. 3.21 (P1-04 gap). The uncertainty budget is 2.7e+05, against the 0.005 allowed (subtraction scheme 2.7e+05, adiabatic order 22.8, UV end of the k band 5.46, reheating 1, k grid 0.214)",
+    "budget_components": [
+      {
+        "id": "k grid",
+        "term": "gridSystematic",
+        "value": 0.2143002570393189,
+        "note": "4/3 of the change when the 16 modes become 31: the trapezoid rule's error"
+      },
+      {
+        "id": "UV end of the k band",
+        "term": "gridSystematic",
+        "value": 5.4610858152646164,
+        "note": "the band stops at k = 0.1 aH; share of its last interval, or of one more beyond it"
+      },
+      {
+        "id": "IR end of the k band",
+        "term": "gridSystematic",
+        "value": 2.888428962215626e-12,
+        "note": "share of the band's first interval"
+      },
+      {
+        "id": "background",
+        "term": "gridSystematic",
+        "value": 3.649415438133907e-05,
+        "note": "M2's trajectory with ten times the tolerance, at half the samples"
+      },
+      {
+        "id": "mode start",
+        "term": "gridSystematic",
+        "value": 1.2499318335912335e-07,
+        "note": "modes started at k/(aH) = 50, not 100"
+      },
+      {
+        "id": "mode tolerance",
+        "term": "gridSystematic",
+        "value": 1.1069361427473723e-08,
+        "note": "modes solved with ten times the tolerance"
+      },
+      {
+        "id": "subtraction scheme",
+        "term": "schemeSystematic",
+        "value": 270187.026099299,
+        "note": "minimal against adiabatic subtraction (arXiv:2007.08029, Secs. 3.1 and 3.2) of the same modes, with the top of the band as cutoff"
+      },
+      {
+        "id": "adiabatic order",
+        "term": "schemeSystematic",
+        "value": 22.801216763412643,
+        "note": "the counterterm to sixth adiabatic order, not fourth"
+      },
+      {
+        "id": "reheating",
+        "term": "schemeSystematic",
+        "value": 1.0000000000024607,
+        "note": "part of the band's charge gone at T_reh by the anomaly formula; the run takes n_L a³ as constant"
+      },
+      {
+        "id": "washout",
+        "term": "schemeSystematic",
+        "value": 0.0,
+        "note": "ULYSSES's model with spectator processes against its density matrix"
+      },
+      {
+        "id": "washout off shell",
+        "term": "schemeSystematic",
+        "value": 0.0001060143800784098,
+        "note": "ΔL = 2 scattering, which M5 leaves out (hep-ph/0401240 Eq. 136), at Σm² = 5.7e-3 eV²"
+      },
+      {
+        "id": "washout tolerance",
+        "term": "gridSystematic",
+        "value": 0.0,
+        "note": "ULYSSES solved with ten times the tolerance"
+      },
+      {
+        "id": "neutrino masses",
+        "term": "inputPropagation",
+        "value": 0.0,
+        "note": "lightest neutrino at 0.03011 eV, the most Planck's Σm < 0.12 eV allows, not massless"
+      },
+      {
+        "id": "M3 unitarity",
+        "term": "gridSystematic",
+        "value": 2.220446049250313e-16,
+        "note": "||α|² − |β|² − 1| of M3's modes"
+      },
+      {
+        "id": "Gauss-Bonnet, first order",
+        "term": "schemeSystematic",
+        "value": 2.0823122414716347e-13,
+        "note": "error of F_GB from the first-order Gauss–Bonnet terms; the back-reaction on the background, which is left out, is of the same order"
+      },
+      {
+        "id": "inputs",
+        "term": "inputPropagation",
+        "value": 0.0,
+        "note": "no input has a stated uncertainty, so none is propagated"
+      },
+      {
+        "id": "sampling",
+        "term": "statistical",
+        "value": 0.0,
+        "note": "nothing is sampled"
+      },
+      {
+        "id": "potential.params.M",
+        "term": "inputPropagation",
+        "value": 0.0,
+        "note": "taken as exact: the configuration states no uncertainty"
+      },
+      {
+        "id": "couplings.xi",
+        "term": "inputPropagation",
+        "value": 0.0,
+        "note": "taken as exact: the configuration states no uncertainty"
+      },
+      {
+        "id": "couplings.theta_grav",
+        "term": "inputPropagation",
+        "value": 0.0,
+        "note": "taken as exact: the configuration states no uncertainty"
+      },
+      {
+        "id": "couplings.f_a",
+        "term": "inputPropagation",
+        "value": 0.0,
+        "note": "taken as exact: the configuration states no uncertainty"
+      },
+      {
+        "id": "couplings.M1",
+        "term": "inputPropagation",
+        "value": 0.0,
+        "note": "taken as exact: the configuration states no uncertainty"
+      },
+      {
+        "id": "reheating.T_reh_GeV",
+        "term": "inputPropagation",
+        "value": 0.0,
+        "note": "taken as exact: the configuration states no uncertainty"
+      }
+    ],
+    "path": "ulysses",
+    "path_version": "3.0.2",
+    "washout_factor": 1.0,
+    "z_i": 50.0
   },
   "F_GB": 1.7458721937594846e-18,
   "F_GB_refusal": null,
@@ -64,32 +203,32 @@
       },
       {
         "id": "S2",
-        "name": "Parity asymmetry non-trivial",
-        "verdict": "PASS_R",
-        "value": 7.126202519208333e-20,
-        "tolerance": null,
+        "name": "Helicity asymmetry against its parity-odd source",
+        "verdict": "PASS_P",
+        "value": 4.315535989646641e-09,
+        "tolerance": 1.8025420336051146e-06,
         "references": [
           "1702.07689"
         ],
-        "notes": ""
+        "notes": "largest | |β₊|² − |β₋|² | = 7.13e-20, expected 7.13e-20"
       },
       {
         "id": "S3",
         "name": "GB→0 decoupling",
         "verdict": "PASS_P",
-        "value": 1.7458721937594846e-18,
-        "tolerance": null,
+        "value": 6.782682682171526e-08,
+        "tolerance": 0.00010000409723294803,
         "references": [
           "2403.09373"
         ],
-        "notes": ""
+        "notes": "F_GB = 1.75e-18: 1.75e-18 at ξ = 0 and 6.81e-24 from ξ²"
       },
       {
         "id": "S4",
         "name": "Friedmann H(N) continuity",
         "verdict": "PASS_P",
-        "value": -2.42262298702942e-31,
-        "tolerance": null,
+        "value": 1.3078205185479419e-11,
+        "tolerance": 1e-06,
         "references": [
           "2007.08029"
         ],
@@ -100,11 +239,11 @@
         "name": "V4 anomaly cross-check (independent spectral route)",
         "verdict": "PASS_P",
         "value": 4.04167675558258e-06,
-        "tolerance": 0.0024515301344262526,
+        "tolerance": 0.0001,
         "references": [
           "2412.09490"
         ],
-        "notes": "The tolerance is a nominal budget: fixed figures per module and the tensor sector's truncation, not an estimate of this run's error."
+        "notes": ""
       },
       {
         "id": "S6",
@@ -119,32 +258,33 @@
       },
       {
         "id": "S7",
-        "name": "Energy positivity",
-        "verdict": "PASS_R",
-        "value": null,
-        "tolerance": null,
+        "name": "Energy conservation",
+        "verdict": "PASS_P",
+        "value": 3.179323471158568e-11,
+        "tolerance": 1e-06,
         "references": [],
         "notes": ""
       },
       {
         "id": "S8",
-        "name": "η_B within physical band",
+        "name": "Sphaleron conversion of the lepton number",
         "verdict": "FAIL",
         "value": null,
         "tolerance": null,
         "references": [
-          "1807.06209"
+          "1702.07689",
+          "2007.08029"
         ],
-        "notes": "η_B refused: ΔN_L is not converged in the UV: the UV end of the run's k band (its last ln k interval, or one grid step beyond it) carries 5.46 of n_L. The band stops below the horizon scale at the end of inflation, where the integrand still grows; beyond it the fourth-order adiabatic subtraction leaves the Λ² and ln Λ terms of 2007.08029 Eq. 3.21 (P1-04 gap)"
+        "notes": "η_B refused: ΔN_L is not converged in the UV: the UV end of the run's k band (its last ln k interval, or one grid step beyond it) carries 5.46 of n_L. The band stops below the horizon scale at the end of inflation, where the integrand still grows; beyond it the fourth-order adiabatic subtraction leaves the Λ² and ln Λ terms of 2007.08029 Eq. 3.21 (P1-04 gap). The uncertainty budget is 2.7e+05, against the 0.005 allowed (subtraction scheme 2.7e+05, adiabatic order 22.8, UV end of the k band 5.46, reheating 1, k grid 0.214)"
       },
       {
         "id": "S9",
-        "name": "Uncertainty budget ≤ 1%",
-        "verdict": "PASS_P",
-        "value": 0.0024515301344262526,
-        "tolerance": 0.01,
+        "name": "Uncertainty budget ≤ 0.5%",
+        "verdict": "FAIL",
+        "value": 270187.02711852797,
+        "tolerance": 0.005,
         "references": [],
-        "notes": "The value is a nominal budget: fixed figures per module and the tensor sector's truncation, not an estimate of this run's error."
+        "notes": "subtraction scheme 2.7e+05, adiabatic order 22.8, UV end of the k band 5.46, reheating 1, k grid 0.214"
       },
       {
         "id": "S10",
@@ -154,18 +294,18 @@
         "tolerance": 1000000.0,
         "references": [
           "2007.08029",
-          "2403.09373"
+          "1911.02657"
         ],
         "notes": "smallest G_T 1, F_T 1; largest |G_T − 1| 2.44e-13, |F_T − G_T| 1.31e-13, |k g| 4.51e-07"
       },
       {
         "id": "S11",
         "name": "Bunch-Davies initial condition",
-        "verdict": "PASS_R",
-        "value": null,
-        "tolerance": null,
+        "verdict": "FAIL",
+        "value": 0.05,
+        "tolerance": 1.0,
         "references": [],
-        "notes": ""
+        "notes": "5 of M3's 16 modes start outside the horizon, so F_GB mixes the choice of start with growth"
       },
       {
         "id": "S12",
@@ -174,48 +314,49 @@
         "value": 16.0,
         "tolerance": null,
         "references": [],
-        "notes": ""
+        "notes": "7 of 16 within M3's window"
       },
       {
         "id": "S13",
-        "name": "SGWB chirality |χ| ≤ 1",
-        "verdict": "PASS_R",
-        "value": 2.258593548133382e-09,
-        "tolerance": null,
+        "name": "SGWB chirality against its Chern–Simons source",
+        "verdict": "PASS_P",
+        "value": 0.012086864292274652,
+        "tolerance": 0.1,
         "references": [
-          "2403.09373"
+          "2007.08029"
         ],
-        "notes": ""
+        "notes": "largest |χ| = 2.26e-09, expected 2.23e-09"
       },
       {
         "id": "S14",
-        "name": "η_B plausibility band 1e-14 to 1e-7",
+        "name": "η_B within 10 % of the observed value",
         "verdict": "FAIL",
         "value": null,
         "tolerance": null,
         "references": [
           "1807.06209"
         ],
-        "notes": "η_B refused: ΔN_L is not converged in the UV: the UV end of the run's k band (its last ln k interval, or one grid step beyond it) carries 5.46 of n_L. The band stops below the horizon scale at the end of inflation, where the integrand still grows; beyond it the fourth-order adiabatic subtraction leaves the Λ² and ln Λ terms of 2007.08029 Eq. 3.21 (P1-04 gap)"
+        "notes": "η_B refused: ΔN_L is not converged in the UV: the UV end of the run's k band (its last ln k interval, or one grid step beyond it) carries 5.46 of n_L. The band stops below the horizon scale at the end of inflation, where the integrand still grows; beyond it the fourth-order adiabatic subtraction leaves the Λ² and ln Λ terms of 2007.08029 Eq. 3.21 (P1-04 gap). The uncertainty budget is 2.7e+05, against the 0.005 allowed (subtraction scheme 2.7e+05, adiabatic order 22.8, UV end of the k band 5.46, reheating 1, k grid 0.214)"
       },
       {
         "id": "S15",
         "name": "Citations resolvable",
         "verdict": "PASS_R",
-        "value": null,
+        "value": 6.0,
         "tolerance": null,
         "references": [
           "1702.07689",
           "2007.08029",
           "2412.09490",
           "2403.09373",
+          "1911.02657",
           "1807.06209"
         ],
         "notes": ""
       }
     ],
     "summary": {
-      "passed": 12,
+      "passed": 10,
       "total": 15,
       "blocking": true
     }

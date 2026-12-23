@@ -8,7 +8,7 @@
 {"type": "token", "delta": " that."}
 {"type": "token", "delta": "\n\n"}
 {"type": "tool_call", "call": {"id": "call_compare_runs_1", "name": "compare_runs", "arguments": {"runIds": ["kawai-kim-natural", "gb-off-control"]}}}
-{"type": "tool_result", "result": {"synthetic": true, "id": "call_compare_runs_1", "ok": true, "output": {"runIds": ["kawai-kim-natural", "gb-off-control"], "F_GB": [2.0394124472629683e-16, 2.0394024560130417e-16], "eta_B": [null, null], "audit_passed": [12, 12]}}}
+{"type": "tool_result", "result": {"synthetic": true, "id": "call_compare_runs_1", "ok": true, "output": {"runIds": ["kawai-kim-natural", "gb-off-control"], "F_GB": [2.0394124472629683e-16, 2.0394024560130417e-16], "eta_B": [null, null], "audit_passed": [10, 10]}}}
 {"type": "token", "delta": "\n\n**Done.**"}
 {"type": "token", "delta": " F_GB"}
 {"type": "token", "delta": " is"}
@@ -41,7 +41,7 @@
 {"type": "token", "delta": " compare."}
 {"type": "token", "delta": " Each"}
 {"type": "token", "delta": " passes"}
-{"type": "token", "delta": " 12"}
+{"type": "token", "delta": " 10"}
 {"type": "token", "delta": " of"}
 {"type": "token", "delta": " 15"}
 {"type": "token", "delta": " audit"}
@@ -59,4 +59,4 @@
 {"type": "token", "delta": " bundled"}
 {"type": "token", "delta": " files."}
 {"type": "token", "delta": "\n"}
-{"type": "message_complete", "message": {"synthetic": true, "id": "msg_compare_runs", "role": "assistant", "content": "I'll use the **compare_runs** tool to do that.\n\n\n\n**Done.** F_GB is 2.0394×10⁻¹⁶ with ξ = 0.0085 and 2.0394×10⁻¹⁶ with ξ = 0, 0.0005 % apart. The engine publishes η_B for neither run, so there is none to compare. Each passes 12 of 15 audit checks. This answer is scripted; its numbers are those of the bundled files.\n", "toolCalls": [{"id": "call_compare_runs_1", "name": "compare_runs", "arguments": {"runIds": ["kawai-kim-natural", "gb-off-control"]}}], "toolResults": [{"id": "call_compare_runs_1", "ok": true, "output": {"runIds": ["kawai-kim-natural", "gb-off-control"], "F_GB": [2.0394124472629683e-16, 2.0394024560130417e-16], "eta_B": [null, null], "audit_passed": [12, 12]}}], "createdAt": "2025-04-22T10:00:00Z", "modelId": "llama-3.1-8b-instruct-q4"}}
+{"type": "message_complete", "message": {"synthetic": true, "id": "msg_compare_runs", "role": "assistant", "content": "I'll use the **compare_runs** tool to do that.\n\n\n\n**Done.** F_GB is 2.0394×10⁻¹⁶ with ξ = 0.0085 and 2.0394×10⁻¹⁶ with ξ = 0, 0.0005 % apart. The engine publishes η_B for neither run, so there is none to compare. Each passes 10 of 15 audit checks. This answer is scripted; its numbers are those of the bundled files.\n", "toolCalls": [{"id": "call_compare_runs_1", "name": "compare_runs", "arguments": {"runIds": ["kawai-kim-natural", "gb-off-control"]}}], "toolResults": [{"id": "call_compare_runs_1", "ok": true, "output": {"runIds": ["kawai-kim-natural", "gb-off-control"], "F_GB": [2.0394124472629683e-16, 2.0394024560130417e-16], "eta_B": [null, null], "audit_passed": [10, 10]}}], "createdAt": "2025-04-22T10:00:00Z", "modelId": "llama-3.1-8b-instruct-q4"}}

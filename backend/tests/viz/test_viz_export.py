@@ -67,7 +67,9 @@ def _arrays(store: bytes, tmp_path: Path) -> dict[str, Any]:
 
 def test_the_history_ends_at_the_runs_own_modes(benchmark: Any, tachyonic: Any) -> None:
     for pr, tree in (benchmark, tachyonic):
-        assert tree["attrs"]["history_residual"] < 1e-12
+        # The same solver: nothing but rounding, unless M3 solved the mode again at a tighter
+        # tolerance because its norm drifted above 1e-12 (P1-08). Then it is the first solution's error.
+        assert tree["attrs"]["history_residual"] < 1e-9
         end = {n: v[-1] for n, v in tree["modes"].items() if n not in ("k",) and np.ndim(v) == 2}
         for sign, alpha, beta in (("plus", pr.modes.alpha_plus, pr.modes.beta_plus),
                                   ("minus", pr.modes.alpha_minus, pr.modes.beta_minus)):
@@ -112,6 +114,11 @@ def test_phase_boundaries_are_the_engines_own_conditions(benchmark: Any) -> None
     at = {p: int(np.flatnonzero(exp["N"] == starts[p])[0]) for p in ("radiation", "sphaleron")}
     assert exp["rho_r"][at["radiation"]] == pytest.approx(exp["rho_phi"][at["radiation"]], rel=1e-6)
     assert exp["T_GeV"][at["sphaleron"]] == pytest.approx(131.7, rel=1e-6)
+    # M1 goes on from M2's end and reheats where M4 to M6 take the run to reheat.
+    join = tree["attrs"]["join"]
+    assert join["H_start_M1"] == pytest.approx(join["H_end_M2"], rel=1e-9)
+    assert join["T_at_equality_GeV"] == pytest.approx(join["T_reh_input_GeV"], rel=1e-6)
+    assert join["Gamma_phi_input_GeV"] == pr.config.reheating.Gamma_phi != join["Gamma_phi_GeV"]
     # Up to where the run's own M1 stops, the longer solution is the run's.
     n = float(pr.background.N[-1])
     assert starts["radiation"] < n < starts["sphaleron"]

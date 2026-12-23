@@ -8,9 +8,9 @@
 {"type": "token", "delta": " that."}
 {"type": "token", "delta": "\n\n"}
 {"type": "tool_call", "call": {"id": "call_summarize_audit_1", "name": "summarize_audit", "arguments": {"runId": "kawai-kim-natural"}}}
-{"type": "tool_result", "result": {"synthetic": true, "id": "call_summarize_audit_1", "ok": true, "output": {"passed": 12, "total": 15, "blocking": true, "failed": ["S6", "S8", "S14"]}}}
+{"type": "tool_result", "result": {"synthetic": true, "id": "call_summarize_audit_1", "ok": true, "output": {"passed": 10, "total": 15, "blocking": true, "failed": ["S6", "S8", "S9", "S11", "S14"]}}}
 {"type": "token", "delta": "\n\n**Done.**"}
-{"type": "token", "delta": " 12"}
+{"type": "token", "delta": " 10"}
 {"type": "token", "delta": " of"}
 {"type": "token", "delta": " 15"}
 {"type": "token", "delta": " audit"}
@@ -30,17 +30,30 @@
 {"type": "token", "delta": " subtraction"}
 {"type": "token", "delta": " residual);"}
 {"type": "token", "delta": " S8"}
-{"type": "token", "delta": " (η_B"}
-{"type": "token", "delta": " within"}
-{"type": "token", "delta": " physical"}
-{"type": "token", "delta": " band);"}
+{"type": "token", "delta": " (Sphaleron"}
+{"type": "token", "delta": " conversion"}
+{"type": "token", "delta": " of"}
+{"type": "token", "delta": " the"}
+{"type": "token", "delta": " lepton"}
+{"type": "token", "delta": " number);"}
+{"type": "token", "delta": " S9"}
+{"type": "token", "delta": " (Uncertainty"}
+{"type": "token", "delta": " budget"}
+{"type": "token", "delta": " ≤"}
+{"type": "token", "delta": " 0.5%);"}
+{"type": "token", "delta": " S11"}
+{"type": "token", "delta": " (Bunch-Davies"}
+{"type": "token", "delta": " initial"}
+{"type": "token", "delta": " condition);"}
 {"type": "token", "delta": " S14"}
 {"type": "token", "delta": " (η_B"}
-{"type": "token", "delta": " plausibility"}
-{"type": "token", "delta": " band"}
-{"type": "token", "delta": " 1e-14"}
-{"type": "token", "delta": " to"}
-{"type": "token", "delta": " 1e-7)."}
+{"type": "token", "delta": " within"}
+{"type": "token", "delta": " 10"}
+{"type": "token", "delta": " %"}
+{"type": "token", "delta": " of"}
+{"type": "token", "delta": " the"}
+{"type": "token", "delta": " observed"}
+{"type": "token", "delta": " value)."}
 {"type": "token", "delta": " This"}
 {"type": "token", "delta": " answer"}
 {"type": "token", "delta": " is"}
@@ -54,4 +67,4 @@
 {"type": "token", "delta": " bundled"}
 {"type": "token", "delta": " files."}
 {"type": "token", "delta": "\n"}
-{"type": "message_complete", "message": {"synthetic": true, "id": "msg_summarize_audit", "role": "assistant", "content": "I'll use the **summarize_audit** tool to do that.\n\n\n\n**Done.** 12 of 15 audit checks pass, and the audit has a blocking failure. Not passed: S6 (Adiabatic subtraction residual); S8 (η_B within physical band); S14 (η_B plausibility band 1e-14 to 1e-7). This answer is scripted; its numbers are those of the bundled files.\n", "toolCalls": [{"id": "call_summarize_audit_1", "name": "summarize_audit", "arguments": {"runId": "kawai-kim-natural"}}], "toolResults": [{"id": "call_summarize_audit_1", "ok": true, "output": {"passed": 12, "total": 15, "blocking": true, "failed": ["S6", "S8", "S14"]}}], "createdAt": "2025-04-22T10:00:00Z", "modelId": "llama-3.1-8b-instruct-q4"}}
+{"type": "message_complete", "message": {"synthetic": true, "id": "msg_summarize_audit", "role": "assistant", "content": "I'll use the **summarize_audit** tool to do that.\n\n\n\n**Done.** 10 of 15 audit checks pass, and the audit has a blocking failure. Not passed: S6 (Adiabatic subtraction residual); S8 (Sphaleron conversion of the lepton number); S9 (Uncertainty budget ≤ 0.5%); S11 (Bunch-Davies initial condition); S14 (η_B within 10 % of the observed value). This answer is scripted; its numbers are those of the bundled files.\n", "toolCalls": [{"id": "call_summarize_audit_1", "name": "summarize_audit", "arguments": {"runId": "kawai-kim-natural"}}], "toolResults": [{"id": "call_summarize_audit_1", "ok": true, "output": {"passed": 10, "total": 15, "blocking": true, "failed": ["S6", "S8", "S9", "S11", "S14"]}}], "createdAt": "2025-04-22T10:00:00Z", "modelId": "llama-3.1-8b-instruct-q4"}}

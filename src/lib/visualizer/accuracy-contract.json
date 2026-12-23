@@ -275,6 +275,24 @@
       ],
       "note": "At ρ_r = ρ_φ in M1."
     },
+    "cosmology.join.Gamma_phi_GeV": {
+      "unit": "GeV",
+      "source": "ucgle_f1.viz_export.cosmology_source",
+      "display": [
+        "identity",
+        "select"
+      ],
+      "note": "In M1: the rate with which it reheats at the configured T_reh."
+    },
+    "cosmology.join.Gamma_phi_input_GeV": {
+      "unit": "GeV",
+      "source": "ucgle_f1.viz_export.cosmology_source",
+      "display": [
+        "identity",
+        "select"
+      ],
+      "note": "The run's configuration. M1 takes it only if T_reh cannot be reached."
+    },
     "cosmology.join.T_reh_input_GeV": {
       "unit": "GeV",
       "source": "ucgle_f1.viz_export.cosmology_source",

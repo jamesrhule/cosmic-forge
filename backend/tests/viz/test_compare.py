@@ -32,10 +32,10 @@ CONFIG: dict[str, Any] = {
 
 
 def other_config() -> dict[str, Any]:
-    """Another potential and a slower decay: other lengths for every phase."""
+    """Another potential and a later reheating: other lengths for every phase."""
     config = copy.deepcopy(CONFIG)
     config["potential"] = {"kind": "starobinsky", "params": {"M": 1.3e-5}}
-    config["reheating"]["Gamma_phi"] = 1e5
+    config["reheating"]["T_reh_GeV"] = 1.5e5
     return config
 
 

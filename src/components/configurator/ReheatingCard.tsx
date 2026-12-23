@@ -18,7 +18,7 @@ export function ReheatingCard({ control }: { control: Control<RunConfig> }) {
         control={control}
         name="reheating.Gamma_phi"
         label="Γ_φ"
-        hint="inflaton decay rate [GeV]"
+        hint="inflaton decay rate [GeV]; the run reheats at T_reh"
       />
       <NumericRow
         control={control}

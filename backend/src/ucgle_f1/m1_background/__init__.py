@@ -17,7 +17,8 @@ from __future__ import annotations
 from .background import (
     Background,
     BackgroundInputs,
+    after_inflation,
     solve_background,
 )
 
-__all__ = ["Background", "BackgroundInputs", "solve_background"]
+__all__ = ["Background", "BackgroundInputs", "after_inflation", "solve_background"]
