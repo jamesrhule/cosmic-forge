@@ -44,9 +44,7 @@ def v2_mechanism() -> dict[str, Any]:
     """arXiv:1702.07689's mechanism from its own equations, beside the numbers it prints."""
     import yaml
 
-    # P1-12 moves the file from the first place to the second.
-    places = ("backend/tests/data", "backend/audit/physics/fixtures")
-    (paper,) = [ROOT / p / "kawai_kim_v2.yaml" for p in places if (ROOT / p / "kawai_kim_v2.yaml").is_file()]
+    paper = ROOT / "backend/audit/physics/fixtures/kawai_kim_v2.yaml"
     published, p108 = yaml.safe_load(paper.read_text(encoding="utf-8")), _p108()
     return {"mechanism": p108.measure_mechanism(published), "lepton_number": p108.measure_lepton_number(published)}
 

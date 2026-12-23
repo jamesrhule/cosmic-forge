@@ -13,8 +13,8 @@ stages:
       size: 68380
     - path: ../configs/kawai_kim_baseline.yaml
       hash: md5
-      md5: 75100b2bcbd7053a9845dbbb3e10fc09
-      size: 1260
+      md5: e292280e8adddedcbc434b9d852b459f
+      size: 1272
     - path: ../configs/posterior_v2.yaml
       hash: md5
       md5: 7f919457759694cb42453accd46892f1
