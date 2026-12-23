@@ -3554,6 +3554,10 @@ and the M8 `/ws/qcompass/...` route already use.
     - Old: skipped where qiskit-aer is installed, which is every CI job now; `raises((ImportError, NotImplementedError))`.
     - New: always runs, with the module hidden: `is_available()` is false, and `submit` raises an `ImportError` that names the extra.
     - Why the old one was wrong: it no longer ran anywhere.
+- **[W2, coordinator] `backend/tests/test_worker_memory.py::test_a_real_domain_job_runs_under_the_cap`** (2026-12-23; setup only)
+  - Old: the test measured its own process when it made the worker, and the worker measured the same process again when the job started.
+  - New: both readings are the first one (an autouse fixture). The assertions are unchanged.
+  - Proof: with 150 MiB released between the two readings the old test fails every time as it did in CI on `e33d9bb` (`('succeeded', 1, None)` where the job has to fail in 180 MiB); the new one passes. The worker is right to give a job what is free when it starts.
 
 ## Removals with replacement
 

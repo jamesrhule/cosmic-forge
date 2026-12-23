@@ -28,6 +28,7 @@ import pytest
 import yaml
 
 from ucgle_f1 import proc_limits
+from ucgle_f1 import worker as worker_module
 from ucgle_f1.jobs import JobQueue
 from ucgle_f1.m8_agent.auth import get_auth_store
 from ucgle_f1.worker import _MEMORY_RESERVE_BYTES, HANDLERS, Worker
@@ -35,6 +36,19 @@ from ucgle_f1.worker import _MEMORY_RESERVE_BYTES, HANDLERS, Worker
 REPO = Path(__file__).resolve().parents[2]
 MIB = 1 << 20
 GIB = 1 << 30
+
+
+@pytest.fixture(autouse=True)
+def _steady(monkeypatch: pytest.MonkeyPatch) -> None:
+    """This process, the worker's stand-in, holds as much when a job starts as when the worker was made.
+
+    A real worker measures itself again for each job, and gives the job what is free then. After
+    three thousand tests this process can release 100 MiB in between, and a job that has to fail
+    in 180 MiB had room (CI, 2026-12-23).
+    """
+    held = proc_limits.resident_bytes()
+    monkeypatch.setattr(proc_limits, "resident_bytes", lambda: held)
+    monkeypatch.setattr(worker_module, "resident_bytes", lambda: held)
 
 
 @pytest.fixture
