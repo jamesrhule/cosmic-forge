@@ -26,8 +26,8 @@ $$
 $$
 
 A second calculation, which shares neither M4's mode solver nor its formula (arXiv:2412.09490),
-gives the same $Y_L$ (check S5). So the arithmetic is right. What is missing is a $Y_L$ that does not
-depend on where the band ends.
+gives the same $Y_L$ on the same band (check S5). What is missing is a $Y_L$ that does not depend on
+where the band ends.
 
 ## What the engine says
 
@@ -70,27 +70,27 @@ too.
 ---
 mystnb:
   image:
-    alt: Dot plot of the components of the uncertainty budget on a logarithmic scale, for three precisions. The subtraction scheme is largest, near one million at fast and near three at high. Reheating, neutrino masses and washout stay near one at every precision. The allowed total is a dashed line at 0.005.
+    alt: Dot plot of the large components of the uncertainty budget on a logarithmic scale, for three precisions. The subtraction scheme is largest, near one million at fast and near three at high. Reheating, neutrino masses and washout stay near one at every precision. The allowed total is a dashed line at 0.005.
   figure:
-    caption: The components of the budget at the three precisions. The dashed line is what the total may be. Components below 10⁻⁵ at every precision are only in the table.
+    caption: The components of the budget that are above 10⁻⁴ at some precision. The dashed line is what the total may be.
 tags: [hide-input]
 ---
 parts = {precision: {part["id"]: part for part in run["eta_B"]["budget_components"]} for precision, run in result.items()}
 allowed = next(check["tolerance"] for check in result["high"]["audit"]["checks"] if check["id"] == "S9")
 size = {name: max(parts[precision][name]["value"] for precision in PRECISIONS) for name in parts["high"]}
-names = sorted((name for name in size if size[name] > 1e-5), key=size.__getitem__)
+names = sorted((name for name in size if size[name] > 1e-4), key=size.__getitem__)
 
-ax = runs.axes("Finer grids shrink the scheme term, not the physics that is left out",
-               "relative uncertainty of η_B", "", height=4.2)
+ax = runs.axes("Reheating, neutrino masses and washout stay near 1 at every precision",
+               "uncertainty of η_B, relative to η_B", "", height=4.2)
 ax.axvline(allowed, color=runs.MUTED, linewidth=1.5, linestyle=(0, (6, 4)))
-ax.text(allowed * 1.3, -0.45, f"allowed: {allowed:.1%}", color=runs.MUTED, fontsize=9, va="center")
-for colour, marker, precision in zip(runs.COLOURS, "osD", PRECISIONS, strict=True):
-    ax.semilogx([parts[precision][name]["value"] for name in names], range(len(names)), marker, color=colour,
-                markersize=8, markeredgecolor="white", markeredgewidth=1.2, label=precision)
+ax.text(allowed * 1.4, -0.6, f"allowed: {allowed:.1%}", color=runs.MUTED, fontsize=9, va="center")
+for lift, colour, marker, precision in zip((0.2, 0.0, -0.2), runs.COLOURS, "osD", PRECISIONS, strict=True):
+    ax.semilogx([parts[precision][name]["value"] for name in names], [row + lift for row in range(len(names))],
+                marker, color=colour, markersize=8, markeredgecolor="white", markeredgewidth=1.2, label=precision)
 ax.set_yticks(range(len(names)), names)
-ax.set_ylim(-0.8, len(names) - 0.4)
-ax.set_xlim(left=1e-8)
-ax.legend(frameon=False, loc="upper left");
+ax.set_ylim(-0.9, len(names) - 0.4)
+ax.set_xlim(3e-5, 3e7)
+ax.legend(frameon=False, loc="lower right");
 ```
 
 ```{code-cell} ipython3
@@ -116,15 +116,18 @@ runs.say(", ".join(exact) + ".")
 
 ## What it would take
 
-Three of the large terms do not get smaller with a finer grid:
+A finer grid does not remove the large terms.
 
 - **Subtraction scheme.** The two subtractions of arXiv:2007.08029 differ by terms that grow with the
-  cutoff. The engine's band is the cutoff here. On a band that ends far below the horizon scale, the
-  lepton number says almost nothing about the answer that does not depend on the scheme.
+  cutoff, and here the end of the band is the cutoff. At `fast` the band ends far below the horizon
+  scale, where the lepton number says almost nothing about the answer that does not depend on the
+  scheme. At `high` it reaches that scale, and the two still differ by more than the number itself.
 - **Reheating.** The engine takes the lepton number as fixed from the end of inflation to reheating.
   By the same anomaly formula almost all of the band's charge is gone by then.
 - **Neutrino masses.** The configuration has no field for them. The component is the difference
   between a massless lightest neutrino and the heaviest one that Planck allows.
+- **Washout.** The engine uses ULYSSES's density matrix. Its model with spectator processes keeps
+  another fraction of the leptons, and no model of ULYSSES has both.
 
 η_B will be published when a run passes every rule, and not before. V2's own part of the gap is on
 the page about V2.

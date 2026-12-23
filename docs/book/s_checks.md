@@ -91,7 +91,7 @@ vacuum to grow from.
 
 ## What keeps them honest
 
-- `backend/tests/unit/test_strict_checks.py` makes each check fail: it breaks what the check is about
-  and asserts the FAIL.
+- `test_strict_checks.py` in `backend/tests/unit/` makes each check fail: it breaks what the check is
+  about and asserts the FAIL.
 - `backend/audit/physics/` runs the checks through the whole pipeline. That directory is frozen:
   `golden.lock` holds its hash, and a workflow of its own stops any change of it.
