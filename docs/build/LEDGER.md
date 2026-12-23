@@ -115,6 +115,11 @@
   - Decision 13(b) is re-scoped. The second authorised R19 rebaseline fires when the cosmology fixture's result fields are replaced with what the engine actually computes (mechanism quantities and a refused η_B with its reason), together with the visualizer lane's collected W2 changes, in one rebaseline. It no longer waits for a publishable η_B.
   - Wording about other authors' papers: this repository is public. In LEDGER, evidence, the book and the preprint draft, say what our computation finds and what we could not reproduce, with numbers and the committed script. Do not write that a published equation is wrong or does not follow from another until the independent re-derivation is done, and then as "we were unable to reproduce". Add one line at the top of the w2-scout evidence marking it as unreviewed probe results. Nothing about these papers is released outside the repository (preprint, DOI, methods note) without James's sign-off.
   - **Earlier entries reworded, technical content unchanged (2026-12-21, branch `build/w1-decision23`).** Decision-by-build 29 and 33, `docs/build/lanes/{W1-p104,W1-r5-phys}.md`, the docstrings of `m4_anomaly/{adiabatic,physical,v4_route}.py` and two raw reviewer reports (`docs/build/evidence/gate1-round2/{p104-staging-fix,round5-phys}-verify.txt`, each edit marked `[reworded, Decision 23]`) now state what each paper prints, which form the code uses and what we were unable to reproduce. Every equation, number and pinning test is as before.
+- **[Decision 23, independent derivation, 2026-12-22]** (the verifier of lane W2-PHYSICS; `docs/build/evidence/P1-08.md`, the independent verifier)
+  - The verifier wrote its own program from arXiv:1702.07689's equations before it opened ours, and its own reader for Figs. 2a to 2c.
+  - It agreed: m = 5.2595e-6; onset 413528; all 1132 points of Fig. 2 left within 0.34; Ξ = 2.942e5; limits of δ at −2.542 and 0.2271; and after the instability an amplitude 2.00 times (centre) and 2.06 times (right, median) smaller than the figure's.
+  - Both were unable to reproduce that factor of 2 in the amplitude after the instability, or to find where it comes from.
+  - The upper limit of δ agrees in value (0.227 against about 0.2), not in the reason the paper's text gives.
 - **[JAMES DECISION 24, 2026-12-21] zenodo.org.** Fetch the Schmitz PLISC data in CI, pinned by record DOI and SHA-256, with the record's licence recorded (R11). No environment change.
   - With Decisions 23 and 24, James also confirmed: provider cassettes (labelled replicas until the keys exist) and the computed uncertainty budget (P1-07) proceed as described. Everything else in PROGRESS.md and LEDGER.md stands.
 - **[JAMES DECISION 25, 2026-12-21] The build loop.** docs/build/LOOP.md governs the order of work, proof and stopping from now on. It changes three things: gate rounds are bounded by severity (§5), Decision 22's daily 21:30 UTC stop is replaced (§6), and tickets are parked after three attempts (§4). PLAN.md, corrections 1–10 and Decisions 11–24 otherwise stand.
@@ -1867,6 +1872,319 @@ CLI: `bake` (JSON + Zarr, `--formula-variant`), `demo`, `serve`, `check` (now 8 
 - **[Decision-by-build 200] `live-providers.yml` keeps a recording also when a later check fails, and never one that the secret scan has not passed.** (lane W2-ROUTER, "At the merge, by the coordinator" of `docs/build/lanes/W2-router.md`)
   - **The decision.** A recording is uploaded after a failed assertion too, once the secret scan has passed it.
   - **Why.** Without this, a failed assertion after a live job lost the recording of that job.
+- **[Decision-by-build 201] η_B = −(28/79) · 7.04 · Y_L.** (lane W2-PHYSICS, P105-1 of `docs/build/lanes/W2-physics.md`)
+  - **The decision.** The code divided by 7.04 and had the other sign, a factor −49.56. The derivation is in `docs/build/evidence/P1-05.md`.
+  - **Why.** It is what the derivation gives. No published number changes: every run refuses η_B.
+  - **Pinned by.** `backend/tests/unit/test_m5_ulysses.py::test_the_conversion_is_the_derivations`, and the physics harness's two engine checks.
+- **[Decision-by-build 202] The right-handed sector is three neutrinos of one mass, `couplings.M1`; the rest is ULYSSES's or zero.** (lane W2-PHYSICS, P105-2)
+  - **The decision.** The common mass is `couplings.M1`. The splittings and angles are ULYSSES's (NuFIT 6.1). The lightest mass, the ordering and the Dirac phase are 0, normal and 0. `EtaB`'s description on the wire says so, with the size of each effect.
+  - **Why.** 2007.08029 assumes a common mass, which is PLAN's "degenerate". The configuration has no field for the other three. The workbench calls M1 the lightest sterile mass; with equal masses it is also that.
+  - **Pinned by.** `backend/tests/unit/test_m5_ulysses.py::test_what_the_configuration_does_not_say_matters_there`.
+- **[Decision-by-build 203] Two ULYSSES models, because none has all three features.** (lane W2-PHYSICS, P105-3)
+  - **The decision.** The density-matrix model (`EtaB_3DME`, with ΔN_L as the B − L start value) gives η_B. `EtaB_2RESsp`, solved in every run beside it, gives the spectator scheme difference (`Transport.washout_factor_spectators`). Both stop at 131.7 GeV.
+  - **Why.** In 3.0.2 only `EtaB_2RESsp` has spectator factors, for two right-handed neutrinos, without a density matrix, and stated for T ≪ 10⁸ GeV. A model of our own with both would not be ULYSSES's. With a massless lightest neutrino two right-handed neutrinos carry the whole washout, so the two are comparable.
+  - **Pinned by.** `backend/tests/unit/test_m5_ulysses.py::test_the_spectators_enter_as_ulysses_prints_them`.
+- **[Decision-by-build 204] η_B is the gravitational part alone.** (lane W2-PHYSICS, P105-4)
+  - **The decision.** The CP asymmetries of the decays are set to zero, and the wire description says that the decay part is left out.
+  - **Why.** At exactly equal masses ULYSSES's divide by zero, and the configuration has neither the splittings nor the phases. The equations are linear, so a decay part would add.
+  - **Pinned by.** `backend/tests/unit/test_m5_ulysses.py::test_the_arguments_are_ulyssess_own`, which also shows that everything else M5 passes is what `EtaB_3DME` passes itself.
+- **[Decision-by-build 205] A solver that did not converge has no result.** (lane W2-PHYSICS, P105-5)
+  - **The decision.** M5 reads the solver's report, which ULYSSES drops.
+  - **Why.** An unconverged number is no result (R6).
+  - **Pinned by.** `backend/tests/unit/test_m5_ulysses.py::test_a_solver_that_gives_up_has_no_result` and `::test_a_result_outside_zero_to_one_is_not_one`.
+- **[Decision-by-build 206] Five new reasons in `eta_B_refusal`, after M4's, each failing closed.** (lane W2-PHYSICS, P105-6)
+  - **The decision.** η_B is refused when: the solver gave up; M1 is not above the Hubble rate at the end of inflation; M1 < 16 T_reh; T_reh is above about 1.9e10 GeV; or T_reh is at or below the sphalerons' freeze-out.
+  - **Why.** M4's N_{R−L} = −3 holds only below the right-handed mass (2007.08029, after Eq. 2.24). Below M1 = 16 T_reh the washout depends on neutrino masses that the configuration does not give. Above about 1.9e10 GeV the ΔL = 2 washout, which ULYSSES's flavoured models do not have, can exceed 0.2 % (hep-ph/0401240 Eq. 136).
+  - **Cost.** The shipped default fails the second rule: M1 = 1e10 GeV against H = 7e12 GeV.
+  - **Pinned by.** `backend/tests/unit/test_m5_ulysses.py::test_the_reasons` (with and without ULYSSES), `::test_the_unbudgeted_washout_is_what_the_limit_says` and `::test_the_refusal_rule_reads_m5`.
+- **[Decision-by-build 207] An absent ULYSSES gives the labelled fallback; a broken one raises.** (lane W2-PHYSICS, P105-7)
+  - **The decision.** Only a missing `ulysses` package gives the 28/79 path, labelled `eta_B.path = analytic-fallback`. One that is installed and does not import raises. The images are checked for the extra.
+  - **Why.** As in `qcompass_core.gpl_runner`. Without the image check nothing would fail.
+  - **Pinned by.** `backend/tests/unit/test_m5_ulysses.py::test_a_ulysses_that_is_installed_but_broken_is_an_error` and `::test_the_images_have_ulysses`; `scripts/container_smoke.sh` runs M5 in the worker image.
+- **[Decision-by-build 208] ULYSSES is imported when M5 runs, not with the engine.** (lane W2-PHYSICS, P105-8)
+  - **The decision.** `from ucgle_f1.m5_boltzmann import UCGLE_F1` still works and imports it then.
+  - **Why.** The import takes 6 s, and the API process never needs it.
+  - **Pinned by.** `backend/tests/unit/test_m5_ulysses.py::test_importing_the_engine_does_not_import_ulysses`.
+- **[Decision-by-build 209] An uncertainty component that is missing or not computed refuses η_B.** (lane W2-PHYSICS, P107-1)
+  - **The decision.** `budget.EXPECTED` lists the 17 components a budget must have. There is no default, no floor and no constant left.
+  - **Why.** All zeros add up to 0, and nothing adds up to NaN.
+  - **Pinned by.** `backend/tests/unit/test_uncertainty_budget.py::test_each_component_can_refuse`, `::test_a_missing_component_refuses` and `::test_there_is_no_floor_and_no_constant`.
+- **[Decision-by-build 210] The scheme difference is V3's Sec. 3.1 against its Sec. 3.2, on the run's own modes.** (lane W2-PHYSICS, P107-2)
+  - **The decision.** Λ is the top of the run's band. The UV terms come from V3's order-8 expansion, with the background's derivatives up to the sixth from the field equations. No cutoff is chosen or scanned (Decision 23).
+  - **Cost.** The Gauss–Bonnet functions are left out of the order-6 and order-8 terms, an error of relative size δ_T.
+  - **Pinned by.** `backend/tests/unit/test_uncertainty_budget.py::test_the_scheme_difference_is_minimal_against_adiabatic`, `::test_the_uv_terms_are_the_expansions` (V3 Eq. 3.21 in de Sitter) and `::test_the_expansion_of_the_background` (power-law inflation, exact).
+- **[Decision-by-build 211] The k-grid component is 4/3 of what one halving changes.** (lane W2-PHYSICS, P107-3)
+  - **The decision.** The run keeps its own grid for n_L.
+  - **Why.** 4/3 of the difference is the trapezoid rule's error; the raw difference is a quarter too small.
+  - **Pinned by.** `backend/tests/unit/test_uncertainty_budget.py::test_the_budget_follows_the_k_grid`.
+- **[Decision-by-build 212] Four components go beyond PLAN's list.** (lane W2-PHYSICS, P107-4)
+  - **The decision.** "UV end of the k band" (the UV rule's own number; the rule stays), "reheating" (the charge M4's formula loses between the end of inflation and T_reh), "washout" (ULYSSES's spectator model against its density matrix) and "neutrino masses" (to the edge of Planck's Σm < 0.12 eV).
+  - **Why.** Without them the total would leave out known errors above 0.5 %. "reheating" is the condition Decision-by-build 82 sets for ever lifting the UV refusal. No configuration gives neutrino masses, so the range is a published bound and not a percentage of ours.
+  - **Pinned by.** `backend/tests/unit/test_uncertainty_budget.py::test_the_charge_that_is_gone_at_reheating` and `backend/tests/unit/test_m5_ulysses.py::test_m5s_components_are_what_ulysses_gives`.
+- **[Decision-by-build 213] The budget is the last reason.** (lane W2-PHYSICS, P107-5)
+  - **The decision.** The rules before it keep their order. The UV rule's text now ends with the budget and its largest components. M3's drift alone above 0.5 % still refuses early.
+  - **Why.** The earlier rules say that a number is wrong or stands for nothing; the budget says how uncertain a number is that passed them.
+  - **Pinned by.** `backend/tests/unit/test_m4_units_and_refusal.py::test_eta_b_refusal_rule`, `backend/tests/unit/test_m5_ulysses.py::test_the_refusal_rule_reads_m5` and `backend/tests/unit/test_uncertainty_budget.py::test_the_fixtures_eta_b_is_refused_on_its_computed_budget`.
+- **[Decision-by-build 214] `RunConfig.inputUncertainties` holds one standard deviation per input, by dotted path, in the input's own unit.** (lane W2-PHYSICS, P107-6)
+  - **The decision.** Only inputs η_B depends on are accepted; others are a 422. The stated ones are drawn together (16 seeded Sobol' points). An input not stated counts 0 and its row says "taken as exact". The cosmology manifest carries the field too.
+  - **Pinned by.** `backend/tests/unit/test_uncertainty_budget.py::test_a_run_propagates_what_its_configuration_states`, `::test_an_input_without_a_stated_uncertainty_is_exact_and_says_so` and `::test_a_statement_that_means_nothing_is_refused`.
+- **[Decision-by-build 215] The budget's five numbers are nullable on the wire.** (lane W2-PHYSICS, P107-7)
+  - **The decision.** A term with an uncomputed part is null, not the sum of the rest.
+  - **Why.** This replaces W2-base's "every value of `eta_B.budget` is a number", which held because the values were constants.
+  - **Pinned by.** `backend/tests/unit/test_uncertainty_budget.py::test_an_undefined_budget_survives_the_wire`.
+- **[Decision-by-build 216] S5 passes within the smaller of the budget and 1e-4.** (lane W2-PHYSICS, P107-8)
+  - **Why.** The two routes share what makes the budget large.
+  - **Pinned by.** the verdicts in `backend/tests/unit/test_m4_v4_route.py::test_v4_route_agrees_with_m4_within_the_budget_on_kawai_kim`.
+- **[Decision-by-build 217] In a run that is refused anyway, M3 stops a mode that needs too many evaluations and escalates none.** (lane W2-PHYSICS, P107-9, as corrected after the verification)
+  - **The decision.** In a run whose tensor sector is refused, M3 stops a mode after 10,000 evaluations plus 200 per radian of its free wave. Its α, β and those of the later modes are NaN and the reason is in `diverged`. A run that is not refused has no limit.
+  - **Why.** The number a mode needs depends on the potential. The first version limited every run, and refused valid runs at `high` with a ripple on the potential.
+  - **Pinned by.** `backend/tests/unit/test_tensor_validity.py::test_an_extreme_coupling_ends`, `::test_a_mode_that_uses_up_its_evaluations_has_no_value`, `::test_no_published_run_meets_the_limit` and `::test_a_rippled_potential_is_solved_to_the_end`.
+- **[Decision-by-build 218] The Gauss–Bonnet truncation is the larger of the old rule and a first-order integral with the exact coefficients.** (lane W2-PHYSICS, P107-10)
+  - **Why.** It is never below the old estimate, so F_GB is refused in every case it was, and in the one the residual names.
+  - **Pinned by.** `backend/tests/unit/test_tensor_validity.py::test_the_truncation_estimate_is_not_below_the_error`.
+- **[Decision-by-build 219] M3's basis change goes to P1-08.** (lane W2-PHYSICS, P107-11)
+  - **The decision.** The code comments say P1-08. P1-08 then left M3's basis as it is (Decision-by-build 228).
+  - **Why.** The ledger had routed it to P1-07, but PLAN's P1-07 text does not have it, M3 does not enter η_B, and P1-08 needs the paper's own basis (1702.07689 Eq. 13).
+  - **Pinned by.** the lane notes name no test.
+- **[Decision-by-build 220] The paper's model lives in a module of its own that no run imports.** (lane W2-PHYSICS, P108-1)
+  - **The decision.** `m7_infer/benchmarks/kawai_kim.py` holds it. The engine's ξ stays linear and first order (Decision 11).
+  - **Why.** The model's ξ(φ) grows by 180 over the engine's window and is of order 1 at the end of inflation; no `RunConfig` can hold it.
+  - **Pinned by.** `backend/tests/unit/test_kawai_kim_benchmark.py::test_no_run_imports_the_benchmark` and `backend/tests/unit/test_v2_known_gap.py::test_the_paper_s_couplings_are_refused`.
+- **[Decision-by-build 221] Λ comes from V/(24π²ε_V) at 60 e-folds before the end of the solution with the Gauss–Bonnet term.** (lane W2-PHYSICS, P108-2)
+  - **The decision.** The paper prints no formula; this is the one `natural.py` has used since Decision 11, so it was fixed before the comparison.
+  - **Cost.** The other usual choice gives a mass 0.3 % smaller.
+  - **Pinned by.** `backend/tests/unit/test_kawai_kim_benchmark.py::test_the_mass_scale` and `::test_fig_1`.
+- **[Decision-by-build 222] The paper's figures are read from the vector files of its arXiv source, not by eye.** (lane W2-PHYSICS, P108-3)
+  - **The decision.** `backend/scripts/kk_figures.py` checks the files' SHA-256 and prints the block that `kawai_kim_v2.yaml` holds.
+  - **Pinned by.** the comparison itself: Fig. 1 to 0.1 % (`backend/tests/unit/test_kawai_kim_benchmark.py::test_fig_1`).
+- **[Decision-by-build 223] The benchmark module keeps the modes in Eq. 13's normalisation, 1/(2√ω).** (lane W2-PHYSICS, P108-4)
+  - **The decision.** M4 uses the Wronskian's, 1/√(2ω).
+  - **Why.** The comparison is with what the paper prints. The earlier probe had used the other normalisation and found −2 where Eq. 18 prints −1.
+  - **Pinned by.** `backend/tests/unit/test_kawai_kim_benchmark.py`.
+- **[Decision-by-build 224] One mismatch with the paper is left: a factor of 2 in the amplitude after the instability.** (lane W2-PHYSICS, P108-5)
+  - **The decision.** It is pinned as a mismatch, with a text that says it has to be edited when it is understood. The upper limit of δ is no mismatch in value any more.
+  - **Why.** We were unable to reproduce that factor. The left panel of Fig. 2, the same mode up to t = 4.5e5, we reproduce to 0.3.
+  - **Pinned by.** `backend/tests/unit/test_kawai_kim_benchmark.py::test_a_mismatch_the_amplitude_after_the_instability` and `::test_the_range_of_delta`.
+- **[Decision-by-build 225] A check's `value` is the quantity its `tolerance` is for.** (lane W2-PHYSICS, P108-6)
+  - **The decision.** S2 and S3 give a relative difference; the size of the asymmetry and F_GB moved to the notes.
+  - **Why.** The assistant's `explain_audit` prints the two side by side.
+  - **Pinned by.** `backend/tests/unit/test_strict_checks.py::test_a_value_is_what_its_tolerance_is_for`.
+- **[Decision-by-build 226] S2 and S3 compare M3 with first-order integrals over M2's trajectory.** (lane W2-PHYSICS, P108-7)
+  - **The decision.** `couplings.first_order_beta` shares the background and the coupling functions with M3, not its solver. The tolerance is what M3's solver may be off (1e-4, Decision-by-build 234) plus the size of the second order.
+  - **Pinned by.** `backend/tests/unit/test_strict_checks.py::test_s2_fails_without_the_right_asymmetry` and `::test_s3_sees_a_gauss_bonnet_part_that_does_not_belong`.
+- **[Decision-by-build 227] S2 passes for θ_grav = 0.** (lane W2-PHYSICS, P108-8)
+  - **The decision.** Any asymmetry there now fails.
+  - **Why.** No asymmetry is the right answer there; the check failed it before.
+  - **Pinned by.** `backend/tests/unit/test_strict_checks.py::test_s2_without_a_chern_simons_term`.
+- **[Decision-by-build 228] S11 fails on every shipped configuration, and M3 is not changed.** (lane W2-PHYSICS, P108-9)
+  - **The decision.** M3 starts all modes at one conformal time, and 2 of 8, 5 of 16 and 25 of 64 are outside the horizon there. The check now says so. M3's basis, which P1-07 handed over (Decision-by-build 219), stays.
+  - **Why.** The code said so in a comment while the check passed. Outside the horizon a mode has ω² < 0, so the paper's basis has no β for most of M3's band, and with −a″/a F_GB would measure the expansion.
+  - **Cost.** A start inside the horizon for every mode needs a start per mode. No ticket asks for it.
+  - **Pinned by.** `backend/tests/unit/test_strict_checks.py::test_s11_and_s12_are_about_every_mode`.
+- **[Decision-by-build 229] S10 also wants no ghost at any momentum below the Planck mass.** (lane W2-PHYSICS, P108-10)
+  - **The decision.** Its second reference is arXiv:1911.02657, so θ_grav/f̂_a has to be under about 2.2e5 for the benchmark potential; the shipped one is 190. F_GB is not refused on it.
+  - **Why.** The run's own band is far below the ghost.
+  - **Pinned by.** `backend/tests/unit/test_strict_checks.py::test_s10_wants_no_ghost_below_the_planck_mass`.
+- **[Decision-by-build 230] S8 is the conversion and S14 the 10 % comparison.** (lane W2-PHYSICS, P108-11, as corrected after the verification)
+  - **The decision.** S8 writes the factor out from the papers' numbers and does not use M5's. S14 compares with the observed value to 10 %. A refused η_B fails both. `OBSERVED_ETA_B` moved from `m8_agent/runs.py` to `m7_infer/audit.py`.
+  - **Why.** Both had a band seven or eight decades wide. The first form of S8 compared M5 with M5.
+  - **Pinned by.** `backend/tests/unit/test_strict_checks.py::test_s8_checks_the_conversion`, `::test_s8_does_not_use_m5s_conversion` and `::test_s14_is_ten_per_cent`.
+- **[Decision-by-build 231] S13 compares M6's χ(f) with the first-order integral of its Chern–Simons source over the trajectory, to 10 %.** (lane W2-PHYSICS, P108-12, as corrected after the verification)
+  - **The decision.** `couplings.first_order_chirality` gives the expected value. For a constant Θ it is −πΘ/16, the first order of 2007.08029 Eq. 2.20. The shipped run is 1.5 % off, the worst of ten potentials 3.3 %.
+  - **Why.** The first version used −πΘ/16 at horizon crossing for every potential and failed right spectra.
+  - **Pinned by.** `backend/tests/unit/test_strict_checks.py::test_s13_checks_sign_and_size_of_the_chirality`, `::test_s13_passes_a_right_spectrum_of_any_potential` and `::test_s13_sees_modes_that_start_too_late_for_a_ripple`.
+- **[Decision-by-build 232] The xfail of the V2 adapter test is strict.** (lane W2-PHYSICS, P108-13)
+  - **The decision.** The test stays (R4); if it ever passes, the suite says so.
+  - **Pinned by.** `backend/tests/test_qcompass_adapter.py::test_v2_eta_b_matches_fixture_byte_for_byte` (`strict=True`).
+- **[Decision-by-build 233] A locked reference value has to be in its own printed text.** (lane W2-PHYSICS, P108-14)
+  - **The decision.** Four values of 0 or 1 that a paper gives in words have a `reading`. Locked files changed: `0907.5424`, `1702.07689`, `2007.08029`, `2112.02444` (one line each, no value) and `SHA256SUMS`.
+  - **Pinned by.** `backend/tests/unit/test_physics_verify.py::test_a_locked_value_must_be_what_the_paper_prints`.
+- **[Decision-by-build 234] A check's tolerance holds for every run that is published, not for the shipped configuration only.** (lane W2-PHYSICS, P108-15 and "The repair after the verification")
+  - **The decision.** Where a check could not know its own subject well enough, the check or the solver got better. M3 solves a mode again at rtol 1e-12 when S1 needs it, and has `standard`'s solver tolerance at `fast` too. S2 and S3 take the midpoints and extrapolate, and allow M3's solver 1e-4 of |β|². S7 interpolates ln ρ_φ.
+  - **Why.** The first tolerances were measured on the shipped configuration and failed valid runs elsewhere: 8 of 154 valid runs of a random scan failed S2 or S3 with a solver allowance of 1e-5.
+  - **Pinned by.** `backend/tests/unit/test_strict_checks.py::test_s1_to_s3_pass_on_any_run_that_is_published` and `::test_s7_follows_a_fast_decay`.
+- **[Decision-by-build 235] F_GB is refused when the trajectory's samples do not hold a feature of the potential.** (lane W2-PHYSICS, "At the merge, by the coordinator")
+  - **The decision.** Where the coefficients have a feature at all, `couplings.sampling_error` integrates F_GB again on four times as many samples, and the run is refused above the 1 % that `MAX_TRUNCATION` accepts.
+  - **Why.** F_GB was published up to 44 % wrong, with S1 to S3 passing, for a ripple that turns by more than about 3 radians between two samples. A limit on the rate would not do: a ripple that turns 5.6 radians between two samples looks like 1.3.
+  - **Cost.** A second trajectory, as long as the first, for a potential with a feature; nothing for a smooth one.
+  - **Pinned by.** `backend/tests/unit/test_tensor_validity.py::test_the_sampling_error_is_the_error_of_f_gb`, `::test_a_ripple_the_trajectory_does_not_hold_publishes_nothing` and `::test_a_smooth_potential_needs_no_second_trajectory`.
+- **[Decision-by-build 236] A refused statement of input uncertainties gets one short message.** (lane W2-PHYSICS, "At the merge, by the coordinator")
+  - **The decision.** It names five unknown inputs and counts the rest.
+  - **Why.** The answer was 16 times the length of the request.
+  - **Pinned by.** `backend/tests/unit/test_uncertainty_budget.py::test_a_refused_statement_is_not_answered_at_many_times_its_length`.
+- **[Decision-by-build 237] M6's interpolation has a seed.** (lane W2-PHYSICS, "At the merge, by the coordinator"; lane W2-VIZ, decision 40 of `docs/build/lanes/W2-viz.md`)
+  - **The decision.** `rng=0` for SciPy's `BarycentricInterpolator` in `m6_gw/sgwb.py`.
+  - **Why.** It permutes its nodes with a fresh random generator, so two runs of one configuration gave spectra that differed in the 14th digit (R17).
+  - **Pinned by.** `backend/tests/unit/test_m6_sgwb.py::test_the_same_run_has_the_same_spectrum_to_the_last_digit` and `backend/tests/test_viz_timelines.py` ("one engine, one timeline").
+- **[Decision-by-build 238] NOTICE covers ULYSSES's wheel, and the images leave NumbaQuadpack out.** (lane W2-PHYSICS, "At the merge, by the coordinator")
+  - **The decision.** NOTICE has the notices of ULYSSES and odeintw (BSD-3-Clause, whose licence the wheel leaves out). Neither image has NumbaQuadpack.
+  - **Why.** NumbaQuadpack's repository states no licence (R11). ULYSSES skips five models without it, none of them M5's, and M5's result is the same to the last digit.
+  - **Pinned by.** `backend/tests/test_notice.py::test_the_notices_of_ulysses_and_what_its_wheel_brings`, `::test_the_images_leave_out_what_has_no_licence` and `::test_m5_is_the_same_without_it`; `scripts/container_smoke.sh`.
+- **[Decision-by-build 239] A cosmology run has one visualizer page, in every build.** (lane W2-VIZ, decision 1 of `docs/build/lanes/W2-viz.md`; extends Decision-by-build 61)
+  - **The decision.** `/domains/cosmology.ucglef1/visualizer/<id>` redirects to `/visualizer/<id>` in API builds too. The page draws the run's baked timeline, or says why there is none and links to the run's Result. The API's synthetic frames are not requested.
+  - **Why.** The old card showed the frame count, τ range and terms of made-up frames under a real run's id.
+  - **Pinned by.** `src/lib/__tests__/visualizerApiMode.test.tsx` "sends the run to /visualizer/$runId and fetches no frames"; `e2e/live/workbench-live.spec.ts` "cosmology visualizers list real runs with zero fixture reads".
+- **[Decision-by-build 240] A σ distance is given only for the model the run computed.** (lane W2-VIZ, decision 2; narrows Decision-by-build 74)
+  - **The decision.** A literature row can name the problem kind it is for (`system`, today `schwinger`). Δ and σ are given only when the run is of that kind, and the page still says that the parameters must be the same for a test. A row without `system` is never scored, nor is anything when the run does not record its problem. The arithmetic is in `m8_agent/comparisons.py`.
+  - **Why.** "1 σ apart" between a 1+1D toy and a detector means nothing (R7).
+  - **Pinned by.** `src/components/__tests__/literatureComparison.test.tsx` "no distance between %s" (three cases); `backend/tests/test_comparisons.py`.
+- **[Decision-by-build 241] The bundled domain runs are in the API's shape, and are still synthetic.** (lane W2-VIZ, decision 3)
+  - **The decision.** The 22 run fixtures got `energies`, `quantities` and the problem; their old numbers are unchanged. Two labels describe systems no plugin accepts and hold no problem, which their pages say. The three gravity runs' numbers are the engine's own, to six digits.
+  - **Why.** One shape, so a fixture page runs the code a real run runs. Making up a spectrum was the alternative for gravity.
+  - **Pinned by.** `backend/tests/viz/test_run_fixtures.py`.
+- **[Decision-by-build 242] Every bundled run has a synthetic timeline that agrees with it.** (lane W2-VIZ, decision 4)
+  - **The decision.** `cosmic-forge-viz run-fixtures public/fixtures` writes 17 of the 22 from the package's own generator. Where the run states a number the frames show too, the series ends at it. It refuses a run that is not synthetic.
+  - **Why.** Gravity and statmech had none, so their panels were never seen in a fixture build; two files had an id no run has.
+  - **Pinned by.** `backend/tests/viz/test_run_fixtures.py::test_a_run_has_a_labelled_timeline_that_agrees_with_it`, `::test_a_real_run_gets_no_made_up_timeline` and `::test_the_committed_timelines_are_the_generated_ones`.
+- **[Decision-by-build 243] A quantity a frame does not carry is null, and the gravity visualizer fails closed.** (lane W2-VIZ, decision 5; extends Decision-by-build 83)
+  - **The decision.** `domainFrames.ts` no longer turns a missing number into 0, drops an entry without the value it is about, and keeps a missing learned flag unknown. An unknown flag withholds the gravity panels.
+  - **Why.** An unknown flag used to read "First-principles Hamiltonian" (R18).
+  - **Pinned by.** `src/lib/visualizer/__tests__/domainFrames.test.ts` "a quantity the frame doesn't carry is not 0"; `src/components/visualizer/panels/__tests__/gravity-guard.test.tsx`.
+- **[Decision-by-build 244] The Research page of every domain is a table of what its runs computed.** (lane W2-VIZ, decision 6)
+  - **The decision.** The newest 20 completed runs with their numbers, methods and caveats, behind the gravity guard. The particle suite stays under it for HEP and nuclear.
+  - **Why.** Five domains had only "… land in the depth pass".
+  - **Pinned by.** `src/components/research/__tests__/domainRunsTable.test.tsx`.
+- **[Decision-by-build 245] The drawings of a problem are schematic and say so.** (lane W2-VIZ, decision 7)
+  - **The decision.** Chains, grids and graphs come from the problem's parameters; the only computed thing in one is the independent set the engine returned. Nothing is drawn between the two ends of a spectrum.
+  - **Why.** The result holds only the ends.
+  - **Pinned by.** `src/components/results/__tests__/apiRuns.test.tsx` "each domain's own Result component (P4-03)".
+- **[Decision-by-build 246] The molecule viewer gets symbols and numbers, never the user's text.** (lane W2-VIZ, decision 8)
+  - **The decision.** The geometry is parsed first (`src/lib/results/geometry.ts`). A Z-matrix or ghost atom is reported as not drawn. No orbital or density is drawn.
+  - **Why.** 3Dmol evaluates callback strings and can load by URL; neither is reachable from a model's data this way. The engine returns no density.
+  - **Pinned by.** `src/components/results/__tests__/molecule.test.tsx`.
+- **[Decision-by-build 247] The visualizer tab offers completed runs, and a timeline opens at its last frame.** (lane W2-VIZ, decision 9)
+  - **Why.** A failed run has nothing to visualize. The last frame is the state the run's result is about; at the first, a convergence plot has one point.
+  - **Pinned by.** `e2e/domain-results.spec.ts` "the visualizer tab offers the completed runs, each with a timeline" and "chart lines and bars have a colour the browser can draw".
+- **[Decision-by-build 248] The bundled benchmark catalogue has the API's configurations.** (lane W2-VIZ, decision 10)
+  - **The decision.** Its natural-potential entries, and the matching `gb-off-control` run and artefact configs, take the paper's values (Decision 15). "Adshead-Martinec-Wyman", called "pure CS coupling" with ξ = 0.0042, now has ξ = 0 and says that it is not the paper's model.
+  - **Why.** They held f = 7e16 GeV, which the engine refuses.
+  - **Pinned by.** `backend/tests/test_frontend_potential_configs.py::test_a_bundled_config_inflates_long_enough_to_run`.
+- **[Decision-by-build 249] A run leaves its visualization file after it is completed, that cannot change the run, and it has limits of its own.** (lane W2-VIZ, decisions 11 and 41; 41 narrows 11)
+  - **The decision.** The job writes the HDF5 source once the result is stored and then enqueues `viz.bake`. If either step fails, the run stays completed and its page says why there is no timeline. What is left of a finished run does not count against the tenant's limit of concurrent jobs, so it is short: 120 s for the export and 120 s for the bake, a constant of the worker. An OTOC run is drawn at 128 times at most and says so; a sparse solver stops after 500 restarts and the page says that the lowest states lie too close together.
+  - **Why.** A drawing must not cost a result, and on the free plan (one job) the export would have blocked the next run. A free tenant's OTOC run of 3,000,000 steps held the worker while another tenant's run waited.
+  - **Pinned by.** `backend/tests/test_viz_timelines.py` (`test_a_run_of_a_million_steps_does_not_hold_the_worker`, `test_what_follows_a_run_has_a_time_limit_of_its_own`); `backend/tests/viz/test_export_bounds.py`; `backend/tests/test_plan_limits.py`.
+- **[Decision-by-build 250] The API serves a timeline only if it is the one the worker made.** (lane W2-VIZ, decision 12)
+  - **The decision.** A service-only table, `baked_timelines`, holds the object's path, its SHA-256, its manifest and a signed read token. The route compares the digest and answers 502 otherwise. The API still holds no service-role key (SEC-L5). The older `viz_timelines` table, which a browser may write, is not read for a computed run.
+  - **Why.** A user can write to the bucket for its own runs.
+  - **Pinned by.** `backend/tests/test_viz_timelines.py`, `backend/tests/test_db_privileges.py` and `backend/tests/test_security_gate1.py`.
+- **[Decision-by-build 251] The timeline's axis is N − N_end.** (lane W2-VIZ, decision 13; the join of M2 and M1 as Decision-by-build 281 left it)
+  - **The decision.** 0 is ε_H = 1 on M2's trajectory. The ticket names M1 for this boundary, but M1 starts after inflation, at ε_H = 1.5, so it has none. Reheating to radiation is ρ_r = ρ_φ in M1. The sphaleron phase starts at T = 131.7 GeV, the value M5 freezes at; M1's equations are solved further than its N = 30 and must agree with the run's own solution where both exist. The Provenance panel gives what the two solutions have at the seam.
+  - **Why.** The panels show the phases of one run on one axis.
+  - **Pinned by.** `backend/tests/viz/test_viz_export.py::test_phase_boundaries_are_the_engines_own_conditions`; `e2e/live/visualizer-accuracy.spec.ts`.
+- **[Decision-by-build 252] The GB window is where a mode of the run has ω² < 0.** (lane W2-VIZ, decision 14)
+  - **The decision.** A run without such a mode, the benchmark included, has no `gb_window` phase, and nothing is drawn in its place.
+  - **Pinned by.** `backend/tests/viz/test_viz_export.py::test_a_run_without_a_tachyonic_mode_has_no_gb_window` and `::test_the_gb_window_is_where_a_mode_of_the_run_is_tachyonic`.
+- **[Decision-by-build 253] n_L and n_L/s are withheld with η_B.** (lane W2-VIZ, decision 15)
+  - **The decision.** The anomaly panel shows the integrand and what share of the band's total has accumulated up to each k. It shows no cut-off line and no scan over one.
+  - **Why.** They are proportional to η_B (Decision 23: the refusal with its reason).
+  - **Pinned by.** `backend/tests/viz/test_viz_export.py::test_a_refused_eta_B_takes_every_number_proportional_to_it_along`; `src/components/visualizer/__tests__/visualizerTamper.test.tsx` "a refused η_B is never a number (Decision 23)".
+- **[Decision-by-build 254] Each run is drawn on its own abscissae.** (lane W2-VIZ, decision 16)
+  - **Why.** With two runs the panels paired values by index, so the partner's stood at this run's k, f or τ.
+  - **Pinned by.** `src/components/visualizer/__tests__/visualizerTamper.test.tsx`; `e2e/live/visualizer-accuracy.spec.ts`.
+- **[Decision-by-build 255] What the engine has no number for is said, not filled.** (lane W2-VIZ, decision 17)
+  - **The decision.** After inflation the coupling panel reads "no couplings after inflation" and the phase space "No modes here". A kernel that keeps nothing to draw gives its reason, and the page shows it.
+  - **Pinned by.** `backend/tests/test_viz_timelines.py::test_a_run_with_nothing_to_draw_says_so`; `src/components/visualizer/domain-layouts/__tests__/surface.test.tsx`.
+- **[Decision-by-build 256] A contract quantity is printed in an element that names it.** (lane W2-VIZ, decision 18)
+  - **The decision.** `data-contract` names it.
+  - **Why.** A test can then compare the page with the HDF5 file, and find a number without a name.
+  - **Pinned by.** `e2e/live/visualizer-accuracy.spec.ts`.
+- **[Decision-by-build 257] V(ψ) in the Configurator comes from M2, over the API.** (lane W2-VIZ, decision 19)
+  - **The decision.** `POST /api/qcompass/potential/preview`, built-in kinds only; a custom expression is compiled only by a run, in its own process. A build without the API draws the bundled parameter sets, which the same function computed, and says so for any other. The browser's copy of the three potentials is deleted.
+  - **Pinned by.** `backend/tests/test_potential_preview.py`; `src/components/__tests__/potential-preview-chart.test.tsx`.
+- **[Decision-by-build 258] The form no longer calls ξ = 0 inadmissible.** (lane W2-VIZ, decision 20)
+  - **The decision.** `validity.ts` is a range check on inputs and says so. A negative ξ, which the engine accepts, is still refused by the form's schema (`configSchema.ts`).
+  - **Why.** The bundled decoupling control could not be run from the page.
+  - **Pinned by.** `src/lib/__tests__/validity.test.ts`; `e2e/synthetic-fixture-badge.spec.ts` "home F1 summary: no badge for an engine run's couplings".
+- **[Decision-by-build 259] The cost badge is a measurement.** (lane W2-VIZ, decision 21)
+  - **The decision.** It shows the CPU time of the benchmark at each precision (0.19, 0.38 and 2.78 min in the lane's run), with what was measured in its title. `scripts/measure_run_cpu.py` writes it.
+  - **Why.** It showed an invented number that moved with ξ.
+  - **Pinned by.** the lane notes name no test.
+- **[Decision-by-build 260] In a local stack the buckets are a directory, in dev only.** (lane W2-VIZ, decision 22)
+  - **The decision.** `QCOMPASS_ARTIFACT_DIR` is read only with `QCOMPASS_ENV=dev`, as anonymous access is.
+  - **Pinned by.** `backend/tests/test_viz_timelines.py::test_the_local_directory_is_for_development_only`; `backend/tests/test_deploy_config.py`.
+- **[Decision-by-build 261] The detector curves ship, thinned, with their credit.** (lane W2-VIZ, decision 23; James's Decision 24)
+  - **The decision.** The record (doi:10.5281/zenodo.3689582, version v1) is CC BY 4.0, read from Zenodo's API in CI and written in the index, every CSV and `NOTICE`. We ship 1,096 of its 232,485 rows, chosen so that straight lines in log-log stay within 0.001 decades of the rest. A CI job derives the tables again from the pinned record, compares every byte, and builds each curve from the record's noise data.
+  - **Why.** The session could not reach Zenodo, so a workflow on the branch fetched the record, checked both SHA-256 and printed the thinned tables, and that text was committed.
+  - **Cost.** Thirteen curves agree with the record's noise to 0.02 decades up to three decades above their best value, the O2 network to 0.07; at the ends of the bands the difference is up to 0.22 decades.
+  - **Pinned by.** `backend/tests/viz/test_detector_sensitivity.py` (LISA from the paper's printed formulas) and the CI job `detector curves (Zenodo record)`.
+- **[Decision-by-build 262] A detector curve is drawn only beside frequencies the engine calls physical.** (lane W2-VIZ, decision 24)
+  - **The decision.** `f_Hz_is_placeholder` must be `false`, not absent. A result stored before P1-06, and the diagnostic model, get none.
+  - **Pinned by.** `src/components/__tests__/detector-curves.test.tsx`; `e2e/cosmology-regression.spec.ts`.
+- **[Decision-by-build 263] The routes for curves and comparison need the `read` scope, like the literature tables.** (lane W2-VIZ, decision 25)
+  - **Pinned by.** the two route walks (`backend/tests/test_w2_res_api.py`, `backend/audit/agent/test_a8_auth_tenancy.py`), unchanged; `backend/tests/viz/test_detector_sensitivity.py::test_the_curves_need_a_login`.
+- **[Decision-by-build 264] Which frame stands beside which is worked out in Python.** (lane W2-VIZ, decision 26)
+  - **The decision.** Also for the bundled runs (`visualizations/alignments.json`). By phase, the start and end of every shared phase coincide, and in between the fraction of the phase is equal. By axis, the same N − N_end, and none beyond the partner's timeline.
+  - **Why.** Frames were paired by their number.
+  - **Pinned by.** `backend/tests/viz/test_alignment.py`; `src/lib/__tests__/frameAlignment.test.tsx`; `e2e/visualizer-compare.spec.ts`.
+- **[Decision-by-build 265] A run shows live what the baked timeline will hold.** (lane W2-VIZ, decision 27)
+  - **The decision.** After M3 the couplings and the expansion, then the modes along τ, then what M4 to M6 add. It is not a view into the solver's steps, and `docs/protocol.md` says so. Other domains' kernels say nothing until they are done, so their stream waits and then replays.
+  - **Why.** M4 takes most of a run, so nearly all of it is there while the run works.
+  - **Pinned by.** `backend/tests/viz/test_live.py::test_the_newest_message_of_every_place_is_the_baked_timeline`.
+- **[Decision-by-build 266] The live view cannot change or hold up a run.** (lane W2-VIZ, decision 28)
+  - **The decision.** It runs in the job's process, its messages leave through a thread, and any failure in it is logged and ends it alone. The mode histories the export needs are computed once, now before M4.
+  - **Cost.** The result comes 0.6 s later at `fast` and about 4 s at `standard`, and the timeline as much sooner.
+  - **Pinned by.** `backend/tests/viz/test_live_stream.py::test_a_live_view_that_breaks_leaves_the_run_and_its_timeline_as_they_are`.
+- **[Decision-by-build 267] Live frames travel through one table, `viz_live_frames`.** (lane W2-VIZ, decision 29)
+  - **The decision.** A row per place, unlogged, service only, gone when the timeline is baked.
+  - **Why.** Rows of `job_events` are kept, every member can read them, and the run's event streams would carry the frames too.
+  - **Pinned by.** `backend/tests/viz/test_live_stream.py` and `backend/tests/test_db_privileges.py`.
+- **[Decision-by-build 268] A viewer says how many frames it has read, and the server keeps at most 128 on their way.** (lane W2-VIZ, decision 30)
+  - **Why.** A socket or a browser buffers any amount, so a slow page would fall behind instead of dropping.
+  - **Pinned by.** `backend/tests/viz/test_live_stream.py::test_a_viewer_that_stops_reading_gets_a_window_and_no_more`; `e2e/soak/visualizer-soak.spec.ts`.
+- **[Decision-by-build 269] A browser signs in on a WebSocket with subprotocols.** (lane W2-VIZ, decision 31; for the security review)
+  - **The decision.** `qcompass.v1`, `qcompass.bearer.…`, `qcompass.tenant.…`. The same check decides, the server answers with the first name only, and the token is in no URL.
+  - **Why.** A browser cannot send headers there, so a signed-in user's stream was always refused.
+  - **Pinned by.** `backend/tests/viz/test_live_stream.py::test_a_browser_signs_in_with_subprotocols`; `src/lib/__tests__/visualizerStream.test.ts` "offers the caller's token and tenant as subprotocols, never in the URL".
+- **[Decision-by-build 270] The 3D panel draws on demand.** (lane W2-VIZ, decision 32)
+  - **The decision.** The panels are drawn again only for another timeline or frame, not for every poll of the page.
+  - **Why.** The 3D panel redrew 60 times a second although nothing moved, which without a GPU kept the page's thread busy.
+  - **Pinned by.** the lane notes name no test (`frameloop="demand"` in `src/components/visualizer/lazy/phase-space-r3f.tsx`).
+- **[Decision-by-build 271] The 150 ms are measured at the browser's socket.** (lane W2-VIZ, decision 33)
+  - **The decision.** From the worker's stamp on the frame, on a page of the app that draws nothing. The figure on the visualizer's page is printed and bounded too, not claimed.
+  - **Why.** On that page messages also wait for its redraws.
+  - **Pinned by.** `e2e/live/visualizer-live.spec.ts` "from the worker to the browser in under 150 ms".
+- **[Decision-by-build 272] The golden images show synthetic timelines only.** (lane W2-VIZ, decision 34)
+  - **The decision.** They live under `e2e/golden/`, apart from the R19 baselines; `golden-images.yml` writes them on CI's browsers when dispatched.
+  - **Why.** A change of the physics then changes none.
+  - **Pinned by.** `e2e/golden/visualizer.spec.ts`; `backend/tests/viz/test_golden.py`.
+- **[Decision-by-build 273] pytest-mpl compares the figures wherever the plugin is installed.** (lane W2-VIZ, decision 35 and "After the merge, by the coordinator")
+  - **The decision.** `backend/conftest.py` sets the option `mpl` where the plugin is, not `addopts`.
+  - **Why.** Without the option pytest-mpl's tests pass on any picture. The drift alarm runs `audit/` without the plugin, and pytest stopped there on an option that nobody defines.
+  - **Pinned by.** `backend/tests/viz/test_golden.py::test_the_images_are_compared` and `::test_the_audits_run_where_the_plugin_is_not_installed`.
+- **[Decision-by-build 274] The spectrum stands at the end of inflation and is labelled "today".** (lane W2-VIZ, decision 36)
+  - **The decision.** The engine's note is shown wherever a spectrum is. If M6 alone fails, the timeline has no spectrum and `refusals.sgwb` has M6's reason.
+  - **Why.** Since P1-06 its power is fixed there; before, it stood at the end of M3's window with that label.
+  - **Pinned by.** `backend/tests/viz/test_viz_export.py`; `src/lib/__tests__/etaBDisplay.test.tsx`.
+- **[Decision-by-build 275] "Chiral GW" in the lepton panel is the chirality of the modes' power.** (lane W2-VIZ, decision 37)
+  - **The decision.** The mean of (|h₊|² − |h₋|²)/(|h₊|² + |h₋|²) over M3's grid. It is not the primordial χ, and the accuracy contract says so.
+  - **Why.** It was the asymmetry of |β|², M6's chirality until P1-06. At `fast` the benchmark would have shown −1.2·10⁻³ beside −2.4·10⁻⁸ in the spectrum's panel.
+  - **Pinned by.** `backend/tests/viz/test_viz_export.py::test_the_history_ends_at_the_runs_own_modes`.
+- **[Decision-by-build 276] A run's Result lists its signal-to-noise ratio per detector, and its curves can be drawn beside Schmitz's.** (lane W2-VIZ, decision 38)
+  - **The decision.** The engine's curves are named with their ratio and time and are off at first. `null` reads "band not covered", never 0.
+  - **Why.** The two sets differ (ratio 10 and 1 to 15 years against ratio 1 and 1 to 20 years).
+  - **Pinned by.** `src/components/results/__tests__/cosmologyResult.test.tsx`; `src/components/__tests__/detector-curves.test.tsx`.
+- **[Decision-by-build 277] The soak reads the page's heap as the least of six readings.** (lane W2-VIZ, decision 39)
+  - **The decision.** The tolerance is unchanged.
+  - **Why.** One forced collection gives now and then 4.8 to 6.4 MB more. Shown to fail on a page and on a server that keep their frames (`docs/build/evidence/P4-05.md`).
+  - **Pinned by.** `e2e/soak/visualizer-soak.spec.ts`, CI job `visualizer soak (10 minutes)`.
+- **[Decision-by-build 278] A timeline has at most 8 MiB unpacked, for every plan.** (lane W2-VIZ, decision 42)
+  - **The decision.** The plans' own limits (10 MiB to 1 GiB) count what a store takes packed and stay as they are. A larger store is not kept, and the page says why.
+  - **Why.** One request unpacked every frame: the API's memory went from 186 to 927 MB. The largest known timeline has 1.4 MB.
+  - **Pinned by.** `backend/tests/viz/test_export_bounds.py::test_a_store_over_the_limit_is_neither_written_nor_read`; `backend/tests/test_viz_timelines.py::test_a_timeline_no_server_should_unpack_is_neither_baked_nor_opened`; `backend/tests/viz/test_viz_docs.py`.
+- **[Decision-by-build 279] The page never puts a number of its own in place of a served one.** (lane W2-VIZ, decision 43)
+  - **The decision.** No floor, no ceiling, no `?? 0`. A value without a logarithm is left out of a logarithmic plot.
+  - **Why.** The Result page raised values of Ω_GW below 10⁻²⁵ to 10⁻²⁵ (R6).
+  - **Pinned by.** `src/lib/__tests__/accuracyContract.test.ts`, which reads the whole app but `store/`; `src/components/__tests__/detector-curves.test.tsx` "the spectrum is the run's own however small it gets (R6)".
+- **[Decision-by-build 280] The offline assistant's answers are written from the bundled files.** (lane W2-VIZ, decision 44)
+  - **The decision.** `scripts/gen_chat_transcripts.py` writes the nine answers. Each says that it is scripted, and they stay flagged synthetic.
+  - **Why.** They gave the old made-up results (R7). No model wrote them.
+  - **Pinned by.** `src/lib/__tests__/chatTranscripts.test.ts`; `backend/tests/viz/test_cosmology_fixtures.py::test_the_offline_assistant_says_what_the_files_say`.
+- **[Decision-by-build 281] One expansion history per run: M1 goes on from the end of M2's trajectory and reheats at the configured T_reh.** (coordinator, `docs/build/evidence/g2-background-join.md`; the matching Decision-by-build 22 names)
+  - **The decision.** `m1_background.after_inflation(H_end, T_reh)`: M1 starts with M2's H and decays at the rate with which radiation passes the field at T_reh. The configured decay rate Γ_φ is used only where T_reh cannot be reached, that is, where it needs more energy than inflation leaves; M6 and the η_B rule then refuse the run as before.
+  - **Why.** M4's dilution, M5's washout and M6's frequencies all take T_reh, and the shipped Γ_φ = 1e8 GeV and T_reh = 1.5e9 GeV do not belong together: M1 passed equality at 5.4e12 GeV and started at 1.83e-5 M_Pl where M2 ends at 2.93e-6.
+  - **Cost.** M6 joins matter to radiation at one instant and M1 lets the field decay, a difference of 0.13 e-folds whatever T_reh is. It changes no published number.
+  - **Pinned by.** `backend/tests/unit/test_m1.py` (`test_a_run_s_expansion_goes_on_from_inflation_and_reheats_at_t_reh`, `test_it_expands_by_what_m6_takes_between_inflation_and_radiation`, `test_a_t_reh_without_the_energy_for_it_has_no_expansion`); `backend/tests/unit/test_strict_checks.py::test_s4_and_s7_are_the_friedmann_equations`; `backend/tests/viz/test_viz_export.py::test_phase_boundaries_are_the_engines_own_conditions`.
+  - **Two clashes between lanes, found by the same merges.** Importing ULYSSES switched every later plot of the process to LaTeX and silenced numpy's floating-point errors; both are undone after the import (`backend/tests/unit/test_m5_ulysses.py::test_ulysses_changes_nothing_outside_m5`). The export's copy of M3's tolerance at `fast` said 1e-6 where the pipeline's is 1e-8 since P1-08 (`backend/tests/viz/test_viz_export.py::test_the_export_uses_the_pipelines_m3_settings`).
 
 ## Substitutions
 
@@ -1897,6 +2215,9 @@ CLI: `bake` (JSON + Zarr, `--formula-variant`), `demo`, `serve`, `check` (now 8 
 - **[W2-BASE, R11]** Licence gate allowlist (`scripts/licence_allowlist.toml`): `python:dynesty` 3.1.0 (`ucgle_f1[infer]`, P1-09) has no License-Expression, licence classifier or License field in its METADATA; its wheel's `licenses/LICENSE` is MIT. Read by hand.
 - **[W2-PHYSICS-GW]** GWBird and PyTransport: the P0-04 manual install, which stood only until P1-06, → runners under `gpl-runners/`, each pinned by commit in its own lock. Not the `[tool.uv.sources]` pin of plan-author correction 3: Decision-by-build 146.
 - **[W2-ROUTER, R10]** IonQ's client (P2-01): `ionq` → `ionq-core>=0.2,<0.3` (0.2.0, Apache-2.0). `ionq` 0.0.0a15 requires `pydantic<2` and cannot be installed beside the QCompass packages. It does have a licence: its wheel holds the Apache-2.0 text. Reason: Decision-by-build 168.
+- **[W2-PHYSICS]** (P1-05) One ULYSSES model with its density matrix and its spectator processes → two models, `EtaB_3DME` for η_B and `EtaB_2RESsp` for the spectator difference. No model of 3.0.2 has all three features: Decision-by-build 203.
+- **[W2-VIZ]** (P4-04) The boundary ε_H = 1 from M1, as the ticket names it → from M2's trajectory. M1 has none: Decision-by-build 251.
+- **[W2-VIZ]** `bun.lock`: es-toolkit 1.46.0 → 1.54.0 (MIT), within recharts' range. GHSA-mc5p-3gj7-h877 (high), published 2026-12-22, turned `audit:gate` red on every branch. recharts imports none of the affected `template`, and the golden images are the same with both versions.
 
 ## Conflicts
 
@@ -2758,6 +3079,264 @@ and the M8 `/ws/qcompass/...` route already use.
     - Old: the product's compile limit of 10 s applied while the test holds each compile for 4 s.
     - New: 60 s in this test. The assertions are unchanged.
     - Why the old one was wrong: it failed in four lanes at a load of 10 to 18 on 4 CPUs, never in CI; the limit has its own tests in `test_api3_submit_checks.py`.
+- **[W2-PHYSICS] ULYSSES, the computed budget and the strict checks** (lane notes `docs/build/lanes/W2-physics.md` → "Corrected tests" of P1-05, P1-07, P1-08 and "The repair after the verification"; evidence `docs/build/evidence/P1-05.md`, `P1-07.md` and `P1-08.md`). A test corrected by more than one of them has one entry.
+  - `backend/tests/unit/test_physics_verify.py::test_the_real_registry_passes_and_reports_the_known_disagreement`, now `::test_the_real_registry_passes_without_a_known_disagreement`, and `FLOORS` in the same file.
+    - Old: `len(known) == 1 and "P1-05" in known[0] and "-49.56" in known[0]`; floors of 33 recoveries, 50 engine checks, INV-080 149, INV-082 33, INV-083 57.
+    - New: no `KNOWN` line and "0 known disagreements"; floors 34 recoveries, 58 engine checks, INV-080 158, INV-082 34, INV-083 65.
+    - Why the old one was wrong: it pinned the defect P1-05 fixes. P1-08 added seven engine checks; the floors only rise.
+  - `backend/tests/unit/test_physics_verify.py::test_the_known_disagreement_must_be_removed_when_it_is_fixed`.
+    - Old: took the registry's one `KnownDisagreement`, with the right formula patched in.
+    - New: puts P1-05's entry back over the corrected engine (fails: "delete") and over the old formula, patched in (known); the old formula without the entry fails, and the real check passes.
+    - Why the old one was wrong: the registry has no such entry any more. The same three outcomes and one more.
+  - `backend/tests/unit/test_physics_verify.py::test_the_list_of_checks_is_the_registry`.
+    - Old: `len(coverage(thin, constants)) == 45 + 21`.
+    - New: `== 53 + 22` (46 + 22 after P1-05).
+    - Why the old one was wrong: checks were added; the thinned registry keeps the same ones.
+  - `backend/tests/unit/test_physics_verify.py::test_a_changed_locked_value_fails_until_it_is_relocked`.
+    - Old: relocked, the derivation disagrees.
+    - New: relocked, the printed text disagrees; with that changed too, the derivation does.
+    - Proof: tightened. The slip is caught one step earlier and the old assertion is kept as a third step.
+  - The fake run of `eta_B_refusal`'s tests: `_fake` in `backend/tests/unit/test_m4_units_and_refusal.py`, read by `::test_eta_b_refusal_rule`; the fakes of `backend/tests/unit/test_m4_v4_route.py::test_uv_share_refuses_a_sign_changing_integrand` and `backend/tests/unit/test_m5_ulysses.py::test_the_refusal_rule_reads_m5`.
+    - Old: no M5 result, no budget, no quadrature disagreement.
+    - New: M5's result, every budget component at 0 and a disagreement of 0, with new assertions on them.
+    - Proof: tightened. A run without them is now refused; no old assertion changed.
+  - `backend/tests/unit/test_run_result_optional_fields.py`: `UNFILLED`; `::test_a_field_nothing_computes_is_null`, now `::test_a_run_fills_the_field`; and `::test_a_result_stored_before_the_fields_existed_still_validates`.
+    - Old: P1-05's four fields and `eta_B.budget_components` listed as null; a field no ticket has filled reads null; the fields removed in the second test were those still null.
+    - New: each of the 11 fields is filled by a run; all 11 are removed and each reads null afterwards.
+    - Why the old one was wrong: P1-05, P1-06 and P1-07 are merged, so `UNFILLED` was empty.
+  - `backend/tests/unit/test_m4_v4_route.py::test_budget_constant_used_above_is_the_runs`, removed.
+    - Old: `_budget_total(pr).total == approx(2.45e-3, rel=1e-3)`.
+    - New: gone; `backend/tests/unit/test_uncertainty_budget.py` tests the computed budget.
+    - Why the old one was wrong: it pinned the constant P1-07 replaces.
+  - `backend/tests/unit/test_m4_v4_route.py::test_v4_route_agrees_with_m4_within_the_budget_on_kawai_kim`.
+    - Old: `budget = _budget_total(pr).total`; `s5.tolerance == budget`.
+    - New: the old 2.45e-3 stays as the bound on the disagreement; `s5.tolerance == S5_MAX == 1e-4`; five verdicts of S5 and a budget below 1e-4 are new.
+    - Why the old one was wrong: with the computed budget, `rel <= budget` could not fail.
+  - `backend/tests/unit/test_m4_v4_route.py::test_the_cross_check_fails_when_an_m4_ingredient_is_changed`.
+    - Old: `rel > 2.45e-3 and rel > 5e-3`.
+    - New: `rel > S5_MAX and rel > 5e-3`; `rel > 0.5` unchanged.
+    - Why the old one was wrong: 2.45e-3 was the budget.
+  - `backend/tests/unit/test_m4_physical.py::test_v4_cross_check_agrees_within_the_run_budget_on_kawai_kim`.
+    - Old: `budget = _budget_total(pr).total` (2.45e-3).
+    - New: `min(S5_MAX, total)` (1e-4).
+    - Proof: tightened, 25 times.
+  - `backend/tests/unit/test_m4_units_and_refusal.py::test_run_result_refuses_eta_b_while_the_uv_band_is_unconverged`.
+    - Old: `_budget_total(pr).total <= 5e-3`; `"UV" in reason`.
+    - New: `> 5e-3`; the reason starts with the UV rule's text and has the budget.
+    - Why the old one was wrong: the budget was under 0.5 % only because it was a constant.
+  - `backend/tests/unit/test_tensor_validity.py::test_the_default_run_is_inside_the_valid_range`.
+    - Old: `_budget_total(pr).total == approx(2.4515e-3)`.
+    - New: `> 1e5`, and S9 is FAIL.
+    - Why the old one was wrong: the constant again.
+  - `backend/tests/unit/test_tensor_validity.py::test_the_truncation_estimate_is_the_measured_error_of_f_gb`.
+    - Old: `_budget_total(pr).schemeSystematic >= v.truncation`.
+    - New: the budget's component `== v.truncation`; the sum is NaN.
+    - Why the old one was wrong: these runs have θ_grav = 0, so no lepton number and no relative change of one.
+  - `backend/tests/test_w2_res_api.py::test_the_uncertainty_budget_is_called_nominal_where_it_is_shown`, now `::test_a_budget_that_was_not_computed_is_not_a_number_where_it_is_shown`.
+    - Old: S9's value and S5's tolerance are 2.45e-3 and say "nominal", and so does the schema.
+    - New: without computed components S9 fails with no value and names them, S5's tolerance is 1e-4, and the schema's numbers are nullable.
+    - Why the old one was wrong: W2-RES wrote it as the interim for P1-07.
+  - `backend/tests/test_qcompass_adapter.py::test_adapter_matches_direct_pipeline_eta_b` (its reference file `test_adapter_matches_direct_pipeline_eta_b.yml`).
+    - Old: `audit_passed: 12`.
+    - New: `audit_passed: 10`.
+    - Why the old one was wrong: S9 fails on the computed budget (P1-07) and S11 on M3's start (P1-08).
+  - `backend/tests/unit/test_pipeline.py::test_build_run_result_and_audit`.
+    - Old: `summary.passed >= 7`.
+    - New: the failing checks are exactly S6, S8, S9, S11 and S14, and 10 pass.
+    - Proof: tightened. It accepted any eight failures.
+  - `backend/tests/unit/test_m4_units_and_refusal.py::test_s8_s14_do_not_publish_a_refused_eta_b`.
+    - Old: both cite `["1807.06209"]`.
+    - New: S14 does; S8 cites `["1702.07689", "2007.08029"]`.
+    - Why the old one was wrong: S8 no longer has a band around the observed value; it checks the conversion those two print.
+  - `backend/tests/test_citations.py::test_an_unverified_id_on_an_audit_check_fails`.
+    - Old: looks for S10's `["2007.08029", "2403.09373"]`.
+    - New: `["2007.08029", "1911.02657"]`.
+    - Why the old one was wrong: it quotes the source line, which changed.
+  - `backend/tests/test_qcompass_adapter.py::test_v2_eta_b_matches_fixture_byte_for_byte`.
+    - Old: `xfail(strict=False)`.
+    - New: `strict=True`, and a reason that says what P1-08 did.
+    - Proof: tightened.
+  - `backend/tests/test_known_gap_job.py::test_only_the_recorded_failure_is_green`.
+    - Old: six cases.
+    - New: eight, and an `engine.py` beside the test.
+    - Proof: cases added only.
+  - `backend/tests/unit/test_tensor_validity.py::test_the_limit_is_far_from_a_valid_run` (3 cases, removed).
+    - Old: a quarter of the limit is enough for three modes of the shipped potential.
+    - New: `::test_no_published_run_meets_the_limit` and three cases of `::test_a_rippled_potential_is_solved_to_the_end`.
+    - Why the old one was wrong: it generalised from one potential; the limit does refuse valid runs.
+  - `backend/tests/unit/test_tensor_validity.py::test_a_mode_that_uses_up_its_evaluations_has_no_value`.
+    - Old: the limit holds for any input.
+    - New: with `refused=True`; assertions unchanged.
+    - Why the old one was wrong: the limit is for refused runs.
+  - `backend/tests/unit/test_m3_convergence.py`, `LADDER`.
+    - Old: `fast`: rtol 1e-6, atol 1e-8.
+    - New: 1e-8 and 1e-10; assertions unchanged.
+    - Proof: tightened. It copies the pipeline's own settings.
+  - **One tolerance grew: S2 and S3 allow M3's solver 1e-4 of |β|², where an earlier draft of P1-08 had 1e-5** (P108-15; checks in `backend/src/ucgle_f1/m7_infer/audit.py`, held by `backend/tests/unit/test_strict_checks.py::test_s1_to_s3_pass_on_any_run_that_is_published`).
+    - Old: 1e-5.
+    - New: 1e-4.
+    - Proof: measured up to 4e-5 for ripples that the trajectory's samples resolve. In a random scan (natural, Starobinsky, power-law, rippled and stepped potentials) 8 of 154 valid runs failed S2 or S3 with 1e-5. With `standard`'s solver tolerance at `fast` too and an allowance of 1e-4, 95 valid runs passed S1, S2, S3 and S13.
+- **[W2-VIZ] Results, engine timelines, comparison and live view** (lane notes `docs/build/lanes/W2-viz.md` → "Corrected tests" of P4-03, P4-04, P4-05, "Repair after the verification" and "After the merge, by the coordinator"; `docs/build/evidence/g2-background-join.md`). Coverage is kept or raised in each, except where an entry says that a bound grew. A test corrected by more than one of them has one entry.
+  - `e2e/domain-shell-coming-online.spec.ts` (`domain shell coming online`; `${c.domain}/${c.id}: shell + coming-online card with fixture fields`; `${c.domain}: flag off → not reachable`), replaced by `e2e/domain-results.spec.ts`.
+    - Old: 3 domains, one run each: "Rich rendering coming online in a follow-up pass." visible, and the payload's keys as labels.
+    - New: 7 domains, all 22 runs, the domain's own component, every number, the panels, the shell and tabs, the flag-off 404, and no placeholder text anywhere.
+    - Why the old one was wrong: it pinned the card P4-03 removes.
+  - `e2e/visualizer-domain.spec.ts`.
+    - Old: nuclear timeline `0nbb-1plus1d-toy`; five domains.
+    - New: `ovbb-1plus1d`, the run's own id; seven domains.
+    - Why the old one was wrong: the id matched no run.
+  - `e2e/live/workbench-live.spec.ts` "cosmology visualizers list real runs with zero fixture reads".
+    - Old: `getByTestId("visualizer-coming-online")` with its synthetic label; `visualizer-run-not-found` contains "P4-04".
+    - New: the redirect, no synthetic label, the run's own six panels, and the run's Result against the stored η_B refusal, F_GB, audit and configuration. `/fixtures/formulas/F1-F7.json`, reference text of the formula panel, is allowed.
+    - Why the old one was wrong: it pinned the card and its made-up frames.
+  - `src/lib/__tests__/visualizerApiMode.test.tsx`: `maps the API's VisualizationResponse, renders, and carries the synthetic label`; the "No six-panel timeline yet (P4-04)" assertion; `streamVisualization is NOT_IMPLEMENTED and reads no fixture`; `the six-panel surface shows no stream toggle`.
+    - Old: the card's τ range `[0, 60]` and terms; the text that no timeline is stored; `rejects.toMatchObject({ code: "NOT_IMPLEMENTED" })`; no button named "stream".
+    - New: "sends the run to /visualizer/$runId and fetches no frames"; the engine's reason, and while the timeline is being made the page asks again and draws the run's own store; "streamVisualization yields the run's own frames and reads no fixture", an error message is an error, and the page follows a run and then shows its store; "a baked run's surface shows no stream toggle", with the same assertions.
+    - Why the old one was wrong: it pinned the made-up frames and the gaps these tickets close.
+  - `src/lib/visualizer/__tests__/domainFrames.test.ts` "nuclear: scalar LNV becomes the indicator, tracker stays null".
+    - Old: `fixture("0nbb-1plus1d-toy")`.
+    - New: `fixture("ovbb-1plus1d")`; assertions unchanged.
+    - Why the old one was wrong: the file is renamed.
+  - `src/components/__tests__/literatureComparison.test.tsx` `gives the distance, not a verdict on a run of another system`, now "gives the distance, not a verdict, for the model the run computed"; and `src/components/results/__tests__/apiRuns.test.tsx` "literature in other units gets no sigma".
+    - Old: a distance in σ for rows with no system, worked out by the sheet from mocked rows.
+    - New: a distance only with a matching `system`; the sheet shows the comparison the run holds, even one that is not the difference; the arithmetic is tested in `backend/tests/test_comparisons.py`.
+    - Why the old one was wrong: without a system there is no distance (Decision-by-build 240), and the browser computed a result.
+  - `src/lib/__tests__/syntheticLabels.test.tsx` `labels every bundled run and the η_B grid`, now "labels a made-up run and the η_B grid, and not what the engine computed".
+    - Old: read the scan's JSON itself; two badges for two bundled runs.
+    - New: loads it with `getScan`, as the page does, and compares; a badge on the made-up run and on the grid only.
+    - Why the old one was wrong: it passed on a page that crashed, and the first run is engine output now (Decision 23).
+  - `src/lib/__tests__/cosmologyLive.test.ts`.
+    - Old: imported `cosmologyRunResult` from the service.
+    - New: from `@/lib/results/cosmologyRun`; assertions unchanged.
+    - Why the old one was wrong: the function moved.
+  - `backend/tests/test_security_gate1.py::test_l4_visualization_requires_a_run_of_the_callers_tenant`.
+    - Old: the owner's run answers `n_frames >= 1`.
+    - New: `status == "not-baked"`.
+    - Why the old one was wrong: a run without a timeline was given made-up frames.
+  - `backend/tests/test_security_gate1.py::test_b2_visualization_frames_are_labelled_synthetic`, now `::test_b2_a_run_without_a_timeline_gets_no_stand_in_frames`.
+    - Old: frames with `synthetic: true`; on the socket a `header`.
+    - New: no frame, `synthetic: false` and a reason; on a queued run `header`, then after the idle limit `error` with `STREAM_ABORTED`; on the failed run `header`, then `end` with the reason.
+    - Why the old one was wrong: made-up frames are gone, and the stream follows a run that is not over, so `end` at once would be the fault.
+  - `backend/tests/test_domain_results.py::test_the_synthetic_visualization_carries_the_run_s_own_flags`, now `::test_the_visualization_carries_the_run_s_own_flags`.
+    - Old: flags on synthetic frames.
+    - New: flags on the frames baked from the run; a queued run has no frames.
+    - Why the old one was wrong: the frames it read were made up.
+  - `backend/tests/test_domain_results.py::test_a_gravity_result_without_the_learned_flag_stays_unflagged`.
+    - Old: the last block read synthetic frames.
+    - New: `GravityFrame()` has no flag of its own (None, so the panels stay withheld).
+    - Why the old one was wrong: the schema's default was `False`, which reads "first-principles".
+  - `backend/tests/test_path_guards.py::test_get_run_and_viz_reject_unsafe_run_id`.
+    - Old: the visualization route answers `{400, 503}`.
+    - New: 400, and the new store route too.
+    - Proof: tightened.
+  - `backend/tests/test_worker_queue.py::test_provenance_is_a_row_and_a_run_artifacts_object`.
+    - Old: exactly one upload, and the run's only job.
+    - New: exactly one provenance upload, and the `qcompass.run` job.
+    - Why the old one was wrong: a run now also uploads its visualization file and has a `viz.bake` job.
+  - `backend/audit/agent/test_a7_qcompass_routes.py::test_visualization_endpoint_returns_typed_timeline`.
+    - Old: frames for a run that had not run; then a `hep` run (Schwinger, L = 4).
+    - New: the worker computes and bakes the run first, `status: "baked"`, `synthetic: false`, the frames' fields as before; a chemistry run (H₂, FCI), the assertions the same but for the domain's name.
+    - Why the old one was wrong: the frames were made up; the drift alarm's environment has one domain plugin, chemistry.
+  - `backend/tests/test_api_hardening.py::test_openapi_document_is_valid_and_every_route_is_typed`.
+    - Old: every 2xx body is typed JSON, an event stream or text.
+    - New: or exactly a binary `application/zip`, which only the store route declares, or exactly `text/csv` as a string.
+    - Why the old one was wrong: two new kinds of answer, both declared in the document.
+  - `backend/tests/unit/test_natural_benchmark.py::test_fixture_carries_the_benchmark_parameters`.
+    - Old: `synthetic is True`.
+    - New: `False`, with the script that computed it; the benchmark's parameters unchanged.
+    - Why the old one was wrong: the run is engine output (Decision 23).
+  - `src/lib/__tests__/syntheticFixtures.test.ts`: `public/fixtures/runs/kawai-kim-natural.json carries "synthetic": true`; `the flag survives the run-fixture schema the cosmology loaders use`; `runs/${f}: hand-written results carry "synthetic": true through the run schema`.
+    - Old: all four cosmology runs and every artefact say `synthetic: true`.
+    - New: the three F1 runs and their files are listed by name; they must say `false`, name the script that computed them and hold the refusal. Frame numbers (`alignments.json`) and published detector tables with their DOI, paper and licence are accepted; a table without them is refused.
+    - Why the old one was wrong: Decision 23, and two new kinds of file.
+  - `src/lib/__tests__/cosmologyFixtureBadges.test.ts` `the /visualizer loader badges every listed run: each timeline is flagged`, now "the /visualizer loader badges the made-up timelines, and no engine output".
+    - Old: a badge on every bundled cosmology run.
+    - New: none on the three engine runs, one on each demo and on the failed run.
+    - Why the old one was wrong: Decision 23.
+  - `e2e/synthetic-fixture-badge.spec.ts`: `cosmology synthetic fixture badge (Decision 13a)`; `cosmology synthetic fixture badges (Decision 16)`; `cosmology run page header shows the badge`; `cosmology run list row shows the badge`; `home-page F1 summary of the fixture's numbers shows the badge`; `${run}: run list card and run header show the badge`; `every card is badged, the demo timelines included, and so is a demo's own page`; `home F1 summary badges a flagged run's couplings and drops it once edited`.
+    - Old: the badge on the three F1 runs; seven badges on the list.
+    - New: "${run} is the engine's: no badge, the refused η_B and how it was made"; "every made-up card is badged, and so is a demo's own page" (four); "home F1 summary: no badge for an engine run's couplings". The rule that the summary is badged while the form holds a made-up run's couplings is in `cosmologyFixtureBadges.test.ts`, "the home summary is badged while the form holds a made-up run's couplings, and only then".
+    - Why the old one was wrong: the three runs are engine output (Decision 23).
+  - `src/lib/__tests__/etaB.test.ts` `a fixture's finite η_B is published as is`, now "a finite η_B is published as is", with `cosmologyResult.test.tsx` and `e2e/domain-results.spec.ts`.
+    - Old: the bundled run's η_B is 6.10·10⁻¹⁰.
+    - New: the bundled run's is the engine's refusal; a published value is tested on one written into the test (5.5·10⁻¹⁰).
+    - Why the old one was wrong: that number was the observed one, not a result.
+  - `src/lib/__tests__/etaBDisplay.test.tsx`: `the run list reads a fixture as before and a refused run with its reason`; `an unflagged spectrum (bundled fixtures) gets no placeholder note`; `keeps 'f [Hz]' for unflagged data (bundled fixtures)`.
+    - Old: the bundled run shows η_B = 6.10e-10, and its spectrum has no flag.
+    - New: "the run list reads a published η_B as a number and a refused one with its reason"; "a spectrum without the flag gets no placeholder note"; "keeps 'f [Hz]' for unflagged data"; and "a bundled run is engine output: physical frequencies, and the engine's note".
+    - Why the old one was wrong: the bundled runs are engine output (Decision 23).
+  - The bundled runs computed again with P1-06: `backend/tests/viz/test_cosmology_fixtures.py`, `etaBDisplay.test.tsx` and `cosmologyResult.test.tsx`.
+    - Old: the flag `f_Hz_is_placeholder` is `True` and the page says "placeholder".
+    - New: the flag is `False`, the frequencies are the engine's grid, twelve curves with ratios below 0.01, the page has the engine's note and no "placeholder".
+    - Why the old one was wrong: it described the runs before P1-06.
+  - `e2e/cosmology-regression.spec.ts` and `e2e/domain-results.spec.ts` "a run's Result shows its values, spectrum, audit and comparisons".
+    - Old: "τ (e-folds)", "integrand · running ∫", colours from h₊ and h₋ of the JSON; "end of M3's window"; one curve on the Result.
+    - New: "N − N_end (e-folds)", the new caption, the refusal, no "synthetic", colours from the frame's own chirality; "today", the engine's note, the spectrum and three detector curves; four curves, the note, six ratios and a fifth curve on demand.
+    - Why the old one was wrong: the page draws engine output, and P1-06 gives the spectrum.
+  - `src/lib/__tests__/potentialEvaluator.test.ts`, deleted: `samples the grid the vectors were computed on`; `matches M2 for ${c.kind} ${JSON.stringify(c.params)}`; `covers each built-in kind's Configurator default`; `draws Decision 15's natural default as a curve, not a flat line`; `converts GeV with the engine's M_Pl (configDefaults.json units)`; `the series has no finite value for f = 0 or μ = 0 (what the chart would draw)`; `has nothing to say for the defaults and every M2 vector`.
+    - Old: the browser's V(ψ) against M2's vectors.
+    - New: `backend/tests/test_potential_preview.py` (the route against the formulas), `backend/tests/test_potential_vectors.py` (the vectors, their defaults and the engine's M_Pl) and `src/components/__tests__/potential-preview-chart.test.tsx` (what is drawn is what the engine sent; "holds each built-in kind's Configurator default"; "has nothing to say for the defaults and every bundled parameter set").
+    - Why the old one was wrong: the evaluator is gone.
+  - `src/components/__tests__/potential-preview-chart.test.tsx` `says to enter a positive μ when μ is cleared`, now "says to enter a positive μ when μ is cleared, without asking the engine"; and "names the parameter to fill in".
+    - Old: the message only; a Starobinsky M of NaN reads "no finite value".
+    - New: the message and no request; it reads "every parameter".
+    - Why the old one was wrong: the preview asks the engine now.
+  - `src/lib/__tests__/configDefaults.test.ts`.
+    - Old: two tests through `samplePotential`.
+    - New: the same two through the bundled previews.
+    - Why the old one was wrong: the evaluator is gone.
+  - `src/lib/__tests__/validity.test.ts`: `flags ξ ≤ 0 as a hard error` and `warns on unusually large ξ (> 1) without erroring`.
+    - Old: `error` for ξ = 0; a warning for ξ = 5.
+    - New: "leaves the sign of ξ to the engine: ξ = 0 and ξ < 0 are not refused here"; "warns on unusually large ξ (> 1), of either sign, without erroring".
+    - Why the old one was wrong: Decision-by-build 258.
+  - `e2e/live/visualizer-accuracy.spec.ts`, numbers without a source.
+    - Old: nothing with digits outside the listed elements.
+    - New: the engine's note and the curves' citation are listed too; the note is compared word for word with the store and the run's HDF5 file.
+    - Why the old one was wrong: the note has numbers, and they are the engine's.
+  - `e2e/live/api-outage.spec.ts` "unreachable, …: the home page renders …".
+    - Old: counts requests as soon as the form is there.
+    - New: waits for the potential preview's own message first; the limit and the silence afterwards are the same.
+    - Why the old one was wrong: the home page asks for V(ψ) once, 250 ms after the form, which on a quick machine fell inside the 1.5 s of silence.
+  - `backend/tests/test_ci_actions_pinned.py::test_jobs_and_dependency_review_settings_are_unchanged`.
+    - Old: the jobs without the two of P4-05.
+    - New: and `detector-curves` and `viz-soak`; still an exact comparison.
+    - Why the old one was wrong: two jobs were added.
+  - `backend/tests/test_db_privileges.py::test_every_object_in_public_has_exactly_the_expected_privileges` (the matrix).
+    - Old: without `viz_live_frames`.
+    - New: with it (service: select, insert, update, delete).
+    - Why: a new object needs its row (Decision-by-build 63).
+  - `backend/tests/viz/test_cosmology_fixtures.py::test_a_residual_is_compared_on_the_scale_it_is_judged_by`, and `differences` of `scripts/gen_cosmology_fixtures.py`, used by `::test_the_engine_computes_the_committed_files`. **This comparison is looser than before.**
+    - Old: every number within 10⁻⁴ of itself; in the test's first form S2 and S3 changed by 0.1 % must be found.
+    - New: the residuals of S1 to S5 and S7, and the histories' end points, are compared on the scale of the tolerance they are judged by, S2 and S3 among them; the budget's residual parts on the scale of the 0.5 %; a residual that has grown is found, and a result changed by 0.1 % (5 % for a budget part) is found. Ten new assertions.
+    - Proof: they are what rounding leaves. Two of CI's runners gave S1 = 3.3·10⁻¹⁶ and 4.4·10⁻¹⁶, S5 = 1.81·10⁻⁷ and 1.70·10⁻⁷, S3 = 4.9e-9 and 5.6e-9 with 1e-4 allowed. Since P1-08 the values of S2 and S3 are the distance from a second computation, not the helicity asymmetry and F_GB.
+  - `e2e/soak/visualizer-soak.spec.ts`, the page's heap.
+    - Old: one reading per sample.
+    - New: the least of six; the limit, the medians and the quarters are the same.
+    - Proof: a run failed with "6.5 MB more" while the heap had grown by 0.8: the readings have two levels 6.3 MB apart, and heap snapshots of both hold the same 27.7 MB.
+  - `backend/tests/viz/test_viz_export.py::test_the_history_ends_at_the_runs_own_modes`. **One bound grew here too.**
+    - Old: `chiral_gw[-1] == mean(M6's chirality)`; `history_residual < 1e-12`.
+    - New: the same mean from the run's own α and β, and the sign of M6's; `< 1e-9`.
+    - Proof: M6's chirality is that of the primordial power since P1-06. Since P1-08 M3 solves a mode again at rtol 1e-12 when its norm drifts, so the stored end point is the second solution's; the history is the first's, 1.6e-10 away. `HISTORY_RTOL`, the limit for publishing, is unchanged at 1e-6.
+  - `backend/tests/viz/test_viz_export.py::test_the_manifest_says_what_was_done_and_what_the_spectrum_is` (in the lane notes, "labels the placeholder" before).
+    - Old: `stage == "end of M3's window"`, the flag equals the run's.
+    - New: `"today"`, the flag is `False`, the frame is the end of inflation, every number is the run's.
+    - Why the old one was wrong: P1-06 replaces the placeholder.
+  - `backend/tests/viz/test_live.py::test_the_end_of_the_run_sends_only_what_it_added`.
+    - Old: two frames, one with the spectrum and one with the integrand.
+    - New: one frame with both, at N − N_end = 0.
+    - Why the old one was wrong: both are of the end of inflation now.
+  - `backend/tests/viz/test_compare.py::test_two_runs_are_compared_and_their_phases_aligned`.
+    - Old: the second run differs by Γ_φ = 1e5 GeV.
+    - New: by T_reh = 1.5e5 GeV; assertions unchanged.
+    - Why the old one was wrong: Γ_φ no longer moves the phases (Decision-by-build 281).
+  - `src/lib/__tests__/chatDrawer.test.tsx` ("Summarise the audit") and `src/lib/__tests__/chatOwner.test.tsx` "while it is written, when it is cut off, after a reload, and in an API build".
+    - Old: "All 15 audit checks pass"; then "12 of 15 audit checks"; "tolerance band" not yet after 100 lines.
+    - New: the numbers are read from the bundled run's own summary (10 of 15 with the strict checks of P1-08); after 25 lines, "This answer is scripted" not yet.
+    - Why the old one was wrong: it pinned the made-up audit of a run whose own file has a blocking failure.
+  - `src/lib/__tests__/accuracyContract.test.ts`.
+    - Old: a list of views; `Math.max` and `Math.min` allowed with any argument.
+    - New: the whole app but `store/`; names are followed; a constant bound or stand-in is refused; five more examples it must find.
+    - Proof: tightened. It let the clamp of `sgwb-plot.tsx` through.
 
 ## Removals with replacement
 
@@ -3017,3 +3596,39 @@ and the M8 `/ws/qcompass/...` route already use.
   - The raise on the one chosen backend, in `decide` and `_build_decision` → `Router._first_without_drift`.
   - The calibration look-up in `QpuStore.begin` → `QpuStore.calibrated`, after the job is sent and its device known.
   - Retired devices as candidates → nothing: no job can be sent to them. Their seed price stays (R2).
+- **[W2-PHYSICS]** (lane notes `docs/build/lanes/W2-physics.md` → "Removals with replacement" of P1-05, P1-07, P1-08 and the repair; `docs/build/evidence/g2-background-join.md`)
+  - The offline stub class `UCGLE_F1` with its placeholder T_reh = 1e13 → the fallback in `transport`, which takes the run's T_reh and is labelled.
+  - `KnownDisagreement` of the harness's `sphaleron-conversion` → the same engine check, now required to hold to 1e-12.
+  - The four constants of `_budget_total` → the 17 components of `budget.py`; `_budget_total` still returns the sum. The text `BUDGET_IS_NOMINAL` went with them.
+  - `RunPipeline.run`'s unused `rng` → the seed now draws the inputs' samples.
+  - E₂ written out in `couplings.kawai_kim_equivalents` → `benchmarks.kawai_kim.coupling_derivatives`, imported inside the function.
+  - `memo._eta_b_is_refused` → `_eta_b_refusal`, for the memo's own configuration and with the reason.
+  - S14's name `_S14_NAME` and band → the 10 % comparison.
+  - `audit.primordial_chirality`, −πΘ/16 at horizon crossing → `couplings.first_order_chirality`, whose value for constant Θ it is.
+  - M1's fixed start and the configured Γ_φ as its decay rate → `after_inflation` (Decision-by-build 281). Γ_φ remains where T_reh cannot be reached.
+  - NumbaQuadpack in the two images → nothing: no model M5 uses needs it (Decision-by-build 238).
+- **[W2-VIZ]** (lane notes `docs/build/lanes/W2-viz.md` → "Removals with replacement" of P4-03, P4-04, P4-05 and the repair)
+  - `src/components/qcompass-coming-online-card.tsx` → `ValuesCard` (the same values and caveats, no footer) inside each domain's Result.
+  - The cosmology card of `/domains/cosmology.ucglef1/visualizer/$id` → `/visualizer/$runId` and the cosmology Result.
+  - `services/qcompass/visualizer.ts` `getVisualization`, `timelineFromApi`, `streamVisualization`, and `VisualizationTimeline`/`VisualizationFrame` in `lib/domains/types.ts` → `getDomainVisualization` and `openDomainStream`, which every other domain already used.
+  - `domain-layouts/cosmology-layout.tsx` → the redirect.
+  - The fixture branch of `ChemistryResult` (`energy_hartree`, …) → `energies` in the fixtures.
+  - `public/fixtures/visualizations/{0nbb-1plus1d-toy,zN-toy}.json` → `ovbb-1plus1d.json` (renamed) and `zN-lattice.json`, under the ids of their runs.
+  - "Start the backend with `cosmic-forge-viz serve`…" on an empty timeline → "No frames are stored for this run. What it computed is on its result page."
+  - The caption "ΔE_final" (last minus first, computed in the browser) → the first and last energy.
+  - The API's synthetic frames for a run (`_bake`, `synthetic-bake`) → the run's baked timeline, or the reason there is none.
+  - `public/fixtures/visualizations/{kawai-kim-natural,starobinsky-standard,gb-off-control}.json` → `.zarr.zip` files of the same names, computed.
+  - The made-up results of the three F1 runs (η_B 6.1·10⁻¹⁰, 5.78·10⁻¹⁰, 1.02·10⁻¹⁴; F_GB 0.42, 0.31, 0) → the engine's: η_B refused, F_GB 2.04·10⁻¹⁶, 1.75·10⁻¹⁸, 2.04·10⁻¹⁶.
+  - `src/lib/potentialEvaluator.ts`, its test and `__tests__/fixtures/potential-preview.m2.json` → `services/potentialPreview.ts`, the preview route and `src/lib/potential-previews.json`.
+  - `estimateCost` in `cost-badge.tsx` → `run-cpu-minutes.json`.
+  - σ, Δ and the comparability rules in `LiteratureCompareSheet.tsx`; Q − C and the 1.6 mHa verdict in `energy-comparison-card.tsx` → `m8_agent/comparisons.py`.
+  - The mean over z of the gauge plaquettes, computed in the panel → one plane at a time, chosen by the reader.
+  - Link widths of the lepton-flow diagram for a computed run → equally thin links: the four quantities have different units. The demos' widths are served with their frames.
+  - `mapFrameByPhase` and `pickFrame` in `useFrameAt.ts` → the served alignment (`cosmic_forge_viz.alignment`, `useFrameOf`).
+  - `VisualizerMasterContext` → `VisualizerPairContext`: master, partner and their alignment.
+  - The asymmetry of M3's |β|² as `lepton_flow.chiral_gw` → the chirality of the same modes' power; the run's |β|² is still its `F_GB`.
+  - `openSseStream` and the options `transport`, `totalFrames`, `fps` of `openDomainStream` → the WebSocket. The API has no SSE route for frames.
+  - The SDK's synchronous `openVisualizationStream` → the same name, now a promise of a signed-in socket.
+  - `VisualizerLayout`'s "there is no frame stream until P4-05" → `LiveRunControl`.
+  - The floor of 10⁻²⁵ in `sgwb-plot.tsx` → `onLogAxis`, as in the visualizer's panel.
+  - The nine scripted answers with made-up results → the same nine tools, from the files. The report is the JSON file that exists, not "a PDF"; the suggestion is the scan the engine's own `suggest_next_parameter_scan` makes, without a promise about the audit.
