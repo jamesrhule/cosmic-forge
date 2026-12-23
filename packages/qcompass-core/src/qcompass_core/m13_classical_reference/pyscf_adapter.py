@@ -109,7 +109,9 @@ def _full_ci(solver: Any, one: Any, two: Any, electrons: tuple[int, int], consta
     shape = tuple(comb(n, count) for count in electrons)
     diagonal = np.reshape(solver.make_hdiag(one, two, n, electrons, compress=False), shape)
     weights = (0.5 + diagonal - diagonal.min()) ** -2
-    solver.max_cycle = 400  # two states close together take long to come apart
+    # Two states close together take long to come apart, and longer with few vectors to do it in
+    # (PySCF's 12); more of them only where they are short.
+    solver.max_cycle, solver.max_space = 400, max(12, min(40, 20_000_000 // diagonal.size))
     rng = np.random.default_rng(0)
 
     lowest, state = solver.kernel(one, two, n, electrons, ecore=constant)

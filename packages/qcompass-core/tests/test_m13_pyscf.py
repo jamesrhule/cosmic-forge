@@ -74,6 +74,17 @@ def test_c2_is_not_48_mha_above_its_ground_state() -> None:
     assert found["energy"] == pytest.approx(min(five), abs=1e-7)
 
 
+def test_two_states_close_together_are_told_apart() -> None:
+    """O2 at 2 Å has two states 0.9 mHa apart, and PySCF stopped between them, 0.05 mHa too high."""
+    found = PySCFAdapter().compute({"atom": "O 0 0 0; O 0 0 2.0", "basis": "sto-3g", "method": "fci"})
+    from pyscf import fci
+
+    electronic = electronic_problem({"atom": "O 0 0 0; O 0 0 2.0", "basis": "sto-3g"})
+    _, dense = fci.direct_spin1.pspace(*electronic.hamiltonian.arrays(), 10, (8, 8), np=2025)
+    exact = float(np.linalg.eigvalsh(dense)[0]) + electronic.hamiltonian.nuclear_repulsion
+    assert found["energy"] == pytest.approx(exact, abs=1e-7)
+
+
 def test_a_full_ci_that_never_stays_has_no_energy(monkeypatch: pytest.MonkeyPatch) -> None:
     from pyscf import fci
 
