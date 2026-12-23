@@ -255,3 +255,63 @@ def test_a_bad_fcidump_is_refused(tmp_path: Path) -> None:
     for index, message in [((3, 1, 0, 0), "refers to orbital 3"), ((1, 1, 1, 0), "orbitals count from 1")]:
         with pytest.raises(HamiltonianFormatError, match=message):
             FCIDUMP(norb=2, nelec=2, ms2=0, integrals=[(1.0, *index)]).arrays()
+    for value in (np.nan, np.inf):
+        with pytest.raises(HamiltonianFormatError, match="not a finite number"):
+            FCIDUMP(norb=2, nelec=2, ms2=0, integrals=[(value, 1, 1, 0, 0)]).arrays()
+
+
+# Two orbitals for each spin. Read as one set of orbitals, the later sections replace the earlier.
+_UNRESTRICTED = """
+ 0.9 1 1 1 1
+ 0.2 2 1 2 1
+ 0.0 0 0 0 0
+ 0.8 1 1 1 1
+ 0.1 2 1 2 1
+ 0.0 0 0 0 0
+ 0.7 1 1 1 1
+ 0.0 0 0 0 0
+ -1.5 1 1 0 0
+ 0.0 0 0 0 0
+ -1.2 1 1 0 0
+ 0.0 0 0 0 0
+ 0.4 0 0 0 0
+"""
+
+
+@pytest.mark.parametrize("flag", ["IUHF=1", "UHF=.TRUE.", "uhf = t", "IGENERAL=1", "ITGENERAL=1", "TREL=.TRUE."])
+def test_orbitals_that_differ_by_spin_are_refused_by_the_header(flag: str, tmp_path: Path) -> None:
+    """The reader's integrals are of one set of real orbitals; a file of others is another Hamiltonian."""
+    path = tmp_path / "FCIDUMP"
+    path.write_text(f"&FCI NORB=2,NELEC=2,MS2=0,ORBSYM=1,1,ISYM=1,{flag},\n &END\n 0.9 1 1 1 1\n 0.4 0 0 0 0\n")
+    with pytest.raises(HamiltonianFormatError, match="one set of real orbitals"):
+        read_fcidump(path)
+
+
+def test_sections_for_each_spin_are_refused_without_a_flag(tmp_path: Path) -> None:
+    path = tmp_path / "FCIDUMP"
+    path.write_text("&FCI NORB=2,NELEC=2,MS2=0,\n &END" + _UNRESTRICTED)
+    with pytest.raises(HamiltonianFormatError, match="more than one line '0 0 0 0'"):
+        read_fcidump(path)
+
+
+def test_a_flag_that_says_no_is_read(tmp_path: Path) -> None:
+    path = tmp_path / "FCIDUMP"
+    path.write_text("&FCI NORB=2,NELEC=2,IUHF=0,UHF=.FALSE.,NPROP=1 1 1,\n &END\n 0.4 0 0 0 0\n 0.9 1 1 1 1\n")
+    found = read_fcidump(path)
+    assert found.nuclear_repulsion == 0.4 and found.integrals == [(0.9, 1, 1, 1, 1)]
+
+
+@pytest.mark.parametrize(("first", "second", "places"), [
+    ((2, 1, 2, 2), (2, 2, 1, 2), 4), ((2, 1, 0, 0), (1, 2, 0, 0), 2), ((1, 1, 1, 1), (1, 1, 1, 1), 1),
+])
+def test_no_integral_replaces_another(first: tuple[int, ...], second: tuple[int, ...], places: int) -> None:
+    """Eight orders of the indices name one integral of real orbitals. Two values for it are no such integral."""
+
+    def dump(other: float) -> FCIDUMP:
+        return FCIDUMP(norb=2, nelec=2, ms2=0, integrals=[(0.5, *first), (other, *second)])
+
+    with pytest.raises(HamiltonianFormatError, match="has the values 0.5 and 0.25"):
+        dump(0.25).arrays()
+    # A program that lists it twice, each time rounded, says the same thing twice.
+    one, two = dump(0.5 + 1e-12).arrays()
+    assert np.count_nonzero(one) + np.count_nonzero(two) == places

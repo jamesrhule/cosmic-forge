@@ -3,10 +3,16 @@
 A header (NORB, NELEC, MS2, ORBSYM, ISYM), then one integral on each line as
 ``value  i  j  k  l``, with orbitals counted from 1. Every M13 adapter solves
 an :class:`FCIDUMP`.
+
+The integrals are those of one set of real orbitals, the same for both spins, so
+that eight orders of the indices name one number. Files of other orbitals exist
+(unrestricted, spin or complex ones) and hold several numbers for one set of
+indices. They are refused, by what the header says or by the numbers.
 """
 
 from __future__ import annotations
 
+import math
 import re
 from collections.abc import Iterable
 from pathlib import Path
@@ -18,6 +24,9 @@ from pydantic import BaseModel, ConfigDict, Field
 from ..errors import HamiltonianFormatError
 
 Array = npt.NDArray[np.float64]
+
+# Two values of one integral that are apart by more are not one number that was rounded twice.
+_SAME = 1e-8
 
 
 class FCIDUMP(BaseModel):
@@ -49,11 +58,28 @@ class FCIDUMP(BaseModel):
         )
 
     def arrays(self) -> tuple[Array, Array]:
-        """``h_pq`` and ``(pq|rs)`` in full, from the eight-fold unique integrals."""
+        """``h_pq`` and ``(pq|rs)`` in full, from the eight-fold unique integrals.
+
+        Raises :class:`HamiltonianFormatError` when they are not: when one integral
+        has two values.
+        """
         n = self.norb
-        one: Array = np.zeros((n, n))
-        two: Array = np.zeros((n, n, n, n))
+        # NaN until an integral is given; what is not given is zero.
+        one: Array = np.full((n, n), np.nan)
+        two: Array = np.full((n, n, n, n), np.nan)
+
+        def new(value: float, before: float) -> float:
+            if abs(value - before) > _SAME:
+                msg = (
+                    f"The integral {' '.join(map(str, indices))} has the values {before} and {value}. Orbitals that "
+                    "differ by spin, and complex ones, are not supported."
+                )
+                raise HamiltonianFormatError(msg)
+            return value
+
         for value, *indices in self.integrals:
+            if not math.isfinite(value):
+                raise HamiltonianFormatError(f"The integral {' '.join(map(str, indices))} is not a finite number.")
             i, j, k, l_ = (x - 1 for x in indices)
             if max(i, j, k, l_) >= n:
                 msg = f"An integral refers to orbital {max(indices)}; the header says there are {n}."
@@ -61,26 +87,31 @@ class FCIDUMP(BaseModel):
             if k < 0 and l_ < 0:
                 if j < 0:
                     continue  # an orbital energy, which some programs write
-                one[i, j] = one[j, i] = value
+                one[i, j] = one[j, i] = new(value, one[i, j])
             elif min(i, j, k, l_) < 0:
                 raise HamiltonianFormatError(f"An integral has the indices {indices}; orbitals count from 1.")
             else:
+                new(value, two[i, j, k, l_])
                 for p, q in ((i, j), (j, i)):
                     for r, s in ((k, l_), (l_, k)):
                         two[p, q, r, s] = two[r, s, p, q] = value
-        return one, two
+        return np.nan_to_num(one, copy=False), np.nan_to_num(two, copy=False)
 
 
 _HEADER_END = re.compile(r"&END|/", re.IGNORECASE)
 # A value runs to the next "NAME=": ORBSYM is a list with commas in it.
 _HEADER_KV = re.compile(r"(\w+)\s*=\s*([^=]*?)[\s,]*(?=\w+\s*=|$)")
+# Unrestricted orbitals (Knowles and Handy, Molpro, block2; NECI), spin orbitals (block2), complex ones (NECI).
+_OTHER_ORBITALS = ("IUHF", "UHF", "IGENERAL", "ITGENERAL", "TREL")
+_NO = frozenset({"", "0", "F", "FALSE", ".F.", ".FALSE."})
 
 
 def read_fcidump(path: str | Path) -> FCIDUMP:
     """Parse an FCIDUMP file from disk.
 
-    Raises :class:`HamiltonianFormatError` if the header is malformed
-    or required fields are missing.
+    Raises :class:`HamiltonianFormatError` if the header is malformed,
+    required fields are missing, or the orbitals are not one real set for
+    both spins (see the module text).
     """
     text = Path(path).read_text()
     return _parse(text.splitlines())
@@ -107,9 +138,12 @@ def _parse(lines: Iterable[str]) -> FCIDUMP:
     except (KeyError, ValueError) as exc:
         msg = f"FCIDUMP header is missing required fields or has bad ones (got {fields!r})."
         raise HamiltonianFormatError(msg) from exc
+    if flags := [name for name in _OTHER_ORBITALS if fields.get(name, "").upper() not in _NO]:
+        msg = f"The FCIDUMP header has {flags[0]}={fields[flags[0]]}; only integrals of one set of real orbitals are supported."
+        raise HamiltonianFormatError(msg)
 
     integrals: list[tuple[float, int, int, int, int]] = []
-    nuclear = 0.0
+    constants: list[float] = []
     for raw in iterator:
         line = raw.strip()
         if not line:
@@ -125,9 +159,15 @@ def _parse(lines: Iterable[str]) -> FCIDUMP:
             msg = f"Bad integral line: {line!r}"
             raise HamiltonianFormatError(msg) from exc
         if (i, j, k, l_idx) == (0, 0, 0, 0):
-            nuclear = value
+            constants.append(value)
         else:
             integrals.append((value, i, j, k, l_idx))
+    if len(constants) > 1:
+        msg = (
+            "The FCIDUMP has more than one line '0 0 0 0'. That is how files with orbitals for each spin separate their "
+            "sections; only integrals of one set of real orbitals are supported."
+        )
+        raise HamiltonianFormatError(msg)
 
     return FCIDUMP(
         norb=norb,
@@ -136,7 +176,7 @@ def _parse(lines: Iterable[str]) -> FCIDUMP:
         orbsym=orbsym,
         isym=isym,
         integrals=integrals,
-        nuclear_repulsion=nuclear,
+        nuclear_repulsion=constants[0] if constants else 0.0,
     )
 
 
