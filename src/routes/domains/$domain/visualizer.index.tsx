@@ -26,6 +26,8 @@ export const Route = createFileRoute("/domains/$domain/visualizer/")({
 function VisualizerIndex() {
   const domain = resolveDomain(Route.useLoaderData().domainId);
   const runs = useServiceData(() => listRuns(domain.id), "runs", [domain.id]);
+  // A run that failed or is still going has nothing to visualize.
+  const completed = runs.state === "ready" ? runs.data.filter((r) => r.status === "completed") : [];
 
   return (
     <DomainShell domain={domain} active="visualizer">
@@ -36,9 +38,11 @@ function VisualizerIndex() {
         <ServiceErrorPanel error={runs.error} onRetry={runs.retry} />
       ) : runs.data.length === 0 ? (
         <p className="text-sm text-muted-foreground">No runs yet.</p>
+      ) : completed.length === 0 ? (
+        <p className="text-sm text-muted-foreground">None of this domain’s runs has completed.</p>
       ) : (
         <ul className="grid gap-2 sm:grid-cols-2">
-          {runs.data.map((r) => (
+          {completed.map((r) => (
             <li key={r.id}>
               <Link to="/domains/$domain/visualizer/$id" params={{ domain: domain.id, id: r.id }}>
                 <Card className="p-3 hover:bg-accent">

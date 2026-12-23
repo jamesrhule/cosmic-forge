@@ -63,7 +63,7 @@
       "synthetic": true,
       "label": "GB decoupling control",
       "arxivId": "2412.09490",
-      "description": "Same as Kawai-Kim but with \u03be\u21920 to verify the BAU vanishes. The \u03b7_B reference is synthetic.",
+      "description": "The Kawai-Kim configuration above with the Gauss-Bonnet coupling \u03be set to 0, to show what that coupling contributes. The \u03b7_B reference is synthetic.",
       "config": {
         "potential": {
           "kind": "natural",
@@ -102,7 +102,7 @@
           }
         },
         "couplings": {
-          "xi": 0.0042,
+          "xi": 0.0,
           "theta_grav": 0.45,
           "f_a": 5000000000000000.0,
           "M_star": 2.4e18,

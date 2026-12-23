@@ -9,16 +9,16 @@ export interface ValidityResult {
 }
 
 /**
- * Stub validator for a RunConfig. Today this is a coarse range check on
- * the couplings; Claude Code will replace it with the real physics
- * constraint checker (CMB priors, reheating consistency, etc.).
+ * A range check on the form's inputs, not on physics: it computes nothing and says
+ * nothing about a run. Whether a coupling is allowed is the engine's to decide
+ * (`m7_infer.couplings.TensorValidity`, S10), for either sign of ξ and for ξ = 0,
+ * which is the decoupling control.
  */
 export function checkConfigValidity(config: RunConfig): ValidityResult {
   const details: ValidityResult["details"] = [];
   const c = config.couplings;
 
-  if (c.xi <= 0) details.push(rule("xi", "error", "ξ must be positive"));
-  else if (c.xi > 1) details.push(rule("xi", "warn", "ξ unusually large (>1)"));
+  if (Math.abs(c.xi) > 1) details.push(rule("xi", "warn", "|ξ| unusually large (>1)"));
 
   if (c.theta_grav < 0 || c.theta_grav > 2 * Math.PI)
     details.push(rule("theta_grav", "error", "θ_grav out of [0, 2π]"));

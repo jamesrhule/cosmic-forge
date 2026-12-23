@@ -135,6 +135,32 @@ export class QcompassClient {
     return new globalThis.WebSocket(url, protocols);
   }
 
+  /**
+   * A socket signed in like every other call. A browser can't set headers on a
+   * WebSocket, so the token and the tenant are offered as subprotocols; the API
+   * answers with `qcompass.v1` and never repeats them. They are in no URL.
+   */
+  async openSignedWebSocket(path: string): Promise<WebSocket> {
+    const headers = await this.headers();
+    const protocols = ["qcompass.v1"];
+    const token = headers.Authorization?.replace(/^Bearer /, "");
+    if (token) protocols.push(`qcompass.bearer.${token}`);
+    const tenant = headers["X-QCompass-Tenant"];
+    if (tenant) protocols.push(`qcompass.tenant.${tenant}`);
+    const socket = this.openWebSocket(path, protocols);
+    socket.binaryType = "arraybuffer";
+    return socket;
+  }
+
+  /** GET a text body, such as a CSV. */
+  async getText(path: string): Promise<string> {
+    const resp = await this.fetchImpl(`${this.baseUrl}${path}`, {
+      headers: { ...(await this.headers()), Accept: "text/csv, text/plain" },
+    });
+    if (!resp.ok) throw await this.error(resp);
+    return resp.text();
+  }
+
   private async headers(): Promise<Record<string, string>> {
     const h: Record<string, string> = { Accept: "application/json" };
     if (this.token) h.Authorization = `Bearer ${this.token}`;

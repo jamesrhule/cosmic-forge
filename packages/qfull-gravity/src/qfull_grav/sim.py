@@ -11,6 +11,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal
 
+import numpy as np
+
 from .classical import compute_reference
 from .manifest import GravityProblem, model_domain_for_kind
 
@@ -56,6 +58,8 @@ class GravitySimulation:
             if artifacts_root is not None
             else _default_artifacts_root()
         )
+        # The spectra this object diagonalised, by run: the visualizer's, not part of a result.
+        self._eigenvalues: dict[str, np.ndarray] = {}
 
     def prepare(
         self, manifest: Manifest | dict[str, Any],
@@ -79,7 +83,9 @@ class GravitySimulation:
         self, instance: GravityInstance, backend: object,
     ) -> GravityResult:
         backend_name = getattr(backend, "name", "classical_cpu")
-        outcome = compute_reference(instance.problem)
+        kept: dict[str, np.ndarray] = {}
+        outcome = compute_reference(instance.problem, keep=kept)
+        self._eigenvalues[instance.run_id] = kept["eigenvalues"]
         classical_energy = outcome["energy"]
         classical_hash = outcome["hash"]
         classical_method = outcome["method_used"]
@@ -113,6 +119,12 @@ class GravitySimulation:
             provenance_warning=instance.problem.provenance_warning,
             model_domain=model_domain,
         )
+
+    def viz_arrays(self, instance: GravityInstance, result: GravityResult) -> dict[str, Any]:
+        """What the visualizer draws of this run (``qcompass_core.viz``)."""
+        from .viz_arrays import viz_arrays
+
+        return viz_arrays(self._eigenvalues.get(instance.run_id), result)
 
     def validate(
         self, result: GravityResult, reference: float | None,

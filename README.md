@@ -138,24 +138,29 @@ public/fixtures/
 ├─ benchmarks.json                    BenchmarkIndex
 ├─ models.json                        ModelDescriptor[]
 ├─ runs/
-│  ├─ kawai-kim-natural.json          RunResult (synthetic results, natural inflation)
-│  ├─ starobinsky-standard.json       RunResult
-│  ├─ gb-off-control.json             RunResult (decoupling check)
-│  └─ failing-run.json                RunResult (status: failed)
+│  ├─ kawai-kim-natural.json          RunResult computed by the engine (natural inflation)
+│  ├─ starobinsky-standard.json       RunResult computed by the engine
+│  ├─ gb-off-control.json             RunResult computed by the engine (decoupling check)
+│  └─ failing-run.json                RunResult (status: failed; synthetic)
 ├─ scans/xi-theta-64x64.json          ScanResult
 ├─ formulas/F1-F7.json                Equation-gallery data
 ├─ events/
 │  ├─ run-kawai-kim.jsonl             RunEvent stream
 │  └─ install-llama-8b.jsonl          InstallEvent stream
 ├─ chat/transcripts/<tool>.jsonl      AssistantEvent streams (one per ToolName)
-├─ visualizations/<run>.json          VisualizationTimeline
+├─ visualizations/<run>.zarr.zip      Timeline of an engine run: the Zarr v3 store the worker bakes
+├─ visualizations/<demo>.json         VisualizationTimeline (synthetic)
 ├─ visualizations/index.json          One line per timeline, for the /visualizer cards
 └─ artifacts/                         Sample download blobs
 ```
 
-Every file that carries a result says `"synthetic": true`, and the views label
-it (R7). `src/lib/__tests__/syntheticFixtures.test.ts` reads all of them and
-fails on a number or verdict that is not labelled.
+The three F1 runs, their timelines, artifacts and event stream are engine output:
+`scripts/gen_cosmology_fixtures.py` runs M1 to M6 and writes them, and
+`backend/tests/viz/test_cosmology_fixtures.py` runs it again and compares. Their η_B
+is the engine's refusal with its reason. Every other file that carries a result says
+`"synthetic": true`, and the views label it (R7).
+`src/lib/__tests__/syntheticFixtures.test.ts` reads all of them and fails on a number
+or verdict that is neither.
 
 To replace fixtures with real data: swap files in place — schemas in
 `src/types/domain.ts` are the contract.
@@ -226,7 +231,11 @@ HEP runs carry `particle_obs` (chiral_condensate, string_tension,
 anomaly_density). Nuclear runs carry `model_domain` + `particle_obs`.
 `gravity/runs/learned-syk.json` carries `is_learned_hamiltonian: true` and a
 non-empty `provenance_warning` (the gravity guard refuses to render
-otherwise — see `src/components/results/DomainResult.tsx`).
+otherwise — see `src/lib/results/gravityGuard.ts`). Each run has the numbers and
+the problem in the API's shape (`energies`, `quantities`,
+`payload.result.instance.problem`) and a synthetic timeline in
+`visualizations/<run>.json`; `cosmic-forge-viz run-fixtures public/fixtures`
+writes those.
 
 Cross-cutting: `literature/{lattice-qcd,nuclear}-references.json`,
 `benchmarks/particle-suite.json`, `verdict/sample-verdict.{yaml,md,yaml.json}`,
@@ -236,9 +245,11 @@ Cross-cutting: `literature/{lattice-qcd,nuclear}-references.json`,
 
 - `src/components/ProvenancePanel.tsx`, `ProvenanceWarningBanner.tsx`,
   `ModelDomainBadge.tsx`
-- `src/components/results/DomainResult.tsx` (dispatcher) +
-  `results/hep/ParticleObservablesTable.tsx` +
-  `results/nuclear/NuclearObservablesTable.tsx`
+- `src/components/results/DomainResult.tsx` (dispatcher) and one Result per
+  domain in `results/<domain>/`, on the shared `ValuesCard`, `ProblemCard` and
+  `schematics`; the molecule (`results/chemistry/Molecule3D.tsx`) is drawn by
+  3Dmol, loaded in the browser only
+- `src/components/research/domain-runs-table.tsx`
 - `src/components/research/particle-suite.tsx`
 - `src/components/LiteratureCompareSheet.tsx`
 - `src/components/configurator/QcompassManifestForm.tsx` (rjsf)
@@ -255,10 +266,6 @@ when the domain is missing or its flag is off. Cosmology routes
 
 ### Deferred (depth pass)
 
-- Rich Result/Visualizer panels for chemistry/condmat/amo/statmech
-  (currently render a fixture-driven "coming online" card).
-- 3D R3F panels per domain.
-- `3dmol@^2.4` + `zarrita@^0.5` (install when the panels needing them ship).
 - Real auth, real telemetry, mobile layouts.
 
 See `docs/frontend/qcompass-gap-audit.md` for the full audit.

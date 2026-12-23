@@ -55,6 +55,23 @@ def test_the_pyscf_adapter_refuses_an_unconverged_solver(
         PySCFAdapter().compute({"atom": "Li 0 0 0; H 0 0 1.595", "basis": "6-31g", "method": method})
 
 
+@pytest.mark.needs_pyscf
+def test_a_calculation_that_does_not_converge_again_is_not_drawn(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The visualizer runs the SCF a second time for its steps (P4-04); the run itself is over."""
+    from types import SimpleNamespace
+
+    from pyscf import scf
+    from qcompass_core.viz import NothingToDraw
+
+    from qfull_chem.viz_arrays import viz_arrays
+
+    problem = ChemistryProblem(molecule="LiH", geometry="Li 0 0 0; H 0 0 1.595", basis="sto-3g", reference="FCI")
+    done = SimpleNamespace(classical_energy=-7.88, classical_method="FCI", metadata={})
+    monkeypatch.setattr(scf.hf.SCF, "max_cycle", 1)
+    with pytest.raises(NothingToDraw, match="RHF did not converge"):
+        viz_arrays(problem, done)
+
+
 def test_every_solver_call_is_followed_by_a_convergence_check() -> None:
     """The class: a ``.kernel()`` or ``.ccsd_t()`` in a function that never reads ``converged``."""
     unchecked = []

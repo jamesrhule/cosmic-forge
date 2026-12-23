@@ -37,17 +37,18 @@ _SPARSE_MAX_N = 20
 _JT_MAX = 64
 
 
-def compute_reference(problem: GravityProblem) -> ClassicalOutcome:
+def compute_reference(problem: GravityProblem, keep: dict[str, np.ndarray] | None = None) -> ClassicalOutcome:
+    """Run the kernel. ``keep`` receives its ``eigenvalues``, which the result does not hold."""
     h = hash_payload(problem.canonical_payload())
     if problem.kind == "syk_dense":
         assert problem.syk_dense is not None
-        return _syk_dense(problem.syk_dense, h)
+        return _syk_dense(problem.syk_dense, h, keep)
     if problem.kind == "syk_sparse":
         assert problem.syk_sparse is not None
-        return _syk_sparse(problem.syk_sparse, h)
+        return _syk_sparse(problem.syk_sparse, h, keep)
     if problem.kind == "jt_matrix":
         assert problem.jt_matrix is not None
-        return _jt_matrix(problem.jt_matrix, h)
+        return _jt_matrix(problem.jt_matrix, h, keep)
     msg = f"Unsupported gravity kind: {problem.kind!r}"
     raise ClassicalReferenceError(msg)
 
@@ -126,7 +127,9 @@ def _build_syk_hamiltonian(
     return H
 
 
-def _syk_dense(p: SYKParams, canonical_hash: str) -> ClassicalOutcome:
+def _syk_dense(
+    p: SYKParams, canonical_hash: str, keep: dict[str, np.ndarray] | None = None,
+) -> ClassicalOutcome:
     if p.N > _DENSE_MAX_N:
         msg = (
             f"Dense SYK ED only supported up to N={_DENSE_MAX_N}; "
@@ -135,6 +138,8 @@ def _syk_dense(p: SYKParams, canonical_hash: str) -> ClassicalOutcome:
         raise ClassicalReferenceError(msg)
     H = _build_syk_hamiltonian(p.N, p.q, p.J, p.seed)
     eigvals = np.linalg.eigvalsh(H).real
+    if keep is not None:
+        keep["eigenvalues"] = eigvals
     sff = _spectral_form_factor(eigvals, t=1.0)
     return ClassicalOutcome(
         hash=canonical_hash,
@@ -153,7 +158,7 @@ def _syk_dense(p: SYKParams, canonical_hash: str) -> ClassicalOutcome:
 
 
 def _syk_sparse(
-    p: SparseSYKParams, canonical_hash: str,
+    p: SparseSYKParams, canonical_hash: str, keep: dict[str, np.ndarray] | None = None,
 ) -> ClassicalOutcome:
     if p.N > _SPARSE_MAX_N:
         msg = (
@@ -163,6 +168,8 @@ def _syk_sparse(
         raise ClassicalReferenceError(msg)
     H = _build_syk_hamiltonian(p.N, p.q, 1.0, p.seed, sparsity=p.sparsity)
     eigvals = np.linalg.eigvalsh(H).real
+    if keep is not None:
+        keep["eigenvalues"] = eigvals
     return ClassicalOutcome(
         hash=canonical_hash,
         energy=float(eigvals[0]),
@@ -179,7 +186,9 @@ def _syk_sparse(
     )
 
 
-def _jt_matrix(p: JTParams, canonical_hash: str) -> ClassicalOutcome:
+def _jt_matrix(
+    p: JTParams, canonical_hash: str, keep: dict[str, np.ndarray] | None = None,
+) -> ClassicalOutcome:
     if p.matrix_size > _JT_MAX:
         msg = f"JT matrix size capped at {_JT_MAX} for the bundled kernel."
         raise ClassicalReferenceError(msg)
@@ -195,6 +204,8 @@ def _jt_matrix(p: JTParams, canonical_hash: str) -> ClassicalOutcome:
         a = rng.standard_normal((n, n)) + 1j * rng.standard_normal((n, n))
         H = (a + a.conj().T) / np.sqrt(2 * n)
     eigvals = np.linalg.eigvalsh(H).real
+    if keep is not None:
+        keep["eigenvalues"] = eigvals
     return ClassicalOutcome(
         hash=canonical_hash,
         energy=float(eigvals[0]),

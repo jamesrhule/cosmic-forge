@@ -11,6 +11,8 @@
  * carrier.
  */
 
+import { onColourScale } from "@/lib/visualizer/displayTransforms";
+
 const INDIGO = [0x43 / 255, 0x38 / 255, 0xca / 255] as const;
 const AMBER = [0xd9 / 255, 0x77 / 255, 0x06 / 255] as const;
 const SLATE = [0x64 / 255, 0x74 / 255, 0x8b / 255] as const;
@@ -24,19 +26,17 @@ const KK_PALETTE: ReadonlyArray<readonly [number, number, number]> = [
   [0xdc / 255, 0x26 / 255, 0x26 / 255], // red
 ];
 
+/**
+ * Amber at −`end`, indigo at +`end`. The chirality is the engine's (`chirality` of
+ * the mode); a mode without one is neutral, not worked out here (R6).
+ */
 export function colorRgbForChirality(
-  h_plus_re: number,
-  h_plus_im: number,
-  h_minus_re: number,
-  h_minus_im: number,
+  chirality: number | null | undefined,
+  end = 1,
 ): [number, number, number] {
-  const plus = Math.hypot(h_plus_re, h_plus_im);
-  const minus = Math.hypot(h_minus_re, h_minus_im);
-  const total = plus + minus;
-  if (total < 1e-30) return [SLATE[0], SLATE[1], SLATE[2]];
-  // -1 (pure minus → amber) … +1 (pure plus → indigo)
-  const t = (plus - minus) / total;
-  return mix3(AMBER, INDIGO, (t + 1) / 2);
+  if (typeof chirality !== "number" || !Number.isFinite(chirality) || !(end > 0))
+    return [SLATE[0], SLATE[1], SLATE[2]];
+  return mix3(AMBER, INDIGO, onColourScale(chirality, end));
 }
 
 export function colorRgbForKkLevel(level: number): [number, number, number] {
@@ -44,16 +44,18 @@ export function colorRgbForKkLevel(level: number): [number, number, number] {
   return [c[0], c[1], c[2]];
 }
 
-export function colorRgbForCondensate(alphaMinusBeta: number): [number, number, number] {
+export function colorRgbForCondensate(alphaMinusBeta: number | null): [number, number, number] {
+  if (alphaMinusBeta === null) return [SLATE[0], SLATE[1], SLATE[2]];
   // Saturation grows with amplification; condensate occupation = bright indigo.
   const k = Math.tanh(Math.abs(alphaMinusBeta) / 4);
   return mix3(SLATE, INDIGO, k);
 }
 
 export function colorRgbForResonance(
-  alphaMinusBeta: number,
+  alphaMinusBeta: number | null,
   inWindow: boolean,
 ): [number, number, number] {
+  if (alphaMinusBeta === null) return [SLATE[0], SLATE[1], SLATE[2]];
   const base = inWindow ? AMBER : INDIGO;
   const k = Math.tanh(Math.abs(alphaMinusBeta) / 4);
   return mix3(SLATE, base, 0.4 + 0.6 * k);

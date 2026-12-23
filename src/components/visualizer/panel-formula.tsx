@@ -8,7 +8,7 @@ import { Math as MathBlock } from "@/components/math";
 import { EmptyPanel } from "@/components/visualizer/empty-panel";
 import { DataErrorPanel } from "@/components/data-error-panel";
 import { PanelContextMenu } from "@/components/visualizer/panel-context-menu";
-import { useVisualizerStore } from "@/store/visualizer";
+import { useFrameOf } from "@/hooks/useFrameAt";
 import { notifyServiceError, dismissServiceError, toUserError } from "@/lib/serviceErrors";
 import { cn } from "@/lib/utils";
 import { annotateLatex } from "@/lib/annotateLatex";
@@ -43,7 +43,8 @@ interface FormulaEntry {
 export function FormulaOverlay({ timelineA, timelineB }: FormulaOverlayProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const wrapperRef = useRef<HTMLDivElement | null>(null);
-  const frameIdx = useVisualizerStore((s) => s.currentFrameIndex);
+  const frameA = useFrameOf(timelineA);
+  const frameB = useFrameOf(timelineB ?? null);
 
   const {
     data: formulas,
@@ -86,10 +87,10 @@ export function FormulaOverlay({ timelineA, timelineB }: FormulaOverlayProps) {
   // Active-terms glow: read the active set from both timelines (so the
   // user sees an A↔B union when overlay is on).
   const activeTerms = useMemo(() => {
-    const a = timelineA?.frames[frameIdx]?.active_terms ?? [];
-    const b = timelineB?.frames[frameIdx]?.active_terms ?? [];
+    const a = timelineA?.frames[frameA ?? -1]?.active_terms ?? [];
+    const b = timelineB?.frames[frameB ?? -1]?.active_terms ?? [];
     return new Set([...a, ...b]);
-  }, [timelineA, timelineB, frameIdx]);
+  }, [timelineA, timelineB, frameA, frameB]);
 
   useEffect(() => {
     const el = wrapperRef.current;

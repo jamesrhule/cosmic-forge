@@ -1,17 +1,10 @@
 import { cn } from "@/lib/utils";
 
 /**
- * R7 label for domain-visualizer frames that are not computed from the run:
- * the API's synthetic bake (`source: "synthetic-bake"`, B2) or a bundled
- * fixture. One component for every domain visualizer, cosmology included.
+ * R7 label for domain-visualizer frames that are not computed from a run. The API
+ * serves none (P4-04); a build without it draws the bundled fixtures.
  */
-export function SyntheticFramesLabel({
-  source,
-  className,
-}: {
-  source?: unknown;
-  className?: string;
-}) {
+export function SyntheticFramesLabel({ className }: { className?: string }) {
   return (
     <div
       data-testid="synthetic-fixture-label"
@@ -20,9 +13,7 @@ export function SyntheticFramesLabel({
         className,
       )}
     >
-      {source === "synthetic-bake"
-        ? "Synthetic frames — not a computed result. Real-run timelines arrive with P4-04."
-        : "Synthetic fixture — illustrative frames bundled with the app, not a run result."}
+      Synthetic fixture — illustrative frames bundled with the app, not a run result.
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { defaultsForPotential, kawaiKimDefaults } from "@/lib/configDefaults";
-import { samplePotential } from "@/lib/potentialEvaluator";
+import { bundledPreview, previewParams } from "@/services/potentialPreview";
 
 // W1-PARAMS: the Configurator's defaults live in configDefaults.json, which the
 // backend test test_frontend_potential_configs.py checks against the API.
@@ -34,18 +34,21 @@ describe("Configurator defaults", () => {
   });
 
   it("previews hilltop with the configured V0 (the old fixed 1e-7 is the default)", () => {
-    const withDefault = samplePotential("hilltop", defaultsForPotential("hilltop"))!;
-    const withoutV0 = samplePotential("hilltop", { mu: 1e16, p: 4 })!;
-    expect(withDefault).toEqual(withoutV0);
-    const doubled = samplePotential("hilltop", { ...defaultsForPotential("hilltop"), V0: 2e-7 })!;
-    expect(doubled[10].V).toBe(2 * withDefault[10].V);
+    const withDefault = bundledPreview("hilltop", defaultsForPotential("hilltop"));
+    expect(withDefault).not.toBeNull();
+    expect(bundledPreview("hilltop", { mu: 1e16, p: 4 })).toEqual(withDefault);
+    // Another V0 is asked for as it is; only the engine can draw it.
+    const doubled = { ...defaultsForPotential("hilltop"), V0: 2e-7 };
+    expect(previewParams("hilltop", doubled)).toEqual(doubled);
+    expect(bundledPreview("hilltop", doubled)).toBeNull();
   });
 
   it("previews a parameter the form lacks with the Configurator default (one source)", () => {
-    const withDefaults = samplePotential("natural", defaultsForPotential("natural"))!;
-    expect(samplePotential("natural", {})).toEqual(withDefaults);
-    expect(samplePotential("starobinsky", {})).toEqual(
-      samplePotential("starobinsky", defaultsForPotential("starobinsky")),
-    );
+    for (const kind of ["natural", "starobinsky"] as const) {
+      expect(previewParams(kind, {})).toEqual(defaultsForPotential(kind));
+      const withDefaults = bundledPreview(kind, defaultsForPotential(kind));
+      expect(withDefaults).not.toBeNull();
+      expect(bundledPreview(kind, {})).toEqual(withDefaults);
+    }
   });
 });

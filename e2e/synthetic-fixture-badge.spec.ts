@@ -47,97 +47,79 @@ test.describe("synthetic fixture badge (R7)", () => {
   }
 });
 
-// Decision 13a (R7): the cosmology V2 fixture (kawai-kim-natural) carries
-// results the pipeline never computed. Its run views and the home-page F1
-// summary that shows its numbers carry the badge. Default build (no flags).
-test.describe("cosmology synthetic fixture badge (Decision 13a)", () => {
+// Decisions 13a, 16 and 23 (R7): each bundled cosmology fixture's own flag drives the
+// badge on the run list cards, the run header and the home F1 summary. The three F1
+// runs are engine output (P4-04, scripts/gen_cosmology_fixtures.py) and carry none;
+// the four demo timelines and the failed run are made up and do. Default build.
+test.describe("cosmology fixture badges (Decisions 13a, 16, 23)", () => {
   test.use({ baseURL: DEFAULT_URL });
 
-  test("cosmology run page header shows the badge", async ({ page }) => {
-    await page.goto("/visualizer/kawai-kim-natural");
-    const header = page.getByTestId("cosmology-run-header");
-    await expect(header).toBeVisible();
-    await expect(header.getByTestId("synthetic-fixture-badge")).toHaveText(LABEL);
-  });
-
-  test("cosmology run list row shows the badge", async ({ page }) => {
-    await page.goto("/visualizer");
-    const row = page.getByRole("link", { name: /kawai-kim-natural/ });
-    await expect(row.getByTestId("synthetic-fixture-badge")).toHaveText(LABEL);
-  });
-
-  test("home-page F1 summary of the fixture's numbers shows the badge", async ({ page }) => {
-    await page.goto("/");
-    const summary = page.getByTestId("f1-summary-header");
-    await expect(summary).toBeVisible();
-    await expect(summary.getByTestId("synthetic-fixture-badge")).toHaveText(LABEL);
-  });
-});
-
-// Decision 16 (R7): starobinsky-standard, gb-off-control and failing-run also
-// carry hand-written results. Each bundled cosmology run fixture's own flag
-// drives the same badge on the run list cards, the run header, and the home
-// F1 summary while it shows a flagged run's numbers. Default build.
-test.describe("cosmology synthetic fixture badges (Decision 16)", () => {
-  test.use({ baseURL: DEFAULT_URL });
-
-  for (const run of ["starobinsky-standard", "gb-off-control"]) {
-    test(`${run}: run list card and run header show the badge`, async ({ page }) => {
+  for (const run of ["kawai-kim-natural", "starobinsky-standard", "gb-off-control"]) {
+    test(`${run} is the engine's: no badge, the refused η_B and how it was made`, async ({
+      page,
+    }) => {
       await page.goto("/visualizer");
       const row = page.getByRole("link", { name: new RegExp(run) });
-      await expect(row.getByTestId("synthetic-fixture-badge")).toHaveText(LABEL);
+      await expect(row).toBeVisible();
+      await expect(row.getByTestId("synthetic-fixture-badge")).toHaveCount(0);
 
       await page.goto(`/visualizer/${run}`);
       const header = page.getByTestId("cosmology-run-header");
       await expect(header).toBeVisible();
-      await expect(header.getByTestId("synthetic-fixture-badge")).toHaveText(LABEL);
+      await expect(header.getByTestId("synthetic-fixture-badge")).toHaveCount(0);
+      await expect(page.getByTestId("lepton-flow-refusal")).toContainText("η_B not published:");
+      // The server renders the button; a click counts once the page is hydrated.
+      const made = page.getByRole("dialog");
+      await expect(async () => {
+        if (!(await made.isVisible()))
+          await page.getByRole("button", { name: "Provenance" }).click();
+        await expect(made).toContainText("ucgle_f1.m7_infer.couplings.coupling_profile", {
+          timeout: 2_000,
+        });
+      }).toPass();
     });
   }
 
-  // r2-capabilities-13: the four demo timelines have no run fixture; their own
-  // flag badges them.
-  test("every card is badged, the demo timelines included, and so is a demo's own page", async ({
-    page,
-  }) => {
+  // r2-capabilities-13: the demo timelines have no run fixture; their own flag badges them.
+  test("every made-up card is badged, and so is a demo's own page", async ({ page }) => {
     const index = fixture<Array<{ runId: string; synthetic: boolean }>>(
       "visualizations/index.json",
     );
+    const madeUp = index.filter((s) => s.synthetic).map((s) => s.runId);
+    expect(madeUp).toHaveLength(4);
     await page.goto("/visualizer");
-    for (const { runId } of index.filter((s) => s.synthetic)) {
+    for (const runId of madeUp) {
       await expect(
         page.getByRole("link", { name: new RegExp(runId) }).getByTestId("synthetic-fixture-badge"),
       ).toHaveText(LABEL);
     }
-    await expect(page.getByTestId("synthetic-fixture-badge")).toHaveCount(7);
+    await expect(page.getByTestId("synthetic-fixture-badge")).toHaveCount(4);
 
     await page.goto("/visualizer/f3-large-N-demo?runB=f5-resonance-demo");
     const header = page.getByTestId("cosmology-run-header");
     await expect(header.getByTestId("synthetic-fixture-badge")).toHaveCount(2);
+
+    // Beside an engine run only the made-up one is badged.
+    await page.goto("/visualizer/kawai-kim-natural?runB=f5-resonance-demo");
+    await expect(header.getByTestId("synthetic-fixture-badge")).toHaveCount(1);
   });
 
-  test("home F1 summary badges a flagged run's couplings and drops it once edited", async ({
-    page,
-  }) => {
+  // While the form holds a made-up run's couplings the badge is there, which no control
+  // of the page can reach exactly any more: cosmologyFixtureBadges.test.ts has the rule.
+  test("home F1 summary: no badge for an engine run's couplings", async ({ page }) => {
     await page.goto("/");
     const summary = page.getByTestId("f1-summary-header");
-    await expect(summary.getByTestId("synthetic-fixture-badge")).toHaveText(LABEL);
+    await expect(summary).toBeVisible();
+    const badge = summary.getByTestId("synthetic-fixture-badge");
+    await expect(badge).toHaveCount(0);
     await expect(page.locator("[data-panel]")).toHaveCount(3); // hydrated: a click counts now
-    // The Starobinsky benchmark's couplings are starobinsky-standard's.
-    await page.getByRole("button", { name: /Load from benchmark/ }).click();
-    await page.getByRole("button", { name: /Starobinsky R² \(standard couplings\)/ }).click();
-    await expect(summary.getByTestId("synthetic-fixture-badge")).toHaveText(LABEL);
-    // GB decoupling control: xi = 0 and gb-off-control's couplings.
-    await page.getByRole("button", { name: /Load from benchmark/ }).click();
-    await page.getByRole("button", { name: /GB decoupling control/ }).click();
-    await expect(summary.getByTestId("synthetic-fixture-badge")).toHaveText(LABEL);
-    // A ξ no bundled run carries: the summary no longer shows a fixture's
-    // numbers, so no badge (input values alone are never badged).
-    const xi = page
-      .getByText("ξ — GB / CS coupling", { exact: true })
-      .locator("xpath=..")
-      .locator('input[inputmode="decimal"]');
-    await xi.fill("0.0123");
-    await xi.blur();
-    await expect(summary.getByTestId("synthetic-fixture-badge")).toHaveCount(0);
+    // Their couplings are starobinsky-standard's and gb-off-control's.
+    for (const benchmark of [/Starobinsky R² \(standard couplings\)/, /GB decoupling control/]) {
+      await page.getByRole("button", { name: /Load from benchmark/ }).click();
+      await page.getByRole("button", { name: benchmark }).click();
+      await expect(badge).toHaveCount(0);
+    }
+    // ξ = 0 is the control and can be run (the form used to refuse it).
+    await expect(page.getByRole("button", { name: /Run simulation/ })).toBeEnabled();
   });
 });

@@ -104,6 +104,8 @@ class MetricsRegistry:
             buckets=self._AUDIT_PASS_BUCKETS,
         )
         self._touch_counter("qcompass_calibration_drift_total", {"provider": "_init"})
+        self._touch_counter("qcompass_viz_frames_sent_total", {"domain": "_init"})
+        self._touch_counter("qcompass_viz_frames_dropped_total", {"domain": "_init"})
 
     # ── recorders ─────────────────────────────────────────────
 
@@ -133,6 +135,13 @@ class MetricsRegistry:
         )
         with self._lock:
             self._counters[key] = self._counters.get(key, 0) + 1
+
+    def add_viz_frames(self, *, domain: str, sent: int = 0, dropped: int = 0) -> None:
+        """Live visualizer messages handed to viewers, and those a viewer was too slow for (P4-05)."""
+        with self._lock:
+            for name, count in (("sent", sent), ("dropped", dropped)):
+                key = (f"qcompass_viz_frames_{name}_total", _label_key({"domain": domain}))
+                self._counters[key] = self._counters.get(key, 0) + count
 
     # ── render ─────────────────────────────────────────────────
 

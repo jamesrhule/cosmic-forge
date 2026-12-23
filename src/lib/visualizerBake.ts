@@ -44,6 +44,7 @@ export function bakeTimelineBuffers(timeline: VisualizationTimeline): BakedTimel
   }
 
   const colorMode = timeline.meta.visualizationHints.particleColorMode;
+  const chiralityEnd = timeline.meta.engine?.display.chirality_scale ?? 1;
   const frames = timeline.frames;
   const maxModesRaw = frames.reduce((acc, f) => Math.max(acc, f.modes.length), 0);
   if (maxModesRaw > MAX_INSTANCES) {
@@ -72,7 +73,7 @@ export function bakeTimelineBuffers(timeline: VisualizationTimeline): BakedTimel
       pos[off + 1] = m.h_plus_re;
       pos[off + 2] = m.h_plus_im;
 
-      const rgb = colorForMode(m, colorMode);
+      const rgb = colorForMode(m, colorMode, chiralityEnd);
       col[off] = rgb[0];
       col[off + 1] = rgb[1];
       col[off + 2] = rgb[2];
@@ -96,6 +97,7 @@ export function bakeTimelineBuffers(timeline: VisualizationTimeline): BakedTimel
 function colorForMode(
   m: VisualizationModeSample,
   mode: ParticleColorMode,
+  chiralityEnd: number,
 ): [number, number, number] {
   switch (mode) {
     case "kk_level":
@@ -106,6 +108,6 @@ function colorForMode(
       return colorRgbForResonance(m.alpha_sq_minus_beta_sq, m.in_tachyonic_window);
     case "chirality":
     default:
-      return colorRgbForChirality(m.h_plus_re, m.h_plus_im, m.h_minus_re, m.h_minus_im);
+      return colorRgbForChirality(m.chirality, chiralityEnd);
   }
 }

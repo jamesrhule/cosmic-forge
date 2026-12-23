@@ -3,59 +3,47 @@
  */
 
 import type { StatmechFrame } from "../types";
+import { TraceChart } from "../TraceChart";
 
 interface Props {
   frame: StatmechFrame | null;
-  width?: number;
-  height?: number;
+  /** What is estimated, when the timeline says. */
+  label?: string;
 }
 
-export function EstimatorTrace({ frame, width = 320, height = 200 }: Props) {
+export function EstimatorTrace({ frame, label }: Props) {
   const history = frame?.history ?? [];
-  if (history.length === 0) {
+  if (!frame || history.length === 0) {
     return (
       <div className="text-sm text-muted-foreground p-4 border rounded">No estimator trace.</div>
     );
   }
-  const minV = Math.min(...history);
-  const maxV = Math.max(...history);
-  const span = Math.max(1e-9, maxV - minV);
-  const pad = 24;
-  const w = width - pad * 2;
-  const h = height - pad * 2;
-  const points = history
-    .map((v, i) => {
-      const x = pad + (i / Math.max(1, history.length - 1)) * w;
-      const y = pad + h - ((v - minV) / span) * h;
-      return `${x.toFixed(1)},${y.toFixed(1)}`;
-    })
-    .join(" ");
-  const truthY =
-    frame?.truth !== null && frame?.truth !== undefined
-      ? pad + h - ((frame.truth - minV) / span) * h
-      : null;
   return (
     <div className="space-y-2">
       <div className="text-xs text-muted-foreground">
-        Estimate {frame?.estimate?.toFixed(4)} ± {frame?.sigma?.toExponential(2)}
-        {frame?.truth !== null && frame?.truth !== undefined
-          ? ` (truth ${frame.truth.toFixed(4)})`
-          : ""}
+        {label ? `${label}: ` : "Estimate "}
+        <span data-contract="statmech.estimate">
+          {frame.estimate?.toFixed(4) ?? "not reported"}
+        </span>
+        {frame.sigma === null ? null : (
+          <>
+            {" ± "}
+            <span data-contract="statmech.sigma">{frame.sigma.toExponential(2)}</span>
+          </>
+        )}
+        {frame.truth === null ? null : (
+          <>
+            {" (target "}
+            <span data-contract="statmech.truth">{frame.truth.toFixed(4)}</span>, dashed)
+          </>
+        )}
       </div>
-      <svg width={width} height={height} role="img" aria-label="Estimator trace">
-        <polyline points={points} fill="none" stroke="hsl(160 60% 45%)" strokeWidth={1.5} />
-        {truthY !== null ? (
-          <line
-            x1={pad}
-            y1={truthY}
-            x2={pad + w}
-            y2={truthY}
-            stroke="hsl(220 70% 50%)"
-            strokeDasharray="4 2"
-            strokeOpacity={0.6}
-          />
-        ) : null}
-      </svg>
+      <TraceChart
+        values={history}
+        reference={frame.truth}
+        label="Estimator trace"
+        color="hsl(160 60% 38%)"
+      />
     </div>
   );
 }

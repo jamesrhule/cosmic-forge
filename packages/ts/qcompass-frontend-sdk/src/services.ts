@@ -159,6 +159,17 @@ export function streamRun(
   }) as AsyncGenerator<QcompassRunStreamEvent>;
 }
 
+// ── Configurator ───────────────────────────────────────────────────
+
+/** V(ψ) of a built-in potential, as M2 computes it for these parameters. */
+export function previewPotential(
+  client: QcompassClient,
+  body: JsonRequest<"/api/qcompass/potential/preview", "post">,
+  signal?: AbortSignal,
+): Promise<JsonResponse<"/api/qcompass/potential/preview", "post">> {
+  return client.postJson("/api/qcompass/potential/preview", body, { signal });
+}
+
 // ── Visualization ──────────────────────────────────────────────────
 
 export function getVisualization(
@@ -172,14 +183,47 @@ export function getVisualization(
   );
 }
 
+/** The baked timeline as one zipped Zarr v3 store; NOT_FOUND, with the reason, while there is none. */
+export function getVisualizationStore(
+  client: QcompassClient,
+  domain: string,
+  runId: string,
+): Promise<Blob> {
+  return client.getBlob(
+    `/api/qcompass/domains/${enc(domain)}/runs/${enc(runId)}/visualization/store`,
+  );
+}
+
+/** The run's frames as they are computed, or its baked ones (docs/protocol.md). */
 export function openVisualizationStream(
   client: QcompassClient,
   domain: string,
   runId: string,
-): WebSocket {
-  return client.openWebSocket(
+): Promise<WebSocket> {
+  return client.openSignedWebSocket(
     `/ws/qcompass/domains/${enc(domain)}/runs/${enc(runId)}/visualization`,
   );
+}
+
+/** Two cosmology runs: their numbers, and which frame of the second stands beside each of the first. */
+export function compareRuns(
+  client: QcompassClient,
+  first: string,
+  second: string,
+): Promise<JsonResponse<"/api/runs/compare", "get">> {
+  return client.getJson(`/api/runs/compare${query({ ids: `${first},${second}` })}`);
+}
+
+/** Published detector sensitivity curves: what there is, with source, licence and conventions. */
+export function listDetectorCurves(
+  client: QcompassClient,
+): Promise<JsonResponse<"/api/detector_sensitivity", "get">> {
+  return client.getJson("/api/detector_sensitivity");
+}
+
+/** One curve as CSV: `#` lines with its credit, then `f_Hz,h2_Omega`. */
+export function getDetectorCurve(client: QcompassClient, detector: string): Promise<string> {
+  return client.getText(`/api/detector_sensitivity/${enc(detector)}.csv`);
 }
 
 // ── Scans (`/api/qcompass/scans`; `/api/scans` is the API's alias) ─

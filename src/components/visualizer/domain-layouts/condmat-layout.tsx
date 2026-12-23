@@ -9,10 +9,10 @@ export interface CondmatDomainLayoutProps {
   frames: CondmatFrame[];
 }
 
-export function CondmatDomainLayout({ frame }: CondmatDomainLayoutProps) {
+export function CondmatDomainLayout({ manifest, frame }: CondmatDomainLayoutProps) {
   return (
     <>
-      <LatticeWithBondColors frame={frame} />
+      <LatticeWithBondColors frame={frame} strengths={manifest.metadata.labels?.bond_strengths} />
       <OtocButterflyCone frame={frame} />
       <div className="md:col-span-2">
         <SpectralHeatmap frame={frame} />

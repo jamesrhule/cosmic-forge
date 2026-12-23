@@ -99,7 +99,7 @@ export function SlaterSankey({ frame, threshold = 0.05 }: SlaterSankeyProps) {
                 {weights.map((d, i) => (
                   <Cell
                     key={d.label}
-                    fill={i === 0 ? "hsl(var(--primary))" : "hsl(var(--muted-foreground))"}
+                    fill={i === 0 ? "var(--primary)" : "var(--muted-foreground)"}
                   />
                 ))}
               </Bar>
@@ -145,7 +145,7 @@ function FlowChords({
           y1={f.i * step}
           x2={100}
           y2={f.j * step}
-          stroke="hsl(var(--primary))"
+          stroke="var(--primary)"
           strokeOpacity={Math.min(1, Math.abs(f.w) * 5)}
           strokeWidth={0.4 + Math.abs(f.w) * 2}
         />

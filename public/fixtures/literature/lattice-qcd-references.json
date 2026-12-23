@@ -6,6 +6,7 @@
     "units": "g",
     "source_label": "Buyens et al. 2014, m/g = 0",
     "arxiv_id": "1411.0020",
+    "system": "schwinger",
     "notes": "Table 2. One-flavour Schwinger model at m/g = 0: ground state, continuum limit, free condensate subtracted."
   },
   {
@@ -15,6 +16,7 @@
     "units": "g",
     "source_label": "Buyens et al. 2014, m/g = 0.125",
     "arxiv_id": "1411.0020",
+    "system": "schwinger",
     "notes": "Table 2. One-flavour Schwinger model at m/g = 0.125: ground state, continuum limit, free condensate subtracted."
   },
   {
@@ -24,6 +26,7 @@
     "units": "g",
     "source_label": "Buyens et al. 2014, m/g = 0.5",
     "arxiv_id": "1411.0020",
+    "system": "schwinger",
     "notes": "Table 2. One-flavour Schwinger model at m/g = 0.5: ground state, continuum limit, free condensate subtracted."
   }
 ]

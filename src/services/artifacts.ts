@@ -8,15 +8,16 @@ const ARTIFACTS_BY_RUN: Record<string, ArtifactRef[]> = {
       name: "sgwb_spectrum.csv",
       path: "kawai-kim/sgwb_spectrum.csv",
       mimeType: "text/csv",
-      sizeBytes: 12_480,
-      description: "Stochastic GW background, 128 log-spaced frequency bins.",
+      sizeBytes: 9_239,
+      description:
+        "The run's gravitational-wave spectrum: h²Ω_GW today and its chirality, at 131 frequencies.",
     },
     {
       runId: "kawai-kim-natural",
       name: "audit_report.json",
       path: "kawai-kim/audit_report.json",
       mimeType: "application/json",
-      sizeBytes: 7_212,
+      sizeBytes: 4_864,
       description: "Full S1–S15 audit report with references.",
     },
     {
@@ -24,7 +25,7 @@ const ARTIFACTS_BY_RUN: Record<string, ArtifactRef[]> = {
       name: "config.yaml",
       path: "kawai-kim/config.yaml",
       mimeType: "text/yaml",
-      sizeBytes: 942,
+      sizeBytes: 286,
       description: "Hydra-compatible run configuration.",
     },
   ],
@@ -34,15 +35,16 @@ const ARTIFACTS_BY_RUN: Record<string, ArtifactRef[]> = {
       name: "sgwb_spectrum.csv",
       path: "starobinsky/sgwb_spectrum.csv",
       mimeType: "text/csv",
-      sizeBytes: 11_904,
-      description: "Stochastic GW background, 128 log-spaced frequency bins.",
+      sizeBytes: 9_155,
+      description:
+        "The run's gravitational-wave spectrum: h²Ω_GW today and its chirality, at 131 frequencies.",
     },
     {
       runId: "starobinsky-standard",
       name: "config.yaml",
       path: "starobinsky/config.yaml",
       mimeType: "text/yaml",
-      sizeBytes: 882,
+      sizeBytes: 262,
       description: "Hydra-compatible run configuration.",
     },
   ],
@@ -52,7 +54,7 @@ const ARTIFACTS_BY_RUN: Record<string, ArtifactRef[]> = {
       name: "config.yaml",
       path: "gb-off/config.yaml",
       mimeType: "text/yaml",
-      sizeBytes: 870,
+      sizeBytes: 283,
       description: "Hydra-compatible run configuration (GB term disabled).",
     },
   ],
@@ -61,7 +63,7 @@ const ARTIFACTS_BY_RUN: Record<string, ArtifactRef[]> = {
 
 /** The compute API has no artefact routes yet (artefacts live in run-artifacts storage). */
 export const ARTIFACTS_UNAVAILABLE =
-  "Run artefacts are not available from the API until P4-04/P4-06 (run-artifacts listing and download).";
+  "Run artefacts are not available from the API until P4-06 (run-artifacts listing and download).";
 
 /**
  * List downloadable artifacts for a completed (or failed) run.
@@ -79,7 +81,7 @@ export async function listArtifacts(runId: string): Promise<ArtifactRef[]> {
 /**
  * Download a single artifact as a Blob. Fixture mode reads from
  * /public/fixtures/artifacts/{ref.path}; with `VITE_API_URL` it reports
- * `NOT_IMPLEMENTED` until the API serves artefacts (P4-04/P4-06).
+ * `NOT_IMPLEMENTED` until the API serves artefacts (P4-06).
  */
 export async function downloadArtifact(ref: ArtifactRef): Promise<Blob> {
   if (usesApi()) {

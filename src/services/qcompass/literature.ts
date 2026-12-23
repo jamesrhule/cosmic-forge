@@ -21,6 +21,11 @@ export interface LiteratureReference {
   source_label: string;
   arxiv_id: string;
   notes?: string;
+  /**
+   * The problem kind (`schwinger`, …) whose model this value is for. Absent for
+   * a value no domain kernel models, such as a measurement on a nucleus.
+   */
+  system?: string | null;
 }
 
 /** @endpoint GET /api/qcompass/literature/lattice-qcd */

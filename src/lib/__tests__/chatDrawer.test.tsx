@@ -154,7 +154,8 @@ describe("the assistant drawer in a fixture build (R7)", () => {
       "Fixture mode (no live backend)",
     );
     await ask("Summarise the audit");
-    expect(await screen.findByText(/All 15 audit checks pass/)).toBeTruthy();
+    // The bundled run's own audit: chatTranscripts.test.ts holds the numbers to its file.
+    expect(await screen.findByText(/12 of 15 audit checks pass/)).toBeTruthy();
     expect((await screen.findByTestId("synthetic-fixture-badge")).textContent).toBe(
       "Synthetic fixture — not a computed result",
     );

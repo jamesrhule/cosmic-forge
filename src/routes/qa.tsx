@@ -35,7 +35,7 @@ export const Route = createFileRoute("/qa")({
       if (usesApi()) {
         throw new ServiceError(
           "NOT_IMPLEMENTED",
-          "The QA harness shows the bundled demo runs. Start the dev server without VITE_API_URL to use it; Control and Research on live runs arrive with P4-03 and P4-07.",
+          "The QA harness shows the bundled demo runs. Start the dev server without VITE_API_URL to use it; A live run's spectrum and audit are on its page under /domains/cosmology.ucglef1/runs; live scans arrive with P4-07.",
         );
       }
       const [a, b, scan] = await Promise.all([
