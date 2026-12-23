@@ -72,6 +72,14 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+// The scripted answers are written from the bundled run, so its own summary says what they say.
+const SUMMARY = (
+  JSON.parse(
+    readFileSync(resolve(process.cwd(), "public/fixtures/runs/kawai-kim-natural.json"), "utf8"),
+  ) as { audit: { summary: { passed: number; total: number } } }
+).audit.summary;
+const AUDIT = `${SUMMARY.passed} of ${SUMMARY.total} audit checks`;
+
 describe("the assistant drawer in an API build", () => {
   const MISSING =
     "BLOCKED-ON-JAMES:ANTHROPIC_API_KEY; the package 'anthropic' is not installed on this server";
@@ -154,7 +162,8 @@ describe("the assistant drawer in a fixture build (R7)", () => {
       "Fixture mode (no live backend)",
     );
     await ask("Summarise the audit");
-    expect(await screen.findByText(/All 15 audit checks pass/)).toBeTruthy();
+    // The bundled run's own audit: chatTranscripts.test.ts holds the numbers to its file.
+    expect(await screen.findByText(new RegExp(`${AUDIT} pass`))).toBeTruthy();
     expect((await screen.findByTestId("synthetic-fixture-badge")).textContent).toBe(
       "Synthetic fixture — not a computed result",
     );

@@ -126,6 +126,12 @@ class CondMatSimulation:
             metadata=metadata,
         )
 
+    def viz_arrays(self, instance: CondMatInstance, result: CondMatResult) -> dict[str, Any]:
+        """What the visualizer draws of this run (``qcompass_core.viz``)."""
+        from .viz_arrays import viz_arrays
+
+        return viz_arrays(instance.problem, result)
+
     def validate(
         self, result: CondMatResult, reference: float | None,
     ) -> dict[str, Any]:

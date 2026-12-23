@@ -8,6 +8,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { formatServed } from "@/lib/visualizer/accuracyContract";
 
 interface PhaseBand {
   label: string;
@@ -16,36 +17,61 @@ interface PhaseBand {
   fill: string;
 }
 
-interface SeriesPoint {
+/** One place on the axis. `served` has the engine's numbers; the other keys, where they are drawn. */
+export interface GBWindowRow {
   tau: number;
-  frame: number;
-  bPlusA?: number;
-  bMinusA?: number;
-  xiHA?: number;
-  bPlusB?: number;
-  bMinusB?: number;
-  xiHB?: number;
+  /** The master's frame at this place; none for a partner's point. */
+  frame?: number;
+  served: Record<string, number | null>;
+  [series: string]: number | null | undefined | Record<string, number | null>;
+}
+
+export interface GBWindowSeries {
+  key: string;
+  name?: string;
+  stroke: string;
+  width: number;
+  dash?: string;
+  partner?: boolean;
 }
 
 export interface GBWindowChartProps {
   width: number;
   height: number;
-  data: SeriesPoint[];
+  data: GBWindowRow[];
+  series: GBWindowSeries[];
   phaseBands: PhaseBand[];
   currentTau: number;
-  hasPartner: boolean;
+  /** Where the partner run stands on the axis now. */
+  partnerTau: number | null;
+  axisLabel: string;
+  axisName: string;
+  /** Places and labels of a logarithmic axis; `null` for a linear one. */
+  ticks: Array<{ at: number; label: string }> | null;
+  logarithmic: boolean;
   onSeek: (frame: number) => void;
 }
+
+const TICK = {
+  fontSize: 11,
+  fontFamily: "var(--font-mono)",
+  fill: "var(--color-muted-foreground)",
+};
 
 export default function GBWindowChart({
   width,
   height,
   data,
+  series,
   phaseBands,
   currentTau,
-  hasPartner,
+  partnerTau,
+  axisLabel,
+  axisName,
+  ticks,
   onSeek,
 }: GBWindowChartProps) {
+  const labels = new Map((ticks ?? []).map((t) => [t.at, t.label]));
   return (
     <LineChart
       width={width}
@@ -67,26 +93,27 @@ export default function GBWindowChart({
         dataKey="tau"
         type="number"
         domain={["dataMin", "dataMax"]}
-        tick={{
-          fontSize: 11,
-          fontFamily: "var(--font-mono)",
-          fill: "var(--color-muted-foreground)",
-        }}
+        tick={TICK}
+        tickFormatter={(v: number) => String(Number(v.toFixed(1)))}
         label={{
-          value: "τ (e-folds)",
+          value: axisLabel,
           position: "insideBottom",
           offset: -4,
           fontSize: 11,
           fill: "var(--color-muted-foreground)",
         }}
       />
-      <YAxis
-        tick={{
-          fontSize: 11,
-          fontFamily: "var(--font-mono)",
-          fill: "var(--color-muted-foreground)",
-        }}
-      />
+      {ticks ? (
+        <YAxis
+          type="number"
+          ticks={ticks.map((t) => t.at)}
+          tickFormatter={(v: number) => labels.get(v) ?? ""}
+          domain={["dataMin", "dataMax"]}
+          tick={TICK}
+        />
+      ) : (
+        <YAxis tick={TICK} />
+      )}
       {phaseBands.map((band) => (
         <ReferenceArea
           key={band.label}
@@ -105,8 +132,12 @@ export default function GBWindowChart({
           border: "1px solid var(--color-border)",
           color: "var(--color-popover-foreground)",
         }}
-        formatter={(v) => Number(v).toExponential(2)}
-        labelFormatter={(label) => `τ = ${Number(label).toFixed(2)}`}
+        // The engine's number, not its place on the axis.
+        formatter={(_, name, item) => [
+          formatServed((item.payload as GBWindowRow).served[String(item.dataKey)]),
+          name,
+        ]}
+        labelFormatter={(label) => `${axisName} = ${Number(label).toFixed(2)}`}
       />
       <ReferenceLine
         x={currentTau}
@@ -114,60 +145,32 @@ export default function GBWindowChart({
         strokeWidth={1.5}
         ifOverflow="extendDomain"
       />
-      <Line
-        type="monotone"
-        dataKey="bPlusA"
-        name="B₊ (A)"
-        stroke="var(--color-accent-indigo)"
-        strokeWidth={1.6}
-        dot={false}
-        isAnimationActive={false}
-      />
-      <Line
-        type="monotone"
-        dataKey="bMinusA"
-        name="B₋ (A)"
-        stroke="var(--color-chart-4)"
-        strokeWidth={1.6}
-        dot={false}
-        isAnimationActive={false}
-      />
-      <Line
-        type="monotone"
-        dataKey="xiHA"
-        name="ξ·H (A)"
-        stroke="var(--color-chart-3)"
-        strokeWidth={1.2}
-        strokeDasharray="4 2"
-        dot={false}
-        isAnimationActive={false}
-      />
-      {hasPartner ? (
-        <>
-          <Line
-            type="monotone"
-            dataKey="bPlusB"
-            name="B₊ (B)"
-            stroke="var(--color-accent-indigo)"
-            strokeOpacity={0.5}
-            strokeWidth={1.4}
-            strokeDasharray="2 2"
-            dot={false}
-            isAnimationActive={false}
-          />
-          <Line
-            type="monotone"
-            dataKey="bMinusB"
-            name="B₋ (B)"
-            stroke="var(--color-chart-4)"
-            strokeOpacity={0.5}
-            strokeWidth={1.4}
-            strokeDasharray="2 2"
-            dot={false}
-            isAnimationActive={false}
-          />
-        </>
-      ) : null}
+      {partnerTau === null ? null : (
+        <ReferenceLine
+          x={partnerTau}
+          stroke="var(--color-accent-indigo)"
+          strokeOpacity={0.5}
+          strokeDasharray="2 2"
+          strokeWidth={1.4}
+          ifOverflow="extendDomain"
+        />
+      )}
+      {series.map((s) => (
+        <Line
+          key={s.key}
+          type="monotone"
+          dataKey={s.key}
+          name={s.name}
+          stroke={s.stroke}
+          strokeOpacity={s.partner ? 0.5 : 1}
+          strokeWidth={s.partner ? 1.4 : s.width}
+          strokeDasharray={s.partner ? "2 2" : s.dash}
+          dot={false}
+          // Another run's rows lie between this one's points.
+          connectNulls
+          isAnimationActive={false}
+        />
+      ))}
     </LineChart>
   );
 }

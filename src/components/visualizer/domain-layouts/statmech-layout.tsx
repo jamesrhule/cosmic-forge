@@ -8,11 +8,11 @@ export interface StatmechDomainLayoutProps {
   frames: StatmechFrame[];
 }
 
-export function StatmechDomainLayout({ frame }: StatmechDomainLayoutProps) {
+export function StatmechDomainLayout({ manifest, frame }: StatmechDomainLayoutProps) {
   return (
     <div className="md:col-span-2">
       <PanelShell title="Estimator trace" bodyClassName="overflow-auto p-3">
-        <EstimatorTrace frame={frame} />
+        <EstimatorTrace frame={frame} label={manifest.metadata.labels?.estimate} />
       </PanelShell>
     </div>
   );

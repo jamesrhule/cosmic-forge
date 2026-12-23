@@ -4,7 +4,24 @@
   "label": "NCSM 4He few-body",
   "status": "completed",
   "payload": {
-    "summary": "NCSM 4He few-body · model_domain=few_body_3d"
+    "summary": "NCSM 4He few-body · model_domain=few_body_3d",
+    "result": {
+      "instance": {
+        "problem": {
+          "kind": "ncsm_matrix_element",
+          "backend_preference": "auto",
+          "shots": 1024,
+          "seed": 0,
+          "zero_nu_bb_toy": null,
+          "ncsm_matrix_element": {
+            "N_max": 4,
+            "bodies": 4,
+            "operator": "E1"
+          },
+          "effective_hamiltonian": null
+        }
+      }
+    }
   },
   "provenance": {
     "classical_reference_hash": "cls-b527b9f2",

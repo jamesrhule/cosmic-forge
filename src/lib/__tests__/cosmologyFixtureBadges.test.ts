@@ -25,12 +25,17 @@ vi.mock("@/lib/fixtures", () => ({
     if (raw instanceof Error) throw raw;
     return opts.validate ? opts.validate(raw) : raw;
   },
+  loadFixtureBytes: async (path: string) => {
+    const file = readFileSync(resolve(root, path));
+    return file.buffer.slice(file.byteOffset, file.byteOffset + file.length);
+  },
   loadJsonlFixture: async function* () {},
   sleep: async () => {},
 }));
 
 import { getRunFixtureSummary, listRunFixtureSummaries } from "@/services/simulator";
 import { getVisualization } from "@/services/visualizer";
+import { showsSyntheticRun } from "@/lib/fixtureBadge";
 import { Route as VisualizerLayoutRoute } from "@/routes/visualizer";
 
 const KK_COUPLINGS = JSON.parse(readFileSync(resolve(root, "runs/kawai-kim-natural.json"), "utf8"))
@@ -50,11 +55,12 @@ describe("cosmology run fixture badges (Decisions 13a, 16)", () => {
       "kawai-kim-natural",
       "starobinsky-standard",
     ]);
-    expect(all.every((s) => s.synthetic)).toBe(true);
+    // Decision 23: three are engine output; the failed run is a made-up demo.
+    expect(all.filter((s) => s.synthetic).map((s) => s.id)).toEqual(["failing-run"]);
     expect(all.find((s) => s.id === "kawai-kim-natural")?.couplings).toEqual(KK_COUPLINGS);
   });
 
-  it("the /visualizer loader badges every listed run: each timeline is flagged", async () => {
+  it("the /visualizer loader badges the made-up timelines, and no engine output", async () => {
     const loader = (VisualizerLayoutRoute.options as unknown as { loader: () => Promise<unknown> })
       .loader;
     const data = (await loader()) as { runIds: string[]; syntheticRunIds: string[] };
@@ -69,7 +75,12 @@ describe("cosmology run fixture badges (Decisions 13a, 16)", () => {
       "f5-resonance-demo",
       "f7-stacked-demo",
     ]);
-    expect(data.syntheticRunIds).toEqual(data.runIds);
+    expect(data.syntheticRunIds).toEqual([
+      "f2-nieh-yan-demo",
+      "f3-large-N-demo",
+      "f5-resonance-demo",
+      "f7-stacked-demo",
+    ]);
   });
 
   it("the badge follows the timeline's flag, not a list of ids", async () => {
@@ -78,14 +89,12 @@ describe("cosmology run fixture badges (Decisions 13a, 16)", () => {
     ) as Array<{ runId: string; synthetic: boolean }>;
     h.broken.set(
       "visualizations/index.json",
-      index.map((s) => (s.runId === "f3-large-N-demo" ? { ...s, synthetic: false } : s)),
+      index.map((s) => ({ ...s, synthetic: s.runId === "kawai-kim-natural" })),
     );
     const loader = (VisualizerLayoutRoute.options as unknown as { loader: () => Promise<unknown> })
       .loader;
     const data = (await loader()) as { runIds: string[]; syntheticRunIds: string[] };
-    expect(data.runIds.filter((id) => !data.syntheticRunIds.includes(id))).toEqual([
-      "f3-large-N-demo",
-    ]);
+    expect(data.syntheticRunIds).toEqual(["kawai-kim-natural"]);
   });
 
   it("a timeline carries its flag to its own page, a copy from Storage included", async () => {
@@ -96,6 +105,16 @@ describe("cosmology run fixture badges (Decisions 13a, 16)", () => {
     );
     h.stored = { ...copy, runId: "someones-upload" };
     expect((await getVisualization("someones-upload")).synthetic).toBe(true);
+  });
+
+  // critic-forged-timeline: a copy a browser stored never stands in for engine output.
+  it("a bundled engine timeline is read from the app, never from Storage", async () => {
+    h.stored = JSON.parse(
+      readFileSync(resolve(root, "visualizations/f2-nieh-yan-demo.json"), "utf8"),
+    );
+    const t = await getVisualization("kawai-kim-natural");
+    expect(t.synthetic).toBe(false);
+    expect(t.meta.engine?.refusals.eta_B).toMatch(/not converged in the UV/);
   });
 
   it("fails closed: an unreadable or malformed bundled fixture is reported synthetic", async () => {
@@ -120,5 +139,19 @@ describe("cosmology run fixture badges (Decisions 13a, 16)", () => {
   it("an id with no bundled fixture is not a bundled run", async () => {
     expect(await getRunFixtureSummary("f2-nieh-yan-demo")).toBeNull();
     expect(await getRunFixtureSummary("qc_real_1")).toBeNull();
+  });
+
+  // The home page's F1 summary (e2e/synthetic-fixture-badge.spec.ts has the page itself).
+  it("the home summary is badged while the form holds a made-up run's couplings, and only then", async () => {
+    const all = await listRunFixtureSummaries();
+    const failed = all.find((s) => s.id === "failing-run")!.couplings!;
+    expect(showsSyntheticRun(failed, all)).toBe(true);
+    expect(showsSyntheticRun({ ...failed, xi: failed.xi * 2 }, all)).toBe(false);
+    // Engine output is not made up, and input values alone never are.
+    expect(showsSyntheticRun(KK_COUPLINGS, all)).toBe(false);
+    expect(showsSyntheticRun(failed, [])).toBe(false);
+    // A fixture that can't be read counts, whatever the form holds.
+    h.broken.set("runs/gb-off-control.json", new Error("ASSETS miss"));
+    expect(showsSyntheticRun(KK_COUPLINGS, await listRunFixtureSummaries())).toBe(true);
   });
 });

@@ -6,7 +6,7 @@ import {
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
 import { useChat } from "@/store/ui";
-import { useVisualizerStore } from "@/store/visualizer";
+import { useFrameOf } from "@/hooks/useFrameAt";
 import { downloadBlob, exportCanvasPng, exportSvgPng } from "@/lib/exportFrame";
 import type { BakedVisualizationTimeline } from "@/types/visualizer";
 
@@ -49,7 +49,8 @@ export function PanelContextMenu({
 }: PanelContextMenuProps) {
   const addContext = useChat((s) => s.addContext);
   const setOpen = useChat((s) => s.setOpen);
-  const currentFrameIndex = useVisualizerStore((s) => s.currentFrameIndex);
+  // The frame this panel shows: its own run's, also in the partner's half of a split screen.
+  const currentFrameIndex = useFrameOf(timelineA ?? null) ?? 0;
 
   const pinFrame = () => {
     if (!timelineA) return;

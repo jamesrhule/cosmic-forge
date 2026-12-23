@@ -7,6 +7,7 @@
  * the source gave no physical axis values.
  */
 import { useMemo } from "react";
+import { onLinearScale } from "@/lib/visualizer/displayTransforms";
 import type { CondmatFrame } from "../types";
 import { PanelShell } from "../PanelShell";
 
@@ -51,7 +52,7 @@ export function OtocButterflyCone({ frame }: OtocButterflyConeProps) {
         >
           {grid.intensity.map((row, ti) =>
             row.map((v, di) => {
-              const t = Math.abs(v) / grid.max;
+              const t = onLinearScale(Math.abs(v), 0, grid.max);
               const hue = 0.05 + 0.7 * (1 - t); // bright red high → blue low
               return (
                 <rect

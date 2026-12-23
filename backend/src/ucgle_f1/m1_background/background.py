@@ -38,6 +38,11 @@ from scipy.interpolate import CubicSpline
 # heavy import for a single number; keep this as a named constant.
 M_PL_GEV: Final[float] = 2.4352e18
 G_STAR_SM: Final[float] = 106.75  # SM relativistic d.o.f. above EW scale
+# Radiation at the end of inflation, in units of ρ_φ: too little to matter for any decay rate.
+_RHO_R_SEED: Final[float] = 1e-30
+# The largest ρ_r = ρ_φ that ``after_inflation`` solves for, in units of the energy at the end
+# of inflation: with an instant decay it is a half.
+_RHO_R_MOST: Final[float] = 0.45
 
 
 @dataclass(frozen=True)
@@ -51,6 +56,48 @@ class BackgroundInputs:
     rtol: float = 1e-10
     atol: float = 1e-12
     method: str = "LSODA"
+
+
+def after_inflation(H_end: float, T_reh_GeV: float) -> BackgroundInputs | None:
+    """M1's inputs for a run: it starts where inflation ends and reheats at ``T_reh_GeV``.
+
+    ρ_φ = 3H_end² (M_Pl units), so that H is continuous at the end of M2's trajectory, and the
+    decay rate with which ρ_r passes ρ_φ at the temperature T_reh. T_reh and Γ_φ are both in
+    a configuration and seldom agree. T_reh is the one everything published is computed
+    from (M4's dilution, M5's washout, M6's frequencies), so the expansion follows it.
+
+    None when T_reh needs more energy than inflation leaves: at ρ_r = ρ_φ each has half.
+    """
+    start = 3.0 * H_end**2
+    rho_r = np.pi**2 / 30.0 * G_STAR_SM * (T_reh_GeV / M_PL_GEV) ** 4
+    if not 0.0 < rho_r < _RHO_R_MOST * start:
+        return None
+    y0 = np.log([start, _RHO_R_SEED * start])
+
+    def equality(ln_gamma: float) -> tuple[float, float]:
+        """(N, ln ρ_r) where ρ_r passes ρ_φ."""
+        def even(_N: float, y: NDArray[np.float64], *_a: object) -> float:
+            return float(y[1] - y[0])
+
+        even.terminal, even.direction = True, 1.0  # type: ignore[attr-defined]
+        sol = solve_ivp(_rhs_log, (0.0, 200.0), y0, method="LSODA", args=(np.exp(ln_gamma), True, True),
+                        rtol=1e-10, atol=1e-12, events=even)
+        return float(sol.t_events[0][0]), float(sol.y_events[0][0][1])
+
+    # Long after inflation ρ_r ∝ Γ² at the crossing, so the first correction is nearly exact.
+    target, ln_gamma = float(np.log(rho_r)), float(np.log(rho_r) - np.log(3.0)) / 2.0
+    N_eq, got = equality(ln_gamma)
+    for _ in range(40):
+        if abs(got - target) < 1e-9:
+            break
+        ln_gamma += 0.5 * (target - got)
+        N_eq, got = equality(ln_gamma)
+    else:
+        return None
+    return BackgroundInputs(
+        rho_phi_init=start, rho_r_init=_RHO_R_SEED * start, Gamma_phi=float(np.exp(ln_gamma)),
+        N_final=max(30.0, float(np.ceil(N_eq + 10.0))),
+    )
 
 
 @dataclass
@@ -73,6 +120,7 @@ class Background:
     _H_of_tau_spline: CubicSpline | None = None
     _rho_phi_of_tau_spline: CubicSpline | None = None
     _rho_r_of_tau_spline: CubicSpline | None = None
+    inputs: BackgroundInputs | None = None
 
     def H_of_N(self, N: float | NDArray[np.float64]) -> NDArray[np.float64]:
         return np.asarray(self._H_spline(N))
@@ -256,4 +304,5 @@ def solve_background(inp: BackgroundInputs) -> Background:
         _H_of_tau_spline=CubicSpline(tau, H),
         _rho_phi_of_tau_spline=CubicSpline(tau, rho_phi),
         _rho_r_of_tau_spline=CubicSpline(tau, rho_r),
+        inputs=inp,
     )

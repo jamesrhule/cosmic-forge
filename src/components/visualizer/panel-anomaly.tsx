@@ -3,7 +3,8 @@ import { ResponsiveChart } from "@/components/charts/responsive-chart";
 import { EmptyPanel } from "@/components/visualizer/empty-panel";
 import { PanelContextMenu } from "@/components/visualizer/panel-context-menu";
 import { PanelSkeleton } from "@/components/visualizer/panel-skeleton";
-import { useVisualizerStore } from "@/store/visualizer";
+import type { AnomalyRow } from "@/components/visualizer/lazy/anomaly-chart";
+import { useFrameOf } from "@/hooks/useFrameAt";
 import type { AnomalyIntegrandSample, BakedVisualizationTimeline } from "@/types/visualizer";
 
 const AnomalyChart = lazy(() => import("./lazy/anomaly-chart"));
@@ -20,27 +21,22 @@ export interface AnomalyIntegrandPlotProps {
  */
 export function AnomalyIntegrandPlot({ timelineA, timelineB }: AnomalyIntegrandPlotProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const frameIdx = useVisualizerStore((s) => s.currentFrameIndex);
+  const sampleA = useResolvedAnomaly(timelineA);
+  const sampleB = useResolvedAnomaly(timelineB ?? null);
 
-  const sampleA = useResolvedAnomaly(timelineA, frameIdx);
-  const sampleB = useResolvedAnomaly(timelineB ?? null, frameIdx);
-
+  // Each run at its own k: a partner's values are never drawn at this run's.
   const data = useMemo(() => {
-    if (!sampleA) return [];
-    const rows: Record<string, number>[] = [];
-    for (let i = 0; i < sampleA.sample.k.length; i++) {
-      const row: Record<string, number> = {
-        k: sampleA.sample.k[i],
-        integrandA: sampleA.sample.integrand[i] ?? 0,
-        runningA: sampleA.sample.running_integral[i] ?? 0,
-      };
-      if (sampleB && sampleB.sample.k.length === sampleA.sample.k.length) {
-        row.integrandB = sampleB.sample.integrand[i] ?? 0;
-        row.runningB = sampleB.sample.running_integral[i] ?? 0;
-      }
-      rows.push(row);
-    }
-    return rows;
+    const byK = new Map<number, AnomalyRow>();
+    const add = (sample: AnomalyIntegrandSample | undefined, side: "A" | "B") =>
+      sample?.k.forEach((k, i) => {
+        const row = byK.get(k) ?? { k };
+        row[`integrand${side}`] = sample.integrand[i] ?? null;
+        row[`running${side}`] = sample.running_integral[i] ?? null;
+        byK.set(k, row);
+      });
+    add(sampleA?.sample, "A");
+    add(sampleB?.sample, "B");
+    return [...byK.values()].sort((x, y) => x.k - y.k);
   }, [sampleA, sampleB]);
 
   if (!timelineA || !sampleA) {
@@ -51,7 +47,8 @@ export function AnomalyIntegrandPlot({ timelineA, timelineB }: AnomalyIntegrandP
             title="Anomaly integrand"
             reason={
               timelineA
-                ? "No anomaly integrand attached to frames yet."
+                ? (timelineA.meta.engine?.refusals.modes ??
+                  "No anomaly integrand attached to frames yet.")
                 : "Pick a run to see the anomaly integrand."
             }
           />
@@ -76,7 +73,11 @@ export function AnomalyIntegrandPlot({ timelineA, timelineB }: AnomalyIntegrandP
         data-testid="visualizer-anomaly"
       >
         <div className="flex items-center justify-between px-2 pt-1 text-[10px] font-mono text-muted-foreground">
-          <span>integrand · running ∫</span>
+          <span>
+            {timelineA.meta.engine
+              ? "integrand · ∫ up to k, share of the band"
+              : "integrand · running ∫"}
+          </span>
           <span>frame {sampleA.frame}</span>
         </div>
         <div className="min-h-0 flex-1">
@@ -101,10 +102,10 @@ export function AnomalyIntegrandPlot({ timelineA, timelineB }: AnomalyIntegrandP
 
 function useResolvedAnomaly(
   timeline: BakedVisualizationTimeline | null,
-  frameIdx: number,
 ): { frame: number; sample: AnomalyIntegrandSample } | null {
+  const frameIdx = useFrameOf(timeline);
   return useMemo(() => {
-    if (!timeline) return null;
+    if (!timeline || frameIdx === null) return null;
     let last: { frame: number; sample: AnomalyIntegrandSample } | null = null;
     for (let i = 0; i <= Math.min(frameIdx, timeline.frames.length - 1); i++) {
       const s = timeline.frames[i].anomaly_integrand;

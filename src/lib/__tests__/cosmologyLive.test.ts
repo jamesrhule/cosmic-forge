@@ -22,7 +22,8 @@ vi.mock("@/lib/fixtures", () => ({
 }));
 
 import { cosmologyUcglef1 } from "@/lib/domains/cosmology.ucglef1";
-import { cosmologyRunResult, getRun } from "@/services/simulator";
+import { cosmologyRunResult } from "@/lib/results/cosmologyRun";
+import { getRun } from "@/services/simulator";
 import { downloadArtifact, listArtifacts } from "@/services/artifacts";
 import type { Manifest, CosmologyProblem } from "@/lib/domains/types";
 

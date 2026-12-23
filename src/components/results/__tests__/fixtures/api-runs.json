@@ -1404,6 +1404,23 @@
         },
         "chiral_condensate": {
           "backend": "classical_cpu",
+          "comparisons": [
+            {
+              "arxiv_id": "1411.0020",
+              "reason": "Not compared: g and dimensionless are different units.",
+              "source_label": "Buyens et al. 2014, m/g = 0"
+            },
+            {
+              "arxiv_id": "1411.0020",
+              "reason": "Not compared: g and dimensionless are different units.",
+              "source_label": "Buyens et al. 2014, m/g = 0.125"
+            },
+            {
+              "arxiv_id": "1411.0020",
+              "reason": "Not compared: g and dimensionless are different units.",
+              "source_label": "Buyens et al. 2014, m/g = 0.5"
+            }
+          ],
           "label": "\\langle\\bar\\psi\\psi\\rangle",
           "notes": "Finite-size 1/sqrt(L) heuristic on the ED ground state. From a Hamiltonian without the electric-field energy, so not the Schwinger model's value. The ± is 1/√L, not an error estimate.",
           "provider": "classical",
@@ -1590,6 +1607,23 @@
         },
         "chiral_condensate": {
           "backend": "classical_cpu",
+          "comparisons": [
+            {
+              "arxiv_id": "1411.0020",
+              "reason": "Not compared: this value is for another system than the run's.",
+              "source_label": "Buyens et al. 2014, m/g = 0"
+            },
+            {
+              "arxiv_id": "1411.0020",
+              "reason": "Not compared: this value is for another system than the run's.",
+              "source_label": "Buyens et al. 2014, m/g = 0.125"
+            },
+            {
+              "arxiv_id": "1411.0020",
+              "reason": "Not compared: this value is for another system than the run's.",
+              "source_label": "Buyens et al. 2014, m/g = 0.5"
+            }
+          ],
           "label": "\\langle\\bar\\psi\\psi\\rangle",
           "notes": "kernel does not yet emit this observable.",
           "provider": "classical",

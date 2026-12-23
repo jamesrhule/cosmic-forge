@@ -170,7 +170,14 @@ const log = () => screen.getByRole("log").textContent ?? "";
 const stored = () => window.localStorage.getItem(STORE) ?? "";
 const badges = () => screen.queryAllByTestId("synthetic-fixture-badge").length;
 
-const SCRIPTED = "All 15 audit checks pass; only S6 sits within 30% of its tolerance band.";
+// The scripted answers are written from the bundled run, so its own summary says what they say.
+const SUMMARY = (
+  JSON.parse(
+    readFileSync(resolve(process.cwd(), "public/fixtures/runs/kawai-kim-natural.json"), "utf8"),
+  ) as { audit: { summary: { passed: number; total: number } } }
+).audit.summary;
+const AUDIT = `${SUMMARY.passed} of ${SUMMARY.total} audit checks`;
+const SCRIPTED = `${AUDIT} pass, and the audit has a blocking failure.`;
 const oldStore = (version: number) =>
   JSON.stringify({
     state: {
@@ -222,27 +229,27 @@ describe("every scripted answer says so from its first character (g1fe-chat-abor
     // Nothing has been said yet.
     expect(await screen.findByText("thinking…")).toBeTruthy();
     expect(badges()).toBe(1);
-    released = 100;
-    await vi.waitFor(() => expect(log()).toContain("All 15 audit checks"));
-    expect(log()).not.toContain("tolerance band");
+    released = 25;
+    await vi.waitFor(() => expect(log()).toContain(AUDIT));
+    expect(log()).not.toContain("This answer is scripted");
     expect(badges()).toBe(1);
 
     await page.open(false);
     released = Infinity;
     await vi.waitFor(() => expect(page.useChat.getState().isStreaming).toBe(false));
     await page.open();
-    expect(log()).toContain("All 15 audit checks");
-    expect(log()).not.toContain("tolerance band"); // cut off
+    expect(log()).toContain(AUDIT);
+    expect(log()).not.toContain("This answer is scripted"); // cut off
     expect(badges()).toBe(1);
 
     await loadPage();
-    await vi.waitFor(() => expect(log()).toContain("All 15 audit checks"));
+    await vi.waitFor(() => expect(log()).toContain(AUDIT));
     expect(badges()).toBe(1);
 
     // The same browser, once this origin serves a build with an API.
     h.source = "api";
     await loadPage();
-    await vi.waitFor(() => expect(log()).toContain("All 15 audit checks"));
+    await vi.waitFor(() => expect(log()).toContain(AUDIT));
     expect(badges()).toBe(1);
     await converse("hello", "Hello.");
     expect(badges()).toBe(1); // the model's answer is not scripted

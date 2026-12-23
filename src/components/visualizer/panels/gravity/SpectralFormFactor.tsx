@@ -3,37 +3,29 @@
  */
 
 import type { GravityFrame } from "../types";
+import { formatServed } from "@/lib/visualizer/accuracyContract";
+import { TraceChart } from "../TraceChart";
 
 interface Props {
   frame: GravityFrame | null;
-  width?: number;
-  height?: number;
+  /** The time of each sample, when the timeline says (a computed run: one frame per time). */
+  times?: number[] | null;
 }
 
-export function SpectralFormFactor({ frame, width = 320, height = 200 }: Props) {
+export function SpectralFormFactor({ frame, times = null }: Props) {
   const sff = frame?.spectral_form_factor ?? [];
   if (sff.length === 0) {
     return <div className="text-sm text-muted-foreground p-4 border rounded">No SFF data.</div>;
   }
-  const maxV = Math.max(0.1, ...sff);
-  const pad = 24;
-  const w = width - pad * 2;
-  const h = height - pad * 2;
-  const points = sff
-    .map((v, i) => {
-      const x = pad + (i / Math.max(1, sff.length - 1)) * w;
-      const y = pad + h - (v / maxV) * h;
-      return `${x.toFixed(1)},${y.toFixed(1)}`;
-    })
-    .join(" ");
   return (
     <div className="space-y-2">
       <div className="text-xs text-muted-foreground">
         Spectral form factor g(t) — {sff.length} samples
+        {times
+          ? `, evenly spaced in log t from ${formatServed(times[0])} to ${formatServed(times[sff.length - 1])}`
+          : ""}
       </div>
-      <svg width={width} height={height} role="img" aria-label="SFF trace">
-        <polyline points={points} fill="none" stroke="hsl(280 70% 55%)" strokeWidth={1.5} />
-      </svg>
+      <TraceChart values={sff} from={0} label="SFF trace" color="hsl(280 70% 55%)" />
     </div>
   );
 }

@@ -157,6 +157,7 @@ export const ScanResultShape = z
       log: z.boolean(),
     }),
     eta_B_grid: z.array(z.array(finiteNumber).min(1)).min(1),
+    planckBand: z.object({ low: finiteNumber, high: finiteNumber }),
     synthetic: z.boolean().optional(),
   })
   .superRefine((scan, ctx) => {

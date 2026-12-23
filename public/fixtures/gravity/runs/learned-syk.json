@@ -4,7 +4,27 @@
   "label": "Learned-SYK surrogate",
   "status": "completed",
   "payload": {
-    "summary": "Learned-SYK surrogate (LEARNED Hamiltonian — see warning)"
+    "summary": "Learned-SYK surrogate (LEARNED Hamiltonian — see warning)",
+    "result": {
+      "instance": {
+        "problem": {
+          "kind": "syk_dense",
+          "backend_preference": "auto",
+          "shots": 1024,
+          "seed": 0,
+          "is_learned_hamiltonian": true,
+          "provenance_warning": "This Hamiltonian was reconstructed from data via a learned ansatz (Jafferis-style). Results are NOT a first-principles SYK simulation. Do not cite as physical.",
+          "syk_dense": {
+            "N": 8,
+            "q": 4,
+            "J": 1.0,
+            "seed": 0
+          },
+          "syk_sparse": null,
+          "jt_matrix": null
+        }
+      }
+    }
   },
   "provenance": {
     "classical_reference_hash": "cls-b9581e7f",
@@ -34,5 +54,25 @@
   },
   "created_at": "2026-04-28T22:24:03.724Z",
   "is_learned_hamiltonian": true,
-  "synthetic": true
+  "synthetic": true,
+  "energies": {
+    "label": "Ground-state energy",
+    "units": "coupling units",
+    "classical_energy": -0.367269,
+    "classical_method": "syk_dense_ed"
+  },
+  "quantities": [
+    {
+      "name": "spectrum_max",
+      "label": "Highest eigenvalue",
+      "value": 0.394628,
+      "units": "coupling units"
+    },
+    {
+      "name": "spectral_form_factor",
+      "label": "Spectral form factor at t = 1",
+      "value": 15.2739,
+      "units": "dimensionless"
+    }
+  ]
 }

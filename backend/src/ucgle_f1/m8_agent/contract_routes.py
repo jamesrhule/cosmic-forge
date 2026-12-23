@@ -17,7 +17,6 @@ Shapes are the frontend's (``src/services/qcompass/*.ts``); verdicts use
 
 from __future__ import annotations
 
-import json
 import logging
 import os
 from datetime import datetime
@@ -35,11 +34,11 @@ from qcompass_core.report_seal import seal_state
 from .._paths import UnsafePathError, safe_component, safe_join
 from .api_errors import validation_problems
 from .auth import get_auth_store
+from .comparisons import references
 from .principal import Principal, SignedInUser, identify_caller, require_scope
 from .qcompass_routes import _FULL_DOMAIN_ID
 from .supabase_auth import SupabaseUser, require_supabase_admin
 
-_DATA = Path(__file__).resolve().parent / "data"
 
 log = logging.getLogger(__name__)
 
@@ -62,6 +61,10 @@ class LiteratureReference(BaseModel):
     source_label: str
     arxiv_id: str
     notes: str | None = None
+    system: str | None = Field(default=None, description=(
+        "The problem kind whose model this value is for, e.g. 'schwinger'. Absent when no kernel here "
+        "models the system, such as a measurement on a nucleus; a run is then not scored against it."
+    ))
 
 
 def _role_for(scopes: frozenset[str]) -> Literal["admin", "member", "viewer"]:
@@ -173,8 +176,7 @@ def _load_verdict(path: Path) -> wire.VerdictSample:
 
 @lru_cache(maxsize=4)
 def _literature(name: str) -> list[LiteratureReference]:
-    data = json.loads((_DATA / "literature" / f"{name}.json").read_text(encoding="utf-8"))
-    return [LiteratureReference.model_validate(r) for r in data]
+    return [LiteratureReference.model_validate(r) for r in references(name)]
 
 
 def mount_contract_routes(app: FastAPI) -> None:

@@ -51,25 +51,30 @@ def compute_reference(problem: StatmechProblem) -> ClassicalOutcome:
 # ── QAE classical reference ────────────────────────────────────────
 
 
-def _qae_classical_mc(
-    p: QAEParams, canonical_hash: str, *, seed: int = 0,
-) -> ClassicalOutcome:
+def qae_samples(p: QAEParams, seed: int) -> np.ndarray:
+    """The draws: True with the probability the estimate targets."""
     rng = np.random.default_rng(seed)
     n = p.n_samples
     if p.integrand == "bell":
         # Closed form: P(coin == 1) for a fair coin = 0.5.
-        samples = rng.uniform(0.0, 1.0, size=n) < p.truth
-    elif p.integrand == "gaussian":
+        return rng.uniform(0.0, 1.0, size=n) < p.truth
+    if p.integrand == "gaussian":
         # ∫ N(0,1)(x) over (−∞, x*] truncated to x* such that Φ(x*) = truth.
         from scipy.stats import norm
         x_star = float(norm.ppf(p.truth))
-        samples = rng.standard_normal(size=n) <= x_star
-    elif p.integrand == "indicator":
+        return rng.standard_normal(size=n) <= x_star
+    if p.integrand == "indicator":
         # P[U(0,1) <= truth] = truth.
-        samples = rng.uniform(0.0, 1.0, size=n) <= p.truth
-    else:
-        msg = f"unknown QAE integrand: {p.integrand!r}"
-        raise ClassicalReferenceError(msg)
+        return rng.uniform(0.0, 1.0, size=n) <= p.truth
+    msg = f"unknown QAE integrand: {p.integrand!r}"
+    raise ClassicalReferenceError(msg)
+
+
+def _qae_classical_mc(
+    p: QAEParams, canonical_hash: str, *, seed: int = 0,
+) -> ClassicalOutcome:
+    n = p.n_samples
+    samples = qae_samples(p, seed)
     estimate = float(np.mean(samples))
     sigma = float(np.std(samples, ddof=1) / np.sqrt(n))
     return ClassicalOutcome(

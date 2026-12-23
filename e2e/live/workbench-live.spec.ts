@@ -14,12 +14,16 @@
  *   a fixture (R7).
  */
 import { expect, test, type APIRequestContext, type Page, type Request } from "@playwright/test";
+import { sci3 } from "../fixture-data";
 import { LIVE_API_URL } from "./urls";
 
 function guardFixtures(page: Page): { fixtureReads: string[]; apiCalls: string[] } {
   const fixtureReads: string[] = [];
   const apiCalls: string[] = [];
   void page.route("**/fixtures/**", (route) => {
+    // The six-panel page's equations: reference text and no result, in every build
+    // (src/lib/__tests__/dataSource.test.ts).
+    if (route.request().url().endsWith("/fixtures/formulas/F1-F7.json")) return route.continue();
     fixtureReads.push(route.request().url());
     return route.abort();
   });
@@ -121,8 +125,9 @@ test.describe("workbench on the live API (P4-02)", () => {
 
   // Critic BLOCKER 3 / c5: the cosmology visualizer views in an API build list
   // the tenant's real runs (or say there are none) and read no fixture: no
-  // bundled demo catalogue, no "240 frames" metadata, no crash on the API's
-  // visualization shape, and the synthetic bake is labelled as such.
+  // bundled demo catalogue, no "240 frames" metadata and no made-up frames. A
+  // computed run's page draws its own timeline (P4-04; what it shows is checked in
+  // visualizer-accuracy.spec.ts), and its Result what the engine computed.
   test("cosmology visualizers list real runs with zero fixture reads", async ({
     page,
     request,
@@ -130,7 +135,10 @@ test.describe("workbench on the live API (P4-02)", () => {
     const { fixtureReads, apiCalls } = guardFixtures(page);
     const listed = await request.get(`${LIVE_API_URL}/api/qcompass/domains/cosmology.ucglef1/runs`);
     expect(listed.status()).toBe(200);
-    const runIds = ((await listed.json()) as Array<{ id: string }>).map((r) => r.id);
+    const rows = (await listed.json()) as Array<{ id: string; status: string }>;
+    const runIds = rows.map((r) => r.id);
+    // The domain's visualizer tab offers completed runs only.
+    const computed = rows.find((r) => r.status === "completed")?.id;
 
     await page.goto("/visualizer");
     await expect(page.getByTestId("visualizer-api-index")).toBeVisible();
@@ -153,24 +161,47 @@ test.describe("workbench on the live API (P4-02)", () => {
       true,
     );
 
-    if (runIds.length > 0) {
-      // A computed run has no baked six-panel timeline until P4-04: the page
-      // says so instead of replaying a demo.
-      await page.getByTestId("visualizer-api-run").filter({ hasText: runIds[0] }).click();
-      await expect(page.getByTestId("visualizer-run-not-found")).toContainText("P4-04");
+    if (computed) {
+      // Its six panels are its own: the page waits for the worker, then draws them.
+      await page.getByTestId("visualizer-api-run").filter({ hasText: computed }).click();
+      const header = page.getByTestId("cosmology-run-header");
+      await expect(header).toContainText(computed, { timeout: 120_000 });
+      await expect(page.getByText("N − N_end (e-folds)")).toBeVisible();
 
-      // The cosmology domain visualizer renders the API's (synthetic) bake,
-      // labelled, without crashing on its shape.
+      // The domain's visualizer tab leads to the same page.
       await page.goto("/domains/cosmology.ucglef1/visualizer");
       await page
-        .getByRole("link", { name: new RegExp(runIds[0]) })
+        .getByRole("link", { name: new RegExp(computed) })
         .first()
         .click();
-      const card = page.getByTestId("visualizer-coming-online");
-      await expect(card).toBeVisible();
-      await expect(card.getByTestId("synthetic-fixture-label")).toHaveText(
-        "Synthetic frames — not a computed result. Real-run timelines arrive with P4-04.",
+      await expect(page).toHaveURL(new RegExp(`/visualizer/${computed}`));
+      await expect(header).toContainText(computed);
+      await expect(page.getByTestId("synthetic-fixture-label")).toHaveCount(0);
+      await expect(page.getByTestId("synthetic-fixture-badge")).toHaveCount(0);
+      await page.goto(`/domains/cosmology.ucglef1/runs/${computed}`);
+
+      const stored = (await (
+        await request.get(`${LIVE_API_URL}/api/qcompass/domains/cosmology.ucglef1/runs/${computed}`)
+      ).json()) as { payload: { result: { run_result: Record<string, never> } } };
+      const { eta_B, F_GB, F_GB_refusal, audit } = stored.payload.result.run_result as unknown as {
+        eta_B: { refusal?: string | null };
+        F_GB: number | string | null;
+        F_GB_refusal?: string | null;
+        audit: { checks: Array<{ id: string; name: string }> };
+      };
+      const result = page.getByTestId("cosmology-result");
+      const headline = result.getByTestId("cosmology-headline");
+      if (eta_B.refusal) {
+        await expect(headline).toContainText(`η_B not published — ${eta_B.refusal}`);
+      }
+      if (F_GB_refusal) await expect(headline).toContainText(F_GB_refusal);
+      else await expect(headline).toContainText(sci3(Number(F_GB)));
+      await expect(headline).not.toContainText("NaN");
+      await expect(result.getByTestId("cosmology-audit").locator("li")).toHaveCount(
+        audit.checks.length,
       );
+      for (const c of audit.checks) await expect(result).toContainText(c.name);
+      await expect(result.getByTestId("run-problem")).toContainText("2.118624e+19");
     } else {
       await page.goto("/domains/cosmology.ucglef1/visualizer");
       await expect(page.getByText("Pick a run to visualize.")).toBeVisible();
@@ -230,6 +261,10 @@ test.describe("workbench on the live API (P4-02)", () => {
     await expect(card.getByText(`${energy.toFixed(6)} Ha`, { exact: true })).toBeVisible();
     await expect(card.getByText("Classical (FCI)")).toBeVisible();
     await expect(card.getByText(/unavailable|No classical reference/)).toHaveCount(0);
+    // The geometry the engine used (its default for H2), drawn by 3Dmol.
+    const molecule = page.getByTestId("molecule");
+    await expect(molecule.locator("tbody tr").nth(1)).toHaveText(/H\s*0\s*0\s*0\.74/);
+    await expect(molecule.getByTestId("molecule-3d").locator("canvas")).toBeVisible();
     // The classical reference the worker computed is what the page shows.
     expect(run.provenance.classical_reference_hash).not.toBe("");
     await expect(page.getByText(run.provenance.classical_reference_hash)).toBeVisible();
@@ -259,6 +294,86 @@ test.describe("workbench on the live API (P4-02)", () => {
       )
       .toMatch(/completed|failed/);
     return { id: runId, status };
+  }
+
+  // P4-03: the domains that had a "coming online" card, on real results.
+  for (const { domain, testId, problem } of [
+    {
+      domain: "condmat.lattice",
+      testId: "condmat-result",
+      problem: { kind: "heisenberg", backend_preference: "classical", heisenberg: { L: 6 } },
+    },
+    {
+      domain: "amo.rydberg",
+      testId: "amo-result",
+      problem: {
+        kind: "mis_toy",
+        backend_preference: "classical",
+        mis_toy: {
+          n_nodes: 5,
+          edges: [
+            [0, 1],
+            [1, 2],
+            [2, 3],
+            [3, 4],
+          ],
+        },
+      },
+    },
+    {
+      domain: "statmech.sampling",
+      testId: "statmech-result",
+      problem: { kind: "qae", qae: { n_samples: 4096 } },
+    },
+    {
+      domain: "nuclear.structure",
+      testId: "nuclear-result",
+      problem: {
+        kind: "zero_nu_bb_toy",
+        backend_preference: "classical",
+        zero_nu_bb_toy: { L: 4 },
+      },
+    },
+  ]) {
+    test(`${domain}: a real run's Result shows what the engine stored`, async ({
+      page,
+      request,
+    }) => {
+      const { fixtureReads } = guardFixtures(page);
+      const { id, status } = await runToEnd(request, domain, problem);
+      expect(status).toBe("completed");
+      const run = (await (
+        await request.get(`${LIVE_API_URL}/api/qcompass/domains/${domain}/runs/${id}`)
+      ).json()) as {
+        energies?: { classical_energy?: number; classical_note?: string };
+        quantities?: Array<{ label: string; value: number }>;
+        particle_obs?: Record<string, { value?: number }>;
+      };
+      const numbers = [
+        run.energies?.classical_energy,
+        ...(run.quantities ?? []).map((q) => q.value),
+        ...Object.values(run.particle_obs ?? {}).map((o) => o.value),
+      ].filter((v): v is number => typeof v === "number");
+      expect(numbers.length).toBeGreaterThan(0);
+
+      await page.goto(`/domains/${domain}/runs/${id}`);
+      const result = page.getByTestId(testId);
+      await expect(result).toBeVisible();
+      for (const v of numbers) await expect(result).toContainText(sci3(v));
+      for (const q of run.quantities ?? []) await expect(result).toContainText(q.label);
+      if (run.energies?.classical_note) {
+        await expect(result).toContainText(run.energies.classical_note);
+      }
+      await expect(result.getByTestId("run-problem")).toContainText(
+        `Problem kind: ${problem.kind}`,
+      );
+      await expect(page.locator("body")).not.toContainText(/coming[ -]online/i);
+      // Side by side with the domain's other runs.
+      await page.goto(`/domains/${domain}/research`);
+      const row = page.locator(`tr[data-run="${id}"]`);
+      await expect(row).toContainText(sci3(numbers[0]));
+      expect(fixtureReads, "no /fixtures/ request was attempted").toEqual([]);
+    });
   }
 
   // gate-live-2 (R18): the guard fires on a real run, on both pages.

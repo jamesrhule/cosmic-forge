@@ -243,6 +243,18 @@
       "source": "https://arxiv.org/abs/1511.00672",
       "checked": "2026-12-22"
     },
+    "10.5281/zenodo.3689582": {
+      "title": "New Sensitivity Curves for Gravitational-Wave Experiments",
+      "source": "https://doi.org/10.5281/zenodo.3689582",
+      "note": "A data record, not a paper: the supplement to arXiv:2002.04615, version v1 of 2020-02-27, CC BY 4.0. Read from Zenodo's API in CI (scripts/plisc_data.py).",
+      "checked": "2026-12-22"
+    },
+    "2002.04615": {
+      "title": "New Sensitivity Curves for Gravitational-Wave Signals from Cosmological Phase Transitions",
+      "doi": "10.1007/JHEP01(2021)097",
+      "source": "https://arxiv.org/abs/2002.04615",
+      "checked": "2026-12-22"
+    },
     "2311.17388": {
       "title": "End-to-end complexity for simulating the Schwinger model on quantum computers",
       "doi": "10.22331/q-2024-09-17-1474",
@@ -1427,6 +1439,83 @@
       "checked": "2026-12-22"
     },
     {
+      "file": "scripts/plisc_data.py",
+      "id": "2002.04615",
+      "where": "Fig. 1 and Sec. 3.2; observing times of the present arrays in App. A.4",
+      "says": "Power-law-integrated sensitivities for a signal-to-noise ratio of 1, after 1 yr for the future interferometers, 20 yr for IPTA and SKA, 11.42, 10.82 and 17.66 yr for NANOGrav, PPTA and EPTA.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "scripts/plisc_data.py",
+      "id": "10.5281/zenodo.3689582",
+      "where": "title page of the record; the files plis_*.dat",
+      "says": "The curves of the figure as tables: log10 of f in Hz and of the energy density parameter times h squared.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "backend/src/ucgle_f1/m8_agent/data/detector_sensitivity/index.json",
+      "id": "2002.04615",
+      "where": "Fig. 1 and Sec. 3.2; observing times of the present arrays in App. A.4",
+      "says": "Power-law-integrated sensitivities for a signal-to-noise ratio of 1, after 1 yr for the future interferometers, 20 yr for IPTA and SKA, 11.42, 10.82 and 17.66 yr for NANOGrav, PPTA and EPTA.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "backend/src/ucgle_f1/m8_agent/data/detector_sensitivity/index.json",
+      "id": "10.5281/zenodo.3689582",
+      "where": "title page of the record; the files plis_*.dat",
+      "says": "The curves of the figure as tables: log10 of f in Hz and of the energy density parameter times h squared.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "public/fixtures/detector_sensitivity/index.json",
+      "id": "2002.04615",
+      "where": "Fig. 1 and Sec. 3.2; observing times of the present arrays in App. A.4",
+      "says": "Power-law-integrated sensitivities for a signal-to-noise ratio of 1, after 1 yr for the future interferometers, 20 yr for IPTA and SKA, 11.42, 10.82 and 17.66 yr for NANOGrav, PPTA and EPTA.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "public/fixtures/detector_sensitivity/index.json",
+      "id": "10.5281/zenodo.3689582",
+      "where": "title page of the record; the files plis_*.dat",
+      "says": "The curves of the figure as tables: log10 of f in Hz and of the energy density parameter times h squared.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "backend/tests/viz/test_detector_sensitivity.py",
+      "id": "2002.04615",
+      "where": "App. A.1 (definition of the power-law-integrated sensitivity), Sec. A.2 (response fit of LISA) and A.3 (LISA's noise)",
+      "says": "LISA: arm length 2.5e9 m, position noise 1.5e-11 m, acceleration noise 3e-15 m/s2 with their frequency factors, response (3/10)/(1 + 0.54 (f/f*)^2). The transfer frequency c/(2 pi L) is 19.09 mHz.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "docs/novelty_note.md",
+      "id": "1310.5300",
+      "where": "Sec. III",
+      "says": "The construction of power-law-integrated sensitivity curves as the envelope of the power laws that reach a given signal-to-noise ratio.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "docs/novelty_note.md",
+      "id": "2002.04615",
+      "where": "Fig. 1 and App. A.1",
+      "says": "The curves shown are this paper's; it names 1310.5300 for the method.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "docs/novelty_note.md",
+      "id": "10.5281/zenodo.3689582",
+      "where": "title page of the record",
+      "says": "The record the curves are taken from.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "docs/accuracy_contract.md",
+      "id": "2002.04615",
+      "where": "Fig. 1 and Sec. 3.2",
+      "says": "Source of the published detector curves.",
+      "checked": "2026-12-22"
+    },
+    {
       "file": "packages/qcompass-router/src/qcompass_router/ft/test_vectors.py",
       "entry": "",
       "id": "2011.03494",
@@ -1463,7 +1552,7 @@
       "entry": "",
       "id": "1905.06903",
       "where": "Table 1 and Sec. 2",
-      "says": "Output error, qubits and cycles of eleven distillation protocols at p = 1e-4 and 1e-3; p_L = 0.1 (100 p)^((d + 1)/2).",
+      "says": "Output error, qubits, cycles of one distillation, and qubitcycles for each output state, of eleven distillation protocols at p = 1e-4 and 1e-3; p_L = 0.1 (100 p)^((d + 1)/2).",
       "checked": "2026-12-22"
     },
     {

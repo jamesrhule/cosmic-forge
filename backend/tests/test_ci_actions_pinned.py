@@ -107,6 +107,9 @@ def test_jobs_and_dependency_review_settings_are_unchanged() -> None:
         "gpl-runners": "gpl runners",
         "python-advisories": "python advisories (every lock)",
         "docs-site": "docs site",
+        # P4-05. Not required on main.
+        "detector-curves": "detector curves (Zenodo record)",
+        "viz-soak": "visualizer soak (10 minutes)",
         # P2-01. Not required on main.
         "providers": "providers (real SDKs, no provider)",
         "qpu-image": "qpu worker image (build · smoke)",

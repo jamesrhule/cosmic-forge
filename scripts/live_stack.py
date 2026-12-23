@@ -21,6 +21,7 @@ SIGINT, or when the API or worker exits). Ports: ``LIVE_API_PORT`` (8791),
 (http://127.0.0.1:4312). SIGHUP kills the API (SIGKILL) and starts it again
 after ``LIVE_API_OUTAGE_S`` (3); the pid is in
 ``$TMPDIR/qcompass-live-stack-<api port>.pid``. The worker is left alone.
+``LIVE_SOAK_SECONDS`` also starts ``e2e/soak/stream_source.py`` for that long (P4-05).
 """
 
 from __future__ import annotations
@@ -110,13 +111,18 @@ def main() -> int:
             "UCGLE_F1_STATE_DIR": str(state / "state"),
             "UCGLE_F1_ARTIFACTS": str(state / "artifacts"),
             "QCOMPASS_ARTIFACTS": str(state / "qcompass"),
+            # The buckets as a directory: timelines are baked and served (P4-04).
+            "QCOMPASS_ARTIFACT_DIR": str(state / "buckets"),
             "PYTHONUNBUFFERED": "1",
             "SUPABASE_URL": f"http://127.0.0.1:{supabase}",
             "SUPABASE_PUBLISHABLE_KEY": "mock-publishable-key",
         }
         env.pop(
             "SUPABASE_SERVICE_ROLE_KEY", None
-        )  # artefact uploads report BLOCKED, never call out
+        )  # never call out to Storage
+        # Where the buckets are, for the test that reads a run's own file (P4-04).
+        bucketsfile = pidfile.with_suffix(".buckets")
+        bucketsfile.write_text(env["QCOMPASS_ARTIFACT_DIR"], encoding="utf-8")
         _sign_up(url)
 
         def start_api() -> subprocess.Popen[bytes]:
@@ -143,6 +149,11 @@ def main() -> int:
             env=env,
         )
         procs = [api, worker]
+        soakfile = pidfile.with_suffix(".soak")
+        goes = soakfile.with_name(soakfile.name + ".go")
+        soakfile.unlink(missing_ok=True)
+        goes.unlink(missing_ok=True)
+        soak: subprocess.Popen[bytes] | None = None
         try:
             _wait_http(f"http://127.0.0.1:{port}/readyz", 120, api)
             print(
@@ -150,6 +161,11 @@ def main() -> int:
                 flush=True,
             )
             pidfile.write_text(str(os.getpid()), encoding="utf-8")
+            if seconds := os.environ.get("LIVE_SOAK_SECONDS"):
+                source = Path(__file__).resolve().parents[1] / "e2e" / "soak" / "stream_source.py"
+                soak = subprocess.Popen(
+                    [sys.executable, str(source), "--seconds", seconds, "--out", str(soakfile)], env=env,
+                )
             while not stop["flag"] and all(p.poll() is None for p in procs):
                 if restart["flag"]:
                     restart["flag"] = False
@@ -161,6 +177,12 @@ def main() -> int:
                 time.sleep(0.1)
         finally:
             pidfile.unlink(missing_ok=True)
+            bucketsfile.unlink(missing_ok=True)
+            soakfile.unlink(missing_ok=True)
+            goes.unlink(missing_ok=True)
+            if soak is not None and soak.poll() is None:
+                soak.terminate()
+                soak.wait(timeout=15)
             for p in procs:
                 if p.poll() is None:
                     p.terminate()

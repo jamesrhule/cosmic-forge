@@ -26,6 +26,22 @@ TFermion
   The numbers of its parameters/ and results/ files that
   packages/qcompass-core/tests/test_m12.py compares with are its authors' too.
 
+Detector sensitivity curves (in the ucgle_f1 package, the images and the web bundle)
+------------------------------------------------------------------------------------
+
+backend/src/ucgle_f1/m8_agent/data/detector_sensitivity/ and the same files in
+public/fixtures/detector_sensitivity/ are selected rows of the files plis_*.dat of
+
+    Kai Schmitz, "New Sensitivity Curves for Gravitational-Wave Experiments",
+    version v1, 27 February 2020, https://doi.org/10.5281/zenodo.3689582,
+    supplement to arXiv:2002.04615.
+
+Licence: Creative Commons Attribution 4.0 International,
+https://creativecommons.org/licenses/by/4.0/. No warranty is given with them.
+Changed here: rows were left out where a straight line in log-log through the others
+stays within 0.001 decades of them, and the base-10 logarithms are written as numbers.
+scripts/plisc_data.py makes the files from the record, whose SHA-256 it pins.
+
 CAMB (in the compute images, and installed by the extra ucgle_f1[cosmo])
 ------------------------------------------------------------------------
 

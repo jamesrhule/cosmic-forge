@@ -12,26 +12,10 @@ import { resolve } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 
-vi.mock("@/services/qcompass/literature", () => ({
-  getLatticeQCDReferences: async () => [
-    {
-      observable: "chiral_condensate",
-      value: -0.183,
-      uncertainty: 0.005,
-      units: "g",
-      source_label: "Reference in other units",
-      arxiv_id: "2102.04893",
-    },
-    {
-      observable: "chiral_condensate",
-      value: -0.1,
-      uncertainty: 0.005,
-      units: "dimensionless",
-      source_label: "Reference in the same units",
-      arxiv_id: "2102.04894",
-    },
-  ],
-  getNuclearReferences: async () => [],
+// The references the app and the API both have (no network in this test).
+vi.mock("@/lib/fixtures", () => ({
+  loadFixture: async (path: string) =>
+    JSON.parse(readFileSync(resolve(__dirname, "../../../../public/fixtures", path), "utf8")),
 }));
 
 import { DomainResult } from "@/components/results/DomainResult";
@@ -91,6 +75,105 @@ describe("every domain shows what the engine computed", () => {
     if (run.model_domain) expect(text()).toContain(`model_domain · ${run.model_domain}`);
     expect(text()).toMatch(/Provenance/);
     expect(text()).not.toMatch(/PosixPath|sidecar_path/);
+  });
+});
+
+describe("each domain's own Result component (P4-03)", () => {
+  const RESULT = {
+    "cosmology.ucglef1": "cosmology-result",
+    "chemistry.molecular": "chemistry-result",
+    "condmat.lattice": "condmat-result",
+    "amo.rydberg": "amo-result",
+    "hep.lattice": "hep-result",
+    "nuclear.structure": "nuclear-result",
+    "gravity.syk": /^gravity-result/,
+    "statmech.sampling": "statmech-result",
+  };
+
+  it.each(Object.entries(RUNS).filter(([, r]) => r.status === "completed"))(
+    "%s: the domain's component, with the parameters the engine ran",
+    (_name, run) => {
+      show(run);
+      expect(screen.getByTestId(RESULT[run.domain])).toBeTruthy();
+      expect(text()).not.toMatch(/coming online|follow-up pass/i);
+      const problem = (run.payload.result as { instance: { problem: Record<string, unknown> } })
+        .instance.problem;
+      const card = screen.getByTestId("run-problem").textContent ?? "";
+      const kind = problem.kind as string | undefined;
+      const params = (kind ? problem[kind] : problem) as Record<string, unknown>;
+      if (kind) expect(card).toContain(`Problem kind: ${kind}`);
+      // The plugin's defaults too, not only what was typed.
+      for (const key of ["L", "N", "basis", "matrix_size", "n_samples"]) {
+        if (params[key] !== undefined) expect(card).toContain([params[key]].flat().join(" × "));
+      }
+    },
+  );
+
+  const drawing = () => screen.getByTestId("problem-drawing");
+  const filled = () =>
+    [...drawing().querySelectorAll("g")]
+      .filter((g) => g.querySelector("circle")?.getAttribute("fill") === "var(--primary)")
+      .map((g) => Number(g.querySelector("text")?.textContent));
+
+  it("the independent set drawn is the engine's, on the graph it was given", () => {
+    const run = named("amo-mis");
+    show(run);
+    const { metadata } = run.payload.result as {
+      metadata: { classical: { mis_set: number[]; n_edges: number; n_nodes: number } };
+    };
+    expect(filled()).toEqual(metadata.classical.mis_set);
+    expect(drawing().querySelectorAll("circle")).toHaveLength(metadata.classical.n_nodes);
+    expect(drawing().querySelectorAll("line")).toHaveLength(metadata.classical.n_edges);
+  });
+
+  it("without a set in the result none is drawn", () => {
+    const run = named("amo-mis");
+    delete (run.payload.result as { metadata: { classical: { mis_set?: unknown } } }).metadata
+      .classical.mis_set;
+    show(run);
+    expect(filled()).toEqual([]);
+    expect(drawing().textContent).toContain("the engine reported no set");
+  });
+
+  it.each([
+    ["condmat-heisenberg", "Chain of 6", 6],
+    ["condmat-hubbard", "2 by 1 lattice", 2],
+    ["condmat-otoc", "Chain of 4", 4],
+    ["amo-rydberg", "Chain of 4", 4],
+    ["statmech-ising", "Chain of 4", 4],
+  ])("%s is drawn as %s", (name, label, sites) => {
+    show(named(name));
+    expect(screen.getByRole("img", { name: label }).querySelectorAll("circle")).toHaveLength(sites);
+  });
+
+  it("the estimate is drawn with the engine's uncertainty beside its target", () => {
+    show(named("statmech-qae"));
+    const line = screen.getByRole("img", { name: "Estimate and target value" });
+    // On the whole axis of a probability, so that 0.009 apart looks like it.
+    expect(line.textContent).toBe("01estimate 0.509target 0.5");
+    expect(line.querySelectorAll("line")).toHaveLength(6); // axis, its ends, band, two marks
+  });
+
+  it("both ends of the spectrum are the engine's, and no level between them is", () => {
+    show(named("gravity-jt-gse"));
+    expect(screen.getByRole("img", { name: "Ends of the spectrum" }).textContent).toBe(
+      "lowest -2.55zero 0highest 2.48",
+    );
+    expect(text()).toContain("The levels between them are not part of the result.");
+  });
+
+  it("a size too large to draw, or not a size, draws nothing and hides nothing", () => {
+    for (const L of [1000, -3, 2.5, "6", null]) {
+      const run = named("condmat-heisenberg");
+      const { instance } = run.payload.result as {
+        instance: { problem: { heisenberg: { L: unknown } } };
+      };
+      instance.problem.heisenberg.L = L;
+      show(run);
+      expect(screen.queryByTestId("problem-drawing"), String(L)).toBeNull();
+      expect(text()).toContain("Ground-state energy");
+      cleanup();
+    }
   });
 });
 
@@ -226,23 +309,46 @@ describe("particle and nuclear observables", () => {
     expect(row.textContent).toContain("classical / classical_cpu");
   });
 
+  // g1res-literature-note
+  it("the literature sheet shows the caveat that stands beside the value on the page", async () => {
+    show(named("hep-schwinger"));
+    fireEvent.click(screen.getByTestId("compare-literature-chiral_condensate"));
+    expect((await screen.findByTestId("literature-run-note")).textContent).toContain(
+      "From a Hamiltonian without the electric-field energy",
+    );
+  });
+
   it("an observable the kernel can't compute has nothing to compare", () => {
     show(named("hep-zn"));
     const button = within(screen.getByTestId("observable-chiral_condensate")).getByRole("button");
     expect((button as HTMLButtonElement).disabled).toBe(true);
   });
 
+  // The engine side says which published values are for the same thing
+  // (`m8_agent/comparisons.py`); the kernel's condensate is dimensionless, the papers' is in g.
   it("literature in other units gets no sigma", async () => {
-    show(named("hep-schwinger"));
+    const run = named("hep-schwinger");
+    show(run);
     fireEvent.click(screen.getByTestId("compare-literature-chiral_condensate"));
-    const other = await screen.findByText("Reference in other units");
-    const card = (el: HTMLElement) => el.closest("[data-testid=literature-reference]")!;
-    expect(card(other).textContent).toContain(
-      "Not compared: g and dimensionless are different units.",
+    const cards = await screen.findAllByTestId("literature-reference");
+    expect(cards).toHaveLength(3);
+    for (const card of cards) {
+      expect(card.textContent).toContain("Not compared: g and dimensionless are different units.");
+      expect(card.textContent).not.toMatch(/σ|consistent|discrepant/);
+    }
+    // A comparison the engine side does give is shown as it gives it.
+    cleanup();
+    const [first, ...others] = run.particle_obs!.chiral_condensate.comparisons!;
+    run.particle_obs!.chiral_condensate.comparisons = [
+      { source_label: first.source_label, arxiv_id: first.arxiv_id, delta: 0.5, sigma: 1.234 },
+      ...others,
+    ];
+    show(run);
+    fireEvent.click(screen.getByTestId("compare-literature-chiral_condensate"));
+    const same = (await screen.findByText(first.source_label)).closest(
+      "[data-testid=literature-reference]",
     );
-    expect(card(other).textContent).not.toMatch(/σ|consistent|discrepant/);
-    const same = screen.getByText("Reference in the same units");
-    expect(card(same).textContent).toMatch(/\d\.\d\dσ/);
+    expect(same?.textContent).toContain("1.23σ apart");
   });
 });
 

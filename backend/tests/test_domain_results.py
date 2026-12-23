@@ -163,6 +163,11 @@ def test_real_worker_output_reaches_the_api_in_the_wire_shape(api) -> None:  # t
     # R7: the NCSM kernel is a seeded random matrix; its run is labelled so.
     assert runs["nuclear-ncsm"]["synthetic"] is True
     assert [n for n, r in runs.items() if r.get("synthetic")] == ["nuclear-ncsm"]
+    # g1res-synthetic-list: the runs list says it too, for that run only.
+    listed = [r for d in {run["domain"] for run in runs.values()}
+              for r in client.get(f"/api/qcompass/domains/{d}/runs", headers=headers).json()]
+    assert len(listed) == len(runs)
+    assert [r["id"].split("_")[1] for r in listed if r["synthetic"]] == ["nuclear"]
 
     # gate-live-6: the failed run says why.
     failure = runs["hep-too-large"]["failure"]
@@ -215,27 +220,28 @@ def test_paths_are_dropped_from_any_handler_result() -> None:
     assert got == {"a": {"energy": 1.0}, "b": [2]}
 
 
-def test_the_synthetic_visualization_carries_the_run_s_own_flags(api) -> None:  # type: ignore[no-untyped-def]
+def test_the_visualization_carries_the_run_s_own_flags(  # type: ignore[no-untyped-def]
+    api, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """gate-live-2: the learned run's visualizer said "First-principles Hamiltonian"."""
+    monkeypatch.setenv("QCOMPASS_ENV", "dev")
+    monkeypatch.setenv("QCOMPASS_ARTIFACT_DIR", str(tmp_path / "buckets"))
     client, headers = api
     worker = Worker(JobQueue(), ("cpu",))
 
-    def frames(domain: str, problem: dict[str, Any], run: bool = True) -> list[dict[str, Any]]:
+    def frames(domain: str, problem: dict[str, Any]) -> list[dict[str, Any]]:
         base = f"/api/qcompass/domains/{domain}/runs"
         run_id = client.post(base, json=problem, headers=headers).json()["runId"]
-        if run:
-            assert worker.run_once()
+        # Still queued: no frames at all, so none without the run's flags.
+        assert client.get(f"{base}/{run_id}/visualization", headers=headers).json()["frames"] == []
+        assert worker.run_once() and worker.run_once()  # the run, then its bake
         body = client.get(f"{base}/{run_id}/visualization?max_frames=4", headers=headers).json()
-        assert body["synthetic"] is True
+        assert body["synthetic"] is False and body["frames"]
         return body["frames"]  # type: ignore[no-any-return]
 
-    learned = gen.CASES["gravity-learned"][1]
-    for ran in (True, False):  # finished, and still queued
-        for f in frames("gravity.syk", learned, run=ran):
-            assert f["is_learned_hamiltonian"] is True
-            assert f["provenance_warning"] == gen.LEARNED_WARNING
-        if not ran:
-            assert worker.run_once()
+    for f in frames("gravity.syk", gen.CASES["gravity-learned"][1]):
+        assert f["is_learned_hamiltonian"] is True
+        assert f["provenance_warning"] == gen.LEARNED_WARNING
     for f in frames("gravity.syk", gen.CASES["gravity-sparse"][1]):
         assert (f["is_learned_hamiltonian"], f["model_domain"]) == (False, "SYK_sparse")
     for f in frames("nuclear.structure", gen.CASES["nuclear-mixing"][1]):
@@ -261,11 +267,10 @@ def test_a_gravity_result_without_the_learned_flag_stays_unflagged(api) -> None:
     assert "is_learned_hamiltonian" not in body
     assert "is_learned_hamiltonian" not in body["provenance"]
     assert _paths(body) == []
-    viz = client.get(
-        f"/api/qcompass/domains/gravity.syk/runs/{run_id}/visualization?max_frames=2", headers=headers,
-    ).json()
-    # Learned with no warning is what the visualizer's guard withholds.
-    assert all(f["is_learned_hamiltonian"] and f["provenance_warning"] is None for f in viz["frames"])
+    # A frame says what the run's own object says, or nothing: unknown is what the guard withholds.
+    from cosmic_forge_viz.schema import GravityFrame
+
+    assert GravityFrame(tau=0.0, phase="measure").model_dump()["is_learned_hamiltonian"] is None
 
 
 # ── gate-live-6 ─────────────────────────────────────────────────────

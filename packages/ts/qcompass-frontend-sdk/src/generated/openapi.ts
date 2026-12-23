@@ -38,6 +38,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/detector_sensitivity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Detector Curves */
+        get: operations["list_detector_curves_api_detector_sensitivity_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/detector_sensitivity/{detector}.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Detector Curve */
+        get: operations["get_detector_curve_api_detector_sensitivity__detector__csv_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/models": {
         parameters: {
             query?: never;
@@ -198,6 +232,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/qcompass/domains/{domain}/runs/{run_id}/visualization/store": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Visualization Store */
+        get: operations["get_visualization_store_api_qcompass_domains__domain__runs__run_id__visualization_store_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/qcompass/domains/{domain}/schema": {
         parameters: {
             query?: never;
@@ -243,6 +294,23 @@ export interface paths {
         get: operations["nuclear_references_api_qcompass_literature_nuclear_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/qcompass/potential/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview */
+        post: operations["preview_api_qcompass_potential_preview_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -340,6 +408,23 @@ export interface paths {
         put?: never;
         /** Start */
         post: operations["start_api_runs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/compare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Compare Two Runs */
+        get: operations["compare_two_runs_api_runs_compare_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -568,6 +653,21 @@ export interface components {
             /** Hypothesisid */
             hypothesisId: string;
         };
+        /** AlignedPhase */
+        AlignedPhase: {
+            /**
+             * Axis
+             * @description Per run, the places of those frames on the timeline's axis.
+             */
+            axis: number[][];
+            /**
+             * Frames
+             * @description Per run, the first and last frame of the phase's first stretch.
+             */
+            frames: number[][];
+            /** Phase */
+            phase: string;
+        };
         /** ApprovalResponse */
         ApprovalResponse: {
             /** Expiresat */
@@ -748,6 +848,32 @@ export interface components {
             /** Unit */
             unit: string;
         };
+        /** ComparedRun */
+        ComparedRun: {
+            /**
+             * Frames
+             * @description Frames of its timeline, or null when it has none.
+             */
+            frames?: number | null;
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /**
+             * Refusals
+             * @description Numbers the engine does not publish for it, and why.
+             */
+            refusals: {
+                [key: string]: string;
+            };
+            /** Status */
+            status: string;
+            /**
+             * Timeline Detail
+             * @description Why it has no timeline.
+             */
+            timeline_detail?: string | null;
+        };
         /** Couplings */
         Couplings: {
             /** M1 */
@@ -785,6 +911,50 @@ export interface components {
                 [key: string]: components["schemas"]["JsonValue"];
             } | null;
         };
+        /** DetectorCurve */
+        DetectorCurve: {
+            /**
+             * Best F Hz
+             * @description Where the curve is lowest.
+             */
+            best_f_Hz: number;
+            /** Best H2 Omega */
+            best_h2_Omega: number;
+            /**
+             * Detector
+             * @description The name in the CSV's path.
+             */
+            detector: string;
+            /** F Max Hz */
+            f_max_Hz: number;
+            /** F Min Hz */
+            f_min_Hz: number;
+            /** Name */
+            name: string;
+            /** Observation Years */
+            observation_years: number;
+            /** Rows */
+            rows: number;
+            /**
+             * Search
+             * @enum {string}
+             */
+            search: "auto-correlation" | "cross-correlation";
+            /**
+             * Snr Threshold
+             * @description The signal-to-noise ratio the curve is drawn for.
+             */
+            snr_threshold: number;
+            /** Source File */
+            source_file: string;
+            /**
+             * Source Rows
+             * @description Rows of the published file the served ones were selected from.
+             */
+            source_rows: number;
+            /** Source Sha256 */
+            source_sha256: string;
+        };
         /**
          * DetectorSensitivity
          * @description A detector's published sensitivity next to the run's spectrum.
@@ -819,6 +989,36 @@ export interface components {
             /**
              * Source
              * @description Where the curve comes from: tool and version, or citation.
+             */
+            source: string;
+        };
+        /** DetectorSensitivityIndex */
+        DetectorSensitivityIndex: {
+            /**
+             * Archives
+             * @description SHA-256 of the record's archives the curves come from.
+             */
+            archives: {
+                [key: string]: string;
+            };
+            /**
+             * Changes
+             * @description What was changed against the published files.
+             */
+            changes: string;
+            /** Detectors */
+            detectors: components["schemas"]["DetectorCurve"][];
+            /** Doi */
+            doi: string;
+            /** Licence */
+            licence: string;
+            /** Licence Url */
+            licence_url: string;
+            /** Paper */
+            paper: string;
+            /**
+             * Source
+             * @description Credit line required by the licence.
              */
             source: string;
         };
@@ -899,6 +1099,11 @@ export interface components {
              * @description Why there is no classical value, or what the value given leaves out.
              */
             classical_note?: string | null;
+            /**
+             * Difference
+             * @description Quantum minus classical energy.
+             */
+            difference?: number | null;
             /** Label */
             label: string;
             /** Quantum Energy */
@@ -910,6 +1115,11 @@ export interface components {
             quantum_note?: string | null;
             /** Units */
             units: string;
+            /**
+             * Within Chemical Accuracy
+             * @description |difference| at most 1.6 mHa; absent for an energy that is not in hartree.
+             */
+            within_chemical_accuracy?: boolean | null;
         };
         /**
          * ErrorDetail
@@ -1025,6 +1235,31 @@ export interface components {
             ttl_seconds?: number;
         };
         JsonValue: unknown;
+        /**
+         * LiteratureComparisonWire
+         * @description The distance of an observable from one published value, or why there is none.
+         */
+        LiteratureComparisonWire: {
+            /** Arxiv Id */
+            arxiv_id: string;
+            /**
+             * Delta
+             * @description Run minus published value, in the observable's units.
+             */
+            delta?: number | null;
+            /**
+             * Reason
+             * @description Why the two are not compared.
+             */
+            reason?: string | null;
+            /**
+             * Sigma
+             * @description |delta| over the combined standard deviation.
+             */
+            sigma?: number | null;
+            /** Source Label */
+            source_label: string;
+        };
         /** LiteratureReference */
         LiteratureReference: {
             /** Arxiv Id */
@@ -1035,6 +1270,11 @@ export interface components {
             observable: string;
             /** Source Label */
             source_label: string;
+            /**
+             * System
+             * @description The problem kind whose model this value is for, e.g. 'schwinger'. Absent when no kernel here models the system, such as a measurement on a nucleus; a run is then not scored against it.
+             */
+            system?: string | null;
             /** Uncertainty */
             uncertainty: number;
             /** Units */
@@ -1048,6 +1288,19 @@ export interface components {
          */
         ManifestJsonSchema: {
             [key: string]: components["schemas"]["JsonValue"];
+        };
+        /** MetricComparison */
+        MetricComparison: {
+            /**
+             * Difference
+             * @description Second minus first; null unless both runs have the number.
+             */
+            difference: number | null;
+            /**
+             * Values
+             * @description Per run, in the order of ``runs``.
+             */
+            values: (number | null)[];
         };
         /** ModeSpectrum */
         ModeSpectrum: {
@@ -1150,6 +1403,11 @@ export interface components {
              * @description Absent for a result with no device calibration.
              */
             calibration_at?: string | null;
+            /**
+             * Comparisons
+             * @description One entry per published value of this observable.
+             */
+            comparisons?: components["schemas"]["LiteratureComparisonWire"][] | null;
             /** Label */
             label: string;
             /** Notes */
@@ -1224,6 +1482,31 @@ export interface components {
             } | {
                 [key: string]: number;
             };
+        };
+        /** PotentialPreviewRequest */
+        PotentialPreviewRequest: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "starobinsky" | "natural" | "hilltop";
+            /** Params */
+            params: {
+                [key: string]: number;
+            };
+        };
+        /** PotentialPreviewResponse */
+        PotentialPreviewResponse: {
+            /**
+             * V
+             * @description The potential there, M_Pl⁴; null where it is not finite.
+             */
+            V: (number | null)[];
+            /**
+             * Psi
+             * @description Inflaton values, M_Pl.
+             */
+            psi: number[];
         };
         /** ProvenanceRecordExt */
         ProvenanceRecordExt: {
@@ -1342,6 +1625,53 @@ export interface components {
             /** Value */
             value: number;
         };
+        /**
+         * RunAlignment
+         * @description Which frame of the second run stands beside each frame of the first.
+         */
+        RunAlignment: {
+            /**
+             * Axis Label
+             * @description What the axis of both timelines is; null when they differ.
+             */
+            axis_label: string | null;
+            /**
+             * By Axis
+             * @description Same value on the axis; null where the second timeline does not reach, and as a whole when the two axes are not the same quantity.
+             */
+            by_axis: (number | null)[] | null;
+            /**
+             * By Phase
+             * @description Same place in the same phase, one entry per frame of the first run.
+             */
+            by_phase: number[];
+            /** Method */
+            method: string;
+            /**
+             * Only In
+             * @description Per run, phases the other one does not have.
+             */
+            only_in: string[][];
+            /** Phases */
+            phases: components["schemas"]["AlignedPhase"][];
+        };
+        /** RunComparison */
+        RunComparison: {
+            alignment: components["schemas"]["RunAlignment"] | null;
+            /**
+             * Alignment Detail
+             * @description Without an alignment: why there is none.
+             */
+            alignment_detail?: string | null;
+            /** Metrics */
+            metrics: {
+                [key: string]: components["schemas"]["MetricComparison"];
+            };
+            /** Notes */
+            notes: string;
+            /** Runs */
+            runs: components["schemas"]["ComparedRun"][];
+        };
         /** RunConfig */
         RunConfig: {
             agent?: components["schemas"]["AgentTrace"] | null;
@@ -1445,6 +1775,11 @@ export interface components {
             status: "queued" | "running" | "completed" | "failed";
             /** Summary */
             summary?: string | null;
+            /**
+             * Synthetic
+             * @description As DomainRunResult.synthetic, for a run whose result is stored.
+             */
+            synthetic?: boolean | null;
         };
         /** RunTiming */
         RunTiming: {
@@ -1702,6 +2037,11 @@ export interface components {
         };
         /** VisualizationResponse */
         VisualizationResponse: {
+            /**
+             * Detail
+             * @description Without a timeline: why there is none, for its owner.
+             */
+            detail?: string | null;
             /** Domain */
             domain: string;
             /** Frames */
@@ -1710,25 +2050,31 @@ export interface components {
             }[];
             /**
              * Manifest
-             * @description The baked timeline's manifest: units, phase boundaries and transform_provenance. Null for synthetic frames.
+             * @description The baked timeline's manifest: units, phase boundaries and transform_provenance.
              */
             manifest?: {
                 [key: string]: components["schemas"]["JsonValue"];
             } | null;
             /** N Frames */
             n_frames: number;
+            /**
+             * Pending
+             * @description Without a timeline: true while one is still to come, so asking again later makes sense.
+             * @default false
+             */
+            pending?: boolean;
             /** Run Id */
             run_id: string;
             /** Schema Version */
             schema_version: number;
             /**
              * Source
-             * @description Where the frames come from, e.g. "synthetic-bake".
+             * @description Where the frames come from: "engine".
              */
             source: string;
             /**
              * Status
-             * @description Whether the run has a baked timeline; with "not-baked" there are no frames. Null while the endpoint serves synthetic frames.
+             * @description Whether the run has a baked timeline; with "not-baked" there are no frames.
              */
             status?: ("baked" | "not-baked") | null;
             /**
@@ -1816,6 +2162,108 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BenchmarkIndex"];
+                };
+            };
+            /** @description Invalid input. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Client error. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Server error. */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    list_detector_curves_api_detector_sensitivity_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-qcompass-tenant"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetectorSensitivityIndex"];
+                };
+            };
+            /** @description Invalid input. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Client error. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Server error. */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    get_detector_curve_api_detector_sensitivity__detector__csv_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-qcompass-tenant"?: string | null;
+            };
+            path: {
+                detector: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Comment lines (#) with source, licence and changes, then the columns f_Hz and h2_Omega: a power-law spectrum that touches the curve reaches the index's signal-to-noise ratio in its observing time. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
                 };
             };
             /** @description Invalid input. */
@@ -2377,6 +2825,59 @@ export interface operations {
             };
         };
     };
+    get_visualization_store_api_qcompass_domains__domain__runs__run_id__visualization_store_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-qcompass-tenant"?: string | null;
+            };
+            path: {
+                domain: string;
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A Zarr v3 store in one zip; its manifest is in the root attributes. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/zip": string;
+                };
+            };
+            /** @description Invalid input. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Client error. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Server error. */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
     domain_schema_api_qcompass_domains__domain__schema_get: {
         parameters: {
             query?: never;
@@ -2498,6 +2999,60 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LiteratureReference"][];
+                };
+            };
+            /** @description Invalid input. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Client error. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Server error. */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    preview_api_qcompass_potential_preview_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-qcompass-tenant"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PotentialPreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PotentialPreviewResponse"];
                 };
             };
             /** @description Invalid input. */
@@ -2864,6 +3419,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StartRunResponse"];
+                };
+            };
+            /** @description Invalid input. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Client error. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Server error. */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    compare_two_runs_api_runs_compare_get: {
+        parameters: {
+            query: {
+                /** @description Two run ids, separated by a comma. */
+                ids: string;
+            };
+            header?: {
+                authorization?: string | null;
+                "x-qcompass-tenant"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunComparison"];
                 };
             };
             /** @description Invalid input. */

@@ -70,8 +70,9 @@ workbench is never deployed without an API, because a build without
 - Artifact Registry Docker repository named `qcompass` in `GCP_REGION`.
 - Google Secret Manager secrets (the services read the `latest` version):
   `DATABASE_URL` (Supabase Postgres connection string), `SUPABASE_URL`,
-  `SUPABASE_SERVICE_ROLE_KEY` (artefact uploads to `run-artifacts`; mounted
-  on the worker services only, never on the API).
+  `SUPABASE_SERVICE_ROLE_KEY` (uploads to `run-artifacts` and `viz-timelines`;
+  mounted on the worker services only, never on the API, which reads a timeline
+  with the signed token in its row).
 - `GCP_SERVICE_ACCOUNT` needs to push to the repository, deploy Cloud Run
   services, act as itself on them, and read those secrets. This is the
   single-account setup the services use today; the split below replaces it.

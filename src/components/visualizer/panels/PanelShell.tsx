@@ -11,7 +11,10 @@ export interface PanelShellProps {
   children?: ReactNode;
 }
 
-/** Shared frame for every domain visualizer panel (one shape per concern). */
+/**
+ * Shared frame for every domain visualizer panel (one shape per concern). Its
+ * height is fixed: a drawing that fills its panel must not stretch it.
+ */
 export function PanelShell({
   title,
   empty,
@@ -20,7 +23,7 @@ export function PanelShell({
   children,
 }: PanelShellProps) {
   return (
-    <div className="flex h-full min-h-[220px] flex-col rounded-md border bg-card">
+    <div className="flex h-[340px] flex-col overflow-hidden rounded-md border bg-card">
       <div className="border-b px-3 py-1.5 text-xs font-medium text-muted-foreground">{title}</div>
       <div className={`min-h-0 flex-1 ${bodyClassName}`}>
         {empty ? (

@@ -142,6 +142,12 @@ class HEPSimulation:
             particle_obs=particle_obs,
         )
 
+    def viz_arrays(self, instance: HEPInstance, result: HEPResult) -> dict[str, Any]:
+        """What the visualizer draws of this run (``qcompass_core.viz``)."""
+        from .viz_arrays import viz_arrays
+
+        return viz_arrays(instance.problem, result)
+
     def validate(
         self, result: HEPResult, reference: float | None,
     ) -> dict[str, Any]:

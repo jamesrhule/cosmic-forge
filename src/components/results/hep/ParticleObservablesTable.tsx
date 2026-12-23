@@ -36,7 +36,7 @@ export function ParticleObservablesTable({ obs }: ParticleObservablesTableProps)
           <thead className="bg-muted/40 text-xs uppercase tracking-wider text-muted-foreground">
             <tr>
               <th className="px-3 py-2 text-left">Observable</th>
-              <th className="px-3 py-2 text-right">Value ± σ</th>
+              <th className="px-3 py-2 text-right normal-case">Value ± σ</th>
               <th className="px-3 py-2 text-left">Units</th>
               <th className="px-3 py-2 text-left">Backend</th>
               <th className="px-3 py-2 text-left">Calibration</th>

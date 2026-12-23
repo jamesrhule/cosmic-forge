@@ -38,6 +38,7 @@ export type ServiceScope =
   | "run-stream"
   | "manifest-schema"
   | "leaderboard"
+  | "potential"
   | "literature"
   | "tenants"
   | "verdict";
@@ -73,6 +74,7 @@ const SCOPE_TITLES: Record<ServiceScope, string> = {
   "run-stream": "Lost the connection to the run",
   "manifest-schema": "Couldn't load this domain's form",
   leaderboard: "Couldn't load the leaderboard",
+  potential: "Couldn't preview the potential",
   literature: "Couldn't load the literature references",
   tenants: "Couldn't load your tenants",
   verdict: "Couldn't load the verdict report",

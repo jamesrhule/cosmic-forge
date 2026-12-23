@@ -45,7 +45,7 @@ const DOMAINS: Array<{ domain: string; id: string; panels: RegExp[] }> = [
   },
   {
     domain: "nuclear.structure",
-    id: "0nbb-1plus1d-toy",
+    id: "ovbb-1plus1d",
     panels: [/Shell occupation/, /LNV indicator/, /model_domain · 1\+1D_toy/],
   },
   {
@@ -53,6 +53,12 @@ const DOMAINS: Array<{ domain: string; id: string; panels: RegExp[] }> = [
     id: "rydberg-mis",
     panels: [/Neutral-atom array/, /Blockade correlations/],
   },
+  {
+    domain: "gravity.syk",
+    id: "learned-syk",
+    panels: [/Energy spectrum/, /Spectral form factor/, /not a first-principles simulation/],
+  },
+  { domain: "statmech.sampling", id: "qae-toy", panels: [/Estimator trace/] },
 ];
 
 test.describe("domain visualizer route", () => {

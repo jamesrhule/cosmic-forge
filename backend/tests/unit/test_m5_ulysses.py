@@ -369,6 +369,20 @@ def test_the_refusal_rule_reads_m5(pr: PipelineResult) -> None:
     assert "M5" in (eta_B_refusal(replace(m4_is_fine, transport=None)) or "")
 
 
+def test_ulysses_changes_nothing_outside_m5() -> None:
+    """It switched every later plot of the process to LaTeX: a run that was computed and then drawn
+    failed wherever LaTeX is not installed. It also changed numpy's error handling."""
+    code = """
+import matplotlib, numpy as np
+rc, err = dict(matplotlib.rcParams), np.geterr()
+from ucgle_f1.m5_boltzmann import AsymmetryInputs, transport
+assert transport(AsymmetryInputs(delta_N_L=1e-10, T_reh_GeV=1.5e9, M_R_GeV=1e11, H_end_GeV=1e9)).path == "ulysses"
+print({k for k, v in matplotlib.rcParams.items() if rc[k] != v}, np.geterr() == err)
+"""
+    done = subprocess.run([sys.executable, "-W", "ignore", "-c", code], check=True, capture_output=True, text=True, timeout=300)
+    assert done.stdout.split() == ["set()", "True"]
+
+
 def test_importing_the_engine_does_not_import_ulysses() -> None:
     """It takes seconds, and the API process never needs it. ``-W error`` is pytest's own setting."""
     code = ("import sys, ucgle_f1.m7_infer.pipeline, ucgle_f1.m8_agent.server; "

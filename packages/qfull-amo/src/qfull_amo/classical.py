@@ -80,8 +80,8 @@ def _rydberg(p: RydbergParams, canonical_hash: str) -> ClassicalOutcome:
     )
 
 
-def _rydberg_hamiltonian(p: RydbergParams) -> np.ndarray:
-    """H = -(Ω/2) Σ σ^x_i + Σ Δ n_i + V Σ n_i n_{i+1}.
+def rydberg_terms(p: RydbergParams) -> list[tuple[float, list[np.ndarray]]]:
+    """H = -(Ω/2) Σ σ^x_i + Σ Δ n_i + V Σ n_i n_{i+1}, as (coefficient, [operator per atom]).
 
     Where n_i = (1 - σ^z_i)/2 (Rydberg occupation), V is a large
     blockade penalty derived from blockade_radius.
@@ -91,30 +91,15 @@ def _rydberg_hamiltonian(p: RydbergParams) -> np.ndarray:
     sz = np.array([[1.0, 0.0], [0.0, -1.0]])
     iden = np.eye(2)
 
-    dim = 1 << L
-    H = np.zeros((dim, dim), dtype=np.float64)
-
-    def add(coef: float, ops: list[np.ndarray]) -> None:
-        # H += coef * ops[0] ⊗ ops[1] ⊗ …: only the entries that aren't zero
-        # (one per row), not a second dense matrix.
-        term = sp.coo_array(ops[0])
-        for m in ops[1:]:
-            term = sp.kron(term, m, format="coo")
-        H[term.row, term.col] += coef * term.data
+    def on(op: np.ndarray, *atoms: int) -> list[np.ndarray]:
+        return [op if i in atoms else iden for i in range(L)]
 
     # Drive: -(Ω/2) σ^x_i.
-    for i in range(L):
-        ops: list[np.ndarray] = [iden] * L
-        ops[i] = sx
-        add(-0.5 * p.rabi, ops)
+    terms = [(-0.5 * p.rabi, on(sx, i)) for i in range(L)]
 
     # Detuning: -Δ n_i = -Δ (1 - σ^z_i)/2 → -Δ/2 * I + Δ/2 σ^z_i.
     for i in range(L):
-        ops_id: list[np.ndarray] = [iden] * L
-        ops_z: list[np.ndarray] = [iden] * L
-        ops_z[i] = sz
-        add(-0.5 * p.detuning, ops_id)
-        add(0.5 * p.detuning, ops_z)
+        terms += [(-0.5 * p.detuning, on(sz)), (0.5 * p.detuning, on(sz, i))]
 
     # Blockade penalty on nearest-neighbour double excitations.
     V = 50.0 / max(p.blockade_radius**6, 1e-9)  # van-der-Waals scaling
@@ -122,19 +107,21 @@ def _rydberg_hamiltonian(p: RydbergParams) -> np.ndarray:
     if p.geometry == "ring":
         pairs.append((L - 1, 0))
     for i, j in pairs:
-        ops_id_a: list[np.ndarray] = [iden] * L
-        ops_z_a: list[np.ndarray] = [iden] * L
-        ops_z_a[i] = sz
-        ops_z_b: list[np.ndarray] = [iden] * L
-        ops_z_b[j] = sz
-        ops_z_ab: list[np.ndarray] = [iden] * L
-        ops_z_ab[i] = sz
-        ops_z_ab[j] = sz
         # n_i n_j = (1 - σ^z_i)(1 - σ^z_j)/4 = 1/4 [1 - z_i - z_j + z_i z_j]
-        add(V * 0.25, ops_id_a)
-        add(-V * 0.25, ops_z_a)
-        add(-V * 0.25, ops_z_b)
-        add(V * 0.25, ops_z_ab)
+        terms += [(V * 0.25, on(sz)), (-V * 0.25, on(sz, i)), (-V * 0.25, on(sz, j)), (V * 0.25, on(sz, i, j))]
+    return terms
+
+
+def _rydberg_hamiltonian(p: RydbergParams) -> np.ndarray:
+    dim = 1 << p.L
+    H = np.zeros((dim, dim), dtype=np.float64)
+    for coef, ops in rydberg_terms(p):
+        # H += coef * ops[0] ⊗ ops[1] ⊗ …: only the entries that aren't zero
+        # (one per row), not a second dense matrix.
+        term = sp.coo_array(ops[0])
+        for m in ops[1:]:
+            term = sp.kron(term, m, format="coo")
+        H[term.row, term.col] += coef * term.data
     return H
 
 

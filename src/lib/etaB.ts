@@ -6,8 +6,8 @@
  * then NaN, which arrives as `null` (FastAPI JSON) or as the stored marker
  * `"NaN"` (the platform route, P3-03), with the reason in `eta_B.refusal`.
  * A refused η_B is never shown as a number; it reads
- * "η_B not published — <reason>". Bundled fixtures carry a finite value and
- * no `refusal`, so they read exactly as before.
+ * "η_B not published — <reason>". The bundled F1 runs are engine output and
+ * carry the refusal too (Decision 23).
  */
 
 export type EtaBReading =

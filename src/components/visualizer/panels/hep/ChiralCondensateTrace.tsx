@@ -25,7 +25,12 @@ export interface ChiralCondensateTraceProps {
 
 export function ChiralCondensateTrace({ frames, currentTau }: ChiralCondensateTraceProps) {
   const data = useMemo(
-    () => frames.map((f) => ({ tau: Number(f.tau.toFixed(2)), condensate: f.chiral_condensate })),
+    () =>
+      frames.flatMap((f) =>
+        f.chiral_condensate === null
+          ? []
+          : [{ tau: Number(f.tau.toFixed(2)), condensate: f.chiral_condensate }],
+      ),
     [frames],
   );
   const vals = data.map((d) => d.condensate);
@@ -70,7 +75,12 @@ export function ChiralCondensateTrace({ frames, currentTau }: ChiralCondensateTr
               strokeOpacity={0.5}
             />
           ) : null}
-          <Line type="monotone" dataKey="condensate" stroke="hsl(var(--primary))" dot={false} />
+          <Line
+            type="monotone"
+            dataKey="condensate"
+            stroke="var(--primary)"
+            dot={data.length === 1}
+          />
         </LineChart>
       </ResponsiveContainer>
     </PanelShell>

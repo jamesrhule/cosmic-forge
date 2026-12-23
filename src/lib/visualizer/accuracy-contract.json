@@ -1,0 +1,598 @@
+{
+  "version": 1,
+  "transforms": [
+    "identity",
+    "log10",
+    "signed-log10",
+    "linear-scale",
+    "colour",
+    "select"
+  ],
+  "quantities": {
+    "cosmology.tau": {
+      "unit": "e-folds from the end of inflation",
+      "source": "ucgle_f1.viz_export.cosmology_source",
+      "display": [
+        "identity",
+        "select",
+        "linear-scale"
+      ],
+      "note": "The timeline's axis. Synthetic timelines state their own in the manifest."
+    },
+    "cosmology.tau_conformal": {
+      "unit": "1/M_Pl, a_end H_end = 1000",
+      "source": "ucgle_f1.m7_infer.couplings.coupling_profile",
+      "display": [
+        "identity",
+        "select"
+      ]
+    },
+    "cosmology.modes.k": {
+      "unit": "M_Pl, comoving, a_end H_end = 1000",
+      "source": "ucgle_f1.m7_infer.pipeline.RunPipeline",
+      "display": [
+        "identity",
+        "select",
+        "log10"
+      ]
+    },
+    "cosmology.modes.h_plus_re": {
+      "unit": "1",
+      "source": "ucgle_f1.viz_export.mode_histories",
+      "display": [
+        "identity",
+        "select",
+        "linear-scale"
+      ],
+      "note": "Real part of √(2k) h₊, M3's mode function without its vacuum size."
+    },
+    "cosmology.modes.h_plus_im": {
+      "unit": "1",
+      "source": "ucgle_f1.viz_export.mode_histories",
+      "display": [
+        "identity",
+        "select",
+        "linear-scale"
+      ]
+    },
+    "cosmology.modes.h_minus_re": {
+      "unit": "1",
+      "source": "ucgle_f1.viz_export.mode_histories",
+      "display": [
+        "identity",
+        "select",
+        "linear-scale"
+      ]
+    },
+    "cosmology.modes.h_minus_im": {
+      "unit": "1",
+      "source": "ucgle_f1.viz_export.mode_histories",
+      "display": [
+        "identity",
+        "select",
+        "linear-scale"
+      ]
+    },
+    "cosmology.modes.chirality": {
+      "unit": "1",
+      "source": "ucgle_f1.viz_export.mode_histories",
+      "display": [
+        "identity",
+        "select",
+        "colour"
+      ],
+      "note": "(|h₊|² − |h₋|²)/(|h₊|² + |h₋|²)."
+    },
+    "cosmology.modes.alpha_sq_minus_beta_sq": {
+      "unit": "1",
+      "source": "ucgle_f1.viz_export.mode_histories",
+      "display": [
+        "identity",
+        "select",
+        "colour"
+      ],
+      "note": "|α|² − |β|², the helicities' mean: 1 when the solver keeps the norm."
+    },
+    "cosmology.B_plus": {
+      "unit": "M_Pl², comoving",
+      "source": "ucgle_f1.m7_infer.couplings.coupling_profile",
+      "display": [
+        "identity",
+        "select",
+        "signed-log10",
+        "linear-scale"
+      ],
+      "note": "The Gauss–Bonnet term of ω². The engine has one B for both helicities."
+    },
+    "cosmology.B_minus": {
+      "unit": "M_Pl², comoving",
+      "source": "ucgle_f1.m7_infer.couplings.coupling_profile",
+      "display": [
+        "identity",
+        "select",
+        "signed-log10",
+        "linear-scale"
+      ]
+    },
+    "cosmology.A_plus": {
+      "unit": "M_Pl, comoving",
+      "source": "ucgle_f1.m7_infer.couplings.coupling_profile",
+      "display": [
+        "identity",
+        "select",
+        "signed-log10",
+        "linear-scale"
+      ],
+      "note": "The Chern–Simons term of ω² per k; the other helicity has the opposite sign."
+    },
+    "cosmology.A_minus": {
+      "unit": "M_Pl, comoving",
+      "source": "ucgle_f1.m7_infer.couplings.coupling_profile",
+      "display": [
+        "identity",
+        "select",
+        "signed-log10",
+        "linear-scale"
+      ]
+    },
+    "cosmology.xi_dot_H": {
+      "unit": "M_Pl²",
+      "source": "ucgle_f1.m7_infer.couplings.coupling_profile",
+      "display": [
+        "identity",
+        "select",
+        "signed-log10",
+        "linear-scale"
+      ],
+      "note": "ξ̇H = −(G_T − 1)/4."
+    },
+    "cosmology.sgwb.f_Hz": {
+      "unit": "Hz",
+      "source": "ucgle_f1.m6_gw.compute_sgwb",
+      "display": [
+        "identity",
+        "select",
+        "log10"
+      ],
+      "note": "Not a physical frequency while f_Hz_is_placeholder is true."
+    },
+    "cosmology.sgwb.Omega_gw": {
+      "unit": "1 (h²Ω)",
+      "source": "ucgle_f1.m6_gw.compute_sgwb",
+      "display": [
+        "identity",
+        "select",
+        "log10"
+      ],
+      "note": "Today's. Not normalised while f_Hz_is_placeholder is true."
+    },
+    "cosmology.sgwb.chirality": {
+      "unit": "1",
+      "source": "ucgle_f1.m6_gw.compute_sgwb",
+      "display": [
+        "identity",
+        "select"
+      ]
+    },
+    "cosmology.sgwb.mean_chirality": {
+      "unit": "1",
+      "source": "ucgle_f1.viz_export.cosmology_source",
+      "display": [
+        "identity",
+        "select"
+      ],
+      "note": "Mean of the spectrum's chirality over its frequencies; its sign picks the line's dash."
+    },
+    "cosmology.anomaly.k": {
+      "unit": "M_Pl, comoving, a_end H_end = 1000",
+      "source": "ucgle_f1.m7_infer.pipeline.RunPipeline",
+      "display": [
+        "identity",
+        "select",
+        "log10"
+      ]
+    },
+    "cosmology.anomaly.integrand": {
+      "unit": "M_Pl³, comoving",
+      "source": "ucgle_f1.m4_anomaly.anomaly.delta_N_L",
+      "display": [
+        "identity",
+        "select",
+        "linear-scale"
+      ],
+      "note": "k³ Σ_λ [B − B^ad]/(2π²) at the end of inflation, per ln k."
+    },
+    "cosmology.anomaly.running_integral": {
+      "unit": "share of the band's total",
+      "source": "ucgle_f1.viz_export.running_share",
+      "display": [
+        "identity",
+        "select",
+        "linear-scale"
+      ],
+      "note": "Trapezoid over ln k up to k, over the same integral of the whole band."
+    },
+    "cosmology.lepton_flow.chiral_gw": {
+      "unit": "1",
+      "source": "ucgle_f1.viz_export.mode_histories",
+      "display": [
+        "identity",
+        "select"
+      ],
+      "note": "The chirality of M3's modes, as cosmology.modes.chirality, averaged over the run's k grid. The primordial one is cosmology.sgwb.chirality."
+    },
+    "cosmology.lepton_flow.anomaly": {
+      "unit": "M_Pl³",
+      "source": "ucgle_f1.m4_anomaly.anomaly.delta_N_L",
+      "display": [
+        "identity",
+        "select"
+      ],
+      "note": "n_L at the end of inflation. Withheld with η_B."
+    },
+    "cosmology.lepton_flow.delta_N_L": {
+      "unit": "1",
+      "source": "ucgle_f1.m4_anomaly.anomaly.delta_N_L",
+      "display": [
+        "identity",
+        "select"
+      ],
+      "note": "n_L/s at reheating. Withheld with η_B, which is proportional to it."
+    },
+    "cosmology.lepton_flow.eta_B_running": {
+      "unit": "1",
+      "source": "ucgle_f1.m7_infer.pipeline.eta_B_refusal",
+      "display": [
+        "identity",
+        "select"
+      ],
+      "note": "Null with the engine's reason when η_B is refused."
+    },
+    "cosmology.join.H_end_M2": {
+      "unit": "M_Pl",
+      "source": "ucgle_f1.viz_export.cosmology_source",
+      "display": [
+        "identity",
+        "select"
+      ],
+      "note": "At ε_H = 1 on M2's trajectory."
+    },
+    "cosmology.join.H_start_M1": {
+      "unit": "M_Pl",
+      "source": "ucgle_f1.viz_export.cosmology_source",
+      "display": [
+        "identity",
+        "select"
+      ],
+      "note": "Where M1's expansion starts."
+    },
+    "cosmology.join.T_at_equality_GeV": {
+      "unit": "GeV",
+      "source": "ucgle_f1.viz_export.cosmology_source",
+      "display": [
+        "identity",
+        "select"
+      ],
+      "note": "At ρ_r = ρ_φ in M1."
+    },
+    "cosmology.join.Gamma_phi_GeV": {
+      "unit": "GeV",
+      "source": "ucgle_f1.viz_export.cosmology_source",
+      "display": [
+        "identity",
+        "select"
+      ],
+      "note": "In M1: the rate with which it reheats at the configured T_reh."
+    },
+    "cosmology.join.Gamma_phi_input_GeV": {
+      "unit": "GeV",
+      "source": "ucgle_f1.viz_export.cosmology_source",
+      "display": [
+        "identity",
+        "select"
+      ],
+      "note": "The run's configuration. M1 takes it only if T_reh cannot be reached."
+    },
+    "cosmology.join.T_reh_input_GeV": {
+      "unit": "GeV",
+      "source": "ucgle_f1.viz_export.cosmology_source",
+      "display": [
+        "identity",
+        "select"
+      ],
+      "note": "The run's configuration."
+    },
+    "domain.tau": {
+      "unit": "stated by the manifest's axis",
+      "source": "cosmic_forge_viz.domain_frames.domain_frames",
+      "display": [
+        "identity",
+        "select",
+        "linear-scale"
+      ]
+    },
+    "chemistry.energy_convergence": {
+      "unit": "Ha",
+      "source": "qfull_chem.viz_arrays",
+      "display": [
+        "identity",
+        "select",
+        "linear-scale"
+      ]
+    },
+    "chemistry.orbitals.occupation": {
+      "unit": "electrons",
+      "source": "qfull_chem.viz_arrays",
+      "display": [
+        "identity",
+        "select",
+        "linear-scale"
+      ]
+    },
+    "chemistry.orbitals.energy_hartree": {
+      "unit": "Ha",
+      "source": "qfull_chem.viz_arrays",
+      "display": [
+        "identity",
+        "select",
+        "colour"
+      ]
+    },
+    "chemistry.slater_determinants.weight": {
+      "unit": "1",
+      "source": "qfull_chem.viz_arrays",
+      "display": [
+        "identity",
+        "select",
+        "linear-scale"
+      ]
+    },
+    "chemistry.slater": {
+      "unit": "1",
+      "source": "qfull_chem.viz_arrays",
+      "display": [
+        "identity",
+        "select",
+        "linear-scale"
+      ]
+    },
+    "chemistry.hamiltonian_terms.coefficient": {
+      "unit": "Ha",
+      "source": "qfull_chem.viz_arrays",
+      "display": [
+        "identity",
+        "select"
+      ]
+    },
+    "condmat.lattice_sites.spin": {
+      "unit": "ħ",
+      "source": "qfull_cm.viz_arrays",
+      "display": [
+        "identity",
+        "select",
+        "colour"
+      ]
+    },
+    "condmat.bond_strengths.strength": {
+      "unit": "stated by the panel",
+      "source": "qfull_cm.viz_arrays",
+      "display": [
+        "identity",
+        "select",
+        "colour"
+      ]
+    },
+    "condmat.otoc_butterfly.intensity": {
+      "unit": "1",
+      "source": "qfull_cm.viz_arrays",
+      "display": [
+        "identity",
+        "select",
+        "colour"
+      ]
+    },
+    "condmat.spectral_function_Akw.Akw": {
+      "unit": "1",
+      "source": "qfull_cm.viz_arrays",
+      "display": [
+        "identity",
+        "select",
+        "colour"
+      ]
+    },
+    "hep.plaquettes.flux": {
+      "unit": "1",
+      "source": "qfull_hep.viz_arrays",
+      "display": [
+        "identity",
+        "select",
+        "colour"
+      ]
+    },
+    "hep.chiral_condensate": {
+      "unit": "lattice units",
+      "source": "qfull_hep.viz_arrays",
+      "display": [
+        "identity",
+        "select",
+        "linear-scale"
+      ]
+    },
+    "hep.string_tension": {
+      "unit": "lattice units",
+      "source": "qfull_hep.viz_arrays",
+      "display": [
+        "identity",
+        "select",
+        "linear-scale"
+      ]
+    },
+    "hep.particle_obs.value": {
+      "unit": "stated with it",
+      "source": "qfull_hep.viz_arrays",
+      "display": [
+        "identity",
+        "select"
+      ]
+    },
+    "nuclear.shell_occupation.n": {
+      "unit": "1",
+      "source": "qfull_nuc.viz_arrays",
+      "display": [
+        "identity",
+        "select",
+        "linear-scale"
+      ]
+    },
+    "nuclear.lnv_tracker.delta_L": {
+      "unit": "1",
+      "source": "qfull_nuc.viz_arrays",
+      "display": [
+        "identity",
+        "select",
+        "linear-scale"
+      ]
+    },
+    "nuclear.lnv_tracker.rate": {
+      "unit": "1",
+      "source": "qfull_nuc.viz_arrays",
+      "display": [
+        "identity",
+        "select"
+      ]
+    },
+    "amo.atom_positions.occupation": {
+      "unit": "1",
+      "source": "qfull_amo.viz_arrays",
+      "display": [
+        "identity",
+        "select",
+        "colour"
+      ]
+    },
+    "amo.blockade_radii.r_blockade": {
+      "unit": "lattice spacings",
+      "source": "qfull_amo.viz_arrays",
+      "display": [
+        "identity",
+        "select",
+        "linear-scale"
+      ]
+    },
+    "amo.correlations.g2": {
+      "unit": "1",
+      "source": "qfull_amo.viz_arrays",
+      "display": [
+        "identity",
+        "select",
+        "linear-scale"
+      ]
+    },
+    "gravity.spectrum": {
+      "unit": "coupling units",
+      "source": "qfull_grav.viz_arrays",
+      "display": [
+        "identity",
+        "select",
+        "linear-scale"
+      ]
+    },
+    "gravity.spectral_form_factor": {
+      "unit": "1",
+      "source": "qfull_grav.viz_arrays",
+      "display": [
+        "identity",
+        "select",
+        "linear-scale"
+      ]
+    },
+    "statmech.estimate": {
+      "unit": "stated by the manifest",
+      "source": "qfull_stat.viz_arrays",
+      "display": [
+        "identity",
+        "select",
+        "linear-scale"
+      ]
+    },
+    "statmech.sigma": {
+      "unit": "as the estimate",
+      "source": "qfull_stat.viz_arrays",
+      "display": [
+        "identity",
+        "select"
+      ]
+    },
+    "statmech.truth": {
+      "unit": "as the estimate",
+      "source": "qfull_stat.viz_arrays",
+      "display": [
+        "identity",
+        "select",
+        "linear-scale"
+      ]
+    },
+    "statmech.history": {
+      "unit": "as the estimate",
+      "source": "qfull_stat.viz_arrays",
+      "display": [
+        "identity",
+        "select",
+        "linear-scale"
+      ]
+    },
+    "results.energy_difference": {
+      "unit": "as the energies",
+      "source": "ucgle_f1.m8_agent.comparisons",
+      "display": [
+        "identity",
+        "select"
+      ]
+    },
+    "results.literature.delta": {
+      "unit": "as the observable",
+      "source": "ucgle_f1.m8_agent.comparisons",
+      "display": [
+        "identity",
+        "select"
+      ]
+    },
+    "results.literature.sigma": {
+      "unit": "standard deviations",
+      "source": "ucgle_f1.m8_agent.comparisons",
+      "display": [
+        "identity",
+        "select"
+      ]
+    },
+    "detectors.f_Hz": {
+      "unit": "Hz",
+      "source": "ucgle_f1.m8_agent.detector_sensitivity.curve_csv",
+      "display": [
+        "identity",
+        "select",
+        "log10"
+      ],
+      "note": "Published, not computed here: arXiv:2002.04615."
+    },
+    "detectors.h2_Omega": {
+      "unit": "1 (h²Ω)",
+      "source": "ucgle_f1.m8_agent.detector_sensitivity.curve_csv",
+      "display": [
+        "identity",
+        "select",
+        "log10"
+      ],
+      "note": "Published, not computed here: arXiv:2002.04615. Drawn only beside physical frequencies."
+    },
+    "configurator.potential": {
+      "unit": "M_Pl⁴",
+      "source": "ucgle_f1.m8_agent.potential_preview",
+      "display": [
+        "identity",
+        "select",
+        "linear-scale"
+      ]
+    }
+  }
+}
