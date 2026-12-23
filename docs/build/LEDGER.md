@@ -2307,6 +2307,11 @@ CLI: `bake` (JSON + Zarr, `--formula-variant`), `demo`, `serve`, `check` (now 8 
   - **The decision.** mpf, obp, cutting and utils are archived at the beginning of 2027; `qiskit-addon-aqc-tensor` 0.3.2 of 2026-12-11 is the last release under that name and goes on as `qiskit-aqc`. Look again when Qiskit 3 comes, when `qiskit-ibm-runtime` moves the module obp imports (its warning says it will), or at an advisory. `pytket-qiskit`, which PLAN does not name, is the bridge between the two.
   - **Why.** All work today and are pinned.
   - **Pinned by.** `uv.lock` holds the versions; no test holds the review.
+- **[Decision-by-build 311] Three things on the cosmology pages are corrected before the one Wave 2 rebaseline takes them as the baseline.** (coordinator, 2026-12-23, found by looking at CI's own renders)
+  - **The decision.** (1) The three precision buttons say how many wave modes the engine solves, 8, 16 and 64. (2) The grid of the phase-space panel is as faint in 3D as in its 2D stand-in. (3) The formula with its numbers is set at 15 px on the Configurator.
+  - **Why.** (1) They promised grids of 32³, 64³ and 128³ points, which the engine has at no precision (`precision_ladder` in `m7_infer/pipeline.py`). (2) The black grid ran through the panel's text. (3) The box was cut off at its right edge at a width of 1440 px.
+  - **Cost.** `/` and `/visualizer/kawai-kim-natural` change once more, inside the same rebaseline (Decision 23). `/visualizer` does not.
+  - **Pinned by.** (1) `backend/tests/test_frontend_potential_configs.py::test_the_configurator_says_how_many_modes_each_precision_solves`; (2) and (3) only by the new R19 baselines.
 
 ## Substitutions
 

@@ -151,7 +151,13 @@ function ParticleField({ timeline, partnerOffset, faded = false }: ParticleField
 function Axes() {
   return (
     <group>
-      <gridHelper args={[6, 12, "#3f3f5a", "#26263a"]} rotation={[Math.PI / 2, 0, 0]} />
+      {/* As faint as the 2D stand-in's grid: the panel's text stands on it. */}
+      <gridHelper
+        args={[6, 12, "#78788c", "#78788c"]}
+        rotation={[Math.PI / 2, 0, 0]}
+        material-transparent
+        material-opacity={0.18}
+      />
     </group>
   );
 }

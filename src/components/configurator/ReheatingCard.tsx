@@ -5,10 +5,11 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { NumericRow } from "@/components/configurator/CouplingsCard";
 import type { Precision, RunConfig } from "@/types/domain";
 
+// What M3 solves at each precision (``precision_ladder`` in m7_infer/pipeline.py).
 const PRECISIONS: Array<{ value: Precision; label: string; hint: string }> = [
-  { value: "fast", label: "Fast", hint: "32³ grid · drafts" },
-  { value: "standard", label: "Standard", hint: "64³ grid · papers" },
-  { value: "high", label: "High", hint: "128³ grid · benchmarks" },
+  { value: "fast", label: "Fast", hint: "8 wave modes · drafts" },
+  { value: "standard", label: "Standard", hint: "16 wave modes" },
+  { value: "high", label: "High", hint: "64 wave modes · benchmarks" },
 ];
 
 export function ReheatingCard({ control }: { control: Control<RunConfig> }) {

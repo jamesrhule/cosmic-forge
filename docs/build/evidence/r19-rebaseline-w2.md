@@ -106,3 +106,14 @@ The rest of the ticket shows only with a second run or a run that is being compu
 **Images**: `p4-05-chromium-visualizer-kawai-kim-natural-{before,after,diff}.png`.
 
 **Pinned by** `e2e/cosmology-regression.spec.ts` "renders all six panels" and `backend/tests/viz/test_cosmology_fixtures.py`.
+
+## At the rebaseline, by the coordinator (Decision-by-build 311)
+
+CI's renders of `c68995d` were taken from the job log and looked at. Three things in them were not fit to become the baseline, and are corrected:
+
+1. `/`: the precision buttons say 8, 16 and 64 wave modes, where they promised grids of 32³, 64³ and 128³ points.
+2. `/`: the formula with its numbers fits its box, which was cut off at the right.
+3. `/visualizer/kawai-kim-natural`: the grid of the phase-space panel is faint; it was black and ran through the text.
+
+**Not done yet: the nine PNGs.** The renders of `c68995d` are out of date for the two pages. CI's step "print the changed cosmology renders" prints those of the next run.
+Between two attempts on one commit, two renders differed: 1 pixel in Chromium and 383 pixels, by at most 25 of 255, in Firefox. The test allows 1,296.

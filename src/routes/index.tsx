@@ -274,7 +274,8 @@ function Configurator({
           {showsSyntheticNumbers && <SyntheticBadge className="w-fit" />}
         </CardHeader>
         <CardContent>
-          <EquationBlock copyable latex={f1Latex} />
+          {/* A size smaller: with numbers under every brace the box is wider than the card. */}
+          <EquationBlock copyable latex={f1Latex} className="text-[15px]" />
           <p className="mt-2 text-[11px] text-muted-foreground">
             Numeric placeholders update as you edit couplings.{" "}
             <span className="font-mono">⟨RR̃⟩_Ψ</span> is computed by the backend from the chosen

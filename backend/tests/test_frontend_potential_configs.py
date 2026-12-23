@@ -271,3 +271,16 @@ def test_agent_run_route_answers_a_refused_config_with_422(api) -> None:  # type
     assert resp.status_code == 422
     assert resp.json()["detail"]["code"] == "INVALID_INPUT"
     assert "ambiguous parameters" in resp.json()["detail"]["message"]
+
+
+def test_the_configurator_says_how_many_modes_each_precision_solves() -> None:
+    """It promised grids of 32³, 64³ and 128³ points, which the engine has at no precision."""
+    import inspect
+    import re
+
+    from ucgle_f1.m7_infer.pipeline import RunPipeline
+
+    ladder = dict(re.findall(r'"(fast|standard|high)":\s*\{"nk": (\d+)', inspect.getsource(RunPipeline.run)))
+    card = (REPO / "src/components/configurator/ReheatingCard.tsx").read_text(encoding="utf-8")
+    assert dict(re.findall(r'value: "(\w+)", label: "\w+", hint: "(\d+) wave modes', card)) == ladder
+    assert set(ladder) == {"fast", "standard", "high"} and "³" not in card

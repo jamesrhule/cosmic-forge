@@ -95,10 +95,15 @@ Statuses: DONE | IN-PROGRESS | CI-PENDING | BLOCKED-ON-JAMES:<x> | OPEN-WITH-GAP
 
 Next ticket: LOOP.md governs the order of work (Decision 25). Wave 2 is open on `build/w2-integration`, cut from `main` @ `c849377`.
 
+**Paused by James on 2026-12-23 05:08 UTC, until he says "continue".** Everything is pushed. No lane, timer or watch is running. The next free number is Decision-by-build 312.
+
 **Resume steps, in order**
-1. The main lanes, resumed on 2026-12-22 19:33 after a usage limit: `build/w2-physics` (P1-05, P1-07, P1-08; with its verifier), `build/w2-router` (P2-01 to P2-03; one repair), `build/w2-viz` (P4-03, P4-04 done; P4-05), `build/w2-science` (P2-05 done; P2-06, P2-04), `build/w2-inference` (P1-09, P1-13, P1-11). Each merges into `build/w2-integration` after its verifier.
-2. P1-12 from `docs/build/evidence/P1-12-prepared/` once physics and physics-gw are both in; then g2-background-join.
-3. The single R19 rebaseline of Wave 2 (`evidence/r19-rebaseline-w2.md`), the ledger fold, Gate 2 (LOOP §5). Merge no Release PR until James has answered the LEDGER question of what counts as released outside the repository.
+1. **CI on the head of `build/w2-integration` (PR #7).** Expected red: `playwright`, on the nine R19 images only. The backend job was last red on `e33d9bb` for two tests, both corrected in `c68995d` (P1-12's evidence names versions; `test_worker_memory` holds its own reading steady); its result on `c68995d` had not come when work paused.
+2. **Lane inference, `build/w2-inference` @ `8a6ae96`** (P1-09, P1-13, P1-11 implemented; `docs/build/lanes/W2-inference.md`). Its one fresh verifier was stopped after 22 minutes without a report, so the lane is not verified: run it again over the whole lane, then one repair. Merge, run `dvc repro` as `backend/posterior/README.md` says, and set P1-09 and P1-11 DONE and P1-13 BLOCKED-ON-JAMES (GCP secrets and a paid L4 GPU). The new CI job `book` has not run yet.
+3. **Ledger:** fold the inference lane's decisions, corrected tests and removals, from Decision-by-build 312.
+4. **The one R19 rebaseline** (`evidence/r19-rebaseline-w2.md`), when no lane can change the pages any more: take the nine PNGs from the log of CI's `playwright` job (step "print the changed cosmology renders", base64 between PNG-BEGIN and PNG-END), check their SHA-256, look at them, replace `e2e/__screenshots__` and `R19.sha256`, and remove that step from ci.yml.
+5. **Gate 2** (LOOP §5): `evidence/GATE-2.md`, one R16 review, one verification pass, PLAN Part 7, PR #7's description rewritten, merge into `main`. The backend job takes 30 of its 45 minutes, and lane inference adds tests: raise the limit or split it.
+6. Watch PR #7 again. Merge no Release PR until James has answered the LEDGER question of what counts as released outside the repository.
 
 ## Open findings
 
