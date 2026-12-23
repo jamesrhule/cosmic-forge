@@ -28,6 +28,7 @@ from qcompass_core.m13_classical_reference.problem import (
     electronic_problem,
     first_determinant,
     first_order_determinants,
+    small_ci,
 )
 
 MOLECULES: dict[str, dict[str, Any]] = {
@@ -76,6 +77,58 @@ def test_afqmc_in_ipie_is_within_chemical_accuracy_of_full_ci(name: str) -> None
     metadata = found["metadata"]
     assert 0 < metadata["uncertainty"] <= 1e-3
     assert abs(found["energy"] - _full_ci(MOLECULES[name])) <= 1.6e-3, metadata
+
+
+def test_afqmc_is_not_run_where_its_guide_is_another_state() -> None:
+    """It gave -38.4309 ± 0.0009 for methylene, a triplet at -38.4659: the walkers followed a singlet."""
+    lih = electronic_problem(MOLECULES["LiH"]).hamiltonian
+    one, two = lih.arrays()
+    turn, _ = np.linalg.qr(np.random.default_rng(0).normal(size=one.shape))
+    # The same molecule in orbitals of which the first two are not the occupied ones: 13 mHa too high.
+    turned = FCIDUMP.from_arrays(
+        turn.T @ one @ turn, np.einsum("ijkl,ia,jb,kc,ld->abcd", two, turn, turn, turn, turn),
+        lih.nuclear_repulsion, (2, 2),
+    )
+    assert _full_ci({"fcidump": turned}) == pytest.approx(_full_ci(MOLECULES["LiH"]), abs=1e-8)
+    for problem in (
+        OTHERS["methylene"], OTHERS["a cation with a triplet ground state"], {"fcidump": turned},
+        {"atom": "C 0 0 0; C 0 0 1.25", "basis": "sto-3g"},
+    ):
+        with pytest.raises(ClassicalReferenceError, match="was not run: the guiding wavefunction.* has 0% of"):
+            IpieAdapter().compute(problem)
+
+
+@pytest.mark.parametrize("name", [*MOLECULES, *OTHERS])
+def test_a_small_ci_is_above_the_ground_state_and_finds_its_symmetry(name: str) -> None:
+    problem = (MOLECULES | OTHERS)[name]
+    electronic = electronic_problem(problem)
+    exact = _full_ci(problem)
+    energy, state = small_ci(electronic)
+    assert exact - 1e-9 <= energy < first_determinant(electronic)[1] + 1e-9
+    assert sum(a * a for a in state.values()) == pytest.approx(1.0)
+    if name not in ("a radical", "a cation with a triplet ground state", "methylene"):  # 1225 determinants
+        assert energy == pytest.approx(exact, abs=1e-3)
+    else:
+        assert energy < exact + 0.03
+
+
+@pytest.mark.parametrize(("on_site", "neighbours"), [(1.0, 1.5), (-2.0, 0.0)])
+def test_afqmc_refuses_an_attraction_it_would_leave_out(on_site: float, neighbours: float) -> None:
+    """Electrons that repel a neighbour more than each other. The energy was -1.035, and full CI's -1.102."""
+    chain = _chain(4, 1.0, on_site, neighbours, (2, 2))
+    one, two = chain.arrays()
+    _, levels = np.linalg.eigh(one)
+    in_levels = FCIDUMP.from_arrays(
+        levels.T @ one @ levels, np.einsum("ijkl,ia,jb,kc,ld->abcd", two, levels, levels, levels, levels), 0.0, (2, 2),
+    )
+    with pytest.raises(ClassicalReferenceError, match="needs a repulsion between the electrons.*full CI or DMRG"):
+        IpieAdapter().compute({"fcidump": in_levels})
+
+
+def test_afqmc_without_any_repulsion_is_the_sum_of_the_levels() -> None:
+    levels = FCIDUMP.from_arrays(np.diag([-2.0, -1.0, 0.5]), np.zeros((3,) * 4), 0.25, (2, 1))
+    found = IpieAdapter().compute({"fcidump": levels, "n_walkers": 10, "timestep": 0.02, "n_blocks": 40})
+    assert found["energy"] == pytest.approx(-2.0 * 2 - 1.0 + 0.25, abs=1e-8)
 
 
 def test_a_seed_fixes_an_afqmc_run_and_leaves_numpy_s_generator_alone() -> None:

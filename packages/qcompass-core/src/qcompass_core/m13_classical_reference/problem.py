@@ -204,6 +204,40 @@ def random_low_determinants(
     return dict(sorted(amplitudes.items(), key=lambda item: -abs(item[1]))[:count])
 
 
+def small_ci(problem: ElectronicProblem, count: int = 400) -> tuple[float, dict[Determinant, float]]:
+    """The best state in ``count`` determinants of low energy, and its energy, which the ground state is not above.
+
+    A rough guess at the ground state that does not depend on the first orbitals or on their
+    symmetry: it finds out a solver that does.
+    """
+    one, two = problem.hamiltonian.arrays()
+    n, energy = len(one), _determinant_energy(problem)
+    chosen = list(random_low_determinants(problem, np.random.default_rng(0), count))
+    # Orbitals with spin down are counted from n on.
+    occupied = [(*up, *(n + i for i in down)) for up, down in chosen]
+
+    def repulsion(p: int, q: int, r: int, s: int) -> float:
+        same_spins = p // n == q // n and r // n == s // n
+        return float(two[p % n, q % n, r % n, s % n]) if same_spins else 0.0
+
+    matrix = np.diag([energy(d) for d in chosen])
+    for (a, left), (b, right) in combinations(enumerate(occupied), 2):
+        gone, come = sorted(set(left) - set(right)), sorted(set(right) - set(left))
+        if len(gone) == 1:
+            (p,), (q,) = gone, come
+            value = float(one[p % n, q % n]) if p // n == q // n else 0.0
+            value += sum(repulsion(p, q, i, i) - repulsion(p, i, i, q) for i in left if i != p)
+        elif len(gone) == 2:
+            (p, r), (q, s) = gone, come
+            value = repulsion(p, q, r, s) - repulsion(p, s, r, q)
+        else:
+            continue
+        passed = sum(map(left.index, gone)) + sum(map(right.index, come))
+        matrix[a, b] = matrix[b, a] = (-1) ** passed * value
+    energies, states = np.linalg.eigh(matrix)
+    return float(energies[0]), dict(zip(chosen, map(float, states[:, 0]), strict=True))
+
+
 def dmrg_of_one_orbital(problem: ElectronicProblem) -> ClassicalReferenceResult | None:
     """The answer for one orbital, where no DMRG program runs: it has one determinant."""
     if problem.hamiltonian.norb > 1:
