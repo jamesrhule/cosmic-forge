@@ -1,6 +1,6 @@
 {
  "command": "uv run --frozen python docs/book/book_runs.py v2-standard",
- "commit": "397a8b3cb86b4df21f2c15bba1b482c0e9b2092b",
+ "commit": "6e79e881ea8e74f3a8d669ff47187561ed42c6de",
  "versions": {
   "python": "3.12.13",
   "numpy": "2.2.6",
@@ -278,7 +278,7 @@
      "id": "S7",
      "name": "Energy conservation",
      "verdict": "PASS_P",
-     "value": 3.403855e-11,
+     "value": 3.799094e-11,
      "tolerance": 1e-06,
      "references": [],
      "notes": ""
