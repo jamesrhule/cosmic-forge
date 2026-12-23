@@ -113,6 +113,38 @@ def test_an_unconverged_block2_run_has_no_energy(
         Block2Adapter().compute(H2)
 
 
+def _stub_runner(monkeypatch: pytest.MonkeyPatch, energies: list[float]) -> list[dict[str, object]]:
+    """A runner whose starts end at ``energies``, one after the other; what each was sent."""
+    from qcompass_core.gpl_runner import ToolAnswer
+
+    sent: list[dict[str, object]] = []
+
+    def run(_tool: object, _operation: str, arguments: dict[str, object], **_: object) -> ToolAnswer:
+        sent.append(arguments)
+        energy = energies[len(sent) - 1]
+        steps = [energy, energy] if energy < 0 else [energy, -energy]  # one that is still moving
+        return ToolAnswer({"sweep_energies": steps, "discarded_weight": 0.0}, "block2 (stand-in)", False)
+
+    monkeypatch.setattr(block2_adapter, "run_gpl_tool", run)
+    return sent
+
+
+def test_block2_reports_an_energy_that_two_starts_reach(monkeypatch: pytest.MonkeyPatch) -> None:
+    sent = _stub_runner(monkeypatch, [-1.2, -1.3, 1.3, -1.25, -1.3])
+    found = Block2Adapter().compute(H2)
+    assert found["energy"] == -1.3 and found["metadata"]["starts"] == 5
+    starts = [tuple(map(tuple, s["start"])) for s in sent]  # type: ignore[arg-type]
+    assert starts[0] == (("20", 1.0),), "the Hartree-Fock determinant"
+    # The others are random, each another one, and have the triplet's determinants in them.
+    assert len(set(starts)) == 5 and all({"ab", "ba"} <= {letters for letters, _ in s} for s in starts[1:])
+
+
+def test_block2_has_no_energy_when_no_two_starts_agree(monkeypatch: pytest.MonkeyPatch) -> None:
+    _stub_runner(monkeypatch, [-1.2, -1.3, -1.4, -1.5, -1.6])
+    with pytest.raises(ClassicalReferenceError, match="No two of 5 starts of DMRG in block2"):
+        Block2Adapter().compute(H2)
+
+
 def test_a_problem_quimb_cannot_settle_has_no_energy(monkeypatch: pytest.MonkeyPatch) -> None:
     lih = {"atom": "Li 0 0 0; H 0 0 1.595", "basis": "sto-3g"}
     with monkeypatch.context() as patched:

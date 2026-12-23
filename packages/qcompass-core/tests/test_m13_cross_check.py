@@ -12,9 +12,11 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import pytest
 
 from qcompass_core import (
+    FCIDUMP,
     ClassicalReferenceError,
     IpieAdapter,
     PySCFAdapter,
@@ -42,6 +44,12 @@ OTHERS: dict[str, dict[str, Any]] = {
     "one electron": {"atom": "H 0 0 0; H 0 0 1.06", "basis": "6-31g", "charge": 1, "spin": 1},
     "no empty orbital": {"atom": "He 0 0 0", "basis": "sto-3g"},
     "an active space": {**MOLECULES["LiH"], "active_space": (2, 5)},
+    # A triplet, 36 mHa under the singlet that Hartree-Fock and PySCF's full CI start from.
+    "methylene": {"atom": "C 0 0 0; H 0 0 1.1; H 0 1.05 -0.3", "basis": "sto-3g"},
+    # Two states 1.5 mHa apart.
+    "four hydrogen atoms in a square": {
+        "atom": "H 0 0 0; H 0 0 0.8; H 0 0.8 0; H 0 0.8 0.8", "basis": "sto-3g",
+    },
 }
 
 
@@ -71,8 +79,6 @@ def test_afqmc_in_ipie_is_within_chemical_accuracy_of_full_ci(name: str) -> None
 
 
 def test_a_seed_fixes_an_afqmc_run_and_leaves_numpy_s_generator_alone() -> None:
-    import numpy as np
-
     short = MOLECULES["H2"] | {"n_walkers": 10, "timestep": 0.02, "n_blocks": 40, "max_uncertainty": 1.0}
     np.random.seed(1)
     expected = np.random.random()
@@ -83,6 +89,67 @@ def test_a_seed_fixes_an_afqmc_run_and_leaves_numpy_s_generator_alone() -> None:
     assert IpieAdapter().compute(short | {"seed": 6})["energy"] != first["energy"]
     with pytest.raises(ClassicalReferenceError, match="there is no energy to report. Use more walkers"):
         IpieAdapter().compute(short | {"max_uncertainty": 1e-6})
+
+
+def _chain(sites: int, hopping: float, on_site: float, neighbours: float, electrons: tuple[int, int]) -> FCIDUMP:
+    """An extended Hubbard chain in the basis of its sites, which are no Hartree-Fock orbitals."""
+    one, two = np.zeros((sites, sites)), np.zeros((sites,) * 4)
+    for i in range(sites):
+        two[i, i, i, i] = on_site
+        if i + 1 < sites:
+            one[i, i + 1] = one[i + 1, i] = -hopping
+            two[i, i, i + 1, i + 1] = two[i + 1, i + 1, i, i] = neighbours
+    return FCIDUMP.from_arrays(one, two, 0.0, electrons)
+
+
+@pytest.mark.parametrize(("chain", "energy"), [
+    # One electron: the lowest level of the chain, -2 t cos(pi / 5). quimb had two, 2.1 lower.
+    (_chain(4, 2.7, 1.0, 0.0, (1, 0)), -2 * 2.7 * np.cos(np.pi / 5)),
+    # A strong attraction: every electron more is worth much.
+    (_chain(3, 1.0, -8.0, -4.0, (1, 0)), -np.sqrt(2)),
+    (_chain(4, 1.0, 4.0, 1.5, (2, 2)), None),
+])
+def test_quimb_keeps_the_electrons_it_was_given(chain: FCIDUMP, energy: float | None) -> None:
+    exact = _full_ci({"fcidump": chain})
+    if energy is not None:
+        assert exact == pytest.approx(energy, abs=1e-9)
+    assert QuimbAdapter().compute({"fcidump": chain})["energy"] == pytest.approx(exact, abs=1e-6)
+
+
+def test_quimb_and_full_ci_agree_on_any_hamiltonian(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Random integrals of every size and sign, in orbitals that are nobody's Hartree-Fock orbitals."""
+    from qcompass_core.m13_classical_reference import quimb_adapter
+
+    real, solved = quimb_adapter._lowest, []
+
+    def counted(*args: Any) -> Any:
+        solved.append(args)
+        return real(*args)
+
+    monkeypatch.setattr(quimb_adapter, "_lowest", counted)
+    rng = np.random.default_rng(0)
+    for trial in range(30):
+        n = int(rng.integers(2, 5))
+        one = rng.normal(size=(n, n)) * 10 ** rng.uniform(-1, 1)
+        factors = rng.normal(size=(int(rng.integers(1, 4)), n, n))
+        factors += factors.transpose(0, 2, 1)
+        sizes = rng.choice([1, 1, -1], len(factors)) * 10 ** rng.uniform(-1, 1)
+        up, down = int(rng.integers(0, n + 1)), int(rng.integers(0, n + 1))
+        dump = FCIDUMP.from_arrays(
+            one + one.T, np.einsum("x,xpq,xrs->pqrs", sizes, factors, factors), 0.3, (max(up, 1), down),
+        )
+        found = QuimbAdapter().compute({"fcidump": dump})["energy"]
+        assert found == pytest.approx(_full_ci({"fcidump": dump}), abs=1e-6), (trial, n, up, down)
+    # In some of them other electrons were cheaper than the first penalty; the solution said so.
+    assert len(solved) > 30
+
+
+def test_a_solution_with_other_electrons_has_no_energy(monkeypatch: pytest.MonkeyPatch) -> None:
+    from qcompass_core.m13_classical_reference import quimb_adapter
+
+    monkeypatch.setattr(quimb_adapter, "_OUTSIDE", -1.0)
+    with pytest.raises(ClassicalReferenceError, match="could not be held at 1 electrons up and 0 down"):
+        QuimbAdapter().compute({"fcidump": _chain(3, 1.0, 1.0, 0.0, (1, 0))})
 
 
 def test_a_hamiltonian_from_a_file_gives_the_molecule_s_energy(tmp_path: Path) -> None:
@@ -103,7 +170,6 @@ def test_the_integrals_give_pyscf_s_hartree_fock_energy(name: str) -> None:
 
 def test_the_first_order_wavefunction_is_pyscf_s_mp2() -> None:
     """Sizes, signs and the resulting second-order energy, against PySCF's amplitudes."""
-    import numpy as np
     from pyscf import mp, scf
 
     from qcompass_core.m13_classical_reference import build_molecule

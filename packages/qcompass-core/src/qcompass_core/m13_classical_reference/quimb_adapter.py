@@ -3,10 +3,10 @@
 quimb (Apache-2.0) ships in the CPU image, block2 does not (PLAN R11), so this
 is the DMRG the hosted product runs. quimb's tensors know no conserved
 quantities, so a penalty that is zero for the right number of electrons of each
-spin holds them. Its own word for "converged" is not enough either: a two-site DMRG
-stops at a product state, or in an excited state of its guess's symmetry. The
-energy has to stay when the solution is shaken and solved again, and to be
-reached from two independent starts.
+spin holds them, and the number is measured on every solution. Its own word for
+"converged" is not enough either: a two-site DMRG stops at a product state, or in
+an excited state of its guess's symmetry. The energy has to stay when the solution
+is shaken and solved again, and to be reached from two independent starts.
 """
 
 from __future__ import annotations
@@ -21,13 +21,14 @@ import numpy as np
 
 from ..errors import ClassicalReferenceError
 from ..m11_hamiltonians import SpinHamiltonian
-from .base import ClassicalReferenceResult, hash_payload, require
+from .base import ClassicalReferenceResult, hash_payload, lowest_of_starts, require
 from .problem import (
     Determinant,
     ElectronicProblem,
     dmrg_of_one_orbital,
     electronic_problem,
     first_order_determinants,
+    random_low_determinants,
 )
 
 # The Hamiltonian of n orbitals has some n**4 terms. LiH in 6-31G (11 orbitals, 8,800 terms)
@@ -35,9 +36,10 @@ from .problem import (
 MAX_ORBITALS = 14
 MAX_BOND = 512
 _ROUNDS = 8
-_STARTS = 5
 _FIRST_BOND = 64
 _TERMS_AT_ONCE = 600
+# The mean of (N - N0)**2 above which a solution has other electrons than it was asked for.
+_OUTSIDE = 1e-6
 
 Term = tuple[float, *tuple[tuple[str, int], ...]]
 
@@ -144,17 +146,32 @@ def _molecular_ground_state(
     up, down = problem.electrons
 
     def anywhere() -> Any:
-        chosen = {(_choose(rng, n, up), _choose(rng, n, down)): float(rng.normal()) for _ in range(32)}
-        return _state(chosen, n)
+        return _state(random_low_determinants(problem, rng, 32), n)
 
-    terms, constant = _electronic_terms(problem)
+    hamiltonian = _mpo(_electronic_terms(problem), 2 * n, fermions=True)
+    others = _mpo(_other_electrons(n, (up, down)), 2 * n, fermions=True)
     guess = _state(first_order_determinants(problem, 1e-6), n)
-    energy, metadata = _lowest(_mpo(terms, 2 * n, fermions=True), guess, anywhere, settings)
-    return problem.payload, energy + constant, problem.metadata | metadata
+    one, two = problem.hamiltonian.arrays()
+    coulomb = sum(np.einsum("pqkk->pq", two[:, :, :c, :c]) for c in (up, down))
+    # More than an electron gains by coming (the lowest level) or going (the highest). An estimate:
+    # the first orbitals need not be the occupied ones. That is why it is measured.
+    weight = 1.0 + max(float(np.linalg.norm(m, 2)) for m in (one, one + coulomb))
+    for _ in range(6):
+        try:
+            energy, metadata = _lowest(
+                _compressed(hamiltonian.add_MPO(others * weight)), guess, anywhere, settings, others,
+            )
+        except _OtherElectronsError:
+            weight *= 4
+            continue
+        return problem.payload, energy + problem.hamiltonian.nuclear_repulsion, problem.metadata | metadata
+    raise ClassicalReferenceError(
+        f"DMRG in quimb could not be held at {up} electrons up and {down} down, so there is no energy to report."
+    )
 
 
-def _choose(rng: np.random.Generator, n: int, count: int) -> tuple[int, ...]:
-    return tuple(sorted(int(x) for x in rng.choice(n, count, replace=False)))
+class _OtherElectronsError(Exception):
+    """A solution with other electrons than it was asked for: the penalty is too small."""
 
 
 def _state(amplitudes: dict[Determinant, float], n: int) -> Any:
@@ -174,23 +191,25 @@ def _state(amplitudes: dict[Determinant, float], n: int) -> Any:
     return state
 
 
-def _electronic_terms(problem: ElectronicProblem) -> tuple[list[Term], float]:
-    """The Hamiltonian in creation and annihilation operators, and its constant.
-
-    Plus ``w (N - N0)**2`` for each spin, where ``w`` is more than an electron
-    can gain by coming or going.
-    """
-    one, two = problem.hamiltonian.arrays()
-    n, counts = len(one), problem.electrons
-    coulomb = sum(np.einsum("pqkk->pq", two[:, :, :c, :c]) for c in counts)
-    weight = 1.0 + float(np.abs(np.diag(one + coulomb)).max())
+def _other_electrons(n: int, electrons: tuple[int, int]) -> list[Term]:
+    """``(N - N0)**2`` of each spin, added: zero for ``electrons`` and at least one for any others."""
     terms: list[Term] = []
-    for spin, count in enumerate(counts):
-        held = one + weight * (1 - 2 * count) * np.eye(n)
-        terms += [
-            (float(held[p, q]), ("+", spin * n + p), ("-", spin * n + q))
-            for p in range(n) for q in range(n) if held[p, q]
-        ]
+    for spin, count in enumerate(electrons):
+        sites = range(spin * n, (spin + 1) * n)
+        terms.append((float(count**2),))
+        terms += [(float(1 - 2 * count), ("+", i), ("-", i)) for i in sites]
+        terms += [(2.0, ("+", i), ("+", j), ("-", j), ("-", i)) for i, j in combinations(sites, 2)]
+    return terms
+
+
+def _electronic_terms(problem: ElectronicProblem) -> list[Term]:
+    """The Hamiltonian in creation and annihilation operators, without its constant."""
+    one, two = problem.hamiltonian.arrays()
+    n = len(one)
+    terms: list[Term] = [
+        (float(one[p, q]), ("+", spin * n + p), ("-", spin * n + q))
+        for spin in (0, 1) for p in range(n) for q in range(n) if one[p, q]
+    ]
     pairs = list(combinations(range(2 * n), 2))
     for i, j in pairs:
         for k, l_ in pairs:
@@ -199,11 +218,9 @@ def _electronic_terms(problem: ElectronicProblem) -> tuple[list[Term], float]:
                 value += two[i % n, k % n, j % n, l_ % n]
             if i // n == l_ // n and j // n == k // n:
                 value -= two[i % n, l_ % n, j % n, k % n]
-            if (i, j) == (k, l_) and i // n == j // n:
-                value += 2 * weight
             if abs(value) > 1e-12:
                 terms.append((float(value), ("+", i), ("+", j), ("-", l_), ("-", k)))
-    return terms, problem.hamiltonian.nuclear_repulsion + weight * sum(c**2 for c in counts)
+    return terms
 
 
 def _mpo(terms: Sequence[Term], sites: int, *, fermions: bool) -> Any:
@@ -234,31 +251,17 @@ def _compressed(mpo: Any) -> Any:
 
 
 def _lowest(
-    mpo: Any, guess: Any, anywhere: Callable[[], Any], settings: dict[str, Any],
+    mpo: Any, guess: Any, anywhere: Callable[[], Any], settings: dict[str, Any], others: Any = None,
 ) -> tuple[float, dict[str, Any]]:
-    """The lowest energy, once two independent starts have reached it.
-
-    One start proves nothing: DMRG stays with the symmetry of its guess, and
-    calls an excited state converged.
-    """
-    tolerance = settings["tolerance"]
-    found: list[tuple[float, dict[str, Any]]] = []
-    for attempt in range(_STARTS):
-        solution = _dmrg(mpo, anywhere() if attempt else guess, anywhere, settings)
-        if solution is not None:
-            found.append(solution)
-            found.sort(key=lambda item: item[0])
-        if len(found) > 1 and found[1][0] - found[0][0] <= tolerance:
-            energy, metadata = found[0]
-            return energy, metadata | {"starts": attempt + 1, "agreement": found[1][0] - energy}
-    raise ClassicalReferenceError(
-        f"No two of {_STARTS} starts of DMRG in quimb converged to the same lowest energy, so there is no energy "
-        "to report."
+    """The lowest energy of ``mpo``. ``others`` is :func:`_other_electrons`, zero for a solution that counts."""
+    return lowest_of_starts(
+        lambda attempt: _dmrg(mpo, anywhere() if attempt else guess, anywhere, settings, others),
+        tolerance=settings["tolerance"], name="DMRG in quimb",
     )
 
 
 def _dmrg(
-    mpo: Any, state: Any, anywhere: Callable[[], Any], settings: dict[str, Any],
+    mpo: Any, state: Any, anywhere: Callable[[], Any], settings: dict[str, Any], others: Any,
 ) -> tuple[float, dict[str, Any]] | None:
     """Two-site DMRG from ``state``, repeated from a shaken solution until the energy stays, or None."""
     import quimb.tensor as qtn
@@ -272,6 +275,8 @@ def _dmrg(
         state, energy = solver.state, float(np.real(solver.energy))
         full = state.max_bond() >= bond
         if settled and not full and abs(before - energy) <= tolerance:
+            if others is not None and abs(qtn.expec_TN_1D(state.H, others, state)) > _OUTSIDE:
+                raise _OtherElectronsError
             return energy, {"bond_dimension": int(state.max_bond())}
         before = energy
         if full:

@@ -8,7 +8,7 @@ ipie solve the same problem and their energies can be compared.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from itertools import combinations
 from typing import Any
@@ -110,7 +110,10 @@ def electronic_problem(
             f"{dump.nelec} electrons with 2 S_z = {dump.ms2} do not fit in {dump.norb} orbitals.",
         )
         require_few(dump.norb)
-        return ElectronicProblem(dump, {"fcidump": dump.model_dump()}, {
+        # Read once, here: what a solver in another process gets has every integral in one place.
+        one, two = dump.arrays()
+        same = FCIDUMP.from_arrays(one, two, dump.nuclear_repulsion, (int(up), int(down)))
+        return ElectronicProblem(same, {"fcidump": dump.model_dump()}, {
             "n_electron": dump.nelec, "n_orbital": dump.norb,
         })
 
@@ -146,17 +149,59 @@ def electronic_problem(
     return ElectronicProblem(dump, payload, metadata)
 
 
+def _determinant_energy(problem: ElectronicProblem) -> Callable[[Determinant], float]:
+    one, two = problem.hamiltonian.arrays()
+    n, alone = len(one), np.diag(one)
+    coulomb, exchange = np.einsum("iijj->ij", two), np.einsum("ijji->ij", two)
+
+    def energy(determinant: Determinant) -> float:
+        up, down = np.zeros(n), np.zeros(n)
+        up[list(determinant[0])] = down[list(determinant[1])] = 1
+        both = up + down
+        pairs = both @ coulomb @ both - up @ exchange @ up - down @ exchange @ down
+        return float(problem.hamiltonian.nuclear_repulsion + alone @ both + pairs / 2)
+
+    return energy
+
+
 def first_determinant(problem: ElectronicProblem) -> tuple[Determinant, float]:
     """The first orbitals filled, and the energy of that determinant."""
     up, down = problem.electrons
-    one, two = problem.hamiltonian.arrays()
-    energy = problem.hamiltonian.nuclear_repulsion
-    density = np.zeros(len(one))
-    for count in (up, down):
-        energy += np.trace(one[:count, :count]) - np.einsum("ijji", two[:count, :count, :count, :count]) / 2
-        density[:count] += 1
-    energy += density @ np.einsum("iijj->ij", two) @ density / 2
-    return (tuple(range(up)), tuple(range(down))), float(energy)
+    first = tuple(range(up)), tuple(range(down))
+    return first, _determinant_energy(problem)(first)
+
+
+def random_low_determinants(
+    problem: ElectronicProblem, rng: np.random.Generator, count: int = 64,
+) -> dict[Determinant, float]:
+    """Determinants with random amplitudes, the larger the lower their energy, unnormalised.
+
+    Where another start of a solver begins, independent of the Hartree-Fock determinant and
+    without its symmetry. All of it has to be low: a start high above the ground state ends in the
+    excited state nearest to it (packages/qcompass-core/tests/test_m13_cross_check.py).
+    """
+    n, energy = problem.hamiltonian.norb, _determinant_energy(problem)
+
+    def moved(filled: tuple[int, ...]) -> tuple[int, ...]:
+        electrons = set(filled)
+        for _ in range(int(rng.integers(0, 3))):
+            empty = [i for i in range(n) if i not in electrons]
+            if electrons and empty:
+                electrons.remove(int(rng.choice(sorted(electrons))))
+                electrons.add(int(rng.choice(empty)))
+        return tuple(sorted(electrons))
+
+    first, start = first_determinant(problem)
+    energies = {first: start}
+    for step in range(400):
+        # From the first orbitals, and from the lowest determinant so far where those are no good guess.
+        origin = min(energies, key=energies.__getitem__) if step % 2 else first
+        found = moved(origin[0]), moved(origin[1])
+        if found not in energies:
+            energies[found] = energy(found)
+    lowest = min(energies.values())
+    amplitudes = {d: float(rng.normal()) / (0.5 + e - lowest) ** 2 for d, e in energies.items()}
+    return dict(sorted(amplitudes.items(), key=lambda item: -abs(item[1]))[:count])
 
 
 def dmrg_of_one_orbital(problem: ElectronicProblem) -> ClassicalReferenceResult | None:

@@ -24,8 +24,16 @@ SWEEPS = 40
 NOISES = [1e-4] * 4 + [1e-5] * 4 + [0.0]
 
 
-def ground_state(fcidump: dict[str, Any], max_bond: int, seed: int) -> dict[str, Any]:
-    """The lowest state with the electrons of each spin that ``fcidump`` says."""
+def ground_state(
+    fcidump: dict[str, Any], max_bond: int, start: list[tuple[str, float]],
+) -> dict[str, Any]:
+    """The state DMRG reaches from ``start``, with the electrons of each spin in ``fcidump``.
+
+    ``start`` is a sum of determinants with amplitudes. A determinant is a letter for each orbital:
+    2, a (up), b (down) or 0. block2 has a random start of its own; told what the orbitals'
+    occupations are it is that one determinant, and otherwise so high above the ground state that
+    LiH in STO-3G ended 2 Ha above it seven times in ten.
+    """
     n = fcidump["norb"]
     one, two = np.zeros((n, n)), np.zeros((n, n, n, n))
     for value, *indices in fcidump["integrals"]:
@@ -42,11 +50,11 @@ def ground_state(fcidump: dict[str, Any], max_bond: int, seed: int) -> dict[str,
         threads = 1 if n < 16 else None
         driver = DMRGDriver(scratch=scratch, symm_type=SymmetryTypes.SZ, n_threads=threads)
         driver.initialize_system(n_sites=n, n_elec=fcidump["nelec"], spin=fcidump["ms2"])
-        driver.bw.b.Random.rand_seed(seed)
         mpo = driver.get_qc_mpo(h1e=one, g2e=two, ecore=fcidump["nuclear_repulsion"], iprint=0)
-        up = (fcidump["nelec"] + fcidump["ms2"]) // 2
-        filled = [float((i < up) + (i < fcidump["nelec"] - up)) for i in range(n)]
-        state = driver.get_random_mps(tag="GS", bond_dim=min(100, max_bond), occs=filled)
+        letters, amplitudes = zip(*start, strict=True)
+        state = driver.get_mps_from_csf_coefficients(
+            list(letters), list(amplitudes), tag="GS", iprint=0,
+        )
         bonds = [min(100, max_bond)] * 4 + [min(250, max_bond)] * 4 + [max_bond]
         driver.dmrg(
             mpo, state, n_sweeps=SWEEPS, bond_dims=bonds, noises=NOISES, thrds=[1e-10] * 9,
