@@ -152,7 +152,7 @@ No other. `test_gpu_jobs_are_not_capped_by_address_space` keeps its assertions; 
 
 Evidence: `docs/build/evidence/P1-11.md`. How to build it: `docs/book/index.md`.
 
-`build/w2-integration` @ `4e1a9ae` (P1-05, P1-07, P1-08, P4-03 to P4-05) is merged in as `6e79e88`. Conflicts, for whoever merges back: the import lines of `couplings.py` and `worker.py` (both sides kept), `Worker._wait_child` (P1-13's memory watch and P4-04's limit for the timeline, both kept) and `Dockerfile.cpu` (the integration branch's). `acc65c3` and `2319f22` (P1-12, the moved freeze) are merged too, without a conflict. In a trial merge at `109a736`, `build/w2-science` @ `971babd` conflicted in two documents, `docs/qcompass/optional-backends.md` and `gpl-runners/README.md`.
+`build/w2-integration` @ `4e1a9ae` (P1-05, P1-07, P1-08, P4-03 to P4-05) is merged in as `6e79e88`. Conflicts, for whoever merges back: the import lines of `couplings.py` and `worker.py` (both sides kept), `Worker._wait_child` (P1-13's memory watch and P4-04's limit for the timeline, both kept) and `Dockerfile.cpu` (the integration branch's). `acc65c3` and `2319f22` (P1-12, the moved freeze) are merged too, without a conflict, and `e33d9bb` (the science lane) as `f7988b7`. That one conflicted in two documents, `docs/qcompass/optional-backends.md` and `gpl-runners/README.md`: both lists of runners are kept, block2's and netket's rows from the science lane, Cobaya's and DVC's from this one.
 
 ### What exists now
 
@@ -210,6 +210,7 @@ Numbers are proposals; the coordinator numbers them in the ledger.
 
 - **Every lane that changes what a V2 run gives.** The `fast` run is compared in the required backend job, all four in the job `book`. After a change that is meant: `uv run --frozen python docs/book/book_runs.py`, on a commit without open changes in `backend/`, and commit `docs/book/runs/`.
 - **P1-12** is merged. `book_runs.py` reads `kawai_kim_v2.yaml` from the frozen directory, and the page on S1 to S15 says that the frozen suite holds each check to its verdict.
+- **The coordinator.** `docs/build/evidence/P1-12.md` names no package version, so `test_evidence_fields.py::test_a_tickets_evidence_records_versions_and_an_exit_code[P1-12]` fails in the required backend job, on `build/w2-integration` too. One line with the versions closes it.
 - **P5-05.** Three defects of `m8_agent/sandbox/dry_run.py`, measured here. (1) For M1 and M3 to M6 it asks pytest for files that do not exist, so every such patch is refused before a test runs. (2) It then reports `auditChecksPreserved: ["S1"]`, because the name stands in pytest's error. (3) The subprocess path tests the installed engine, not the patched copy: `ucgle_f1` is an editable install of the original checkout, and `python` is whatever is first on `PATH`. A3 and A5 read the source and see none of this; the page on A1 to A9 says so.
 
 ### Remaining
