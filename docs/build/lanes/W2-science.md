@@ -99,7 +99,7 @@ and got more. Skip markers in the repository: 126, one fewer than the ratchet's 
 
 ## P2-06: core completion
 
-Evidence: `docs/build/evidence/P2-06.md`. Status: **DONE**, base `0bedfdf`, merged with `c9c7659`. The CI job `container images (build · smoke)`
+Evidence: `docs/build/evidence/P2-06.md`. Status: **DONE**, base `0bedfdf`, merged with `c9c7659`, repaired after the verification. The CI job `container images (build · smoke)`
 still has to confirm the image change.
 
 ### What exists now
@@ -324,6 +324,8 @@ Both copies of A-router-6 keep their tests and have three new ones with the real
 
 - `docker/Dockerfile.cpu`, `docker/Dockerfile.cuda12`: `--extra transforms`. The merge with P2-01 had a conflict in
   that line; `${QPU}` is kept.
+  With P1-05 merged the images have `--extra boltzmann --extra cosmo --extra ft --extra tn --extra afqmc --extra transforms`, and the
+  step that removes NumbaQuadpack is kept.
 - `.github/workflows/ci.yml`: `--extra transforms` in `UV_SYNC` and in the job `providers`, whose environment runs the same
   router tests; the two comments that said why it was left out.
 - `scripts/container_smoke.sh`: step 7 runs all five transforms in the worker image.
