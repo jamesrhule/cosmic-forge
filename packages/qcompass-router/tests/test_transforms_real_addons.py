@@ -135,7 +135,7 @@ def test_obp_moves_an_expectation_value_by_no_more_than_it_records() -> None:
     assert free.applied and off(same, truth).max() < 1e-9
 
 
-def test_obp_s_own_budgets_are_not_used_because_they_are_wrong() -> None:
+def test_obp_s_own_budgets_are_not_used_because_they_misreport_the_error() -> None:
     """If this fails, the add-on was repaired and ``obp._absorb`` may use its loop again."""
     from qiskit_addon_obp import backpropagate
     from qiskit_addon_obp.utils.simplify import OperatorBudget
