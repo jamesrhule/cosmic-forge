@@ -103,6 +103,17 @@ class ClosedFormEstimate:
     factory_copies: int
 
 
+def check_ranges(physical_error_rate: float, error_budget: float) -> None:
+    """What every estimate needs of the two. A budget above 1 gives a probability above 1, and
+    the Microsoft estimator never returns from an error rate that is not a number."""
+    if not 0 < physical_error_rate < THRESHOLD:
+        msg = f"The physical error rate must be between 0 and the threshold {THRESHOLD}; got {physical_error_rate}."
+        raise ResourceEstimationError(msg)
+    if not 0 < error_budget <= 1:
+        msg = f"The error budget must be above 0 and at most 1; got {error_budget}."
+        raise ResourceEstimationError(msg)
+
+
 def closed_form(
     counts: LogicalCounts,
     *,
@@ -119,12 +130,7 @@ def closed_form(
     cycles of 1 µs, or ``t_rate_hz`` states per second when a source gives that
     instead.
     """
-    if not 0 < physical_error_rate < THRESHOLD:
-        msg = f"The physical error rate must be between 0 and the threshold {THRESHOLD}; got {physical_error_rate}."
-        raise ResourceEstimationError(msg)
-    if not 0 < error_budget <= 1:
-        msg = f"The error budget must be above 0 and at most 1; got {error_budget}."
-        raise ResourceEstimationError(msg)
+    check_ranges(physical_error_rate, error_budget)
     if t_rate_hz is not None and not t_rate_hz > 0:
         msg = f"The T rate must be above zero; got {t_rate_hz}."
         raise ResourceEstimationError(msg)

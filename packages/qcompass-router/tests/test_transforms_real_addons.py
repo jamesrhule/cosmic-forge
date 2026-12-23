@@ -513,6 +513,20 @@ def test_a_transform_that_costs_accuracy_has_to_beat_a_compiler() -> None:
     assert "the result is not shallower" in record.notes and "after compiling" in record.notes
 
 
+@pytest.mark.parametrize("measured", [0.0, 1e-15])
+def test_a_loss_that_rounds_to_nothing_does_not_make_a_method_exact(
+    monkeypatch: pytest.MonkeyPatch, measured: float,
+) -> None:
+    """One processor measured a loss of -2e-15, which counts as 0, another +1e-14: the first applied
+    a circuit that is deeper after compiling, 63 layers for 62, and the other refused it."""
+    from qcompass_router.transforms import aqc_tensor
+
+    monkeypatch.setattr(aqc_tensor, "_bound", lambda *_a: measured)
+    circuit = evolution(4, 3)
+    out, record = one(circuit, "aqc_tensor", target_fidelity=0.999)
+    assert out is circuit and not record.applied and "after compiling" in record.notes
+
+
 def test_a_circuit_read_as_counts_says_what_the_others_need() -> None:
     _, records = apply_transforms(evolution(4, 2), ["mpf", "obp", "cutting"])
     assert all(not r.applied and "read as counts has none" in r.notes for r in records)

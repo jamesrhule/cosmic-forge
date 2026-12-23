@@ -156,10 +156,13 @@ class Outcome:
     notes: str = ""
     # What it is for: fewer layers, or (cutting) fewer qubits.
     for_depth: bool = True
+    # The method is one that costs accuracy, however little it lost this time: a measured loss
+    # of 1e-15 is 0 on one processor and not on the next.
+    approximate: bool = False
 
     @property
     def exact(self) -> bool:
-        return self.error_bound == 0.0 and self.sampling_overhead <= 1.0
+        return not self.approximate and self.error_bound == 0.0 and self.sampling_overhead <= 1.0
 
 
 def run_addon_transform(

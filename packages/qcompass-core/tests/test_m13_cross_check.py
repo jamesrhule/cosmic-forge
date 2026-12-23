@@ -249,3 +249,28 @@ def test_the_first_order_wavefunction_is_pyscf_s_mp2() -> None:
     direct = 2 * two[:2, 2:, :2, 2:] - two[:2, 2:, :2, 2:].transpose(0, 3, 2, 1)
     assert correlation == pytest.approx(np.einsum("ijab,iajb", t2, direct), abs=1e-9)
     assert len(one) == 6
+
+
+@pytest.mark.parametrize("seed", [0, 4])
+def test_two_starts_that_agree_on_an_excited_state_are_not_believed(seed: int) -> None:
+    """With seed 4 two starts met 1.5 mHa above the ground state of this square, and that was reported.
+    A few hundred determinants already lie lower."""
+    problem = OTHERS["four hydrogen atoms in a square"] | {"seed": seed}
+    try:
+        found = QuimbAdapter().compute(problem)["energy"]
+    except ClassicalReferenceError:
+        return  # no energy is an answer, a wrong one is not
+    assert abs(found - _full_ci(problem)) <= 1e-6
+
+
+def test_a_start_the_eigenvalue_solver_gives_up_on_is_no_result(monkeypatch: pytest.MonkeyPatch) -> None:
+    """SciPy's ArpackNoConvergence reached the caller, who is promised a ClassicalReferenceError."""
+    import quimb.tensor as qtn
+    from scipy.sparse.linalg import ArpackNoConvergence
+
+    def gives_up(*_a: object, **_k: object) -> bool:
+        raise ArpackNoConvergence("No convergence", np.array([]), np.array([]))
+
+    monkeypatch.setattr(qtn.DMRG2, "solve", gives_up)
+    with pytest.raises(ClassicalReferenceError, match="no energy to report"):
+        QuimbAdapter().compute(MOLECULES["H2"])

@@ -179,6 +179,15 @@ def test_the_adapter_reports_nothing_to_microsoft(telemetry_server: tuple[str, l
 # ── The closed form ──────────────────────────────────────────────────
 
 
+@pytest.mark.parametrize("change", [
+    {"error_budget": 2.0}, {"error_budget": 0.0}, {"physical_error_rate": float("nan")}, {"physical_error_rate": 0.5},
+])
+def test_the_microsoft_estimator_is_not_asked_what_has_no_meaning(change: dict[str, float]) -> None:
+    """A budget of 2 came back as a failure probability of 1.9, and from NaN the call never returned."""
+    with pytest.raises(ResourceEstimationError, match="error (rate|budget) must be"):
+        AzureMicrosoftEstimatorAdapter(**change).run(LogicalCounts(10, t_count=1000))
+
+
 def test_the_closed_form_is_the_papers_arithmetic() -> None:
     """arXiv:2311.17388, section 4.4: 4 N x 2 d^2 with the smallest d for which 100 T p_L < budget."""
     found = closed_form(LogicalCounts(100, t_count=10**8), error_budget=1.0, t_rate_hz=1e6)

@@ -89,6 +89,7 @@ def apply_aqc_tensor(
             fidelity_loss=loss,
             error_bound=_bound(part, loss) if whole else None,
             notes="" if whole else f"The fidelity is that of states cut to bond dimension {bond_dim}.",
+            approximate=True,
         )
 
     return run_addon_transform(

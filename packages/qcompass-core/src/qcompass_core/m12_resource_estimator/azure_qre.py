@@ -31,6 +31,7 @@ from typing import Any
 from ..errors import ResourceEstimationError
 from ..manifest import Manifest, ResourceEstimate
 from .counts import LogicalCounts
+from .surface_code import check_ranges
 
 TELEMETRY_VARIABLE = "QDK_PYTHON_TELEMETRY"
 # Azure's profile for superconducting qubits, qubit_gate_ns_e3 and _e4: 50 ns
@@ -116,6 +117,7 @@ class AzureMicrosoftEstimatorAdapter:
         algorithm allow one to say. Of the estimates that trade qubits for time
         the fastest is returned; the others are in ``frontier``.
         """
+        check_ranges(self._physical_error_rate, self._error_budget)
         qre = _load()
         from qdk.qre import instruction_ids as ids  # type: ignore[import-not-found,import-untyped,unused-ignore]
         from qdk.qre.application import (  # type: ignore[import-not-found,import-untyped,unused-ignore]

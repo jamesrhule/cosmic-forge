@@ -18,6 +18,7 @@ from itertools import combinations
 from typing import Any
 
 import numpy as np
+from scipy.sparse.linalg import ArpackError
 
 from ..errors import ClassicalReferenceError
 from ..m11_hamiltonians import SpinHamiltonian
@@ -29,6 +30,7 @@ from .problem import (
     electronic_problem,
     first_order_determinants,
     random_low_determinants,
+    small_ci,
 )
 
 # The Hamiltonian of n orbitals has some n**4 terms. LiH in 6-31G (11 orbitals, 8,800 terms)
@@ -156,10 +158,12 @@ def _molecular_ground_state(
     # More than an electron gains by coming (the lowest level) or going (the highest). An estimate:
     # the first orbitals need not be the occupied ones. That is why it is measured.
     weight = 1.0 + max(float(np.linalg.norm(m, 2)) for m in (one, one + coulomb))
+    # Two starts can reach the same excited state. The ground state is not above this.
+    ceiling = small_ci(problem)[0] - problem.hamiltonian.nuclear_repulsion
     for _ in range(6):
         try:
             energy, metadata = _lowest(
-                _compressed(hamiltonian.add_MPO(others * weight)), guess, anywhere, settings, others,
+                _compressed(hamiltonian.add_MPO(others * weight)), guess, anywhere, settings, others, ceiling,
             )
         except _OtherElectronsError:
             weight *= 4
@@ -252,12 +256,15 @@ def _compressed(mpo: Any) -> Any:
 
 def _lowest(
     mpo: Any, guess: Any, anywhere: Callable[[], Any], settings: dict[str, Any], others: Any = None,
+    ceiling: float = float("inf"),
 ) -> tuple[float, dict[str, Any]]:
-    """The lowest energy of ``mpo``. ``others`` is :func:`_other_electrons`, zero for a solution that counts."""
-    return lowest_of_starts(
-        lambda attempt: _dmrg(mpo, anywhere() if attempt else guess, anywhere, settings, others),
-        tolerance=settings["tolerance"], name="DMRG in quimb",
-    )
+    """The lowest energy of ``mpo``. ``others`` is :func:`_other_electrons`, zero for a solution that
+    counts, and one above ``ceiling`` is an excited state, however many starts reach it."""
+    def solve(attempt: int) -> tuple[float, dict[str, Any]] | None:
+        solution = _dmrg(mpo, anywhere() if attempt else guess, anywhere, settings, others)
+        return None if solution is None or solution[0] > ceiling + settings["tolerance"] else solution
+
+    return lowest_of_starts(solve, tolerance=settings["tolerance"], name="DMRG in quimb")
 
 
 def _dmrg(
@@ -271,7 +278,10 @@ def _dmrg(
         state = state.add_MPS(anywhere() * 3e-3)
         state.normalize()
         solver = qtn.DMRG2(mpo, bond_dims=[bond], cutoffs=1e-10, p0=state)
-        settled = solver.solve(tol=tolerance / 10, max_sweeps=10, sweep_sequence="RL")
+        try:
+            settled = solver.solve(tol=tolerance / 10, max_sweeps=10, sweep_sequence="RL")
+        except ArpackError:  # the eigenvalue solver under quimb gave up: this start has no result
+            return None
         state, energy = solver.state, float(np.real(solver.energy))
         full = state.max_bond() >= bond
         if settled and not full and abs(before - energy) <= tolerance:

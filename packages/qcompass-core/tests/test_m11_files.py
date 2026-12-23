@@ -27,6 +27,7 @@ from qcompass_core.m11_hamiltonians import (
     write_lqcd_hdf5,
     write_nuclear_shell_hdf5,
 )
+from qcompass_core.m11_hamiltonians._hdf5 import write
 
 RNG = np.random.default_rng(20261222)
 OPERATORS: dict[str, Any] = {
@@ -163,6 +164,16 @@ def test_a_file_from_another_program_is_read_by_its_attributes(tmp_path: Path) -
                 f.attrs["lattice_shape"] = shape
         with pytest.raises(HamiltonianFormatError, match="lattice_shape must be a 4-tuple"):
             read_lqcd_hdf5(path)
+
+
+def test_a_write_that_fails_leaves_the_file_that_was_there(tmp_path: Path) -> None:
+    """It was replaced by a partial one, which read back as valid with one of its four operators."""
+    path = tmp_path / "h.h5"
+    write(path, "lattice_gauge", {}, {}, {name: [1.0] for name in "abcd"})
+    before = path.read_bytes()
+    with pytest.raises(HamiltonianFormatError, match="Could not write"):
+        write(path, "lattice_gauge", {}, {}, {"a": [1.0], "a/b": [2.0]})
+    assert path.read_bytes() == before and list(tmp_path.iterdir()) == [path]
 
 
 def test_an_operator_is_numbers_and_is_stored_in_the_file(tmp_path: Path) -> None:

@@ -359,3 +359,18 @@ Both copies of A-router-6 keep their tests and have three new ones with the real
   without `qelib1.inc` is sent as a Hadamard gate.
 - MPF assumes short enough steps and has no error bound; nothing here checks the assumption for a user's circuit.
 - `aqc_tensor` took 20 s to 2 minutes on the bench circuits, on a machine shared with three other lanes. It gives up after 120 s unless told otherwise.
+
+## At the merge, by the coordinator (2026-12-23)
+
+The recheck of `971babd` left one MEDIUM and two LOW; they are fixed here, with the three small points the lane had left.
+
+| Finding | Now | Test |
+|---|---|---|
+| MEDIUM, P2-04: rounding decided whether `aqc_tensor` counts as exact. A loss of −2e-15 became a bound of 0, and the rule that such a transform must beat Qiskit's compiler was skipped on some processors | a method that costs accuracy says so itself (`Outcome.approximate`), whatever it lost this time (SCIENCE-22 extended) | `test_a_loss_that_rounds_to_nothing_does_not_make_a_method_exact` |
+| LOW, P2-06: two starts of DMRG in quimb could agree on an excited state (seed 4 of the H₄ square, 1.5 mHa too high; the product uses seed 0) | an energy above that of a few hundred determinants is no result (SCIENCE-16 extended) | `test_two_starts_that_agree_on_an_excited_state_are_not_believed` |
+| LOW, P2-06: SciPy's `ArpackNoConvergence` reached the caller | that start has no result | `test_a_start_the_eigenvalue_solver_gives_up_on_is_no_result` |
+| LOW, P2-05: the Microsoft adapter took any error budget and error rate; from NaN it never returned | the closed form's two checks, in one place (`surface_code.check_ranges`) | `test_the_microsoft_estimator_is_not_asked_what_has_no_meaning` |
+| LOW, P2-06: a failed HDF5 write destroyed the file it was replacing | the new file is written beside the old one and moved when it is whole | `test_a_write_that_fails_leaves_the_file_that_was_there` |
+| NIT, P2-04: a docstring named a test file that does not exist | corrected | – |
+
+Each test fails on `971babd`; the NaN case there had not returned after 40 s. The total depths that `P2-04-depths.json` records for `aqc_tensor` still depend on the processor by about 1 %; its two-qubit layers do not, and no test compares the former.

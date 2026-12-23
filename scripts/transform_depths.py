@@ -4,7 +4,7 @@
 
 prints one row per circuit and transform, and with ``--write`` records them in
 ``docs/build/evidence/P2-04-depths.json``, which
-``packages/qcompass-bench/tests/test_transform_depths.py`` measures again. The rows
+``packages/qcompass-bench/tests/test_bench_circuits.py`` measures again. The rows
 with ``aqc_tensor`` take a few minutes; the others a few seconds each.
 
 Values are computed without shot noise, from each circuit's exact state, but for

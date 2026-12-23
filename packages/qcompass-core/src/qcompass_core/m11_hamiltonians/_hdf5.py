@@ -10,6 +10,7 @@ attributes alone.
 from __future__ import annotations
 
 import json
+import tempfile
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
@@ -33,17 +34,23 @@ def write(
     metadata: Mapping[str, Any],
     operators: Operators | None,
 ) -> None:
-    """Write ``attributes`` (without the ones that are None), ``metadata`` and ``operators``."""
+    """Write ``attributes`` (without the ones that are None), ``metadata`` and ``operators``.
+
+    Beside ``path`` first: a file that was there stays as it was until the new one is whole.
+    """
     arrays = {name: _numeric(name, value) for name, value in (operators or {}).items()}
     p = Path(path)
     p.parent.mkdir(parents=True, exist_ok=True)
     try:
         text = json.dumps(dict(metadata), allow_nan=False)
-        with h5py.File(p, "w") as f:
-            f.attrs.update({"kind": kind, "schema_version": SCHEMA_VERSION, "metadata_json": text})
-            f.attrs.update({name: v for name, v in attributes.items() if v is not None})
-            for name, array in arrays.items():
-                f.create_dataset(name, data=array)
+        with tempfile.TemporaryDirectory(dir=p.parent, prefix=f".{p.name}.") as beside:
+            whole = Path(beside) / "file.h5"
+            with h5py.File(whole, "w") as f:
+                f.attrs.update({"kind": kind, "schema_version": SCHEMA_VERSION, "metadata_json": text})
+                f.attrs.update({name: v for name, v in attributes.items() if v is not None})
+                for name, array in arrays.items():
+                    f.create_dataset(name, data=array)
+            whole.replace(p)
     except (OSError, RuntimeError, TypeError, ValueError) as exc:
         msg = f"Could not write the {kind} HDF5 file {p}: {exc}"
         raise HamiltonianFormatError(msg) from exc
