@@ -446,3 +446,16 @@ final test counts across the v2 build sequence:
   - 12 lovable contract tests (8 passed + 4 conditional skip)
   - 204 workspace package tests
   - All per-domain S-* audits green (≥39 tests across 8 domains)
+
+=== P1-12, 2026-12-23: the physics freeze moves (partial, PLAN P1-12) ===
+physics_dir_hash:
+  old 42805c73538df5eb0f9eb109ead9a541253d5371d71eac5ea04be0ffaf8e92dd
+  new f4997e9309c497e50a28a81444c88b165e6ebcb73ebbef9c06ed2fda3ba03541
+backend/audit -m "not slow": 94 -> 95 passed; -m slow: 1 -> 1 passed
+what moved: the strict forms of S1-S15, the parity flip and the GB->0 limit,
+  and the fixture of arXiv:1702.07689's numbers. No engine value is tuned.
+what did not: the V2 xfail stays (P1-08 is OPEN-WITH-GAP; the engine refuses eta_B).
+reviewer: no human physicist has reviewed this change. The label is applied by the
+  build agent on James's authorisation in PLAN P1-12. The numbers behind it
+  were derived again, independently, by a verifier with fresh context
+  (docs/build/evidence/P1-08.md).

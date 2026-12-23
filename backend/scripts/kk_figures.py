@@ -5,7 +5,7 @@
 
 The figures are Mathematica line art: each curve is a list of coordinates with three
 decimals, and each axis has its tick marks. So a value is read to about 1e-4 of an axis, not
-by eye. The output is the ``figures`` block of ``tests/data/kawai_kim_v2.yaml``. The files
+by eye. The output is the ``figures`` block of ``audit/physics/fixtures/kawai_kim_v2.yaml``. The files
 are parsed as text and checked against their SHA-256; nothing in them is executed.
 """
 

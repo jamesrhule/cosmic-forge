@@ -3,7 +3,7 @@
     uv run --frozen python scripts/p108_measure.py                 # the mechanism, about 1 min
     uv run --frozen python scripts/p108_measure.py fast high       # and the engine's own η_B
 
-The published numbers are read from ``tests/data/kawai_kim_v2.yaml``; the computed ones come
+The published numbers are read from ``audit/physics/fixtures/kawai_kim_v2.yaml``; the computed ones come
 from ``ucgle_f1.m7_infer.benchmarks.kawai_kim`` and, for the gap, from the default pipeline on
 the shipped configuration. Nothing here is fitted, and no cutoff is scanned: Eq. 17 is
 evaluated at the paper's own cutoff and at the validity bound, over time and without an
@@ -145,7 +145,7 @@ def gap(precision: str) -> None:
 
 
 def main() -> None:
-    paper = yaml.safe_load((BACKEND / "tests/data/kawai_kim_v2.yaml").read_text("utf-8"))
+    paper = yaml.safe_load((BACKEND / "audit/physics/fixtures/kawai_kim_v2.yaml").read_text("utf-8"))
     mechanism(paper)
     lepton_number(paper)
     for precision in sys.argv[1:]:
