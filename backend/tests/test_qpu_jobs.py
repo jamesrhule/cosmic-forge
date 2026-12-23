@@ -8,6 +8,7 @@ past the spending cap, and is stopped when its run is cancelled. The provider is
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import threading
@@ -139,6 +140,41 @@ def test_a_job_goes_to_its_provider_and_comes_back(queue: JobQueue, tenant: str)
     assert _now(queue, worker) is False, "nothing is left to poll"
     stages = [e.payload["stage"] for e in queue.events(run_id) if e.type == "progress"]
     assert stages == ["qpu.submitting", "qpu.submitted", "qpu.queued", "qpu.running"]
+
+
+def test_the_provenance_keeps_what_was_done_to_the_program(queue: JobQueue, tenant: str) -> None:
+    """A-router-6 through the worker: the circuit that is sent is the one the transforms made (P2-04)."""
+    from qcompass_router import LocalAerAdapter, Router, RouterRequest, error_mitigation_config
+    from qcompass_router.providers.circuits import gate_program, to_openqasm2
+    from qiskit import QuantumCircuit
+
+    circuit = QuantumCircuit(2, 2)
+    circuit.h(0)
+    for _ in range(8):
+        circuit.rzz(0.1, 0, 1)
+    circuit.measure([0, 1], [0, 1])
+    decision, shorter = Router(providers=[LocalAerAdapter()]).plan(
+        RouterRequest(budget_usd=0.0), circuit=circuit, transforms=["pytket", "cutting"],
+    )
+    source, config = to_openqasm2(gate_program(shorter)), error_mitigation_config(decision)
+    run_id = enqueue_qpu_job(queue, tenant_uuid=tenant, provider="braket", backend="iqm_garnet", shots=10,
+                             program={"kind": "openqasm", "source": source}, error_mitigation_config=config)
+    plain = _send(queue, tenant)
+    files.say("word", "done")
+    worker = _worker(queue)
+    for _ in range(4):
+        assert _now(queue, worker)
+
+    assert source.count("cx ") == 2 < to_openqasm2(gate_program(circuit)).count("cx ")
+    kept = queue.provenance(run_id, tenant_uuid=tenant)
+    assert kept is not None and kept["error_mitigation"] == config == kept["record"]["error_mitigation_config"]
+    pytket, cutting = kept["error_mitigation"]["transforms"]
+    assert pytket["applied"] and pytket["two_qubit_depth_after"] < pytket["two_qubit_depth_before"]
+    assert not cutting["applied"] and cutting["notes"].startswith("Not applied")
+    assert kept["record"]["program_sha256"] == hashlib.sha256(source.encode()).hexdigest()
+    # A program nobody transformed says nothing.
+    other = queue.provenance(plain, tenant_uuid=tenant)
+    assert other is not None and other["error_mitigation"] is None
 
 
 def test_nothing_a_client_reads_names_the_account(queue: JobQueue, tenant: str) -> None:

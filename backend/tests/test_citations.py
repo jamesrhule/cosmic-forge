@@ -43,6 +43,23 @@ BIBTEX = "docs/qcompass/references.bib"
 BIBLIOGRAPHY = "backend/src/ucgle_f1/m8_agent/bibliography.json"
 AUDIT = "backend/src/ucgle_f1/m7_infer/audit.py"
 
+# Fault-tolerant estimates (P2-05): the files whose numbers come out of papers, and
+# the folders whose text names papers.
+_M12 = "packages/qcompass-core/src/qcompass_core/m12_resource_estimator"
+FT_NUMBERS = [
+    "packages/qcompass-router/src/qcompass_router/ft/test_vectors.py",
+    f"{_M12}/surface_code.py",
+    f"{_M12}/counts.py",
+    f"{_M12}/_vendor/qrechem/formulas.py",
+    f"{_M12}/_vendor/tfermion/formulas.py",
+]
+FT_FOLDERS = [
+    _M12,
+    "packages/qcompass-router/src/qcompass_router/ft",
+    "packages/qfull-chemistry/src/qfull_chem/femoco_ft",
+    "packages/qfull-hep/src/qfull_hep/ft",
+]
+
 # arXiv ids (new and old style) and DOIs, anywhere in a text.
 _ID = re.compile(
     r"(?<![\w./-])(?:"
@@ -317,6 +334,24 @@ def test_every_citation_on_a_run_s_audit_is_verified() -> None:
     source = (REPO / AUDIT).read_text(encoding="utf-8")
     assert set(attached_ids(source)) == {f"S{n}" for n in range(1, 16)}
     assert audit_problems(source, _load(BIBLIOGRAPHY)["audit"], RECORD) == []
+
+
+@pytest.mark.parametrize("file", FT_NUMBERS)
+def test_every_paper_behind_a_fault_tolerant_number_is_verified(file: str) -> None:
+    """Until 2026-12-22 the pinned vectors named two papers that do not contain them (P2-05)."""
+    cited = {("", pid) for pid in ids_in((REPO / file).read_text(encoding="utf-8"))}
+    assert cited
+    assert citation_problems(file, cited, RECORD) == []
+
+
+def test_every_paper_the_fault_tolerant_code_names_was_looked_up() -> None:
+    files = [p for folder in FT_FOLDERS for p in (REPO / folder).rglob("*.py")]
+    assert len(files) > 10
+    unknown = {
+        str(p.relative_to(REPO)): missing
+        for p in files if (missing := sorted(ids_in(p.read_text(encoding="utf-8")) - set(RECORD["papers"])))
+    }
+    assert unknown == {}
 
 
 # ── The checks fail on what they are for ──────────────────────────────

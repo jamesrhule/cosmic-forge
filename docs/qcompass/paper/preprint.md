@@ -72,9 +72,9 @@ audit trail.
 
 ## 6. Limitations & future work
 
-- The fault-tolerant resource estimator falls back to a closed-form
-  Litinski approximation when the Azure RE / QREChem / TFermion
-  wheels are absent.
+- The fault-tolerant resource estimates come from Microsoft's Quantum
+  Resource Estimator, run locally, or from a rough closed form when
+  that has no answer. No circuit is compiled for them.
 - Live cloud runs require credentials the bench harness does not
   bundle.
 

@@ -45,6 +45,10 @@ LEARNED_WARNING = (
 # name -> (domain, problem). Small sizes: every case runs in seconds.
 CASES: dict[str, tuple[str, dict[str, Any]]] = {
     "chemistry-h2": ("chemistry.molecular", {"molecule": "H2", "backend_preference": "classical"}),
+    # DMRG in quimb: block2's runner is in no image, and the run says what computed it.
+    "chemistry-h2-dmrg": (
+        "chemistry.molecular", {"molecule": "H2", "reference": "DMRG", "backend_preference": "classical"},
+    ),
     # The engine itself says it has no classical reference.
     "chemistry-femoco": ("chemistry.molecular", {"molecule": "FeMoco_toy", "backend_preference": "classical"}),
     "condmat-heisenberg": (
@@ -177,6 +181,8 @@ def generate() -> dict[str, Any]:
     from ucgle_f1.jobs import JobQueue
     from ucgle_f1.worker import Worker
 
+    # With the block2 runner the DMRG run would say that block2 computed it; no image has one.
+    os.environ.pop("QCOMPASS_GPL_RUNNERS_DIR", None)
     client, headers = api_client()
     worker = Worker(JobQueue(), ("cpu",))
     return {

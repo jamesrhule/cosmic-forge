@@ -3,14 +3,15 @@
 Returns a :class:`ClassicalReferenceResult` for a
 :class:`ChemistryProblem` by routing through:
 
-- ``FCI``  → :class:`qcompass_core.PySCFAdapter` (live).
+- ``FCI``  → :class:`qcompass_core.PySCFAdapter`.
 - ``CCSD(T)`` → ``pyscf.cc`` directly (light wrapper here; not
   promoted into qcompass-core because CCSD(T) is chemistry-specific).
-- ``DMRG`` → ``pyblock2.driver.core.DMRGDriver`` if installed;
-  otherwise raises :class:`ClassicalReferenceError`. block2 is
-  GPL-3.0-only, so no QCompass extra installs it (PLAN R11); the
-  separate-process DMRG runner is delivered by P2-06. Until then, a
-  pyblock2 you install yourself is imported into your own process.
+- ``DMRG`` → :class:`qcompass_core.Block2Adapter`, block2 in a separate
+  process. Where its runner is not installed (no image has it: block2 is
+  GPL-3.0-only, PLAN R11), :class:`qcompass_core.QuimbAdapter` runs DMRG
+  and ``metadata["computed_by"]`` says so.
+
+An ``active_space`` holds for all three.
 
 FeMoco-toy is the documented exception: the function returns a
 sentinel ``hash="unavailable"`` and ``energy=float("nan")`` so the
@@ -19,15 +20,17 @@ M13 protocol stays type-stable.
 
 from __future__ import annotations
 
+from math import comb
 from typing import Any, TypedDict
 
 from pydantic import ValidationError
-from qcompass_core import PySCFAdapter, hash_payload
+from qcompass_core import Block2Adapter, PySCFAdapter, QuimbAdapter, hash_payload
 from qcompass_core.errors import ClassicalReferenceError
 from qcompass_core.m13_classical_reference import (
     InvalidMoleculeError,
-    build_molecule,
     core_electrons,
+    hartree_fock_name,
+    molecule_of,
     require_converged,
 )
 
@@ -53,7 +56,7 @@ _UNAVAILABLE = "unavailable"
 
 
 def check_molecule(problem: ChemistryProblem) -> None:
-    """Refuse a molecule that no path can build, before anything is computed.
+    """Refuse a molecule or active space that no path can use, before anything is computed.
 
     A ``ValidationError`` naming the field, as if the model had refused it.
     ``ChemistrySimulation.prepare`` calls this, so the API answers 422 at submit
@@ -64,7 +67,7 @@ def check_molecule(problem: ChemistryProblem) -> None:
     if problem.molecule == "FeMoco_toy" or problem.geometry is None:
         return  # no path builds a molecule from these
     try:
-        build_molecule(problem.geometry, problem.basis, charge=problem.charge, spin=problem.spin)
+        molecule_of(m13_problem(problem))
     except ImportError:
         return
     except InvalidMoleculeError as exc:
@@ -107,19 +110,23 @@ def compute_reference(problem: ChemistryProblem) -> ClassicalOutcome:
 # ── Path implementations ──────────────────────────────────────────────
 
 
-def _fci(problem: ChemistryProblem, canonical_hash: str) -> ClassicalOutcome:
-    """PySCF FCI through the M13 adapter."""
+def m13_problem(problem: ChemistryProblem) -> dict[str, Any]:
+    """The molecule as the M13 adapters of qcompass-core take it."""
     if problem.geometry is None:
-        msg = "FCI path requires problem.geometry"
+        msg = f"{problem.reference} path requires problem.geometry"
         raise ClassicalReferenceError(msg)
-    adapter = PySCFAdapter()
-    res = adapter.compute({
+    return {
         "atom": problem.geometry,
         "basis": problem.basis,
-        "method": "fci",
         "charge": problem.charge,
         "spin": problem.spin,
-    })
+        "active_space": problem.active_space,
+    }
+
+
+def _fci(problem: ChemistryProblem, canonical_hash: str) -> ClassicalOutcome:
+    """PySCF FCI through the M13 adapter."""
+    res = PySCFAdapter().compute(m13_problem(problem) | {"method": "fci"})
     return ClassicalOutcome(
         hash=canonical_hash,  # stable across machines
         energy=float(res["energy"]),
@@ -130,11 +137,11 @@ def _fci(problem: ChemistryProblem, canonical_hash: str) -> ClassicalOutcome:
 
 
 def _ccsd_t(problem: ChemistryProblem, canonical_hash: str) -> ClassicalOutcome:
-    """CCSD(T) via pyscf.cc.
+    """CCSD(T) via pyscf.cc, with the orbitals outside the active space frozen.
 
-    The qcompass-core M13 PySCFAdapter currently exposes only HF and
-    FCI methods. CCSD(T) is chemistry-specific; we keep the wrapper
-    here rather than enriching the core protocol.
+    The qcompass-core M13 PySCFAdapter exposes only HF and FCI methods.
+    CCSD(T) is chemistry-specific; we keep the wrapper here rather than
+    enriching the core protocol.
     """
     try:
         from pyscf import cc, scf
@@ -142,106 +149,61 @@ def _ccsd_t(problem: ChemistryProblem, canonical_hash: str) -> ClassicalOutcome:
         msg = "pyscf is required for CCSD(T); install backend[chem]"
         raise ClassicalReferenceError(msg) from exc
 
-    if problem.geometry is None:
-        msg = "CCSD(T) path requires problem.geometry"
-        raise ClassicalReferenceError(msg)
-
-    mol = build_molecule(problem.geometry, problem.basis, charge=problem.charge, spin=problem.spin)
+    mol, _, window = molecule_of(m13_problem(problem))
+    core, orbitals = window or (0, int(mol.nao))
 
     mf = scf.RHF(mol)
     mf.verbose = 0
     e_hf = float(mf.kernel())
-    require_converged(mf, "RHF")
-    cc_solver = cc.CCSD(mf)
-    cc_solver.verbose = 0
-    e_corr_ccsd, _, _ = cc_solver.kernel()
-    require_converged(cc_solver, "CCSD")
-    e_t = float(cc_solver.ccsd_t())
-    energy = e_hf + float(e_corr_ccsd) + e_t
+    require_converged(mf, hartree_fock_name(mol))
+    electrons = [int(count) - core for count in mol.nelec]
+    metadata: dict[str, Any] = {
+        "method": "CCSD(T)",
+        "basis": problem.basis,
+        "n_electron": sum(electrons),
+        "n_orbital": orbitals,
+        "e_hf": e_hf,
+    }
+    if _pairs_to_excite(electrons, orbitals):
+        cc_solver = cc.CCSD(mf, frozen=[*range(core), *range(core + orbitals, int(mol.nao))] or None)
+        cc_solver.verbose = 0
+        e_corr_ccsd, _, _ = cc_solver.kernel()
+        require_converged(cc_solver, "CCSD")
+        e_t = float(cc_solver.ccsd_t())
+    else:
+        # PySCF fails on this. Doubles and triples do not exist, and single excitations
+        # only turn the determinant into another one, of which Hartree-Fock is the best.
+        e_corr_ccsd = e_t = 0.0
+        metadata["reason"] = "No pair of electrons can be excited, so this is the Hartree-Fock energy"
+    metadata |= {"e_ccsd_corr": float(e_corr_ccsd), "e_t_correction": e_t}
+    if window is not None:
+        metadata["active_space"] = [sum(electrons), orbitals]
+    if ecp := core_electrons(mol):
+        metadata["core_electrons"] = ecp
 
     return ClassicalOutcome(
         hash=canonical_hash,
-        energy=energy,
-        metadata={
-            "method": "CCSD(T)",
-            "basis": problem.basis,
-            "n_electron": int(mol.nelectron),
-            "n_orbital": int(mol.nao),
-            "e_hf": e_hf,
-            "e_ccsd_corr": float(e_corr_ccsd),
-            "e_t_correction": e_t,
-            **({"core_electrons": core} if (core := core_electrons(mol)) else {}),
-        },
+        energy=e_hf + float(e_corr_ccsd) + e_t,
+        metadata=metadata,
         method_used="CCSD(T)",
         warning=None,
     )
 
 
+def _pairs_to_excite(electrons: list[int], orbitals: int) -> int:
+    """How many double excitations there are."""
+    up, down = electrons
+    same = sum(comb(count, 2) * comb(orbitals - count, 2) for count in electrons)
+    return same + up * (orbitals - up) * down * (orbitals - down)
+
+
 def _dmrg(problem: ChemistryProblem, canonical_hash: str) -> ClassicalOutcome:
-    """DMRG via pyblock2.driver if available.
-
-    pyblock2's DMRGDriver expects integrals; we build them from PySCF
-    so the manifest stays uniform with the FCI / CCSD(T) paths.
-    """
-    try:
-        from pyblock2.driver.core import DMRGDriver, SymmetryTypes
-    except ImportError as exc:  # pragma: no cover - optional path
-        msg = (
-            "pyblock2 is required for DMRG. block2 is GPL-3.0-only, so no "
-            "QCompass extra installs it (PLAN R11); the separate-process "
-            "DMRG runner is delivered by PLAN P2-06. Until then, if you "
-            "install pyblock2 yourself, it is imported into your own "
-            "process. Use FCI or CCSD(T) meanwhile."
-        )
-        raise ClassicalReferenceError(msg) from exc
-    try:
-        from pyscf import scf
-    except ImportError as exc:  # pragma: no cover - optional path
-        msg = "pyscf is required for the DMRG integral build."
-        raise ClassicalReferenceError(msg) from exc
-
-    if problem.geometry is None:
-        msg = "DMRG path requires problem.geometry"
-        raise ClassicalReferenceError(msg)
-
-    mol = build_molecule(problem.geometry, problem.basis, charge=problem.charge, spin=problem.spin)
-
-    mf = scf.RHF(mol)
-    mf.verbose = 0
-    mf.kernel()
-    require_converged(mf, "RHF")
-
-    n_orb = int(mol.nao)
-    n_elec = int(mol.nelectron)
-    if problem.active_space is not None:
-        n_elec, n_orb = problem.active_space
-
-    driver = DMRGDriver(scratch="/tmp/qfull_chem_dmrg", symm_type=SymmetryTypes.SU2)
-    driver.initialize_system(n_sites=n_orb, n_elec=n_elec, spin=problem.spin)
-
-    # Lightweight DMRG: the absolute number isn't the point of S-chem-2;
-    # what matters is that we round-trip the protocol and the energy
-    # is finite.
-    try:
-        h1e = mf.get_hcore()
-        eri = mol.intor("int2e")
-        ecore = float(mol.energy_nuc())
-        mpo = driver.get_qc_mpo(h1e=h1e, g2e=eri, ecore=ecore, iprint=0)
-        ket = driver.get_random_mps(tag="GS", bond_dim=200)
-        energy = float(driver.dmrg(mpo, ket, n_sweeps=8, bond_dims=[100, 200, 400]))
-    except Exception as exc:
-        msg = f"pyblock2 DMRG failed: {exc}"
-        raise ClassicalReferenceError(msg) from exc
-
+    """DMRG in block2, or in quimb where the block2 runner is not installed."""
+    res = Block2Adapter(fallback=QuimbAdapter()).compute(m13_problem(problem))
     return ClassicalOutcome(
         hash=canonical_hash,
-        energy=energy,
-        metadata={
-            "method": "DMRG",
-            "basis": problem.basis,
-            "n_electron": n_elec,
-            "n_orbital": n_orb,
-        },
+        energy=float(res["energy"]),
+        metadata={**res["metadata"], "adapter_hash": res["hash"]},
         method_used="DMRG",
         warning=None,
     )

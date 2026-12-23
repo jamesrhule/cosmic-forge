@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import sys
+import types
 from pathlib import Path
 
 import pytest
@@ -22,6 +24,15 @@ def test_manifest_schema_has_required_keys() -> None:
 
 def test_resolve_path_classical() -> None:
     assert _resolve_path("classical") == "classical"
+
+
+def test_auto_takes_no_path_that_computes_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
+    """R7: with the SDKs there, a placeholder kernel is still no quantum path."""
+    for sdk in ("qiskit_aer", "braket"):
+        monkeypatch.setitem(sys.modules, sdk, types.ModuleType(sdk))
+    assert _resolve_path("auto") == "classical"
+    monkeypatch.setattr("qfull_hep.quantum_ibm.KERNEL", "a-circuit")
+    assert _resolve_path("auto") == "ibm"
 
 
 def test_resolve_path_unknown_raises() -> None:

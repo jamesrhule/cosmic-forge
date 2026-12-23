@@ -1,34 +1,27 @@
-"""S-chem-2: LiH / 6-31G DMRG within 1 mHa.
+"""S-chem-2: LiH / 6-31G DMRG within 1 mHa of full CI.
 
-Requires both PySCF (for the integral build) and pyblock2 (for the
-DMRG driver). Skipped cleanly when either is missing.
+The reference of the bundled instance, whichever program computes it: block2
+where its runner is installed (the CI job ``gpl runners``), quimb elsewhere.
 """
 
 from __future__ import annotations
 
 import pytest
+from qcompass_core import PySCFAdapter
 
 from qfull_chem import ChemistryProblem, compute_reference
 
 pyscf = pytest.importorskip("pyscf")  # pragma: no cover
-pyblock2 = pytest.importorskip("pyblock2")  # pragma: no cover
 
 
-# Reference target: HF energy is around -7.97 Ha; DMRG converges to
-# the FCI limit. We tolerate 1 mHa deviation against an HF-anchored
-# floor since reproducible literature numbers depend on integrals
-# the test machine is the source of.
-_LIH_HF_LOWER_BOUND_HA = -8.5
-_LIH_HF_UPPER_BOUND_HA = -7.5
-
-
-@pytest.mark.needs_block2
 @pytest.mark.slow
-def test_lih_6_31g_dmrg_in_band(lih_problem: ChemistryProblem) -> None:
+def test_lih_6_31g_dmrg_within_1_mha(lih_problem: ChemistryProblem) -> None:
     outcome = compute_reference(lih_problem)
     assert outcome["method_used"] == "DMRG"
     assert outcome["warning"] is None
-    energy = outcome["energy"]
-    assert _LIH_HF_LOWER_BOUND_HA <= energy <= _LIH_HF_UPPER_BOUND_HA, (
-        f"LiH/6-31G DMRG energy out of physical band: got {energy}"
-    )
+    assert (outcome["metadata"]["n_electron"], outcome["metadata"]["n_orbital"]) == (4, 11)
+    exact = PySCFAdapter().compute({
+        "atom": lih_problem.geometry, "basis": lih_problem.basis, "method": "fci",
+    })["energy"]
+    # The Hartree-Fock energy is 19 mHa higher. DMRG is variational, so it cannot be lower.
+    assert exact - 1e-6 <= outcome["energy"] < exact + 1e-3, outcome["metadata"]["computed_by"]

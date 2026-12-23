@@ -6,7 +6,7 @@ and the router branch). Decision flow:
   0. transforms: explicit ``transforms=[...]`` are applied as asked;
      otherwise, when the circuit's depth exceeds the smallest non-local
      ``device_typical_depth_max`` in the pricing seed, the default
-     auto-transform stack (``cutting`` + ``obp``) is applied. The
+     auto-transform stack (``DEFAULT_AUTO_TRANSFORMS``) is applied. The
      records land in ``RoutingDecision.transforms_applied``.
   1. ``budget_usd == 0``:
      - ``require_real_hardware`` → route to a real backend only when a
@@ -72,7 +72,9 @@ _FREE_TIER_ORDER = ("ibm", "iqm", "braket", "azure")
 LARGE_CIRCUIT_QUBIT_THRESHOLD = 25
 
 # Applied when the circuit is deeper than the device caps (6B).
-DEFAULT_AUTO_TRANSFORMS: tuple[str, ...] = ("cutting", "obp")
+# In the order they have to run. For a circuit read as counts only pytket applies:
+# the other two need observables, and their records say so.
+DEFAULT_AUTO_TRANSFORMS: tuple[str, ...] = ("obp", "pytket", "cutting")
 
 _LOCAL_PROVIDERS = ("local_aer", "local_lightning")
 
@@ -180,10 +182,34 @@ class Router:
         to ``req.circuit_qasm`` when no circuit object is given). The
         resulting :class:`TransformRecord` list lands in
         ``RoutingDecision.transforms_applied`` so the caller can
-        propagate it into ``ProvenanceRecord.error_mitigation_config``.
+        propagate it into ``ProvenanceRecord.error_mitigation_config``
+        (:func:`~qcompass_router.transforms.error_mitigation_config`).
+
+        A transform that worked changed what has to run: :meth:`plan` also
+        returns that.
+        """
+        return self.plan(
+            req, circuit=circuit, transforms=transforms, transform_parameters=transform_parameters,
+        )[0]
+
+    def plan(
+        self,
+        req: RouterRequest,
+        *,
+        circuit: Any | None = None,
+        transforms: list[str] | None = None,
+        transform_parameters: dict[str, dict[str, Any]] | None = None,
+    ) -> tuple[RoutingDecision, Any]:
+        """:meth:`decide`, and what to submit: the circuit, or what the transforms made of it.
+
+        That is a circuit, or a :class:`~qcompass_router.transforms.Program` where the
+        answer takes more than one: submit each of its ``circuits()`` and give the
+        results to its ``expectation_values``. An
+        :class:`~qcompass_router.providers.Expectation` brings the observables that all
+        but two transforms need.
         """
         target = circuit if circuit is not None else req.circuit_qasm
-        records = self._transform_records(target, transforms, transform_parameters)
+        program, records = self._transformed(target, transforms, transform_parameters)
         self._ledger.refresh()  # other workers use the same allowance
 
         if req.budget_usd <= 0.0:
@@ -193,7 +219,7 @@ class Router:
 
         if records:
             decision = decision.model_copy(update={"transforms_applied": records})
-        return decision
+        return decision, program
 
     def submit(
         self, decision: RoutingDecision, circuit: Any, shots: int, *, client_token: str | None = None,
@@ -214,20 +240,20 @@ class Router:
 
     # ── transforms ───────────────────────────────────────────────
 
-    def _transform_records(
+    def _transformed(
         self,
         target: Any,
         transforms: list[str] | None,
         parameters: dict[str, dict[str, Any]] | None,
-    ) -> list[TransformRecord]:
+    ) -> tuple[Any, list[TransformRecord]]:
         if transforms:
-            return apply_transforms(target, transforms, parameters=parameters)[1]
+            return apply_transforms(target, transforms, parameters=parameters)
         threshold = _auto_transform_depth_threshold()
         if threshold is None or not self._auto_transforms:
-            return []
+            return target, []
         if circuit_depth(target) <= threshold:
-            return []
-        return apply_transforms(target, list(self._auto_transforms))[1]
+            return target, []
+        return apply_transforms(target, self._auto_transforms, parameters=parameters)
 
     # ── budget == 0 ──────────────────────────────────────────────
 

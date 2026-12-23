@@ -4,11 +4,12 @@ QCompass distributes only permissive and weak-copyleft code (PLAN R11). A GPL to
 its own process, from its own environment, and exchanges JSON with QCompass. Nothing in this directory is in
 a package, an extra, the root lock or an image. This is the only pattern for it (R20).
 
-| Runner        | Strong-copyleft package                              | Used by                                                                                         |
-| ------------- | ---------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `gw`          | CosmoGW (GPL); healpy, which PTAfast and GWBird need | `tables.py` writes the detector table M6 computes with and CosmoGW's reference for P1-06's test |
-| `pytransport` | PyTransport 3.0 (GPL-3.0-or-later source files)      | `ucgle_f1.m2_scalar.trajectory.solve_trajectory_pytransport`. Needs `g++`                       |
-| `healpy`      | healpy (GPL-2.0-only)                                | The example                                                                                     |
+| Runner        | Strong-copyleft package                              | Used by                                                                                                 |
+| ------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `block2`      | block2 (GPL-3.0-only)                                | `qcompass_core.Block2Adapter`: DMRG for molecules. Its x86-64 wheel also needs Intel MKL (proprietary). |
+| `gw`          | CosmoGW (GPL); healpy, which PTAfast and GWBird need | `tables.py` writes the detector table M6 computes with and CosmoGW's reference for P1-06's test         |
+| `pytransport` | PyTransport 3.0 (GPL-3.0-or-later source files)      | `ucgle_f1.m2_scalar.trajectory.solve_trajectory_pytransport`. Needs `g++`                               |
+| `healpy`      | healpy (GPL-2.0-only)                                | The example                                                                                             |
 
 ## Use one
 

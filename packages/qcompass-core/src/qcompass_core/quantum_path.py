@@ -2,8 +2,9 @@
 
 Until PLAN P2-07 to P2-11 the plugins' quantum paths are stand-ins that
 return the classical energy unchanged, and name themselves
-``phase1_placeholder…`` in their metadata. The compute API and
-``qcompass-bench`` both ask here before they call a number a quantum result.
+``phase1_placeholder…`` in their metadata. The compute API, ``qcompass-bench``
+and the plugins ask here before they call a number a quantum result, and "auto"
+takes no path whose kernel is a placeholder.
 """
 
 from __future__ import annotations
@@ -16,6 +17,10 @@ PLACEHOLDER_KERNEL = "phase1_placeholder"
 
 def on_quantum_path(path_taken: Any) -> bool:
     return isinstance(path_taken, str) and bool(path_taken.strip()) and path_taken != "classical"
+
+
+def is_placeholder(kernel: str) -> bool:
+    return kernel.startswith(PLACEHOLDER_KERNEL)
 
 
 def quantum_kernel(path_taken: Any, metadata: Any) -> str | None:
@@ -32,10 +37,15 @@ def quantum_kernel(path_taken: Any, metadata: Any) -> str | None:
         for key, part in metadata.items() if key != "classical"
     ]
     if not names or not all(
-        isinstance(n, str) and n.strip() and not n.startswith(PLACEHOLDER_KERNEL) for n in names
+        isinstance(n, str) and n.strip() and not is_placeholder(n) for n in names
     ):
         return None
     return ", ".join(names)  # type: ignore[arg-type]
 
 
-__all__ = ["PLACEHOLDER_KERNEL", "on_quantum_path", "quantum_kernel"]
+def quantum_energy(path_taken: Any, metadata: Any, energy: float | None) -> float | None:
+    """``energy``, if a quantum kernel computed it. A placeholder's is the classical one again."""
+    return energy if quantum_kernel(path_taken, metadata) is not None else None
+
+
+__all__ = ["PLACEHOLDER_KERNEL", "is_placeholder", "on_quantum_path", "quantum_energy", "quantum_kernel"]

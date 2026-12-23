@@ -46,7 +46,7 @@ _ZMATRIX_VALUES = (0, 2, 4)
 
 
 class InvalidMoleculeError(ClassicalReferenceError, ValueError):
-    """``field`` (geometry, basis, charge or spin) does not describe a molecule: ``problem``."""
+    """``field`` (geometry, basis, charge, spin or active_space) does not describe a molecule: ``problem``."""
 
     def __init__(self, field: str, problem: str) -> None:
         super().__init__(field, problem)

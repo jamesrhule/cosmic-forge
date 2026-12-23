@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import importlib
 from pathlib import Path
 from typing import Any
 
@@ -9,7 +10,7 @@ import pytest
 
 import qcompass_router
 from qcompass_router import PricingEngine, ProjectBudget, Router, UserBudget
-from qcompass_router.transforms import cutting, mpf, obp
+from qcompass_router.transforms import aqc_tensor, cutting, mpf, obp, tket
 
 
 def test_project_budget_accepts_6b_member_user_ids_and_defaults() -> None:
@@ -55,78 +56,87 @@ def test_top_level_apply_transforms_export() -> None:
     assert qcompass_router.apply_transforms is qcompass_router.transforms.apply_transforms
 
 
-@pytest.mark.parametrize(("mod", "addon_mod", "fn_name"), [
-    (cutting, "qiskit_addon_cutting", "cut_wires"),
-    (obp, "qiskit_addon_obp", "backpropagate"),
-    (mpf, "qiskit_addon_mpf", "trotter_circuit"),
+def _spied(monkeypatch: pytest.MonkeyPatch, target: str) -> dict[str, Any]:
+    """The keywords the add-on's own function gets; it still runs."""
+    seen: dict[str, Any] = {}
+    module, name = target.rsplit(".", 1)
+    real = getattr(importlib.import_module(module), name)
+
+    def _spy(*args: Any, **kwargs: Any) -> Any:
+        seen.update(kwargs)
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(target, _spy)
+    return seen
+
+
+def _trotter(steps: int) -> Any:
+    """Three qubits; every angle is a step's share of the whole."""
+    from qiskit import QuantumCircuit
+
+    circuit = QuantumCircuit(3)
+    circuit.h(range(3))
+    for _ in range(steps):
+        circuit.rx(0.4 / steps, range(3))
+        circuit.rzz(0.8 / steps, 0, 1)
+        circuit.rzz(0.8 / steps, 1, 2)
+        circuit.rx(0.4 / steps, range(3))
+    return circuit
+
+
+@pytest.mark.parametrize(("mod", "target", "own", "given", "arrives"), [
+    (cutting, "qiskit_addon_cutting.automated_cut_finding.OptimizationParameters",
+     {"max_subcircuit_width": 2}, {"max_backjumps": 77, "seed": 5}, {"max_backjumps": 77, "seed": 5}),
+    (cutting, "qiskit_addon_cutting.automated_cut_finding.OptimizationParameters",
+     {"max_subcircuit_width": 2}, {"max_sampling_overhead": 400.0}, {"max_gamma": 20.0}),
+    (obp, "qiskit_addon_obp.backpropagate", {}, {"max_seconds": 30}, {"max_seconds": 30}),
+    (mpf, "qiskit_addon_mpf.static.setup_static_lse",
+     {"family": _trotter, "steps": 6}, {"order": 4, "symmetric": False}, {"order": 4, "symmetric": False}),
+    (mpf, "qiskit_addon_mpf.costs.setup_sum_of_squares_problem",
+     {"family": _trotter, "steps": 6}, {"max_l1_norm": 3.0}, {"max_l1_norm": 3.0}),
+    (tket, "pytket.passes.FullPeepholeOptimise", {}, {"allow_swaps": True}, {"allow_swaps": True}),
 ])
 def test_module_apply_forwards_kwargs_to_addon(
-    monkeypatch: pytest.MonkeyPatch, mod: Any, addon_mod: str, fn_name: str,
+    monkeypatch: pytest.MonkeyPatch, mod: Any, target: str, own: dict[str, Any], given: dict[str, Any],
+    arrives: dict[str, Any],
 ) -> None:
-    seen: dict[str, Any] = {}
-
-    class _Addon:
-        pass
-
-    def _fn(circuit: Any, **kwargs: Any) -> Any:
-        seen.update(kwargs)
-        return circuit
-
-    setattr(_Addon, fn_name, staticmethod(_fn))
-    monkeypatch.setattr("qcompass_router.transforms._common.try_import", lambda name: _Addon if name == addon_mod else None)
-    _, record = mod.apply("OPENQASM 2.0;", custom_option=3)
-    assert seen == {"custom_option": 3}
-    assert record.parameters["custom_option"] == 3
+    """6B: what a caller passes reaches the add-on, and the record says what it was."""
+    seen = _spied(monkeypatch, target)
+    _, record = mod.apply(_trotter(6 if mod is mpf else 1), observables=["IZZ"], **own, **given)
+    assert seen.items() >= arrives.items(), record.notes
+    assert record.parameters.items() >= given.items()
+    assert "failed" not in record.notes
 
 
-@pytest.mark.parametrize(("mod", "addon_mod", "fn_name", "named"), [
-    (cutting, "qiskit_addon_cutting", "cut_wires", {"max_subcircuit_width": 4}),
-    (obp, "qiskit_addon_obp", "backpropagate", {"threshold": 0.01}),
-    (mpf, "qiskit_addon_mpf", "trotter_circuit", {"order": 2}),
+@pytest.mark.parametrize(("mod", "option"), [
+    (cutting, "max_subcircuit_width"), (obp, "threshold"), (mpf, "trotter_steps"), (aqc_tensor, "target_fidelity"),
 ])
-def test_module_apply_forwards_named_parameters_like_6b(
-    monkeypatch: pytest.MonkeyPatch, mod: Any, addon_mod: str, fn_name: str, named: dict[str, Any],
-) -> None:
-    seen: dict[str, Any] = {}
+def test_module_apply_forwards_named_parameters_like_6b(mod: Any, option: str) -> None:
+    """A named parameter changes what the add-on does, not only what the record says."""
+    from qcompass_router.transforms import Program
 
-    class _Addon:
-        pass
-
-    def _fn(circuit: Any, **kwargs: Any) -> Any:
-        seen.update(kwargs)
-        return circuit
-
-    setattr(_Addon, fn_name, staticmethod(_fn))
-    monkeypatch.setattr("qcompass_router.transforms._common.try_import", lambda name: _Addon if name == addon_mod else None)
-    _, record = mod.apply("OPENQASM 2.0;", **named)
-    assert seen == named
-    for k, v in named.items():
-        assert record.parameters[k] == v
+    values = {
+        "max_subcircuit_width": (2, 3), "threshold": (1e-9, 0.2), "trotter_steps": ((1, 2), (1, 2, 3)),
+        "target_fidelity": (0.9, 0.99999),
+    }[option]
+    own = {
+        cutting: {}, obp: {"max_qwc_groups": 3}, mpf: {"family": _trotter, "steps": 6},
+        aqc_tensor: {"ansatz": _trotter(1)},
+    }[mod]
+    got = []
+    for value in values:
+        out, record = mod.apply(_trotter(1 if mod is cutting else 6), observables=["IZZ"], **own, **{option: value})
+        expected = ",".join(map(str, value)) if isinstance(value, tuple) else value
+        assert record.parameters[option] == expected
+        got.append((record.applied, len(out.parts) if isinstance(out, Program) else 0, record.error_bound,
+                    record.fidelity_loss))
+    assert got[0] != got[1]
 
 
 def test_aqc_tensor_apply_forwards_kwargs_to_optimise(monkeypatch: pytest.MonkeyPatch) -> None:
-    from qcompass_router.transforms import aqc_tensor
-
-    seen: dict[str, Any] = {}
-
-    class _Addon:
-        @staticmethod
-        def generate_ansatz_from_circuit(circuit: Any) -> str:
-            return "target"
-
-        @staticmethod
-        def MaximizeStateFidelity(*, target: Any, ansatz: Any) -> tuple[Any, Any]:
-            return (target, ansatz)
-
-        @staticmethod
-        def optimise(objective: Any, **kwargs: Any) -> str:
-            seen.update(kwargs)
-            return "compiled"
-
-    monkeypatch.setattr("qcompass_router.transforms._common.try_import", lambda name: _Addon if name == "qiskit_addon_aqc_tensor" else None)
-    out, record = aqc_tensor.apply("OPENQASM 2.0;", foo=1, target_fidelity=0.9)
-    assert out == "compiled"
-    assert seen == {"foo": 1, "target_fidelity": 0.9}
-    assert record.parameters["foo"] == 1
-    aqc_tensor.apply_aqc_tensor("OPENQASM 2.0;", maxiter=5)
-    assert seen["maxiter"] == 5
+    """The optimiser is SciPy's; the add-on has the objective and none of its own."""
+    seen = _spied(monkeypatch, "scipy.optimize.minimize")
+    options = {"maxiter": 5, "ftol": 1e-15}
+    _, record = aqc_tensor.apply(_trotter(6), ansatz=_trotter(1), target_fidelity=0.9999999999, **options)
+    assert seen["method"] == "L-BFGS-B" and seen["options"] == options
+    assert record.parameters.items() >= {**options, "target_fidelity": 0.9999999999}.items()

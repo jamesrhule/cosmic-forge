@@ -30,11 +30,12 @@ env:
   # Every Python job's environment. It holds what docker/Dockerfile.cpu ships
   # and the Wave 2 extras that change nothing until a ticket uses them. Left out
   # because installing them changes what runs (docs/build/lanes/W2-base.md):
-  # `transforms` (P2-04) and `jax` (P1-13).
+  # `jax` (P1-13).
   UV_SYNC: >-
     uv sync --frozen --all-packages --group dev
     --extra dev --extra qcompass --extra viz --extra boltzmann
     --extra infer --extra cosmo --extra tn --extra afqmc --extra ft
+    --extra transforms
   # qdk (qcompass-core[ft]) reports its use to Microsoft unless told not to.
   QDK_PYTHON_TELEMETRY: none
 
@@ -504,7 +505,7 @@ jobs:
 
   # ── Not required on main ────────────────────────────────────────────
   # The seven quantum providers' real SDKs (P2-01), which the other jobs leave
-  # out because Qiskit alone switches qfull-condmat's code path. The adapters run
+  # out: no image but the `qpu` worker's has them. The adapters run
   # against replicas, the SDKs' own simulators and other projects' recordings;
   # nothing here calls a provider (live-providers.yml does).
   providers:
@@ -531,7 +532,7 @@ jobs:
           version: ${{ env.UV_VERSION }}
           enable-cache: true
       - run: uv python install ${{ env.PYTHON_VERSION }}
-      - run: uv sync --frozen --all-packages --group dev --extra dev --extra qcompass --extra qpu --extra lightning
+      - run: uv sync --frozen --all-packages --group dev --extra dev --extra qcompass --extra qpu --extra lightning --extra transforms
       - name: licence gate over the provider SDKs
         run: uv run --frozen --no-sync python scripts/licence_gate.py python
       - name: adapters, router and worker

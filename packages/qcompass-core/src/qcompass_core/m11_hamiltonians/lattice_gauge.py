@@ -4,10 +4,9 @@ Domain-agnostic envelope for lattice-gauge problem instances —
 Schwinger 1+1D, Z_N, toy SU(2) plaquette evolution all parse into
 this. Plugins (qfull-hep) consume the validated model.
 
-Round-trips with HDF5 via :func:`read_lattice_gauge_hdf5` /
-:func:`write_lattice_gauge_hdf5_stub`. The HDF5 form mirrors the
-existing :mod:`lqcd_hdf5` pattern: lazy ``h5py`` import, root-group
-attributes, optional dataset ``operator_keys``.
+Round-trips with HDF5, operator arrays included, via
+:func:`read_lattice_gauge_hdf5` and :func:`write_lattice_gauge_hdf5`. The
+layout is the one in :mod:`_hdf5`.
 """
 
 from __future__ import annotations
@@ -17,7 +16,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from ..errors import HamiltonianFormatError
+from . import _hdf5
 
 GaugeGroup = Literal["U(1)", "Z_N", "SU(2)", "SU(3)"]
 FermionEncoding = Literal[
@@ -72,83 +71,29 @@ class LatticeGaugeHamiltonian(BaseModel):
         return self
 
 
+_KIND = "lattice_gauge"
+_ATTRIBUTES = (
+    "gauge_group", "dimension", "lattice_shape", "fermion_encoding", "mass", "coupling", "theta", "n_flavors",
+)
+
+
 def read_lattice_gauge_hdf5(path: str | Path) -> LatticeGaugeHamiltonian:
-    """Read structural metadata from an HDF5 file into a model.
+    """Read the descriptor; ``operator_keys`` names the operators in the file.
 
-    Mirrors :func:`read_lqcd_hdf5`: lazy ``h5py`` import, root-group
-    attributes, dataset names → ``operator_keys``.
+    :func:`~qcompass_core.m11_hamiltonians.read_operators` reads their values.
     """
-    p = Path(path)
-    if not p.exists():
-        msg = f"LatticeGauge HDF5 file not found: {p}"
-        raise HamiltonianFormatError(msg)
-    try:
-        import h5py  # type: ignore[import-not-found]
-    except ImportError as exc:  # pragma: no cover - h5py is a base dep
-        msg = "h5py is required to read lattice-gauge HDF5."
-        raise HamiltonianFormatError(msg) from exc
-
-    try:
-        with h5py.File(str(p), "r") as f:
-            attrs = dict(f.attrs)
-            keys = list(f.keys())
-    except (OSError, ValueError) as exc:
-        msg = f"Could not open lattice-gauge HDF5 file {p}: {exc}"
-        raise HamiltonianFormatError(msg) from exc
-
-    shape_raw = attrs.get("lattice_shape")
-    if shape_raw is None:
-        msg = f"missing required attr 'lattice_shape' in {p}"
-        raise HamiltonianFormatError(msg)
-    try:
-        lattice_shape = tuple(int(x) for x in shape_raw)  # type: ignore[arg-type]
-    except (TypeError, ValueError) as exc:
-        msg = f"bad lattice_shape attr in {p}: {shape_raw!r}"
-        raise HamiltonianFormatError(msg) from exc
-
-    return LatticeGaugeHamiltonian(
-        gauge_group=str(attrs.get("gauge_group", "U(1)")),  # type: ignore[arg-type]
-        dimension=int(attrs.get("dimension", 1)),
-        lattice_shape=lattice_shape,
-        fermion_encoding=str(attrs.get("fermion_encoding", "none")),  # type: ignore[arg-type]
-        mass=float(attrs.get("mass", 0.0)),
-        coupling=float(attrs.get("coupling", 1.0)),
-        theta=(
-            None if attrs.get("theta") is None
-            else float(attrs.get("theta"))  # type: ignore[arg-type]
-        ),
-        n_flavors=int(attrs.get("n_flavors", 1)),
-        operator_keys=keys,
-        metadata={
-            k: (v.tolist() if hasattr(v, "tolist") else v)
-            for k, v in attrs.items()
-        },
-    )
+    attributes, names, metadata = _hdf5.read_attributes(path, _KIND)
+    values = attributes | {"operator_keys": names, "metadata": metadata}
+    return _hdf5.as_model(LatticeGaugeHamiltonian, path, values)
 
 
-def write_lattice_gauge_hdf5_stub(
-    model: LatticeGaugeHamiltonian, path: str | Path,
+def write_lattice_gauge_hdf5(
+    model: LatticeGaugeHamiltonian, path: str | Path, operators: _hdf5.Operators | None = None,
 ) -> None:
-    """Write the model's metadata to an HDF5 file (no operator data).
+    """Write the descriptor, its metadata and the operators' arrays, each by its name."""
+    attributes = {name: getattr(model, name) for name in _ATTRIBUTES}
+    _hdf5.write(path, _KIND, attributes, model.metadata, operators)
 
-    Mirrors :func:`write_fcidump_stub`'s contract: writes only the
-    schema attributes so consumers can round-trip the descriptor.
-    """
-    try:
-        import h5py  # type: ignore[import-not-found]
-    except ImportError as exc:  # pragma: no cover - h5py base dep
-        msg = "h5py is required to write lattice-gauge HDF5."
-        raise HamiltonianFormatError(msg) from exc
 
-    p = Path(path)
-    p.parent.mkdir(parents=True, exist_ok=True)
-    with h5py.File(str(p), "w") as f:
-        f.attrs["gauge_group"] = model.gauge_group
-        f.attrs["dimension"] = model.dimension
-        f.attrs["lattice_shape"] = list(model.lattice_shape)
-        f.attrs["fermion_encoding"] = model.fermion_encoding
-        f.attrs["mass"] = model.mass
-        f.attrs["coupling"] = model.coupling
-        if model.theta is not None:
-            f.attrs["theta"] = model.theta
-        f.attrs["n_flavors"] = model.n_flavors
+# The name before operators were written (PLAN P2-06); it stays for its callers.
+write_lattice_gauge_hdf5_stub = write_lattice_gauge_hdf5

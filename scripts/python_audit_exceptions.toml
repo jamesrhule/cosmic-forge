@@ -25,7 +25,7 @@ reason = "Moderate. As above: script injection by whoever writes the source; the
 package = "orjson"
 id = "GHSA-x24x-6cph-g679"
 fixed_in = []
-reason = "Critical. Only samplomatic (through qiskit-ibm-runtime) and ffsim pull it, and they use it on circuits this program built. No image has either today; review this when one gets Qiskit (P2-01, P2-04)."
+reason = "Critical. Only samplomatic (through qiskit-ibm-runtime, which qiskit-addon-obp needs) and ffsim pull it. Reviewed again for P2-04: every image has it now. samplomatic calls it to write and read its own sampling programs, made of circuits this program built; the transforms make none (test_the_transforms_never_reach_orjson). Nothing here reads or writes a request's JSON with it: FastAPI uses it in a response class we do not use."
 
 [[exception]]
 package = "orjson"

@@ -105,10 +105,14 @@ def timed_poll_delay(polls: int, overran_s: float = 0.0) -> float:
 def enqueue_qpu_job(
     queue: JobQueue, *, tenant_uuid: str, provider: str, backend: str, shots: int,
     program: dict[str, str], label: str = "", created_by: str | None = None,
+    error_mitigation_config: dict[str, Any] | None = None,
 ) -> str:
     """Queue ``program`` for ``provider``/``backend``; the run's id.
 
-    ``program`` is ``{"kind": "openqasm" | "analog", "source": text}``. The
+    ``program`` is ``{"kind": "openqasm" | "analog", "source": text}``. If transforms
+    made it, ``error_mitigation_config`` says which
+    (:func:`qcompass_router.error_mitigation_config`), and the run's provenance keeps
+    it. They run before this call: what is queued is what is sent, on every attempt. The
     tenant's plan limits apply as to any run. ``NOT_IMPLEMENTED`` when no
     worker of this deployment serves the ``qpu`` class.
     """
@@ -121,7 +125,8 @@ def enqueue_qpu_job(
         run_id=run_id, tenant_uuid=tenant_uuid, kind="qpu.submit", payload=payload,
         label=label or f"{provider}/{backend}", compute_class="qpu", created_by=created_by,
         config={"kind": "qpu.submit", "provider": provider, "backend": backend, "shots": shots,
-                "program_sha256": _sha256(program["source"])},
+                "program_sha256": _sha256(program["source"]),
+                "error_mitigation_config": error_mitigation_config},
     )
     return run_id
 
@@ -164,6 +169,14 @@ class QpuStore:
                 {"id": qpu_job_id, "token": token},
             ).mappings().first()
         return dict(row) if row else None
+
+    def error_mitigation(self, run_id: str) -> dict[str, Any] | None:
+        """What was done to the run's program before it was queued."""
+        with self.engine.connect() as conn:
+            config = conn.execute(
+                text("select config -> 'error_mitigation_config' from public.runs where id = :run"), {"run": run_id},
+            ).scalar()
+        return config if isinstance(config, dict) else None
 
     def submitted(self, token: str, handle: JobHandle, *, first: bool) -> None:
         """The provider has the job: keep its id, whatever became of our lease.
@@ -616,6 +629,7 @@ def _finish(ctx: JobContext, store: QpuStore, adapter: CloudAdapter, row: dict[s
     ctx.queue.record_provenance(ctx.run_id, {
         "classical_reference_hash": "", "device_calibration": row["calibration"],
         "device_calibration_hash": (row["calibration"] or {}).get("raw_sha256"),
+        "error_mitigation_config": store.error_mitigation(ctx.run_id),
         "qpu": counted, "program_sha256": row["program_sha256"], "qpu_job_id": row["id"],
     })
     ctx.queue.save_result(ctx.run_id, {
