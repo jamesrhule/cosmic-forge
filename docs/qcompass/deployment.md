@@ -313,6 +313,8 @@ restored from an Actions cache another workflow can write. No job or workflow
 - `e2e-live` (ci.yml): the workbench built with `VITE_API_URL` against a
   local API and worker completes a cosmology run and a chemistry run with no
   fixture reads (P4-02).
+- `jax-path` (ci.yml): what the GPU worker computes, on JAX's CPU device
+  (P1-13).
 - The CUDA image is linted, not built, in CI (it is large), and it has not
   been built anywhere yet. The deploy workflow builds it once
   `GPU_MIN_INSTANCES` is above 0.

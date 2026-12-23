@@ -409,16 +409,6 @@ jobs:
       - name: slow tests + audits
         working-directory: backend
         run: uv run --frozen pytest -q -m slow --deselect tests/unit/test_v2_known_gap.py::test_v2_eta_B_within_10_percent
-      # P1-13: the GPU path of M3 on JAX's CPU device, in an environment of its own. With
-      # JAX installed M2 computes with it too, and neither the CPU image nor the suites
-      # above do. Without JAX this selects no test, and pytest fails.
-      - name: the JAX path (CPU)
-        working-directory: backend
-        env:
-          UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/jax
-        run: |
-          ${{ env.UV_SYNC }} --extra jax
-          uv run --frozen pytest -q -m needs_jax
 
   packages:
     name: packages (qcompass-* + qfull-*)
@@ -527,6 +517,39 @@ jobs:
             --build-arg REVISION=${{ github.sha }} -t qcompass-worker-qpu:ci .
       - name: smoke test
         run: docker run --rm --network none -i --entrypoint python qcompass-worker-qpu:ci - < scripts/qpu_image_smoke.py
+
+  # P1-13: the GPU path of M3, on JAX's CPU device: its closed forms, the 64 modes
+  # of V2 against scipy, and a V2 run through a worker of the class gpu_small. A
+  # job of its own, because with JAX installed M2 computes with it too, which
+  # neither the CPU image nor the other suites do. The run on an L4 is the GPU
+  # deploy's (deploy.yml, `gcp-gpu`).
+  jax-path:
+    name: gpu path (JAX on the CPU)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16.4
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+      - run: uv python install ${{ env.PYTHON_VERSION }}
+      - run: ${{ env.UV_SYNC }} --extra jax
+      # Without JAX these tests are deselected, and pytest fails for want of one.
+      - name: M3 on JAX
+        working-directory: backend
+        run: uv run --frozen pytest -q -m needs_jax
 
   # The V2 gap (JAMES DECISION 23): runs the one test the slow audits leave out
   # and records what it says. Green while the test fails on its own assertion;

@@ -110,6 +110,8 @@ def test_jobs_and_dependency_review_settings_are_unchanged() -> None:
         # P2-01. Not required on main.
         "providers": "providers (real SDKs, no provider)",
         "qpu-image": "qpu worker image (build · smoke)",
+        # P1-13. Not required on main.
+        "jax-path": "gpu path (JAX on the CPU)",
     }
     review = ci["jobs"]["dependency-review"]
     assert review["if"] == "github.event_name == 'pull_request'"

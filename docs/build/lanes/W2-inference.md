@@ -87,7 +87,7 @@ Evidence: `docs/build/evidence/P1-13.md`. How it works: `docs/architecture/gpu-s
 |---|---|
 | diffrax Kvaerno5 with `jax_enable_x64` | `m3_modes/diffrax_path.py`; `chiral.solve_chiral_modes` calls it for `use_diffrax` |
 | on the `gpu_small` class for `precision='high'` | `jobs.compute_class_for` for both submit routes; `RunPipeline` uses JAX at `high` where it is installed, which is the CUDA image |
-| correctness on CPU JAX in CI | `tests/unit/test_m3_diffrax.py`, a step of the job `backend (slow audits)` |
+| correctness on CPU JAX in CI | `tests/unit/test_m3_diffrax.py`, the job `jax-path` |
 | a high-precision V2 run on one L4 in under 10 minutes | `ucgle-f1 gpu-check`, which every deploy of the GPU worker runs first. **Not run yet:** `BLOCKED-ON-JAMES` |
 
 Before this ticket the path crashed on its first step (`float()` of a traced value), nothing selected it and no test ran it.
@@ -108,11 +108,15 @@ Numbers are proposals; the coordinator numbers them in the ledger.
 8. **P113-8. A GPU worker goes into service only after V2 at `high` ran on the L4 from the same image**, within ten minutes and with every |β|² within 2e-6 of scipy's. One Cloud Run task, one attempt, at most 30 minutes, only with `GPU_MIN_INSTANCES` above 0, which is James's yes to paying for a GPU. *Pinned by* `test_the_worker_goes_into_service_only_after_a_timed_run_on_an_l4`, `test_gpu_check.py`.
 9. **P113-9. A GPU job is bounded by what it holds** (Decision-by-build 88 left this open). The worker reads the job's anonymous memory ten times a second and stops it with `JOB_OUT_OF_MEMORY` 1 GiB before the container is full. Address space that is only reserved does not count. *Pinned by* `test_a_gpu_job_over_the_memory_limit_is_stopped_and_one_that_only_reserves_is_not`.
 10. **P113-10. Potentials are evaluated on the CPU, also where JAX has a GPU.** M2's JAX functions are called one field value at a time, 10⁴ to 10⁵ times a run. *Pinned by* `test_m3_uses_the_accelerator_and_the_potentials_do_not`, with two CPU devices standing in for a CPU and a GPU.
-11. **P113-11. JAX stays out of `UV_SYNC` and the CPU image** (Decision-by-build 132). Its tests are deselected, and reported so, where it is not installed; the CI step that asks for them fails if it finds none. *Pinned by* `test_ci_runs_the_jax_path_in_an_environment_of_its_own`.
+11. **P113-11. JAX stays out of `UV_SYNC` and the CPU image** (Decision-by-build 132). Its tests are deselected, and reported so, where it is not installed; the CI job that asks for them fails if it finds none. *Pinned by* `test_ci_runs_the_jax_path_in_a_job_of_its_own`.
 
 ### Corrected tests
 
-None. `test_gpu_jobs_are_not_capped_by_address_space` keeps its assertions; its docstring no longer announces this ticket. `test_high_precision_runs_on_cpu_from_both_routes_and_every_plan` is unchanged and still the default deployment.
+| Test | Old | New | Why |
+|---|---|---|---|
+| `test_ci_actions_pinned.py::test_jobs_and_dependency_review_settings_are_unchanged` | the jobs of `ci.yml` end with `"qpu-image"` | and `"jax-path": "gpu path (JAX on the CPU)"` | the assertion is the list of jobs, and there is one more |
+
+No other. `test_gpu_jobs_are_not_capped_by_address_space` keeps its assertions; its docstring no longer announces this ticket. `test_high_precision_runs_on_cpu_from_both_routes_and_every_plan` is unchanged and still the default deployment.
 
 ### Removals with replacement
 
@@ -125,7 +129,7 @@ None. `test_gpu_jobs_are_not_capped_by_address_space` keeps its assertions; its 
 
 ### Shared files
 
-- `.github/workflows/ci.yml`: one step at the end of `backend-slow`, "the JAX path (CPU)": `UV_SYNC` with `--extra jax` into an environment of its own, then `pytest -m needs_jax`.
+- `.github/workflows/ci.yml`: the job `jax-path`, "gpu path (JAX on the CPU)": `UV_SYNC` with `--extra jax`, then `pytest -m needs_jax`. It is not a required check on `main`; that is a setting of James's.
 - `.github/workflows/deploy.yml`: in `gcp`, `QCOMPASS_SERVED_CLASSES` from the environment's variable; in `gcp-gpu`, the check before the worker is replaced and the update of the API after it.
 - `deploy/qcompass-api.yaml`: `QCOMPASS_SERVED_CLASSES`.
 - `openapi.json`, the generated SDK and `src/types/domain.ts`: `RunTiming.m3_solver` and `m3_device`, both optional.

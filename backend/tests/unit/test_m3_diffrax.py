@@ -1,7 +1,7 @@
 """P1-13: M3 on JAX (diffrax's Kvaerno5) gives what scipy gives, in float64, and says so.
 
-Needs the extra ``jax``. CI runs this file on JAX's CPU device, in the job ``backend (slow
-audits)``. Nothing here has seen a GPU: ``ucgle-f1 gpu-check`` is that half
+Needs the extra ``jax``. CI runs this file on JAX's CPU device, in the job ``jax-path``.
+Nothing here has seen a GPU: ``ucgle-f1 gpu-check`` is that half
 (docs/architecture/gpu-scaling.md).
 """
 

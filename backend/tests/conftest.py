@@ -29,7 +29,7 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
     """Tests of the JAX path (``needs_jax``) run where the extra ``jax`` is installed.
 
     Elsewhere they are reported as deselected. CI asks for them alone, in an environment that
-    has it (job ``backend (slow audits)``): without JAX that step would run no test and fail.
+    has it (job ``jax-path``): without JAX that job would run no test and fail.
     """
     if find_spec("jax") is not None:
         return
