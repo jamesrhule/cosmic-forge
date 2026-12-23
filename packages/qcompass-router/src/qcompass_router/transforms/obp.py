@@ -106,9 +106,16 @@ def _absorb(
     exact = OperatorBudget(atol=_ZERO, rtol=0.0)
     kept, dropped, moved = list(observables), [0.0] * len(observables), 0
     for piece in reversed(slices):
-        grown, _, about = backpropagate(kept, [piece], operator_budget=exact, **addon_kwargs)
+        # Nothing changes a constant, and the add-on raises for one.
+        moving = [i for i, o in enumerate(kept) if one_norm(o) > 0]
+        if not moving:
+            break
+        found, _, about = backpropagate([kept[i] for i in moving], [piece], operator_budget=exact, **addon_kwargs)
         if about.num_backpropagated_slices != 1:  # out of time
             break
+        grown = list(kept)
+        for i, o in zip(moving, found, strict=True):
+            grown[i] = o
         cut = [_drop_small(o.simplify(atol=_ZERO, rtol=0.0), threshold - spent) for o, spent in zip(grown, dropped, strict=True)]
         paulis = sorted({p for o, _ in cut for p in o.paulis.to_labels()})
         if len(paulis) > max_paulis or len(PauliList(paulis).group_commuting(qubit_wise=True)) > max_groups:

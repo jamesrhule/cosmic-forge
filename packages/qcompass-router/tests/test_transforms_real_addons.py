@@ -189,6 +189,15 @@ def test_obp_out_of_time_keeps_the_slice_it_could_not_move(monkeypatch: pytest.M
     assert off(program, exact(circuit, asked)).max() < 1e-9
 
 
+def test_obp_leaves_a_constant_alone() -> None:
+    """The add-on raises for an observable without a Pauli in it, given or left over after the small terms went."""
+    circuit = evolution(4, 2)
+    asked = ["IIII", "IZII", [("IIII", 0.5), ("IIXX", 1e-6)]]
+    program, record = one(circuit, "obp", asked, threshold=1e-3, max_qwc_groups=50)
+    assert record.applied, record.notes
+    assert off(program, exact(circuit, asked)).max() <= record.error_bound <= 1e-3
+
+
 def test_obp_with_no_room_is_not_applied() -> None:
     circuit = evolution(4, 2)
     circuit.rx(0.4, range(4))
