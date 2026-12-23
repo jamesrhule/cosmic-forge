@@ -62,3 +62,7 @@ dist-e2e-live/
 
 # DVC's local remote (.dvc/config)
 .dvc-local/
+
+# The book (docs/book/index.md)
+docs/book/_build/
+docs/book/.jupyter_cache/

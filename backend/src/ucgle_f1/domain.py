@@ -987,7 +987,8 @@ class CitationRecord(_Frozen):
     title: str
     authors: list[str]
     year: int
-    references: list[AgentAuditId | AuditCheckId | ValidationBenchmarkId]
+    # The bibliography's own id. "GHOST" is the paper of S10's ghost bound, not a V benchmark.
+    references: list[AgentAuditId | AuditCheckId | ValidationBenchmarkId | Literal["GHOST"]]
 
 
 class LiteratureSummary(_Frozen):

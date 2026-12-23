@@ -313,6 +313,16 @@ def test_every_bibliography_entry_is_the_paper_arxiv_lists() -> None:
         assert p["title"] == RECORD["papers"][p["arxivId"]]["title"], p["id"]
 
 
+def test_the_agent_can_cite_every_paper_of_the_bibliography() -> None:
+    """P1-08's paper for S10 had an id the tools' answer did not allow: citing it, and
+    ``summarize_literature`` with its default of five papers, was a 500."""
+    from ucgle_f1.m8_agent.tools.research import cite_paper, summarize_literature
+
+    papers = [(p["arxivId"], [p["id"]]) for p in _load(BIBLIOGRAPHY)["benchmarks"]]
+    assert [(c.arxivId, c.references) for c in (cite_paper(arxiv) for arxiv, _ in papers)] == papers
+    assert [(e.arxivId, e.references) for e in summarize_literature("leptogenesis").entries] == papers[:5]
+
+
 def test_every_citation_on_a_run_s_audit_is_verified() -> None:
     source = (REPO / AUDIT).read_text(encoding="utf-8")
     assert set(attached_ids(source)) == {f"S{n}" for n in range(1, 16)}

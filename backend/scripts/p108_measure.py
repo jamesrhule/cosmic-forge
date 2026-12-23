@@ -32,9 +32,12 @@ BACKEND = Path(__file__).resolve().parents[1]
 FIXTURE = BACKEND.parent / "public/fixtures/runs/kawai-kim-natural.json"
 
 
-def row(what: str, paper: Any, ours: float, digits: int = 5) -> None:
-    off = f"{ours / paper - 1.0:+.2%}" if isinstance(paper, float | int) and paper else ""
-    print(f"{what:<46} {paper!s:>12} {ours:>14.{digits}g} {off:>9}")
+Row = tuple[str, float, float, int]     # what, the paper's number, ours, digits to print
+
+
+def print_row(row: Row) -> None:
+    what, paper, ours, digits = row
+    print(f"{what:<46} {paper!s:>12} {ours:>14.{digits}g} {ours / paper - 1.0:>+9.2%}")
 
 
 def delta_limits() -> tuple[float, float]:
@@ -61,55 +64,93 @@ def mass_from_the_solved_field() -> float:
     return float(brentq(ratio, 5.0e-6, 5.5e-6, xtol=1e-14))
 
 
-def mechanism(paper: dict[str, Any]) -> None:
+def measure_mechanism(paper: dict[str, Any]) -> dict[str, Any]:
+    """The mechanism's numbers beside the paper's, and the curves of its two figures."""
     text, figures = paper["text"], paper["figures"]
-    print(f"{'quantity':<46} {'paper':>12} {'computed':>14} {'':>9}")
-    row("n_s, 60 e-folds of slow roll (no Gauss-Bonnet)", text["spectral_index"], kk.spectral_index(), 6)
-    row("n_s, 60 e-folds of the solution, as for m", text["spectral_index"], kk.spectral_index(solved=True), 6)
     bg = kk.background()
-    row("m = Lambda^2/f, text (~)", text["mass"], bg.m)
-    row("m, from the spacing of Fig. 2's points", 2.0 * figures["fig2_right"]["k_step"], bg.m)
-    row("onset of B/A < 0, t", text["onset"], bg.onset or math.nan, 6)
     other = kk.background(m=mass_from_the_solved_field(), t_end=2.0e6)
-    print(f"   with A_s from the solved field instead of slow roll: m = {other.m:.5g}, onset {other.onset:.6g}")
+    rows: list[Row] = [
+        ("n_s, 60 e-folds of slow roll (no Gauss-Bonnet)", text["spectral_index"], kk.spectral_index(), 6),
+        ("n_s, 60 e-folds of the solution, as for m", text["spectral_index"], kk.spectral_index(solved=True), 6),
+        ("m = Lambda^2/f, text (~)", text["mass"], bg.m, 5),
+        ("m, from the spacing of Fig. 2's points", 2.0 * figures["fig2_right"]["k_step"], bg.m, 5),
+        ("onset of B/A < 0, t", text["onset"], bg.onset or math.nan, 6),
+    ]
+    times = np.linspace(0.0, 6.5e6, 26001)
+    fig1 = {}
     for name, read in figures["fig1"].items():
-        ratio = kk.background(float(name), t_end=6.5e6).ratio(np.linspace(0.0, 6.5e6, 26001))
-        for what, value in (("start", ratio[0]), ("max", ratio.max()), ("min", ratio.min())):
-            row(f"Fig. 1, delta = {name}: B/A {what}", read[what], float(value))
+        fig1[name] = kk.background(float(name), t_end=6.5e6).ratio(times)
+        rows += [(f"Fig. 1, delta = {name}: B/A {what}", read[what], float(value), 5)
+                 for what, value in (("start", fig1[name][0]), ("max", fig1[name].max()), ("min", fig1[name].min()))]
     low, high = delta_limits()
-    row("delta, lower limit (~)", text["delta_range"][0], low, 4)
-    row("delta, upper limit (~): no Lambda gives A_s", text["delta_range"][1], high, 4)
-    at_limit, rests = high * (kk.normalised_mass(high - 1e-3) or math.nan) ** 2, kk.strength_with_a_rest_point()
-    print(f"   inflation still ends there, at delta m^2 = {at_limit:.3g}; the text's de Sitter point appears at {rests:.3g}, "
-          f"which is delta = {rests / (kk.normalised_mass(0.0) or math.nan) ** 2:.3f} with the Lambda of delta = 0")
+    rows += [("delta, lower limit (~)", text["delta_range"][0], low, 4),
+             ("delta, upper limit (~): no Lambda gives A_s", text["delta_range"][1], high, 4)]
 
     k = 0.5 * np.arange(1, 1 + len(figures["fig2_right"]["log10_amplitude"]))
-    modes = kk.tensor_modes(bg, k)
-    amplitude = modes.amplitude(3.0e7)[1:]
+    amplitude = kk.tensor_modes(bg, k).amplitude(3.0e7)[1:]
     read_v = 10.0 ** np.array(figures["fig2_right"]["log10_amplitude"])[1:]
-    slope = np.polyfit(k[1:] * bg.m, np.log(amplitude), 1)[0]
-    row("Xi, text (~)", text["growth"], float(slope))
-    row("Xi, fitted to Fig. 2's points the same way", float(np.polyfit(k[1:] * bg.m, np.log(read_v), 1)[0]), float(slope))
-    left = figures["fig2_left"]
+    slope, slope_read = (float(np.polyfit(k[1:] * bg.m, np.log(v), 1)[0]) for v in (amplitude, read_v))
+    rows += [("Xi, text (~)", text["growth"], slope, 5),
+             ("Xi, fitted to Fig. 2's points the same way", slope_read, slope, 5)]
+    left, curve = figures["fig2_left"], figures["fig2_centre_curve"]
     fine = kk.tensor_modes(bg, 20.0, samples=100_000)
-    print("Fig. 2 left, Re v(20m) at t =", left["t"])
-    print("   paper   ", left["re_v"])
-    print("   computed", [round(float(v), 1) for v in np.interp(left["t"], fine.t, fine.v[:, 0].real)])
+    re_v = fine.v[:, 0].real
+    until = np.linspace(0.0, 4.7e5, 236)
     factor = read_v / amplitude
-    print(f"NOT reproduced: Fig. 2 right over ours, 68 points: median {np.median(factor):.3f}, "
-          f"scatter {np.std(np.log10(factor)):.3f} dex, over {np.log10(read_v.max() / read_v.min()):.1f} decades")
-    curve = figures["fig2_centre_curve"]
-    for t, read in zip(curve["t"], curve["re_v"], strict=True):
-        ours = float(np.interp(t, fine.t, fine.v[:, 0].real))
-        print(f"   Fig. 2 centre, 20m, t = {t:.2g}: paper {read:.3g}, computed {ours:.3g}, factor {read / ours:.3f}")
+    centre = [{"t": [t], "paper": read, "computed": float(np.interp(t, fine.t, re_v))}
+              for t, read in zip(curve["t"], curve["re_v"], strict=True)]
     for window in figures["fig2_centre"]:
         inside = (fine.t > window["t"][0]) & (fine.t < window["t"][1])
-        largest = float(np.abs(fine.v[inside, 0].real).max())
-        print(f"   Fig. 2 centre, 20m, t {window['t'][0]:.0e} to {window['t'][1]:.0e}: paper {window['amplitude']:.3e}, "
-              f"computed {largest:.3e}, factor {window['amplitude'] / largest:.3f}")
+        centre.append({"t": window["t"], "paper": window["amplitude"], "computed": float(np.abs(re_v[inside]).max())})
+    return {
+        "rows": rows,
+        "mass_with_A_s_from_the_solved_field": other.m,
+        "onset_with_A_s_from_the_solved_field": other.onset,
+        "strength_at_the_upper_limit": high * (kk.normalised_mass(high - 1e-3) or math.nan) ** 2,
+        "strength_with_a_rest_point": kk.strength_with_a_rest_point(),
+        "delta_with_a_rest_point": kk.strength_with_a_rest_point() / (kk.normalised_mass(0.0) or math.nan) ** 2,
+        "fig1": {"t": times[::100], "read": figures["fig1"], **{name: ratio[::100] for name, ratio in fig1.items()}},
+        "fig2_left": {"t": until, "re_v": np.interp(until, fine.t, re_v), "read_t": left["t"], "read": left["re_v"],
+                      "computed": np.interp(left["t"], fine.t, re_v)},
+        # At k = m/2, the first of the figure's 69 points, ω² < 0 at the start.
+        "fig2_right": {"k_over_m": k[1:], "amplitude": amplitude, "read": read_v,
+                       "median_factor": float(np.median(factor)), "scatter_dex": float(np.std(np.log10(factor))),
+                       "decades": float(np.log10(read_v.max() / read_v.min()))},
+        "fig2_centre": centre,
+    }
 
 
-def lepton_number(paper: dict[str, Any]) -> None:
+def mechanism(paper: dict[str, Any]) -> None:
+    found = measure_mechanism(paper)
+    rows, right, left = found["rows"], found["fig2_right"], found["fig2_left"]
+    print(f"{'quantity':<46} {'paper':>12} {'computed':>14} {'':>9}")
+    for row in rows[:5]:
+        print_row(row)
+    print(f"   with A_s from the solved field instead of slow roll: m = {found['mass_with_A_s_from_the_solved_field']:.5g}, "
+          f"onset {found['onset_with_A_s_from_the_solved_field']:.6g}")
+    for row in rows[5:-2]:
+        print_row(row)
+    print(f"   inflation still ends there, at delta m^2 = {found['strength_at_the_upper_limit']:.3g}; the text's de Sitter "
+          f"point appears at {found['strength_with_a_rest_point']:.3g}, "
+          f"which is delta = {found['delta_with_a_rest_point']:.3f} with the Lambda of delta = 0")
+    for row in rows[-2:]:
+        print_row(row)
+    print("Fig. 2 left, Re v(20m) at t =", left["read_t"])
+    print("   paper   ", left["read"])
+    print("   computed", [round(float(v), 1) for v in left["computed"]])
+    print(f"NOT reproduced: Fig. 2 right over ours, {len(right['read'])} points: median {right['median_factor']:.3f}, "
+          f"scatter {right['scatter_dex']:.3f} dex, over {right['decades']:.1f} decades")
+    for at in found["fig2_centre"]:
+        t, read, ours = at["t"], at["paper"], at["computed"]
+        if len(t) == 1:
+            print(f"   Fig. 2 centre, 20m, t = {t[0]:.2g}: paper {read:.3g}, computed {ours:.3g}, factor {read / ours:.3f}")
+        else:
+            print(f"   Fig. 2 centre, 20m, t {t[0]:.0e} to {t[1]:.0e}: paper {read:.3e}, "
+                  f"computed {ours:.3e}, factor {read / ours:.3f}")
+
+
+def measure_lepton_number(paper: dict[str, Any]) -> dict[str, Any]:
+    """The cutoff the observed asymmetry would need, the bound it is beyond, and Eq. 17 at two cutoffs."""
     bg = kk.background(t_end=1.0e7)
     growth, cutoff = paper["text"]["growth"], float(paper["inputs"]["cutoff_over_m"])
     waves = kk.tensor_modes(bg, np.linspace(1.0, 12.0, 89))
@@ -117,18 +158,35 @@ def lepton_number(paper: dict[str, Any]) -> None:
     bounds = [float(np.interp(1.0, r, waves.k)) for r in share]
     window = (waves.t > 9.0e5) & (waves.t < 2.0e6)
     bound = min(b for b, w in zip(bounds, window, strict=True) if w)
-    print(f"\nH = {bg.H_end:.4g}, phi-dot = {bg.phi_dot_end:.4g} at the end of inflation")
-    print(f"validity bound: the modes hold as much energy as the background at k_UV = {bound:.2f} m a* "
-          f"({bound * bg.m * kk.M_P_GEV:.2g} GeV) for t = 9e5 to 2e6, {bounds[-1]:.2f} m a* by t = 1e7")
     needed = kk.cutoff_needed(bg, growth) / bg.m
-    print(f"the cutoff that would be needed for the observed {kk.OBSERVED_YIELD:g}: {needed:.1f} m "
-          f"({needed * bg.m * kk.M_P_GEV:.2g} GeV) by Eq. 22 with Xi = {growth:g}; the paper's text has {cutoff:g} m")
+    at = []
     for mu in (bound, cutoff):
         lepton = kk.lepton_number(bg, np.linspace(1.0, mu, 193))
         late = lepton.comoving_yield[lepton.t > 5.0e6, -1]
-        print(f"k_UV = {mu:5.2f} m: Eq. 22 over s gives {kk.printed_yield(bg, mu * bg.m, growth):.2g}; Eq. 17 with the "
-              f"solved modes runs from {late.min():.2g} to {late.max():.2g} for t > 5e6, "
-              f"{np.count_nonzero(np.diff(np.sign(late)))} sign changes")
+        at.append({"cutoff_over_m": mu, "eq22": kk.printed_yield(bg, mu * bg.m, growth), "eq17_from": float(late.min()),
+                   "eq17_to": float(late.max()), "eq17_sign_changes": int(np.count_nonzero(np.diff(np.sign(late))))})
+    return {
+        "H_end": bg.H_end, "phi_dot_end": bg.phi_dot_end,
+        "validity_bound_over_m": bound, "validity_bound_GeV": bound * bg.m * kk.M_P_GEV,
+        "validity_bound_over_m_at_1e7": bounds[-1],
+        "observed_yield": kk.OBSERVED_YIELD, "growth": growth, "papers_cutoff_over_m": cutoff,
+        "cutoff_needed_over_m": needed, "cutoff_needed_GeV": needed * bg.m * kk.M_P_GEV,
+        "at": at,
+    }
+
+
+def lepton_number(paper: dict[str, Any]) -> None:
+    n = measure_lepton_number(paper)
+    print(f"\nH = {n['H_end']:.4g}, phi-dot = {n['phi_dot_end']:.4g} at the end of inflation")
+    print(f"validity bound: the modes hold as much energy as the background at k_UV = {n['validity_bound_over_m']:.2f} m a* "
+          f"({n['validity_bound_GeV']:.2g} GeV) for t = 9e5 to 2e6, {n['validity_bound_over_m_at_1e7']:.2f} m a* by t = 1e7")
+    print(f"the cutoff that would be needed for the observed {n['observed_yield']:g}: {n['cutoff_needed_over_m']:.1f} m "
+          f"({n['cutoff_needed_GeV']:.2g} GeV) by Eq. 22 with Xi = {n['growth']:g}; "
+          f"the paper's text has {n['papers_cutoff_over_m']:g} m")
+    for at in n["at"]:
+        print(f"k_UV = {at['cutoff_over_m']:5.2f} m: Eq. 22 over s gives {at['eq22']:.2g}; Eq. 17 with the "
+              f"solved modes runs from {at['eq17_from']:.2g} to {at['eq17_to']:.2g} for t > 5e6, "
+              f"{at['eq17_sign_changes']} sign changes")
 
 
 def gap(precision: str) -> None:
