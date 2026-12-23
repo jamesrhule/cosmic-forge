@@ -152,7 +152,7 @@ No other. `test_gpu_jobs_are_not_capped_by_address_space` keeps its assertions; 
 
 Evidence: `docs/build/evidence/P1-11.md`. How to build it: `docs/book/index.md`.
 
-`build/w2-integration` @ `4e1a9ae` (P1-05, P1-07, P1-08, P4-03 to P4-05) is merged in as `6e79e88`. Conflicts, for whoever merges back: the import lines of `couplings.py` and `worker.py` (both sides kept), `Worker._wait_child` (P1-13's memory watch and P4-04's limit for the timeline, both kept) and `Dockerfile.cpu` (the integration branch's).
+`build/w2-integration` @ `4e1a9ae` (P1-05, P1-07, P1-08, P4-03 to P4-05) is merged in as `6e79e88`. Conflicts, for whoever merges back: the import lines of `couplings.py` and `worker.py` (both sides kept), `Worker._wait_child` (P1-13's memory watch and P4-04's limit for the timeline, both kept) and `Dockerfile.cpu` (the integration branch's). `acc65c3` is merged too, without a conflict. Trial merges of this branch at `109a736`: `build/w2-freeze` @ `f9de9c4` merges cleanly; `build/w2-science` @ `971babd` conflicts in two documents, `docs/qcompass/optional-backends.md` and `gpl-runners/README.md`.
 
 ### What exists now
 
@@ -173,7 +173,7 @@ Numbers are proposals; the coordinator numbers them in the ledger.
 
 1. **P111-1. The pages print from four committed runs, and the build makes each of them again.** `docs/book/runs/*.json` holds the command, the commit, the versions and the result. When the engine gives another result (1e-3 relative, a verdict, a refusal's text), the page raises and the build stops. *Pinned by* `test_a_run_the_engine_no_longer_gives_stops_the_page` (ten changes) and, for the `fast` run in the required backend job, `test_the_committed_fast_run_is_what_the_engine_gives`.
 2. **P111-2. The configuration is the workbench's benchmark**, `public/fixtures/runs/kawai-kim-natural.json`, which the known-gap test and P1-04 to P1-08's evidence use. `backend/configs/kawai_kim_baseline.yaml` has the same potential with other couplings; only the posterior uses it, and its page says so.
-3. **P111-3. The number the engine refuses is not in the book, nor in the committed runs.** The gap is shown as its distance from the observed η_B: 29.2 decades at `high`. *Pinned by* `test_no_page_shows_a_refused_eta_b`, `test_the_v2_page_shows_the_gap_as_a_gap`.
+3. **P111-3. The number the engine refuses is not in the book, nor in the committed runs.** The gap is shown as its distance from the observed η_B: 29.2 decades at `high`. *Pinned by* `test_no_page_shows_a_refused_eta_b`, `test_the_v2_page_shows_the_gap_as_a_gap`. The front page names both mismatches with the paper too, not only the factor of 2: `test_the_front_page_names_both_mismatches_and_the_refusal`, which fails on the page as it was.
 4. **P111-4. A1 to A9 and the demo have no committed run.** They pass or fail at the commit the book is built from; a stored verdict could only be old. The demo's numbers are those of the committed `fast` run. *Pinned by* `test_the_a_page_has_nine_audits_that_ran`, `test_the_demo_page_shows_the_run_the_other_pages_show`.
 5. **P111-5. CI does not keep the built book, not even as an artifact.** Artifacts of a public repository can be downloaded by anyone who is signed in to GitHub, and Decision 23 wants a sign-off first. The job has no step that uploads. *Pinned by* `test_only_ci_builds_the_book_and_nothing_takes_it_away`, `test_the_published_site_has_no_part_of_the_book`.
 6. **P111-6. The demo sends a real API key and calls no model.** It issues a key for a tenant of its own, spends one approval per write, and one worker takes the one job from the queue. Nothing depends on the development-only anonymous access. *Pinned by* `test_the_notebook_runs_from_its_first_cell_to_its_last`, which gives it a wrong `DATABASE_URL` too.
@@ -208,8 +208,8 @@ Numbers are proposals; the coordinator numbers them in the ledger.
 
 ### What others need
 
-- **Every lane that changes what a V2 run gives.** The `fast` run is compared in the required backend job, all four in the job `book`. After a change that is meant: `uv run --frozen python docs/book/book_runs.py`, on a commit without open changes in `backend/`, and commit `docs/book/runs/`. `build/w2-gw-features` may move S13's value.
-- **P1-12.** `P1-12-prepared/strict-audits.patch` still applies, also to `p108_measure.py`. `book_runs.py` finds `kawai_kim_v2.yaml` in both places. The page on S1 to S15 needs no change: the checks' values do not come from the frozen suite.
+- **Every lane that changes what a V2 run gives.** The `fast` run is compared in the required backend job, all four in the job `book`. After a change that is meant: `uv run --frozen python docs/book/book_runs.py`, on a commit without open changes in `backend/`, and commit `docs/book/runs/`.
+- **P1-12.** In a trial merge with `build/w2-freeze` @ `f9de9c4` the runs `v2-mechanism` and `v2-fast` came out as committed: `book_runs.py` finds `kawai_kim_v2.yaml` in both places. The page on S1 to S15 needs no change: the checks' values do not come from the frozen suite.
 - **P5-05.** Three defects of `m8_agent/sandbox/dry_run.py`, measured here. (1) For M1 and M3 to M6 it asks pytest for files that do not exist, so every such patch is refused before a test runs. (2) It then reports `auditChecksPreserved: ["S1"]`, because the name stands in pytest's error. (3) The subprocess path tests the installed engine, not the patched copy: `ucgle_f1` is an editable install of the original checkout, and `python` is whatever is first on `PATH`. A3 and A5 read the source and see none of this; the page on A1 to A9 says so.
 
 ### Remaining
