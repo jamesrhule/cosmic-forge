@@ -16,7 +16,7 @@
 import { decode } from "@msgpack/msgpack";
 import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync } from "node:fs";
 import { connect } from "node:net";
 import { expect, test, type CDPSession } from "@playwright/test";
 import { LIVE_API_URL, LIVE_SOAK_FILE, LIVE_STACK_PIDFILE } from "../live/urls";
@@ -124,12 +124,14 @@ async function pageHeap(cdp: CDPSession): Promise<number> {
 
 const median = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)];
 
+/** What `stream_source.py` streams for. */
+const run = "soak_stream";
+
 test(`streaming for ${SECONDS} s grows nothing`, async ({ page }, info) => {
   await expect.poll(() => existsSync(LIVE_SOAK_FILE), { timeout: 60_000 }).toBe(true);
-  const run = readFileSync(LIVE_SOAK_FILE, "utf8");
   await page.goto(`/visualizer/${run}`);
   await expect(page.getByTestId("visualizer-no-timeline")).toContainText("not finished");
-  writeFileSync(`${LIVE_SOAK_FILE}.go`, "");
+  rmSync(LIVE_SOAK_FILE);
   const started = Date.now();
   const live = page.getByTestId("live-run-control");
   await expect(live).toContainText("Streaming", { timeout: 60_000 });

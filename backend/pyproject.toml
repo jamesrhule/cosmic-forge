@@ -236,8 +236,7 @@ ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests", "audit"]
-# pytest-mpl compares figures only when told to; without the flag its tests pass unread (P4-05).
-addopts = ["--mpl"]
+# pytest-mpl's --mpl is set in conftest.py: not every environment that runs the audits has it.
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 filterwarnings = [

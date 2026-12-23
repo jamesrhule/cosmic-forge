@@ -95,7 +95,10 @@ MAX_STORE_BYTES = 8 * 1024 * 1024
 
 
 class StoreTooLarge(ValueError):
-    """A timeline larger than :data:`MAX_STORE_BYTES`. The text is for users."""
+    """A timeline larger than :data:`MAX_STORE_BYTES`. The text and ``for_users`` are for users."""
+
+    for_users = (f"This run's timeline is larger than {MAX_STORE_BYTES / 1e6:.1f} MB. One of that size is not "
+                 "opened, so there is nothing to draw.")
 
     def __init__(self, size: int) -> None:
         super().__init__(f"This run's timeline has {size / 1e6:,.1f} MB; one of more than "

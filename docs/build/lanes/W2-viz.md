@@ -470,3 +470,14 @@ Evidence: `docs/build/evidence/P4-04.md`, "Repair after the verification"; the r
 - `packages/qcompass-bench/…/manifests/cosmology/gb-off-control.yaml` says that the ξ = 0 run "asserts F_GB → 0". The engine gives 2.04·10⁻¹⁶ with and without ξ. The file is not this lane's.
 - The golden images can't be compared here: they are CI's browsers' pictures, and this machine's Chromium draws text differently (the cosmology ones, whose panels the
   repair did not touch, differ here as well). The markup of the four changed panels is the same as before for every bundled timeline.
+
+## After the merge, by the coordinator (2026-12-23)
+
+CI on `5bf471e` was red in three checks beside the nine rebaseline images.
+
+- **`verify-freeze`**: `addopts = ["--mpl"]` stopped pytest in the drift alarm's environment, which has no pytest-mpl. `backend/conftest.py` sets the option where the plugin is (`test_the_audits_run_where_the_plugin_is_not_installed`). That environment has one domain plugin, chemistry, so the A7 audit of the visualization endpoint uses it.
+- **CodeQL**, four alerts, each removed at its source: no path is made from a request (`curve_csv`), no exception's text goes into an answer (`StoreTooLarge.for_users`), and the soak's spec deletes its source's file as the signal instead of creating one in the temporary directory, and reads no run id from it.
+
+Corrected tests:
+
+- `backend/audit/agent/test_a7_qcompass_routes.py::test_visualization_endpoint_returns_typed_timeline`: old: a `hep` run (Schwinger, L = 4); new: a chemistry run (H₂, FCI). The assertions are the same but for the domain's name.

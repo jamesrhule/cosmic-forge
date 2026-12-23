@@ -64,12 +64,14 @@ def curve_index() -> DetectorSensitivityIndex:
     return DetectorSensitivityIndex.model_validate(json.loads((_DATA / "index.json").read_text(encoding="utf-8")))
 
 
-@lru_cache(maxsize=32)
+@lru_cache(maxsize=1)
+def _curves() -> dict[str, str]:
+    return {d.detector: (_DATA / f"{d.detector}.csv").read_text(encoding="utf-8") for d in curve_index().detectors}
+
+
 def curve_csv(detector: str) -> str | None:
-    """The file of a detector the index names, else None."""
-    if detector not in {d.detector for d in curve_index().detectors}:
-        return None
-    return (_DATA / f"{detector}.csv").read_text(encoding="utf-8")
+    """The file of a detector the index names, else None. No path is made from what a request says."""
+    return _curves().get(detector)
 
 
 def mount_detector_routes(app: FastAPI) -> None:

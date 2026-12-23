@@ -119,8 +119,8 @@ def timeline_of(rec: RunRecord, max_frames: int | None = None) -> dict[str, Any]
         return {**body, "status": "not-baked", "pending": pending, "detail": detail}
     try:
         manifest, frames = read_baked(_store_bytes(row), max_frames)
-    except StoreTooLarge as exc:
-        return {**body, "status": "not-baked", "pending": False, "detail": str(exc)}
+    except StoreTooLarge:
+        return {**body, "status": "not-baked", "pending": False, "detail": StoreTooLarge.for_users}
     return {**body, "status": "baked", "n_frames": len(frames), "frames": frames,
             "manifest": manifest.model_dump(mode="json")}
 

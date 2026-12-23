@@ -23,11 +23,17 @@ are; the defaults are 0, normal and 0.
 
 from __future__ import annotations
 
+import importlib.util
 import math
 import warnings
 from typing import Any
 
 import numpy as np
+
+if importlib.util.find_spec("ulysses") is None:
+    # Said before matplotlib is looked for, which comes with ULYSSES: M5 falls back
+    # only where ULYSSES itself is what is missing (``ulysses_bridge.transport``).
+    raise ModuleNotFoundError("ulysses is not installed", name="ulysses")
 from matplotlib import rc_context
 from numpy.typing import NDArray
 from scipy.integrate import ODEintWarning
