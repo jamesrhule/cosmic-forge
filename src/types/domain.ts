@@ -37,6 +37,11 @@ export interface RunConfig {
     T_reh_GeV: number;
   };
   precision: Precision;
+  /**
+   * One standard deviation of an input, by dotted path and in its own unit, e.g.
+   * `{"reheating.T_reh_GeV": 1e7}`; an input not given is taken as exact (P1-07).
+   */
+  inputUncertainties?: Record<string, number> | null;
 }
 
 /* ─────────────────────────────────────────────────────────────────────
@@ -82,12 +87,13 @@ export interface BudgetComponent {
   note?: string | null;
 }
 
+/** Relative to η_B; `null` where a component could not be computed (η_B is then refused). */
 export interface UncertaintyBudget {
-  statistical: number;
-  gridSystematic: number;
-  schemeSystematic: number;
-  inputPropagation: number;
-  total: number;
+  statistical: number | null;
+  gridSystematic: number | null;
+  schemeSystematic: number | null;
+  inputPropagation: number | null;
+  total: number | null;
 }
 
 export type AuditVerdict = "PASS_R" | "PASS_P" | "PASS_S" | "FAIL" | "INAPPLICABLE";
@@ -247,7 +253,7 @@ export interface RunResult {
     budget: UncertaintyBudget;
     /** Why η_B is not published (`pipeline.eta_B_refusal`); absent on fixtures. */
     refusal?: string | null;
-    /** What the four budget terms were computed from; `null` or absent when they are nominal constants (P1-07). */
+    /** What the four budget terms add up from (P1-07); `null` or absent in older results, whose terms were constants. */
     budget_components?: BudgetComponent[] | null;
     /** What turned the lepton number into η_B; `null` or absent when not recorded (P1-05). */
     path?: "ulysses" | "analytic-fallback" | null;

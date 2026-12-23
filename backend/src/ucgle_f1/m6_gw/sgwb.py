@@ -43,6 +43,7 @@ from __future__ import annotations
 import math
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from functools import partial
 from typing import TYPE_CHECKING
 
 import numpy as np
@@ -60,7 +61,7 @@ from ..m1_background.reheating import (
 from ..m3_modes import ChiralModeResult
 from .cmb import A_S, K_PIVOT, SPEED_OF_LIGHT_MPC_PER_S, tensor_cmb
 from .detectors import detector_curves, pta_overlap
-from .primordial import chiral_tensor_spectrum, feature_rate
+from .primordial import SMOOTH_RATE, chiral_tensor_spectrum, feature_rate
 
 if TYPE_CHECKING:
     from ..m7_infer.couplings import CouplingArrays
@@ -78,11 +79,6 @@ X_START = 10.0
 # wrong by 11 %.
 X_START_FEATURE = 100.0
 FEATURE_REACH = 3.0
-# Coefficients that vary more slowly than this [radians per e-fold] have the shape of a smooth potential.
-SMOOTH_RATE = 3.0
-# Phase of a feature between two samples of the trajectory (0.003 e-folds) up to which the
-# coefficients, second derivatives of it, are good enough: χ is off by 1e-3 at 0.4 and 0.3 % at 0.6.
-MAX_PHASE_PER_SAMPLE = 0.5
 # Accepted error of the interpolation in ln k, in ln P_T and in χ/max|χ|.
 INTERPOLATION_TOL = 1e-3
 
@@ -133,6 +129,9 @@ class PrimordialPower:
         return np.exp(ln_P), chi
 
 
+# Phase of a feature between two samples of the trajectory (0.003 e-folds) up to which the
+# coefficients, second derivatives of it, are good enough: χ is off by 1e-3 at 0.4 and 0.3 % at 0.6.
+MAX_PHASE_PER_SAMPLE = 0.5
 # Modes solved for the CMB integral of a spectrum that is not smooth, at most.
 MAX_CMB_MODES = 300
 
@@ -235,7 +234,8 @@ def primordial_power(arrays: CouplingArrays, history: ExpansionHistory) -> Primo
 
     smooth = None if feature is not None else _interpolant(
         solve, lambda n: 0.5 * (low + high) - 0.5 * (high - low) * np.cos(np.pi * np.arange(n + 1) / n),
-        BarycentricInterpolator, 8, 64)
+        # The nodes' order matters in the last digits only, and is random without this (R17).
+        partial(BarycentricInterpolator, rng=0), 8, 64)
     return PrimordialPower(math.exp(low), math.exp(high), smooth or each)
 
 

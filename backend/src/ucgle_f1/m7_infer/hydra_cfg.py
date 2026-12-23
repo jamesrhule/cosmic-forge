@@ -19,6 +19,7 @@ def load_config(path: str | Path) -> RunConfig:
         reheating=Reheating(**data["reheating"]),
         precision=data.get("precision", "standard"),
         agent=data.get("agent"),
+        inputUncertainties=data.get("inputUncertainties"),
     )
 
 

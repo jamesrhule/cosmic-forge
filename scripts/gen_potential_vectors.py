@@ -330,9 +330,11 @@ SNIPPET_CASES: list[str] = [
 ]
 
 
-# Beyond the bundled configs: a hilltop whose power is not the default and
+# Beyond the bundled configs: a natural potential with f far below M_Pl (the bundled
+# ones have the paper's f = 8.7 M_Pl), and a hilltop whose power is not the default and
 # whose width is of order M_Pl, so p and mu's conversion are both exercised.
 EXTRA_PREVIEW_CASES: list[dict[str, Any]] = [
+    {"kind": "natural", "params": {"f": 7e16, "Lambda4": 2.5e-7}},
     {"kind": "hilltop", "params": {"V0": 2e-9, "mu": 5e18, "p": 2}},
 ]
 

@@ -43,8 +43,9 @@ COPY backend backend
 COPY packages packages
 COPY workers workers
 COPY supabase/migrations supabase/migrations
-RUN uv sync --frozen --no-dev --all-packages --extra qcompass --extra viz --extra cosmo --extra jax --extra cuda12 \
+RUN uv sync --frozen --no-dev --all-packages --extra qcompass --extra viz --extra boltzmann --extra cosmo --extra jax --extra cuda12 \
         --python "${PYTHON_VERSION}" \
+    && rm -r /opt/qcompass/.venv/lib/python3.12/site-packages/NumbaQuadpack \
     && rm -rf /root/.cache
 
 # ── runtime ──────────────────────────────────────────────────────────

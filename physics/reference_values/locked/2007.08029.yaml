@@ -42,6 +42,7 @@ values:
     mass_dimension: 0
     tolerance: 0
     printed: "(Λ/H)⁴"
+    reading: "the coefficient of (Λ/H)⁴"
     where: "Eqs. (3.13) and (3.21), pp. 9 and 11"
     says: "Quartic cutoff term of a⁴⟨RR̃⟩ integrated over time, in units of a³H⁵κ̃/(π²M_Pl²)."
   cutoff_quadratic:

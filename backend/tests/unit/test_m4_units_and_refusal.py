@@ -21,14 +21,16 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from ucgle_f1.domain import RunConfig
+from ucgle_f1.domain import BudgetComponent, RunConfig
 from ucgle_f1.m1_background.background import M_PL_GEV
 from ucgle_f1.m3_modes import ChiralSpectrumInputs, solve_chiral_modes
 from ucgle_f1.m4_anomaly import AnomalyInputs, delta_N_L
 from ucgle_f1.m4_anomaly.anomaly import NORMALISATION_PROBE_C
 from ucgle_f1.m4_anomaly.physical import TensorBackground, lepton_number
+from ucgle_f1.m5_boltzmann import Transport
 from ucgle_f1.m6_gw.sgwb import GRID_HZ, compute_sgwb
 from ucgle_f1.m7_infer.audit import run_audit
+from ucgle_f1.m7_infer.budget import EXPECTED
 from ucgle_f1.m7_infer.couplings import (
     A_END_H_END,
     M3_TAU_END,
@@ -125,16 +127,17 @@ def test_normalisation_residual_matches_a_full_rescaled_run(pr: PipelineResult) 
 
 
 def test_run_result_refuses_eta_b_while_the_uv_band_is_unconverged(pr: PipelineResult) -> None:
-    # The budget is under 0.5 % and, since P1-04, so is the normalisation
-    # residual and the V4 disagreement; the fourth-order subtraction leaves
-    # the band's n_L dominated by its UV end, and that rule keeps η_B refused.
-    assert _budget_total(pr).total <= ETA_B_MAX_REL_UNCERTAINTY
+    # The normalisation residual and the V4 disagreement are under 0.5 % since
+    # P1-04; the fourth-order subtraction leaves the band's n_L dominated by its
+    # UV end. That rule keeps η_B refused, and so does the budget, which is computed
+    # since P1-07 and counts the same UV end (test_uncertainty_budget.py).
+    assert (_budget_total(pr).total or 0.0) > ETA_B_MAX_REL_UNCERTAINTY
     assert pr.anomaly.normalisation_residual <= ETA_B_MAX_REL_UNCERTAINTY  # type: ignore[attr-defined]
     assert pr.anomaly.v4_rel_disagreement <= ETA_B_MAX_REL_UNCERTAINTY  # type: ignore[attr-defined]
     assert pr.anomaly.uv_band_sensitivity > ETA_B_MAX_REL_UNCERTAINTY  # type: ignore[attr-defined]
     assert np.isfinite(pr.eta_B) and pr.eta_B != 0.0
     reason = eta_B_refusal(pr)
-    assert reason is not None and "UV" in reason
+    assert reason is not None and reason.startswith("ΔN_L is not converged in the UV") and "budget" in reason
     rr = build_run_result("r", _cfg(), pr, audit_runner=run_audit)
     assert np.isnan(rr.eta_B.value) and np.isnan(rr.eta_B.uncertainty)
     # The band measure is what it says (round 5, ``physical.uv_share``): the
@@ -163,6 +166,8 @@ def test_run_result_refuses_eta_b_while_the_uv_band_is_unconverged(pr: PipelineR
     assert pr.anomaly.uv_band_sensitivity >= single  # type: ignore[attr-defined]
 
 
+# M5's result where nothing stands against it (P1-05).
+_BARYONS = Transport(eta_B=6.1e-10, path="ulysses", problem=None, path_version="3.0.2", washout_factor=1.0, z_i=2e5)
 # A tensor sector with no ghost and no coupling at all (G_T = F_T = 1, g = 0).
 _FREE = TensorValidity(min_G_T=1.0, min_F_T=1.0, min_Q=1.0, min_P=1.0,
                        max_delta_T=0.0, max_Delta=0.0, max_kg=0.0, truncation=0.0)
@@ -171,23 +176,29 @@ _FREE = TensorValidity(min_G_T=1.0, min_F_T=1.0, min_Q=1.0, min_P=1.0,
 def _fake(drift: float, resid: float, *, subtracted: bool | None = True,
           v4: float | None = 0.0, uv: float | None = 0.0, n_l: float | None = 1.0,
           quad_flag: bool | None = False, validity: TensorValidity | None = _FREE,
-          diverged: str | None = None) -> PipelineResult:
+          diverged: str | None = None, transport: Transport | None = _BARYONS,
+          quad_rel: float | None = 0.0) -> PipelineResult:
     """A PipelineResult with only what eta_B_refusal reads. ``subtracted`` is
     M4's adiabatic-subtraction flag (None: an AnomalyResult without it); v4,
     uv and n_l are P1-04's V4 disagreement, UV-band share and n_L, quad_flag its
-    quadrature flag (None: absent); validity and diverged are the tensor
-    sector's (couplings.TensorValidity, ChiralModeResult.diverged)."""
-    anomaly = SimpleNamespace(normalisation_residual=resid)
+    quadrature flag and quad_rel the disagreement behind it (None: absent); validity and
+    diverged are the tensor sector's (couplings.TensorValidity, ChiralModeResult.diverged);
+    transport is M5's (``ulysses_bridge.Transport``). Every component of the uncertainty
+    budget is 0, except M3's two, which the budget reads from drift and validity."""
+    anomaly = SimpleNamespace(normalisation_residual=resid, budget=[
+        BudgetComponent(id=name, term=term, value=0.0) for name, term in EXPECTED.items()
+        if name not in ("M3 unitarity", "Gauss-Bonnet, first order")
+    ])
     if subtracted is not None:
         anomaly.adiabatic_subtraction_implemented = subtracted
     for name, val in (("v4_rel_disagreement", v4), ("uv_band_sensitivity", uv), ("n_L_end", n_l),
-                      ("quad_flag", quad_flag)):
+                      ("quad_flag", quad_flag), ("quad_rel_disagreement", quad_rel)):
         if val is not None:
             setattr(anomaly, name, val)
     return PipelineResult(
         background=None, scalar_model=None, sgwb=None, eta_B=6.1e-10,
         modes=SimpleNamespace(unitarity_drift=np.array([drift]), diverged=diverged), anomaly=anomaly,
-        tensor_validity=validity,
+        tensor_validity=validity, transport=transport,
     )
 
 
@@ -217,6 +228,9 @@ def test_eta_b_refusal_rule() -> None:
     assert "quadrature" in (eta_B_refusal(_fake(1e-6, 0.0, quad_flag=True)) or "")
     assert "quadrature" in (eta_B_refusal(_fake(1e-6, 0.0, quad_flag=True, uv=0.84)) or "")
     assert "quadrature" in (eta_B_refusal(_fake(1e-6, 0.0, quad_flag=None)) or "")
+    # phys1-quad-nan: a NaN refuses even when whoever set the flag did not see it.
+    for bad_quad in (float("nan"), 2e-8, None):
+        assert "quadrature" in (eta_B_refusal(_fake(1e-6, 0.0, quad_rel=bad_quad)) or "")
     # physics-3/-4: the tensor sector's own reason comes first; not checked fails closed.
     ghost = replace(_FREE, min_G_T=-1.5, min_Q=-1.5)
     for bad in (_fake(4.0, 9.0, validity=ghost), _fake(1e-6, 0.0, validity=ghost, uv=0.84)):
@@ -225,6 +239,11 @@ def test_eta_b_refusal_rule() -> None:
     assert "first-order" in (eta_B_refusal(_fake(1e-6, 0.0, validity=replace(_FREE, max_kg=1.0))) or "")
     assert eta_B_refusal(_fake(4.0, 0.0, diverged="M3 diverged: …")) == "M3 diverged: …"
     assert "not checked" in (eta_B_refusal(_fake(1e-6, 0.0, validity=None)) or "")
+    # P1-05: M5's own reason comes last; a run that did not record M5 is refused.
+    washed_out = replace(_BARYONS, problem="M1/T_reh = 6.67 is below 16")
+    assert "M1/T_reh" in (eta_B_refusal(_fake(1e-6, 0.0, transport=washed_out)) or "")
+    assert "UV" in (eta_B_refusal(_fake(1e-6, 0.0, transport=washed_out, uv=0.84)) or "")
+    assert "M5" in (eta_B_refusal(_fake(1e-6, 0.0, transport=None)) or "")
     # The first-order truncation is part of the budget.
     assert "budget" in (eta_B_refusal(_fake(1e-6, 0.0, validity=replace(_FREE, truncation=6e-3))) or "")
 
@@ -289,4 +308,5 @@ def test_s8_s14_do_not_publish_a_refused_eta_b(pr: PipelineResult) -> None:
         c = checks[cid]
         assert c.verdict == "FAIL" and c.value is None
         assert "UV" in c.notes
-        assert c.references == ["1807.06209"]  # our own wide bands; the observed η_B (Planck 2018) lies inside both
+    assert checks["S14"].references == ["1807.06209"]                # the observed η_B (Planck 2018)
+    assert checks["S8"].references == ["1702.07689", "2007.08029"]   # both print n_B = −28/79 n_L

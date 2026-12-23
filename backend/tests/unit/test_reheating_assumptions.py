@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 from pathlib import Path
 
 import numpy as np
@@ -21,7 +22,7 @@ from scipy.integrate import solve_ivp
 
 from ucgle_f1.domain import RunConfig, RunResult
 from ucgle_f1.m1_background.background import G_STAR_SM, M_PL_GEV
-from ucgle_f1.m4_anomaly.physical import TensorBackground, lepton_number
+from ucgle_f1.m4_anomaly.physical import TensorBackground, check_reheating_temperature, lepton_number
 from ucgle_f1.m7_infer.audit import run_audit
 from ucgle_f1.m7_infer.couplings import M3_TAU_START, coupling_profile
 from ucgle_f1.m7_infer.pipeline import PipelineResult, RunPipeline, build_run_result, eta_B_refusal
@@ -120,6 +121,20 @@ def test_a_reheating_temperature_above_the_energy_available_is_refused(H_end: fl
     assert reason is not None and "T_reh" in reason
     assert f"{limit:.3g}" in reason                       # the limit is in the message
     assert rr.eta_B.refusal == reason and math.isnan(rr.eta_B.value or 0.0)
+
+
+@pytest.mark.parametrize("excess", [1e-1, 1e-3, 1e-6, 1e-12])
+def test_the_refusal_shows_two_different_temperatures(H_end: float, excess: float) -> None:
+    """phys1-treh-message: just above the limit, three digits printed the same number twice."""
+    ar = coupling_profile(_cfg().potential, _cfg().couplings, tau_start=M3_TAU_START).arrays
+    assert ar is not None
+    limit = _limit_gev(H_end)
+    with pytest.raises(ValueError, match="highest reheating temperature") as refusal:
+        check_reheating_temperature(TensorBackground(ar), (1.0 + excess) * limit / M_PL_GEV)
+    asked, highest = re.findall(r"([\d.e+]+) GeV", str(refusal.value))
+    assert float(asked) > float(highest)
+    assert float(highest) == pytest.approx(limit, rel=1e-2)
+    assert len(asked) <= 9 or excess < 1e-3                # no more digits than it takes
 
 
 def test_a_reheating_temperature_just_below_the_limit_still_runs(H_end: float) -> None:

@@ -578,23 +578,23 @@ def test_only_these_routes_answer_without_a_credential(api: Api) -> None:
     assert answered == public
 
 
-# ── phys5-budget: the number is called nominal wherever it is shown ─────────
+# ── phys5-budget: no number stands in for a budget that was not computed ────
 
 
-def test_the_uncertainty_budget_is_called_nominal_where_it_is_shown(api: Api) -> None:
-    """P1-07 computes a budget; until then S9's value, S5's tolerance and the API's
-    ``eta_B.budget`` are fixed figures, and each place says so."""
+def test_a_budget_that_was_not_computed_is_not_a_number_where_it_is_shown(api: Api) -> None:
+    """P1-07 computes the budget. Its fixed figures, 2.45e-3 and "nominal" until then, are
+    gone from S9's value, S5's tolerance and the API's ``eta_B.budget``."""
     from types import SimpleNamespace
 
     from ucgle_f1.m7_infer.audit import run_s5_anomaly_cross_check, run_s9_precision_budget
 
     pr: Any = SimpleNamespace(
-        modes=SimpleNamespace(unitarity_drift=[1e-13]), tensor_validity=None,
+        modes=SimpleNamespace(unitarity_drift=[1e-13]), tensor_validity=None, transport=None, input_budget=None,
         anomaly=SimpleNamespace(delta_Q_A_V4=1.0, delta_N_L=1.0, v4_rel_disagreement=1e-6),
     )
     s9, s5 = run_s9_precision_budget(pr), run_s5_anomaly_cross_check(pr)
-    assert s9.value == s5.tolerance == pytest.approx(2.45e-3, rel=1e-2)
-    for shown in (s9.notes, s5.notes):
-        assert "nominal" in shown and "not an estimate of this run's error" in shown
+    assert (s9.verdict, s9.value) == ("FAIL", None) and s9.notes.startswith("not computed: k grid, ")
+    assert (s5.verdict, s5.tolerance) == ("PASS_P", 1e-4)
     schema = api.client.app.openapi()["components"]["schemas"]["UncertaintyBudget"]  # type: ignore[attr-defined]
-    assert "nominal" in schema["description"]
+    assert "nominal" not in schema["description"] and "null in JSON" in schema["description"]
+    assert all({"type": "null"} in term["anyOf"] for term in schema["properties"].values())

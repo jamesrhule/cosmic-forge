@@ -1,8 +1,8 @@
 potential:
   kind: "natural"
   params:
-    f: 7e+16
-    Lambda4: 2.5e-07
+    f: 2.118624e+19
+    Lambda4: 2.563334027300118e-09
 couplings:
   xi: 0.0
   theta_grav: 0.78

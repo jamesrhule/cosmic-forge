@@ -323,6 +323,54 @@ def solve_trajectory_on_background(
                       N_end_inflation=None, stages=["background:Radau"])
 
 
+def field_taylor(
+    model: ScalarModel, params: dict[str, float], phi: float, dphi_dt: float, order: int,
+) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
+    """Taylor coefficients in cosmic time, to ``order``, of φ̇(t) and H(t) at (φ, φ̇).
+
+    From φ̈ = −3Hφ̇ − V′ and Ḣ = −φ̇²/2 (ρ_r = Γ_φ = 0), coefficient by coefficient.
+    V′ is expanded in φ by mpmath at 30 digits, so the high derivatives carry no
+    differencing error of the sampled trajectory. Raises ValueError when V′ has no
+    finite expansion there.
+    """
+    import mpmath as mp
+    import sympy as sp
+
+    if model.symbolic_Vp is None:
+        msg = "the potential has no symbolic derivative to expand"
+        raise ValueError(msg)
+    values = dict(zip(model.param_names, potential_args(model, params), strict=True))
+    phi_sym = next((s for s in model.symbolic_Vp.free_symbols if s.name == "phi"), sp.Symbol("phi", real=True))
+    slope = sp.lambdify(
+        phi_sym, model.symbolic_Vp.subs({s: values[s.name] for s in model.symbolic_Vp.free_symbols if s != phi_sym}),
+        "mpmath",
+    )
+    with mp.workdps(30):
+        try:
+            dV = [float(c) for c in mp.taylor(slope, mp.mpf(phi), order)]
+        except (TypeError, ValueError, ArithmeticError) as exc:
+            msg = f"V' cannot be expanded at φ = {phi:.3g}: {exc}"
+            raise ValueError(msg) from exc
+
+    pd = np.array([dphi_dt])
+    H = np.array([np.sqrt((0.5 * dphi_dt**2 + float(model.V(phi, *potential_args(model, params)))) / 3.0)])
+    dphi = np.zeros(1)  # φ(t) − φ
+    for n in range(order):
+        force, power = np.zeros(n + 1), np.eye(1, n + 1)[0]  # V′(φ(t)) to tⁿ
+        for c in dV[: n + 1]:
+            force += c * power
+            power = np.convolve(power, dphi)[: n + 1]
+        friction = np.convolve(H, pd)[n]
+        kinetic = np.convolve(pd, pd)[n]
+        dphi = np.append(dphi, pd[n] / (n + 1))
+        pd = np.append(pd, -(3.0 * friction + force[n]) / (n + 1))
+        H = np.append(H, -0.5 * kinetic / (n + 1))
+    if not (np.all(np.isfinite(pd)) and np.all(np.isfinite(H))):
+        msg = f"the trajectory has no finite expansion at φ = {phi:.3g}"
+        raise ValueError(msg)
+    return pd, H
+
+
 # ── PyTransport 3.0 (a second, independent solver) ─────────────────────
 
 # The parameters the runner's potentials take, in its order.
@@ -364,6 +412,7 @@ def solve_trajectory_pytransport(pot: Potential, phi0: float, N: NDArray[np.floa
 
 __all__ = [
     "Trajectory",
+    "field_taylor",
     "potential_args",
     "solve_trajectory",
     "solve_trajectory_on_background",

@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, WithJsonSchema, model_validator
+from pydantic import BaseModel, ConfigDict, Field, WithJsonSchema, field_validator, model_validator
 
 # ──────────────────────────────────────────────────────────────────────
 # Common primitives
@@ -307,12 +307,49 @@ class AgentTrace(_Frozen):
     approvalTokenId: str | None = None
 
 
+# The inputs η_B is computed from, besides the potential's own parameters. The others
+# (M_star, S_E2, Gamma_phi) do not enter it.
+ETA_B_INPUTS = (
+    "couplings.xi", "couplings.theta_grav", "couplings.f_a", "couplings.M1", "reheating.T_reh_GeV",
+)
+
+
+def input_uncertainty_errors(potential: Potential, stated: dict[str, float] | None) -> list[str]:
+    """Why ``stated`` does not state uncertainties of this configuration's inputs."""
+    form = _chosen_form(potential.kind, set(potential.params))
+    integers = {k for k, p in form.params.items() if p.integer} if form is not None else set()
+    known = {*ETA_B_INPUTS, *(f"potential.params.{k}" for k in potential.params if k not in integers)}
+    errors = [f"inputUncertainties: {path} must be a positive number, got {sigma!r}"
+              for path, sigma in sorted((stated or {}).items())
+              if path in known and not (math.isfinite(sigma) and sigma > 0.0)]
+    unknown = sorted(set(stated or {}) - known)
+    if unknown:  # one message, however many there are: the answer must not outgrow the request
+        named = ", ".join(repr(path[:80]) for path in unknown[:5])
+        more = f" and {len(unknown) - 5} more" if len(unknown) > 5 else ""
+        errors.append(f"inputUncertainties: {named}{more}: not an input η_B depends on; known: {', '.join(sorted(known))}")
+    return errors
+
+
+INPUT_UNCERTAINTIES_DOC = (
+    "One standard deviation of an input, by its dotted path and in the input's own unit, e.g. "
+    '{"reheating.T_reh_GeV": 1e7}. The inputs given here are sampled and their spread enters '
+    "eta_B.budget; an input not given is taken as exact, and the budget says so."
+)
+
+
 class RunConfig(_Frozen):
     potential: Potential
     couplings: Couplings
     reheating: Reheating
     precision: Precision
     agent: AgentTrace | None = None
+    inputUncertainties: dict[str, float] | None = Field(default=None, description=INPUT_UNCERTAINTIES_DOC)
+
+    @model_validator(mode="after")
+    def _known_inputs(self) -> RunConfig:
+        if errors := input_uncertainty_errors(self.potential, self.inputUncertainties):
+            raise ValueError("; ".join(errors))
+        return self
 
 
 # ──────────────────────────────────────────────────────────────────────
@@ -368,19 +405,20 @@ RunEvent = Annotated[
 # ──────────────────────────────────────────────────────────────────────
 
 
-# Wave 2's optional fields: EtaB.budget_components (P1-07), EtaB.path to z_i (P1-05), and
+# Wave 2's optional fields: EtaB.path to z_i (P1-05), EtaB.budget_components (P1-07), and
 # SgwbSpectrum.P_T to f_end_Hz with RunSpectra.detectors, pta and cmb (P1-06). Each
 # is null until its ticket computes it, and in results stored before it existed.
 # Nothing fills one with a stand-in (R7): tests/unit/test_run_result_optional_fields.py.
+
+
+BudgetTerm = Literal["statistical", "gridSystematic", "schemeSystematic", "inputPropagation"]
 
 
 class BudgetComponent(_Frozen):
     """One computed term of the uncertainty budget."""
 
     id: str = Field(description="What was varied, e.g. the k grid, a solver tolerance or one input.")
-    term: Literal[
-        "statistical", "gridSystematic", "schemeSystematic", "inputPropagation"
-    ] = Field(description="The budget term this component enters.")
+    term: BudgetTerm = Field(description="The budget term this component enters.")
     value: float | None = Field(description=(
         "Relative change of the lepton number, or null when it could not be computed (η_B is then refused)."
     ))
@@ -388,16 +426,22 @@ class BudgetComponent(_Frozen):
         "How the value was obtained; for an input without a stated uncertainty, that it is taken as exact."
     ))
 
+    @field_validator("value")
+    @classmethod
+    def _computed(cls, value: float | None) -> float | None:
+        # NaN and inf are not results.
+        return value if value is not None and math.isfinite(value) else None
+
 
 class UncertaintyBudget(_Frozen):
-    """Relative and nominal: fixed figures per module and the tensor sector's
-    truncation, not an estimate of this run's error (PLAN P1-07 computes one)."""
+    """The components' quadrature sums, relative to η_B. NaN (null in JSON) where one of
+    the components could not be computed; η_B is then refused."""
 
-    statistical: float
-    gridSystematic: float
-    schemeSystematic: float
-    inputPropagation: float
-    total: float
+    statistical: float | None
+    gridSystematic: float | None
+    schemeSystematic: float | None
+    inputPropagation: float | None
+    total: float | None
 
 
 AuditVerdict = Literal["PASS_R", "PASS_P", "PASS_S", "FAIL", "INAPPLICABLE"]
@@ -530,14 +574,22 @@ class RunSpectra(_Frozen):
 class EtaB(_Frozen):
     """η_B of a run, with its budget and, when it is not published, the reason.
 
-    What its lepton number n_L/s assumes: (1) n_L a³ is conserved from the end of
+    What it assumes: (1) n_L a³ is conserved from the end of
     inflation to T_reh (arXiv:2007.08029 Eq. 4.8 at w = 0). For modes that re-enter
     the horizon in between it is not: by the same anomaly formula about 4e-7 of
     the default configuration's charge is left at T_reh
-    (tests/unit/test_reheating_assumptions.py). (2) The anomaly coefficient is
+    (tests/unit/test_reheating_assumptions.py). The budget's "reheating" component is
+    that loss. (2) The anomaly coefficient is
     −3/(384π²), arXiv:2007.08029 Eq. 2.24. arXiv:1702.07689 Eq. 1 uses 3/(16π²), −24
     times that: a difference in normalisation between the papers, so the two n_L
-    are compared only after conversion (tests/unit/test_kk_mapping.py).
+    are compared only after conversion (tests/unit/test_kk_mapping.py). (3) The
+    washout is that of three right-handed neutrinos of one mass M1, a massless
+    lightest neutrino, normal ordering and no Dirac phase, none of which the
+    configuration says. In the default configuration it leaves 0.39 of the lepton
+    number; inverted ordering leaves 0.13, and a lightest neutrino of 0.05 eV 0.02
+    (tests/unit/test_m5_ulysses.py). The budget's "neutrino masses" component goes up to the
+    masses Planck allows. (4) The asymmetry that the decays of those
+    neutrinos make themselves is left out.
     """
 
     # NaN when the precision policy refuses η_B (``refusal`` says why); a
@@ -548,9 +600,9 @@ class EtaB(_Frozen):
     # Why η_B is not published (``m7_infer.pipeline.eta_B_refusal``), or None
     # when it is. Absent for results stored before the field existed.
     refusal: str | None = None
-    # Beside ``budget``, not in it: every value of ``budget`` is a number.
     budget_components: list[BudgetComponent] | None = Field(default=None, description=(
-        "The computed components behind the four budget terms, or null when the terms are nominal constants."
+        "The computed components behind the four budget terms (m7_infer/budget.py), each term being their "
+        "quadrature sum. Null in results stored before P1-07, whose terms were nominal constants."
     ))
     path: Literal["ulysses", "analytic-fallback"] | None = Field(default=None, description=(
         "What turned the lepton number into η_B; null when the run did not record it."

@@ -163,6 +163,13 @@ def test_the_interpolation_and_the_late_start_are_accurate(arrays: CouplingArray
     np.testing.assert_allclose(early.chi, exact.chi, rtol=4e-4)
 
 
+def test_the_same_run_has_the_same_spectrum_to_the_last_digit(arrays: CouplingArrays) -> None:
+    """The interpolation orders its nodes at random unless it is told not to (R17)."""
+    history = ExpansionHistory(float(arrays.H[-1]), 1.5e9)
+    one, two = (primordial_power(arrays, history)(GRID_HZ) for _ in range(2))
+    np.testing.assert_array_equal(one, two)
+
+
 def test_frequencies_do_not_depend_on_the_normalisation_of_a(arrays: CouplingArrays) -> None:
     """a → 7a with k and τ moved along: the test the 1e-19·k placeholder failed."""
     history = ExpansionHistory(float(arrays.H[-1]), 1.5e9)

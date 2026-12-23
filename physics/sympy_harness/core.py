@@ -11,9 +11,9 @@ must recover, and the engine functions that must compute what it derives.
 * INV-083, engine: the engine's own function, evaluated at random points, gives the
   derived expression (``conventions.py`` checks the constants and signs).
 
-A check that cannot fail is refused: a step whose sides are the same expression, a term
-that is zero at every point, a limit in a variable that does not occur, a derivation
-without a limit, an engine check whose value is always zero.
+A check that cannot fail is refused: a step whose sides are the same expression, a step
+that assumes its own conclusion, a term that is zero at every point, a limit in a variable
+that does not occur, a derivation without a limit, an engine check whose value is always zero.
 """
 
 from __future__ import annotations
@@ -200,6 +200,22 @@ def numerically_different(derivation: Derivation, step: Step) -> bool:
     return False
 
 
+def assumes_itself(derivation: Derivation, step: Step) -> Rule | None:
+    """The replacement that states what the step concludes, or None.
+
+    Then lhs − rhs is a number times old − new, whatever the values, and the step holds for
+    any sign the replacement has.
+    """
+    conclusion = step.lhs - step.rhs
+    for old, new in step.given:
+        points = _points(derivation, [conclusion, old - new], f"{step.name}/given")
+        ratios = [a / b for a, b in points if b != 0]
+        if len(ratios) == POINTS and ratios[0] != 0 and not any(
+                _differs(r, ratios[0], sp.Abs(ratios[0])) for r in ratios[1:]):
+            return old, new
+    return None
+
+
 def flip_one_term(step: Step) -> Step:
     """``step`` (with rhs = 0) with the sign of the first term of its left side changed."""
     parts = _terms(step.lhs, step.given)
@@ -251,6 +267,8 @@ def check_step(d: Derivation, step: Step) -> Finding:
 
     if step.lhs == step.rhs:
         return fail("both sides are the identical expression: the step proves nothing")
+    if (rule := assumes_itself(d, step)) is not None:
+        return fail(f"the replacement {rule[0]} → {rule[1]} is the conclusion: the step proves nothing")
     lhs, rhs = _applied(step)
     left, right = _terms(step.lhs, step.given), _terms(step.rhs, step.given)
     samples = _points(d, [lhs, rhs, *left, *right], step.name)
@@ -354,6 +372,6 @@ def check_derivation(d: Derivation) -> list[Finding]:
 
 __all__ = [
     "M_PL", "Derivation", "EngineCheck", "Finding", "KnownDisagreement", "Recovery", "Step", "apply",
-    "check_derivation", "check_engine", "check_recovery", "check_step", "flip_one_term",
+    "assumes_itself", "check_derivation", "check_engine", "check_recovery", "check_step", "flip_one_term",
     "numerically_different", "recovered_value",
 ]

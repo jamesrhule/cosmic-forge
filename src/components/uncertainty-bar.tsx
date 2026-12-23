@@ -22,22 +22,25 @@ const SEGMENTS = [
   },
 ] as const;
 
+/** A term the engine could not compute is `null`: said, never drawn as 0. */
+function Term({ value }: { value: number | null }) {
+  return value === null ? <span>not computed</span> : <Sci value={value} sig={2} />;
+}
+
 export function UncertaintyBar({ budget, className }: UncertaintyBarProps) {
-  const total =
-    budget.total ||
-    SEGMENTS.reduce((sum, s) => sum + (budget[s.key as keyof UncertaintyBudget] as number), 0);
+  const total = budget.total || SEGMENTS.reduce((sum, s) => sum + (budget[s.key] ?? 0), 0);
   return (
     <div className={cn("space-y-2", className)}>
       <div className="flex h-2 overflow-hidden rounded bg-muted">
         {SEGMENTS.map((s) => {
-          const v = budget[s.key as keyof UncertaintyBudget] as number;
-          const pct = total ? (v / total) * 100 : 0;
+          const v = budget[s.key];
+          const pct = total && v !== null ? (v / total) * 100 : 0;
           return (
             <div
               key={s.key}
               style={{ width: `${pct}%` }}
               className={cn("h-full transition-all", s.className)}
-              title={`${s.label}: ${v.toExponential(2)}`}
+              title={`${s.label}: ${v === null ? "not computed" : v.toExponential(2)}`}
             />
           );
         })}
@@ -46,11 +49,11 @@ export function UncertaintyBar({ budget, className }: UncertaintyBarProps) {
         {SEGMENTS.map((s) => (
           <span key={s.key} className="inline-flex items-center gap-1.5">
             <span className={cn("h-2 w-2 rounded-sm", s.className)} />
-            {s.label} <Sci value={budget[s.key as keyof UncertaintyBudget] as number} sig={2} />
+            {s.label} <Term value={budget[s.key]} />
           </span>
         ))}
         <span className="ml-auto inline-flex items-center gap-1.5">
-          Σ <Sci value={budget.total} sig={2} />
+          Σ <Term value={budget.total} />
         </span>
       </div>
     </div>

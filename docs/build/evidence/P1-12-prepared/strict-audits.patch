@@ -1,0 +1,432 @@
+diff --git a/backend/audit/conftest.py b/backend/audit/conftest.py
+index c98d0c1..6dd5dab 100644
+--- a/backend/audit/conftest.py
++++ b/backend/audit/conftest.py
+@@ -5,44 +5,41 @@ from __future__ import annotations
+ import pytest
+ 
+ from ucgle_f1.domain import AgentTrace, Couplings, Potential, Reheating, RunConfig
++from ucgle_f1.m2_scalar.natural import kawai_kim_natural_params
+ from ucgle_f1.m7_infer.audit import run_audit
+ from ucgle_f1.m7_infer.pipeline import RunPipeline
+ 
+ 
+-@pytest.fixture(scope="session")
+-def kawai_kim_config() -> RunConfig:
+-    """Natural-inflation smoke configuration (f_a = 1, Λ = 1e-3; not Kawai & Kim's f_a = 8.7)."""
++def _shipped(xi: float, hypothesis: str) -> RunConfig:
++    """Kawai & Kim's potential (f_a = 8.7 M_Pl, Λ from A_s) with UCGLE-F1's own couplings:
++    the configuration of ``public/fixtures/runs/kawai-kim-natural.json``."""
+     return RunConfig(
+-        potential=Potential(kind="natural", params={"f_a": 1.0, "Lambda": 1.0e-3}),
++        potential=Potential(kind="natural", params=kawai_kim_natural_params()),
+         couplings=Couplings(
+-            xi=1.0e-3, theta_grav=1.0e-3, f_a=1.0e17,
+-            M_star=1.0e18, M1=1.0e12, S_E2=1.0,
++            xi=xi, theta_grav=0.78, f_a=1.0e16,
++            M_star=2.4e18, M1=1.0e10, S_E2=0.046,
+         ),
+-        reheating=Reheating(Gamma_phi=1.0e-6, T_reh_GeV=1.0e13),
++        reheating=Reheating(Gamma_phi=1.0e8, T_reh_GeV=1.5e9),
+         precision="fast",
+-        agent=AgentTrace(
+-            conversationId="conv_audit",
+-            hypothesisId="hyp_kawai_kim_baseline",
+-        ),
++        agent=AgentTrace(conversationId="conv_audit", hypothesisId=hypothesis),
+     )
+ 
+ 
++@pytest.fixture(scope="session")
++def kawai_kim_config() -> RunConfig:
++    return _shipped(8.5e-3, "hyp_kawai_kim_baseline")
++
++
+ @pytest.fixture(scope="session")
+ def gb_off_config() -> RunConfig:
+-    """GB-off control: xi = 0."""
+-    return RunConfig(
+-        potential=Potential(kind="starobinsky", params={"M": 1.0e-5}),
+-        couplings=Couplings(
+-            xi=0.0, theta_grav=1.0e-3, f_a=1.0e17,
+-            M_star=1.0e18, M1=1.0e12, S_E2=1.0,
+-        ),
+-        reheating=Reheating(Gamma_phi=1.0e-6, T_reh_GeV=1.0e13),
+-        precision="fast",
+-        agent=AgentTrace(
+-            conversationId="conv_audit",
+-            hypothesisId="hyp_gb_off_control",
+-        ),
+-    )
++    """GB-off control: the same configuration with xi = 0."""
++    return _shipped(0.0, "hyp_gb_off_control")
++
++
++@pytest.fixture(scope="session")
++def gb_on_config() -> RunConfig:
++    """The same configuration with a Gauss–Bonnet part that dominates F_GB."""
++    return _shipped(1.0e6, "hyp_gb_on")
+ 
+ 
+ @pytest.fixture(scope="session")
+@@ -55,6 +52,11 @@ def gb_off_pipeline(gb_off_config):  # type: ignore[no-untyped-def]
+     return RunPipeline(seed=0).run(gb_off_config)
+ 
+ 
++@pytest.fixture(scope="session")
++def gb_on_pipeline(gb_on_config):  # type: ignore[no-untyped-def]
++    return RunPipeline(seed=0).run(gb_on_config)
++
++
+ @pytest.fixture(scope="session")
+ def audit_checks(kawai_kim_pipeline):  # type: ignore[no-untyped-def]
+     return {c.id: c for c in run_audit(kawai_kim_pipeline)}
+diff --git a/backend/audit/golden.lock b/backend/audit/golden.lock
+index 7c47a74..9e0ed4b 100644
+--- a/backend/audit/golden.lock
++++ b/backend/audit/golden.lock
+@@ -30,7 +30,7 @@ ignore:
+   - "golden.lock"
+ 
+ # Hash of `backend/audit/physics/` (PROMPT 0 v2 freeze target).
+-physics_dir_hash: 42805c73538df5eb0f9eb109ead9a541253d5371d71eac5ea04be0ffaf8e92dd
++physics_dir_hash: f4997e9309c497e50a28a81444c88b165e6ebcb73ebbef9c06ed2fda3ba03541
+ 
+ # Historical: hash of the entire `backend/audit/` tree under the
+ # v1 freeze contract. Preserved for archaeology; not enforced.
+@@ -38,8 +38,8 @@ audit_dir_hash_v1: 4f3d61b3542edc37219cd4346ad94f55f5e6c63c628c4de89b737aa2f2384
+ 
+ baseline_pytest:
+   selection: "backend/audit -q -m 'not slow'"
+-  result: "50 passed, 1 deselected"
+-  recorded_at: "2026-05-02"
++  result: "95 passed, 1 deselected"
++  recorded_at: "2026-12-22"
+ 
+ semver: "1.0.0"
+ ucglef1_freeze_commit: "ucglef1-v1.0.0"
+diff --git a/backend/tests/data/kawai_kim_v2.yaml b/backend/audit/physics/fixtures/kawai_kim_v2.yaml
+similarity index 94%
+rename from backend/tests/data/kawai_kim_v2.yaml
+rename to backend/audit/physics/fixtures/kawai_kim_v2.yaml
+index 19f5aba..e454ec1 100644
+--- a/backend/tests/data/kawai_kim_v2.yaml
++++ b/backend/audit/physics/fixtures/kawai_kim_v2.yaml
+@@ -3,9 +3,6 @@
+ # arXiv:1702.07689 v1 (24 Feb 2017), the only arXiv version; Phys. Lett. B 789, 145 (2019).
+ # The paper has no table. Every entry names its equation, figure or place in the text.
+ # Units: M_P = 1, with M_P = 2.44e18 GeV (text after Eq. 2). Nothing here is ours.
+-#
+-# PLAN's place for this file is backend/audit/physics/fixtures/. That directory is frozen
+-# until P1-12, whose prepared patch moves it there (docs/build/evidence/P1-12-prepared/).
+ 
+ parameters:
+   f: 8.7                    # caption of Fig. 1
+diff --git a/backend/audit/physics/test_parity_hypothesis.py b/backend/audit/physics/test_parity_hypothesis.py
+index fc7bc1a..52c0af6 100644
+--- a/backend/audit/physics/test_parity_hypothesis.py
++++ b/backend/audit/physics/test_parity_hypothesis.py
+@@ -1,4 +1,4 @@
+-"""Property-based tests: parity flip, GB→0 decoupling, random ξ(φ)."""
++"""Property tests on the whole pipeline: parity flip and GB→0 decoupling."""
+ 
+ from __future__ import annotations
+ 
+@@ -8,47 +8,49 @@ from hypothesis import given, settings
+ from hypothesis import strategies as st
+ 
+ from ucgle_f1.domain import AgentTrace, Couplings, Potential, Reheating, RunConfig
+-from ucgle_f1.m7_infer.pipeline import RunPipeline
++from ucgle_f1.m7_infer.pipeline import PipelineResult, RunPipeline
+ 
+ 
+-def _cfg(xi: float) -> RunConfig:
+-    return RunConfig(
++def _run(xi: float, theta_grav: float = 1.0e-3) -> PipelineResult:
++    return RunPipeline(seed=0).run(RunConfig(
+         potential=Potential(kind="starobinsky", params={"M": 1.0e-5}),
+         couplings=Couplings(
+-            xi=float(xi), theta_grav=1.0e-3, f_a=1.0e17,
++            xi=float(xi), theta_grav=float(theta_grav), f_a=1.0e17,
+             M_star=1.0e18, M1=1.0e12, S_E2=1.0,
+         ),
+         reheating=Reheating(Gamma_phi=1.0e-6, T_reh_GeV=1.0e13),
+         precision="fast",
+         agent=AgentTrace(conversationId="conv_hyp", hypothesisId="hyp_hyp"),
+-    )
++    ))
+ 
+ 
+ @pytest.mark.s_audit
+ @pytest.mark.slow
+-@settings(deadline=None, max_examples=2)
+-@given(xi=st.floats(min_value=1.0e-6, max_value=1.0e-2))
++@settings(deadline=None, max_examples=3)
++@given(xi=st.floats(min_value=1.0e5, max_value=1.0e7))
+ def test_gb_to_zero_decoupling(xi: float) -> None:
+-    r = RunPipeline(seed=0).run(_cfg(xi))
+-    r0 = RunPipeline(seed=0).run(_cfg(0.0))
+-    f = float(np.mean(r.modes.F_GB_per_mode()))
+-    f0 = float(np.mean(r0.modes.F_GB_per_mode()))
+-    assert f0 <= f + 1e-9, f"GB→0 must not exceed xi>0 case (got f0={f0}, f={f})"
++    """F_GB(ξ) − F_GB(0) falls as ξ²: a quarter of it is left at half the coupling."""
++    zero, half, full = (float(np.mean(_run(x).modes.F_GB_per_mode())) for x in (0.0, 0.5 * xi, xi))
++    assert 0.0 <= zero < half < full
++    assert (full - zero) / (half - zero) == pytest.approx(4.0, rel=5e-3)
+ 
+ 
+ @pytest.mark.s_audit
+ def test_parity_flip_inverts_asymmetry() -> None:
+-    r_pos = RunPipeline(seed=0).run(_cfg(1.0e-3))
+-    # Flipping parity (xi → -xi) should swap |β_+|² ↔ |β_-|²; here we
+-    # merely check that the asymmetry sign tracks sign(xi).
+-    r_neg_cfg = _cfg(1.0e-3)
+-    r_neg_cfg = r_neg_cfg.model_copy(update={
+-        "couplings": r_neg_cfg.couplings.model_copy(update={"xi": -1.0e-3}),
+-    })
+-    r_neg = RunPipeline(seed=0).run(r_neg_cfg)
+-    asym_pos = float(np.sum(np.abs(r_pos.modes.beta_plus) ** 2
+-                            - np.abs(r_pos.modes.beta_minus) ** 2))
+-    asym_neg = float(np.sum(np.abs(r_neg.modes.beta_plus) ** 2
+-                            - np.abs(r_neg.modes.beta_minus) ** 2))
+-    # Symmetric coupling structure: magnitudes should match.
+-    assert abs(asym_pos) == pytest.approx(abs(asym_neg), rel=1e-6, abs=1e-12)
++    """θ_grav → −θ_grav swaps the helicities and changes the sign of the lepton number.
++
++    ξ is parity-even: its sign does neither. With both couplings there is an asymmetry in
++    |β|² to swap.
++    """
++    right, left, other = _run(1.0e6, 1.0e-3), _run(1.0e6, -1.0e-3), _run(-1.0e6, 1.0e-3)
++
++    def powers(pr: PipelineResult) -> tuple[np.ndarray, np.ndarray]:
++        return np.abs(pr.modes.beta_plus) ** 2, np.abs(pr.modes.beta_minus) ** 2
++
++    (plus, minus), (plus_l, minus_l) = powers(right), powers(left)
++    assert np.all(plus != minus)
++    np.testing.assert_allclose(plus_l, minus, rtol=1e-6, atol=0.0)
++    np.testing.assert_allclose(minus_l, plus, rtol=1e-6, atol=0.0)
++    np.testing.assert_allclose(plus_l - minus_l, -(plus - minus), rtol=1e-6, atol=0.0)
++    assert left.anomaly.delta_N_L == pytest.approx(-right.anomaly.delta_N_L, rel=1e-6, abs=0)
++    assert np.sign(other.anomaly.delta_N_L) == np.sign(right.anomaly.delta_N_L)
+diff --git a/backend/audit/physics/test_s_checks.py b/backend/audit/physics/test_s_checks.py
+index 8a4513d..d0eb137 100644
+--- a/backend/audit/physics/test_s_checks.py
++++ b/backend/audit/physics/test_s_checks.py
+@@ -1,9 +1,10 @@
+-"""S1–S15 parametrized audit tests.
++"""S1–S15 on the shipped configuration, each with the verdict it must have.
+ 
+-Each check asserts that the corresponding :mod:`ucgle_f1.m7_infer.audit`
+-function returns a PASS verdict on the Kawai-Kim baseline, and that
+-the verdict carries non-empty references to arXiv IDs in the shipped
+-bibliography (S15 dependency).
++Ten checks pass. Five fail on every shipped configuration, and the test holds them to that
++and to the reason they give, so neither an improvement nor a loss goes unseen: S6 and S9 (the
++lepton number is not converged and its budget is far above 0.5 %), S8 and S14 (so η_B is
++refused), and S11 (two of M3's eight modes start outside the horizon).
++``tests/unit/test_strict_checks.py`` shows each check failing on a run made wrong.
+ """
+ 
+ from __future__ import annotations
+@@ -11,6 +12,7 @@ from __future__ import annotations
+ import json
+ from pathlib import Path
+ 
++import numpy as np
+ import pytest
+ 
+ BIB = json.loads(
+@@ -19,68 +21,76 @@ BIB = json.loads(
+ )
+ KNOWN_ARXIV = {b["arxivId"] for b in BIB["benchmarks"]}
+ 
+-ALL_IDS = [f"S{i}" for i in range(1, 16)]
++# check: (verdict, what its notes must say)
++EXPECTED = {
++    "S1": ("PASS_P", ""),
++    "S2": ("PASS_P", "expected"),
++    "S3": ("PASS_P", "at ξ = 0"),
++    "S4": ("PASS_P", ""),
++    "S5": ("PASS_P", ""),
++    "S6": ("FAIL", ""),
++    "S7": ("PASS_P", ""),
++    "S8": ("FAIL", "not converged in the UV"),
++    # A size with ULYSSES, "not computed" without: the drift alarm's environment has none.
++    "S9": ("FAIL", "washout"),
++    "S10": ("PASS_S", "G_T"),
++    "S11": ("FAIL", "2 of M3's 8 modes start outside the horizon"),
++    "S12": ("PASS_R", "within M3's window"),
++    "S13": ("PASS_P", "expected"),
++    "S14": ("FAIL", "not converged in the UV"),
++    "S15": ("PASS_R", ""),
++}
+ 
+ 
+ @pytest.mark.s_audit
+-@pytest.mark.parametrize("check_id", ALL_IDS)
+-def test_check_is_well_formed(audit_checks, check_id):  # type: ignore[no-untyped-def]
+-    """The audit harness MUST emit a well-formed verdict for every
+-    S-check on every run, even when the run misses the V2 benchmark.
+-
+-    FAIL verdicts are part of the correct operating envelope: they
+-    tell the agent its coupling profile / precision / grid is not
+-    yet tuned to V2. Passing all 15 checks on the smoke-test profile
+-    requires ``precision='high'`` and physics tuning outside this
+-    module's scope. The unit tests only assert that the harness
+-    itself is functioning.
+-    """
++@pytest.mark.parametrize("check_id", EXPECTED)
++def test_check_has_its_verdict(audit_checks, check_id):  # type: ignore[no-untyped-def]
+     check = audit_checks[check_id]
+-    assert check.id == check_id
++    verdict, notes = EXPECTED[check_id]
++    assert (check.id, check.verdict) == (check_id, verdict), check.notes
+     assert check.name
+-    assert check.verdict in {
+-        "PASS_R", "PASS_P", "PASS_S", "FAIL", "INAPPLICABLE",
+-    }
++    assert notes in check.notes
++    if verdict == "PASS_P":
++        assert check.value is not None and check.tolerance is not None
++        assert check.value <= check.tolerance
++
++
++@pytest.mark.s_audit
++def test_there_are_fifteen_checks(audit_checks):  # type: ignore[no-untyped-def]
++    assert list(audit_checks) == list(EXPECTED) == [f"S{i}" for i in range(1, 16)]
+ 
+ 
+ @pytest.mark.s_audit
+-@pytest.mark.parametrize("check_id", ALL_IDS)
++@pytest.mark.parametrize("check_id", EXPECTED)
+ def test_references_resolvable(audit_checks, check_id):  # type: ignore[no-untyped-def]
+     """Every arXiv reference the audit emits must resolve against the
+-    shipped bibliography (S15 dependency).
+-
+-    S5 returns INAPPLICABLE when the V4 cross-check cannot run (e.g.
+-    degenerate ΔN_L = 0); INAPPLICABLE carries no references because
+-    the check has no claim to back.
+-    """
++    shipped bibliography (S15 dependency)."""
+     check = audit_checks[check_id]
+-    if check.verdict == "INAPPLICABLE":
+-        return
++    assert check.verdict != "INAPPLICABLE"
+     if not check.references:
+-        assert check_id in {"S7", "S9", "S11", "S12", "S15"}, (
++        assert check_id in {"S7", "S9", "S11", "S12"}, (
+             f"{check_id} should carry references"
+         )
+-        return
+     for ref in check.references:
+         assert ref in KNOWN_ARXIV, f"{check_id} cites unknown arXiv:{ref}"
+ 
+ 
+ @pytest.mark.s_audit
+-def test_s3_gb_decoupling_limit(gb_off_pipeline, kawai_kim_pipeline):  # type: ignore[no-untyped-def]
+-    """xi=0 must not produce *more* amplification than xi > 0.
++def test_s3_gb_decoupling_limit(gb_off_pipeline, kawai_kim_pipeline, gb_on_pipeline):  # type: ignore[no-untyped-def]
++    """F_GB(ξ) − F_GB(0) = K ξ² on one potential, with one K.
+ 
+-    The absolute scale of F_GB depends on the (schematic) B(τ)
+-    profile; what the GB→0 decoupling invariant strictly requires
+-    is monotonicity: ξ → 0 should not amplify.
++    At the shipped ξ = 0.0085 the ξ² part is 5e-25 of the 2.8e-17, below the solver's
++    1e-6, so there F_GB must equal its ξ = 0 value; at ξ = 1e6 it is nearly all of it.
+     """
+-    import numpy as np
+-
+-    F_off = float(np.mean(gb_off_pipeline.modes.F_GB_per_mode()))
+-    F_on = float(np.mean(kawai_kim_pipeline.modes.F_GB_per_mode()))
+-    # Allow a small numerical tolerance: tests at 'fast' precision
+-    # trade absolute accuracy for speed. The agent's 'high' precision
+-    # path tightens this to 1e-6.
+-    assert F_off <= F_on + 1e-2, (
+-        f"GB→0 decoupling: F_off={F_off}, F_on={F_on} "
+-        "(expected F_off ≤ F_on)"
++    off, shipped, on = (
++        float(np.mean(pr.modes.F_GB_per_mode()))
++        for pr in (gb_off_pipeline, kawai_kim_pipeline, gb_on_pipeline)
+     )
++    assert 0.0 < off < on
++    assert shipped == pytest.approx(off, rel=1e-6, abs=0)
++    # K from S3's own independent integral (couplings.first_order_beta).
++    from ucgle_f1.m7_infer.couplings import first_order_beta
++
++    k = gb_on_pipeline.modes.k
++    _, gb, _ = first_order_beta(gb_on_pipeline.tensor_background, k, *gb_on_pipeline.window)
++    assert on - off == pytest.approx(float(np.mean(np.abs(gb) ** 2)), rel=5e-3, abs=0)
+diff --git a/backend/configs/kawai_kim_baseline.yaml b/backend/configs/kawai_kim_baseline.yaml
+index 666b4c2..337bf02 100644
+--- a/backend/configs/kawai_kim_baseline.yaml
++++ b/backend/configs/kawai_kim_baseline.yaml
+@@ -6,7 +6,7 @@
+ #   tests/unit/test_natural_benchmark.py). M2 units (M_Pl).
+ # - couplings: UCGLE-F1's parameters, NOT the paper's values. Decision 11
+ #   keeps UCGLE-F1's parameterisation. The paper's own numbers are in
+-#   tests/data/kawai_kim_v2.yaml; no run configuration can hold its ξ(φ),
++#   audit/physics/fixtures/kawai_kim_v2.yaml; no run configuration can hold its ξ(φ),
+ #   so m7_infer/benchmarks/kawai_kim.py solves that model (P1-08).
+ # - η_B is not computable yet (P1-04: RunResult η_B is refused, NaN). The
+ #   fixture's η_B 6.1e-10 is synthetic (Decision 13) and equals the observed
+diff --git a/backend/scripts/kk_figures.py b/backend/scripts/kk_figures.py
+index a54e7de..ee59ce2 100644
+--- a/backend/scripts/kk_figures.py
++++ b/backend/scripts/kk_figures.py
+@@ -5,7 +5,7 @@
+ 
+ The figures are Mathematica line art: each curve is a list of coordinates with three
+ decimals, and each axis has its tick marks. So a value is read to about 1e-4 of an axis, not
+-by eye. The output is the ``figures`` block of ``tests/data/kawai_kim_v2.yaml``. The files
++by eye. The output is the ``figures`` block of ``audit/physics/fixtures/kawai_kim_v2.yaml``. The files
+ are parsed as text and checked against their SHA-256; nothing in them is executed.
+ """
+ 
+diff --git a/backend/scripts/p108_measure.py b/backend/scripts/p108_measure.py
+index 1dde318..d0643b2 100644
+--- a/backend/scripts/p108_measure.py
++++ b/backend/scripts/p108_measure.py
+@@ -3,7 +3,7 @@
+     uv run --frozen python scripts/p108_measure.py                 # the mechanism, about 1 min
+     uv run --frozen python scripts/p108_measure.py fast high       # and the engine's own η_B
+ 
+-The published numbers are read from ``tests/data/kawai_kim_v2.yaml``; the computed ones come
++The published numbers are read from ``audit/physics/fixtures/kawai_kim_v2.yaml``; the computed ones come
+ from ``ucgle_f1.m7_infer.benchmarks.kawai_kim`` and, for the gap, from the default pipeline on
+ the shipped configuration. Nothing here is fitted, and no cutoff is scanned: Eq. 17 is
+ evaluated at the paper's own cutoff and at the validity bound, over time and without an
+@@ -141,7 +141,7 @@ def gap(precision: str) -> None:
+ 
+ 
+ def main() -> None:
+-    paper = yaml.safe_load((BACKEND / "tests/data/kawai_kim_v2.yaml").read_text("utf-8"))
++    paper = yaml.safe_load((BACKEND / "audit/physics/fixtures/kawai_kim_v2.yaml").read_text("utf-8"))
+     mechanism(paper)
+     lepton_number(paper)
+     for precision in sys.argv[1:]:
+diff --git a/backend/tests/unit/test_kawai_kim_benchmark.py b/backend/tests/unit/test_kawai_kim_benchmark.py
+index 5ed3610..eb817ad 100644
+--- a/backend/tests/unit/test_kawai_kim_benchmark.py
++++ b/backend/tests/unit/test_kawai_kim_benchmark.py
+@@ -21,7 +21,7 @@ from scipy.integrate import solve_ivp
+ 
+ from ucgle_f1.m7_infer.benchmarks import kawai_kim as kk
+ 
+-PAPER = yaml.safe_load((Path(__file__).resolve().parents[1] / "data/kawai_kim_v2.yaml").read_text("utf-8"))
++PAPER = yaml.safe_load((Path(__file__).resolve().parents[2] / "audit/physics/fixtures/kawai_kim_v2.yaml").read_text("utf-8"))
+ FIG2 = PAPER["figures"]["fig2_right"]
+ K_20M = 39    # index of k = 20 m in Fig. 2's 69 points at k = m/2, m, …
+ 
+diff --git a/backend/tests/unit/test_natural_benchmark.py b/backend/tests/unit/test_natural_benchmark.py
+index 0a9f8df..fbc26bb 100644
+--- a/backend/tests/unit/test_natural_benchmark.py
++++ b/backend/tests/unit/test_natural_benchmark.py
+@@ -93,7 +93,7 @@ def test_fixture_carries_the_benchmark_parameters() -> None:
+ 
+ def test_backend_baseline_config_carries_the_benchmark_potential() -> None:
+     # backend/configs/kawai_kim_baseline.yaml: Decision 11's benchmark potential
+-    # (UCGLE-F1's own couplings; the paper's are in tests/data/kawai_kim_v2.yaml).
++    # (UCGLE-F1's own couplings; the paper's are in audit/physics/fixtures/kawai_kim_v2.yaml).
+     cfg = load_config(_REPO / "backend" / "configs" / "kawai_kim_baseline.yaml")
+     assert cfg.potential.kind == "natural"
+     assert cfg.potential.params == kawai_kim_natural_params()

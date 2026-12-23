@@ -82,6 +82,16 @@ for _ in $(seq 60); do
 done
 docker logs "$NAME-worker" 2>&1 | grep -q "serving cpu" || fail "worker never reported serving"
 
+# Without ULYSSES every cosmology run would take M5's fallback, and nothing would fail (P1-05).
+docker run --rm "${common[@]}" --entrypoint python "$WORKER_IMAGE" -c '
+import importlib.util
+from ucgle_f1.m5_boltzmann import AsymmetryInputs, transport
+assert importlib.util.find_spec("NumbaQuadpack") is None  # no licence statement, see NOTICE
+m5 = transport(AsymmetryInputs(delta_N_L=1e-10, T_reh_GeV=1.5e9, M_R_GeV=1e10, H_end_GeV=7e12))
+print("M5:", m5.path, m5.path_version, m5.washout_factor)
+assert m5.path == "ulysses" and 0.38 < m5.washout_factor < 0.39
+' || fail "the worker image does not run ULYSSES"
+
 echo "── 5. a job through the api and worker containers"
 TOKEN="$(docker run --rm "${common[@]}" --entrypoint python "$API_IMAGE" -c '
 from ucgle_f1.m8_agent.auth import get_auth_store

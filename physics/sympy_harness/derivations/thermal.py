@@ -7,14 +7,14 @@ from collections.abc import Iterator, Mapping
 import sympy as sp
 
 from .. import engine
-from ..core import Derivation, EngineCheck, KnownDisagreement, Recovery, Step
+from ..core import Derivation, EngineCheck, Recovery, Step
 
 Points = Iterator[tuple[Mapping[sp.Symbol, float], float]]
 
 # Chemical potentials: quark and lepton doublets, singlets u, d, e, and the Higgs doublets.
 mu_q, mu_u, mu_d, mu_l, mu_e, mu_H = sp.symbols("mu_q mu_u mu_d mu_l mu_e mu_H", real=True)
 gen, doublets = sp.symbols("N_f m", positive=True)
-Y_L, B_i, L_i = sp.symbols("Y_L B_i L_i", positive=True)
+Y_L, B_i, L_i, g_hot = sp.symbols("Y_L B_i L_i g_*", positive=True)
 
 # Yukawa interactions in equilibrium: q u^c H, q d^c H*, l e^c H*; and the sphaleron, 3 μ_q + μ_l = 0.
 EQUILIBRIUM = ((mu_u, mu_q + mu_H), (mu_d, mu_q - mu_H), (mu_e, mu_l - mu_H), (mu_l, -3 * mu_q))
@@ -44,13 +44,28 @@ def _bridge() -> Points:
         yield {Y_L: y}, ulysses_bridge.eta_B_from_delta_N_L(inputs)
 
 
+# ULYSSES counts B − L per photon at T_reh and multiplies the final value by the share of baryons
+# and by the photons that annihilations have added since: (s/n_γ) today over (s/n_γ) then.
+NORMALISATION = SHARE * G_S / g_hot
+
+
+def _ulysses() -> Points:
+    from ucgle_f1.m5_boltzmann import ulysses_bridge
+
+    r = engine.rng("ulysses")
+    for _ in range(5):
+        y = float(10 ** r.uniform(-12, -8))
+        yield {Y_L: y}, ulysses_bridge.NORMFACT * ulysses_bridge.b_minus_l_per_photon(y)
+
+
 def _sphalerons() -> Derivation:
     scalars = 2 * (8 + 3 + 1) + 4 * doublets
     fermions = 2 * (2 * 3 * 2 + 2 + 1) * gen
     return Derivation(
         name="sphaleron-conversion",
         title="η_B = −(28/79) (s/n_γ) n_L/s",
-        dims={mu_q: 1, mu_u: 1, mu_d: 1, mu_l: 1, mu_e: 1, mu_H: 1, gen: 0, doublets: 0, Y_L: 0, B_i: 0, L_i: 0},
+        dims={mu_q: 1, mu_u: 1, mu_d: 1, mu_l: 1, mu_e: 1, mu_H: 1, gen: 0, doublets: 0, Y_L: 0, B_i: 0, L_i: 0,
+              g_hot: 0},
         steps=(
             Step("hypercharge", HYPERCHARGE, 8 * gen * mu_q + (4 * gen + 2 * doublets) * mu_H, EQUILIBRIUM,
                  "Σ (charge × number), with every μ from the equilibrium conditions"),
@@ -70,15 +85,13 @@ def _sphalerons() -> Derivation:
                      at=((gen, 3), (doublets, 1))),
             Recovery("entropic-degrees-of-freedom-today", G_S, "2007.09150/entropic_degrees_of_freedom_today"),
             Recovery("entropy-per-photon", S_OVER_N, "0802.2962/entropy_per_photon"),
+            Recovery("ulysses-normalisation", NORMALISATION, "2007.09150/normalisation_factor",
+                     at=((g_hot, sp.Rational(427, 4)), (gen, 3), (doublets, 1))),
         ),
         engine=(
-            # 7.04 is printed to three digits, hence 10⁻³.
-            EngineCheck("M5 η_B from n_L/s", -SM_SHARE * S_OVER_N * Y_L, _bridge, 0, rtol=1e-3,
-                        known=KnownDisagreement(
-                            owner="P1-05", ratio=-49.557,
-                            why="ulysses_bridge.eta_B_from_delta_N_L returns (28/79) Y_L/7.04, positive; "
-                                "η_B = −(28/79) · 7.04 · Y_L. Every run refuses η_B today, so no such number is "
-                                "published.")),
+            EngineCheck("M5 η_B from n_L/s", -SM_SHARE * S_OVER_N * Y_L, _bridge, 0),
+            # −(s/n_γ) Y_L at reheating times NORMALISATION: g* cancels.
+            EngineCheck("M5 η_B from n_L/s, as ULYSSES counts", -SM_SHARE * S_OVER_N * Y_L, _ulysses, 0),
         ),
         domain={gen: (1.0, 5.0), doublets: (1.0, 3.0)},
     )

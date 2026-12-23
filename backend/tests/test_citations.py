@@ -236,6 +236,12 @@ def test_no_recorded_paper_is_unused() -> None:
 # ── What cites ────────────────────────────────────────────────────────
 
 
+def test_the_papers_behind_m5s_constants_were_read() -> None:
+    file = "backend/src/ucgle_f1/m5_boltzmann/ulysses_bridge.py"
+    cited = {("", pid) for pid in ids_in((REPO / file).read_text(encoding="utf-8"))}
+    assert len(cited) == 6 and citation_problems(file, cited, RECORD) == []
+
+
 @pytest.mark.parametrize("file", LITERATURE)
 def test_every_literature_row_is_what_its_paper_prints(file: str) -> None:
     rows = _load(file)
@@ -364,7 +370,7 @@ def test_an_unverified_id_on_an_audit_check_fails() -> None:
     """At 3accb5a either place could name the Ockham's razor paper and every test passed."""
     source = (REPO / AUDIT).read_text(encoding="utf-8")
     listed = _load(BIBLIOGRAPHY)["audit"]
-    s10 = 'references=["2007.08029", "2403.09373"], notes=notes,'
+    s10 = 'references=["2007.08029", "1911.02657"], notes=notes,'
     assert s10 in source
     changed = source.replace(s10, 'references=["2007.08029", "2102.04893"], notes=notes,')
     found = "\n".join(audit_problems(changed, listed, RECORD))

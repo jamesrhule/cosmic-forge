@@ -25,12 +25,11 @@ Published benchmark (LEDGER, JAMES DECISION 11, following the paper):
 f_a = 8.7 M_Pl, Λ fixed by A_s = 2.207 × 10⁻⁹ at N_e = 60 e-folds before
 the end of inflation. The closed forms below give Λ = 7.1154e-3 M_Pl and
 m = Λ²/f_a = 5.82 × 10⁻⁶ M_Pl, and the code reports that computed value.
-The paper prints m ~ 5e-6 (Decision 11's "m ≈ 5e-6"). The closed form used
-here is slow roll without the Gauss–Bonnet term; with it we were unable to
-reproduce ~5e-6 at these inputs (m = 5e-6 would need N_e ≈ 69.3 at f_a = 8.7,
-or f_a ≈ 5.36 at N_e = 60; the non-reduced M_Pl gives 1.16e-6). An unreviewed
-probe that keeps the Gauss–Bonnet back-reaction (δ = −1) gives 5.256e-6;
-P1-08 owns that check.
+The paper prints m ~ 5e-6 (Decision 11's "m ≈ 5e-6") for its δ = −1 benchmark.
+The closed form used here is slow roll without the Gauss–Bonnet term. With the
+term in the background the same A_s gives 5.2595e-6
+(``m7_infer/benchmarks/kawai_kim.py``, P1-08); the points of the paper's Fig. 2
+are spaced by m/2 = 2.6293e-6.
 
 On M2's exact trajectory (not slow roll) this φ_* sits 61.1 e-folds before
 ε_H = 1; that is an ordinary slow-roll-level difference. M3's τ window
