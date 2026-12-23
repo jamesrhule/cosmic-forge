@@ -3,9 +3,6 @@
 # arXiv:1702.07689 v1 (24 Feb 2017), the only arXiv version; Phys. Lett. B 789, 145 (2019).
 # The paper has no table. Every entry names its equation, figure or place in the text.
 # Units: M_P = 1, with M_P = 2.44e18 GeV (text after Eq. 2). Nothing here is ours.
-#
-# PLAN's place for this file is backend/audit/physics/fixtures/. That directory is frozen
-# until P1-12, whose prepared patch moves it there (docs/build/evidence/P1-12-prepared/).
 
 parameters:
   f: 8.7                    # caption of Fig. 1
