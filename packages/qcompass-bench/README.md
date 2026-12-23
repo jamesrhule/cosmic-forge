@@ -58,6 +58,14 @@ bench_runs(
 )
 ```
 
+## Bench circuits
+
+`qcompass_bench.circuits.bench_circuits()` gives the real-time evolution of three
+manifests as Qiskit circuits: `heisenberg-1d`, `otoc-loschmidt` and
+`schwinger-1plus1d`, each with observables and their values without Trotter error.
+Circuit transforms are measured on them (`scripts/transform_depths.py`). Qiskit comes
+with `qcompass-router[transforms]`.
+
 ## Audit (`S-bench-1..3`)
 
 | Check | Description |

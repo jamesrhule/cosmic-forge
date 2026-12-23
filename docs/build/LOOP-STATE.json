@@ -1,11 +1,9 @@
 {
-  "closed": 32,
+  "closed": 35,
   "openFindings": [
     "base-down-alone",
     "base-down-vouches",
-    "base-hep4-sentinel",
     "base-readmes",
-    "cite-n2-target",
     "g1api-prompt-tools",
     "g1api-verdict-artifacts",
     "g1res-class-rule",
@@ -13,7 +11,6 @@
     "g1res-sqd-text",
     "p108-hilltop-default",
     "phys-high-escalation",
-    "rb-ccsd-one-electron",
     "rb-mis-edges",
     "rb-surrogate-scan",
     "rb-wrapped-key",
@@ -22,6 +19,9 @@
     "router-budget-period",
     "router-circuit-size",
     "router-credit-comment",
+    "sci-own-gate-names",
+    "sci-sqd-fci",
+    "sci-worker-oom",
     "viz-dead-socket",
     "w2fe-cut-answer",
     "w2fe-new-admin",
@@ -29,6 +29,6 @@
     "w2fe-owner-test",
     "w2fe-slow-listing"
   ],
-  "evidence": "c38425a45c63533be7d4082011c9c66c2be000e0717a2cabcbd7731d8c32ba6c",
+  "evidence": "9a274cee996fea463e18ffc6df4bc7b332be534b7b910a30637cc4005af7c391",
   "stall": 0
 }

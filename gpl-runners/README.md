@@ -4,13 +4,14 @@ QCompass distributes only permissive and weak-copyleft code (PLAN R11). A GPL to
 its own process, from its own environment, and exchanges JSON with QCompass. Nothing in this directory is in
 a package, an extra, the root lock or an image. This is the only pattern for it (R20).
 
-| Runner        | Strong-copyleft package                                                                                             | Used by                                                                                            |
-| ------------- | ------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `gw`          | CosmoGW (GPL); healpy, which PTAfast and GWBird need                                                                | `tables.py` writes the detector table M6 computes with and CosmoGW's reference for P1-06's test    |
-| `pytransport` | PyTransport 3.0 (GPL-3.0-or-later source files)                                                                     | `ucgle_f1.m2_scalar.trajectory.solve_trajectory_pytransport`. Needs `g++`                          |
-| `healpy`      | healpy (GPL-2.0-only)                                                                                               | The example                                                                                        |
-| `cobaya`      | Py-BOBYQA (GPL-3.0-or-later), required by Cobaya (LGPL-3.0-or-later)                                                | `ucgle_f1.m7_infer.inference`, the second sampler of P1-09's posterior                             |
-| `dvc`         | pygit2 (GPL-2.0-only with a linking exception) and grandalf (GPL-2.0-only or EPL-1.0), required by DVC (Apache-2.0) | `backend/posterior/README.md`. A command line, not a JSON tool: `run.py` takes DVC's own arguments |
+| Runner        | Strong-copyleft package                                                                                             | Used by                                                                                                 |
+| ------------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `block2`      | block2 (GPL-3.0-only)                                                                                               | `qcompass_core.Block2Adapter`: DMRG for molecules. Its x86-64 wheel also needs Intel MKL (proprietary). |
+| `gw`          | CosmoGW (GPL); healpy, which PTAfast and GWBird need                                                                | `tables.py` writes the detector table M6 computes with and CosmoGW's reference for P1-06's test         |
+| `pytransport` | PyTransport 3.0 (GPL-3.0-or-later source files)                                                                     | `ucgle_f1.m2_scalar.trajectory.solve_trajectory_pytransport`. Needs `g++`                               |
+| `healpy`      | healpy (GPL-2.0-only)                                                                                               | The example                                                                                             |
+| `cobaya`      | Py-BOBYQA (GPL-3.0-or-later), required by Cobaya (LGPL-3.0-or-later)                                                | `ucgle_f1.m7_infer.inference`, the second sampler of P1-09's posterior                                  |
+| `dvc`         | pygit2 (GPL-2.0-only with a linking exception) and grandalf (GPL-2.0-only or EPL-1.0), required by DVC (Apache-2.0) | `backend/posterior/README.md`. A command line, not a JSON tool: `run.py` takes DVC's own arguments      |
 
 ## Use one
 

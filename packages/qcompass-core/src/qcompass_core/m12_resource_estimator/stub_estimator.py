@@ -28,5 +28,5 @@ class StubEstimator:
             depth=256 * size,
             runtime_seconds=1.0 * size,
             estimator="stub",
-            notes="StubEstimator: placeholder. Install [azure] for real numbers.",
+            notes="StubEstimator: placeholder. Install qcompass-core[ft] for real numbers.",
         )

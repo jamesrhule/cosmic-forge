@@ -172,7 +172,7 @@ def test_a_label_changes_nothing() -> None:
 
 
 # PySCF modules that take a built molecule and read no text themselves.
-_COMPUTES = {"scf", "cc", "fci"}
+_COMPUTES = {"scf", "cc", "fci", "mcscf"}
 
 
 def test_only_one_module_hands_text_to_pyscf() -> None:

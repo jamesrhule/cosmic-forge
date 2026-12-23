@@ -27,6 +27,21 @@ Expect corrections after the first live runs.
 `deploy.yml` does not deploy this worker yet, and there is no public API route for a
 quantum job: `ucgle_f1.qpu_jobs.enqueue_qpu_job` queues one.
 
+## Shorter circuits
+
+A circuit that is too deep for a device can be changed before it is queued: compiled
+again, split into several shallow ones, or cut into narrow ones.
+`qcompass_router.Router.plan` does it and returns what to send;
+`packages/qcompass-router/README.md` lists the five transforms, what each needs and
+what it costs. Run it in a worker, not in an API request: some take minutes.
+
+Hand `enqueue_qpu_job` the transformed circuit and
+`error_mitigation_config(decision)`. The queue keeps both, so every attempt sends the
+same circuit, and the run's provenance says which transforms ran, with the depth
+before and after, the error they may add and the shots they cost. A transform that did
+nothing is listed too, with the reason. A program of several circuits is several jobs;
+putting their results together is up to the caller (`Program.expectation_values`).
+
 ## Money
 
 `QCOMPASS_MAX_LIVE_SPEND_USD` is what all live jobs together may be sent for, over the

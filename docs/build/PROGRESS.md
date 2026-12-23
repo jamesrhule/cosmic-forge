@@ -36,9 +36,9 @@ Statuses: DONE | IN-PROGRESS | CI-PENDING | BLOCKED-ON-JAMES:<x> | OPEN-WITH-GAP
 | W2 | P2-01 | BLOCKED-ON-JAMES | evidence/P2-01.md | All seven adapters submit, poll, cancel and read back through the real SDKs, inside a cumulative spending cap (default 0) and at most once. No job of ours has run at a provider: 0 of 8 live recordings. Closes with the keys in the GitHub environment `live` and one run of live-providers.yml |
 | W2 | P2-02 | BLOCKED-ON-JAMES | evidence/P2-02.md | Prices with named sources, hourly reconciliation of what a job cost, a quarterly review of the price seed. The live half needs the same keys and the invoices of Braket, QuEra, IQM and Pasqal |
 | W2 | P2-03 | DONE | evidence/P2-03.md | A daily job reads each provider’s calibration into Postgres; the drift gate is replayed on 1,027 recorded device-days. No provider has been read by us yet |
-| W2 | P2-04 | OPEN | | |
-| W2 | P2-05 | OPEN | | |
-| W2 | P2-06 | OPEN | | |
+| W2 | P2-04 | DONE | evidence/P2-04.md | Five circuit transforms run on the real add-ons, each measured after Qiskit’s own compiler and recorded with its error bound and its cost in shots; mpf shortens the three bench circuits from 123, 242, 642 to 33, 62, 162 two-qubit layers at 83 times the shots |
+| W2 | P2-05 | DONE | evidence/P2-05.md | FeMoco and Schwinger plans from formulas in papers that were read, run through Microsoft’s estimator on this machine or a labelled closed form. The estimator is gone from Azure’s SDK. Four measured gaps in the evidence |
+| W2 | P2-06 | DONE | evidence/P2-06.md | Full CI, DMRG (quimb; block2 as a separate GPL process) and AFQMC agree on H2 and LiH, and none believes one start: PySCF’s own full CI had stopped 48 mHa above the ground state of C2 |
 | W2 | P4-03 | DONE | evidence/P4-03.md | Every domain has its own Result, visualizer and Research table; no coming-online card is left. Six panels had invalid colours |
 | W2 | P4-04 | DONE | evidence/P4-04.md | Cosmology runs are drawn from the engine’s own output, baked to Zarr; the page shows served numbers only, checked against the store. The three F1 fixtures are engine output with η_B refused |
 | W2 | P4-05 | DONE | evidence/P4-05.md | Two runs side by side with their phases aligned, live frames of a running job (p95 49 ms in CI), the published detector curves of arXiv:2002.04615 checked against their noise data, a ten-minute soak |
@@ -212,7 +212,7 @@ LOW and NIT items no review round is started for (LOOP §5.4). The first lane of
 | g1api-prompt-tools | LOW | The agent system prompt names tools that cannot be called (stream_run, scan_parameters). | W3, P5-01 | OPEN |
 | cite-guard-audit | LOW | test_citations.py covers neither bibliography.json audit refs, nor the ids m7_infer/audit.py attaches to runs, nor a new literature table file. | W2, first lane | FIXED `9bca9cd` |
 | cite-cuore-sigma | LOW | The literature sheet gives a sigma distance between the 1+1D toy rate and CUORE, which measure different systems. | W2, P4-03 | FIXED (viz) |
-| cite-n2-target | LOW | The N2 bench target -109.276 Ha has no source, and the plugin result is 3.1 mHa away against a tolerance of 1.6 mHa. | W2, P2-06 | OPEN |
+| cite-n2-target | LOW | The N2 bench target -109.276 Ha has no source, and the plugin result is 3.1 mHa away against a tolerance of 1.6 mHa. | W2, P2-06 | FIXED `68698ad` |
 | cite-comments | NIT | Comments in qfull-condmat (-0.4438 for 1/4 - ln 2 = -0.4431) and qfull-chemistry (uncited CCCBDB credits). | W2, first lane | FIXED `9bca9cd` |
 | g1api-surrogate | LOW | validate_config and POST /api/runs still answer 500 for half a surrogate pair (mcp_server.py, server.py). | W2, first lane | FIXED `9bca9cd` |
 | g1api-verdict-502 | LOW | A verdict report whose criteria are not mappings answers 500 instead of 502, and a hand-written file with a verdicts key counts as the pipeline report (contract_routes.py). | W2, first lane | FIXED `9bca9cd` |
@@ -264,14 +264,14 @@ LOW and NIT items no review round is started for (LOOP §5.4). The first lane of
 | hz-memo-digits | NIT | Two memo numbers are a literal or carry one digit more than the source (memo.py). | W2, lane physics (P1-08) | FIXED (physics) |
 | base-down-alone | LOW | Rolling back and re-applying 20261221100100 alone reopens the first-admin claim, and 20261221100200 alone the old invitation policy; their downs should refuse while the newer migration is applied. | W3, first lane | OPEN |
 | base-down-vouches | LOW | The down of 20261130100000 vouches for every api run, one it had judged planted included, after an out-of-order rollback of 20261102120000. | W3, first lane | OPEN |
-| base-hep4-sentinel | LOW | With quimb installed, test_s_hep_4 passes although it compares nothing (packages/qfull-hep/.../test_s_hep_4.py), and the comment on --extra tn in ci.yml says otherwise. | W2, P2-06 | OPEN |
+| base-hep4-sentinel | LOW | With quimb installed, test_s_hep_4 passes although it compares nothing (packages/qfull-hep/.../test_s_hep_4.py), and the comment on --extra tn in ci.yml says otherwise. | W2, P2-06 | FIXED `68698ad` |
 | base-known-gap-frame | LOW | The known-gap job is green for any AssertionError, one raised inside the engine included (scripts/known_gap.py). | W2, P1-08 | FIXED (physics) |
 | base-runner-path | LOW | A relative QCOMPASS_GPL_RUNNERS_DIR or an interpreter that cannot run gives a bare OSError (gpl_runner.py). | W2, P1-06 | FIXED (P1-06) |
 | base-runner-orphan | LOW | The time limit of a GPL tool exists only in the client, so a killed client leaves the tool running (gpl_runner.py). | W2, P1-06 | FIXED (P1-06) |
 | base-readmes | NIT | The READMEs of qfull-gravity and qfull-statmech still call the packages placeholders; the docs site links to them. | W3, first lane | OPEN |
 | base-dockerfile-comment | NIT | A build comment in docker/Dockerfile.cpu names antlr4, which the image no longer has. | W2, P1-06 | FIXED (P1-06) |
 | rb-mis-edges | LOW | The list of MIS edges has no length limit, so a 1 MB body costs 1.3 s of CPU to refuse (qfull_amo/manifest.py); limit every unbounded list of the plugin models. | W3, first lane | OPEN |
-| rb-ccsd-one-electron | LOW | CCSD(T) with no pair to excite or no empty orbital uses a run and ends in an internal error (qfull_chem/classical.py). | W2, P2-06 | OPEN |
+| rb-ccsd-one-electron | LOW | CCSD(T) with no pair to excite or no empty orbital uses a run and ends in an internal error (qfull_chem/classical.py). | W2, P2-06 | FIXED `68698ad` |
 | rb-wrapped-key | NIT | The last short line of a key wrapped over lines stays in the log (memory/store.py). | W3, first lane | OPEN |
 | rb-surrogate-scan | NIT | Saving a scan with half a surrogate pair is refused with a message about nesting (qcompass_routes.py). | W3, first lane | OPEN |
 | rb-s6-record | NIT | The citation record of check S6 contradicts its corrected docstring (backend/tests/data/citations.json). | W2, P1-07 | FIXED (physics) |
@@ -286,6 +286,9 @@ LOW and NIT items no review round is started for (LOOP §5.4). The first lane of
 | r4-3-load | LOW | test_r4_3_one_tenant_cannot_hold_every_slot depends on machine load: it holds a compile for 4 s of the product’s 10 s limit and failed that way in four lanes; never yet in CI. | W2, coordinator | FIXED |
 | viz-dead-socket | LOW | When a viewer that takes nothing is given up after 60 s, the handler ends but the TCP connection stays until TCP gives up, with up to 2.8 MB unsent (viz_routes.py). docs/protocol.md should say so, or the transport be aborted. | W3, first lane | OPEN |
 | phys-high-escalation | LOW | At high, a mode whose β² is above about 1e3 still escalates to 50 digits, about 20 s a mode (21 minutes for a run at xi = 1.38e8). | W3, first lane | OPEN |
+| sci-worker-oom | LOW | A job that hits its memory limit inside OpenBLAS ends as JOB_CRASHED and not as JOB_OUT_OF_MEMORY, because OpenBLAS prints its message and exits with 1 (worker.py). test_worker_memory failed that way in two local runs. | W3, first lane | OPEN |
+| sci-own-gate-names | LOW | A gate that an OpenQASM source defines itself under a standard name gets the standard meaning (providers/circuits.py): gate h a { U(pi,0,pi) a; } is sent as a Hadamard gate. Refuse such a source. Before a public route for quantum jobs. | W3, P2-08 | OPEN |
+| sci-sqd-fci | LOW | quantum_sqd.py still calls full CI with one start, which can stop in an excited state; its energy is not shown today. | W3, P2-07 | OPEN |
 
 ## Gate 0 status (W0 PR #3, head 5afedb5)
 - [x] MERGE-MAP accounts for every conflicted file (50/50).

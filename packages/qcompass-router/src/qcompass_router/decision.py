@@ -49,26 +49,50 @@ class RouterRequest(BaseModel):
 BackendRequest = RouterRequest
 
 
-TransformName = Literal["aqc_tensor", "mpf", "obp", "cutting"]
+TransformName = Literal["aqc_tensor", "mpf", "obp", "cutting", "pytket"]
 
 
 class TransformRecord(BaseModel):
-    """Record of one transform applied during routing.
+    """What one transform did to a circuit, or why it did nothing.
 
-    ``depth_before`` / ``depth_after`` / ``runtime_ms`` come from the
-    router-branch 6B record and are measured by every transform via
-    :mod:`qcompass_router.transforms._common`.
+    Every number is measured, by :mod:`qcompass_router.transforms._common`,
+    which also says what the depths count: ``depth_*`` is the deepest circuit as
+    the adapters send it, ``compiled_*`` the same after Qiskit's default compiler.
+    Without Qiskit there is no compiled depth (0) and ``depth_*`` counts the lines of
+    a QASM text.
     """
 
     model_config = ConfigDict(extra="forbid")
 
     name: TransformName
     parameters: dict[str, float | int | str | bool] = Field(default_factory=dict)
-    fidelity_loss: float = 0.0
+    applied: bool = Field(
+        default=False, description="Whether the program changed. If not, `notes` says why.",
+    )
+    fidelity_loss: float = Field(
+        default=0.0, description="1 - fidelity with the state of the circuit given, as reached.",
+    )
+    error_bound: float | None = Field(
+        default=0.0, description=(
+            "How far the transform can move an expectation value, for the observable it moves "
+            "most; null when there is no bound."
+        ),
+    )
+    sampling_overhead: float = Field(
+        default=1.0, description="Factor on the shots for the same statistical error.",
+    )
+    circuits: int = Field(default=1, description="How many circuits have to run.")
     notes: str = ""
     depth_before: int = 0
     depth_after: int = 0
+    two_qubit_depth_before: int = 0
+    two_qubit_depth_after: int = 0
+    compiled_depth_before: int = 0
+    compiled_depth_after: int = 0
+    compiled_two_qubit_depth_before: int = 0
+    compiled_two_qubit_depth_after: int = 0
     runtime_ms: float = 0.0
+    versions: dict[str, str] = Field(default_factory=dict)
 
 
 class RoutingDecision(BaseModel):

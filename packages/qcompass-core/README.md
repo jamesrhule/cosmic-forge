@@ -20,7 +20,7 @@ backend routing, classical reference adapters) lives here so every
 | `Simulation`, `QProvider`, `QBackend`, `QEstimator` | PEP 544 protocols. |
 | `get_simulation`, `list_domains`, `register` | Plugin registry over `qcompass.domains` entry points. |
 | `Router`, `get_backend`, `available_backends` | M14 backend routing. |
-| `FCIDUMP`, `read_fcidump`, `SpinHamiltonian` | M11 Hamiltonian inputs. |
+| `FCIDUMP`, `read_fcidump`, `SpinHamiltonian`; in `m11_hamiltonians` a reader and a writer for each file format, and `read_operators` | M11 Hamiltonian inputs. |
 | `StubEstimator`, `AzureMicrosoftEstimatorAdapter`, `QREChemAdapter`, `TFermionAdapter` | M12 estimator adapters. |
 | `PySCFAdapter`, `Block2Adapter`, `QuimbAdapter`, `IpieAdapter` | M13 classical reference adapters. |
 
@@ -45,18 +45,29 @@ group; tests can also `register("name", cls)` programmatically.
 ## Optional extras
 
 ```bash
-pip install qcompass-core[chem]      # PySCF (block2 DMRG is not installed, see below)
+pip install qcompass-core[chem]      # PySCF
 pip install qcompass-core[tn]        # quimb tensor networks
 pip install qcompass-core[afqmc]     # ipie AFQMC
 pip install qcompass-core[ibm]       # qiskit + qiskit-aer + IBM runtime
-pip install qcompass-core[azure]     # azure-quantum (Microsoft QRE)
-pip install qcompass-core[research]  # vendored research adapters (TFermion, QREChem)
+pip install qcompass-core[azure]     # azure-quantum
+pip install qcompass-core[ft]        # Microsoft Quantum Resource Estimator, run locally (qdk)
 ```
 
-block2 (`Block2Adapter`) is GPL-3.0-only, so no QCompass extra installs it
-(PLAN R11). The separate-process DMRG runner is delivered by P2-06. Until
-then, if you install pyblock2 yourself, `Block2Adapter` imports it into your
-own process. See `docs/qcompass/optional-backends.md`.
+block2 (`Block2Adapter`) is GPL-3.0-only, so no QCompass extra or image has it
+(PLAN R11). It runs in a separate process from its own environment, which
+`gpl-runners/README.md` says how to install. `Block2Adapter(fallback=QuimbAdapter())`
+computes with quimb where that is missing, and `metadata["computed_by"]` says so.
+
+PySCF, block2, quimb and ipie solve the same Hamiltonian for the same molecule
+(`{"atom": ..., "basis": ..., "charge": ..., "spin": ..., "active_space": ...}`)
+or for an `FCIDUMP` (`{"fcidump": ...}`). `tests/test_m13_cross_check.py`
+compares them on H₂ and LiH. AFQMC in ipie is the one that is not exact: its
+energy has a statistical error and a bias.
+
+QREChem's and TFermion's formulas are part of the package (Apache-2.0,
+adapted at pinned commits, see `NOTICE` in the repository), so
+`QREChemAdapter` and `TFermionAdapter` need no extra. `[research]` is empty
+and stays for compatibility.
 
 Adapters with absent extras raise `ResourceEstimationError` /
 `ClassicalReferenceError` / `BackendUnavailableError` rather than

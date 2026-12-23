@@ -47,7 +47,8 @@ COPY supabase/migrations supabase/migrations
 # The API, the worker and every domain plugin, without dev tooling.
 # NumbaQuadpack, which the ulysses wheel brings along, states no licence (NOTICE).
 ARG QPU=
-RUN uv sync --frozen --no-dev --all-packages --extra qcompass --extra viz --extra boltzmann --extra cosmo ${QPU} \
+RUN uv sync --frozen --no-dev --all-packages --extra qcompass --extra viz --extra boltzmann --extra cosmo --extra ft --extra tn --extra afqmc \
+    --extra transforms ${QPU} \
     && rm -r /opt/qcompass/.venv/lib/python3.12/site-packages/NumbaQuadpack \
     && rm -rf /root/.cache
 

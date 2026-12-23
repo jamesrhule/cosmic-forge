@@ -15,7 +15,7 @@ Ab-initio nuclear / 0νββ domain plugin for QCompass. Module:
 | Path | Backend | Module | Extra |
 |---|---|---|---|
 | Classical | numpy ED for ≤ 8 sites | `classical.py` | base |
-| Classical (DMRG, > 8 sites) | block2 — GPL-3.0, so no extra installs it; separate-process runner delivered by P2-06 (until then a pyblock2 you install yourself is imported in-process) | `classical.py` | `[classical]` (empty) |
+| Classical (DMRG, > 8 sites) | not wired yet (P2-10): block2 in a separate process or quimb, through `qcompass-core` | `classical.py` | `[classical]` (empty) |
 | Quantum (preferred) | IonQ Forte via amazon-braket-sdk | `quantum_ionq.py` | `[ionq]` |
 | Quantum (fallback) | IBM Heron via qiskit-ibm-runtime | `quantum_ibm.py` | `[ibm]` |
 | Shell model | pyNSMC / nushellx (vendored on demand) | placeholder | `[shellmodel]` |
@@ -32,5 +32,5 @@ Must NOT import from `ucgle_f1` or any other `qfull_*`. Enforced by
 | S-nuc-1 | 0νββ toy L=4: ground-state energy matches dense ED to 1e-10 |
 | S-nuc-2 | Half-filled occupancy is consistent with the toy charge sector |
 | S-nuc-3 | Two-body NCSM matrix element is finite and antisymmetric in (i, j) |
-| S-nuc-4 | block2 DMRG path skipped cleanly when pyblock2 absent |
+| S-nuc-4 | 0νββ toy L=8: dense ED agrees with DMRG in quimb; a longer chain is refused |
 | S-nuc-5 | ProvenanceRecord present + `model_domain: "1+1D_toy"` flagged for 0νββ |

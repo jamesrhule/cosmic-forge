@@ -14,6 +14,8 @@ from typing import Any
 from .classical import compute_reference
 from .manifest import CondMatProblem
 
+KERNEL = "phase1_placeholder_analog"
+
 
 @dataclass
 class AnalogOutcome:
@@ -56,7 +58,7 @@ def _run_kernel(problem: CondMatProblem) -> tuple[float, dict[str, Any]]:
     _ = bloqade
     classical = compute_reference(problem)
     return classical["energy"], {
-        "kernel": "phase1_placeholder_analog",
+        "kernel": KERNEL,
         "kind": problem.kind,
         "shots": problem.shots,
     }

@@ -3,8 +3,8 @@ name: N2 / cc-pVDZ CCSD(T)
 domain: chemistry
 kind: bundled_manifest
 description: |
-  N2 / cc-pVDZ at equilibrium (1.0975 Å). CCSD(T) reference;
-  tolerance is chemical accuracy (1.6 mHa).
+  N2 / cc-pVDZ at 2.118 bohr (1.1207973 Å), the bond length of the
+  published benchmarks. CCSD(T), all electrons correlated.
 qcompass_simulation: chemistry
 payload_inline:
   molecule: N2
@@ -16,17 +16,19 @@ payload_inline:
   seed: 0
   geometry: |
     N 0 0 0
-    N 0 0 1.0975
+    N 0 0 1.1207973
   charge: 0
   spin: 0
 budget:
   metric: classical_energy
-  target: -109.276
-  tolerance: 1.6e-3
+  target: -109.28030
+  tolerance: 1.0e-4
   relative: false
   notes: >-
-    Not a literature value: we found no source for this target. PySCF
-    2.14.0 CCSD(T) at this geometry gives -109.27912 Ha with all
-    electrons correlated, as the plugin runs it (3.1 mHa lower, outside
-    the tolerance), and -109.27523 Ha with the two core orbitals frozen.
-references: []
+    CCSD(T) in Table III of Liu and Clark, arXiv:2502.18843, as printed.
+    PySCF 2.14.0 gives -109.280305 Ha, and the same table's RHF and CCSD
+    energies to every digit. For the full-CI limit of this basis see
+    arXiv:1902.04592, Table 5: -109.282173 Ha.
+references:
+  - "2502.18843"
+  - "1902.04592"

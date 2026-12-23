@@ -1,0 +1,18 @@
+# Never part of a QCompass package, extra, lock or image (PLAN R11).
+[project]
+name = "gpl-runner-block2"
+version = "0"
+requires-python = "==3.12.*"
+# On x86-64, block2's wheel asks for Intel MKL and its OpenMP (proprietary, free of charge); its aarch64 wheel,
+# whose metadata a lock takes for every platform, does not. So they are named here.
+dependencies = [
+  "block2==0.5.4",
+  "mkl==2024.2.2; platform_machine == 'x86_64'",
+  "intel-openmp==2024.2.1; platform_machine == 'x86_64'",
+]
+
+[tool.uv]
+package = false
+
+[tool.qcompass-runner]
+strong-copyleft = ["block2"]

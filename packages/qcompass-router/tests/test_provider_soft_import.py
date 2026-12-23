@@ -7,6 +7,8 @@ that PROMPT 6A's package import never crashes on a minimal env.
 
 from __future__ import annotations
 
+import sys
+
 import pytest
 
 from qcompass_router import (
@@ -51,15 +53,15 @@ def test_list_providers_returns_nine() -> None:
     }
 
 
-def test_list_backends_raises_when_sdk_absent_for_local_aer() -> None:
-    """If qiskit-aer is genuinely missing the adapter must report so.
+def test_list_backends_raises_when_sdk_absent_for_local_aer(monkeypatch: pytest.MonkeyPatch) -> None:
+    """If qiskit-aer is missing the adapter must report so.
 
     The adapter itself doesn't raise on list_backends() (it only
     returns the static descriptor). But submit() raises ImportError
     cleanly.
     """
+    monkeypatch.setitem(sys.modules, "qiskit_aer", None)
     aer = LocalAerAdapter()
-    if aer.is_available():
-        pytest.skip("qiskit-aer installed locally; skip the absent-SDK branch.")
-    with pytest.raises((ImportError, NotImplementedError)):
+    assert aer.is_available() is False
+    with pytest.raises(ImportError, match=r"qcompass-router\[ibm\]"):
         aer.submit(circuit=object(), shots=1, backend="aer_simulator")

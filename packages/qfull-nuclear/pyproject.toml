@@ -22,9 +22,8 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-# block2 (pyblock2, GPL-3.0-only): no extra installs it (PLAN R11). The
-# separate-process DMRG runner is delivered by P2-06 (used by P2-10); until
-# then, a pyblock2 you install yourself is imported into your own process.
+# block2 (GPL-3.0-only): no extra installs it (PLAN R11). It runs in a separate
+# process, from gpl-runners/block2 in the repository; P2-10 will use it.
 # The extra stays (empty) so `pip install qfull-nuclear[classical]` keeps
 # working.
 classical = []
@@ -71,7 +70,6 @@ warn_unused_ignores = true
 
 [[tool.mypy.overrides]]
 module = [
-  "block2.*", "pyblock2.*",
   "qiskit.*", "qiskit_aer.*", "qiskit_ibm_runtime.*",
   "braket.*",
   "pynsmc.*", "nushellx.*",
@@ -85,6 +83,5 @@ asyncio_default_fixture_loop_scope = "function"
 markers = [
   "slow: long-running test",
   "s_audit: per-domain S-nuc-* audit",
-  "needs_block2: requires pyblock2",
   "needs_qiskit: requires qiskit",
 ]

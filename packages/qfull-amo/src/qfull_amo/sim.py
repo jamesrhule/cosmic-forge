@@ -11,6 +11,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal
 
+from qcompass_core import quantum_path
+
 from .classical import compute_reference
 from .manifest import AMOProblem
 from .quantum_analog import run_analog
@@ -107,6 +109,7 @@ class AMOSimulation:
             quantum_energy = pul.quantum_energy
             metadata = pul.metadata
 
+        quantum_energy = quantum_path.quantum_energy(path, metadata, quantum_energy)
         sidecar_path, provenance = self._write_provenance(
             instance,
             classical_hash=classical_hash,

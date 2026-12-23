@@ -1,20 +1,8 @@
-"""LQCD-HDF5 schema stub.
+"""LQCD-HDF5: lattice-QCD operators in one HDF5 file.
 
-PROMPT 0 v2 mandates a third Hamiltonian input alongside FCIDUMP
-(electronic-structure) and spin-JSON (lattice models): an HDF5
-schema for lattice-QCD operators. The schema is intentionally a
-stub at v0.1.0 — the consumer that needs it (qfull-hep's
-SC-ADAPT-VQE path beyond the Schwinger toy) will land the real
-parser in a later prompt.
-
-Today the module exposes:
-
-  - :class:`LQCDHDF5Schema` — Pydantic v2 envelope describing an
-    on-disk HDF5 file.
-  - :func:`read_lqcd_hdf5` — opens the HDF5 file lazily (h5py
-    soft-imported) and returns a populated schema. Raises
-    :class:`HamiltonianFormatError` when the dataset names or
-    shapes are missing.
+The third Hamiltonian input beside FCIDUMP (electronic structure) and
+spin-JSON (lattice models). The layout is QCompass's own (:mod:`_hdf5`): we
+know of no community standard for operators in HDF5.
 """
 
 from __future__ import annotations
@@ -25,6 +13,9 @@ from typing import Any
 from pydantic import BaseModel, ConfigDict, Field
 
 from ..errors import HamiltonianFormatError
+from . import _hdf5
+
+_KIND = "lqcd"
 
 
 class LQCDHDF5Schema(BaseModel):
@@ -47,55 +38,22 @@ class LQCDHDF5Schema(BaseModel):
 
 
 def read_lqcd_hdf5(path: str | Path) -> LQCDHDF5Schema:
-    """Read the structural metadata of an LQCD HDF5 file.
+    """Read the descriptor; ``operator_keys`` names the operators in the file.
 
-    Stub implementation: validates that the file exists, that h5py
-    is importable, and returns whatever metadata attributes happen
-    to live on the root group. Full operator parsing lands when
-    qfull-hep needs it.
+    :func:`~qcompass_core.m11_hamiltonians.read_operators` reads their values.
     """
-    p = Path(path)
-    if not p.exists():
-        msg = f"LQCD-HDF5 file not found: {p}"
+    attributes, names, metadata = _hdf5.read_attributes(path, _KIND)
+    shape = attributes.get("lattice_shape")
+    if not isinstance(shape, list) or len(shape) != 4 or min(shape) < 1:
+        msg = f"lattice_shape must be a 4-tuple of site counts (Nt, Nx, Ny, Nz); {path} has {shape!r}"
         raise HamiltonianFormatError(msg)
-    try:
-        import h5py  # type: ignore[import-not-found]
-    except ImportError as exc:  # pragma: no cover - h5py is a base dep
-        msg = (
-            "h5py is required to read LQCD-HDF5; install qcompass-core "
-            "(h5py is a base dependency)."
-        )
-        raise HamiltonianFormatError(msg) from exc
+    values = attributes | {"path": str(path), "operator_keys": names, "metadata": metadata}
+    return _hdf5.as_model(LQCDHDF5Schema, path, values)
 
-    try:
-        with h5py.File(str(p), "r") as f:
-            attrs = dict(f.attrs)
-            keys = list(f.keys())
-    except (OSError, ValueError) as exc:
-        msg = f"Could not open LQCD-HDF5 file {p}: {exc}"
-        raise HamiltonianFormatError(msg) from exc
 
-    # Best-effort population — the schema's defaults cover anything
-    # the file omits at this stub stage.
-    lattice_shape_raw = attrs.get("lattice_shape", (0, 0, 0, 0))
-    try:
-        lattice_shape = tuple(int(x) for x in lattice_shape_raw)  # type: ignore[arg-type]
-    except (TypeError, ValueError) as exc:
-        msg = f"Bad lattice_shape attr in {p}: {lattice_shape_raw!r}"
-        raise HamiltonianFormatError(msg) from exc
-    if len(lattice_shape) != 4:
-        msg = f"lattice_shape must be 4-tuple; got {lattice_shape}"
-        raise HamiltonianFormatError(msg)
-
-    return LQCDHDF5Schema(
-        path=str(p),
-        lattice_shape=lattice_shape,
-        gauge_group=str(attrs.get("gauge_group", "SU(3)")),
-        quark_action=str(attrs.get("quark_action", "Wilson")),
-        n_flavors=int(attrs.get("n_flavors", 2)),
-        operator_keys=keys,
-        metadata={
-            k: (v.tolist() if hasattr(v, "tolist") else v)
-            for k, v in attrs.items()
-        },
-    )
+def write_lqcd_hdf5(model: LQCDHDF5Schema, operators: _hdf5.Operators | None = None) -> None:
+    """Write the descriptor, its metadata and the operators' arrays to ``model.path``."""
+    attributes = {
+        name: getattr(model, name) for name in ("lattice_shape", "gauge_group", "quark_action", "n_flavors")
+    }
+    _hdf5.write(model.path, _KIND, attributes, model.metadata, operators)

@@ -165,9 +165,68 @@ Plus `test_boundary.py` for the import guard.
   (`public.router_calibration_daily` / `router_calibration_devices`;
   `CalibrationCache(engine)`, or `DATABASE_URL`); 7-day median + 3σ
   rejection, `CALIBRATION_DRIFT` when nothing else meets the request.
-- Transform stack: `qiskit-addon-aqc-tensor / mpf / obp /
-  cutting`. Each application adds a `TransformRecord` to
-  `RoutingDecision.transforms_applied`, which the calling
-  `Simulation.run()` propagates into
-  `ProvenanceRecord.error_mitigation_config`.
+- Transform stack: see "Circuit transforms".
 - Audit suite `A-router-1..6` enforcing the full contract.
+
+## Circuit transforms
+
+`apply_transforms(circuit, names, parameters=..., observables=...)` makes a circuit
+shallower or narrower before it is sent. The extra `transforms` installs what it
+needs, and the API and worker images have it.
+
+| Name | Library | Needs | Gives | Costs |
+|---|---|---|---|---|
+| `pytket` | pytket | | the same circuit with fewer gates | nothing |
+| `aqc_tensor` | qiskit-addon-aqc-tensor | better with an `ansatz`, a shallower circuit to start from | a circuit for almost the same state | the fidelity it records; minutes from about ten qubits |
+| `obp` | qiskit-addon-obp | `observables` | a shorter circuit, larger observables | at most `threshold` of error; more bases to measure |
+| `mpf` | qiskit-addon-mpf | `observables`, `family` (the circuit for any number of steps) and `steps` | several shallow circuits with weights | shots; no error bound |
+| `cutting` | qiskit-addon-cutting | `observables` | many narrow circuits | shots, exponentially in the number of cuts; some circuits measure before the end, which only the local simulator runs |
+
+`mpf` has to be the first and `cutting` the last. The result is a circuit where that
+is the whole answer, and otherwise a `Program`: run each of its `circuits()` and give
+the counts to `expectation_values()`. `Router.plan` returns the decision and this
+program; `Router.decide` returns the decision only.
+
+Every call returns one `TransformRecord` per transform.
+
+- `applied` is false when nothing changed, and `notes` says why: no observables, a
+  result that is not shallower, a fidelity that was not reached, cuts that are too
+  expensive. The circuit then comes back as it was given.
+- `depth_*` counts layers in the gates the adapters send, `compiled_*` after Qiskit's
+  own compiler at its default level. A gain in the first only is one a compiler makes
+  anyway. On the bench circuits that is all pytket gives.
+- `error_bound` is how far an expectation value can move, `sampling_overhead` the
+  factor on the shots, `fidelity_loss` what was measured, not what was asked for.
+
+`error_mitigation_config(decision)` puts the records into
+`ProvenanceRecord.error_mitigation_config`; `ucgle_f1.qpu_jobs.enqueue_qpu_job` takes
+it beside the transformed circuit, and the run's provenance keeps it.
+
+`docs/build/evidence/P2-04.md` has the measured depths; `scripts/transform_depths.py`
+measures them again.
+
+mpf, obp, cutting and qiskit-addon-utils are archived upstream at the beginning of
+2027, and aqc-tensor 0.3.2 is the last release under that name (it goes on as
+`qiskit-aqc`). They need Qiskit 2. The versions are pinned.
+
+## Fault-tolerant plans
+
+```python
+from qcompass_core import LogicalCounts
+from qcompass_router import surface_code_compile
+
+plan = surface_code_compile(LogicalCounts(100, toffoli_count=10**9))
+print(plan.provider, plan.physical_qubits, plan.wallclock_s, plan.logical_error_rate)
+```
+
+`surface_code_compile` also takes a Qiskit-style circuit. The physical
+numbers come from Microsoft's Quantum Resource Estimator, run on your
+machine (`qcompass-router[ft]`, no Azure account), and from a closed form
+when that has no answer: it is not installed, no code distance meets the
+error budget, or the run is longer than it can count. `provider` names the
+one that ran, `notes` says why the other did not and what was assumed.
+
+`qfull_chem.femoco_ft` and `qfull_hep.ft` compute the logical counts of
+FeMoco and of lattice QED (1+1D and 3+1D) from the formulas of the papers
+they cite. `ft.PINNED_TEST_VECTORS` holds what those papers print next to
+what is computed here, labelled.

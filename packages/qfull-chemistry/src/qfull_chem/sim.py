@@ -130,6 +130,9 @@ class ChemistrySimulation:
             msg = f"Unknown path: {path!r}"
             raise RuntimeError(msg)
 
+        from qcompass_core import quantum_path
+
+        quantum_energy = quantum_path.quantum_energy(path, metadata, quantum_energy)
         sidecar_path, provenance = self._write_provenance(
             instance,
             classical_hash=classical_hash,
