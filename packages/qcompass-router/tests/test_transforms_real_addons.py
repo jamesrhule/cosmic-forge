@@ -439,7 +439,8 @@ def test_random_circuits_keep_their_values_within_the_recorded_bound(seed: int) 
         ]
         names = [["pytket"], ["obp"], ["cutting"], ["obp", "pytket", "cutting"]][trial % 4]
         out, records = apply_transforms(circuit, names, observables=asked, parameters={
-            "obp": {"threshold": float(rng.choice([0.0, 0.01, 0.3]))}, "cutting": {"max_subcircuit_width": n - 1},
+            "obp": {"threshold": float(rng.choice([0.0, 0.01, 0.3]))},
+            "cutting": {"max_subcircuit_width": n - 1, "max_experiments": 100},
         })
         assert not any("failed" in r.notes for r in records), [r.notes for r in records]
         for record in records:
