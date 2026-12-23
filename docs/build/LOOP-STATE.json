@@ -1,5 +1,5 @@
 {
-  "closed": 31,
+  "closed": 32,
   "openFindings": [
     "base-down-alone",
     "base-down-vouches",
@@ -13,10 +13,6 @@
     "g1res-sqd-text",
     "p108-hilltop-default",
     "phys-high-escalation",
-    "phys1-quad-nan",
-    "phys1-treh-message",
-    "phys1-truncation",
-    "phys5-budget",
     "rb-ccsd-one-electron",
     "rb-mis-edges",
     "rb-surrogate-scan",
@@ -33,6 +29,6 @@
     "w2fe-owner-test",
     "w2fe-slow-listing"
   ],
-  "evidence": "63c5145b66f025b9db814f145db0adcb82f6365872a48d6633cb0506f720099b",
+  "evidence": "c38425a45c63533be7d4082011c9c66c2be000e0717a2cabcbd7731d8c32ba6c",
   "stall": 0
 }
