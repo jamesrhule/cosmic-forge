@@ -25,6 +25,7 @@ const HEADERS = {
   "X-Frame-Options": "DENY",
   "Strict-Transport-Security": "max-age=63072000",
   "X-Content-Type-Options": "nosniff",
+  ...(process.env.LONG ? { "X-Long-1": "x".repeat(9e4), "X-Long-2": "x".repeat(9e4) } : {}),
 };
 const STATUS = [[/^\\/$|^\\/(pricing|status)$/, 200], [/^\\/%ff$/, 400], [/^\\/\\//, 308], [/^\\/visualizer\\//, 307]];
 createServer((req, res) => {
@@ -94,6 +95,13 @@ describe("scripts/ssr_smoke.sh", () => {
       expect(run.status).toBe(1);
       expect(run.stdout).toContain(`headers ${path}: missing CSP frame-ancestors 'none'`);
     }
+  });
+
+  it("does not miss a header because grep found it early", () => {
+    // More than a pipe holds after the headers: what fed grep died of SIGPIPE every time.
+    const run = smoke({ LONG: "1" });
+    expect(run.stdout).not.toContain("missing");
+    expect(run.status).toBe(0);
   });
 
   it("refuses a port that something else answers on", async () => {

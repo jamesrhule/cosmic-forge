@@ -47,7 +47,7 @@ echo "── 1. image configuration"
 for img in "$API_IMAGE" "$WORKER_IMAGE"; do
   user="$(docker inspect --format '{{.Config.User}}' "$img")"
   [ -n "$user" ] && [ "${user%%:*}" != "0" ] && [ "${user%%:*}" != "root" ] || fail "$img runs as root ($user)"
-  docker inspect --format '{{json .Config.Healthcheck.Test}}' "$img" | grep -q healthz \
+  grep -q healthz <<<"$(docker inspect --format '{{json .Config.Healthcheck.Test}}' "$img")" \
     || fail "$img has no /healthz HEALTHCHECK"
   [ "$(docker run --rm --entrypoint id "$img" -u)" != "0" ] || fail "$img: id -u is 0"
   docker run --rm --entrypoint python "$img" -c \
@@ -77,10 +77,11 @@ docker run -d --name "$NAME-worker" "${common[@]}" -e "PORT=$WORKER_PORT" "$WORK
 wait_http "http://127.0.0.1:$WORKER_PORT/healthz" 90 || fail "worker /healthz did not answer"
 curl -fsS "http://127.0.0.1:$WORKER_PORT/healthz"; echo
 for _ in $(seq 60); do
-  docker logs "$NAME-worker" 2>&1 | grep -q "serving cpu" && break
+  # Not `docker logs | grep -q`: with pipefail that can fail although the line is there (ssr_smoke.sh).
+  grep -q "serving cpu" <<<"$(docker logs "$NAME-worker" 2>&1)" && break
   sleep 1
 done
-docker logs "$NAME-worker" 2>&1 | grep -q "serving cpu" || fail "worker never reported serving"
+grep -q "serving cpu" <<<"$(docker logs "$NAME-worker" 2>&1)" || fail "worker never reported serving"
 
 # Without ULYSSES every cosmology run would take M5's fallback, and nothing would fail (P1-05).
 docker run --rm "${common[@]}" --entrypoint python "$WORKER_IMAGE" -c '

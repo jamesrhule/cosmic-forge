@@ -117,18 +117,38 @@ def test_the_comparison_finds_a_changed_number_a_missing_field_and_a_changed_rea
 
 
 def test_a_residual_is_compared_on_the_scale_it_is_judged_by() -> None:
-    """Two of CI's runners gave S1 = 3.3e-16 and 4.4e-16, S5 = 1.81e-7 and 1.70e-7: rounding, both far below
-    their tolerances. Any other number, and a residual that has grown, is still a difference."""
+    """Two of CI's runners gave S1 = 3.3e-16 and 4.4e-16, S5 = 1.81e-7 and 1.70e-7, S3 = 4.9e-9 and
+    5.6e-9: rounding, far below their tolerances. Any other number, and a residual that has
+    grown, is still a difference."""
     run = _run("kawai-kim-natural")
     checks = {c["id"]: i for i, c in enumerate(run["audit"]["checks"])}
+    parts = {c["id"]: i for i, c in enumerate(run["eta_B"]["budget_components"])}
 
-    def after(check: str, value: float) -> list[str]:
+    def after(check: str, value: float, key: str = "value") -> list[str]:
         changed = json.loads(json.dumps(run))
-        changed["audit"]["checks"][checks[check]]["value"] = value
+        changed["audit"]["checks"][checks[check]][key] = value
+        return gen.differences("r", changed, run)
+
+    def budget(part: str, value: float) -> list[str]:
+        changed = json.loads(json.dumps(run))
+        changed["eta_B"]["budget_components"][parts[part]]["value"] = value
         return gen.differences("r", changed, run)
 
     assert after("S1", 4.440892098500626e-16) == after("S5", 1.7023668704500256e-07) == []
-    assert len(after("S1", 2e-14)) == len(after("S5", 1e-5)) == 1, "a residual that has grown"
-    for check in ("S2", "S3", "S6", "S9", "S10", "S13"):
+    assert after("S2", 1.9403573448240034e-08) == after("S3", 5.640238942561382e-09) == []
+    assert after("S4", 4.32587299314946e-12) == after("S7", 3.801048364948656e-11) == []
+    for check, grown in (("S1", 3e-14), ("S2", 6e-8), ("S3", 3e-6), ("S4", 3e-8), ("S5", 1e-5), ("S7", 3e-8)):
+        assert len(after(check, grown)) == 1, f"{check}: a residual that has grown"
+    for check in ("S6", "S9", "S10", "S13"):
         value = run["audit"]["checks"][checks[check]]["value"]
         assert len(after(check, value * 1.001)) == 1, f"{check} is a result, not a residual"
+
+    tolerance = run["audit"]["checks"][checks["S2"]]["tolerance"]
+    assert after("S2", tolerance * 1.03, "tolerance") == [] and len(after("S2", tolerance * 1.1, "tolerance")) == 1
+    assert len(after("S5", 1.0001 * 1.1e-4, "tolerance")) == 1, "a tolerance somebody chose"
+
+    assert budget("washout tolerance", 5.1427820557670145e-08) == budget("mode start", 1.2005798593062167e-06) == []
+    assert len(budget("washout tolerance", 2e-4)) == 1
+    for part in ("k grid", "UV end of the k band", "adiabatic order", "washout", "washout off shell", "neutrino masses"):
+        value = run["eta_B"]["budget_components"][parts[part]]["value"]
+        assert len(budget(part, value * 1.05)) == 1, f"{part} is a result, not a residual"

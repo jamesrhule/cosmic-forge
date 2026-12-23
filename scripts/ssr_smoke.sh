@@ -64,13 +64,15 @@ fi
 for entry in "${header_routes[@]}"; do
   r="${entry% *}"; want="${entry##* }"
   hdrs="$(curl -s -D - -o /dev/null "http://127.0.0.1:$PORT$r" | tr -d '\r')"
-  code="$(printf '%s\n' "$hdrs" | head -1 | cut -d' ' -f2)"
+  # Here-strings, not `printf | grep -q`: grep leaves at the first match, printf can then
+  # die of SIGPIPE, and with pipefail a header that is there counted as missing.
+  code="$(head -1 <<<"$hdrs" | cut -d' ' -f2)"
   missing=()
   [ "$code" = "$want" ] || missing+=("status $code, not $want")
-  printf '%s\n' "$hdrs" | grep -qi "^content-security-policy:.*frame-ancestors 'none'" || missing+=("CSP frame-ancestors 'none'")
-  printf '%s\n' "$hdrs" | grep -qi '^x-frame-options: DENY$' || missing+=("X-Frame-Options DENY")
-  printf '%s\n' "$hdrs" | grep -qi '^strict-transport-security: max-age=' || missing+=("HSTS")
-  printf '%s\n' "$hdrs" | grep -qi '^x-content-type-options: nosniff$' || missing+=("nosniff")
+  grep -qi "^content-security-policy:.*frame-ancestors 'none'" <<<"$hdrs" || missing+=("CSP frame-ancestors 'none'")
+  grep -qi '^x-frame-options: DENY$' <<<"$hdrs" || missing+=("X-Frame-Options DENY")
+  grep -qi '^strict-transport-security: max-age=' <<<"$hdrs" || missing+=("HSTS")
+  grep -qi '^x-content-type-options: nosniff$' <<<"$hdrs" || missing+=("nosniff")
   if [ "${#missing[@]}" -gt 0 ]; then
     echo "headers $r: missing $(IFS=,; echo "${missing[*]}")"
     fail=1

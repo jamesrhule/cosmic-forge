@@ -481,3 +481,6 @@ CI on `5bf471e` was red in three checks beside the nine rebaseline images.
 Corrected tests:
 
 - `backend/audit/agent/test_a7_qcompass_routes.py::test_visualization_endpoint_returns_typed_timeline`: old: a `hep` run (Schwinger, L = 4); new: a chemistry run (H₂, FCI). The assertions are the same but for the domain's name.
+- `backend/tests/viz/test_cosmology_fixtures.py::test_a_residual_is_compared_on_the_scale_it_is_judged_by`: old: S2 and S3 changed by 0.1 % must be found; new: they are residuals like S1 and S5, compared on the scale of their tolerance, and one that has grown is found. Since P1-08 their values are the distance from a second computation (4.9e-9 on one processor and 5.6e-9 on another, 1e-4 allowed), not the helicity asymmetry and F_GB themselves. The budget's parts are compared on the scale of the 0.5 % they are judged by. New assertions: ten.
+
+Also red once in CI, on the freeze branch: `scripts/ssr_smoke.sh` reported a header as missing that was there. With `pipefail`, `printf | grep -q` fails when grep leaves at its first match before printf has written everything. The scripts use here-strings now; "does not miss a header because grep found it early" failed every time on the old one.
