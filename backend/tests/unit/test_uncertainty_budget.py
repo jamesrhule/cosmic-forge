@@ -285,6 +285,15 @@ def test_the_plugins_manifest_carries_the_statement() -> None:
         CosmologyManifest.model_validate({**from_run_config(cfg).model_dump(), "inputUncertainties": {"x": 1.0}})
 
 
+def test_a_refused_statement_is_not_answered_at_many_times_its_length() -> None:
+    """0.64 MB of unknown inputs were answered with 10 MB."""
+    with pytest.raises(ValidationError) as refused:
+        _cfg({**{f"x{n}": 1.0 for n in range(1000)}, "y" * 5000: 1.0})
+    message = str(refused.value.errors()[0]["msg"])
+    assert "'x0'" in message and "and 996 more" in message and "known: " in message
+    assert len(refused.value.errors()) == 1 and len(message) < 1000
+
+
 def test_the_same_seed_gives_the_same_budget() -> None:
     stated = {"reheating.T_reh_GeV": 1.5e7, "couplings.theta_grav": 0.01}
     assert _inputs(stated, seed=5) == _inputs(stated, seed=5)

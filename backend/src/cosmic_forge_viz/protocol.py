@@ -1,14 +1,19 @@
-"""Wire format for the visualization streams.
+"""Wire format for the visualization streams (docs/protocol.md).
 
 Every WebSocket message is one binary envelope::
 
-    {"type": "header" | "frame" | "end" | "error",
+    {"type": "header" | "frame" | "stats" | "end" | "error",
      "seq": <int>, "tau": <float>, "payload": <dict>}
 
 encoded with ormsgpack when installed (JSON UTF-8 otherwise). For
 ``type == "frame"`` the payload is the frame dict
 (``BaseFrame.model_dump(mode="json")``). SSE uses the same messages
 with the type as the ``event:`` name — see :func:`sse_event`.
+
+Of a run that is still being computed (:mod:`.live`), a frame also has
+``"frame"``, its place in the timeline, and ``"at"``, the worker's clock
+(Unix seconds) when it was computed. A later frame of the same place
+replaces the earlier one.
 """
 
 from __future__ import annotations
@@ -18,7 +23,7 @@ from typing import Any, Literal
 
 from .schema import BaseFrame, frame_for_domain
 
-MessageType = Literal["header", "frame", "end", "error"]
+MessageType = Literal["header", "frame", "stats", "end", "error"]
 
 
 def _ormsgpack() -> Any | None:
@@ -39,8 +44,15 @@ def envelope(
     seq: int = 0,
     tau: float = 0.0,
     payload: dict[str, Any] | None = None,
+    frame: int | None = None,
+    at: float | None = None,
 ) -> dict[str, Any]:
-    return {"type": type_, "seq": seq, "tau": tau, "payload": payload or {}}
+    out: dict[str, Any] = {"type": type_, "seq": seq, "tau": tau, "payload": payload or {}}
+    if frame is not None:
+        out["frame"] = frame
+    if at is not None:
+        out["at"] = at
+    return out
 
 
 def encode(message: dict[str, Any]) -> bytes:

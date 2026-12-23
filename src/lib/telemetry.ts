@@ -130,6 +130,7 @@ export type TelemetryWarnScope =
   | "rate_limit_burst"
   | "email_verify_block"
   | "timeline_size_block"
+  | "detector_curve"
   | "status_probe";
 
 export function trackWarn(

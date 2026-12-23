@@ -85,6 +85,13 @@ def served_compute_classes() -> frozenset[str]:
     raw = os.environ.get("QCOMPASS_SERVED_CLASSES", "")
     return frozenset(c.strip() for c in raw.split(",") if c.strip()) or frozenset({"cpu"})
 
+# Live frames of a run (P4-05): what a row may be, as public.viz_live_frames checks it.
+# ``cosmic_forge_viz.live`` has the same numbers; they are here too because importing it
+# takes the worker and the API half a second, and the first frames would wait for that.
+LIVE_HEADER, LIVE_END = -1, -2
+LIVE_MAX_FRAMES = 4096
+LIVE_MAX_BYTES = 256 * 1024
+
 _SERVICE_CLAIMS = json.dumps({"role": "service_role"})
 
 
@@ -135,6 +142,8 @@ class RunRecord:
     completed_at: datetime | None
     # The client's runId, a per-tenant alias of ``id`` (round 2, c4/SEC-L2).
     client_run_id: str | None = None
+    # The kernel a domain run's stored result names; read by :meth:`JobQueue.list_runs` only.
+    result_method: str | None = None
 
 
 @dataclass(frozen=True)
@@ -289,7 +298,8 @@ class JobQueue:
         self, *, tenant_uuid: str, domain: str | None = None, limit: int = 100, offset: int = 0,
     ) -> list[RunRecord]:
         sql = (
-            f"select {self._RUN_COLUMNS} from public.runs "
+            f"select {self._RUN_COLUMNS}, (select rr.payload #>> '{{result,classical_method}}' "
+            f"from public.run_results rr where rr.run_id = runs.id) as result_method from public.runs "
             f"where tenant_id = cast(:tenant as uuid) and {self._API_RUN}"
         )
         params: dict[str, Any] = {"tenant": tenant_uuid, "limit": limit, "offset": offset}
@@ -439,7 +449,7 @@ class JobQueue:
                     "select (select payload ->> 'text' from public.job_events where run_id = :id "
                     "and tenant_id = cast(:tenant as uuid) and type = 'log' and payload ->> 'level' = 'error' "
                     "order by id desc limit 1), (select error from public.jobs where run_id = :id "
-                    "and tenant_id = cast(:tenant as uuid) order by created_at desc limit 1)"
+                    "and tenant_id = cast(:tenant as uuid) and kind <> 'viz.bake' order by created_at desc limit 1)"
                 ),
                 {"id": run.id, "tenant": run.tenant_id},
             ).one()
@@ -507,6 +517,145 @@ class JobQueue:
         with self._engine.connect() as conn:
             row = conn.execute(text(sql), params).mappings().first()
         return dict(row) if row else None
+
+    # ── baked timelines (P4-04) ───────────────────────────────────────
+
+    def request_bake(
+        self, run_id: str, tenant_uuid: str, source_path: str, *, job_id: str, worker_id: str, attempt: int,
+    ) -> str | None:
+        """Queue the bake of a run's timeline, while its own job's attempt holds the lease; the job id, or None.
+
+        Not a submission: no plan limit applies, and as its run is over it
+        doesn't count as one of the tenant's concurrent jobs (plans.py).
+        """
+        lease, params = self._lease_clause(run_id, job_id, worker_id, attempt)
+        with self._engine.begin() as conn:
+            row = conn.execute(
+                text(
+                    "insert into public.jobs (tenant_id, run_id, kind, payload, compute_class) "
+                    "select cast(:tenant as uuid), cast(:run as text), 'viz.bake', cast(:payload as jsonb), 'cpu' "
+                    "where true" + lease + " returning id::text"
+                ),
+                {"tenant": tenant_uuid, "run": run_id, "payload": _dumps({"source_path": source_path}), **params},
+            ).first()
+        return str(row[0]) if row else None
+
+    def save_timeline(
+        self, run_id: str, tenant_uuid: str, row: dict[str, Any], *, job_id: str, worker_id: str, attempt: int,
+    ) -> bool:
+        """The row of a baked timeline (``public.baked_timelines``); False when the lease is lost."""
+        lease, params = self._lease_clause(run_id, job_id, worker_id, attempt)
+        columns = ("storage_path", "read_token", "source_path", "bytes_size", "sha256", "frame_count")
+        with self._engine.begin() as conn:
+            res = conn.execute(
+                text(
+                    f"insert into public.baked_timelines (run_id, tenant_id, {', '.join(columns)}, manifest) "
+                    "select cast(:id as text), cast(:t as uuid), cast(:storage_path as text), "
+                    "cast(:read_token as text), cast(:source_path as text), cast(:bytes_size as bigint), "
+                    "cast(:sha256 as text), cast(:frame_count as integer), cast(:manifest as jsonb) where true"
+                    + lease + " on conflict (run_id) do update set "
+                    + ", ".join(f"{c} = excluded.{c}" for c in (*columns, "manifest")) + ", baked_at = now()"
+                ),
+                {"id": run_id, "t": tenant_uuid, **{c: row[c] for c in columns},
+                 "manifest": _dumps(row["manifest"]), **params},
+            )
+            if res.rowcount > 0:  # the live frames have done their work
+                conn.execute(text("delete from public.viz_live_frames where run_id = :id"), {"id": run_id})
+        return res.rowcount > 0
+
+    def timeline(self, run_id: str, *, tenant_uuid: str) -> dict[str, Any] | None:
+        """The baked timeline of one of the tenant's own runs."""
+        with self._engine.connect() as conn:
+            row = conn.execute(
+                text(
+                    "select b.storage_path, b.read_token, b.source_path, b.bytes_size, b.sha256, b.frame_count, "
+                    f"b.manifest from public.baked_timelines b join public.runs r on r.id = b.run_id "
+                    f"where b.run_id = :id and r.tenant_id = cast(:tenant as uuid) and r.{self._API_RUN}"
+                ),
+                {"id": run_id, "tenant": tenant_uuid},
+            ).mappings().first()
+        return dict(row) if row else None
+
+    # ── frames of a run that is being computed (P4-05) ────────────────
+
+    LIVE_KEPT = "1 hour"   # how long a live frame may outlive its run
+    LIVE_BATCH = 512       # rows of one read
+
+    def store_live(
+        self, run_id: str, messages: list[tuple[int, int, bytes]], *, job_id: str, worker_id: str, attempt: int,
+    ) -> bool:
+        """Store ``(slot, seq, message)`` rows of this attempt; False when the lease is lost.
+
+        A newer message of a slot replaces the older one, and an attempt what an
+        earlier one left. A header also takes away what is older than
+        :attr:`LIVE_KEPT`, of any run.
+        """
+        _, lease = self._lease_clause(run_id, job_id, worker_id, attempt)
+        newest = {slot: (seq, data) for slot, seq, data in sorted(messages, key=lambda m: m[1])}
+        with self._engine.begin() as conn:
+            if not conn.execute(text(f"select {self._LEASE}"), lease).scalar_one():
+                return False
+            conn.execute(
+                text("delete from public.viz_live_frames where run_id = :r and attempt < :a"),
+                {"r": run_id, "a": attempt},
+            )
+            if LIVE_HEADER in newest:
+                conn.execute(text(
+                    f"delete from public.viz_live_frames where created_at < now() - interval '{self.LIVE_KEPT}'"
+                ))
+            conn.execute(
+                text(
+                    "insert into public.viz_live_frames (run_id, attempt, slot, seq, message) "
+                    "select :r, :a, u.slot, u.seq, u.message from unnest("
+                    "cast(:slots as integer[]), cast(:seqs as bigint[]), cast(:messages as bytea[])"
+                    ") as u(slot, seq, message) "
+                    "on conflict (run_id, slot) do update set attempt = excluded.attempt, seq = excluded.seq, "
+                    "message = excluded.message, created_at = now()"
+                ),
+                {"r": run_id, "a": attempt, "slots": list(newest), "seqs": [s for s, _ in newest.values()],
+                 "messages": [m for _, m in newest.values()]},
+            )
+        return True
+
+    def live_frames(
+        self, run_id: str, *, tenant_uuid: str, after: tuple[int, int] = (0, 0),
+    ) -> list[tuple[int, int, int, bytes]]:
+        """``(attempt, slot, seq, message)`` of one of the tenant's own runs, newer than ``after`` = (attempt, seq)."""
+        with self._engine.connect() as conn:
+            rows = conn.execute(
+                text(
+                    "select f.attempt, f.slot, f.seq, f.message from public.viz_live_frames f "
+                    "join public.runs r on r.id = f.run_id "
+                    f"where f.run_id = :r and r.tenant_id = cast(:tenant as uuid) and r.{self._API_RUN} "
+                    f"and (f.attempt, f.seq) > (:a, :s) order by f.attempt, f.seq limit {self.LIVE_BATCH}"
+                ),
+                {"r": run_id, "tenant": tenant_uuid, "a": after[0], "s": after[1]},
+            ).all()
+        return [(int(a), int(slot), int(seq), bytes(m)) for a, slot, seq, m in rows]
+
+    def timeline_jobs(self, run: RunRecord) -> dict[str, dict[str, Any]]:
+        """The newest job of each side of a run's timeline: ``run`` computed the run (its
+        ``timeline`` says why there is none to bake), ``bake`` bakes it. Each has ``status``,
+        ``error`` and ``timeline``; a side without a job is left out."""
+        with self._engine.connect() as conn:
+            rows = conn.execute(
+                text(
+                    "select distinct on (kind = 'viz.bake') "
+                    "case when kind = 'viz.bake' then 'bake' else 'run' end as side, "
+                    "status::text as status, error, result ->> 'timeline' as timeline from public.jobs "
+                    "where run_id = :id and tenant_id = cast(:tenant as uuid) "
+                    "order by kind = 'viz.bake', created_at desc"
+                ),
+                {"id": run.id, "tenant": run.tenant_id},
+            ).mappings().all()
+        return {r["side"]: {k: r[k] for k in ("status", "error", "timeline")} for r in rows}
+
+    def tenant_tier(self, tenant_uuid: str) -> str | None:
+        with self._engine.connect() as conn:
+            return conn.execute(
+                text("select subscription_tier::text from public.tenants where id = cast(:t as uuid)"),
+                {"t": tenant_uuid},
+            ).scalar()
 
     def cancel_run(self, run_id: str) -> bool:
         """Cancel the run's open jobs; a running worker stops at its next heartbeat.
@@ -663,7 +812,7 @@ def _run(row: Any) -> RunRecord:
         id=row["id"], tenant_id=row["tenant_id"], status=row["status"], label=row["label"],
         config=dict(row["config"] or {}), created_at=row["created_at"],
         started_at=row["started_at"], completed_at=row["completed_at"],
-        client_run_id=row.get("client_run_id"),
+        client_run_id=row.get("client_run_id"), result_method=row.get("result_method"),
     )
 
 
@@ -685,6 +834,10 @@ def reset_queue() -> None:
 __all__ = [
     "COMPUTE_CLASSES",
     "JOB_KINDS",
+    "LIVE_END",
+    "LIVE_HEADER",
+    "LIVE_MAX_BYTES",
+    "LIVE_MAX_FRAMES",
     "TERMINAL_RUN_STATUSES",
     "Job",
     "JobEvent",

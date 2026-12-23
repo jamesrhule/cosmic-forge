@@ -205,7 +205,7 @@ from ..m2_scalar.natural import KK_N_E, kawai_kim_field, natural_phi_star
 from ..m2_scalar.potentials import RUN_CPU_ALLOWANCE, ScalarModel
 from ..m2_scalar.trajectory import Trajectory, field_taylor, solve_trajectory
 from ..m3_modes import CouplingSplines
-from ..m6_gw.primordial import X_START_SPECTRUM
+from ..m6_gw.primordial import SMOOTH_RATE, X_START_SPECTRUM, feature_rate
 
 # M3's conformal-time window (pipeline τ-grid): start, and end per precision.
 M3_TAU_START: float = -5.0
@@ -276,6 +276,8 @@ class CouplingArrays:
 
 # The largest relative error of F_GB from the first-order GB terms that is accepted.
 MAX_TRUNCATION = 1e-2
+# Samples of the second trajectory of ``sampling_error``, in units of the first's.
+SAMPLING_CHECK = 4
 
 
 @dataclass(frozen=True)
@@ -295,6 +297,7 @@ class TensorValidity:
     max_Delta: float        # largest |F_T − G_T|
     max_kg: float           # largest |k g|
     truncation: float       # relative error of F_GB from the first-order GB terms (module docstring)
+    sampling: float = 0.0   # relative error of F_GB from the trajectory's samples (``sampling_error``)
 
     def summary(self) -> str:
         return (f"smallest G_T {self.min_G_T:.4g}, F_T {self.min_F_T:.4g}; "
@@ -315,6 +318,10 @@ class TensorValidity:
             return (f"the first-order expansion in the Gauss–Bonnet coupling is too coarse: F_GB is "
                     f"wrong by about {100.0 * self.truncation:.3g} %, above the "
                     f"{100.0 * MAX_TRUNCATION:g} % accepted ({self.summary()})")
+        if not self.sampling <= MAX_TRUNCATION:
+            return ("the trajectory does not resolve a feature of the potential: with "
+                    f"{SAMPLING_CHECK} times as many samples F_GB changes by {100.0 * self.sampling:.3g} %, above the "
+                    f"{100.0 * MAX_TRUNCATION:g} % accepted")
         return None
 
 
@@ -468,6 +475,24 @@ def tensor_validity(arrays: CouplingArrays, k_modes: NDArray[np.float64], tau_st
             _gauss_bonnet_truncation(ar, band, window),
         ),
     )
+
+
+def sampling_error(potential: Potential, couplings: Couplings, arrays: CouplingArrays, k_modes: NDArray[np.float64],
+                   tau_start: float, tau_end: float) -> float:
+    """How far F_GB moves with :data:`SAMPLING_CHECK` times as many samples of the trajectory, relative.
+
+    0 without a feature in the coefficients: a smooth potential needs no second trajectory. The
+    rate of a feature cannot be judged from the samples alone, because one that turns more than
+    half a circle between two of them looks slower than it is.
+    """
+    if not np.any(feature_rate(arrays)[1] > SMOOTH_RATE):
+        return 0.0
+    finer = coupling_profile(potential, couplings, tau_start=tau_start, n_out=SAMPLING_CHECK * (arrays.N.size - 1) + 1).arrays
+    if finer is None:
+        return math.inf
+    one, other = (float(np.mean(np.abs(cs) ** 2 + np.abs(gb) ** 2)) for cs, gb, _ in (
+        first_order_beta(ar, np.asarray(k_modes, dtype=float), tau_start, tau_end) for ar in (arrays, finer)))
+    return abs(one / other - 1.0) if other > 0.0 else math.inf
 
 
 def kawai_kim_equivalents(phi: float, f_a: float, *, delta: float = -1.0,

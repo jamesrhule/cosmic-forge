@@ -8,17 +8,18 @@ touch the existing ``/v1/chat`` or ``/api/runs`` paths:
   POST  /api/qcompass/domains/{id}/runs
   GET   /api/qcompass/domains/{id}/runs/{run_id}
   GET   /api/qcompass/domains/{id}/runs/{run_id}/stream      (SSE)
-  GET   /api/qcompass/domains/{id}/runs/{run_id}/visualization
-  WS    /ws/qcompass/domains/{id}/runs/{run_id}/visualization
+  WS    /ws/qcompass/domains/{id}/runs/{run_id}/events
+
+  (a run's timeline: :mod:`.viz_routes`)
 
   GET   /api/scans
   GET   /api/scans/{scan_id}
   POST  /api/scans
   DELETE /api/scans/{scan_id}
 
-The handlers SOFT-IMPORT ``qcompass_core`` / ``qcompass_bench`` /
-``cosmic_forge_viz`` so the FastAPI app starts cleanly even when
-the optional packages aren't installed (the endpoints then 503).
+The handlers SOFT-IMPORT ``qcompass_core`` / ``qcompass_bench`` so the
+FastAPI app starts cleanly even when the optional packages aren't
+installed (the endpoints then 503).
 
 NOTE: this module deliberately does NOT use
 ``from __future__ import annotations`` — same reason as
@@ -50,7 +51,6 @@ from .api_models import (
     ScanEnvelope,
     ScanListResponse,
     SubmitRunResponse,
-    VisualizationResponse,
 )
 from sqlalchemy.exc import IntegrityError
 
@@ -58,8 +58,8 @@ from ..domain import ServiceError
 from ..jobs import TERMINAL_RUN_STATUSES, get_queue
 from ..m2_scalar.check import CompileCapacityError, compile_tenant
 from .auth import get_auth_store
-from .domain_results import public_payload, result_fields
-from .principal import Principal, authenticate_websocket, require_scope
+from .domain_results import generated_numbers, public_payload, result_fields
+from .principal import Principal, accept_websocket, authenticate_websocket, require_scope
 from .scans import ScanRecord, get_scan_registry
 from .settings import STREAM_TERMINAL_GRACE_SECONDS, StreamBound
 
@@ -97,7 +97,7 @@ def _ended_status(queue: Any, run_id: str, tenant_uuid: str) -> dict[str, Any] |
     return {"type": "status", "status": status, "at": at.isoformat()}
 
 
-def _short_domain(domain: str) -> str:
+def short_domain(domain: str) -> str:
     """Canonical short name for a path domain (short or full id); 404 otherwise."""
     # Return the allowlist's own string, never the caller's (CodeQL path taint).
     for short, full in _FULL_DOMAIN_ID.items():
@@ -139,15 +139,6 @@ def _sidecar_path(tenant: str, domain: str, run_id: str) -> Path:
             safe_component(domain, "domain"),
             f"{safe_component(run_id, 'run id')}.provenance.json",
         )
-    except UnsafePathError as exc:
-        raise HTTPException(400, str(exc)) from exc
-
-
-def _viz_dir(tenant: str, domain: str, run_id: str) -> Path:
-    """Viz output dir for a request-supplied run id; 400 if the id is unsafe."""
-    try:
-        safe_component(run_id, "run id")
-        return safe_join(_tenant_root(tenant), safe_component(domain, "domain"), "viz")
     except UnsafePathError as exc:
         raise HTTPException(400, str(exc)) from exc
 
@@ -295,29 +286,17 @@ def _problem_check(domain: str, manifest: dict) -> Any:
     return lambda: sim_cls().prepare(manifest)
 
 
-def _visualizer_tags(short: str, run: "wire.DomainRunResult") -> dict[str, Any]:
-    """The run's own model tags for its synthetic frames (gate-live-2).
-
-    The frames are synthetic, but what they say about the run's Hamiltonian
-    is shown as fact, so it comes from the run: from its result, or before it
-    has one from the problem it will run. A gravity run whose flag is unknown
-    counts as learned without a warning, which the visualizer withholds.
-    """
-    if short not in {"gravity", "nuclear"}:
-        return {}
-    source: Any = run.provenance
-    if "result" not in run.payload:
-        try:
-            source = _resolve_simulation(short)().prepare(run.payload.get("manifest")).problem
-        except Exception:  # noqa: BLE001 - no plugin here, or a problem it refuses
-            source = None
-    model_domain = getattr(source, "model_domain", None)
-    tags: dict[str, Any] = {"model_domain": model_domain} if model_domain else {}
-    if short == "gravity":
-        learned = getattr(source, "is_learned_hamiltonian", None)
-        tags["is_learned_hamiltonian"] = learned is not False
-        tags["provenance_warning"] = getattr(source, "provenance_warning", None)
-    return tags
+def stored_run(principal: Principal, short: str, run_id: str) -> Any:
+    """The caller's own run of that domain; 404 for any other id, 400 for an unsafe one."""
+    try:
+        safe_component(run_id, "run id")  # one id grammar for paths and rows
+    except UnsafePathError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    tenant = get_auth_store().resolve_tenant(principal.tenant_id)
+    rec = get_queue().get_run(run_id, tenant_uuid=tenant[0]) if tenant else None
+    if rec is None or rec.config.get("domain") != short:
+        raise HTTPException(404, f"no run {run_id!r} under {short!r}")
+    return rec
 
 
 # ── Domain + schema endpoints ────────────────────────────────────
@@ -352,7 +331,7 @@ def mount_qcompass_routes(app: FastAPI) -> None:
         response_model=ManifestJsonSchema,
     )
     def domain_schema(domain: str) -> dict:
-        domain = _short_domain(domain)
+        domain = short_domain(domain)
         sim_cls = _resolve_simulation(domain)
         if sim_cls is None:
             return {"$id": f"qcompass:{domain}", "type": "object"}
@@ -378,7 +357,7 @@ def mount_qcompass_routes(app: FastAPI) -> None:
         The simulation never runs inside the request: a worker claims the
         job, and progress streams from ``…/runs/{run_id}/stream``.
         """
-        domain = _short_domain(domain)
+        domain = short_domain(domain)
         require_usable_json(body)
         manifest = body.get("manifest") or body
         if not isinstance(manifest, dict):
@@ -466,7 +445,7 @@ def mount_qcompass_routes(app: FastAPI) -> None:
         domain: str, limit: int = Query(100, ge=1, le=500), offset: int = Query(0, ge=0, le=2**31 - 1),
         principal: Principal = Depends(read),
     ) -> list:
-        short = _short_domain(domain)
+        short = short_domain(domain)
         tenant = get_auth_store().resolve_tenant(principal.tenant_id)
         if tenant is None:
             return []
@@ -481,20 +460,10 @@ def mount_qcompass_routes(app: FastAPI) -> None:
                 status=_run_status(rec.status),
                 domain=_FULL_DOMAIN_ID[short],
                 created_at=rec.created_at.isoformat(),
+                synthetic=generated_numbers(rec.result_method),
             )
             for rec in records
         ]
-
-    def _stored_run(principal: Principal, short: str, run_id: str) -> Any:
-        try:
-            safe_component(run_id, "run id")  # one id grammar for paths and rows
-        except UnsafePathError as exc:
-            raise HTTPException(400, str(exc)) from exc
-        tenant = get_auth_store().resolve_tenant(principal.tenant_id)
-        rec = get_queue().get_run(run_id, tenant_uuid=tenant[0]) if tenant else None
-        if rec is None or rec.config.get("domain") != short:
-            raise HTTPException(404, f"no run {run_id!r} under {short!r}")
-        return rec
 
     def _read_run(short: str, rec: Any) -> wire.DomainRunResult:
         queue = get_queue()
@@ -505,13 +474,6 @@ def mount_qcompass_routes(app: FastAPI) -> None:
             queue.failure(rec),
         )
 
-    def _bake(viz: Any, principal: Principal, short: str, rec: Any) -> dict:
-        return viz.bake_synthetic(
-            short, rec.id,
-            out_dir=_viz_dir(principal.tenant_id, short, rec.id),
-            **_visualizer_tags(short, _read_run(short, rec)),
-        )
-
     @app.get(
         "/api/qcompass/domains/{domain}/runs/{run_id}",
         response_model=wire.DomainRunResult,
@@ -520,8 +482,8 @@ def mount_qcompass_routes(app: FastAPI) -> None:
     def get_run(
         domain: str, run_id: str, principal: Principal = Depends(read),
     ) -> wire.DomainRunResult:
-        short = _short_domain(domain)
-        return _read_run(short, _stored_run(principal, short, run_id))
+        short = short_domain(domain)
+        return _read_run(short, stored_run(principal, short, run_id))
 
     @app.get(
         "/api/qcompass/domains/{domain}/runs/{run_id}/stream",
@@ -531,8 +493,8 @@ def mount_qcompass_routes(app: FastAPI) -> None:
     async def stream_run(
         domain: str, run_id: str, principal: Principal = Depends(read),
     ) -> EventSourceResponse:
-        short = _short_domain(domain)
-        rec = await asyncio.to_thread(_stored_run, principal, short, run_id)
+        short = short_domain(domain)
+        rec = await asyncio.to_thread(stored_run, principal, short, run_id)
 
         async def gen() -> AsyncIterator[dict]:
             # Replay history first (v2 SSE spec), then tail the worker's
@@ -576,45 +538,6 @@ def mount_qcompass_routes(app: FastAPI) -> None:
 
         return EventSourceResponse(gen())
 
-    @app.get(
-        "/api/qcompass/domains/{domain}/runs/{run_id}/visualization",
-        response_model=VisualizationResponse,
-    )
-    def get_visualization(
-        domain: str, run_id: str, max_frames: int = 256,
-        principal: Principal = Depends(read),
-    ) -> dict:
-        try:
-            viz = importlib.import_module("cosmic_forge_viz.baker")
-            viz_schema = importlib.import_module("cosmic_forge_viz.schema")
-            downsample = importlib.import_module(
-                "cosmic_forge_viz.downsample",
-            )
-        except ImportError as exc:
-            raise HTTPException(
-                503, f"cosmic_forge_viz not installed: {exc}",
-            ) from exc
-        domain = _short_domain(domain)
-        # SEC-L4: only a run of the caller's tenant (404 otherwise, as for
-        # GET …/runs/{run_id}); nothing is written for an unknown id.
-        rec = _stored_run(principal, domain, run_id)
-        info = _bake(viz, principal, domain, rec)
-        raw = json.loads(Path(info["json_path"]).read_text())
-        timeline = viz_schema.VisualizationTimeline.model_validate(raw)
-        downsampled = downsample.target_count_decimate(
-            timeline.frames, max_frames,
-        )
-        return {
-            "run_id": timeline.run_id,
-            "domain": timeline.domain,
-            "schema_version": timeline.schema_version,
-            "n_frames": len(downsampled),
-            "frames": downsampled,
-            # B2 (R7): bake_synthetic until P4-04; labelled, never passed off as computed.
-            "synthetic": True,
-            "source": "synthetic-bake",
-        }
-
     @app.websocket("/ws/qcompass/domains/{domain}/runs/{run_id}/events")
     async def ws_run_events(websocket: WebSocket, domain: str, run_id: str) -> None:
         """The run's progress events over WebSocket (same rows as the SSE stream)."""
@@ -622,12 +545,12 @@ def mount_qcompass_routes(app: FastAPI) -> None:
         if principal is None:
             return
         try:
-            short = _short_domain(domain)
-            rec = await asyncio.to_thread(_stored_run, principal, short, run_id)
+            short = short_domain(domain)
+            rec = await asyncio.to_thread(stored_run, principal, short, run_id)
         except HTTPException:
             await websocket.close(code=1008)
             return
-        await websocket.accept()
+        await accept_websocket(websocket)
         queue = get_queue()
         after = 0
         bound = StreamBound()  # SF1: never poll forever
@@ -656,66 +579,6 @@ def mount_qcompass_routes(app: FastAPI) -> None:
                     await websocket.close(code=1000)
                     return
             await asyncio.sleep(0.2)
-
-    @app.websocket("/ws/qcompass/domains/{domain}/runs/{run_id}/visualization")
-    async def ws_visualization(
-        websocket: WebSocket, domain: str, run_id: str,
-    ) -> None:
-        # Same check as the HTTP routes (P3-04); closes 1008 on failure.
-        principal = await authenticate_websocket(websocket, "read")
-        if principal is None:
-            return
-        try:
-            viz = importlib.import_module("cosmic_forge_viz.baker")
-            viz_schema = importlib.import_module("cosmic_forge_viz.schema")
-            protocol = importlib.import_module("cosmic_forge_viz.protocol")
-        except ImportError:
-            await websocket.close(code=1011)
-            return
-        try:
-            domain = _short_domain(domain)
-        except HTTPException:
-            await websocket.close(code=1008)
-            return
-        try:
-            _viz_dir(principal.tenant_id, domain, run_id)
-        except HTTPException as exc:
-            await websocket.close(code=1008, reason=str(exc.detail))
-            return
-        try:
-            # SEC-L4: the run must exist in the caller's tenant.
-            rec = await asyncio.to_thread(_stored_run, principal, domain, run_id)
-        except HTTPException:
-            await websocket.close(code=1008)
-            return
-        await websocket.accept()
-        info = await asyncio.to_thread(_bake, viz, principal, domain, rec)
-        raw = json.loads(Path(info["json_path"]).read_text())
-        timeline = viz_schema.VisualizationTimeline.model_validate(raw)
-        await websocket.send_bytes(protocol.encode(protocol.envelope(
-            "header", seq=0, payload={
-                "run_id": timeline.run_id,
-                "domain": timeline.domain,
-                "n_frames": len(timeline.frames),
-                "synthetic": True,
-                "source": "synthetic-bake",
-            },
-        )))
-        for seq, frame in enumerate(timeline.frames, start=1):
-            await websocket.send_bytes(protocol.encode(protocol.envelope(
-                "frame", seq=seq,
-                tau=float(frame.get("tau", 0.0)),
-                payload=frame,
-            )))
-            await asyncio.sleep(0)
-        await websocket.send_bytes(protocol.encode(protocol.envelope("end")))
-        # Hold the channel open until the client disconnects so
-        # starlette's TestClient processes the queued bytes (matches
-        # the cosmic_forge_viz.server pattern).
-        try:
-            await websocket.receive()
-        except Exception:
-            return
 
 
 def mount_scan_routes(app: FastAPI) -> None:
@@ -789,4 +652,6 @@ def _mount_scan_routes_at(app: FastAPI, prefix: str) -> None:
 __all__ = [
     "mount_qcompass_routes",
     "mount_scan_routes",
+    "short_domain",
+    "stored_run",
 ]

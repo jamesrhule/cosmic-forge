@@ -10,7 +10,27 @@
     "energy_uncertainty": 0.142,
     "classical_reference_hartree": -13435.500835786115,
     "iterations": 124,
-    "summary": "FeMoco-toy converged to -13435.5000 Ha (±0.1420)"
+    "summary": "FeMoco-toy converged to -13435.5000 Ha (±0.1420)",
+    "result": {
+      "instance": {
+        "problem": {
+          "molecule": "FeMoco_toy",
+          "basis": "reiher2017_active_space",
+          "active_space": [
+            54,
+            54
+          ],
+          "backend_preference": "auto",
+          "reference": "DMRG",
+          "shots": 10000,
+          "seed": 0,
+          "geometry": "",
+          "fcidump_path": null,
+          "charge": 0,
+          "spin": 0
+        }
+      }
+    }
   },
   "provenance": {
     "classical_reference_hash": "cls-3cff194e",
@@ -39,5 +59,23 @@
     "arxiv_reference": null
   },
   "created_at": "2026-05-02T09:46:03.797Z",
-  "synthetic": true
+  "synthetic": true,
+  "energies": {
+    "label": "Total energy",
+    "units": "Ha",
+    "classical_energy": -13435.500835786115,
+    "classical_method": "reference",
+    "quantum_energy": -13435.5,
+    "difference": 0.0008357861152035184,
+    "within_chemical_accuracy": true
+  },
+  "quantities": [
+    {
+      "name": "quantum_energy",
+      "label": "Total energy (quantum)",
+      "value": -13435.5,
+      "uncertainty": 0.142,
+      "units": "Ha"
+    }
+  ]
 }

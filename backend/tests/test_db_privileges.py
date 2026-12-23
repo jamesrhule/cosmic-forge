@@ -60,6 +60,8 @@ TABLES: dict[str, tuple[str, str, str]] = {
     "run_results": ("r", "rawd", "raw"),
     "audit_reports": ("r", "rawd", ""),
     "viz_timelines": ("r", "rawd", ""),
+    "baked_timelines": ("", "", "raw"),
+    "viz_live_frames": ("", "", "rawd"),
     "run_provenance": ("", "r", "raw"),
     "jobs": ("", "r", "raw"),
     "job_events": ("", "r", "ra"),

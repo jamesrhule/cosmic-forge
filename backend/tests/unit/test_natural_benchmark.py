@@ -88,7 +88,8 @@ def test_fixture_carries_the_benchmark_parameters() -> None:
     assert pot["kind"] == "natural"
     assert set(pot["params"]) == {"f_a", "Lambda"}
     assert pot["params"] == kawai_kim_natural_params()
-    assert blob["synthetic"] is True
+    # Decision 23: engine output (scripts/gen_cosmology_fixtures.py), no longer written by hand.
+    assert blob["synthetic"] is False and blob["engine"]["computed_by"].endswith("gen_cosmology_fixtures.py")
 
 
 def test_backend_baseline_config_carries_the_benchmark_potential() -> None:

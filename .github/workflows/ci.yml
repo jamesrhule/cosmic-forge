@@ -287,6 +287,41 @@ jobs:
             test-results/
           retention-days: 7
 
+  # P4-05: ten minutes of live frames to four viewers. The API's memory and the page's heap
+  # must not grow, and the viewer that stops reading must cost nobody else anything.
+  # Not required on main: it takes ten minutes to say so.
+  viz-soak:
+    name: visualizer soak (10 minutes)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    services:
+      postgres:
+        image: postgres:16.4
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
+      LIVE_SOAK_SECONDS: "600"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+      - run: uv python install ${{ env.PYTHON_VERSION }}
+      - run: ${{ env.UV_SYNC }}
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+          no-cache: true
+      - run: bun install --frozen-lockfile
+      - run: bunx playwright install --with-deps chromium
+      - run: bunx playwright test -c playwright.soak.config.ts
+
   # P3-07: the qcompass-api and qcompass-worker images build, run as non-root,
   # answer /healthz and /readyz against Postgres, and carry a real job end to
   # end (scripts/container_smoke.sh). The CUDA Dockerfile is linted only.
@@ -343,7 +378,8 @@ jobs:
   backend:
     name: backend (ucgle_f1 tests + audits)
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    # 19 minutes before Wave 2's lanes; the visualizer's real runs add about six.
+    timeout-minutes: 45
     # P3-01: tests run against a real, throwaway Postgres (never SQLite).
     services:
       postgres:
@@ -662,6 +698,19 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       # Standard library only; the runner's own Python is 3.12.
       - run: python3 scripts/python_audit.py
+
+  # JAMES DECISION 24: the detector curves of arXiv:2002.04615 come from Zenodo record
+  # 3689582 (CC BY 4.0), pinned by DOI and SHA-256. The committed tables must be what
+  # the script makes of it, and each curve the envelope of the record's own noise data.
+  # Not required on main: it needs zenodo.org.
+  detector-curves:
+    name: detector curves (Zenodo record)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - run: python3 -I scripts/plisc_data.py fetch "$RUNNER_TEMP/plisc"
+      - run: python3 -I scripts/plisc_data.py check "$RUNNER_TEMP/plisc"
 
   # The site release-please publishes, built with the same locked tools.
   # --strict fails on a nav entry without a page and on a broken link.

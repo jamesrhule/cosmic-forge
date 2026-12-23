@@ -9,7 +9,7 @@ reproducible to within the configured tolerance.
 from __future__ import annotations
 
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from typing import Callable
 
@@ -32,7 +32,7 @@ from ..domain import (
     ValidationBenchmark,
     ValidationReport,
 )
-from ..m1_background import BackgroundInputs, solve_background
+from ..m1_background import BackgroundInputs, after_inflation, solve_background
 from ..m2_scalar import build_scalar_model
 from ..m3_modes import ChiralSpectrumInputs, solve_chiral_modes
 from ..m4_anomaly import AnomalyInputs, delta_N_L
@@ -49,8 +49,10 @@ from .couplings import (
     TRAJECTORY_RTOL,
     TRAJECTORY_SAMPLES,
     CouplingArrays,
+    CouplingProfile,
     TensorValidity,
     coupling_profile,
+    sampling_error,
     tensor_validity,
 )
 
@@ -117,35 +119,35 @@ class RunPipeline:
         self,
         cfg: RunConfig,
         on_module: Callable[[str, float], None] | None = None,
+        on_modes: Callable[[PipelineResult], object] | None = None,
     ) -> PipelineResult:
         """Run M1→M6. ``on_module(module, seconds)`` is called as each module
-        finishes (P3-02: real per-module progress, never pre-emitted)."""
+        finishes (P3-02: real per-module progress, never pre-emitted).
+        ``on_modes`` gets what M1 to M3 computed, before M4 starts (P4-05: the live
+        visualizer); its ``anomaly`` and ``sgwb`` are None and its ``eta_B`` is NaN."""
         times: dict[str, float] = {}
-
-        # ── M1 ────────────────────────────────────────────────────────
-        t0 = time.perf_counter()
-        bg = solve_background(
-            BackgroundInputs(
-                rho_phi_init=1.0e-9,
-                rho_r_init=1.0e-20,
-                # API boundary: Γ_φ arrives in GeV (UI: "inflaton decay
-                # rate [GeV]"); M1 works in reduced-Planck units.
-                Gamma_phi=cfg.reheating.Gamma_phi / M_PL_GEV,
-            )
-        )
-        times["M1"] = time.perf_counter() - t0
-        if on_module is not None:
-            on_module("M1", times["M1"])
 
         # ── M2 ────────────────────────────────────────────────────────
         t0 = time.perf_counter()
-        # API boundary, as for Γ_φ above (W1-PARAMS): the potential's
-        # parameters arrive in API units (natural f and hilltop μ in GeV);
-        # ``engine()`` converts them once, with M_PL_GEV, into M2's units.
+        # API boundary (W1-PARAMS): the potential's parameters arrive in API
+        # units (natural f and hilltop μ in GeV); ``engine()`` converts them
+        # once, with M_PL_GEV, into M2's units.
         potential = cfg.potential.engine()
         scalar = build_scalar_model(potential)
+        # M2's trajectory with the CS / GB couplings on it (P1-03, m7_infer/couplings.py):
+        # M1 goes on from its end, and M3 takes its coefficients from it.
+        profile = (
+            coupling_profile(potential, cfg.couplings, tau_start=M3_TAU_START)
+            if self.coupling_model == "physical" else None
+        )
         times["M2"] = time.perf_counter() - t0
-        if on_module is not None:
+
+        # ── M1 ────────────────────────────────────────────────────────
+        t0 = time.perf_counter()
+        bg = solve_background(_expansion_inputs(cfg, profile))
+        times["M1"] = time.perf_counter() - t0
+        if on_module is not None:  # in their usual order; both are done
+            on_module("M1", times["M1"])
             on_module("M2", times["M2"])
 
         # ── M3 ────────────────────────────────────────────────────────
@@ -156,11 +158,8 @@ class RunPipeline:
         t0 = time.perf_counter()
         tau_grid = np.linspace(M3_TAU_START, M3_TAU_END[cfg.precision], 501)
 
-        if self.coupling_model == "physical":
-            # Physical CS / GB couplings on the inflaton trajectory (P1-03,
-            # m7_infer/couplings.py): A_± (parity-odd, Chern–Simons),
-            # B and C = c_T² − 1 (parity-even, Gauss–Bonnet).
-            profile = coupling_profile(potential, cfg.couplings, tau_start=float(tau_grid[0]))
+        if profile is not None:
+            # A_± (parity-odd, Chern–Simons), B and C = c_T² − 1 (parity-even, Gauss–Bonnet).
             A, B, C = profile.A_of_tau, profile.B_of_tau, profile.C_of_tau
             splines = profile.splines
             a_of_tau = profile.a_of_tau
@@ -223,6 +222,9 @@ class RunPipeline:
             tensor_validity(profile.arrays, k_modes, M3_TAU_START, float(tau_grid[-1]))
             if self.coupling_model == "physical" and profile.arrays is not None else None
         )
+        if validity is not None and validity.problem() is None and profile.arrays is not None:
+            validity = replace(validity, sampling=sampling_error(
+                potential, cfg.couplings, profile.arrays, k_modes, M3_TAU_START, float(tau_grid[-1])))
         # Nothing of M3 is published for such a run (:func:`F_GB_refusal`), so no mode is
         # followed without a limit or worth 50 digits. Any other run is solved to the end.
         mode_inp.refused = validity is None or validity.problem() is not None
@@ -230,6 +232,11 @@ class RunPipeline:
         times["M3"] = time.perf_counter() - t0
         if on_module is not None:
             on_module("M3", times["M3"])
+        if on_modes is not None:
+            on_modes(PipelineResult(
+                background=bg, scalar_model=scalar, modes=modes, anomaly=None, sgwb=None, eta_B=float("nan"),
+                module_seconds=dict(times), config=cfg, tensor_validity=validity,
+            ))
 
         # ── M4 ────────────────────────────────────────────────────────
         t0 = time.perf_counter()
@@ -310,6 +317,20 @@ class RunPipeline:
         # caller that does not ask the rule cannot publish the number either.
         modes.refusal = F_GB_refusal(pr)
         return pr
+
+
+def _expansion_inputs(cfg: RunConfig, profile: CouplingProfile | None) -> BackgroundInputs:
+    """Where M1 starts and how fast the inflaton decays (``m1_background.after_inflation``).
+
+    A run whose T_reh inflation leaves no energy for, which M6 and the η_B rule say, takes the
+    configured Γ_φ. The diagnostic schematic model has no trajectory and keeps its fixed start.
+    """
+    gamma = cfg.reheating.Gamma_phi / M_PL_GEV  # API boundary: Γ_φ arrives in GeV
+    if profile is None or profile.arrays is None:
+        return BackgroundInputs(rho_phi_init=1.0e-9, rho_r_init=1.0e-20, Gamma_phi=gamma)
+    H_end = float(profile.arrays.H[-1])
+    return after_inflation(H_end, cfg.reheating.T_reh_GeV) or BackgroundInputs(
+        rho_phi_init=3.0 * H_end**2, rho_r_init=3.0e-30 * H_end**2, Gamma_phi=gamma)
 
 
 def _coarse_background(cfg: RunConfig) -> CouplingArrays | None:

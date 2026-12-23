@@ -75,7 +75,7 @@ export function BlockadeCorrelations({ frame }: BlockadeCorrelationsProps) {
                 cursor={{ stroke: "currentColor", strokeOpacity: 0.2 }}
                 contentStyle={TOOLTIP_STYLE}
               />
-              <Scatter data={points} fill="hsl(var(--primary))" />
+              <Scatter data={points} fill="var(--primary)" />
             </ScatterChart>
           </ResponsiveContainer>
         ) : null}

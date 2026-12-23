@@ -7,6 +7,7 @@ import {
   normalizeDomainTimeline,
   unwrapStreamEnvelope,
 } from "@/lib/visualizer/domainFrames";
+import type { AmoFrame } from "@/types/manifest";
 
 function fixture(id: string): unknown {
   return JSON.parse(
@@ -53,7 +54,7 @@ describe("normalizeDomainTimeline (flat fixtures)", () => {
   });
 
   it("nuclear: scalar LNV becomes the indicator, tracker stays null", () => {
-    const tl = normalizeDomainTimeline(fixture("0nbb-1plus1d-toy"), {
+    const tl = normalizeDomainTimeline(fixture("ovbb-1plus1d"), {
       run_id: "x",
       domain: "nuclear",
     });
@@ -62,6 +63,19 @@ describe("normalizeDomainTimeline (flat fixtures)", () => {
     expect(f.lnv_tracker).toBeNull();
     expect(typeof f.lnv_indicator).toBe("number");
     expect(f.shell_occupation[0].energy_MeV).toBeNull();
+  });
+
+  it("hep: bare plaquette numbers are energies on a line of cells, fluxes unknown", () => {
+    expect(
+      normalizeDomainFrame({ domain: "hep", tau: 0, plaquettes: [0.1, -0.2], string_tension: 0.4 }),
+    ).toMatchObject({
+      plaquettes: [
+        { cell: [0, 0, 0], flux: null, energy: 0.1 },
+        { cell: [1, 0, 0], flux: null, energy: -0.2 },
+      ],
+      string_tension: 0.4,
+      chiral_condensate: null,
+    });
   });
 
   it("structured frames pass through", () => {
@@ -86,6 +100,67 @@ describe("normalizeDomainTimeline (flat fixtures)", () => {
       { run_id: "r", domain: "hep" },
     );
     expect(tl.manifest.metadata.synthetic).toBe(true);
+  });
+});
+
+// R6/R7: "0" is a value. A frame that doesn't carry a quantity must not show one.
+describe("a quantity the frame doesn't carry is not 0", () => {
+  const frame = (raw: Record<string, unknown>) =>
+    normalizeDomainFrame({ tau: 1, phase: "x", active_terms: [], ...raw });
+
+  it.each([
+    [
+      { domain: "hep", plaquettes: [] },
+      { chiral_condensate: null, string_tension: null },
+    ],
+    [
+      { domain: "nuclear", lnv_tracker: { delta_L: 2 } },
+      { lnv_tracker: { delta_L: 2, delta_B: null, rate: null } },
+    ],
+    [
+      { domain: "statmech", history: [0.5] },
+      { estimate: null, sigma: null, truth: null },
+    ],
+    [
+      { domain: "cosmology", modes: {} },
+      { anomaly: null, lepton_flow: null },
+    ],
+    [
+      { domain: "gravity", spectrum: [1] },
+      { is_learned_hamiltonian: null, model_domain: null, provenance_warning: null },
+    ],
+  ])("%j", (raw, expected) => expect(frame(raw)).toMatchObject(expected));
+
+  it("an entry without the value it is about is left out", () => {
+    expect(
+      frame({
+        domain: "chemistry",
+        orbitals: [{ index: 0, occupation: 2 }, { index: 1 }],
+        slater_determinants: [{ label: "HF" }],
+        hamiltonian_terms: [{ label: "h_pq", operator: "a" }],
+      }),
+    ).toMatchObject({
+      orbitals: [{ index: 0, occupation: 2 }],
+      slater_determinants: [],
+      hamiltonian_terms: [],
+    });
+    expect(
+      frame({
+        domain: "condmat",
+        lattice_sites: [[0, 1], { index: 1, x: 2 }],
+        bond_strengths: [{ a: 0, b: 1 }],
+      }),
+    ).toMatchObject({ lattice_sites: [{ index: 0, x: 0, y: 1, z: 0 }], bond_strengths: [] });
+    expect(
+      frame({ domain: "amo", atom_positions: [{ index: 0 }], blockade_radii: [{ atom: 0 }] }),
+    ).toMatchObject({ atom_positions: [], blockade_radii: [] });
+    expect(frame({ domain: "nuclear", shell_occupation: [{ shell: "1s" }] })).toMatchObject({
+      shell_occupation: [],
+    });
+  });
+
+  it("a frame without a τ is not placed at 0", () => {
+    expect(normalizeDomainFrame({ domain: "hep", phase: "vacuum" })).toBeNull();
   });
 });
 
@@ -156,6 +231,41 @@ describe("stream envelope protocol", () => {
 });
 
 describe("normalizeDomainTimeline (API synthetic bake, B2 / R7)", () => {
+  // P4-04: a computed run without a timeline says why; nothing takes its place.
+  it("keeps why a run has no timeline, and whether one is to come", () => {
+    const why = { detail: "The kernel stores no lattice for zN.", status: "not-baked" };
+    const wire = { run_id: "r", domain: "hep", frames: [], synthetic: false, source: "engine" };
+    const meta = { run_id: "r", domain: "hep" as const };
+    const none = normalizeDomainTimeline({ ...wire, ...why, pending: false }, meta);
+    expect(none.frames).toEqual([]);
+    expect(none.manifest.metadata).toEqual({ detail: why.detail, source: "engine" });
+    const later = normalizeDomainTimeline({ ...wire, ...why, pending: true }, meta);
+    expect(later.manifest.metadata.pending).toBe(true);
+  });
+
+  it("an atom's occupation is there or null, never a guess from the flag", () => {
+    const tl = normalizeDomainTimeline(
+      {
+        domain: "amo",
+        frames: [
+          {
+            tau: 0,
+            atom_positions: [
+              { index: 0, x: 0, y: 0, z: 0, rydberg: null, occupation: 0.31 },
+              { index: 1, x: 1, y: 0, z: 0, rydberg: true },
+            ],
+          },
+        ],
+      },
+      { run_id: "r", domain: "amo" },
+    );
+    const [frame] = tl.frames as AmoFrame[];
+    expect(frame.atom_positions.map((a) => [a.rydberg, a.occupation])).toEqual([
+      [null, 0.31],
+      [true, null],
+    ]);
+  });
+
   it("keeps the API's synthetic flag and source so the UI labels the frames", () => {
     const tl = normalizeDomainTimeline(
       { run_id: "qc_hep_1", domain: "hep", frames: [], synthetic: true, source: "synthetic-bake" },

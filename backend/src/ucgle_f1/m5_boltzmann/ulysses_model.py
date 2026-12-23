@@ -23,17 +23,26 @@ are; the defaults are 0, normal and 0.
 
 from __future__ import annotations
 
+import importlib.util
 import math
 import warnings
 from typing import Any
 
 import numpy as np
+
+if importlib.util.find_spec("ulysses") is None:
+    # Said before matplotlib is looked for, which comes with ULYSSES: M5 falls back
+    # only where ULYSSES itself is what is missing (``ulysses_bridge.transport``).
+    raise ModuleNotFoundError("ulysses is not installed", name="ulysses")
+from matplotlib import rc_context
 from numpy.typing import NDArray
 from scipy.integrate import ODEintWarning
 
 from .ulysses_bridge import NORMFACT, T_SPH_GEV, b_minus_l_per_photon
 
-with warnings.catch_warnings():
+# Two of ULYSSES's modules switch every plot of the process to LaTeX, which is not on our
+# images, and change how numpy reports floating-point errors. Neither may outlast the import.
+with rc_context(), np.errstate(), warnings.catch_warnings():
     # ULYSSES 3.0.2 has invalid escape sequences. Where warnings are errors, the
     # first import (the one that compiles) would be a SyntaxError.
     warnings.simplefilter("ignore")

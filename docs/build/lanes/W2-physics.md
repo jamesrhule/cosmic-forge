@@ -274,6 +274,20 @@ A random scan (natural, Starobinsky, power-law, rippled and stepped potentials; 
 
 ### Remaining
 
-- **LOW, not fixed: `domain.py`, the validator of `inputUncertainties`.** Each unknown key repeats the list of known inputs, so a refused request of 0.64 MB gets an answer of 10 MB. It is in no line this repair touches. Fix: name the first few unknown paths and "N more", and print the list once.
-- **A ripple faster than about a radian between two samples of M2's trajectory (0.003 e-folds)** is not resolved. F_GB is still published there, and S3 fails. M6 will refuse its spectrum from half a radian on (g2-gw-features).
 - **At `high` a visible Gauss–Bonnet coupling still escalates to 50 digits**, about 20 s a mode, where |β|² is above about 10³. Below that the second solution now meets 1e-12 and mpmath is not asked.
+
+## At the merge, by the coordinator (2026-12-23)
+
+The recheck of `9ff2cab` left two LOW; both are fixed here, with three points from the hand-over.
+
+| Point | Now | Test |
+|---|---|---|
+| F_GB was published up to 44 % wrong for a ripple that turns by more than about 3 radians between two samples of the trajectory (0.003 e-folds), with S1 to S3 passing | `couplings.sampling_error`: where the coefficients have a feature at all, F_GB is integrated again on four times as many samples, and the run is refused above the 1 % that `MAX_TRUNCATION` accepts. A limit on the rate would not do: at d = 2e-4 the ripple turns 5.6 radians between two samples and looks like 1.3; at c = 1e-3, d = 0.005 it turns 0.9 and F_GB is right to 4e-5 | `test_the_sampling_error_is_the_error_of_f_gb`, `test_a_ripple_the_trajectory_does_not_hold_publishes_nothing`, `test_a_smooth_potential_needs_no_second_trajectory` |
+| A refused statement of input uncertainties was answered at 16 times its length | one message that names five unknown inputs and counts the rest | `test_a_refused_statement_is_not_answered_at_many_times_its_length` |
+| P_T and χ of the same run differed by 1e-14 between two calls (R17) | the interpolation's node order is seeded | `test_the_same_run_has_the_same_spectrum_to_the_last_digit` |
+| NOTICE had nothing for ULYSSES's wheel | it has the notices of ULYSSES and odeintw (BSD-3-Clause, whose licence the wheel leaves out) | `test_the_notices_of_ulysses_and_what_its_wheel_brings` |
+| The wheel also brings NumbaQuadpack, whose repository states no licence | neither image has it: ULYSSES skips five models without it, none of them M5's, and M5's result is the same to the last digit | `test_the_images_leave_out_what_has_no_licence`, `test_m5_is_the_same_without_it`, `scripts/container_smoke.sh` |
+
+Measured error of F_GB with 20,001 against 320,001 samples, V ∝ 1 + 1e-5 cos(φ/d), at `fast` / `high`: d = 0.003: 2e-5 / 2e-4; 0.002: 2e-4 / 3e-3; 0.0015: 5e-4 / 1.1e-2; 0.001: 5e-3 / 9e-3; 3e-4: 0.12 / 0.02; 2e-4: 0.12 / 0.10; 1.5e-4: 0.35 / 0.11.
+
+Cost: a second trajectory for a potential with a feature, as long as the first one; nothing for a smooth one.

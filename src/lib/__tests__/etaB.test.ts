@@ -15,12 +15,23 @@ const fixture = (id: string) =>
   ) as RunResult;
 
 describe("readEtaB", () => {
-  it("a fixture's finite η_B is published as is", () => {
-    expect(readEtaB(fixture("kawai-kim-natural").eta_B)).toEqual({
+  it("a finite η_B is published as is", () => {
+    expect(readEtaB({ value: 5.5e-10, uncertainty: 1e-11 })).toEqual({
       kind: "published",
-      value: 6.1e-10,
+      value: 5.5e-10,
     });
   });
+
+  // Decision 23: the bundled runs are engine output, so their η_B is the refusal.
+  it.each(["kawai-kim-natural", "starobinsky-standard", "gb-off-control"])(
+    "%s: η_B is the engine's refusal with its reason",
+    (id) => {
+      expect(readEtaB(fixture(id).eta_B)).toEqual({
+        kind: "refused",
+        reason: expect.stringContaining("not converged in the UV"),
+      });
+    },
+  );
 
   it("a refused η_B is never a number, with or without its reason", () => {
     for (const value of [null, "NaN", undefined, Number.NaN]) {

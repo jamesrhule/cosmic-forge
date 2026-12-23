@@ -139,6 +139,12 @@ class NuclearSimulation:
             model_domain=model_domain,
         )
 
+    def viz_arrays(self, instance: NuclearInstance, result: NuclearResult) -> dict[str, Any]:
+        """What the visualizer draws of this run (``qcompass_core.viz``)."""
+        from .viz_arrays import viz_arrays
+
+        return viz_arrays(instance.problem, result)
+
     def validate(
         self, result: NuclearResult, reference: float | None,
     ) -> dict[str, Any]:

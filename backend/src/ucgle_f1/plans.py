@@ -11,12 +11,15 @@ Machine-readable errors (``ServiceError`` codes, HTTP status via
 - ``PLAN_RUNS_PER_MONTH_EXCEEDED`` (429): runs the API created this calendar
   month (UTC) already equal ``maxRunsPerMonth``.
 - ``PLAN_CONCURRENT_JOBS_EXCEEDED`` (429): queued + running jobs already
-  equal ``maxConcurrentJobs``.
+  equal ``maxConcurrentJobs``. A job whose run is over doesn't count: what is
+  left of it is the export and the bake of the run's timeline (P4-04), which
+  the tenant didn't ask for and isn't waiting for.
 - ``PLAN_GPU_REQUIRED`` (402): a ``gpu_small``/``gpu_large`` job on a tier
   without ``gpuAccess``. A run whose class the queue chooses is never refused
   for it: it goes to the cpu class (``jobs.compute_class_for``).
 - ``PLAN_TIMELINE_BYTES_EXCEEDED`` (402): a timeline larger than
-  ``maxTimelineBytes``.
+  ``maxTimelineBytes``, by its real size, when it has been baked
+  (``worker.handle_viz_bake``): the run then says why it has no timeline.
 
 Per-tenant QPU spend budgets are enforced in the router through the tenant
 budget hook (``m8_agent.auth.install_budget_hook``), code ``BUDGET_EXCEEDED`` (402).
@@ -130,7 +133,8 @@ def enforce_at_enqueue(
     active = conn.execute(
         text(
             "select count(*) from public.jobs where tenant_id = cast(:t as uuid) "
-            "and status in ('queued', 'running')"
+            "and status in ('queued', 'running') and not exists (select 1 from public.runs r "
+            "where r.id = jobs.run_id and r.status in ('completed', 'failed', 'canceled'))"
         ),
         {"t": tenant_uuid},
     ).scalar_one()

@@ -31,6 +31,8 @@ from typing import Any
 from qcompass_core import wire
 from qcompass_core.quantum_path import on_quantum_path, quantum_kernel
 
+from .comparisons import compare_energies, compare_with_literature
+
 # A caveat: the text, or a function of the problem's own block (its "syk_sparse",
 # "jt_matrix", ...) for one that depends on the input.
 _Note = str | Callable[[dict[str, Any]], str | None] | None
@@ -196,7 +198,7 @@ def _quantum_path(result: dict[str, Any]) -> tuple[bool, bool]:
     return on_quantum_path(path), quantum_kernel(path, result.get("metadata")) is not None
 
 
-def _observables(kind: str | None, result: dict[str, Any]) -> dict[str, wire.ParticleObservableWire] | None:
+def _observables(short: str, kind: str | None, result: dict[str, Any]) -> dict[str, wire.ParticleObservableWire] | None:
     observables = _dict(result.get("particle_obs"))
     if not observables:
         return None
@@ -215,6 +217,10 @@ def _observables(kind: str | None, result: dict[str, Any]) -> dict[str, wire.Par
             notes=_joined(
                 _text(obs.get("notes")),
                 _OBSERVABLE_NOTES.get((kind or "", name)) if _num(obs.get("value")) is not None else None,
+            ),
+            comparisons=compare_with_literature(
+                short, name, system=kind, value=obs.get("value"), uncertainty=obs.get("uncertainty"),
+                units=str(obs.get("unit") or ""),
             ),
         )
         for name, obs in observables.items()
@@ -260,6 +266,7 @@ def _energies(short: str, kind: str | None, result: dict[str, Any]) -> wire.Ener
     if short == "chemistry":
         note = _chemistry_note(problem, result)
     took_quantum_path, quantum = _quantum_path(result)
+    quantum_energy = _num(result.get("quantum_energy")) if quantum else None
     return wire.EnergiesWire(
         label=label,
         units=units,
@@ -271,7 +278,8 @@ def _energies(short: str, kind: str | None, result: dict[str, Any]) -> wire.Ener
             _text(_dict(metadata.get("classical")).get("reason")) or _text(result.get("classical_warning")),
             note if energy is not None else None,
         ),
-        quantum_energy=_num(result.get("quantum_energy")) if quantum else None,
+        quantum_energy=quantum_energy,
+        **compare_energies(quantum_energy, energy, units),
         quantum_note=(
             "The quantum path is a placeholder: nothing ran on a quantum backend, so there is no quantum result."
             if took_quantum_path and not quantum else None
@@ -298,6 +306,11 @@ def _quantities(
     return out or None
 
 
+def generated_numbers(method: Any) -> bool | None:
+    """True for a kernel whose numbers are generated, not computed (R7); None otherwise."""
+    return True if method in _SYNTHETIC_METHODS else None
+
+
 def result_fields(short: str, payload: dict[str, Any]) -> dict[str, Any]:
     """``DomainRunResult`` fields read from a stored result, and the provenance ones.
 
@@ -320,12 +333,12 @@ def result_fields(short: str, payload: dict[str, Any]) -> dict[str, Any]:
         warning = warning or _text(result.get("classical_warning"))
     energies = _energies(short, kind, result)
     return {
-        "particle_obs": _observables(kind, result),
+        "particle_obs": _observables(short, kind, result),
         "energies": energies,
         "quantities": _quantities(classical, energies),
         "model_domain": model_domain,
         "is_learned_hamiltonian": learned,
-        "synthetic": True if result.get("classical_method") in _SYNTHETIC_METHODS else None,
+        "synthetic": generated_numbers(result.get("classical_method")),
         "provenance": {
             "model_domain": model_domain,
             "provenance_warning": warning,
@@ -346,4 +359,4 @@ def public_payload(payload: dict[str, Any]) -> dict[str, Any]:
     return {**payload, "result": {k: v for k, v in result.items() if k != "sidecar_path"}}
 
 
-__all__ = ["public_payload", "result_fields"]
+__all__ = ["generated_numbers", "public_payload", "result_fields"]

@@ -98,8 +98,8 @@ def run_s1_unitarity(pr: PipelineResult) -> AuditCheck:
 _NO_TRAJECTORY = "no trajectory to check against (diagnostic coupling model)"
 
 # What M3's solver may be off in |β|². Measured against the integrals below: 1e-8 on the shipped
-# configuration, and up to 4e-5 for ripples of the potential that M2's samples resolve. One
-# that turns by more than a radian between two samples is beyond it, and fails S3.
+# configuration, and up to 4e-5 for ripples of the potential that M2's samples resolve. A run
+# with one they do not resolve is refused (``couplings.sampling_error``).
 _M3_SOLVER = 1e-4
 # The most that the second order in the couplings may put the integrals off.
 _SECOND_ORDER_MAX = 5e-2
@@ -182,18 +182,21 @@ def run_s4_reheating_continuity(pr: PipelineResult) -> AuditCheck:
     """H never rises, and falls at the rate the field gives: ln H = −∫ε dN on M2's trajectory.
 
     H comes from the energy density there and ε = φ̇²/2H² from the velocity, so the two
-    Friedmann equations are compared. H must fall on M1's background too.
+    Friedmann equations are compared. H must fall on M1's background too, which goes on from
+    the trajectory's end with the same H.
     """
     name, refs, tol = "Friedmann H(N) continuity", ["2007.08029"], 1e-6
     ar = pr.tensor_background
     if ar is None:
         return _mk("S4", name, "FAIL", references=refs, notes=_NO_TRAJECTORY)
     off = _drift(ar.N, ar.H, -ar.eps)
-    rises = [n for n, H in (("M1", pr.background.H), ("M2", ar.H)) if np.max(np.diff(H)) > 0.0]  # type: ignore[attr-defined]
+    after = pr.background.H  # type: ignore[attr-defined]
+    problems = [f"H rises on {n}'s background" for n, H in (("M1", after), ("M2", ar.H)) if np.max(np.diff(H)) > 0.0]
+    if not abs(after[0] / ar.H[-1] - 1.0) <= tol:
+        problems.append(f"M1 starts at H = {after[0]:.3g} and M2 ends at {ar.H[-1]:.3g}")
     return _mk(
-        "S4", name, "PASS_P" if off <= tol and not rises else "FAIL",
-        value=off, tolerance=tol, references=refs,
-        notes=f"H rises on {' and '.join(rises)}'s background" if rises else "",
+        "S4", name, "PASS_P" if off <= tol and not problems else "FAIL",
+        value=off, tolerance=tol, references=refs, notes="; ".join(problems),
     )
 
 

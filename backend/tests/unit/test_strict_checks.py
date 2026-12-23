@@ -202,6 +202,8 @@ def test_s4_and_s7_are_the_friedmann_equations(pr: PipelineResult) -> None:
     H[100] *= 1.1
     rises = audit.run_s4_reheating_continuity(_changed(pr, "background", H=H))
     assert rises.verdict == "FAIL" and "M1" in rises.notes
+    gap = audit.run_s4_reheating_continuity(_changed(pr, "background", H=6.2 * pr.background.H))  # type: ignore[attr-defined]
+    assert gap.verdict == "FAIL" and "M1 starts at H = " in gap.notes
 
     assert (audit.run_s7_energy_conservation(pr).value or 1.0) < 1e-9
     leak = pr.background.rho_phi * np.exp(-1e-4 * pr.background.N)  # type: ignore[attr-defined]

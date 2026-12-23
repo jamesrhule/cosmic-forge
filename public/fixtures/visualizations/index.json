@@ -1,21 +1,21 @@
 [
   {
     "runId": "kawai-kim-natural",
-    "synthetic": true,
-    "frameCount": 240,
-    "kModes": 24
+    "synthetic": false,
+    "frameCount": 236,
+    "kModes": 16
   },
   {
     "runId": "starobinsky-standard",
-    "synthetic": true,
-    "frameCount": 240,
-    "kModes": 24
+    "synthetic": false,
+    "frameCount": 236,
+    "kModes": 16
   },
   {
     "runId": "gb-off-control",
-    "synthetic": true,
-    "frameCount": 240,
-    "kModes": 24
+    "synthetic": false,
+    "frameCount": 236,
+    "kModes": 16
   },
   {
     "runId": "f2-nieh-yan-demo",

@@ -10,7 +10,10 @@ const root = resolve(__dirname, "../../../public/fixtures");
 const read = (path: string) => JSON.parse(readFileSync(resolve(root, path), "utf8"));
 const h = vi.hoisted(() => ({ edit: (blob: Record<string, unknown>) => blob }));
 vi.mock("@/lib/fixtures", () => ({
-  loadFixture: async (path: string) => h.edit(read(path)),
+  loadFixture: async (path: string, opts?: { validate?: (raw: unknown) => unknown }) => {
+    const blob = h.edit(read(path));
+    return opts?.validate ? opts.validate(blob) : blob;
+  },
   loadJsonlFixture: async function* () {},
   sleep: async () => {},
 }));
@@ -26,7 +29,8 @@ import { QaResearchFrame } from "@/components/qa/qa-research-frame";
 import { ParticleSuite } from "@/components/research/particle-suite";
 import { kawaiKimDefaults } from "@/lib/configDefaults";
 import { BenchmarkIndexShape } from "@/lib/fixtureSchemas";
-import type { BenchmarkIndex, RunResult, ScanResult } from "@/types/domain";
+import { getScan } from "@/services/simulator";
+import type { BenchmarkIndex, RunResult } from "@/types/domain";
 
 const LABEL = "Synthetic fixture — not a computed result";
 const badges = () => screen.queryAllByText(LABEL);
@@ -53,16 +57,21 @@ describe("the particle suite's leaderboard", () => {
 });
 
 describe("the QA harness", () => {
-  const runs = ["kawai-kim-natural", "starobinsky-standard"].map((id) =>
+  // Decision 23: the first is engine output, the second a made-up failed run.
+  const runs = ["kawai-kim-natural", "failing-run"].map((id) =>
     read(`runs/${id}.json`),
   ) as RunResult[];
 
-  it("labels every bundled run and the η_B grid", () => {
+  it("labels a made-up run and the η_B grid, and not what the engine computed", async () => {
+    // g1fe-scan-planck-band: as the page loads it; the schema dropped planckBand.
+    const scan = await getScan("xi-theta-64x64");
+    expect(scan).toEqual(read("scans/xi-theta-64x64.json"));
     render(<QaControlFrame runs={runs} />);
-    expect(badges().length).toBe(2);
+    expect(badges().length).toBe(1);
+    expect(badges()[0].closest("li")?.textContent).toContain("failing-run");
     cleanup();
-    render(<QaResearchFrame runs={runs} scan={read("scans/xi-theta-64x64.json") as ScanResult} />);
-    expect(badges().length).toBe(3);
+    render(<QaResearchFrame runs={runs} scan={scan} />);
+    expect(badges().length).toBe(2);
   });
 });
 

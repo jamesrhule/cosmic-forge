@@ -228,7 +228,6 @@ def axes(title: str, x: str, y: str, *, height: float = 3.6) -> Any:
     """One plot in the book's style."""
     import matplotlib.pyplot as plt
 
-    plt.rcdefaults()  # importing ULYSSES makes matplotlib ask LaTeX for every label
     _, ax = plt.subplots(figsize=(7.2, height), dpi=150, layout="constrained")
     ax.set_title(title, loc="left", fontsize=11, color=INK)
     ax.set_xlabel(x, color=MUTED)

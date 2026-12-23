@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { DomainShell, resolveDomain } from "@/components/domain-shell";
 import { getRun, streamRun } from "@/services/qcompass/runs";
@@ -92,6 +92,16 @@ function RunDetailPage() {
             {run.status}
           </span>
           {run.synthetic && <SyntheticBadge />}
+          {run.status === "completed" && (
+            <Link
+              to="/domains/$domain/visualizer/$id"
+              params={{ domain: domain.id, id: run.id }}
+              data-testid="open-visualizer"
+              className="ml-auto rounded-md border px-2.5 py-1 text-xs font-medium hover:bg-muted"
+            >
+              Open in the visualizer
+            </Link>
+          )}
         </header>
       )}
       {run && <DomainResult domainId={domain.id} run={run} />}

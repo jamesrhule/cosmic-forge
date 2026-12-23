@@ -22,6 +22,13 @@ A failed run records why in words a client may read (:func:`_failure_of`):
 validation text, or a stable code. The exception itself goes to this
 worker's log only.
 
+A run's timeline (P4-04). Once a run is completed, its job leaves an HDF5 file of
+what the visualizer draws in ``run-artifacts`` and queues a ``viz.bake`` job, which
+bakes it into the ``viz-timelines`` bucket. Neither can change the run: it is over,
+and what goes wrong there is the timeline's reason, not the run's. Each has
+:data:`TIMELINE_SECONDS` for it and no more: the tenant's plan does not count this work
+(``plans``), so no input of a run may make it hold a worker for long.
+
 Handlers publish progress to ``public.job_events`` as work actually
 finishes (M1…M6 for UCGLE-F1 runs, prepare/run for domain runs); nothing is
 emitted ahead of the computation. Each lease renewal also appends a
@@ -50,7 +57,17 @@ from multiprocessing.connection import wait as wait_for
 from typing import Any
 
 from .calibration_job import handle_calibration_pull
-from .jobs import COMPUTE_CLASSES, JOB_KINDS, TERMINAL_RUN_STATUSES, Job, JobQueue, RunFailure
+from .jobs import (
+    COMPUTE_CLASSES,
+    JOB_KINDS,
+    LIVE_END,
+    LIVE_MAX_BYTES,
+    LIVE_MAX_FRAMES,
+    TERMINAL_RUN_STATUSES,
+    Job,
+    JobQueue,
+    RunFailure,
+)
 from .proc_limits import anonymous_bytes, cap_address_space, memory_limit_bytes, resident_bytes
 from .proc_limits import confine_child as _confine_child
 from .proc_limits import cpu_count as _cpu_count
@@ -73,6 +90,10 @@ MIN_JOB_TIMEOUT_SECONDS = _WAIT_POLL_SECONDS
 # wait can represent on this platform.
 MAX_JOB_TIMEOUT_SECONDS = float(threading.TIMEOUT_MAX)
 _JOB_TIMEOUT_ENV = "QCOMPASS_JOB_TIMEOUT_SECONDS"
+# What a job may take for a timeline: from the end of the run to the end of its export,
+# or for a bake. The exports take about 15 s of one core at most, or a part of what the run
+# took itself (a molecule's Hartree–Fock step, run again).
+TIMELINE_SECONDS = 120.0
 
 
 def _valid_timeout(value: object, source: str) -> float:
@@ -134,10 +155,12 @@ class _GuardedQueue:
 
     def __init__(self, conn: Connection) -> None:
         self._conn = conn
+        self._lock = threading.Lock()  # one request at a time: the live view sends from a thread of its own
 
     def _call(self, name: str, *args: Any) -> Any:
-        self._conn.send(("call", name, args))
-        status, value = self._conn.recv()
+        with self._lock:
+            self._conn.send(("call", name, args))
+            status, value = self._conn.recv()
         if status != "ok":
             raise JobCancelled(value)
         return value
@@ -151,6 +174,22 @@ class _GuardedQueue:
     def record_provenance(self, run_id: str, record: dict[str, Any]) -> None:
         """The provenance object in run-artifacts and its row (P3-03)."""
         self._call("record_provenance", run_id, record)
+
+    def store_viz_source(self, run_id: str, data: bytes) -> str:
+        """The run's visualization file in run-artifacts, and the job that bakes it; "stored" or why not."""
+        return str(self._call("store_viz_source", run_id, data))
+
+    def viz_source(self, run_id: str) -> bytes | None:
+        """The file this ``viz.bake`` job's payload names; None when it can't be read."""
+        return self._call("viz_source", run_id)  # type: ignore[no-any-return]
+
+    def store_timeline(self, run_id: str, store: bytes, manifest: dict[str, Any]) -> RunFailure | None:
+        """The baked store in viz-timelines and its row; None, or why there is none."""
+        return self._call("store_timeline", run_id, store, manifest)  # type: ignore[no-any-return]
+
+    def store_live(self, run_id: str, messages: list[tuple[int, int, bytes]]) -> None:
+        """Frames of the run while it is computed (P4-05): ``(slot, seq, message)``."""
+        self._call("store_live", run_id, messages)
 
     def emit(self, job: Job, run_id: str, tenant_uuid: str, type_: str, payload: dict[str, Any]) -> None:
         self._call("emit", run_id, type_, payload)
@@ -199,12 +238,118 @@ def _record_provenance(ctx: JobContext, record: dict[str, Any]) -> None:
     ctx.queue.record_provenance(ctx.run_id, record)
 
 
+def _leave_viz_source(ctx: JobContext, tree: Callable[[], dict[str, Any]]) -> str | None:
+    """Export what the visualizer draws of a completed run; None, or why there is no timeline.
+
+    Never raises for a fault of the export: the run is over and stays as it is.
+    """
+    from .artifacts import BLOCKED, ArtifactStore
+    from .viz_source import VizSourceError, write_source
+
+    if not ArtifactStore.configured():
+        return BLOCKED
+    # Loaded whenever a plugin raised it; UCGLE-F1 runs don't need qcompass-core.
+    try:
+        data = write_source(tree())
+    except Exception as exc:  # noqa: BLE001 - recorded on the job, shown by the visualizer
+        nothing = getattr(sys.modules.get("qcompass_core.viz"), "NothingToDraw", ())
+        if isinstance(exc, VizSourceError) or isinstance(exc, nothing):
+            return str(exc)
+        log.exception("run %s: the visualization file could not be written", ctx.run_id)
+        return "What the run computed could not be exported for drawing."
+    status = ctx.queue.store_viz_source(ctx.run_id, data)
+    return None if status == "stored" else status
+
+
+class _LiveView:
+    """The frames of a UCGLE-F1 run while it is computed (P4-05).
+
+    It can't change the run: whatever goes wrong in it is logged and ends the live
+    view only. And it doesn't hold the run up: :meth:`_offer` puts messages where a
+    thread takes them, the newest of each place in the timeline, so a slow database
+    makes frames skip and never wait. What it computes on the way, the run's modes
+    along τ, is what the export needs at the end, and is not computed twice.
+    """
+
+    def __init__(self, ctx: JobContext) -> None:
+        from .artifacts import ArtifactStore
+
+        self._ctx = ctx
+        self._stage: Any = None
+        self._timeline: Any = None
+        self._waiting: dict[int, Any] = {}
+        self._changed = threading.Condition()
+        self._closing = False
+        self._sender: threading.Thread | None = None
+        if not ArtifactStore.configured():
+            return  # no timeline will be kept, and the visualizer says why
+        try:
+            from cosmic_forge_viz.live import LiveTimeline
+        except ImportError:  # pragma: no cover - the worker's image has the viz extra
+            return
+        self._timeline = LiveTimeline(ctx.run_id, self._offer)
+        self._sender = threading.Thread(target=self._send, name="live-view", daemon=True)
+        self._sender.start()
+
+    def _offer(self, messages: list[Any]) -> None:
+        with self._changed:
+            for m in messages:
+                self._waiting.pop(m.slot, None)  # to the end: messages leave in the order they were made
+                self._waiting[m.slot] = m
+            self._changed.notify()
+
+    def _send(self) -> None:
+        while True:
+            with self._changed:
+                self._changed.wait_for(lambda: self._waiting or self._closing)
+                batch, self._waiting = list(self._waiting.values()), {}
+            if not batch:
+                return
+            try:
+                self._ctx.queue.store_live(self._ctx.run_id, [(m.slot, m.seq, m.data) for m in batch])
+            except Exception:  # noqa: BLE001 - the run goes on without a live view
+                log.warning("run %s: the live view stopped", self._ctx.run_id, exc_info=True)
+                return
+
+    def on_modes(self, pr: Any) -> Any:
+        """``RunPipeline.run(on_modes=...)``: the first frames, and the stage the export goes on from."""
+        if self._timeline is not None:
+            from .viz_export import mode_stage
+
+            try:
+                self._stage = mode_stage(pr, self._timeline)
+            except Exception:  # noqa: BLE001 - the export says it again, for the run's page
+                log.warning("run %s: no live view", self._ctx.run_id, exc_info=True)
+        return self._stage
+
+    @property
+    def stage(self) -> Any:
+        return self._stage
+
+    def finished(self, tree: dict[str, Any]) -> dict[str, Any]:
+        """The run's export, on its way to the file: what its end added to the frames."""
+        if self._timeline is not None and self._stage is not None:
+            try:
+                self._timeline.finished(tree)
+            except Exception:  # noqa: BLE001
+                log.warning("run %s: the live view's end could not be sent", self._ctx.run_id, exc_info=True)
+        return tree
+
+    def close(self) -> None:
+        """End the stream and wait until what is waiting has been handed over."""
+        if self._sender is None:
+            return
+        if self._stage is not None:
+            self._timeline.close()
+        with self._changed:
+            self._closing = True
+            self._changed.notify()
+        self._sender.join()
+
+
 def handle_ucgle_f1_run(ctx: JobContext) -> dict[str, Any]:
     """UCGLE-F1 M1→M6 run; events use the backend's RunEvent shapes."""
-    from .domain import LogEvent, MetricEvent, ProgressEvent, RunConfig, StatusEvent
-    from .m7_infer.audit import run_audit
-    from .m7_infer.pipeline import RunPipeline, build_run_result
-    from .m8_agent.runs import validation_benchmarks_for
+    from .domain import LogEvent, ProgressEvent, RunConfig, StatusEvent
 
     def emit(ev: Any) -> None:
         ctx.emit(ev.type, ev.model_dump(mode="json"))
@@ -222,7 +367,20 @@ def handle_ucgle_f1_run(ctx: JobContext) -> dict[str, Any]:
         ))
         ctx.check_cancelled()
 
-    pr = RunPipeline(seed=0).run(cfg, on_module=on_module)
+    live = _LiveView(ctx)
+    try:
+        return _ucgle_f1_run(ctx, cfg, live, on_module, emit)
+    finally:
+        live.close()
+
+
+def _ucgle_f1_run(ctx: JobContext, cfg: Any, live: _LiveView, on_module: Any, emit: Any) -> dict[str, Any]:
+    from .domain import MetricEvent, StatusEvent
+    from .m7_infer.audit import run_audit
+    from .m7_infer.pipeline import RunPipeline, build_run_result
+    from .m8_agent.runs import validation_benchmarks_for
+
+    pr = RunPipeline(seed=0).run(cfg, on_module=on_module, on_modes=live.on_modes)
     result = build_run_result(
         run_id=ctx.run_id, cfg=cfg, pr=pr, audit_runner=run_audit,
         validation_benchmarks=validation_benchmarks_for(pr),
@@ -241,7 +399,10 @@ def handle_ucgle_f1_run(ctx: JobContext) -> dict[str, Any]:
     # The result body lives in run_results; the stream hydrates it.
     ctx.emit("result", {"type": "result"})
     emit(StatusEvent(status="completed", at=datetime.now(UTC)))
-    return {"run_id": ctx.run_id, "eta_B": result.eta_B.value}
+    from .viz_export import cosmology_source
+
+    return {"run_id": ctx.run_id, "eta_B": result.eta_B.value,
+            "timeline": _leave_viz_source(ctx, lambda: live.finished(cosmology_source(pr, live.stage)))}
 
 
 def _jsonable(obj: Any) -> Any:
@@ -289,10 +450,23 @@ def resolve_simulation(domain: str) -> Any:
 
 
 def handle_qcompass_run(ctx: JobContext) -> dict[str, Any]:
-    """A domain run through the qcompass plugin registry (prepare → run)."""
+    """A domain run through the qcompass plugin registry (prepare → run).
+
+    A plugin with an ``on_modes`` attribute, the UCGLE-F1 adapter, has a live view.
+    """
+    domain = str(ctx.job.payload["domain"])
+    if domain != "cosmology":
+        return _qcompass_run(ctx, domain, None)
+    live = _LiveView(ctx)
+    try:
+        return _qcompass_run(ctx, domain, live)
+    finally:
+        live.close()
+
+
+def _qcompass_run(ctx: JobContext, domain: str, live: _LiveView | None) -> dict[str, Any]:
     from qcompass_core import Manifest
 
-    domain = str(ctx.job.payload["domain"])
     manifest = ctx.job.payload["manifest"]
     ctx.queue.set_run_status(ctx.run_id, "running")
     ctx.emit("status", {"status": "running", "at": _now()})
@@ -303,6 +477,8 @@ def handle_qcompass_run(ctx: JobContext) -> dict[str, Any]:
     t0 = time.perf_counter()
     qmanifest = Manifest.model_validate(manifest)
     sim = sim_cls()
+    if live is not None and hasattr(sim, "on_modes"):
+        sim.on_modes = live.on_modes
     instance = sim.prepare(qmanifest)
     ctx.emit("progress", {"stage": "prepare", "fraction": 0.5, "seconds": time.perf_counter() - t0})
     ctx.check_cancelled()
@@ -325,7 +501,36 @@ def handle_qcompass_run(ctx: JobContext) -> dict[str, Any]:
     })
     ctx.queue.set_run_status(ctx.run_id, "completed")
     ctx.emit("status", {"status": "completed", "at": _now()})
-    return {"run_id": ctx.run_id, "classical_reference_hash": classical_hash}
+    arrays = getattr(sim, "viz_arrays", None)
+    return {"run_id": ctx.run_id, "classical_reference_hash": classical_hash, "timeline": (
+        "This plugin has no visualizer output." if arrays is None
+        else _leave_viz_source(ctx, lambda: (
+            arrays(instance, result) if live is None else live.finished(arrays(instance, result))
+        ))
+    )}
+
+
+def handle_viz_bake(ctx: JobContext) -> dict[str, Any]:
+    """Bake a completed run's timeline from the file its job left (P4-04)."""
+    from cosmic_forge_viz.baker import StoreTooLarge
+    from cosmic_forge_viz.real import bake_run
+
+    from .domain import ServiceError
+    from .viz_source import VizSourceError, read_source
+
+    data = ctx.queue.viz_source(ctx.run_id)
+    if data is None:
+        raise ServiceError("UPSTREAM_FAILURE", "The run's visualization file could not be read from storage.")
+    try:
+        baked = bake_run(read_source(data), ctx.run_id)
+    except (VizSourceError, StoreTooLarge) as exc:
+        log.exception("run %s: its visualization file can't be baked", ctx.run_id)
+        raise ServiceError("UPSTREAM_FAILURE", str(exc)) from None
+    ctx.check_cancelled()
+    failure = ctx.queue.store_timeline(ctx.run_id, baked.store, baked.manifest.model_dump(mode="json"))
+    if failure is not None:
+        raise ServiceError(failure.code, failure.message)  # type: ignore[arg-type]
+    return {"run_id": ctx.run_id, "frames": baked.manifest.frame_count, "bytes": len(baked.store)}
 
 
 def _not_built_yet(ticket: str, ctx: JobContext) -> dict[str, Any]:
@@ -342,9 +547,9 @@ def _owned_elsewhere(ticket: str) -> Handler:
 HANDLERS: dict[str, Handler] = {
     "ucgle_f1.run": handle_ucgle_f1_run,
     "qcompass.run": handle_qcompass_run,
+    "viz.bake": handle_viz_bake,
     # Kinds the queue accepts now; their compute is owned by later tickets.
     "scan": _owned_elsewhere("P4-07"),
-    "viz.bake": _owned_elsewhere("P4-04"),
     "qpu.submit": handle_qpu_submit,
     "qpu.poll": handle_qpu_poll,
     "qpu.reconcile": handle_qpu_reconcile,
@@ -524,7 +729,18 @@ class _Attempt:
     job: Job
     lost: threading.Event
     refused_at: float | None = None  # when the database refused one of its writes
-    run_ended: bool = False  # it set its run terminal: no more liveness events
+    run_ended: bool = False  # its run is over: no more liveness events, and it can't fail any more
+
+
+def _live_messages(messages: Any) -> list[tuple[int, int, bytes]]:
+    """What a job's process may store as live frames: at most one timeline, of bounded messages."""
+    out = [(int(slot), int(seq), bytes(data)) for slot, seq, data in messages]
+    if len(out) > LIVE_MAX_FRAMES + 2:
+        raise ValueError(f"{len(out)} live messages at once")
+    for slot, seq, data in out:
+        if not (LIVE_END <= slot < LIVE_MAX_FRAMES and seq > 0 and 0 < len(data) <= LIVE_MAX_BYTES):
+            raise ValueError(f"a live message of {len(data)} bytes for slot {slot}")
+    return out
 
 
 # ── loop ───────────────────────────────────────────────────────────────
@@ -542,6 +758,7 @@ class Worker:
         poll_seconds: float = 0.5,
         handlers: dict[str, Handler] | None = None,
         job_timeout_seconds: float | None = None,
+        timeline_seconds: float = TIMELINE_SECONDS,
         memory_bytes: int | None = None,
     ) -> None:
         unknown = set(classes) - set(COMPUTE_CLASSES)
@@ -559,6 +776,7 @@ class Worker:
             job_timeout_seconds_default() if job_timeout_seconds is None
             else _valid_timeout(job_timeout_seconds, "job_timeout_seconds")
         )
+        self.timeline_seconds = min(_valid_timeout(timeline_seconds, "timeline_seconds"), self.job_timeout_seconds)
         # What the container has, for the cap on each job's process; None if unknown.
         self.memory_bytes = memory_limit_bytes() if memory_bytes is None else memory_bytes
         # Job processes that survived terminate and kill. While one lives the
@@ -631,15 +849,17 @@ class Worker:
     def _complete(self, job: Job, *, result: dict[str, Any] | None = None, error: str | None = None) -> bool:
         return self.queue.complete(job.id, worker_id=self.worker_id, attempt=job.attempts, result=result, error=error)
 
-    def _fail(self, job: Job, failure: RunFailure) -> None:
+    def _fail(self, job: Job, failure: RunFailure, *, run_ended: bool = False) -> None:
         """Record a failed job on its run and complete it, while this attempt holds the lease (SF2).
+
+        Only the job, when the run already was over (``run_ended``): the run did not fail.
 
         ``failure`` is what clients read, as ``CODE: message``: from the log
         event (JobQueue.failure), which is written before the run ends, and
         from ``jobs.error``.
         """
         lease = {"worker_id": self.worker_id, "attempt": job.attempts}
-        if job.run_id is not None:
+        if job.run_id is not None and not run_ended:
             try:
                 if self.queue.emit(job, job.run_id, job.tenant_id, "log", {
                     "type": "log", "module": "M7", "level": "error", "text": str(failure), "at": _now(),
@@ -678,7 +898,8 @@ class Worker:
             self._fail(job, RunFailure("NOT_IMPLEMENTED", f"This worker has no handler for job kind {job.kind!r}."))
             return
 
-        attempt = _Attempt(job, threading.Event())
+        # A bake works for a run that is over.
+        attempt = _Attempt(job, threading.Event(), run_ended=job.kind == "viz.bake")
         done = threading.Event()
         hb = threading.Thread(target=self._beat, args=(attempt, done), name=f"heartbeat-{job.id[:8]}", daemon=True)
         # Tenant context for the job (budget hook, P3-05; tenant-scoped stores).
@@ -703,7 +924,7 @@ class Worker:
             log.error("job %s abandoned: %s", job.id, detail)
         # Under a lost lease every write below is refused (another attempt or
         # a cancel owns the job now); otherwise the job and run fail.
-        self._fail(job, detail)
+        self._fail(job, detail, run_ended=attempt.run_ended)
 
     def _beat(self, attempt: _Attempt, done: threading.Event) -> None:
         """Renew the attempt's lease; a refusal marks it lost at once."""
@@ -783,6 +1004,7 @@ class Worker:
         job = attempt.job
         deadline = time.monotonic() + self.job_timeout_seconds
         watched = self._watched_memory_bytes(job)
+        after_the_run = False  # what is left of the job is the run's timeline
         lost_lease = RunFailure(
             "JOB_LEASE_LOST",
             f"Attempt {job.attempts} at this run was cancelled, or taken over after its worker went quiet; "
@@ -794,6 +1016,9 @@ class Worker:
             return RunFailure("JOB_CRASHED", f"The run's process ended unexpectedly (exit code {proc.exitcode}).")
 
         while True:
+            if attempt.run_ended and not after_the_run:
+                after_the_run = True
+                deadline = min(deadline, time.monotonic() + self.timeline_seconds)
             if attempt.lost.is_set() and (
                 attempt.refused_at is None or time.monotonic() - attempt.refused_at > _REFUSED_GRACE
             ):
@@ -803,6 +1028,8 @@ class Worker:
                 attempt.lost.set()  # nothing the child asks for is applied from here on
                 return "abandoned", RunFailure(
                     "JOB_TIMEOUT",
+                    f"Drawing the run takes longer than the {self.timeline_seconds:g}s it may take, so it was stopped."
+                    if after_the_run else
                     f"The run exceeded the {self.job_timeout_seconds:g}s time limit and was stopped.",
                 )
             if watched is not None and (anonymous_bytes(proc.pid) or 0) > watched:
@@ -848,8 +1075,15 @@ class Worker:
             elif name == "emit":
                 ok = self.queue.emit(job, run_id, job.tenant_id, str(args[1]), args[2],
                                      worker_id=self.worker_id, attempt=job.attempts)
+            elif name == "store_live":
+                ok = self.queue.store_live(run_id, _live_messages(args[1]), **lease)
             elif name == "record_provenance":
                 ok = self._record_provenance(attempt, args[1])
+            elif name in ("store_viz_source", "viz_source", "store_timeline"):
+                held, value = getattr(self, f"_{name}")(attempt, *args[1:])
+                if held:
+                    return "ok", value
+                ok = False
             else:
                 return "refused", f"handlers may not call {name}"
         except Exception as exc:  # noqa: BLE001 - reported to the handler
@@ -905,6 +1139,77 @@ class Worker:
         if orphan and not store.delete(orphan):
             log.warning("job %s: could not delete unreferenced provenance object %s", job.id, orphan)
         return saved
+
+    def _holds(self, attempt: _Attempt) -> bool:
+        """The attempt's lease, checked and renewed: immediately before each write to Storage."""
+        job = attempt.job
+        return not attempt.lost.is_set() and self.queue.heartbeat(
+            job.id, self.worker_id, self.lease_seconds, attempt=job.attempts,
+        )
+
+    def _store_viz_source(self, attempt: _Attempt, data: bytes) -> tuple[bool, str | None]:
+        """Store the run's visualization file under a key of this attempt and queue its bake.
+
+        (False, None) when the lease is lost; nothing is left in Storage then.
+        """
+        from .artifacts import ArtifactStore
+        from .viz_source import CONTENT_TYPE
+
+        job, store = attempt.job, ArtifactStore()
+        assert job.run_id is not None
+        if not self._holds(attempt):
+            return False, None
+        upload = store.put(job.run_id, f"visualization-{job.id}-{job.attempts}.h5", data, CONTENT_TYPE)
+        if upload.path is None:
+            return True, upload.status
+        queued = self.queue.request_bake(
+            job.run_id, job.tenant_id, upload.path, job_id=job.id, worker_id=self.worker_id, attempt=job.attempts,
+        )
+        if queued is None:
+            store.delete(upload.path)
+            return False, None
+        return True, upload.status
+
+    def _viz_source(self, attempt: _Attempt) -> tuple[bool, bytes | None]:
+        from .artifacts import BUCKET, ArtifactStore
+
+        path = str(attempt.job.payload.get("source_path") or "")
+        if not path.startswith(f"{BUCKET}/{attempt.job.run_id}/"):
+            return True, None  # not this run's file
+        return self._holds(attempt), ArtifactStore().get(path)
+
+    def _store_timeline(
+        self, attempt: _Attempt, store_bytes: bytes, manifest: dict[str, Any],
+    ) -> tuple[bool, RunFailure | None]:
+        """Store a baked timeline and point the run's row at it, as :meth:`_record_provenance` does."""
+        import hashlib
+
+        from .artifacts import TIMELINES, ArtifactStore
+        from .plans import PlanLimitExceeded, check_timeline_bytes
+
+        job, store = attempt.job, ArtifactStore()
+        assert job.run_id is not None
+        try:
+            check_timeline_bytes(self.queue.tenant_tier(job.tenant_id), len(store_bytes))
+        except PlanLimitExceeded as exc:
+            return True, RunFailure(exc.code, str(exc))
+        if not self._holds(attempt):
+            return False, None
+        earlier = self.queue.timeline(job.run_id, tenant_uuid=job.tenant_id)
+        upload = store.put(job.run_id, f"timeline-{job.id}-{job.attempts}.zarr.zip", store_bytes, "application/zip",
+                           bucket=TIMELINES)
+        if upload.path is None:
+            return True, RunFailure("UPSTREAM_FAILURE", f"The timeline could not be stored ({upload.status}).")
+        saved = self.queue.save_timeline(job.run_id, job.tenant_id, {
+            "storage_path": upload.path, "read_token": store.sign(upload.path),
+            "source_path": str(job.payload["source_path"]), "bytes_size": len(store_bytes),
+            "sha256": hashlib.sha256(store_bytes).hexdigest(), "frame_count": int(manifest["frame_count"]),
+            "manifest": manifest,
+        }, job_id=job.id, worker_id=self.worker_id, attempt=job.attempts)
+        orphan = upload.path if not saved else (earlier or {}).get("storage_path")
+        if orphan and (not saved or orphan != upload.path) and not store.delete(orphan):
+            log.warning("job %s: could not delete unreferenced timeline %s", job.id, orphan)
+        return saved, None
 
     def _stop_child(self, proc: Any, *, graceful: bool) -> None:
         """Let a finished child exit; otherwise terminate, then kill it."""
@@ -1017,6 +1322,7 @@ __all__ = [
     "HANDLERS",
     "JobCancelled",
     "JobContext",
+    "TIMELINE_SECONDS",
     "Worker",
     "job_timeout_seconds_default",
     "main",

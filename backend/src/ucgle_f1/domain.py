@@ -319,13 +319,14 @@ def input_uncertainty_errors(potential: Potential, stated: dict[str, float] | No
     form = _chosen_form(potential.kind, set(potential.params))
     integers = {k for k, p in form.params.items() if p.integer} if form is not None else set()
     known = {*ETA_B_INPUTS, *(f"potential.params.{k}" for k in potential.params if k not in integers)}
-    errors = []
-    for path, sigma in sorted((stated or {}).items()):
-        if path not in known:
-            errors.append(f"inputUncertainties: {path[:80]!r} is not an input η_B depends on; "
-                          f"known: {', '.join(sorted(known))}")
-        elif not (math.isfinite(sigma) and sigma > 0.0):
-            errors.append(f"inputUncertainties: {path} must be a positive number, got {sigma!r}")
+    errors = [f"inputUncertainties: {path} must be a positive number, got {sigma!r}"
+              for path, sigma in sorted((stated or {}).items())
+              if path in known and not (math.isfinite(sigma) and sigma > 0.0)]
+    unknown = sorted(set(stated or {}) - known)
+    if unknown:  # one message, however many there are: the answer must not outgrow the request
+        named = ", ".join(repr(path[:80]) for path in unknown[:5])
+        more = f" and {len(unknown) - 5} more" if len(unknown) > 5 else ""
+        errors.append(f"inputUncertainties: {named}{more}: not an input η_B depends on; known: {', '.join(sorted(known))}")
     return errors
 
 

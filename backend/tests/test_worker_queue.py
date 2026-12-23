@@ -323,11 +323,12 @@ def test_provenance_is_a_row_and_a_run_artifacts_object(
     # The object of the attempt whose lease-checked row names it (round 3B).
     with psycopg.connect(_url()) as conn:
         job_id, attempt = conn.execute(
-            "select id::text, attempts from public.jobs where run_id = %s", (run_id,),
+            "select id::text, attempts from public.jobs where run_id = %s and kind = 'qcompass.run'", (run_id,),
         ).fetchone()
     assert row["artifact_path"] == f"run-artifacts/{run_id}/provenance-{job_id}-{attempt}.json"
     assert row["classical_reference_hash"]
-    (req,) = uploads
+    # A run also leaves its visualization source and asks for a timeline (P4-04); one record of provenance.
+    (req,) = [r for r in uploads if "/provenance-" in r.url.path]
     assert req.method == "POST"
     assert req.url.path == f"/storage/v1/object/{row['artifact_path']}"
     assert json.loads(req.content)["classical_reference_hash"] == row["classical_reference_hash"]

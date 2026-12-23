@@ -4,7 +4,26 @@
   "label": "JT gravity 1+1D",
   "status": "completed",
   "payload": {
-    "summary": "JT gravity 1+1D"
+    "summary": "JT gravity 1+1D",
+    "result": {
+      "instance": {
+        "problem": {
+          "kind": "jt_matrix",
+          "backend_preference": "auto",
+          "shots": 1024,
+          "seed": 0,
+          "is_learned_hamiltonian": false,
+          "provenance_warning": null,
+          "syk_dense": null,
+          "syk_sparse": null,
+          "jt_matrix": {
+            "matrix_size": 16,
+            "ensemble": "GUE",
+            "seed": 0
+          }
+        }
+      }
+    }
   },
   "provenance": {
     "classical_reference_hash": "cls-772fd3db",
@@ -34,5 +53,26 @@
   },
   "created_at": "2026-04-22T04:12:30.508Z",
   "is_learned_hamiltonian": false,
-  "synthetic": true
+  "synthetic": true,
+  "energies": {
+    "label": "Lowest eigenvalue",
+    "units": "dimensionless",
+    "classical_energy": -1.80587,
+    "classical_method": "jt_matrix_ensemble",
+    "classical_note": "One finite random matrix drawn with this seed, not an average and not the JT density of states."
+  },
+  "quantities": [
+    {
+      "name": "spectrum_max",
+      "label": "Highest eigenvalue",
+      "value": 1.75507,
+      "units": "dimensionless"
+    },
+    {
+      "name": "edge_density",
+      "label": "Fraction of eigenvalues beyond |λ| = 1.5",
+      "value": 0.125,
+      "units": "dimensionless"
+    }
+  ]
 }

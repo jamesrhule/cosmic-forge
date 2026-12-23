@@ -29,6 +29,7 @@ from ucgle_f1.domain import RunConfig, RunResult
 from ucgle_f1.m3_modes import ChiralModeResult, ChiralSpectrumInputs, chiral, solve_chiral_modes
 from ucgle_f1.m4_anomaly.physical import X_START, TensorBackground, solve_mode
 from ucgle_f1.m7_infer import couplings as coupling_mod
+from ucgle_f1.m7_infer import pipeline as pipeline_mod
 from ucgle_f1.m7_infer.audit import run_audit, run_s10_ghost_bound
 from ucgle_f1.m7_infer.couplings import M3_TAU_END, M3_TAU_START, coupling_profile
 from ucgle_f1.m7_infer.pipeline import (
@@ -450,6 +451,45 @@ def test_a_rippled_potential_is_solved_to_the_end(
     cs, gb, second = coupling_mod.first_order_beta(prof.arrays, band, M3_TAU_START, end)
     assert second < 2e-5
     assert res.F_GB_per_mode()[0] == pytest.approx(float(abs(cs[0]) ** 2 + abs(gb[0]) ** 2), rel=4e-5, abs=0)
+
+
+@pytest.mark.parametrize(("error", "refused"), [(0.122, True), (0.0099, False)])
+def test_a_ripple_the_trajectory_does_not_hold_publishes_nothing(
+    monkeypatch: pytest.MonkeyPatch, error: float, refused: bool,
+) -> None:
+    """V ∝ 1 + 1e-5 cos(φ/3e-4) has an F_GB 12 % off, and 1e-4 one 44 %, with S1, S2 and S3 passing and
+    M6 refusing the spectrum of the same run. Those runs take minutes, so the error is given here."""
+    monkeypatch.setattr(pipeline_mod, "sampling_error", lambda *_a: error)
+    cfg = _cfg()
+    pr = RunPipeline(seed=0).run(cfg)
+    rr = build_run_result("v", cfg, pr, audit_runner=run_audit)
+    if not refused:
+        assert F_GB_refusal(pr) is None and math.isfinite(rr.F_GB or math.nan) and rr.spectra.sgwb.f_Hz
+        return
+    reason = F_GB_refusal(pr)
+    assert reason is not None and "4 times as many samples F_GB changes by 12.2 %" in reason
+    assert reason == eta_B_refusal(pr) and math.isnan(rr.F_GB)  # type: ignore[arg-type]
+    assert not rr.spectra.sgwb.f_Hz and reason in str(rr.spectra.sgwb.note)
+    assert _check(rr, "S10").verdict == "FAIL"
+
+
+@pytest.mark.parametrize(("d", "error"), [(0.01, 1e-5), (0.002, 1e-3), (0.0002, None)])
+def test_the_sampling_error_is_the_error_of_f_gb(d: float, error: float | None) -> None:
+    """At 0.0002 the ripple turns 5.6 radians between two samples and looks like 1.3."""
+    cfg = _cfg(potential={"kind": "custom", "customPython": "0.5*m**2*phi**2*(1+c*cos(phi/d))",
+                          "params": {"m": 6.0e-6, "phi0": 16.0, "c": 1.0e-5, "d": d}})
+    arrays = coupling_profile(cfg.potential, cfg.couplings, tau_start=M3_TAU_START).arrays
+    assert arrays is not None
+    got = coupling_mod.sampling_error(cfg.potential, cfg.couplings, arrays, K_FAST, M3_TAU_START, M3_TAU_END["fast"])
+    assert 0.0 < got < error if error else got > 0.05
+
+
+def test_a_smooth_potential_needs_no_second_trajectory(monkeypatch: pytest.MonkeyPatch) -> None:
+    cfg = _cfg()
+    arrays = coupling_profile(cfg.potential, cfg.couplings, tau_start=M3_TAU_START).arrays
+    assert arrays is not None
+    monkeypatch.setattr(coupling_mod, "coupling_profile", None)
+    assert coupling_mod.sampling_error(cfg.potential, cfg.couplings, arrays, K_FAST, M3_TAU_START, M3_TAU_END["fast"]) == 0.0
 
 
 def test_missing_validity_fails_closed(run_with: Callable[..., Run]) -> None:

@@ -9,7 +9,7 @@ import { useAuth } from "@/store/auth";
  * false while the session or the caller's tenant is still being worked out.
  * A fixture build has one constant key.
  */
-function useApiIdentity(): { ready: boolean; key: string } {
+export function useServiceIdentity(): { ready: boolean; key: string } {
   const { loading, user } = useSession();
   const tenantStatus = useAuth((s) => s.tenantStatus);
   const tenantId = useAuth((s) => s.tenantId);
@@ -41,7 +41,7 @@ export function useServiceData<T>(
   deps: DependencyList,
   initial: T | null = null,
 ): ServiceData<T> {
-  const identity = useApiIdentity();
+  const identity = useServiceIdentity();
   const [result, setResult] = useState<ServiceData<T>>({ state: "loading" });
   const [attempt, setAttempt] = useState(0);
   const retry = useCallback(() => setAttempt((n) => n + 1), []);

@@ -1,22 +1,39 @@
 import { CartesianGrid, Line, LineChart, Tooltip, XAxis, YAxis } from "recharts";
-import type { SgwbSnapshot } from "@/types/visualizer";
+import type { DrawnCurve } from "@/components/detector-curves";
+import { formatLogTick, logTicks } from "@/lib/utils";
+
+/** One frequency of either run; a value that has no logarithm is left out. */
+export interface SgwbRow {
+  f: number;
+  omegaA?: number | null;
+  omegaB?: number | null;
+}
 
 export interface SgwbChartProps {
   width: number;
   height: number;
-  data: Record<string, number>[];
+  data: Array<SgwbRow & Record<string, unknown>>;
+  /** Detector sensitivity curves, in rows of their own. */
+  curves?: DrawnCurve[];
   snapADash?: string;
   snapBDash?: string;
   hasPartner: boolean;
+  /** R6: the frequencies are M6's placeholder conversion. */
+  placeholderFrequencies?: boolean;
+  /** The engine's spectrum is h²Ω_GW today; a bundled one doesn't say. */
+  physical?: boolean;
 }
 
 export default function SgwbChart({
   width,
   height,
   data,
+  curves = [],
   snapADash,
   snapBDash,
   hasPartner,
+  placeholderFrequencies = false,
+  physical = false,
 }: SgwbChartProps) {
   return (
     <LineChart
@@ -31,14 +48,15 @@ export default function SgwbChart({
         type="number"
         scale="log"
         domain={["auto", "auto"]}
-        tickFormatter={(v: number) => `10^${Math.round(Math.log10(v))}`}
+        ticks={logTicks(data.map((d) => d.f))}
+        tickFormatter={formatLogTick}
         tick={{
           fontSize: 11,
           fontFamily: "var(--font-mono)",
           fill: "var(--color-muted-foreground)",
         }}
         label={{
-          value: "f [Hz]",
+          value: placeholderFrequencies ? "f (placeholder)" : "f [Hz]",
           position: "insideBottom",
           offset: -4,
           fontSize: 11,
@@ -49,14 +67,19 @@ export default function SgwbChart({
         type="number"
         scale="log"
         domain={["auto", "auto"]}
-        tickFormatter={(v: number) => `10^${Math.round(Math.log10(v))}`}
+        ticks={logTicks(
+          data
+            .flatMap((d) => [d.omegaA, d.omegaB, ...curves.map((c) => d[c.key])])
+            .filter((v) => typeof v === "number"),
+        )}
+        tickFormatter={formatLogTick}
         tick={{
           fontSize: 11,
           fontFamily: "var(--font-mono)",
           fill: "var(--color-muted-foreground)",
         }}
         label={{
-          value: "ΩGW",
+          value: physical ? "h²ΩGW" : "ΩGW",
           angle: -90,
           position: "insideLeft",
           fontSize: 11,
@@ -72,8 +95,24 @@ export default function SgwbChart({
           color: "var(--color-popover-foreground)",
         }}
         formatter={(v) => Number(v).toExponential(2)}
-        labelFormatter={(label) => `f = ${Number(label).toExponential(2)} Hz`}
+        labelFormatter={(label) =>
+          `f = ${Number(label).toExponential(2)} ${placeholderFrequencies ? "(placeholder)" : "Hz"}`
+        }
       />
+      {curves.map((c) => (
+        <Line
+          key={c.key}
+          type="linear"
+          dataKey={c.key}
+          name={c.detector}
+          stroke={c.stroke}
+          strokeDasharray={c.dash}
+          strokeWidth={1.2}
+          dot={false}
+          connectNulls
+          isAnimationActive={false}
+        />
+      ))}
       <Line
         type="monotone"
         dataKey="omegaA"
@@ -82,6 +121,7 @@ export default function SgwbChart({
         strokeDasharray={snapADash}
         strokeWidth={1.6}
         dot={false}
+        connectNulls
         isAnimationActive={false}
       />
       {hasPartner ? (
@@ -93,18 +133,10 @@ export default function SgwbChart({
           strokeDasharray={snapBDash}
           strokeWidth={1.6}
           dot={false}
+          connectNulls
           isAnimationActive={false}
         />
       ) : null}
     </LineChart>
   );
-}
-
-export function chiralityDash(snap: SgwbSnapshot): string | undefined {
-  if (snap.chirality.length === 0) return undefined;
-  let acc = 0;
-  for (const c of snap.chirality) acc += c;
-  const mean = acc / snap.chirality.length;
-  if (Math.abs(mean) < 0.05) return undefined;
-  return mean > 0 ? "6 2" : "2 4";
 }

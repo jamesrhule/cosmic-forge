@@ -180,21 +180,42 @@ def test_sse_stream_replays_history_then_status(
     assert '"status": "completed"' in text
 
 
+def _run_and_bake(app_client: TestClient, domain: str, body: dict[str, object]) -> str:
+    """A run the worker computed and whose timeline it baked: nothing else has frames (P4-04)."""
+    from ucgle_f1.jobs import JobQueue
+    from ucgle_f1.worker import Worker
+
+    # SEC-L4: the run must exist in the caller's tenant, so submit it first.
+    run_id = str(app_client.post(f"/api/qcompass/domains/{domain}/runs", json=body).json()["runId"])
+    queue = JobQueue()
+    worker = Worker(queue, ("cpu",))
+    while worker.run_once():  # this run's job and its bake, after any an earlier test queued
+        pass
+    assert queue.get_run(run_id).status == "completed"  # type: ignore[union-attr]
+    return run_id
+
+
+@pytest.fixture
+def _buckets(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("QCOMPASS_ARTIFACT_DIR", str(tmp_path / "buckets"))
+
+
 @pytest.mark.a_audit
+@pytest.mark.usefixtures("_buckets")
 def test_visualization_endpoint_returns_typed_timeline(
     app_client: TestClient,
 ) -> None:
-    # SEC-L4: the run must exist in the caller's tenant, so submit it first.
-    run_id = app_client.post(
-        "/api/qcompass/domains/hep/runs",
-        json={"runId": "schwinger-1plus1d", "manifest": {"kind": "schwinger", "schwinger": {"L": 4}}},
-    ).json()["runId"]
+    # Chemistry: the one plugin the drift alarm's environment has.
+    run_id = _run_and_bake(app_client, "chemistry", {
+        "manifest": {"molecule": "H2", "basis": "sto-3g", "backend_preference": "classical", "reference": "FCI"},
+    })
     resp = app_client.get(
-        f"/api/qcompass/domains/hep/runs/{run_id}/visualization?max_frames=8",
+        f"/api/qcompass/domains/chemistry/runs/{run_id}/visualization?max_frames=8",
     )
     assert resp.status_code == 200
     body = resp.json()
-    assert body["domain"] == "hep"
+    assert body["domain"] == "chemistry"
+    assert body["synthetic"] is False and body["status"] == "baked"
     assert body["n_frames"] >= 1
     # Each frame must carry the BaseFrame fields.
     for frame in body["frames"]:
@@ -215,14 +236,11 @@ def test_visualization_unknown_domain_404(app_client: TestClient) -> None:
 
 
 @pytest.mark.a_audit
+@pytest.mark.usefixtures("_buckets")
 def test_ws_visualization_streams_decodable_frames(
     app_client: TestClient,
 ) -> None:
-    sub = app_client.post(
-        "/api/qcompass/domains/cosmology/runs",
-        json={"manifest": _COSMOLOGY_PROBLEM},
-    ).json()
-    run_id = sub["runId"]
+    run_id = _run_and_bake(app_client, "cosmology", {"manifest": _COSMOLOGY_PROBLEM})
     seen_header = False
     seen_end = False
     n_frames = 0

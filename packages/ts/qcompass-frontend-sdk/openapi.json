@@ -32,6 +32,44 @@
         "title": "AgentTrace",
         "type": "object"
       },
+      "AlignedPhase": {
+        "additionalProperties": false,
+        "properties": {
+          "axis": {
+            "description": "Per run, the places of those frames on the timeline's axis.",
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "title": "Axis",
+            "type": "array"
+          },
+          "frames": {
+            "description": "Per run, the first and last frame of the phase's first stretch.",
+            "items": {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            "title": "Frames",
+            "type": "array"
+          },
+          "phase": {
+            "title": "Phase",
+            "type": "string"
+          }
+        },
+        "required": [
+          "phase",
+          "frames",
+          "axis"
+        ],
+        "title": "AlignedPhase",
+        "type": "object"
+      },
       "ApprovalResponse": {
         "additionalProperties": false,
         "properties": {
@@ -584,6 +622,63 @@
         "title": "CmbSpectra",
         "type": "object"
       },
+      "ComparedRun": {
+        "additionalProperties": false,
+        "properties": {
+          "frames": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Frames of its timeline, or null when it has none.",
+            "title": "Frames"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "refusals": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Numbers the engine does not publish for it, and why.",
+            "title": "Refusals",
+            "type": "object"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "timeline_detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why it has no timeline.",
+            "title": "Timeline Detail"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "status",
+          "refusals"
+        ],
+        "title": "ComparedRun",
+        "type": "object"
+      },
       "Couplings": {
         "additionalProperties": false,
         "properties": {
@@ -686,6 +781,88 @@
         "title": "CreateScanRequest",
         "type": "object"
       },
+      "DetectorCurve": {
+        "additionalProperties": false,
+        "properties": {
+          "best_f_Hz": {
+            "description": "Where the curve is lowest.",
+            "title": "Best F Hz",
+            "type": "number"
+          },
+          "best_h2_Omega": {
+            "title": "Best H2 Omega",
+            "type": "number"
+          },
+          "detector": {
+            "description": "The name in the CSV's path.",
+            "title": "Detector",
+            "type": "string"
+          },
+          "f_max_Hz": {
+            "title": "F Max Hz",
+            "type": "number"
+          },
+          "f_min_Hz": {
+            "title": "F Min Hz",
+            "type": "number"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "observation_years": {
+            "title": "Observation Years",
+            "type": "number"
+          },
+          "rows": {
+            "title": "Rows",
+            "type": "integer"
+          },
+          "search": {
+            "enum": [
+              "auto-correlation",
+              "cross-correlation"
+            ],
+            "title": "Search",
+            "type": "string"
+          },
+          "snr_threshold": {
+            "description": "The signal-to-noise ratio the curve is drawn for.",
+            "title": "Snr Threshold",
+            "type": "number"
+          },
+          "source_file": {
+            "title": "Source File",
+            "type": "string"
+          },
+          "source_rows": {
+            "description": "Rows of the published file the served ones were selected from.",
+            "title": "Source Rows",
+            "type": "integer"
+          },
+          "source_sha256": {
+            "title": "Source Sha256",
+            "type": "string"
+          }
+        },
+        "required": [
+          "detector",
+          "name",
+          "search",
+          "observation_years",
+          "snr_threshold",
+          "f_min_Hz",
+          "f_max_Hz",
+          "best_f_Hz",
+          "best_h2_Omega",
+          "rows",
+          "source_rows",
+          "source_file",
+          "source_sha256"
+        ],
+        "title": "DetectorCurve",
+        "type": "object"
+      },
       "DetectorSensitivity": {
         "additionalProperties": false,
         "description": "A detector's published sensitivity next to the run's spectrum.",
@@ -766,6 +943,64 @@
           "source"
         ],
         "title": "DetectorSensitivity",
+        "type": "object"
+      },
+      "DetectorSensitivityIndex": {
+        "additionalProperties": false,
+        "properties": {
+          "archives": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "SHA-256 of the record's archives the curves come from.",
+            "title": "Archives",
+            "type": "object"
+          },
+          "changes": {
+            "description": "What was changed against the published files.",
+            "title": "Changes",
+            "type": "string"
+          },
+          "detectors": {
+            "items": {
+              "$ref": "#/components/schemas/DetectorCurve"
+            },
+            "title": "Detectors",
+            "type": "array"
+          },
+          "doi": {
+            "title": "Doi",
+            "type": "string"
+          },
+          "licence": {
+            "title": "Licence",
+            "type": "string"
+          },
+          "licence_url": {
+            "title": "Licence Url",
+            "type": "string"
+          },
+          "paper": {
+            "title": "Paper",
+            "type": "string"
+          },
+          "source": {
+            "description": "Credit line required by the licence.",
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "doi",
+          "paper",
+          "licence",
+          "licence_url",
+          "changes",
+          "archives",
+          "detectors"
+        ],
+        "title": "DetectorSensitivityIndex",
         "type": "object"
       },
       "DomainEntry": {
@@ -987,6 +1222,18 @@
             "description": "Why there is no classical value, or what the value given leaves out.",
             "title": "Classical Note"
           },
+          "difference": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Quantum minus classical energy.",
+            "title": "Difference"
+          },
           "label": {
             "title": "Label",
             "type": "string"
@@ -1017,6 +1264,18 @@
           "units": {
             "title": "Units",
             "type": "string"
+          },
+          "within_chemical_accuracy": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "|difference| at most 1.6 mHa; absent for an energy that is not in hartree.",
+            "title": "Within Chemical Accuracy"
           }
         },
         "required": [
@@ -1256,6 +1515,62 @@
         "type": "object"
       },
       "JsonValue": {},
+      "LiteratureComparisonWire": {
+        "additionalProperties": false,
+        "description": "The distance of an observable from one published value, or why there is none.",
+        "properties": {
+          "arxiv_id": {
+            "title": "Arxiv Id",
+            "type": "string"
+          },
+          "delta": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Run minus published value, in the observable's units.",
+            "title": "Delta"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the two are not compared.",
+            "title": "Reason"
+          },
+          "sigma": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "|delta| over the combined standard deviation.",
+            "title": "Sigma"
+          },
+          "source_label": {
+            "title": "Source Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_label",
+          "arxiv_id"
+        ],
+        "title": "LiteratureComparisonWire",
+        "type": "object"
+      },
       "LiteratureReference": {
         "additionalProperties": false,
         "properties": {
@@ -1281,6 +1596,18 @@
           "source_label": {
             "title": "Source Label",
             "type": "string"
+          },
+          "system": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The problem kind whose model this value is for, e.g. 'schwinger'. Absent when no kernel here models the system, such as a measurement on a nucleus; a run is then not scored against it.",
+            "title": "System"
           },
           "uncertainty": {
             "title": "Uncertainty",
@@ -1312,6 +1639,44 @@
         },
         "description": "A domain's manifest JSON Schema document.",
         "title": "ManifestJsonSchema",
+        "type": "object"
+      },
+      "MetricComparison": {
+        "additionalProperties": false,
+        "properties": {
+          "difference": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Second minus first; null unless both runs have the number.",
+            "title": "Difference"
+          },
+          "values": {
+            "description": "Per run, in the order of ``runs``.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Values",
+            "type": "array"
+          }
+        },
+        "required": [
+          "values",
+          "difference"
+        ],
+        "title": "MetricComparison",
         "type": "object"
       },
       "ModeSpectrum": {
@@ -1545,6 +1910,21 @@
             "description": "Absent for a result with no device calibration.",
             "title": "Calibration At"
           },
+          "comparisons": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/LiteratureComparisonWire"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "One entry per published value of this observable.",
+            "title": "Comparisons"
+          },
           "label": {
             "title": "Label",
             "type": "string"
@@ -1748,6 +2128,67 @@
           "kind"
         ],
         "title": "Potential",
+        "type": "object"
+      },
+      "PotentialPreviewRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "starobinsky",
+              "natural",
+              "hilltop"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "params": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "maxProperties": 16,
+            "title": "Params",
+            "type": "object"
+          }
+        },
+        "required": [
+          "kind",
+          "params"
+        ],
+        "title": "PotentialPreviewRequest",
+        "type": "object"
+      },
+      "PotentialPreviewResponse": {
+        "properties": {
+          "V": {
+            "description": "The potential there, M_Pl⁴; null where it is not finite.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "V",
+            "type": "array"
+          },
+          "psi": {
+            "description": "Inflaton values, M_Pl.",
+            "items": {
+              "type": "number"
+            },
+            "title": "Psi",
+            "type": "array"
+          }
+        },
+        "required": [
+          "psi",
+          "V"
+        ],
+        "title": "PotentialPreviewResponse",
         "type": "object"
       },
       "ProvenanceRecordExt": {
@@ -2151,6 +2592,139 @@
         "title": "ResultQuantityWire",
         "type": "object"
       },
+      "RunAlignment": {
+        "additionalProperties": false,
+        "description": "Which frame of the second run stands beside each frame of the first.",
+        "properties": {
+          "axis_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the axis of both timelines is; null when they differ.",
+            "title": "Axis Label"
+          },
+          "by_axis": {
+            "anyOf": [
+              {
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Same value on the axis; null where the second timeline does not reach, and as a whole when the two axes are not the same quantity.",
+            "title": "By Axis"
+          },
+          "by_phase": {
+            "description": "Same place in the same phase, one entry per frame of the first run.",
+            "items": {
+              "type": "integer"
+            },
+            "title": "By Phase",
+            "type": "array"
+          },
+          "method": {
+            "title": "Method",
+            "type": "string"
+          },
+          "only_in": {
+            "description": "Per run, phases the other one does not have.",
+            "items": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "title": "Only In",
+            "type": "array"
+          },
+          "phases": {
+            "items": {
+              "$ref": "#/components/schemas/AlignedPhase"
+            },
+            "title": "Phases",
+            "type": "array"
+          }
+        },
+        "required": [
+          "method",
+          "axis_label",
+          "by_phase",
+          "by_axis",
+          "phases",
+          "only_in"
+        ],
+        "title": "RunAlignment",
+        "type": "object"
+      },
+      "RunComparison": {
+        "additionalProperties": false,
+        "properties": {
+          "alignment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunAlignment"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "alignment_detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Without an alignment: why there is none.",
+            "title": "Alignment Detail"
+          },
+          "metrics": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/MetricComparison"
+            },
+            "title": "Metrics",
+            "type": "object"
+          },
+          "notes": {
+            "title": "Notes",
+            "type": "string"
+          },
+          "runs": {
+            "items": {
+              "$ref": "#/components/schemas/ComparedRun"
+            },
+            "title": "Runs",
+            "type": "array"
+          }
+        },
+        "required": [
+          "runs",
+          "metrics",
+          "notes",
+          "alignment"
+        ],
+        "title": "RunComparison",
+        "type": "object"
+      },
       "RunConfig": {
         "additionalProperties": false,
         "properties": {
@@ -2467,6 +3041,18 @@
               }
             ],
             "title": "Summary"
+          },
+          "synthetic": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "As DomainRunResult.synthetic, for a run whose result is stored.",
+            "title": "Synthetic"
           }
         },
         "required": [
@@ -3190,6 +3776,18 @@
       "VisualizationResponse": {
         "additionalProperties": false,
         "properties": {
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Without a timeline: why there is none, for its owner.",
+            "title": "Detail"
+          },
           "domain": {
             "title": "Domain",
             "type": "string"
@@ -3216,12 +3814,18 @@
                 "type": "null"
               }
             ],
-            "description": "The baked timeline's manifest: units, phase boundaries and transform_provenance. Null for synthetic frames.",
+            "description": "The baked timeline's manifest: units, phase boundaries and transform_provenance.",
             "title": "Manifest"
           },
           "n_frames": {
             "title": "N Frames",
             "type": "integer"
+          },
+          "pending": {
+            "default": false,
+            "description": "Without a timeline: true while one is still to come, so asking again later makes sense.",
+            "title": "Pending",
+            "type": "boolean"
           },
           "run_id": {
             "title": "Run Id",
@@ -3232,7 +3836,7 @@
             "type": "integer"
           },
           "source": {
-            "description": "Where the frames come from, e.g. \"synthetic-bake\".",
+            "description": "Where the frames come from: \"engine\".",
             "title": "Source",
             "type": "string"
           },
@@ -3249,7 +3853,7 @@
                 "type": "null"
               }
             ],
-            "description": "Whether the run has a baked timeline; with \"not-baked\" there are no frames. Null while the endpoint serves synthetic frames.",
+            "description": "Whether the run has a baked timeline; with \"not-baked\" there are no frames.",
             "title": "Status"
           },
           "synthetic": {
@@ -3416,6 +4020,179 @@
           }
         },
         "summary": "Benchmarks"
+      }
+    },
+    "/api/detector_sensitivity": {
+      "get": {
+        "operationId": "list_detector_curves_api_detector_sensitivity_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-qcompass-tenant",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Qcompass-Tenant"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetectorSensitivityIndex"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Invalid input."
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Client error."
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Server error."
+          }
+        },
+        "summary": "List Detector Curves"
+      }
+    },
+    "/api/detector_sensitivity/{detector}.csv": {
+      "get": {
+        "operationId": "get_detector_curve_api_detector_sensitivity__detector__csv_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "detector",
+            "required": true,
+            "schema": {
+              "title": "Detector",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-qcompass-tenant",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Qcompass-Tenant"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Comment lines (#) with source, licence and changes, then the columns f_Hz and h2_Omega: a power-law spectrum that touches the curve reaches the index's signal-to-noise ratio in its observing time."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Invalid input."
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Client error."
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Server error."
+          }
+        },
+        "summary": "Get Detector Curve"
       }
     },
     "/api/models": {
@@ -4331,6 +5108,8 @@
             "required": false,
             "schema": {
               "default": 256,
+              "maximum": 4096,
+              "minimum": 1,
               "title": "Max Frames",
               "type": "integer"
             }
@@ -4411,6 +5190,107 @@
           }
         },
         "summary": "Get Visualization"
+      }
+    },
+    "/api/qcompass/domains/{domain}/runs/{run_id}/visualization/store": {
+      "get": {
+        "operationId": "get_visualization_store_api_qcompass_domains__domain__runs__run_id__visualization_store_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "domain",
+            "required": true,
+            "schema": {
+              "title": "Domain",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-qcompass-tenant",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Qcompass-Tenant"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/zip": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "A Zarr v3 store in one zip; its manifest is in the root attributes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Invalid input."
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Client error."
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Server error."
+          }
+        },
+        "summary": "Get Visualization Store"
       }
     },
     "/api/qcompass/domains/{domain}/schema": {
@@ -4674,6 +5554,98 @@
           }
         },
         "summary": "Nuclear References"
+      }
+    },
+    "/api/qcompass/potential/preview": {
+      "post": {
+        "operationId": "preview_api_qcompass_potential_preview_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-qcompass-tenant",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Qcompass-Tenant"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PotentialPreviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PotentialPreviewResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Invalid input."
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Client error."
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Server error."
+          }
+        },
+        "summary": "Preview"
       }
     },
     "/api/qcompass/scans": {
@@ -5302,6 +6274,100 @@
           }
         },
         "summary": "Start"
+      }
+    },
+    "/api/runs/compare": {
+      "get": {
+        "operationId": "compare_two_runs_api_runs_compare_get",
+        "parameters": [
+          {
+            "description": "Two run ids, separated by a comma.",
+            "in": "query",
+            "name": "ids",
+            "required": true,
+            "schema": {
+              "description": "Two run ids, separated by a comma.",
+              "maxLength": 512,
+              "title": "Ids",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-qcompass-tenant",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Qcompass-Tenant"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunComparison"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Invalid input."
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Client error."
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Server error."
+          }
+        },
+        "summary": "Compare Two Runs"
       }
     },
     "/api/runs/{run_id}": {

@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
 """
-Generate seven VisualizationTimeline JSON fixtures + one JSONL stream
-for the UCGLE-F1 Workbench Visualizer.
+Generate the four synthetic demo timelines (F2, F3, F5, F7) + one JSONL stream
+for the UCGLE-F1 Workbench Visualizer, and the index the /visualizer cards read.
 
-Each timeline is internally consistent with the run it claims to
-visualise:
-  * lepton_flow.eta_B_running converges to the run's exact eta_B.value
-  * the "today" sgwb_snapshot is resampled from the run's spectra.sgwb
-  * the gb-off-control timeline shows ~zero chiral asymmetry
+The engine has no F2 to F7 mechanism, so nothing computes these frames: every
+timeline and every streamed frame carries ``"synthetic": true`` (R7). The three
+F1 runs (kawai-kim-natural, starobinsky-standard, gb-off-control) are not made
+here: ``scripts/gen_cosmology_fixtures.py`` bakes them from the engine's output
+(P4-04). ``index.json`` lists both kinds with each timeline's own flag.
 
-No engine computes these frames, so every timeline and every streamed frame
-carries ``"synthetic": true`` (R7), and ``index.json``, which the /visualizer
-cards read, repeats each timeline's flag.
+What the browser may not work out (R6) is in the frames: each mode's chirality,
+what a snapshot is for and its mean chirality, and the widths of the lepton
+flow's links.
 
-Re-run any time with `python scripts/gen_visualizer_fixtures.py`. Output
+Re-run any time with `uv run python scripts/gen_visualizer_fixtures.py`. Output
 is deterministic (RNG seeded per timeline).
 """
 
@@ -21,15 +21,14 @@ from __future__ import annotations
 
 import json
 import math
-import os
-import sys
+import zlib
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 
 ROOT = Path(__file__).resolve().parent.parent
-RUNS_DIR = ROOT / "public" / "fixtures" / "runs"
+BACKING = json.loads((ROOT / "scripts" / "fixtures" / "demo-backing-runs.json").read_text(encoding="utf-8"))
 OUT_DIR = ROOT / "public" / "fixtures" / "visualizations"
 STREAM_DIR = OUT_DIR / "streams"
 
@@ -94,19 +93,21 @@ PHASE_TERMS: dict[str, dict[str, list[str]]] = {
     },
 }
 
-# Every eta_B below is synthetic: the value the drawn eta_B_running ends at. The
-# 6.10e-10 equals the observed one (Planck 2018); no paper predicts it (Decision 23).
+# Every eta_B below is synthetic: the value the drawn eta_B_running ends at. No paper
+# predicts it (Decision 23).
 # (timeline-id, formula-variant, backing-run-id, synthetic eta_B, A_max, color_mode,
 #  extra_overlays, kk_levels|None, xi_override|None)
-SPECS: list[tuple[str, str, str, float, float, str, list[str], list[int] | None, float | None]] = [
-    ("kawai-kim-natural",   "F1", "kawai-kim-natural",   6.10e-10, 3.5, "chirality", [],                       None,                None),
-    ("starobinsky-standard","F1", "starobinsky-standard",5.78e-10, 3.5, "chirality", [],                       None,                None),
-    ("gb-off-control",      "F2", "gb-off-control",      1.02e-14, 1.0, "chirality", ["torsion_overlay"],       None,                0.0),
+Spec = tuple[str, str, str, float, float, str, list[str], list[int] | None, float | None]
+SPECS: list[Spec] = [
     ("f2-nieh-yan-demo",    "F2", "kawai-kim-natural",   4.80e-10, 2.8, "chirality", ["torsion_overlay"],       None,                None),
     ("f3-large-N-demo",     "F3", "starobinsky-standard",3.40e-10, 2.4, "kk_level",  ["kk_tower"],              [0, 1, 2, 3, 4],     None),
     ("f5-resonance-demo",   "F5", "kawai-kim-natural",   2.10e-10, 4.0, "resonance", ["resonance_inset"],       [0, 1, 2],           None),
     ("f7-stacked-demo",     "F7", "starobinsky-standard",1.60e-10, 2.0, "condensate",["wormhole_node"],         None,                None),
 ]
+# Built for the demo stream only; no timeline of this id is written.
+STREAM_SPEC: Spec = (
+    "kawai-kim-live", "F1", "kawai-kim-natural", 5.0e-10, 3.5, "chirality", [], None, None,
+)
 
 # Frequencies (in Hz) — log grid that matches the runs' spectra.sgwb.f_Hz layout.
 K_GRID = np.logspace(-4.0, 2.0, N_MODES)
@@ -155,11 +156,10 @@ def build_timeline(
     kk_levels: list[int] | None,
     xi_override: float | None,
 ) -> dict[str, Any]:
-    rng = np.random.default_rng(abs(hash(timeline_id)) % (2**32))
-    run = json.loads((RUNS_DIR / f"{backing_run_id}.json").read_text())
-    cfg = run["config"]
-    xi = xi_override if xi_override is not None else cfg["couplings"]["xi"]
-    theta = cfg["couplings"]["theta_grav"]
+    rng = np.random.default_rng(zlib.crc32(timeline_id.encode()))
+    run = BACKING[backing_run_id]
+    xi = xi_override if xi_override is not None else run["couplings"]["xi"]
+    theta = run["couplings"]["theta_grav"]
 
     frame_idx = np.arange(N_FRAMES)
     tau = np.linspace(TAU_RANGE[0], TAU_RANGE[1], N_FRAMES)
@@ -223,26 +223,32 @@ def build_timeline(
     eta_running[-1] = eta_b_target
 
     # Resampled "today" SGWB snapshot from the run's spectra.
-    run_f = np.array(run["spectra"]["sgwb"]["f_Hz"], dtype=float)
-    run_omega = np.array(run["spectra"]["sgwb"]["Omega_gw"], dtype=float)
-    run_chi = np.array(run["spectra"]["sgwb"]["chirality"], dtype=float)
+    run_f = np.array(run["sgwb"]["f_Hz"], dtype=float)
+    run_omega = np.array(run["sgwb"]["Omega_gw"], dtype=float)
+    run_chi = np.array(run["sgwb"]["chirality"], dtype=float)
     n_snap = 50
     sample_idx = np.linspace(0, len(run_f) - 1, n_snap).round().astype(int)
     sgwb_today = {
         "f_Hz": [fnum(x) for x in run_f[sample_idx].tolist()],
         "Omega_gw": [fnum(x) for x in run_omega[sample_idx].tolist()],
         "chirality": [fnum(x) for x in run_chi[sample_idx].tolist()],
+        "mean_chirality": fnum(float(np.mean(run_chi[sample_idx]))),
+        "stage": "today",
     }
     # Source-time snapshot: amplified by transfer factor.
     sgwb_source = {
         "f_Hz": sgwb_today["f_Hz"],
         "Omega_gw": [fnum(o * 1e6) for o in sgwb_today["Omega_gw"]],
         "chirality": sgwb_today["chirality"],
+        "mean_chirality": sgwb_today["mean_chirality"],
+        "stage": "source",
     }
     sgwb_postreh = {
         "f_Hz": sgwb_today["f_Hz"],
         "Omega_gw": [fnum(o * 30.0) for o in sgwb_today["Omega_gw"]],
         "chirality": sgwb_today["chirality"],
+        "mean_chirality": sgwb_today["mean_chirality"],
+        "stage": "post-reheat",
     }
     snapshot_frames = {30: sgwb_source, 200: sgwb_postreh, 239: sgwb_today}
 
@@ -264,6 +270,11 @@ def build_timeline(
             "cutoff": fnum(float(k_arr[-3])),
         }
 
+    plus, minus = h_plus_re**2 + h_plus_im**2, h_minus_re**2 + h_minus_im**2
+    # A link is as wide as the smaller of its ends, against the largest of the four.
+    flow = np.abs(np.stack([chiral_gw, anomaly, delta_N_L, eta_running]))
+    links = np.minimum(flow[:-1], flow[1:]) / np.maximum(flow.max(axis=0), 1e-30)
+
     # Build the frames.
     frames: list[dict[str, Any]] = []
     for f in range(N_FRAMES):
@@ -281,6 +292,7 @@ def build_timeline(
                 "h_plus_im": fnum(float(h_plus_im[f, i])),
                 "h_minus_re": fnum(float(h_minus_re[f, i])),
                 "h_minus_im": fnum(float(h_minus_im[f, i])),
+                "chirality": fnum(float((plus[f, i] - minus[f, i]) / (plus[f, i] + minus[f, i]))),
                 "alpha_sq_minus_beta_sq": fnum(float(alpha_minus_beta[f, i])),
                 "in_tachyonic_window": bool(in_window),
             }
@@ -303,6 +315,7 @@ def build_timeline(
                 "eta_B_running": fnum(float(eta_running[f]))
                 if f < N_FRAMES - 1
                 else float(eta_b_target),
+                "links": [fnum(float(w)) for w in links[:, f]],
             },
             "active_terms": list(PHASE_TERMS[formula][ph]),
         }
@@ -341,31 +354,21 @@ def build_timeline(
 
 # ─── invariants ──────────────────────────────────────────────────────
 
-BACKING_RUNS = {"kawai-kim-natural", "starobinsky-standard", "gb-off-control"}
-
-
-def assert_invariants(timeline: dict[str, Any], spec: tuple) -> None:
-    tid, formula, backing_id, eta_target, *_ = spec
+def assert_invariants(timeline: dict[str, Any], spec: Spec) -> None:
+    tid, _, backing_id, eta_target, *_ = spec
     frames = timeline["frames"]
     assert len(frames) == N_FRAMES, f"{tid}: frame count"
 
-    # 1. final eta_B_running matches the target / backing run exactly.
+    # 1. final eta_B_running is the synthetic target.
     final_eta = frames[-1]["lepton_flow"]["eta_B_running"]
-    if tid in BACKING_RUNS:
-        run = json.loads((RUNS_DIR / f"{backing_id}.json").read_text())
-        assert math.isclose(final_eta, run["eta_B"]["value"], rel_tol=1e-6, abs_tol=1e-30), (
-            f"{tid}: final eta_B_running {final_eta} != run.eta_B.value {run['eta_B']['value']}"
-        )
-    else:
-        assert math.isclose(final_eta, eta_target, rel_tol=0.05), (
-            f"{tid}: final eta {final_eta} not within 5% of target {eta_target}"
-        )
+    assert math.isclose(final_eta, eta_target, rel_tol=0.05), (
+        f"{tid}: final eta {final_eta} not within 5% of target {eta_target}"
+    )
 
     # 2. final sgwb_snapshot matches resampled run spectra exactly.
     last_snap = frames[-1].get("sgwb_snapshot")
     assert last_snap is not None, f"{tid}: missing final snapshot"
-    run = json.loads((RUNS_DIR / f"{backing_id}.json").read_text())
-    run_omega = run["spectra"]["sgwb"]["Omega_gw"]
+    run_omega = BACKING[backing_id]["sgwb"]["Omega_gw"]
     sample_idx = np.linspace(0, len(run_omega) - 1, len(last_snap["Omega_gw"])).round().astype(int)
     for i, idx in enumerate(sample_idx):
         assert math.isclose(last_snap["Omega_gw"][i], fnum(run_omega[idx]), rel_tol=1e-5), (
@@ -393,12 +396,21 @@ def assert_invariants(timeline: dict[str, Any], spec: tuple) -> None:
     counts = {len(f["modes"]) for f in frames}
     assert counts == {N_MODES}, f"{tid}: variable mode count {counts}"
 
-    # 6. gb-off-control: no chiral asymmetry, decoupled BAU.
-    if tid == "gb-off-control":
-        max_b = max(abs(f["B_plus"] - f["B_minus"]) for f in frames)
-        assert max_b < 1e-12, f"gb-off-control: chiral asymmetry leaked ({max_b})"
-        # Final eta from the run is 1.02e-14 — small but nonzero.
-        assert final_eta < 1e-13, f"gb-off-control: final eta too large ({final_eta})"
+
+def write_index() -> None:
+    """What the /visualizer cards show, read off the timelines themselves."""
+    from cosmic_forge_viz.real import read_baked
+
+    index = []
+    for tid in ("kawai-kim-natural", "starobinsky-standard", "gb-off-control"):
+        manifest, frames = read_baked((OUT_DIR / f"{tid}.zarr.zip").read_bytes())
+        index.append({"runId": tid, "synthetic": manifest.metadata["synthetic"],
+                      "frameCount": len(frames), "kModes": len(frames[0]["modes"])})
+    for tid, *_ in SPECS:
+        t = json.loads((OUT_DIR / f"{tid}.json").read_text(encoding="utf-8"))
+        index.append({"runId": tid, "synthetic": t["synthetic"],
+                      "frameCount": len(t["frames"]), "kModes": len(t["frames"][0]["modes"])})
+    (OUT_DIR / "index.json").write_text(json.dumps(index, indent=2) + "\n", encoding="utf-8")
 
 
 # ─── main ────────────────────────────────────────────────────────────
@@ -407,32 +419,21 @@ def main() -> None:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     STREAM_DIR.mkdir(parents=True, exist_ok=True)
 
-    timelines: dict[str, dict[str, Any]] = {}
     for spec in SPECS:
         tid = spec[0]
         timeline = build_timeline(*spec)
         assert_invariants(timeline, spec)
         out_path = OUT_DIR / f"{tid}.json"
         out_path.write_text(json.dumps(timeline, separators=(",", ":")))
-        timelines[tid] = timeline
         kb = out_path.stat().st_size / 1024
         print(f"  {tid}.json  ({kb:7.1f} KB)  formula={timeline['formulaVariant']}  "
               f"final η_B={timeline['frames'][-1]['lepton_flow']['eta_B_running']:.3e}")
+    write_index()
 
-    index = [
-        {
-            "runId": tid,
-            "synthetic": t["synthetic"],
-            "frameCount": len(t["frames"]),
-            "kModes": len(t["frames"][0]["modes"]),
-        }
-        for tid, t in timelines.items()
-    ]
-    (OUT_DIR / "index.json").write_text(json.dumps(index, indent=2) + "\n")
-
-    # Stream: 60 frames sliced from kawai-kim-natural at every 4th frame.
-    base = timelines["kawai-kim-natural"]["frames"]
-    stream_frames = [base[i] for i in range(0, N_FRAMES, 4)][:60]
+    # Stream: 60 frames, every 4th of a synthetic F1 timeline.
+    live = build_timeline(*STREAM_SPEC)
+    assert_invariants(live, STREAM_SPEC)
+    stream_frames = [live["frames"][i] for i in range(0, N_FRAMES, 4)][:60]
     stream_path = STREAM_DIR / "kawai-kim-live.jsonl"
     with stream_path.open("w") as fh:
         for fr in stream_frames:
