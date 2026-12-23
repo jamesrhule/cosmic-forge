@@ -2,12 +2,19 @@
 
 from __future__ import annotations
 
+from math import comb
 from typing import Any
+
+import numpy as np
 
 from ..errors import ClassicalReferenceError
 from .base import ClassicalReferenceResult, hash_payload, require_converged
 from .molecule import core_electrons
 from .problem import electronic_problem, hartree_fock_name, molecule_of
+
+_ROUNDS = 5
+# Two solutions with energies closer than this (in hartree) are the same state.
+_SAME = 1e-7
 
 
 class PySCFAdapter:
@@ -53,25 +60,20 @@ class PySCFAdapter:
         if method == "hf":
             require_converged(mf, name)
             energy = e_hf
-        elif window is None:
-            cisolver = fci.FCI(mol, mf.mo_coeff)
-            e_fci, _ = cisolver.kernel()
-            require_converged(cisolver, "FCI")
-            energy = float(e_fci)
-            # FCI does not depend on the orbitals; an RHF energy does.
-            metadata |= {"method": "FCI", "e_hf": e_hf if mf.converged else None}
         else:
-            require_converged(mf, name)  # its orbitals define the active space
-            core, orbitals = window
+            if window is not None:
+                require_converged(mf, name)  # its orbitals define the active space
+            core, orbitals = window or (0, int(mol.nao))
             electrons = (int(mol.nelec[0]) - core, int(mol.nelec[1]) - core)
-            casci = mcscf.CASCI(mf, orbitals, electrons, ncore=core)
-            casci.verbose = 0
-            energy = float(casci.kernel()[0])
-            require_converged(casci, "FCI")
-            metadata |= {
-                "method": "FCI", "e_hf": e_hf, "n_electron": sum(electrons), "n_orbital": orbitals,
-                "active_space": [sum(electrons), orbitals],
-            }
+            space = mcscf.CASCI(mf, orbitals, electrons, ncore=core)
+            one, constant = space.get_h1cas()
+            energy = _full_ci(fci.FCI(mol), one, space.get_h2cas(), electrons, float(constant))
+            # FCI in all orbitals does not depend on them; an RHF energy does.
+            metadata |= {"method": "FCI", "e_hf": e_hf if mf.converged else None}
+            if window is not None:
+                metadata |= {
+                    "n_electron": sum(electrons), "n_orbital": orbitals, "active_space": [sum(electrons), orbitals],
+                }
         if ecp := core_electrons(mol):
             metadata["core_electrons"] = ecp
         return {"hash": hash_payload(payload | {"method": method}), "energy": energy, "metadata": metadata}
@@ -84,13 +86,41 @@ class PySCFAdapter:
             raise ClassicalReferenceError(msg)
         electronic = electronic_problem(problem)
         one, two = electronic.hamiltonian.arrays()
-        cisolver = fci.direct_spin1.FCI()
-        energy, _ = cisolver.kernel(
-            one, two, len(one), electronic.electrons, ecore=electronic.hamiltonian.nuclear_repulsion,
-        )
-        require_converged(cisolver, "FCI")
         return {
             "hash": hash_payload(electronic.payload | {"method": method}),
-            "energy": float(energy),
+            "energy": _full_ci(
+                fci.direct_spin1.FCI(), one, two, electronic.electrons, electronic.hamiltonian.nuclear_repulsion,
+            ),
             "metadata": electronic.metadata | {"method": "FCI"},
         }
+
+
+def _full_ci(solver: Any, one: Any, two: Any, electrons: tuple[int, int], constant: float) -> float:
+    """The lowest energy with these electrons up and down.
+
+    PySCF starts from the determinant of lowest energy. The iteration keeps its symmetry, so
+    where the ground state has another one it ends in an excited state and says converged: C2 in
+    STO-3G comes out 48 mHa too high. Any state but the lowest is left again when some of
+    every other determinant is mixed into it, so the energy counts once it survives that. The
+    determinants of low energy get most of it: from a state high above, the iteration stops at
+    whatever is nearest.
+    """
+    n = len(one)
+    shape = tuple(comb(n, count) for count in electrons)
+    diagonal = np.reshape(solver.make_hdiag(one, two, n, electrons, compress=False), shape)
+    weights = (0.5 + diagonal - diagonal.min()) ** -2
+    solver.max_cycle = 400  # two states close together take long to come apart
+    rng = np.random.default_rng(0)
+
+    lowest, state = solver.kernel(one, two, n, electrons, ecore=constant)
+    require_converged(solver, "FCI")
+    for _ in range(_ROUNDS):
+        shake = rng.normal(size=shape) * weights
+        shaken = np.reshape(state, shape) + 0.05 * shake / np.linalg.norm(shake)
+        energy, state = solver.kernel(one, two, n, electrons, ci0=shaken, ecore=constant)
+        require_converged(solver, "FCI")
+        if abs(energy - lowest) <= _SAME:
+            return float(min(energy, lowest))
+        lowest = min(energy, lowest)
+    msg = f"FCI went on to another state in each of {_ROUNDS} rounds, so there is no FCI energy to report."
+    raise ClassicalReferenceError(msg)
