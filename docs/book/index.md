@@ -32,8 +32,9 @@ runs.table(["Question", "Answer today", "Page"], [
      "No. It refuses to publish η_B on V2's configuration. The number it refuses is "
      f"{high['decades_under_the_observed']:.1f} decades under the observed one.", "V2; η_B and its budget"],
     ["Is Kawai and Kim's mechanism reproduced?",
-     f"Yes, up to one factor of {mechanism['fig2_right']['median_factor']:.1f} in an amplitude. For example, the "
-     f"instability starts at t = {onset[2]:.0f}; the paper has {onset[1]}.", "V2"],
+     f"Yes, with two mismatches. The instability starts at t = {onset[2]:.0f}, for example; the paper has {onset[1]}. "
+     f"The paper's amplitudes after it are {mechanism['fig2_right']['median_factor']:.1f} times ours, and we find "
+     "its upper limit of δ for another reason.", "V2"],
     ["How uncertain is η_B?",
      f"At the finest setting the budget is {high['eta_B']['budget']['total']:.0%} of the number itself; "
      f"{allowed:.1%} is allowed.",

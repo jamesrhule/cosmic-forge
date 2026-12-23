@@ -94,6 +94,16 @@ def test_the_v2_page_shows_what_was_not_reproduced(html: Path) -> None:
     assert f"The de Sitter point appears at δ = {mechanism['delta_with_a_rest_point']:.3f}" in text
 
 
+def test_the_front_page_names_both_mismatches_and_the_refusal(html: Path) -> None:
+    """JAMES DECISION 23: the two mismatches are published as mismatches."""
+    answers = {row[0]: row[1] for row in _table(html, "index", "Does the engine reproduce the baryon asymmetry η_B?")}
+    recovered, mechanism = list(answers.values())[:2]
+    assert recovered.startswith("No. It refuses to publish η_B")
+    factor = runs.committed("v2-mechanism")["mechanism"]["fig2_right"]["median_factor"]
+    assert "two mismatches" in mechanism and f"{factor:.1f} times ours" in mechanism
+    assert "upper limit of δ for another reason" in mechanism
+
+
 def test_the_v2_page_shows_the_gap_as_a_gap(html: Path) -> None:
     """The engine's exact reason, the distance to the observation, and no η_B."""
     rows = _table(html, "v2", "fast")

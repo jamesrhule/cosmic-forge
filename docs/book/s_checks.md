@@ -71,6 +71,10 @@ for check in ALL_CHECKS:
 runs.table(["", "Check", *PRECISIONS, "Value at high", "Tolerance"], rows)
 ```
 
+A value has to stay below its tolerance, with one exception. S11's value is the smallest $k|\tau|$ at
+which a mode of M3 starts, and it has to be at least 1. S12 and S15 count the modes and the papers
+that pass.
+
 ## Why the failing ones fail
 
 In the checks' own words, at `high`:
