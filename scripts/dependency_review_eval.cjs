@@ -5,7 +5,8 @@
 // SPDX libraries at the action's locked versions, plus this repository's stricter R11
 // scan (a denied identifier anywhere in an expression). Configuration mirrors
 // .github/workflows/ci.yml: fail-on-severity high, the deny-licenses list, the default
-// fail-on-scopes [runtime], no allow-ghsas, no allow-dependencies-licenses.
+// fail-on-scopes [runtime], no allow-ghsas, the allow-dependencies-licenses list
+// (licence checks skip those packages, advisories do not).
 //
 // Usage:
 //   gh api "repos/jamesrhule/cosmic-forge/dependency-graph/compare/$(git rev-parse origin/main)...$(git rev-parse HEAD)" > /tmp/compare.json
@@ -24,6 +25,12 @@ const DENY =
   "GPL-1.0-or-later, GPL-2.0-only, GPL-2.0-or-later, GPL-3.0-only, GPL-3.0-or-later, AGPL-1.0-or-later, AGPL-3.0-only, AGPL-3.0-or-later, SSPL-1.0, BUSL-1.1, CC-BY-NC-4.0, EUPL-1.2".split(
     ", ",
   );
+const ALLOWED_PACKAGES = new Set(
+  "pkg:pypi/healpy, pkg:pypi/cosmogw, pkg:pypi/pytransport, pkg:pypi/py-bobyqa, pkg:pypi/pygit2, pkg:pypi/grandalf, pkg:pypi/block2".split(
+    ", ",
+  ),
+);
+const licenceExcluded = (c) => ALLOWED_PACKAGES.has((c.package_url || "").replace(/@[^@]*$/, ""));
 const SEVERITIES = ["critical", "high", "moderate", "low"];
 const MIN = "high";
 
@@ -67,7 +74,7 @@ const forbidden = [],
   needsGhLookup = [];
 const cache = new Map();
 for (const c of scoped) {
-  if (c.change_type === "removed") continue;
+  if (c.change_type === "removed" || licenceExcluded(c)) continue;
   if (c.license === null) {
     if (c.source_repository_url !== null) needsGhLookup.push(c);
     else unlicensed.push(c);
@@ -108,6 +115,9 @@ const out = {
   null_licence_with_repo_action_fetches_github_licence: needsGhLookup.map(
     (c) => `${fmt(c)} :: ${c.source_repository_url}`,
   ),
+  allowed_by_package: scoped
+    .filter((c) => c.change_type === "added" && licenceExcluded(c))
+    .map((c) => `${fmt(c)} :: ${c.license}`),
   any_denied_identifier_in_expression: anyDenied.map((c) => `${fmt(c)} :: ${c.license}`),
 };
 console.log(JSON.stringify(out, null, 2));

@@ -38,34 +38,9 @@ import {
   type RunFixtureSummary,
 } from "@/services/simulator";
 import { SyntheticBadge } from "@/components/qcompass/synthetic-badge";
+import { showsSyntheticRun } from "@/lib/fixtureBadge";
 import type { BenchmarkIndex, RunConfig } from "@/types/domain";
 import { ConfiguratorSkeleton } from "@/components/loading/route-skeletons";
-
-/**
- * The badge follows data provenance (R7; Decisions 13a, 16; c5): numbers whose
- * source is a synthetic fixture carry it, input defaults alone never do.
- *
- * - Fixture mode: the bundled cosmology run fixtures are the build's data (a
- *   Run replays `kawai-kim-natural`), so while the F1 summary holds the
- *   couplings of a bundled run whose own fixture says `synthetic`, it shows
- *   that run's numbers and carries the badge (the V2 defaults are
- *   `kawai-kim-natural`'s couplings). A bundled fixture that fails to load
- *   counts as synthetic with unknown couplings (fail closed).
- * - API mode: no bundled fixture is a data source (`listRunFixtureSummaries`
- *   is empty); the same values are inputs to a real run, so no badge.
- */
-function sameCouplings(a: RunConfig["couplings"], b: RunConfig["couplings"]): boolean {
-  return (Object.keys(b) as Array<keyof RunConfig["couplings"]>).every((k) => a[k] === b[k]);
-}
-
-function showsSyntheticRun(
-  couplings: RunConfig["couplings"],
-  fixtures: RunFixtureSummary[],
-): boolean {
-  return fixtures.some(
-    (f) => f.synthetic && (f.couplings === null || sameCouplings(couplings, f.couplings)),
-  );
-}
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -299,7 +274,8 @@ function Configurator({
           {showsSyntheticNumbers && <SyntheticBadge className="w-fit" />}
         </CardHeader>
         <CardContent>
-          <EquationBlock copyable latex={f1Latex} />
+          {/* A size smaller: with numbers under every brace the box is wider than the card. */}
+          <EquationBlock copyable latex={f1Latex} className="text-[15px]" />
           <p className="mt-2 text-[11px] text-muted-foreground">
             Numeric placeholders update as you edit couplings.{" "}
             <span className="font-mono">⟨RR̃⟩_Ψ</span> is computed by the backend from the chosen

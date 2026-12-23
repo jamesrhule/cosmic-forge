@@ -4,11 +4,8 @@
 - NCSM matrix elements: deterministic synthetic 2-body operator
   whose antisymmetry is exercised by the audit.
 
-DMRG via pyblock2 is the planned backend for L > 8; lazy-imported.
-block2 is GPL-3.0-only, so no QCompass extra installs it (PLAN R11);
-the separate-process DMRG runner is delivered by P2-06 (used by P2-10).
-Until then, a pyblock2 you install yourself is imported into your own
-process.
+DMRG is the planned method for L > 8 (P2-10): block2 as a separate process
+through :class:`qcompass_core.Block2Adapter`, or quimb. Neither is called yet.
 """
 
 from __future__ import annotations
@@ -59,8 +56,7 @@ def _zero_nu_bb_toy(
     if p.L > _ED_MAX_L:
         msg = (
             f"0νββ toy ED only supported up to L={_ED_MAX_L}; "
-            "DMRG via pyblock2 is the planned backend; it will run as a "
-            "separate process (PLAN P2-06)."
+            "longer chains need DMRG, which is not wired yet (PLAN P2-10)."
         )
         raise ClassicalReferenceError(msg)
     H = _build_zero_nu_bb_hamiltonian(p)
@@ -196,16 +192,3 @@ def _effective_hamiltonian(
         method_used="effective_2state_ed",
         warning=None,
     )
-
-
-def _dmrg_unavailable() -> None:  # pragma: no cover
-    try:
-        import pyblock2  # noqa: F401
-    except ImportError as exc:
-        msg = (
-            "pyblock2 is required for the DMRG path. block2 is GPL-3.0-only, "
-            "so no QCompass extra installs it (PLAN R11); the separate-process "
-            "DMRG runner is delivered by PLAN P2-06. Until then, if you install "
-            "pyblock2 yourself, it is imported into your own process."
-        )
-        raise ClassicalReferenceError(msg) from exc

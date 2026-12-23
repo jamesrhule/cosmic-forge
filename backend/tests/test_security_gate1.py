@@ -635,8 +635,9 @@ def test_l4_visualization_requires_a_run_of_the_callers_tenant(tenants: dict[str
     root = tenants["artifacts"] / "qcompass"  # every tenant's directory, whatever its name
     written = list(root.rglob("*")) if root.exists() else []
     assert written == [], f"nothing is written for a run the caller doesn't own: {written}"
+    # The caller's own run answers (this one never ran, so it has no frames: test_viz_timelines.py).
     ok = client.get("/api/qcompass/domains/hep/runs/run_acme_viz/visualization?max_frames=4", headers=acme)
-    assert ok.status_code == 200 and ok.json()["n_frames"] >= 1
+    assert ok.status_code == 200 and ok.json()["run_id"] == "run_acme_viz" and ok.json()["status"] == "not-baked"
 
 
 def test_l4_submit_returns_a_logical_sidecar_reference(tenants: dict[str, Any]) -> None:
@@ -655,17 +656,38 @@ def test_l4_submit_returns_a_logical_sidecar_reference(tenants: dict[str, Any]) 
 # ── Gate 1 code review ────────────────────────────────────────────────
 
 
-def test_b2_visualization_frames_are_labelled_synthetic(tenants: dict[str, Any]) -> None:
+def test_b2_a_run_without_a_timeline_gets_no_stand_in_frames(
+    tenants: dict[str, Any], monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """R7. Frames used to be made up here and labelled; since P4-04 there are none, and the reason.
+
+    Since P4-05 the stream follows a run that is not over. This one waits for a worker
+    that never comes, so its stream ends as every stream of an idle run does (SF1); and
+    when the run is over it ends at once. No frame either way.
+    """
     from cosmic_forge_viz.protocol import decode
 
     client = tenants["client"]
     _seed_domain_run(tenants["acme"]["uuid"], "run_b2", domain="hep")
     acme = tenants["acme"]["headers"]
     body = client.get("/api/qcompass/domains/hep/runs/run_b2/visualization?max_frames=4", headers=acme).json()
-    assert body["synthetic"] is True and body["source"] == "synthetic-bake"
-    with client.websocket_connect("/ws/qcompass/domains/hep/runs/run_b2/visualization", headers=acme) as ws:
-        header = decode(ws.receive_bytes())
-    assert header["type"] == "header" and header["payload"]["synthetic"] is True
+    assert body["synthetic"] is False and body["source"] == "engine"
+    assert body["frames"] == [] and body["n_frames"] == 0
+    assert body["status"] == "not-baked" and body["detail"]
+
+    def stream() -> list[dict[str, Any]]:
+        with client.websocket_connect("/ws/qcompass/domains/hep/runs/run_b2/visualization", headers=acme) as ws:
+            return [decode(ws.receive_bytes()) for _ in range(2)]
+
+    monkeypatch.setenv("QCOMPASS_STREAM_IDLE_SECONDS", "0.5")
+    header, after = _bounded(stream)
+    assert header["type"] == "header" and header["payload"]["synthetic"] is False
+    assert header["payload"]["detail"] == body["detail"]
+    assert after["type"] == "error" and after["payload"]["code"] == "STREAM_ABORTED", "no frame"
+    assert JobQueue().set_run_status("run_b2", "failed")
+    header, after = _bounded(stream)
+    assert header["type"] == "header" and header["payload"]["status"] == "not-baked"
+    assert after["type"] == "end" and "did not finish" in after["payload"]["detail"], "no frame"
 
 
 def _lease_job(q: JobQueue, tenant_uuid: str, run_id: str, *, max_attempts: int = 3) -> None:
@@ -849,7 +871,9 @@ def test_sf1_sf2_queue_migration_is_reversible() -> None:
             )}
 
     assert "_job_id uuid, _worker_id text, _result jsonb, _error text" in procs()
-    # 20261102105000 and 20261221100000 replace these bodies too, so they are rolled back first.
+    # 20261102105000, 20261221100000 and 20261222150000 replace these bodies too, so they are
+    # rolled back first.
+    rollback("20261222150000", url)
     rollback("20261221100000", url)
     rollback("20261102105000", url)
     rollback("20261031200300", url)
@@ -859,7 +883,8 @@ def test_sf1_sf2_queue_migration_is_reversible() -> None:
             body = conn.execute("select prosrc from pg_proc where proname = 'reap_expired_jobs'").fetchone()[0]
         assert "job_events" not in body, "down restores the 20261031180000 janitor"
     finally:
-        assert apply_migrations(url) == ["20261031200300", "20261102105000", "20261221100000"]
+        assert apply_migrations(url) == [
+            "20261031200300", "20261102105000", "20261221100000", "20261222150000"]
     assert procs() == {
         "_job_id uuid, _result jsonb, _error text",
         "_job_id uuid, _worker_id text, _result jsonb, _error text",

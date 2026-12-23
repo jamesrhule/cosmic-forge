@@ -9,7 +9,8 @@ Data API uses on new objects in ``public``, and the product database is one
   what ``anon``, ``authenticated`` and ``service_role`` may do with
   ``TABLES``, ``COLUMNS`` and ``FUNCTIONS`` below. A new migration that adds
   an object must add its row here, so a forgotten grant fails, and so does one
-  too many;
+  too many. A table without row-level security fails too, and so does a grant
+  a role could pass on;
 - does so on a new project, on an older one that still grants everything by
   default, and on one that grants nothing at all;
 - does what the frontend does, as PostgREST does it, and what the API, the
@@ -47,6 +48,7 @@ LETTERS = {
 TABLES: dict[str, tuple[str, str, str]] = {
     # Accounts and tenancy.
     "user_roles": ("", "rawd", "ra"),
+    "first_admin_nominees": ("", "", ""),
     "profiles": ("", "raw", ""),
     "tenants": ("", "raw", "raw"),
     "tenant_members": ("", "rd", "raw"),
@@ -58,6 +60,8 @@ TABLES: dict[str, tuple[str, str, str]] = {
     "run_results": ("r", "rawd", "raw"),
     "audit_reports": ("r", "rawd", ""),
     "viz_timelines": ("r", "rawd", ""),
+    "baked_timelines": ("", "", "raw"),
+    "viz_live_frames": ("", "", "rawd"),
     "run_provenance": ("", "r", "raw"),
     "jobs": ("", "r", "raw"),
     "job_events": ("", "r", "ra"),
@@ -76,9 +80,16 @@ TABLES: dict[str, tuple[str, str, str]] = {
     # Router and bench stores.
     "router_calibration_daily": ("", "r", "raw"),
     "router_calibration_devices": ("", "r", "raw"),
+    # The documents the snapshots were read from (P2-03): the service's, never changed.
+    "router_calibration_raw": ("", "", "ra"),
     "router_pricing_cache": ("", "r", "raw"),
     "router_free_tier_ledger": ("", "r", "raw"),
     "bench_runs": ("r", "r", "ra"),
+    # Jobs at quantum providers (P2-01).
+    "qpu_jobs": ("", "", "raw"),
+    "qpu_spend_ledger": ("", "", "raw"),
+    # What each job used of a free tier (P2-02): written once, never changed.
+    "router_free_tier_usage": ("", "", "ra"),
     # Migration bookkeeping.
     "_qcompass_origin_reset_20261130100000": ("", "", "r"),
     "_qcompass_job_cancel_20261130100000": ("", "", "r"),
@@ -94,6 +105,12 @@ COLUMNS: dict[tuple[str, str], dict[str, set[str]]] = {
     ("tenant_invitations", "authenticated"): {"a": {"tenant_id", "user_id", "role"}},
     ("api_keys", "authenticated"): {
         "r": {"key_prefix", "tenant_id", "scopes", "label", "issued_at", "expires_at", "revoked_at", "created_by"},
+    },
+    # Not ``handle`` or ``raw_result`` (they can name the provider account), nor ``client_token``.
+    ("qpu_jobs", "authenticated"): {
+        "r": {"id", "tenant_id", "run_id", "provider", "backend", "provider_job_id", "state", "provider_status",
+              "shots", "program_sha256", "origin", "estimate_usd", "billed_usd", "billed_source", "calibration",
+              "error", "created_at", "submitted_at", "running_at", "finished_at", "updated_at"},
     },
 }
 # Serial ids: the table's writer needs USAGE, nobody else anything.
@@ -124,6 +141,7 @@ FUNCTIONS: dict[str, set[str]] = {
     "reap_expired_jobs()": _SERVER,
     "qcompass_forged_row_report()": _SERVER,
     "qcompass_forged_row_gate()": _SERVER,
+    "qcompass_qpu_bills_due(integer)": _SERVER,
     # The owner's only: the nightly job, the signup trigger, the queue forms that refuse.
     "prune_old_audit_rows()": set(),
     "ensure_personal_tenant(uuid)": set(),
@@ -140,6 +158,10 @@ FUNCTIONS: dict[str, set[str]] = {
     "qcompass_runs_origin_guard()": set(),
     "qcompass_agent_memory_dev_guard()": set(),
     "qcompass_membership_identity_guard()": set(),
+    "qcompass_membership_ends_invitation()": set(),
+    "qcompass_cancel_qpu_jobs()": set(),
+    # pg_cron runs as the owner.
+    "qcompass_enqueue_platform_job(text,compute_class)": set(),
 }
 
 _TO_ALL = "to anon, authenticated, service_role"
@@ -263,16 +285,43 @@ def _functions(conn: psycopg.Connection) -> dict[str, set[str]]:
     return {signature: set(roles) for signature, roles in rows}
 
 
+def _row_security(conn: psycopg.Connection) -> dict[str, str]:
+    """Whether row-level security is on. A view has none of its own and reads as its owner: one
+    added to ``public`` shows up here as "off" until someone says how it is guarded."""
+    return dict(conn.execute(
+        "select relname, case when relrowsecurity then 'on' else 'off' end from pg_class"
+        " where relnamespace = 'public'::regnamespace and relkind in ('r', 'p', 'v', 'm', 'f')"
+    ).fetchall())
+
+
+def _grant_options(conn: psycopg.Connection) -> dict[str, set[str]]:
+    """Objects whose grant to an API role is WITH GRANT OPTION: the role could pass it on."""
+    found: dict[str, set[str]] = {}
+    for name, role in conn.execute(
+        "select o.name, r.rolname from ("
+        " select relname::text as name, relacl as acl from pg_class where relnamespace = 'public'::regnamespace"
+        " union all select c.relname || '.' || a.attname, a.attacl from pg_attribute a join pg_class c"
+        "   on c.oid = a.attrelid where c.relnamespace = 'public'::regnamespace"
+        " union all select oid::regprocedure::text, proacl from pg_proc where pronamespace = 'public'::regnamespace"
+        ") o cross join lateral aclexplode(o.acl) g join pg_roles r on r.oid = g.grantee"
+        " where g.is_grantable and r.rolname = any(%s)", (list(ROLES),),
+    ).fetchall():
+        found.setdefault(name, set()).add(role)
+    return found
+
+
 def _expected() -> dict[str, dict[Any, Any]]:
     # A letter in the order of LETTERS, whatever order the table above uses.
     ordered = {t: tuple("".join(k for k in LETTERS if k in cell) for cell in row) for t, row in TABLES.items()}
-    return {"tables": ordered, "columns": dict(COLUMNS), "sequences": dict(SEQUENCES), "functions": dict(FUNCTIONS)}
+    return {"tables": ordered, "columns": dict(COLUMNS), "sequences": dict(SEQUENCES), "functions": dict(FUNCTIONS),
+            "row-level security": dict.fromkeys(TABLES, "on"), "grant options": {}}
 
 
 def _actual(url: str) -> dict[str, dict[Any, Any]]:
     with psycopg.connect(url) as conn:
         return {"tables": _tables(conn), "columns": _columns(conn),
-                "sequences": _sequences(conn), "functions": _functions(conn)}
+                "sequences": _sequences(conn), "functions": _functions(conn),
+                "row-level security": _row_security(conn), "grant options": _grant_options(conn)}
 
 
 def _differences(url: str) -> list[str]:
@@ -309,6 +358,11 @@ def test_the_matrix_catches_a_forgotten_grant_and_one_too_many(project: str) -> 
          "revoke execute on function public.claim_next_job(text, public.compute_class[], int) from public",
          "functions claim_next_job"),
         ("revoke select on public.runs from anon", "grant select on public.runs to anon", "tables runs"),
+        # The grants and the policies are as expected, and every row is everyone's.
+        ("alter table public.jobs disable row level security", "alter table public.jobs enable row level security",
+         "row-level security jobs"),
+        ("grant select on public.runs to anon with grant option",
+         "revoke grant option for select on public.runs from anon", "grant options runs"),
     ):
         _sql(project, statement)
         try:
@@ -342,7 +396,10 @@ def test_clients_have_a_command_exactly_where_a_policy_lets_them_use_it(project:
 
 
 def test_the_migrations_are_idempotent(project: str) -> None:
-    for path in sorted(migrations_dir().glob("202612211*.sql")):
+    """Each file from the first of 2026-12-21 on, those of later waves too."""
+    paths = [p for p in sorted(migrations_dir().glob("*.sql")) if p.name >= "20261221"]
+    assert len(paths) >= 6
+    for path in paths:
         _sql(project, path.read_text(encoding="utf-8"))
     assert _differences(project) == []
 
@@ -588,7 +645,8 @@ def test_the_servers_sql_runs_as_service_role(as_service_role: None) -> None:
         PricingEngine(engine=engine).refresh_live(["ibm"])
     ledger = FreeTierLedger.persisted(engine)
     tier = next(iter(ledger.buckets))
-    ledger.consume(tier, 1.0)
+    for _ in range(2):
+        ledger.consume(tier, 1.0, token="job")
     ledger.set_remaining(tier, 5.0)
     board = LeaderboardStore(engine)
     board.record(BenchEntry(domain="chemistry", fixture="h2", package_version="0", started_at=now, wall_seconds=1.0,

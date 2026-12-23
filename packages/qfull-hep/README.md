@@ -41,5 +41,5 @@ sibling.
 | S-hep-1 | Schwinger 1+1D L=4 chiral condensate matches lattice exact-diag |
 | S-hep-2 | String tension scales linearly in inter-charge distance for Schwinger L=6 |
 | S-hep-3 | Anomaly-inflow consistency: total chiral charge change = topological charge |
-| S-hep-4 | Classical-MPS agreement for L≥10 (skipped without quimb) |
+| S-hep-4 | Schwinger L=10: dense ED agrees with DMRG on matrix product states in quimb, for the terms the kernel has |
 | S-hep-5 | ProvenanceRecord present + classical_reference_hash recorded |

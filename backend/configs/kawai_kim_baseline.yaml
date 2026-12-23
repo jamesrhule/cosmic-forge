@@ -5,8 +5,9 @@
 #   public/fixtures/runs/kawai-kim-natural.json; checked by
 #   tests/unit/test_natural_benchmark.py). M2 units (M_Pl).
 # - couplings: UCGLE-F1's parameters, NOT the paper's values. Decision 11
-#   keeps UCGLE-F1's parameterisation; the paper-valued V2
-#   config is P1-08's (kawai_kim_v2.yaml).
+#   keeps UCGLE-F1's parameterisation. The paper's own numbers are in
+#   audit/physics/fixtures/kawai_kim_v2.yaml; no run configuration can hold its ξ(φ),
+#   so m7_infer/benchmarks/kawai_kim.py solves that model (P1-08).
 # - η_B is not computable yet (P1-04: RunResult η_B is refused, NaN). The
 #   fixture's η_B 6.1e-10 is synthetic (Decision 13) and equals the observed
 #   value (Planck 2018), which the paper does not predict: not a target here.

@@ -95,6 +95,12 @@ class StatmechSimulation:
             metadata={"classical": outcome["metadata"]},
         )
 
+    def viz_arrays(self, instance: StatmechInstance, result: StatmechResult) -> dict[str, Any]:
+        """What the visualizer draws of this run (``qcompass_core.viz``)."""
+        from .viz_arrays import viz_arrays
+
+        return viz_arrays(instance.problem, result)
+
     def validate(
         self, result: StatmechResult, reference: float | None,
     ) -> dict[str, Any]:

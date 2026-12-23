@@ -1,0 +1,196 @@
+interactions:
+- request:
+    body: null
+    headers: {}
+    method: GET
+    uri: http://127.0.0.1:5601/api/v1/quantum-computers
+  response:
+    body:
+      string: '{"quantum_computers":[{"alias":"garnet","display_name":"garnet","id":"aa8e20e4-160d-568e-a124-1b8c0ceee1fd"},{"alias":"garnet:mock","display_name":"garnet:mock","id":"a0b07ded-8d42-5659-848a-7a4489019651"}]}
+
+        '
+    headers:
+      Content-Type:
+      - application/json
+    status:
+      code: 200
+      message: OK
+- request:
+    body: null
+    headers: {}
+    method: GET
+    uri: http://127.0.0.1:5601/api/v1/calibration-sets/garnet/default/dynamic-quantum-architecture
+  response:
+    body:
+      string: '{"calibration_set_id":"00000000-0000-4000-8000-00000000c0de","computational_resonators":[],"gates":{"cz":{"default_implementation":"tgss","implementations":{"tgss":{"loci":[["QB1","QB3"],["QB2","QB3"],["QB4","QB3"],["QB3","QB5"]]}},"override_default_implementation":{}},"measure":{"default_implementation":"constant","implementations":{"constant":{"loci":[["QB1"],["QB2"],["QB3"],["QB4"],["QB5"]]}},"override_default_implementation":{}},"prx":{"default_implementation":"drag_crf","implementations":{"drag_crf":{"loci":[["QB1"],["QB2"],["QB3"],["QB4"],["QB5"]]}},"override_default_implementation":{}}},"qubits":["QB1","QB2","QB3","QB4","QB5"]}
+
+        '
+    headers:
+      Content-Type:
+      - application/json
+    status:
+      code: 200
+      message: OK
+- request:
+    body: '{"circuits":[{"name":"qcompass","instructions":[{"name":"prx","locus":["QB1"],"args":{"angle":1.5707963267948966,"phase":1.5707963267948966},"implementation":null},{"name":"prx","locus":["QB1"],"args":{"angle":3.141592653589793,"phase":0.0},"implementation":null},{"name":"prx","locus":["QB3"],"args":{"angle":1.5707963267948966,"phase":1.5707963267948966},"implementation":null},{"name":"prx","locus":["QB3"],"args":{"angle":3.141592653589793,"phase":0.0},"implementation":null},{"name":"cz","locus":["QB1","QB3"],"args":{},"implementation":null},{"name":"prx","locus":["QB3"],"args":{"angle":1.5707963267948966,"phase":1.5707963267948966},"implementation":null},{"name":"prx","locus":["QB3"],"args":{"angle":3.141592653589793,"phase":0.0},"implementation":null},{"name":"measure","locus":["QB1","QB3"],"args":{"key":"c"},"implementation":null}],"metadata":null}],"calibration_set_id":"00000000-0000-4000-8000-00000000c0de","qubit_mapping":null,"shots":200,"max_circuit_duration_over_t2":null,"heralding_mode":"none","move_gate_validation":"strict","move_gate_frame_tracking":"full","active_reset_cycles":null,"dd_mode":"disabled","dd_strategy":null,"move_validation_mode":"strict","move_gate_frame_tracking_mode":"full"}'
+    headers:
+      Content-Type:
+      - application/json; charset=UTF-8
+    method: POST
+    uri: http://127.0.0.1:5601/api/v1/jobs/garnet/circuit?use_timeslot=false
+  response:
+    body:
+      string: '{"id":"8c03b335-c0a9-57a0-90b4-265dfe1aa25d","queue_position":0,"status":"waiting"}
+
+        '
+    headers:
+      Content-Type:
+      - application/json
+    status:
+      code: 200
+      message: OK
+- request:
+    body: null
+    headers: {}
+    method: GET
+    uri: http://127.0.0.1:5601/api/v1/quantum-computers
+  response:
+    body:
+      string: '{"quantum_computers":[{"alias":"garnet","display_name":"garnet","id":"aa8e20e4-160d-568e-a124-1b8c0ceee1fd"},{"alias":"garnet:mock","display_name":"garnet:mock","id":"a0b07ded-8d42-5659-848a-7a4489019651"}]}
+
+        '
+    headers:
+      Content-Type:
+      - application/json
+    status:
+      code: 200
+      message: OK
+- request:
+    body: null
+    headers: {}
+    method: GET
+    uri: http://127.0.0.1:5601/api/v1/jobs/8c03b335-c0a9-57a0-90b4-265dfe1aa25d
+  response:
+    body:
+      string: '{"id":"8c03b335-c0a9-57a0-90b4-265dfe1aa25d","queue_position":0,"status":"waiting"}
+
+        '
+    headers:
+      Content-Type:
+      - application/json
+    status:
+      code: 200
+      message: OK
+- request:
+    body: null
+    headers: {}
+    method: GET
+    uri: http://127.0.0.1:5601/api/v1/quantum-computers
+  response:
+    body:
+      string: '{"quantum_computers":[{"alias":"garnet","display_name":"garnet","id":"aa8e20e4-160d-568e-a124-1b8c0ceee1fd"},{"alias":"garnet:mock","display_name":"garnet:mock","id":"a0b07ded-8d42-5659-848a-7a4489019651"}]}
+
+        '
+    headers:
+      Content-Type:
+      - application/json
+    status:
+      code: 200
+      message: OK
+- request:
+    body: null
+    headers: {}
+    method: GET
+    uri: http://127.0.0.1:5601/api/v1/jobs/8c03b335-c0a9-57a0-90b4-265dfe1aa25d
+  response:
+    body:
+      string: '{"id":"8c03b335-c0a9-57a0-90b4-265dfe1aa25d","queue_position":null,"status":"processing"}
+
+        '
+    headers:
+      Content-Type:
+      - application/json
+    status:
+      code: 200
+      message: OK
+- request:
+    body: null
+    headers: {}
+    method: GET
+    uri: http://127.0.0.1:5601/api/v1/quantum-computers
+  response:
+    body:
+      string: '{"quantum_computers":[{"alias":"garnet","display_name":"garnet","id":"aa8e20e4-160d-568e-a124-1b8c0ceee1fd"},{"alias":"garnet:mock","display_name":"garnet:mock","id":"a0b07ded-8d42-5659-848a-7a4489019651"}]}
+
+        '
+    headers:
+      Content-Type:
+      - application/json
+    status:
+      code: 200
+      message: OK
+- request:
+    body: null
+    headers: {}
+    method: GET
+    uri: http://127.0.0.1:5601/api/v1/jobs/8c03b335-c0a9-57a0-90b4-265dfe1aa25d
+  response:
+    body:
+      string: '{"id":"8c03b335-c0a9-57a0-90b4-265dfe1aa25d","queue_position":null,"status":"completed"}
+
+        '
+    headers:
+      Content-Type:
+      - application/json
+    status:
+      code: 200
+      message: OK
+- request:
+    body: null
+    headers: {}
+    method: GET
+    uri: http://127.0.0.1:5601/api/v1/quantum-computers
+  response:
+    body:
+      string: '{"quantum_computers":[{"alias":"garnet","display_name":"garnet","id":"aa8e20e4-160d-568e-a124-1b8c0ceee1fd"},{"alias":"garnet:mock","display_name":"garnet:mock","id":"a0b07ded-8d42-5659-848a-7a4489019651"}]}
+
+        '
+    headers:
+      Content-Type:
+      - application/json
+    status:
+      code: 200
+      message: OK
+- request:
+    body: null
+    headers: {}
+    method: GET
+    uri: http://127.0.0.1:5601/api/v1/jobs/8c03b335-c0a9-57a0-90b4-265dfe1aa25d
+  response:
+    body:
+      string: '{"id":"8c03b335-c0a9-57a0-90b4-265dfe1aa25d","queue_position":null,"status":"completed"}
+
+        '
+    headers:
+      Content-Type:
+      - application/json
+    status:
+      code: 200
+      message: OK
+- request:
+    body: null
+    headers: {}
+    method: GET
+    uri: http://127.0.0.1:5601/api/v1/jobs/8c03b335-c0a9-57a0-90b4-265dfe1aa25d/artifacts/measurement_counts
+  response:
+    body:
+      string: '[{"counts":{"00":104,"11":96},"measurement_keys":["c"]}]
+
+        '
+    headers:
+      Content-Type:
+      - application/json
+    status:
+      code: 200
+      message: OK
+version: 1

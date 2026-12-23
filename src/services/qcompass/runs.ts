@@ -11,12 +11,19 @@
  */
 import * as sdk from "@qcompass/frontend-sdk";
 import { loadFixture } from "@/lib/fixtures";
+import { RunResultShape } from "@/lib/fixtureSchemas";
 import { api, runEventStream, usesApi } from "@/lib/sdk";
 import { getDomain } from "@/lib/domains/registry";
 import type { DomainId, DomainRunResult, RunEvent, RunSummary } from "@/lib/domains/types";
+import type { RunResult } from "@/types/domain";
 
 const DOMAIN_FIXTURE_INDEX: Record<DomainId, string[]> = {
-  "cosmology.ucglef1": [],
+  "cosmology.ucglef1": [
+    "kawai-kim-natural",
+    "starobinsky-standard",
+    "gb-off-control",
+    "failing-run",
+  ],
   "chemistry.molecular": ["h2-sto3g", "lih-631g", "n2-ccpvdz", "femoco-toy"],
   "condmat.lattice": ["hubbard-4x4", "heisenberg-1d", "otoc-butterfly"],
   "amo.rydberg": ["rydberg-mis", "rydberg-quench", "blockade-ground"],
@@ -30,6 +37,27 @@ function fixturePath(domain: DomainId, id: string): string {
   const plugin = getDomain(domain);
   const prefix = plugin?.fixturePathPrefix ?? `${domain}/`;
   return `${prefix}runs/${id}.json`;
+}
+
+/**
+ * A bundled run in the wire shape. The cosmology fixtures are `RunResult`s;
+ * like the API (`ucgle_f1.run`), the domain route carries one as its payload.
+ */
+async function loadRunFixture(domain: DomainId, id: string): Promise<DomainRunResult> {
+  if (domain !== "cosmology.ucglef1") return loadFixture<DomainRunResult>(fixturePath(domain, id));
+  const r = await loadFixture<RunResult>(`runs/${id}.json`, {
+    validate: (raw) => RunResultShape.parse(raw) as unknown as RunResult,
+  });
+  return {
+    id: r.id,
+    domain,
+    label: r.id,
+    status: r.status === "canceled" ? "failed" : r.status,
+    created_at: r.createdAt,
+    payload: r as unknown as Record<string, unknown>,
+    provenance: {},
+    ...(r.synthetic === true ? { synthetic: true } : {}),
+  };
 }
 
 /** The API's DomainRunResult as the app's type (same wire contract, P4-01). */
@@ -47,7 +75,7 @@ export async function listRuns(domain: DomainId): Promise<RunSummary[]> {
   const summaries = await Promise.all(
     ids.map(async (id): Promise<RunSummary | null> => {
       try {
-        const r = await loadFixture<DomainRunResult>(fixturePath(domain, id));
+        const r = await loadRunFixture(domain, id);
         const summary: RunSummary = {
           id: r.id,
           label: r.label,
@@ -73,7 +101,7 @@ export async function getRun(domain: DomainId, id: string): Promise<DomainRunRes
   if (usesApi()) {
     return fromWire(await api((c) => sdk.getRun(c, domain, id)));
   }
-  return loadFixture<DomainRunResult>(fixturePath(domain, id));
+  return loadRunFixture(domain, id);
 }
 
 /**

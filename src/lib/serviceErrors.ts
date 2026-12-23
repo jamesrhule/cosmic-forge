@@ -38,6 +38,7 @@ export type ServiceScope =
   | "run-stream"
   | "manifest-schema"
   | "leaderboard"
+  | "potential"
   | "literature"
   | "tenants"
   | "verdict";
@@ -49,6 +50,8 @@ export interface UserError {
   description: string;
   /** Stable code for telemetry / DataErrorPanel styling. */
   code: ServiceErrorCode | "FIXTURE_INVALID" | "UNKNOWN";
+  /** The compute API's own `detail.code`, e.g. `NO_VERDICT_REPORT`. */
+  apiCode?: string;
   /** What the user has to do before a retry can help. */
   action?: "sign-in";
 }
@@ -71,6 +74,7 @@ const SCOPE_TITLES: Record<ServiceScope, string> = {
   "run-stream": "Lost the connection to the run",
   "manifest-schema": "Couldn't load this domain's form",
   leaderboard: "Couldn't load the leaderboard",
+  potential: "Couldn't preview the potential",
   literature: "Couldn't load the literature references",
   tenants: "Couldn't load your tenants",
   verdict: "Couldn't load the verdict report",
@@ -155,7 +159,7 @@ export function toUserError(err: unknown, scope: ServiceScope): UserError {
 
   if (err instanceof ServiceError) {
     const fromApi = DATA_SOURCE === "api" ? describeApiError(err) : null;
-    if (fromApi) return { title, code: err.code, ...fromApi };
+    if (fromApi) return { title, code: err.code, apiCode: err.apiCode, ...fromApi };
     switch (err.code) {
       case "NOT_FOUND":
         return {

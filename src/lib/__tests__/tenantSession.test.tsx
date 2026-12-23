@@ -56,6 +56,8 @@ const session = (id: string): Session => ({
 /** Memberships by user id, as GET /api/qcompass/tenants answers them. */
 let memberships: Record<string, Array<{ id: string; label: string; role: string }>> = {};
 let tenantsDown = false;
+/** A token the API refuses, as after a key rotation or a revoked session. */
+let refusedToken: string | null = null;
 const calls: Array<{ path: string; auth: string | null; tenant: string | null }> = [];
 
 const envelope = (status: number, code: string, message: string) =>
@@ -69,7 +71,10 @@ async function apiServer(url: string, init: RequestInit = {}): Promise<Response>
   const tenant = headers["X-QCompass-Tenant"] ?? null;
   calls.push({ path, auth: authorization, tenant });
   if (!authorization) return envelope(401, "AUTH_REQUIRED", "Authorization header missing");
-  const mine = memberships[authorization.replace("Bearer jwt-", "")] ?? [];
+  if (authorization === `Bearer ${refusedToken}`) {
+    return envelope(401, "AUTH_INVALID", "Unknown bearer token");
+  }
+  const mine = memberships[authorization.replace(/^Bearer (new-)?jwt-/, "")] ?? [];
   if (path === "/api/qcompass/tenants") {
     if (tenantsDown) return envelope(503, "UNAVAILABLE", "database unavailable");
     return new Response(JSON.stringify(mine), { status: 200 });
@@ -117,6 +122,7 @@ beforeEach(() => {
     ],
   };
   tenantsDown = false;
+  refusedToken = null;
   calls.length = 0;
   window.localStorage.clear();
   vi.stubGlobal("fetch", vi.fn(apiServer));
@@ -244,6 +250,29 @@ describe("the tenant picker", () => {
     tenantsDown = false;
     screen.getByRole("button", { name: "Retry" }).click();
     expect((await screen.findByRole("combobox")).textContent).toContain("personal-7fc54d067179");
+  });
+
+  // g1fe-same-user-signin: on a page that loads no API data (this test's page
+  // is one) nothing but the sign-in itself can ask again.
+  it("asks again when the same user signs in after the API refused their session", async () => {
+    auth.session = session(ANA);
+    refusedToken = `jwt-${ANA}`;
+    const page = await loadPage();
+    page.picker();
+    expect((await screen.findByRole("alert")).textContent).toContain("Sign in");
+    const asked = calls.length;
+
+    signIn({ ...session(ANA)!, access_token: `new-jwt-${ANA}` });
+    expect((await screen.findByRole("combobox", { name: "Tenant" })).textContent).toContain(
+      "personal-7fc54d067179",
+    );
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(calls.slice(asked).map((c) => c.auth)).toEqual([`Bearer new-jwt-${ANA}`]);
+
+    // A later token refresh or tab focus asks for nothing.
+    signIn({ ...session(ANA)!, access_token: `new-jwt-${ANA}` });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(calls.length).toBe(asked + 1);
   });
 
   it("a Retry that fails too asks once, shows that it is asking, and says so again", async () => {

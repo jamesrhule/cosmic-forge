@@ -1,0 +1,11 @@
+{
+  "measuredBy": "scripts/measure_run_cpu.py",
+  "run": "kawai-kim-natural",
+  "machine": "x86_64, one thread",
+  "at": "2026-12-22",
+  "cpuMinutes": {
+    "fast": 0.19,
+    "standard": 0.38,
+    "high": 2.78
+  }
+}

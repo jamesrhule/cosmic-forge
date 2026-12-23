@@ -37,6 +37,11 @@ export interface RunConfig {
     T_reh_GeV: number;
   };
   precision: Precision;
+  /**
+   * One standard deviation of an input, by dotted path and in its own unit, e.g.
+   * `{"reheating.T_reh_GeV": 1e7}`; an input not given is taken as exact (P1-07).
+   */
+  inputUncertainties?: Record<string, number> | null;
 }
 
 /* ─────────────────────────────────────────────────────────────────────
@@ -71,12 +76,24 @@ export type RunEvent =
  * Run result
  * ────────────────────────────────────────────────────────────────── */
 
+/** One computed term of the uncertainty budget (P1-07). */
+export interface BudgetComponent {
+  /** What was varied, e.g. the k grid, a solver tolerance or one input. */
+  id: string;
+  term: "statistical" | "gridSystematic" | "schemeSystematic" | "inputPropagation";
+  /** Relative change of the lepton number; `null` when it could not be computed. */
+  value: number | null;
+  /** How it was obtained; for an input without a stated uncertainty, that it is taken as exact. */
+  note?: string | null;
+}
+
+/** Relative to η_B; `null` where a component could not be computed (η_B is then refused). */
 export interface UncertaintyBudget {
-  statistical: number;
-  gridSystematic: number;
-  schemeSystematic: number;
-  inputPropagation: number;
-  total: number;
+  statistical: number | null;
+  gridSystematic: number | null;
+  schemeSystematic: number | null;
+  inputPropagation: number | null;
+  total: number | null;
 }
 
 export type AuditVerdict = "PASS_R" | "PASS_P" | "PASS_S" | "FAIL" | "INAPPLICABLE";
@@ -133,18 +150,62 @@ export interface ValidationReport {
   benchmarks: ValidationBenchmark[];
 }
 
+/** A detector's published sensitivity next to the run's spectrum (P1-06). */
+export interface DetectorSensitivity {
+  detector: string;
+  kind: "sensitivity" | "power-law-integrated";
+  f_Hz: number[];
+  Omega_gw: number[];
+  /** Where the curve comes from: tool and version, or citation. */
+  source: string;
+  observation_years?: number | null;
+  /** The signal-to-noise ratio a power-law-integrated curve is drawn for. */
+  snr_threshold?: number | null;
+  /** Signal-to-noise ratio of this run's spectrum, computed from the curve.
+   *  Null when the spectrum does not cover the part of the band that carries it. */
+  snr?: number | null;
+}
+
+/** Pulsar-timing overlap reduction function (P1-06). Intensity only. */
+export interface PtaOverlap {
+  angle_deg: number[];
+  overlap: number[];
+  cosmic_variance?: number[] | null;
+  source: string;
+}
+
+/** Tensor contribution to the CMB spectra (P1-06). A spectrum is `null` when not computed. */
+export interface CmbSpectra {
+  ell: number[];
+  TT?: number[] | null;
+  EE?: number[] | null;
+  BB?: number[] | null;
+  TE?: number[] | null;
+  TB?: number[] | null;
+  EB?: number[] | null;
+  unit: string;
+  source: string;
+}
+
 export interface SgwbSpectrum {
   f_Hz: number[];
+  /** h²Ω_gw today. */
   Omega_gw: number[];
   chirality: number[];
   /**
-   * M6's placeholder flag: `true` while `f_Hz` is the placeholder
-   * `1e-19 · k` conversion, not a physical frequency (R6). Absent on bundled
-   * fixtures and on results stored before the API carried it.
+   * `true` when `f_Hz` is M6's old `1e-19 · k` stand-in, not a physical frequency
+   * (R6): results stored before P1-06. Absent on bundled fixtures and on
+   * results stored before the API carried it.
    */
   f_Hz_is_placeholder?: boolean | null;
-  /** M6's explanation of the placeholder. */
+  /** What the spectrum assumes, whether a detector would see it, or why it is not published. */
   note?: string | null;
+  /** Primordial tensor power at each `f_Hz`, both helicities; absent on results stored before P1-06. */
+  P_T?: number[] | null;
+  /** Today's frequency of the mode that enters the horizon at reheating (P1-06). */
+  f_reh_Hz?: number | null;
+  /** Today's frequency of the horizon at the end of inflation (P1-06). */
+  f_end_Hz?: number | null;
 }
 
 export interface ModeSpectrum {
@@ -192,6 +253,15 @@ export interface RunResult {
     budget: UncertaintyBudget;
     /** Why η_B is not published (`pipeline.eta_B_refusal`); absent on fixtures. */
     refusal?: string | null;
+    /** What the four budget terms add up from (P1-07); `null` or absent in older results, whose terms were constants. */
+    budget_components?: BudgetComponent[] | null;
+    /** What turned the lepton number into η_B; `null` or absent when not recorded (P1-05). */
+    path?: "ulysses" | "analytic-fallback" | null;
+    path_version?: string | null;
+    /** η_B on this path over the analytic conversion without washout (P1-05). */
+    washout_factor?: number | null;
+    /** M1/T_reh, where the Boltzmann equations start (P1-05). */
+    z_i?: number | null;
   };
   /** |β|² in M3's plane-wave basis; `null` (or "NaN") when the engine refuses it. */
   F_GB: number | null;
@@ -201,6 +271,10 @@ export interface RunResult {
   spectra: {
     sgwb: SgwbSpectrum;
     modes: ModeSpectrum;
+    /** Absent on results stored before P1-06; `cmb` is `null` where CAMB is not installed. */
+    detectors?: DetectorSensitivity[] | null;
+    pta?: PtaOverlap | null;
+    cmb?: CmbSpectra | null;
   };
   timing: {
     wall_seconds: number;

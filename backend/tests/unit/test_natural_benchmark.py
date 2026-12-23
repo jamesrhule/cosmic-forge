@@ -88,12 +88,13 @@ def test_fixture_carries_the_benchmark_parameters() -> None:
     assert pot["kind"] == "natural"
     assert set(pot["params"]) == {"f_a", "Lambda"}
     assert pot["params"] == kawai_kim_natural_params()
-    assert blob["synthetic"] is True
+    # Decision 23: engine output (scripts/gen_cosmology_fixtures.py), no longer written by hand.
+    assert blob["synthetic"] is False and blob["engine"]["computed_by"].endswith("gen_cosmology_fixtures.py")
 
 
 def test_backend_baseline_config_carries_the_benchmark_potential() -> None:
     # backend/configs/kawai_kim_baseline.yaml: Decision 11's benchmark potential
-    # (UCGLE-F1's own couplings; paper couplings are P1-08's kawai_kim_v2.yaml).
+    # (UCGLE-F1's own couplings; the paper's are in audit/physics/fixtures/kawai_kim_v2.yaml).
     cfg = load_config(_REPO / "backend" / "configs" / "kawai_kim_baseline.yaml")
     assert cfg.potential.kind == "natural"
     assert cfg.potential.params == kawai_kim_natural_params()

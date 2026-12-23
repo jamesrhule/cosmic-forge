@@ -66,8 +66,9 @@ export interface CosmologyFrame extends BaseFrame {
   B_plus: number[];
   B_minus: number[];
   sgwb: number[];
-  anomaly: number;
-  lepton_flow: number;
+  /** `null` when not provided. */
+  anomaly: number | null;
+  lepton_flow: number | null;
 }
 
 // ─── Chemistry ─────────────────────────────────────────────────────
@@ -168,8 +169,9 @@ export interface HepPlaquette {
 export interface HepFrame extends BaseFrame {
   domain: "hep";
   plaquettes: HepPlaquette[];
-  chiral_condensate: number;
-  string_tension: number;
+  /** `null` when not provided. */
+  chiral_condensate: number | null;
+  string_tension: number | null;
   particle_obs: Record<string, ParticleObservable>;
 }
 
@@ -181,10 +183,11 @@ export interface NuclearShell {
   energy_MeV: number | null;
 }
 
+/** Each `null` when not provided. */
 export interface NuclearLNV {
-  delta_L: number;
-  delta_B: number;
-  rate: number;
+  delta_L: number | null;
+  delta_B: number | null;
+  rate: number | null;
 }
 
 export type NuclearModelDomain = "1+1D_toy" | "few_body_3d" | "effective_hamiltonian";
@@ -205,8 +208,10 @@ export interface AmoAtom {
   x: number;
   y: number;
   z: number;
-  /** Rydberg excitation flag; `null` when not provided. */
+  /** Rydberg excitation flag; `null` when not provided, or for a superposition. */
   rydberg: boolean | null;
+  /** ⟨n⟩, 0 to 1; `null` when not provided. */
+  occupation: number | null;
 }
 
 export interface AmoBlockade {
@@ -236,17 +241,20 @@ export interface GravityFrame extends BaseFrame {
   domain: "gravity";
   spectrum: number[];
   spectral_form_factor: number[];
-  is_learned_hamiltonian: boolean;
+  /** `null` when the frame doesn't say: the panels are then withheld (R18). */
+  is_learned_hamiltonian: boolean | null;
   provenance_warning: string | null;
-  model_domain: "toy_SYK_1+1D" | "JT_matrix_model" | "SYK_sparse";
+  /** The engine's tag; `null` when not provided. */
+  model_domain: string | null;
 }
 
 // ─── Statistical mechanics ─────────────────────────────────────────
 
 export interface StatmechFrame extends BaseFrame {
   domain: "statmech";
-  estimate: number;
-  sigma: number;
+  /** `null` when not provided. */
+  estimate: number | null;
+  sigma: number | null;
   truth: number | null;
   history: number[];
 }
@@ -268,6 +276,15 @@ export type DomainVisualizationFrame = Exclude<VisualizationFrame, CosmologyFram
 
 export interface ManifestMetadata {
   phases?: string[];
+  /** The timeline's coordinate, for a computed run (P4-04). */
+  axis?: { label: string; unit: string };
+  /** What the numbers of this run leave out, in the plugin's words. */
+  notes?: string[];
+  /** What a quantity is, where that depends on the problem. */
+  labels?: Record<string, string>;
+  /** Without frames: why there are none, and whether some are still to come. */
+  detail?: string;
+  pending?: boolean;
   seed?: number;
   synthetic?: boolean;
   source?: string;

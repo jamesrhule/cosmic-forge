@@ -1,8 +1,8 @@
 """S-cm-3: OTOC fidelity vs classical reference within 5%.
 
-The Phase-1 quantum kernel is a placeholder that returns the
-classical reference unchanged, so the fidelity is exactly 1. This
-test pins the structural shape: the OTOC magnitude is recorded in
+The Phase-1 quantum kernel is a placeholder: it computes no OTOC, so
+there is no fidelity to test before PLAN P2-08. This test pins the
+structural shape: the OTOC magnitude is recorded in
 the classical metadata and the dispatcher returns it.
 """
 

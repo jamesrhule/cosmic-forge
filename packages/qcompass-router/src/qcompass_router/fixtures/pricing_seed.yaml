@@ -1,9 +1,8 @@
 # Static pricing seed for the qcompass-router (PROMPT 6A + PROMPT 6 v2).
 #
-# Numbers are anchored to publicly listed provider pages at the
-# time of writing; PROMPT 6B replaces this static seed with live
-# fetchers + cache. Treat every value as a planning estimate, NOT
-# a billing source of truth.
+# An entry with price_source was read from the document it names. Every other
+# rate is a planning estimate nobody has compared with a source: it is never
+# shown as live and never authorises spending.
 #
 # Schema:
 #   providers:
@@ -13,13 +12,26 @@
 #       backend:         specific backend label (matches
 #                        BackendInfo.name)
 #       per_second_usd:  dollars per second of QPU time
+#       per_minute_usd:  dollars per minute of a cloud simulator
 #       per_task_usd:    fixed dollars per submitted task
 #       per_shot_usd:    dollars per shot (most cloud QPUs)
 #       per_credit_usd:  for credit-based providers
 #       free_minutes_per_month:  free-tier monthly allowance
 #       free_credits_per_month:  ditto for credit-based providers
-#       fidelity_estimate:       static 2Q fidelity floor (0..1)
-#       queue_time_s_estimate:   typical queue time in seconds
+#       price_source:            who published the price, and when. Without
+#                                it the price is a planning estimate only and
+#                                the live-spend cap refuses the backend
+#                                (qcompass_router.spend, R8)
+#       price_item:              the product in the provider's machine-readable
+#                                price list (qcompass_router.price_lists)
+#       reviewed_at:             the day somebody compared the price with its
+#                                source; null if nobody has. The quarterly review
+#                                (qcompass_router.seed_review) lists what is null
+#                                or older than a quarter
+#       review_page:             where a person finds the price, if no machine can
+#       fidelity_estimate:       static 2Q fidelity floor (0..1), or null: the
+#       queue_time_s_estimate:   typical queue time in seconds, or null. Null takes
+#                                the prior of the device's kind (providers/base.py)
 #       free_tier:               (v2) explicit free-tier override
 #                                for non-monthly allowances such as
 #                                Azure's one-time $200 credit
@@ -58,6 +70,8 @@ providers:
     backend: ibm_heron
     per_second_usd: 1.60
     free_minutes_per_month: 10
+    review_page: https://www.ibm.com/quantum/products
+    reviewed_at: null
     fidelity_estimate: 0.99
     queue_time_s_estimate: 90
 
@@ -66,6 +80,8 @@ providers:
     backend: ibm_eagle
     per_second_usd: 1.60
     free_minutes_per_month: 10
+    review_page: https://www.ibm.com/quantum/products
+    reviewed_at: null
     fidelity_estimate: 0.985
     queue_time_s_estimate: 60
 
@@ -76,6 +92,8 @@ providers:
     backend: ibm_kingston
     per_second_usd: 1.60
     free_minutes_per_month: 10
+    review_page: https://www.ibm.com/quantum/products
+    reviewed_at: null
     fidelity_estimate: 0.992
     queue_time_s_estimate: 75
 
@@ -84,6 +102,10 @@ providers:
     backend: ionq_aria_1
     per_task_usd: 0.30
     per_shot_usd: 0.030
+    price_source: >-
+      AWS Price List API, AmazonBraket, published 2026-09-11 (read 2026-12-22)
+    price_item: us-east-1 IonQ Aria-1
+    reviewed_at: "2026-12-22"
     fidelity_estimate: 0.995
     queue_time_s_estimate: 600
 
@@ -92,6 +114,10 @@ providers:
     backend: ionq_forte_1
     per_task_usd: 0.30
     per_shot_usd: 0.080
+    price_source: >-
+      AWS Price List API, AmazonBraket, published 2026-09-11 (read 2026-12-22)
+    price_item: us-east-1 IonQ Forte-1
+    reviewed_at: "2026-12-22"
     fidelity_estimate: 0.997
     queue_time_s_estimate: 900
 
@@ -100,6 +126,10 @@ providers:
     backend: rigetti_ankaa_3
     per_task_usd: 0.30
     per_shot_usd: 0.0009
+    price_source: >-
+      AWS Price List API, AmazonBraket, published 2026-09-11 (read 2026-12-22)
+    price_item: us-west-1 Rigetti Ankaa-3
+    reviewed_at: "2026-12-22"
     fidelity_estimate: 0.97
     queue_time_s_estimate: 120
 
@@ -108,15 +138,84 @@ providers:
     backend: iqm_garnet
     per_task_usd: 0.30
     per_shot_usd: 0.00145
+    price_source: >-
+      AWS Price List API, AmazonBraket, published 2026-09-11 (read 2026-12-22)
+    price_item: eu-north-1 IQM Garnet
+    reviewed_at: "2026-12-22"
     fidelity_estimate: 0.98
     queue_time_s_estimate: 60
+
+  braket_ionq_forte_enterprise:
+    provider: braket
+    backend: ionq_forte_enterprise_1
+    per_task_usd: 0.30
+    per_shot_usd: 0.080
+    price_source: >-
+      AWS Price List API, AmazonBraket, published 2026-09-11 (read 2026-12-22)
+    price_item: us-east-1 IonQ Forte-Enterprise-1
+    reviewed_at: "2026-12-22"
+    fidelity_estimate: null
+    queue_time_s_estimate: null
+
+  braket_iqm_emerald:
+    provider: braket
+    backend: iqm_emerald
+    per_task_usd: 0.30
+    per_shot_usd: 0.0016
+    price_source: >-
+      AWS Price List API, AmazonBraket, published 2026-09-11 (read 2026-12-22)
+    price_item: eu-north-1 IQM Emerald
+    reviewed_at: "2026-12-22"
+    fidelity_estimate: null
+    queue_time_s_estimate: null
+
+  braket_rigetti_cepheus:
+    provider: braket
+    backend: rigetti_cepheus_1_108q
+    per_task_usd: 0.30
+    per_shot_usd: 0.000425
+    price_source: >-
+      AWS Price List API, AmazonBraket, published 2026-09-11 (read 2026-12-22)
+    price_item: us-west-1 Rigetti Cepheus-1-108Q
+    reviewed_at: "2026-12-22"
+    fidelity_estimate: null
+    queue_time_s_estimate: null
+
+  braket_aqt_ibex:
+    provider: braket
+    backend: aqt_ibex_q1
+    per_task_usd: 0.30
+    per_shot_usd: 0.0235
+    price_source: >-
+      AWS Price List API, AmazonBraket, published 2026-09-11 (read 2026-12-22)
+    price_item: eu-north-1 AQT IBEX-Q1
+    reviewed_at: "2026-12-22"
+    fidelity_estimate: null
+    queue_time_s_estimate: null
 
   braket_sv1:
     provider: braket
     backend: sv1
-    per_task_usd: 0.0
-    per_shot_usd: 0.0
+    # Billed by duration. A job is priced at one minute and stopped before that
+    # (spend.DURATION_LIMIT_S), if a worker is free to do it.
+    per_minute_usd: 0.075
     free_minutes_per_month: 60
+    price_source: >-
+      AWS Price List API, AmazonBraket, published 2026-09-11 (read 2026-12-22)
+    price_item: SV1
+    reviewed_at: "2026-12-22"
+    fidelity_estimate: 1.0
+    queue_time_s_estimate: 5
+
+  braket_dm1:
+    provider: braket
+    backend: dm1
+    per_minute_usd: 0.075
+    free_minutes_per_month: 60
+    price_source: >-
+      AWS Price List API, AmazonBraket, published 2026-09-11 (read 2026-12-22)
+    price_item: DM1
+    reviewed_at: "2026-12-22"
     fidelity_estimate: 1.0
     queue_time_s_estimate: 5
 
@@ -126,6 +225,8 @@ providers:
     hqc_per_circuit: 5
     hqc_overage_usd: 13.5
     free_tier: true
+    review_page: https://learn.microsoft.com/en-us/azure/quantum/pricing
+    reviewed_at: null
     fidelity_estimate: 0.999
     queue_time_s_estimate: 1800
 
@@ -136,6 +237,8 @@ providers:
     per_2q_shot_usd: 0.000975
     min_program_usd: 1.00
     free_tier: true
+    review_page: https://learn.microsoft.com/en-us/azure/quantum/pricing
+    reviewed_at: null
     fidelity_estimate: 0.995
     queue_time_s_estimate: 600
 
@@ -143,6 +246,7 @@ providers:
     provider: ionq
     backend: aria
     per_shot_usd: 0.030
+    reviewed_at: null
     fidelity_estimate: 0.995
     queue_time_s_estimate: 600
 
@@ -151,13 +255,20 @@ providers:
     backend: iqm_garnet
     per_credit_usd: 0.50
     free_credits_per_month: 30
+    review_page: https://iqm.tech/products/iqm-resonance/
+    reviewed_at: null
     fidelity_estimate: 0.98
     queue_time_s_estimate: 60
 
   quera_aquila:
     provider: quera
     backend: aquila
+    per_task_usd: 0.30
     per_shot_usd: 0.010
+    price_source: >-
+      AWS Price List API, AmazonBraket, published 2026-09-11 (read 2026-12-22)
+    price_item: us-east-1 QuEra Aquila
+    reviewed_at: "2026-12-22"
     fidelity_estimate: 0.95
     queue_time_s_estimate: 300
 
@@ -165,9 +276,25 @@ providers:
     provider: pasqal
     backend: fresnel
     per_run_usd: 5.00
+    reviewed_at: null
     fidelity_estimate: 0.95
     queue_time_s_estimate: 600
 
+
+# Items in AWS's price list that take no jobs any more: amazon-braket-sdk 1.127.7
+# marks them as retired, or never listed them ("IonQdevice"). The quarterly review
+# reports any other item the seed does not price.
+price_items_not_offered:
+  - TN1
+  - us-east-1 IonQ IonQdevice
+  - us-east-1 IonQ Harmony
+  - us-east-1 IonQ Aria-2
+  - us-west-1 Rigetti Aspen-10
+  - us-west-1 Rigetti Aspen-11
+  - us-west-1 Rigetti Aspen-M
+  - us-west-1 Rigetti Aspen-M-1
+  - us-west-1 Rigetti Aspen-M-2
+  - us-west-1 Rigetti Ankaa-2
 
 # Free-tier allowances (router-branch 6B, merged by P0-02). Each tier
 # seeds one FreeTierLedger bucket; tests and tenants override via
@@ -175,19 +302,36 @@ providers:
 # backend name the tier covers — the adapter names used in this seed
 # (iqm_garnet, ionq_aria, ...) plus the bare device names the
 # router-branch used (garnet, deneb).
+#
+# `period` says when what was used comes back (qcompass_router.free_tier):
+#   rolling_28d     28 days after each use
+#   calendar_month  on the first of the next month, UTC
+#   one_off         never; with valid_days it also ends that long after the day
+#                   the operator states (FreeTierLedger.start), and covers nothing
+#                   before somebody states one
 free_tiers:
   ibm_open:
+    # Second-hand, IBM's site is out of reach here: its product page says 10
+    # minutes a month, other guides a rolling window of 28 days. The window
+    # promises less. After a job the ledger takes the number IBM's API reports.
     minutes_per_month: 10
+    period: rolling_28d
     applicable_backends: [ibm_brisbane, ibm_kyoto, ibm_osaka, ibm_torino, ibm_heron, ibm_eagle, ibm_kingston]
   iqm_starter:
     credits_per_month: 30
+    period: calendar_month
     applicable_backends: [iqm_garnet, iqm_deneb, garnet, deneb]
   aws_braket:
+    # In AWS's price list as minutes 0 to 60 at $0. It ends with an account's
+    # first year, which this file cannot know: the spend cap ignores it.
     simulator_hours_per_month: 1
+    period: calendar_month
     applicable_backends: [sv1, dm1, tn1]
   azure_credit:
+    # Nobody has confirmed that this credit exists on our account.
     usd: 200
     valid_days: 30
+    period: one_off
     applicable_backends: [quantinuum_h2, ionq_aria]
 
 # Per-device typical max circuit depth (router-branch 6B, merged by

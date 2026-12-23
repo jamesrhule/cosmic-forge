@@ -109,15 +109,24 @@ class ProvenanceSidecar(_Out):
 
 
 class VisualizationResponse(_Out):
+    pending: bool = Field(default=False, description=(
+        "Without a timeline: true while one is still to come, so asking again later makes sense."
+    ))
+    detail: str | None = Field(default=None, description="Without a timeline: why there is none, for its owner.")
     run_id: str
     domain: str
     schema_version: int
     n_frames: int
     frames: list[dict[str, JsonValue]]
-    # B2 (R7): until P4-04 bakes real-run timelines, every frame is a
-    # synthetic bake, and the response says so.
+    # R7: false for every run of this API; frames are the run's own or absent.
     synthetic: bool = Field(description="True when the frames are synthetic, not computed from the run.")
-    source: str = Field(description='Where the frames come from, e.g. "synthetic-bake".')
+    source: str = Field(description='Where the frames come from: "engine".')
+    status: Literal["baked", "not-baked"] | None = Field(default=None, description=(
+        'Whether the run has a baked timeline; with "not-baked" there are no frames.'
+    ))
+    manifest: dict[str, JsonValue] | None = Field(default=None, description=(
+        "The baked timeline's manifest: units, phase boundaries and transform_provenance."
+    ))
 
 
 # ── /api/scans ─────────────────────────────────────────────────
@@ -148,6 +157,10 @@ class ScanEnvelope(_Out):
 
 class ScanListResponse(_Out):
     scans: list[ScanEnvelope]
+    unreadable: list[str] = Field(
+        default_factory=list,
+        description="Ids of stored scans that are not in this shape, so they are left out of `scans`.",
+    )
 
 
 # ── Media types for non-JSON routes ────────────────────────────

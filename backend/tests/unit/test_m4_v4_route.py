@@ -7,11 +7,11 @@ takes the lepton number from the chiral tensor spectrum P_T, χ of
 a″/a, its own WKB vacuum at k/(aH) = 300) through Maleknejad
 arXiv:2412.09490 Eqs. 1, 7, 8, 12 and 14. This file checks
 
-* agreement within the run's uncertainty budget on the Kawai–Kim
-  configuration (P1-04 done-when), at the run's ``fast`` precision;
+* agreement within the run's uncertainty budget, and within S5's 1e-4, on the
+  Kawai–Kim configuration (P1-04 done-when), at the run's ``fast`` precision;
 * that the comparison fails when one ingredient of M4 is changed: each
   mutation below edits one line of ``physical.py`` (loaded as a separate
-  module) and the disagreement must exceed both the budget and the 0.5 %
+  module) and the disagreement must exceed both S5's 1e-4 and the 0.5 %
   η_B policy; one of them is also run end to end through the pipeline,
   where η_B is refused on the V4 rule and S5 FAILs;
 * the documented blind spot: on the pipeline's band the fourth-order
@@ -31,9 +31,11 @@ import json
 import math
 import sys
 import types
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 
+import mpmath
 import numpy as np
 import pytest
 
@@ -48,8 +50,9 @@ from ucgle_f1.m4_anomaly.v4_route import (
     relative_disagreement,
     spectral_lepton_number,
 )
+from ucgle_f1.m6_gw import primordial
 from ucgle_f1.m6_gw.primordial import X_START_SPECTRUM, chiral_tensor_spectrum
-from ucgle_f1.m7_infer.audit import run_s5_anomaly_cross_check, run_s6_adiabatic_residual
+from ucgle_f1.m7_infer.audit import S5_MAX, run_s5_anomaly_cross_check, run_s6_adiabatic_residual
 from ucgle_f1.m7_infer.couplings import M3_TAU_START, CouplingArrays, coupling_profile
 from ucgle_f1.m7_infer.pipeline import (
     ETA_B_MAX_REL_UNCERTAINTY,
@@ -135,7 +138,10 @@ CAUGHT = {
 
 def test_v4_route_agrees_with_m4_within_the_budget_on_kawai_kim(pr: PipelineResult) -> None:
     an = pr.anomaly
-    budget = _budget_total(pr).total
+    # The old constant budget (P1-07 replaced it by a computed one, which is far larger:
+    # it counts what the two routes share).
+    budget = 2.45e-3
+    assert budget < (_budget_total(pr).total or 0.0)
     assert an.v4_error is None  # type: ignore[attr-defined]
     assert an.delta_N_L != 0.0  # type: ignore[attr-defined]
     assert an.v4_rel_disagreement <= budget  # type: ignore[attr-defined]
@@ -148,10 +154,19 @@ def test_v4_route_agrees_with_m4_within_the_budget_on_kawai_kim(pr: PipelineResu
     assert an.delta_Q_A_V4 == pytest.approx(y, rel=1e-12, abs=0)  # type: ignore[attr-defined]
     assert an.v4_rel_disagreement == pytest.approx(  # type: ignore[attr-defined]
         abs(an.delta_N_L - y) / abs(y), rel=1e-9, abs=0)  # type: ignore[attr-defined]
-    # S5 now reads it: PASS_P within the run's budget.
+    # S5 now reads it: PASS_P within the run's budget, and never beyond 1e-4.
     s5 = run_s5_anomaly_cross_check(pr)
     assert s5.verdict == "PASS_P" and s5.value == an.v4_rel_disagreement  # type: ignore[attr-defined]
-    assert s5.tolerance == budget
+    assert s5.tolerance == S5_MAX == 1e-4 < budget
+    for rel, verdict in ((9e-5, "PASS_P"), (2e-4, "PASS_S"), (2.45e-3, "PASS_S"), (5.1e-3, "FAIL"), (math.nan, "FAIL")):
+        other = replace(pr, anomaly=replace(an, v4_rel_disagreement=rel))  # type: ignore[type-var]
+        assert run_s5_anomaly_cross_check(other).verdict == verdict, rel
+    # A budget below 1e-4 is the tolerance.
+    parts = [c.model_copy(update={"value": 0.0}) for c in an.budget]  # type: ignore[attr-defined]
+    parts[0] = parts[0].model_copy(update={"value": 1e-5})
+    small = replace(pr, anomaly=replace(an, budget=parts), transport=replace(  # type: ignore[type-var]
+        pr.transport, budget=tuple(c.model_copy(update={"value": 0.0}) for c in pr.transport.budget)))  # type: ignore[type-var,union-attr]
+    assert run_s5_anomaly_cross_check(small).tolerance == pytest.approx(1e-5, rel=1e-6)
 
 
 def test_m4_per_mode_bracket_matches_the_spectral_bracket(arrays: CouplingArrays) -> None:
@@ -170,13 +185,8 @@ def test_the_cross_check_fails_when_an_m4_ingredient_is_changed(
     mod = _mutant(old, new)
     r = mod.lepton_number(mod.TensorBackground(arrays), K_FAST, T_REH, uv_probe=False)
     rel = relative_disagreement(r.Y_L, v4_y)
-    budget = 2.45e-3      # the fast run's _budget_total (asserted against the pipeline below)
-    assert rel > budget and rel > ETA_B_MAX_REL_UNCERTAINTY, (name, rel)
+    assert rel > S5_MAX and rel > ETA_B_MAX_REL_UNCERTAINTY, (name, rel)
     assert rel > 0.5, (name, rel)
-
-
-def test_budget_constant_used_above_is_the_runs(pr: PipelineResult) -> None:
-    assert _budget_total(pr).total == pytest.approx(2.45e-3, rel=1e-3)
 
 
 def test_the_old_self_consistency_check_misses_what_the_v4_route_catches(
@@ -280,6 +290,49 @@ def test_spectrum_does_not_depend_on_the_wkb_start(arrays: CouplingArrays) -> No
     assert b.Y_L == pytest.approx(a.Y_L, rel=1e-6, abs=0)
 
 
+def test_the_numbers_in_the_docstrings_are_the_ones_measured(arrays: CouplingArrays) -> None:
+    """``primordial.py`` (shared items, WKB start), S6 and ``v4_route.py`` quote these
+    (W2 phys5-docstrings; "k g ~ 1e-12" held at the end of inflation only)."""
+    chain = primordial._M3Chain(arrays)
+
+    def kg(x: float | None) -> list[float]:
+        return [abs(k * float(chain._g(chain.N_end if x is None else chain.N_at(k, x))))
+                for k in K_FAST]
+
+    for x, lo, hi in ((X_START_SPECTRUM, 3.9e-6, 4.5e-6), (1.0, 0.9e-8, 1.3e-8), (None, 2e-13, 2.4e-11)):
+        assert all(lo < v < hi for v in kg(x)), (x, kg(x))
+    spec = chiral_tensor_spectrum(arrays, K_FAST)
+    assert np.all((spec.chi < -1.5e-8) & (spec.chi > -2.0e-8))
+    # The top of each precision's band, and how the integrand grows below it.
+    for top, share, growth in ((1e1, 4.4e-5, 2.76), (1e2, 9.9e-4, 2.5), (1e3, 0.095, None)):
+        k = np.array([top / 1.9, top])
+        s = chiral_tensor_spectrum(arrays, k)
+        ct = AdiabaticJ(4).integrand(k, s.end_background)
+        assert abs(ct[-1] / s.helicity_bracket()[-1]) == pytest.approx(share, rel=0.02)
+        n_A = np.abs(spectral_lepton_number(s, T_REH).n_A)
+        if growth is not None:
+            assert math.log(n_A[1] / n_A[0]) / math.log(1.9) == pytest.approx(growth, abs=0.06)
+
+
+@pytest.mark.parametrize("x", [300.0, 600.0])
+def test_the_wkb_start_admixture_in_de_sitter_is_three_quarters_of_x_to_the_minus_four(x: float) -> None:
+    """|β| of the start's vacuum (u, u′ with ω₀² = 1 − 2/τ², k = 1) in exact modes."""
+    with mpmath.workdps(40):
+        t = mpmath.mpf(-x)
+        w = mpmath.sqrt(1 - 2 / t**2)
+        u = 1 / mpmath.sqrt(w)
+        up = (-1j * w - 0.5 * (2 / t**3) / w**2) * u
+
+        def mode(s: int) -> tuple[mpmath.mpc, mpmath.mpc]:
+            f = lambda y: mpmath.exp(-s * 1j * y) * (1 - s * 1j / y)  # noqa: E731
+            return f(t), mpmath.diff(f, t)
+
+        (f, fp), (e, ep) = mode(+1), mode(-1)
+        beta = (f * up - fp * u) / (f * ep - fp * e)
+        assert abs(beta) == pytest.approx(0.75 * x**-4, rel=1e-3)
+    assert primordial.X_START_SPECTRUM == 300.0
+
+
 def test_v4_route_parity_flip_and_zero_cs_coupling() -> None:
     th = _cfg().couplings.theta_grav
     y = {t: spectral_lepton_number(chiral_tensor_spectrum(_arrays(theta_grav=t), K_FAST), T_REH)
@@ -313,7 +366,7 @@ def test_uv_share_refuses_a_sign_changing_integrand() -> None:
         background=None, scalar_model=None, sgwb=None, eta_B=6.1e-10,
         modes=SimpleNamespace(unitarity_drift=np.array([1e-6])),
         anomaly=SimpleNamespace(normalisation_residual=0.0, adiabatic_subtraction_implemented=True,
-                                v4_rel_disagreement=0.0, quad_flag=False, n_L_end=1.0,
+                                v4_rel_disagreement=0.0, quad_flag=False, quad_rel_disagreement=0.0, n_L_end=1.0,
                                 uv_band_sensitivity=share),
     )
     assert "UV" in (eta_B_refusal(fake) or "")

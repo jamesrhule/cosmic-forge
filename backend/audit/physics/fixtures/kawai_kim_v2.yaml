@@ -1,0 +1,61 @@
+# The benchmark of Kawai & Kim as the paper prints it (PLAN P1-08).
+#
+# arXiv:1702.07689 v1 (24 Feb 2017), the only arXiv version; Phys. Lett. B 789, 145 (2019).
+# The paper has no table. Every entry names its equation, figure or place in the text.
+# Units: M_P = 1, with M_P = 2.44e18 GeV (text after Eq. 2). Nothing here is ours.
+
+parameters:
+  f: 8.7                    # caption of Fig. 1
+  scalar_amplitude: 2.207e-9   # caption of Fig. 1, "at N_e = 60"
+  N_e: 60
+  delta: -1.0               # caption of Fig. 2; the sign and size of Eq. 6
+  gamma: 1.0                # caption of Fig. 2; ϑ = γφ, text after Eq. 6
+  M_P_GeV: 2.44e+18         # text after Eq. 2
+
+text:
+  spectral_index: 0.9652    # text after Eq. 7, without the Gauss–Bonnet term
+  mass: 5.0e-6              # m = Λ²/f "~ 5 x 10^-6", text after Eq. 14
+  onset: 413632             # caption of Fig. 2: B/A becomes negative, "t ≈ 413632"
+  growth: 3.0e+5            # Ξ of Eq. 14, "~", and caption of Fig. 2
+  delta_range: [-2.5, 0.2]  # text after Eq. 7, "-2.5 ≲ δ ≲ 0.2"
+
+# Inputs of the paper, not results: it compares with the first and chooses the second.
+inputs:
+  observed_yield: 2.4e-10   # n_L/s, text after Eq. 20, from Planck's baryon density
+  cutoff_over_m: 25         # text after Eq. 23, "μ ~ 25m ~ 3 x 10^14 GeV"
+
+anomaly_coefficient: "3/(16 pi^2)"
+# Eq. 1. 2007.08029 Eq. 2.24 and 2412.09490 Eq. 1 print 3/(24 (4 pi)^2) in size, 1/24 of it,
+# and M4 uses theirs. This one is used in m7_infer/benchmarks/ only.
+
+eta_B: null
+# The paper gives no value of η_B. The observed asymmetry is its input, and so is the cutoff
+# μ of Eq. 17, on which Eq. 23 depends as exp(2Ξμ).
+
+# Read from the vector files of the arXiv source by backend/scripts/kk_figures.py, which
+# checks their SHA-256. Three decimals of a figure unit: about 1e-4 of an axis.
+figures:
+  fig1:                     # B/A at ϑ = 0; start is t = 0
+    "-0.5": {start: 1.1944, max: 2.3824, min: -2.1098}
+    "-1.0": {start: 1.3295, max: 4.0407, min: -3.9479}
+    "-2.0": {start: 1.4825, max: 6.2022, min: -5.1365}
+  fig2_left:                # Re v at k = 20 m
+    t: [0.0, 100000.0, 200000.0, 300000.0, 400000.0, 450000.0]
+    re_v: [45.4, -3.9, 14.1, -40.7, -12.7, -143.8]
+  fig2_centre_curve:        # Re v at k = 20 m, at the end of the first instability and after it
+    t: [980000.0, 1900000.0]
+    re_v: [-2.19e+14, 2.34e+14]
+  fig2_centre:              # largest |Re v| at k = 20 m in each window of t
+    - {t: [2.0e+6, 4.0e+6], amplitude: 2.406e+16}
+    - {t: [4.0e+6, 1.0e+7], amplitude: 3.372e+16}
+    - {t: [1.0e+7, 3.0e+7], amplitude: 3.845e+16}
+    - {t: [3.0e+7, 1.0e+8], amplitude: 5.201e+16}
+  fig2_right:               # Amp(Re v) at k = k_step, 2 k_step, …: 69 points
+    k_step: 2.62929e-06     # half the paper's m, which is therefore 5.2586e-6
+    log10_amplitude: [2.54, 3.52, 4.02, 4.17, 4.3, 4.92, 5.14, 5.72, 6.33, 6.89,
+      5.91, 6.19, 7.6, 8.34, 7.7, 6.54, 9.29, 9.11, 9.74, 8.21,
+      9.91, 10.78, 10.69, 10.52, 11.53, 12.09, 11.73, 12.28, 12.35, 12.42,
+      12.48, 13.92, 14.18, 14.96, 14.34, 15.48, 14.62, 15.38, 15.08, 16.71,
+      16.42, 17.18, 17.92, 18.26, 18.15, 17.6, 18.0, 18.84, 19.32, 17.88,
+      20.56, 21.35, 21.24, 19.74, 21.57, 21.12, 21.89, 21.81, 23.13, 23.58,
+      23.53, 23.85, 24.43, 24.64, 23.58, 25.25, 25.41, 26.32, 26.04]

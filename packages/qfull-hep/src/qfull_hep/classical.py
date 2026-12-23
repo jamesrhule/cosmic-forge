@@ -57,8 +57,8 @@ def compute_reference(problem: HEPProblem) -> ClassicalOutcome:
 def _schwinger(p: SchwingerParams, canonical_hash: str) -> ClassicalOutcome:
     if p.L > _SCHWINGER_ED_MAX_L:
         msg = (
-            f"Schwinger ED only supported up to L={_SCHWINGER_ED_MAX_L}. "
-            "Install qfull-hep[classical] for the quimb MPS reference."
+            f"Schwinger ED only supported up to L={_SCHWINGER_ED_MAX_L}; "
+            "longer chains need a matrix-product-state reference, which is not wired yet."
         )
         raise ClassicalReferenceError(msg)
     energy, condensate, charge_metrics = _schwinger_ed(p)

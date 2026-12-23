@@ -18,7 +18,8 @@ However the caller names the tenant (slug, or UUID in any letter case),
 ``Principal.tenant_id`` is that tenant's lowercase UUID, so one tenant is one
 key everywhere: compile shares, budgets, artifact directories.
 
-Scopes: ``read`` < ``run`` < ``qpu``, ``admin`` (``auth.ROLE_SCOPES``).
+Scopes: ``read`` < ``run`` < ``qpu``, ``admin`` (``auth.ROLE_SCOPES``), and
+``metrics``, which only an API key can have.
 """
 
 from __future__ import annotations
@@ -47,7 +48,7 @@ from .auth import (
 from .settings import is_dev
 from .supabase_auth import verify_supabase_token
 
-Scope = Literal["read", "run", "qpu", "admin"]
+Scope = Literal["read", "run", "qpu", "admin", "metrics"]
 DEV_TENANT = "dev"
 
 log = logging.getLogger(__name__)
@@ -206,6 +207,33 @@ async def identify_caller(
     return caller
 
 
+# A browser can't set headers on a WebSocket, but it can offer subprotocols. It offers
+# this one, which the server answers with, and one each for its token and its tenant
+# (P4-05). Unlike a query string they are in no URL, so in no access log.
+WS_PROTOCOL = "qcompass.v1"
+_WS_BEARER, _WS_TENANT = "qcompass.bearer.", "qcompass.tenant."
+
+
+def _offered(websocket: WebSocket) -> list[str]:
+    return [p.strip() for p in websocket.headers.get("sec-websocket-protocol", "").split(",") if p.strip()]
+
+
+def _websocket_credentials(websocket: WebSocket) -> tuple[str | None, str | None]:
+    """The Authorization and X-QCompass-Tenant of a handshake: its headers, else the subprotocols."""
+    def offer(prefix: str) -> str | None:
+        return next((p[len(prefix):] for p in _offered(websocket) if p.startswith(prefix)), None) or None
+
+    authorization, tenant = websocket.headers.get("authorization"), websocket.headers.get("x-qcompass-tenant")
+    if authorization is None and (token := offer(_WS_BEARER)) is not None:
+        authorization = f"Bearer {token}"
+    return authorization, tenant if tenant is not None else offer(_WS_TENANT)
+
+
+async def accept_websocket(websocket: WebSocket) -> None:
+    """Accept, naming :data:`WS_PROTOCOL` if the client offered it: a browser drops the socket otherwise."""
+    await websocket.accept(subprotocol=WS_PROTOCOL if WS_PROTOCOL in _offered(websocket) else None)
+
+
 async def authenticate_websocket(websocket: WebSocket, scope: Scope) -> Principal | None:
     """Same check for a WebSocket handshake; returns None when it fails.
 
@@ -214,10 +242,7 @@ async def authenticate_websocket(websocket: WebSocket, scope: Scope) -> Principa
     example without a database.
     """
     try:
-        principal = await asyncio.to_thread(
-            authenticate,
-            websocket.headers.get("authorization"), websocket.headers.get("x-qcompass-tenant"),
-        )
+        principal = await asyncio.to_thread(authenticate, *_websocket_credentials(websocket))
     except HTTPException:
         await websocket.close(code=1008)
         return None
@@ -259,6 +284,8 @@ __all__ = [
     "TenantNotBound",
     "Principal",
     "SignedInUser",
+    "WS_PROTOCOL",
+    "accept_websocket",
     "authenticate",
     "authenticate_websocket",
     "dev_anonymous_allowed",

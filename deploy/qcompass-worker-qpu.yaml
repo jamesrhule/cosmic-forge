@@ -1,0 +1,87 @@
+# Cloud Run service: QCompass worker, compute class `qpu` (P2-01 to P2-03): jobs at
+# quantum providers, their bills, and the daily read of the providers' calibration.
+#
+# Built from docker/Dockerfile.cpu with every provider SDK (--build-arg QPU="--extra
+# qpu"). An instance is always on and costs money, so minScale is ${QPU_MIN_INSTANCES}.
+# The deploy workflow defaults it to 0, and at 0 it neither builds nor deploys this
+# service. A Braket simulator is stopped in time only while a worker is free
+# (docs/qcompass/quantum-hardware.md): with many of them, run two.
+# The deploy adds the provider keys that Secret Manager has, at the marked line; a
+# provider without its keys reports so. Placeholders as in qcompass-api.yaml.
+apiVersion: serving.knative.dev/v1
+kind: Service
+metadata:
+  name: qcompass-worker-qpu
+  labels:
+    app: qcompass
+    component: worker
+    compute-class: qpu
+  annotations:
+    run.googleapis.com/ingress: internal
+spec:
+  template:
+    metadata:
+      labels:
+        app: qcompass
+        component: worker
+        compute-class: qpu
+      annotations:
+        autoscaling.knative.dev/minScale: "${QPU_MIN_INSTANCES}"
+        autoscaling.knative.dev/maxScale: "2"
+        run.googleapis.com/cpu-throttling: "false"
+        run.googleapis.com/execution-environment: gen2
+    spec:
+      serviceAccountName: ${GCP_SERVICE_ACCOUNT}
+      containerConcurrency: 1
+      timeoutSeconds: 300
+      containers:
+        - name: worker
+          image: ${IMAGE}
+          args: ["--classes", "qpu"]
+          ports:
+            - name: http1
+              containerPort: 8080
+          env:
+            - name: QCOMPASS_ENV
+              value: ${QCOMPASS_ENV}
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: DATABASE_URL
+                  key: latest
+            - name: SUPABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: SUPABASE_URL
+                  key: latest
+            - name: SUPABASE_SERVICE_ROLE_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: SUPABASE_SERVICE_ROLE_KEY
+                  key: latest
+            # What all live jobs together may cost, in USD; 0 sends no paid job (R8).
+            - name: QCOMPASS_MAX_LIVE_SPEND_USD
+              value: "${QCOMPASS_MAX_LIVE_SPEND_USD}"
+            - name: QCOMPASS_FREE_PLAN_PROVIDERS
+              value: "${QCOMPASS_FREE_PLAN_PROVIDERS}"
+            # provider keys
+            # What one job may use is measured against this (critic-worker-memory):
+            # always the memory limit below.
+            - name: QCOMPASS_WORKER_MEMORY
+              value: 4Gi
+          resources:
+            limits:
+              cpu: "2"
+              memory: 4Gi
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            periodSeconds: 5
+            failureThreshold: 24
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            periodSeconds: 30
+            failureThreshold: 3

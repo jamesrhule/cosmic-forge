@@ -1,6 +1,7 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { useRouter, type ErrorComponentProps } from "@tanstack/react-router";
 import { Link } from "@tanstack/react-router";
+import { getFrameAlignment, type FrameAlignment } from "@/services/runComparison";
 import { getVisualization } from "@/services/visualizer";
 import { usesApi } from "@/lib/sdk";
 import { ServiceError } from "@/types/domain";
@@ -13,7 +14,16 @@ import type { VisualizerSearch } from "@/lib/visualizerSearch";
 export interface RunVisualizationLoaderData {
   a: BakedVisualizationTimeline;
   b: BakedVisualizationTimeline | null;
+  /** Which frame of `b` stands beside each frame of `a`. */
+  alignment: FrameAlignment | null;
 }
+
+/**
+ * What the loader returns: a bundled run's timelines, or `{ api: true }`. With
+ * `VITE_API_URL` the component loads the run's own timeline in the browser, where
+ * the session's token is, as every other API view does.
+ */
+export type RunLoaderData = RunVisualizationLoaderData | { api: true };
 
 /**
  * `/visualizer/$runId` — critical config only.
@@ -61,15 +71,17 @@ export const Route = createFileRoute("/visualizer/$runId")({
   loaderDeps: ({ search }) => ({
     runB: (search as VisualizerSearch).runB,
   }),
-  loader: async ({ params, deps }): Promise<RunVisualizationLoaderData> => {
+  loader: async ({ params, deps }): Promise<RunLoaderData> => {
+    if (usesApi()) return { api: true };
     const { runB } = deps as { runB: string | undefined };
     try {
       const wantPartner = runB && runB !== params.runId;
-      const [a, b] = await Promise.all([
+      const [a, b, alignment] = await Promise.all([
         getVisualization(params.runId),
-        wantPartner ? getVisualization(runB!) : Promise.resolve(null),
+        wantPartner ? getVisualization(runB!) : null,
+        wantPartner ? getFrameAlignment(params.runId, runB!) : null,
       ]);
-      return { a, b };
+      return { a, b, alignment };
     } catch (err) {
       if (err instanceof ServiceError && err.code === "NOT_FOUND") {
         throw notFound();
@@ -124,9 +136,8 @@ function RunNotFoundComponent() {
           No visualization for <span className="font-mono">{params.runId}</span>
         </h2>
         <p className="mt-2 text-sm text-muted-foreground" data-testid="visualizer-run-not-found">
-          {usesApi()
-            ? "This run has no six-panel timeline yet: timelines for computed runs arrive with P4-04."
-            : "This run either doesn’t exist or completed before the visualizer integration shipped. Pick another from the index."}
+          This run either doesn’t exist or completed before the visualizer integration shipped. Pick
+          another from the index.
         </p>
         <Link
           to="/visualizer"

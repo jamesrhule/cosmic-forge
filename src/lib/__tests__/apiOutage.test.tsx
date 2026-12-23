@@ -75,6 +75,7 @@ vi.mock("sonner", () => {
 import "@/lib/domains/cosmology.ucglef1";
 import { LiteratureCompareSheet } from "@/components/LiteratureCompareSheet";
 import { QcompassManifestForm } from "@/components/configurator/QcompassManifestForm";
+import { TenantPicker } from "@/components/auth/TenantPicker";
 import { AuthProvider } from "@/lib/auth";
 import { useAuth } from "@/store/auth";
 import { Route as DomainRuns } from "@/routes/domains/$domain/runs.index";
@@ -305,6 +306,48 @@ describe.each(SURFACES)("$name", ({ View, loading, empty, title }) => {
       expect(screen.queryByRole("alert")).toBeNull();
     });
   }
+});
+
+// g1fe-stale-error: the strip's Retry worked, but with no tenant before and
+// none after, nothing told the page below, which kept its outdated error.
+describe("the strip's Retry, for a user with no tenant", () => {
+  /** The text of the alert that says `title`; the sheet's is in a portal. */
+  const alertOf = (title: string) =>
+    [...document.querySelectorAll('[role="alert"]')].find((a) => a.textContent?.includes(title));
+
+  it.each(SURFACES)("also asks again for $name", async ({ View, title }) => {
+    CALLERS[0].enter();
+    fetchMock.mockImplementation(soon(refused));
+    render(
+      <>
+        <TenantPicker />
+        <View />
+      </>,
+      { wrapper: AuthProvider },
+    );
+    await vi.waitFor(() =>
+      expect(alertOf(title)?.textContent).toContain("The compute API can't be reached"),
+    );
+    const strip = alertOf("Couldn't load your tenants")!;
+
+    fetchMock.mockImplementation((url) =>
+      url.endsWith("/api/qcompass/tenants")
+        ? soon(() => json([]))()
+        : soon(() =>
+            json({ detail: { code: "TENANT_REQUIRED", message: "header missing" } }, 400),
+          )(),
+    );
+    fireEvent.click(strip.querySelector("button")!);
+    expect(await screen.findByTestId("no-tenant")).toBeTruthy();
+    await vi.waitFor(() =>
+      expect(alertOf(title)?.textContent).toContain("doesn't belong to a tenant"),
+    );
+    expect(document.body.textContent).not.toContain("can't be reached");
+    // Once, then it has settled.
+    const asked = fetchMock.mock.calls.length;
+    await act(() => new Promise((resolve) => setTimeout(resolve, 150)));
+    expect(fetchMock.mock.calls.length).toBe(asked);
+  });
 });
 
 describe("the home page", () => {

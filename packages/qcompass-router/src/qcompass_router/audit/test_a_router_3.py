@@ -43,11 +43,20 @@ def test_drift_above_3sigma_raises(
     router = Router(
         providers=stub_router.providers, calibration=calibration_cache,
     )
+    request = RouterRequest(
+        shots=512, budget_usd=50.0, min_fidelity=0.99,
+        require_real_hardware=True,
+    )
+    # Braket has a device that meets the request and does not drift: it is
+    # taken instead (plan-author correction 6, P2-03).
+    instead = router.decide(request)
+    assert instead.provider == "braket"
+    assert instead.calibration is not None
+    assert {e["backend"] for e in instead.calibration["excluded_for_drift"]} == {
+        "ibm_heron", "ibm_kingston"}
+    # Nothing that meets the request is left: the gate refuses.
     with pytest.raises(CalibrationDrift) as exc:
-        router.decide(RouterRequest(
-            shots=512, budget_usd=50.0, min_fidelity=0.99,
-            require_real_hardware=True,
-        ))
+        router.decide(request.model_copy(update={"preferred_providers": ["ibm"]}))
     assert exc.value.code == "CALIBRATION_DRIFT"
     assert exc.value.metric == "two_qubit_error"
     assert exc.value.observed == 0.10

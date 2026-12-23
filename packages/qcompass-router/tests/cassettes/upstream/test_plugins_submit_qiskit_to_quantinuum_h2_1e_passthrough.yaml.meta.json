@@ -1,0 +1,16 @@
+{
+  "commit": "55ecf54c19339788c7c9f55b9bb4ddd7a73695ff",
+  "kind": "upstream",
+  "licence": "MIT",
+  "note": "Azure Quantum running Quantinuum's H2-1 emulator (with its noise model): a three-qubit GHZ state, and a fourth qubit that is not measured.",
+  "path": "azure-quantum/tests/unit/recordings/test_plugins_submit_qiskit_to_quantinuum_h2_1e_passthrough.yaml",
+  "provider": "azure",
+  "recorded_by": "Microsoft, for the tests of azure-quantum; not a QCompass run",
+  "recorded_on": "2025-11-24",
+  "sha256": "3aa205843bc72cb2b647479cc20c7585c6a762e07b5a82daccfb19b406c0548c",
+  "shots": 500,
+  "source": "https://github.com/microsoft/azure-quantum-python",
+  "synthetic": false,
+  "tag": "azure-quantum_v3.5.0",
+  "target": "quantinuum.sim.h2-1e"
+}

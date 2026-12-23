@@ -19,3 +19,8 @@ e6afe486e8fd100e103354e0f37103b3ece95b09:packages/qcompass-bench/tests/test_repo
 # (lane G1-RESULTS). The rule takes "...api-...-500," before an id for a key
 # assignment. The comment is reworded; the pushed commit stays findable.
 3113e6654037c8d917b37d4517393cd6b65bcdd1:backend/tests/test_domain_results.py:generic-api-key:311
+# Not a secret: the client token two synthetic Braket recordings send, a UUID
+# derived from the test's name (lane W2-router, P2-01). It is plain words now;
+# the pushed commit stays findable.
+697ae2cd5577afdc5b64f05e7ce692164712249f:packages/qcompass-router/tests/cassettes/replica/braket.yaml:generic-api-key:36
+697ae2cd5577afdc5b64f05e7ce692164712249f:packages/qcompass-router/tests/cassettes/replica/quera.yaml:generic-api-key:36

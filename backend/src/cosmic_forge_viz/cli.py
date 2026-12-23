@@ -8,6 +8,8 @@ Usage::
     cosmic-forge-viz demo chemistry demo-run --total 5
     cosmic-forge-viz serve --host 127.0.0.1 --port 8765
     cosmic-forge-viz check
+    cosmic-forge-viz run-fixtures public/fixtures [--check]     # timelines of the bundled domain runs
+    cosmic-forge-viz contract src/lib/visualizer/accuracy-contract.json      # the frontend's copy
 
 argparse-based (no Typer dependency) so it works in the minimal-deps
 CI environment.
@@ -108,6 +110,50 @@ def _check(args: argparse.Namespace) -> int:
     return 0
 
 
+def _run_fixtures(args: argparse.Namespace) -> int:
+    """Write (or compare) the synthetic timelines of the bundled domain runs."""
+    from .run_fixtures import write_run_fixtures
+
+    changed = write_run_fixtures(Path(args.root), check=args.check)
+    print(f"{'stale' if args.check else 'written'}: {', '.join(changed) or 'none'}")
+    return 1 if args.check and changed else 0
+
+
+def _alignments(args: argparse.Namespace) -> int:
+    """Write (or compare) which frames of the bundled cosmology timelines stand side by side."""
+    from .run_fixtures import write_alignments
+
+    stale = write_alignments(Path(args.root), check=args.check)
+    print(("stale" if args.check else "written") if stale else "up to date")
+    return 1 if args.check and stale else 0
+
+
+def _figure(args: argparse.Namespace) -> int:
+    """Draw one frame of a baked timeline as a still figure."""
+    from .plots import NotDrawn, timeline_figure
+    from .real import read_baked
+
+    manifest, frames = read_baked(Path(args.store).read_bytes())
+    try:
+        fig = timeline_figure(manifest.run_id, manifest.domain, frames, manifest.metadata, frame=args.frame)
+    except ImportError:
+        print("matplotlib is not installed", file=sys.stderr)
+        return 2
+    except NotDrawn as exc:
+        print(f"not drawn: {exc}", file=sys.stderr)
+        return 1
+    fig.savefig(args.out, dpi=args.dpi)
+    return 0
+
+
+def _contract(args: argparse.Namespace) -> int:
+    """Write the accuracy contract for the frontend."""
+    from .accuracy_contract import contract_json
+
+    Path(args.out).write_text(json.dumps(contract_json(), indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="cosmic-forge-viz")
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -141,6 +187,27 @@ def main(argv: list[str] | None = None) -> int:
 
     p_check = sub.add_parser("check", help="Print the per-domain frame class map.")
     p_check.set_defaults(handler=_check)
+
+    p_runs = sub.add_parser("run-fixtures", help="Write the timelines of the bundled domain runs.")
+    p_runs.add_argument("root", help="The workbench's public/fixtures directory")
+    p_runs.add_argument("--check", action="store_true", help="Compare only; exit 1 when a file is stale")
+    p_runs.set_defaults(handler=_run_fixtures)
+
+    p_align = sub.add_parser("alignments", help="Pair the frames of the bundled cosmology timelines.")
+    p_align.add_argument("root", help="The workbench's public/fixtures directory")
+    p_align.add_argument("--check", action="store_true", help="Compare only; exit 1 when the file is stale")
+    p_align.set_defaults(handler=_alignments)
+
+    p_figure = sub.add_parser("figure", help="Draw one frame of a baked timeline (needs matplotlib).")
+    p_figure.add_argument("store", help="A packed store: <run>.zarr.zip")
+    p_figure.add_argument("out", help="The image, by its suffix: .png, .pdf or .svg")
+    p_figure.add_argument("--frame", type=int, default=None, help="Default: the last")
+    p_figure.add_argument("--dpi", type=int, default=150)
+    p_figure.set_defaults(handler=_figure)
+
+    p_contract = sub.add_parser("contract", help="Write the accuracy contract as JSON.")
+    p_contract.add_argument("out")
+    p_contract.set_defaults(handler=_contract)
 
     args = parser.parse_args(argv)
     return int(args.handler(args))

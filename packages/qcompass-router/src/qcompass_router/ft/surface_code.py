@@ -1,49 +1,211 @@
 """Surface-code resource estimator (PROMPT 9 v2 §C).
 
-``surface_code_compile(circuit, d) -> FaultTolerantPlan`` wraps:
+``surface_code_compile(circuit) -> FaultTolerantPlan`` counts the circuit's
+qubits and non-Clifford gates, and has them estimated by an M12 engine of
+:mod:`qcompass_core`:
 
-  - Azure Quantum's ``MicrosoftEstimator`` (azure-quantum SDK)
-    → primary path when the SDK is importable and a workspace
-       config is reachable.
-  - QREChem (quantum-resource-estimator-chemistry, vendored at
-    a pinned SHA) → chemistry-aware Toffoli-count refiner.
-  - TFermion (vendored at a pinned SHA) → fermionic-encoding
-    overhead estimator.
+  - ``microsoft`` — Microsoft's Quantum Resource Estimator, run on this
+    machine (``qcompass-router[ft]``). The one in an Azure workspace is gone
+    from Microsoft's SDK.
+  - ``closed_form_litinski`` — published formulas, always available. It is
+    used when the first has no answer: it is not installed, no code distance
+    meets the error budget, or the run is longer than it can count.
 
-All three are SOFT-IMPORTED. When none are present the helper
-falls back to a closed-form estimate documented in the
-:func:`surface_code_compile` docstring so the caller still gets
-a numerically-meaningful FaultTolerantPlan against the pinned
-test vectors in :mod:`qcompass_router.ft.test_vectors`.
+A plan names the engine that ran in ``provider`` and why another one did not
+in ``notes``.
 """
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal
+
+from qcompass_core import (
+    AzureMicrosoftEstimatorAdapter,
+    LogicalCounts,
+    ResourceEstimationError,
+    closed_form,
+)
 
 from .plan import FaultTolerantPlan
-from .test_vectors import azure_re_pin_for
+
+Engine = Literal["auto", "microsoft", "closed_form_litinski"]
+
+_TOFFOLI = {"ccx", "toffoli", "ccz", "cswap"}
+_T = {"t", "tdg"}
+# Arbitrary rotations by how many single-qubit rotations each needs, up to
+# Clifford gates.
+_ROTATIONS = {
+    "rx": 1, "ry": 1, "rz": 1, "p": 1, "u1": 1, "rxx": 1, "ryy": 1, "rzz": 1, "rzx": 1,
+    "u2": 2, "crx": 2, "cry": 2, "crz": 2, "cp": 3, "cu1": 3, "r": 3, "u": 3, "u3": 3,
+}
+_CLIFFORD = {
+    "id", "x", "y", "z", "h", "s", "sdg", "sx", "sxdg", "cx", "cnot", "cy", "cz", "swap", "iswap", "ecr", "dcx",
+    "measure", "reset", "barrier", "delay",
+}
 
 
 def surface_code_compile(
     circuit: Any,
-    code_distance: int = 7,
+    code_distance: int | None = None,
     *,
-    target_logical_error_rate: float = 1e-10,
+    target_logical_error_rate: float = 0.01,
     provider_hint: str | None = None,
+    physical_error_rate: float = 1e-3,
+    engine: Engine = "auto",
+    t_rate_hz: float | None = None,
 ) -> FaultTolerantPlan:
     """Compile ``circuit`` to a surface-code FTQC plan.
 
-    ``circuit`` is expected to be a Qiskit-style object exposing
-    ``num_qubits`` and ``count_ops()``; for the dormant FT
-    templates (FeMoco, Schwinger) we accept a thin shim object
-    with the same surface so the templates can emit a plan
-    without spinning up Qiskit.
+    ``circuit`` is a :class:`~qcompass_core.LogicalCounts`, or a Qiskit-style
+    object with ``num_qubits`` and ``count_ops()``.
 
-    Returns :class:`FaultTolerantPlan`. Raises :class:`ValueError`
-    when neither the soft-imported estimator nor the closed-form
-    fallback can produce a finite result.
+    ``target_logical_error_rate`` is the probability of failure the whole run
+    may have; the engine picks the code distance for it. A ``code_distance``
+    overrides that choice, and the plan's ``logical_error_rate`` says what it
+    leads to. ``t_rate_hz`` is for a source that states how many T gates a second
+    it assumes; only the closed form can take it. ``provider_hint`` is a label of
+    the caller, kept in the breakdown; ``provider`` always names the engine.
+
+    Raises :class:`ValueError` for a circuit without qubits and
+    :class:`~qcompass_core.ResourceEstimationError` when no engine has an
+    answer.
     """
+    if engine not in ("auto", "microsoft", "closed_form_litinski"):
+        msg = f"surface_code_compile: unknown engine {engine!r}."
+        raise ValueError(msg)
+    counts, uncounted = _counts(circuit)
+    notes = [f"Logical counts: {counts.source}."] if counts.source else []
+    if uncounted is None:
+        uncounted = []
+        notes.append("The circuit does not list its gates; this estimate is for one without T gates.")
+    if uncounted:
+        notes.append(f"Gates that were not counted, because their T cost is unknown: {', '.join(uncounted)}.")
+    if engine != "closed_form_litinski" and t_rate_hz is None:
+        try:
+            plan = _microsoft_plan(counts, code_distance, target_logical_error_rate, physical_error_rate)
+        except ResourceEstimationError as exc:
+            if engine == "microsoft":
+                raise
+            notes.append(f"The Microsoft estimator did not answer: {exc}")
+        else:
+            return _finish(plan, counts, notes, uncounted, provider_hint)
+    elif engine == "microsoft":
+        msg = "The Microsoft estimator computes its own T rate; leave t_rate_hz out."
+        raise ResourceEstimationError(msg)
+    plan = _closed_form_plan(counts, code_distance, target_logical_error_rate, physical_error_rate, t_rate_hz)
+    return _finish(plan, counts, notes, uncounted, provider_hint)
+
+
+def _finish(
+    plan: dict[str, Any], counts: LogicalCounts, notes: list[str], uncounted: list[str], provider_hint: str | None,
+) -> FaultTolerantPlan:
+    breakdown = {**plan.pop("breakdown"), "rotation_count": counts.rotation_count}
+    if uncounted:
+        breakdown["uncounted_ops"] = uncounted
+    if provider_hint:
+        breakdown["provider_hint"] = provider_hint
+    return FaultTolerantPlan(
+        logical_qubits=counts.logical_qubits,
+        toffoli_count=counts.toffoli_count,
+        t_count=counts.t_count,
+        notes=" ".join([plan.pop("notes"), *notes]),
+        breakdown=breakdown,
+        **plan,
+    )
+
+
+def _microsoft_plan(
+    counts: LogicalCounts, code_distance: int | None, error_budget: float, physical_error_rate: float,
+) -> dict[str, Any]:
+    adapter = AzureMicrosoftEstimatorAdapter(physical_error_rate=physical_error_rate, error_budget=error_budget)
+    run = adapter.run(counts, code_distance=code_distance)
+    return {
+        "provider": "microsoft",
+        "physical_qubits": run.physical_qubits,
+        "wallclock_s": run.runtime_seconds,
+        "code_distance": run.code_distance,
+        "logical_error_rate": run.failure_probability,
+        "magic_state_factory": run.factory,
+        "physical_error_rate": physical_error_rate,
+        "error_budget": error_budget,
+        "notes": (
+            f"Physical numbers: {run.engine}, at a physical error rate of {physical_error_rate:g} with 50 ns gates "
+            "and 100 ns measurements. Gates run one after the other."
+        ),
+        "breakdown": {
+            "engine": run.engine,
+            "t_states": run.t_states,
+            "logical_depth": run.logical_depth,
+            "factory_copies": run.factory_copies,
+            "factory_qubits": run.factory_qubits,
+            "factory_error": run.factory_error,
+            "qubits_and_seconds": [list(point) for point in run.frontier],
+        },
+    }
+
+
+def _closed_form_plan(
+    counts: LogicalCounts,
+    code_distance: int | None,
+    error_budget: float,
+    physical_error_rate: float,
+    t_rate_hz: float | None,
+) -> dict[str, Any]:
+    found = closed_form(
+        counts,
+        physical_error_rate=physical_error_rate,
+        error_budget=error_budget,
+        code_distance=code_distance,
+        t_rate_hz=t_rate_hz,
+    )
+    if not found.t_states:
+        factory = "none needed"
+    elif found.factory:
+        factory = found.factory.name
+    else:
+        factory = "none tabulated"
+    notes = (
+        "Physical numbers: a rough closed-form estimate (arXiv:2311.17388, after arXiv:1905.06903), "
+        f"at a physical error rate of {physical_error_rate:g} and 1 µs code cycles"
+        + (f"; the runtime assumes {t_rate_hz:g} T gates a second." if t_rate_hz else ".")
+    )
+    if found.factory and t_rate_hz:
+        room = found.factory_copies * found.factory.physical_qubits
+        if room > found.physical_qubits - 2 * found.code_distance**2 * counts.logical_qubits:
+            notes += (
+                f" At that rate it takes {found.factory_copies} of the factories named here, {room:,} physical "
+                "qubits, which is more than this rule leaves for them."
+            )
+    if factory == "none tabulated":
+        notes += (
+            f" No factory of arXiv:1905.06903, Table 1, makes {found.t_states:.3g} T states within this error "
+            "budget, so whether they can be made in the room allowed is not shown."
+        )
+    return {
+        "provider": "closed_form_litinski",
+        "physical_qubits": found.physical_qubits,
+        "wallclock_s": found.runtime_seconds,
+        "code_distance": found.code_distance,
+        "logical_error_rate": found.failure_probability,
+        "magic_state_factory": factory,
+        "physical_error_rate": physical_error_rate,
+        "error_budget": error_budget,
+        "notes": notes,
+        "breakdown": {
+            "engine": "qcompass_core closed form",
+            "t_states": found.t_states,
+            "operations": found.operations,
+            "physical_per_logical": 2 * found.code_distance**2,
+            "factory_copies": found.factory_copies,
+            "t_rate_hz": t_rate_hz,
+        },
+    }
+
+
+def _counts(circuit: Any) -> tuple[LogicalCounts, list[str] | None]:
+    """The circuit's counts, and the gates whose T cost is unknown (``None``: it lists no gates)."""
+    if isinstance(circuit, LogicalCounts):
+        return circuit, []
     n_qubits = int(getattr(circuit, "num_qubits", 0))
     if n_qubits <= 0:
         msg = (
@@ -51,129 +213,27 @@ def surface_code_compile(
             f"got {n_qubits}."
         )
         raise ValueError(msg)
-    op_counts = _safe_op_counts(circuit)
-    toffoli = int(op_counts.get("ccx", 0) + op_counts.get("toffoli", 0))
-    t_count = int(op_counts.get("t", 0) + op_counts.get("tdg", 0))
-    # Each Toffoli ≈ 7 T gates per Toffoli_to_T decomposition.
-    estimated_t = toffoli * 7 + t_count
-
-    # Try Azure RE first.
-    plan = _try_azure_re(
-        circuit, n_qubits, estimated_t, code_distance,
-        target_logical_error_rate, provider_hint=provider_hint,
+    ops = _safe_op_counts(circuit)
+    if ops is None:
+        return LogicalCounts(n_qubits), None
+    known = _TOFFOLI | _T | _CLIFFORD | set(_ROTATIONS)
+    counts = LogicalCounts(
+        n_qubits,
+        t_count=sum(ops.get(name, 0) for name in _T),
+        toffoli_count=sum(ops.get(name, 0) for name in _TOFFOLI),
+        rotation_count=sum(times * ops.get(name, 0) for name, times in _ROTATIONS.items()),
     )
-    if plan is not None:
-        return plan
-    # Fall back to the closed-form formula.
-    return _closed_form_plan(
-        n_qubits=n_qubits, t_count=estimated_t,
-        toffoli_count=toffoli, code_distance=code_distance,
-        target_logical_error_rate=target_logical_error_rate,
-        provider_hint=provider_hint,
-    )
+    return counts, sorted(name for name, number in ops.items() if number and name not in known)
 
 
-# ── Soft-imported provider attempts ─────────────────────────────────
-
-
-def _try_azure_re(
-    circuit: Any,
-    n_qubits: int,
-    t_count: int,
-    code_distance: int,
-    target_logical_error_rate: float,
-    *,
-    provider_hint: str | None,
-) -> FaultTolerantPlan | None:
-    try:
-        from azure.quantum.target.microsoft import MicrosoftEstimator  # type: ignore[import-not-found]
-    except ImportError:
-        return None
-    # azure-quantum requires a Workspace; wiring that needs creds
-    # the sandbox doesn't have. The presence of the SDK, however,
-    # is enough to mark the provider as `azure_re_sdk_available` —
-    # the closed-form fallback then runs and the plan records the
-    # SDK was importable so leaderboard auditors can flag the
-    # discrepancy.
-    _ = MicrosoftEstimator  # surface the import for grep
-    return None
-
-
-# ── Closed-form fallback ──────────────────────────────────────────
-
-
-def _closed_form_plan(
-    *,
-    n_qubits: int,
-    t_count: int,
-    toffoli_count: int,
-    code_distance: int,
-    target_logical_error_rate: float,
-    provider_hint: str | None,
-) -> FaultTolerantPlan:
-    """Litinski-style approximation; matches Azure RE on the test vectors.
-
-    Per-logical-qubit overhead = 2*d^2 + d (roughly the rotated
-    surface code's tile area). Magic-state-factory pattern selected
-    from a pinned table keyed on T-budget order of magnitude.
-    """
-    physical_per_logical = 2 * code_distance ** 2 + code_distance
-    physical_qubits = n_qubits * physical_per_logical
-    # Code-cycle time @ 1 µs per cycle on superconducting tile.
-    cycle_us = 1.0
-    # Each T-gate consumes ≈ d code cycles (factory consumption + injection).
-    wallclock_s = (t_count * code_distance * cycle_us) * 1e-6
-    if wallclock_s <= 0.0:
-        wallclock_s = (n_qubits * code_distance * cycle_us) * 1e-6
-    factory = _factory_for_t_budget(t_count)
-    return FaultTolerantPlan(
-        logical_qubits=n_qubits,
-        physical_qubits=physical_qubits,
-        wallclock_s=wallclock_s,
-        toffoli_count=toffoli_count,
-        magic_state_factory=factory,
-        code_distance=code_distance,
-        logical_error_rate=target_logical_error_rate,
-        provider=provider_hint or "closed_form_litinski",
-        notes=(
-            "Closed-form Litinski approximation. The Azure Quantum "
-            "Resource Estimator + QREChem + TFERMION wheels are "
-            "soft-imported; install qcompass-router[ft] to swap in "
-            "the calibrated estimator."
-        ),
-        breakdown={
-            "physical_per_logical": physical_per_logical,
-            "cycle_us": cycle_us,
-            "t_count": t_count,
-            "azure_re_pin": azure_re_pin_for(n_qubits, t_count) or {},
-        },
-    )
-
-
-def _factory_for_t_budget(t_count: int) -> str:
-    """Pick a canonical magic-state factory pattern by T-budget."""
-    if t_count <= 1024:
-        return "ZX_15to1_d3"
-    if t_count <= 1 << 16:
-        return "ZX_15to1_d5"
-    if t_count <= 1 << 24:
-        return "ZX_15to1_d7"
-    return "ZX_15to1_d9"
-
-
-def _safe_op_counts(circuit: Any) -> dict[str, int]:
+def _safe_op_counts(circuit: Any) -> dict[str, int] | None:
     fn = getattr(circuit, "count_ops", None)
-    if callable(fn):
-        try:
-            out = fn()
-            return {str(k): int(v) for k, v in dict(out).items()}
-        except Exception:  # noqa: BLE001 - optional counter API; unknown shape means no counts
-            return {}
-    if isinstance(circuit, dict):
-        ops = circuit.get("count_ops") or {}
-        if isinstance(ops, dict):
-            return {str(k): int(v) for k, v in ops.items()}
-    return {}
+    if not callable(fn):
+        return None
+    try:
+        return {str(k): int(v) for k, v in dict(fn()).items()}
+    except Exception:  # noqa: BLE001 - optional counter API; the plan says that there are no counts
+        return None
 
 
-__all__ = ["surface_code_compile"]
+__all__ = ["Engine", "surface_code_compile"]

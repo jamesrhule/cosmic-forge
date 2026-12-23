@@ -104,6 +104,8 @@ class MetricsRegistry:
             buckets=self._AUDIT_PASS_BUCKETS,
         )
         self._touch_counter("qcompass_calibration_drift_total", {"provider": "_init"})
+        self._touch_counter("qcompass_viz_frames_sent_total", {"domain": "_init"})
+        self._touch_counter("qcompass_viz_frames_dropped_total", {"domain": "_init"})
 
     # ── recorders ─────────────────────────────────────────────
 
@@ -133,6 +135,13 @@ class MetricsRegistry:
         )
         with self._lock:
             self._counters[key] = self._counters.get(key, 0) + 1
+
+    def add_viz_frames(self, *, domain: str, sent: int = 0, dropped: int = 0) -> None:
+        """Live visualizer messages handed to viewers, and those a viewer was too slow for (P4-05)."""
+        with self._lock:
+            for name, count in (("sent", sent), ("dropped", dropped)):
+                key = (f"qcompass_viz_frames_{name}_total", _label_key({"domain": domain}))
+                self._counters[key] = self._counters.get(key, 0) + count
 
     # ── render ─────────────────────────────────────────────────
 
@@ -304,13 +313,23 @@ def traced(
 
 
 def mount_metrics_route(app: Any) -> None:
-    """Mount ``GET /metrics`` (Prometheus text format)."""
+    """Mount ``GET /metrics`` (Prometheus text format).
+
+    For an API key with the ``metrics`` scope (sec-api-2): the counters are
+    the whole deployment's. A scraper sends it as its bearer token
+    (Prometheus: ``authorization.credentials_file``). Issue one with
+    ``AuthStore().issue("ops", ["metrics"], ttl_seconds=None)``.
+    """
+    from fastapi import Depends
     from fastapi.responses import PlainTextResponse
+
+    from .principal import require_scope
 
     @app.get(
         "/metrics",
         response_class=PlainTextResponse,
         tags=["ops"],
+        dependencies=[Depends(require_scope("metrics"))],
         responses={
             200: {
                 "description": "Prometheus text exposition format.",

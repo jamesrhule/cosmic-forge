@@ -8,9 +8,11 @@
  * published value of these observables with its system and its paper.
  */
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { ArxivLink } from "@/components/arxiv-link";
-import { getLatticeQCDReferences, type LiteratureReference } from "@/services/qcompass/literature";
+import { ServiceErrorPanel } from "@/components/service-error";
+import { useServiceData } from "@/hooks/use-service-data";
+import { getLatticeQCDReferences } from "@/services/qcompass/literature";
 import type { HepFrame, ParticleObservable } from "../types";
 
 interface Props {
@@ -18,22 +20,7 @@ interface Props {
 }
 
 export function ParticleObservablesTable({ frame }: Props) {
-  const [literature, setLiterature] = useState<LiteratureReference[] | null>(null);
   const [showCompare, setShowCompare] = useState(false);
-
-  useEffect(() => {
-    if (!showCompare || literature) return;
-    let cancelled = false;
-    getLatticeQCDReferences()
-      .then((refs) => {
-        if (!cancelled) setLiterature(refs);
-      })
-      .catch(() => undefined);
-    return () => {
-      cancelled = true;
-    };
-  }, [showCompare, literature]);
-
   const entries: Array<[string, ParticleObservable]> = Object.entries(frame?.particle_obs ?? {});
 
   return (
@@ -80,28 +67,40 @@ export function ParticleObservablesTable({ frame }: Props) {
           </tbody>
         </table>
       )}
-      {showCompare && literature ? (
-        <div className="space-y-1 text-xs text-muted-foreground">
-          <div>Published values, each for the system it names:</div>
-          {entries.map(([name]) => {
-            const published = literature.filter((r) => r.observable === name);
-            return (
-              <div key={name}>
-                <span className="font-medium">{name}</span>
-                {published.length === 0 ? ": none" : null}
-                <ul className="ml-3">
-                  {published.map((r) => (
-                    <li key={r.arxiv_id + r.source_label} title={r.notes}>
-                      {`${r.value} ± ${r.uncertainty} ${r.units}`} · {r.source_label}{" "}
-                      <ArxivLink id={r.arxiv_id} showIcon={false} />
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            );
-          })}
-        </div>
-      ) : null}
+      {showCompare ? <PublishedValues observables={entries.map(([name]) => name)} /> : null}
+    </div>
+  );
+}
+
+/** Mounted when asked for, so nothing is fetched before; a failed request says so. */
+function PublishedValues({ observables }: { observables: string[] }) {
+  const loaded = useServiceData(getLatticeQCDReferences, "literature", []);
+  if (loaded.state === "loading") {
+    return <p className="text-xs text-muted-foreground">Loading references…</p>;
+  }
+  if (loaded.state === "error") {
+    return <ServiceErrorPanel error={loaded.error} onRetry={loaded.retry} dense />;
+  }
+  return (
+    <div className="space-y-1 text-xs text-muted-foreground" data-testid="published-values">
+      <div>Published values, each for the system it names:</div>
+      {observables.map((name) => {
+        const published = loaded.data.filter((r) => r.observable === name);
+        return (
+          <div key={name}>
+            <span className="font-medium">{name}</span>
+            {published.length === 0 ? ": none" : null}
+            <ul className="ml-3">
+              {published.map((r) => (
+                <li key={r.arxiv_id + r.source_label} title={r.notes}>
+                  {`${r.value} ± ${r.uncertainty} ${r.units}`} · {r.source_label}{" "}
+                  <ArxivLink id={r.arxiv_id} showIcon={false} />
+                </li>
+              ))}
+            </ul>
+          </div>
+        );
+      })}
     </div>
   );
 }

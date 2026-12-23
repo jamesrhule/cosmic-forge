@@ -16,6 +16,14 @@ export interface ObsEntry {
   calibration_at: string;
 }
 
+export interface RunFixtureQuantity {
+  name: string;
+  label: string;
+  value: number;
+  uncertainty?: number;
+  units: string;
+}
+
 export interface RunFixture {
   id: string;
   domain: string;
@@ -23,6 +31,8 @@ export interface RunFixture {
   payload: Record<string, unknown>;
   provenance: Record<string, unknown>;
   particle_obs?: Record<string, ObsEntry>;
+  energies?: { label: string; units: string; classical_energy?: number; quantum_energy?: number };
+  quantities?: RunFixtureQuantity[];
   model_domain?: string;
   is_learned_hamiltonian?: boolean;
 }

@@ -1,10 +1,26 @@
 {
   "about": "Every shipped citation, checked against the paper. backend/tests/test_citations.py reads this file and explains how to add one. \"title\" is the paper's title as arXiv gives it, unless \"note\" says otherwise; \"where\" is where in the paper the number or statement is.",
   "papers": {
+    "0802.2962": {
+      "title": "Leptogenesis",
+      "doi": "10.1016/j.physrep.2008.06.002",
+      "source": "https://arxiv.org/abs/0802.2962",
+      "checked": "2026-12-22"
+    },
+    "0907.5424": {
+      "title": "TASI Lectures on Inflation",
+      "source": "https://arxiv.org/abs/0907.5424",
+      "checked": "2026-12-22"
+    },
     "10.1038/s41467-026-68536-8": {
       "title": "Pathfinding Quantum Simulations of Neutrinoless Double-Beta Decay",
       "source": "https://arxiv.org/abs/2506.05757",
       "note": "arXiv lists this DOI for 2506.05757.",
+      "checked": "2026-12-22"
+    },
+    "astro-ph/0409513": {
+      "title": "HEALPix -- a Framework for High Resolution Discretization, and Fast Analysis of Data Distributed on the Sphere",
+      "source": "https://arxiv.org/abs/astro-ph/0409513",
       "checked": "2026-12-22"
     },
     "10.1038/s41586-025-09526-6": {
@@ -55,6 +71,12 @@
       "source": "https://arxiv.org/abs/1904.10246",
       "checked": "2026-12-22"
     },
+    "1911.02657": {
+      "title": "Gravitational leptogenesis with kination and gravitational reheating",
+      "doi": "10.1088/1475-7516/2020/01/016",
+      "source": "https://arxiv.org/abs/1911.02657",
+      "checked": "2026-12-22"
+    },
     "1912.01132": {
       "title": "Big-Bang Nucleosynthesis After Planck",
       "doi": "10.1088/1475-7516/2020/03/010",
@@ -78,6 +100,12 @@
       "source": "https://arxiv.org/abs/2008.02303",
       "checked": "2026-12-22"
     },
+    "2008.12619": {
+      "title": "CMB-S4: Forecasting Constraints on Primordial Gravitational Waves",
+      "doi": "10.3847/1538-4357/ac1596",
+      "source": "https://arxiv.org/abs/2008.12619",
+      "checked": "2026-12-22"
+    },
     "2011.03494": {
       "title": "Even more efficient quantum computations of chemistry through tensor hypercontraction",
       "doi": "10.1103/PRXQuantum.2.030305",
@@ -90,11 +118,22 @@
       "source": "https://arxiv.org/abs/2104.06906",
       "checked": "2026-12-22"
     },
+    "2107.11462": {
+      "title": "LEGEND-1000 Preconceptual Design Report",
+      "source": "https://arxiv.org/abs/2107.11462",
+      "checked": "2026-12-22"
+    },
     "2110.00483": {
       "title": "BICEP / Keck XIII: Improved Constraints on Primordial Gravitational Waves using Planck, WMAP, and BICEP/Keck Observations through the 2018 Observing Season",
       "doi": "10.1103/PhysRevLett.127.151301",
       "source": "https://arxiv.org/abs/2110.00483",
       "note": "Abstract: r_0.05 < 0.036 at 95% confidence, the target of V7 in the cosmology runs.",
+      "checked": "2026-12-22"
+    },
+    "2112.02444": {
+      "title": "Cosmological Particle Production: A Review",
+      "doi": "10.1088/1361-6633/ac1b23",
+      "source": "https://arxiv.org/abs/2112.02444",
       "checked": "2026-12-22"
     },
     "2202.09372": {
@@ -116,6 +155,11 @@
       "source": "https://arxiv.org/abs/2403.09373",
       "checked": "2026-12-22"
     },
+    "2406.02724": {
+      "title": "The LiteBIRD mission to explore cosmic inflation",
+      "source": "https://arxiv.org/abs/2406.02724",
+      "checked": "2026-12-22"
+    },
     "2412.09490": {
       "title": "Gravitational ABJ Anomaly, Stochastic Matter Production, and Leptogenesis",
       "source": "https://arxiv.org/abs/2412.09490",
@@ -132,14 +176,144 @@
       "source": "https://arxiv.org/abs/2506.10191",
       "checked": "2026-12-22"
     },
+    "2511.01814": {
+      "title": "$\\Lambda$CDM: The path forward",
+      "source": "https://arxiv.org/abs/2511.01814",
+      "checked": "2026-12-22"
+    },
+    "2607.15666": {
+      "title": "Update on the Physics of the Cosmic Microwave Background (2015-2025)",
+      "source": "https://arxiv.org/abs/2607.15666",
+      "checked": "2026-12-22"
+    },
     "cond-mat/9809163": {
       "title": "Introduction to the Bethe ansatz II",
       "doi": "10.1063/1.168740",
       "source": "https://arxiv.org/abs/cond-mat/9809163",
       "checked": "2026-12-22"
+    },
+    "2301.05722": {
+      "title": "ULYSSES, Universal LeptogeneSiS Equation Solver: version 2",
+      "doi": "10.1016/j.cpc.2023.108834",
+      "source": "https://arxiv.org/abs/2301.05722",
+      "checked": "2026-12-22"
+    },
+    "hep-ph/0401240": {
+      "title": "Leptogenesis for Pedestrians",
+      "doi": "10.1016/j.aop.2004.02.003",
+      "source": "https://arxiv.org/abs/hep-ph/0401240",
+      "checked": "2026-12-22"
+    },
+    "0705.3701": {
+      "title": "Probing polarization states of primordial gravitational waves with CMB anisotropies",
+      "source": "https://arxiv.org/abs/0705.3701",
+      "checked": "2026-12-22"
+    },
+    "0911.1955": {
+      "title": "The Temperature of the Cosmic Microwave Background",
+      "doi": "10.1088/0004-637X/707/2/916",
+      "source": "https://arxiv.org/abs/0911.1955",
+      "checked": "2026-12-22"
+    },
+    "1310.5300": {
+      "title": "Sensitivity curves for searches for gravitational-wave backgrounds",
+      "doi": "10.1103/PhysRevD.88.124032",
+      "source": "https://arxiv.org/abs/1310.5300",
+      "checked": "2026-12-22"
+    },
+    "1407.4785": {
+      "title": "Blue-tilted Tensor Spectrum and Thermal History of the Universe",
+      "source": "https://arxiv.org/abs/1407.4785",
+      "checked": "2026-12-22"
+    },
+    "1803.01038": {
+      "title": "Primordial gravitational waves, precisely: The role of thermodynamics in the Standard Model",
+      "doi": "10.1088/1475-7516/2018/05/035",
+      "source": "https://arxiv.org/abs/1803.01038",
+      "checked": "2026-12-22"
+    },
+    "2306.16217": {
+      "title": "The NANOGrav 15-year Data Set: Observations and Timing of 68 Millisecond Pulsars",
+      "source": "https://arxiv.org/abs/2306.16217",
+      "checked": "2026-12-22"
+    },
+    "1511.00672": {
+      "title": "Bounds on very low reheating scenarios after Planck",
+      "doi": "10.1103/PhysRevD.92.123534",
+      "source": "https://arxiv.org/abs/1511.00672",
+      "checked": "2026-12-22"
+    },
+    "10.5281/zenodo.3689582": {
+      "title": "New Sensitivity Curves for Gravitational-Wave Experiments",
+      "source": "https://doi.org/10.5281/zenodo.3689582",
+      "note": "A data record, not a paper: the supplement to arXiv:2002.04615, version v1 of 2020-02-27, CC BY 4.0. Read from Zenodo's API in CI (scripts/plisc_data.py).",
+      "checked": "2026-12-22"
+    },
+    "2002.04615": {
+      "title": "New Sensitivity Curves for Gravitational-Wave Signals from Cosmological Phase Transitions",
+      "doi": "10.1007/JHEP01(2021)097",
+      "source": "https://arxiv.org/abs/2002.04615",
+      "checked": "2026-12-22"
+    },
+    "2311.17388": {
+      "title": "End-to-end complexity for simulating the Schwinger model on quantum computers",
+      "doi": "10.22331/q-2024-09-17-1474",
+      "source": "https://arxiv.org/abs/2311.17388",
+      "checked": "2026-12-22"
+    },
+    "2107.12769": {
+      "title": "Lattice Quantum Chromodynamics and Electrodynamics on a Universal Quantum Computer",
+      "source": "https://arxiv.org/abs/2107.12769",
+      "checked": "2026-12-22"
+    },
+    "1905.06903": {
+      "title": "Magic State Distillation: Not as Costly as You Think",
+      "doi": "10.22331/q-2019-12-02-205",
+      "source": "https://arxiv.org/abs/1905.06903",
+      "checked": "2026-12-22"
+    },
+    "1808.02892": {
+      "title": "A Game of Surface Codes: Large-Scale Quantum Computing with Lattice Surgery",
+      "doi": "10.22331/q-2019-03-05-128",
+      "source": "https://arxiv.org/abs/1808.02892",
+      "checked": "2026-12-22"
+    },
+    "2404.16351": {
+      "title": "QREChem: Quantum Resource Estimation Software for Chemistry Applications",
+      "source": "https://arxiv.org/abs/2404.16351",
+      "checked": "2026-12-22"
+    },
+    "2110.05899": {
+      "title": "TFermion: A non-Clifford gate cost assessment library of quantum phase estimation algorithms for quantum chemistry",
+      "doi": "10.22331/q-2022-07-20-768",
+      "source": "https://arxiv.org/abs/2110.05899",
+      "checked": "2026-12-22"
+    },
+    "1212.6253": {
+      "title": "Efficient Clifford+T approximation of single-qubit operators",
+      "source": "https://arxiv.org/abs/1212.6253",
+      "checked": "2026-12-22"
+    },
+    "2502.18843": {
+      "title": "Efficient optimization of neural network backflow for ab-initio quantum chemistry",
+      "source": "https://arxiv.org/abs/2502.18843",
+      "checked": "2026-12-22"
+    },
+    "1902.04592": {
+      "title": "Coordinate descent full configuration interaction",
+      "doi": "10.1021/acs.jctc.9b00138",
+      "source": "https://arxiv.org/abs/1902.04592",
+      "checked": "2026-12-22"
     }
   },
   "uses": [
+    {
+      "file": "gpl-runners/healpy/test_healpy_runner.py",
+      "id": "astro-ph/0409513",
+      "where": "Eqs. 4 and 8, p. 8",
+      "says": "z of a pixel centre: 1 - i²/(3 Nside²) in the north polar cap, 4/3 - 2i/(3 Nside) in the equatorial belt, southern half by symmetry.",
+      "checked": "2026-12-22"
+    },
     {
       "file": "public/fixtures/literature/lattice-qcd-references.json",
       "entry": "Buyens et al. 2014, m/g = 0",
@@ -186,6 +360,30 @@
     },
     {
       "file": "packages/qcompass-bench/src/qcompass_bench/manifests/condmat/heisenberg-1d.yaml",
+      "entry": "",
+      "id": "cond-mat/9809163",
+      "where": "Eq. (13) and Table I",
+      "says": "Ground-state energy per site of the infinite periodic spin-1/2 chain: (E_A - E_F)/JN = -ln 2 with E_F/JN = 1/4.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "packages/qfull-condmat/README.md",
+      "entry": "",
+      "id": "cond-mat/9809163",
+      "where": "Eq. (13) and Table I",
+      "says": "Ground-state energy per site of the infinite periodic spin-1/2 chain: (E_A - E_F)/JN = -ln 2 with E_F/JN = 1/4.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "packages/qfull-condmat/src/qfull_cm/audit/test_s_cm_2.py",
+      "entry": "",
+      "id": "cond-mat/9809163",
+      "where": "Eq. (13) and Table I",
+      "says": "Ground-state energy per site of the infinite periodic spin-1/2 chain: (E_A - E_F)/JN = -ln 2 with E_F/JN = 1/4.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "packages/qfull-condmat/src/qfull_cm/instances/heisenberg_chain_10.yaml",
       "entry": "",
       "id": "cond-mat/9809163",
       "where": "Eq. (13) and Table I",
@@ -429,7 +627,15 @@
       "entry": "V5",
       "id": "2403.09373",
       "where": "abstract",
-      "says": "Propagation of gravitational waves in CS-GB gravity. We did not find a ghost bound in it (LEDGER, Decision 23).",
+      "says": "Propagation of gravitational waves in CS-GB gravity. We did not find a ghost bound in it (LEDGER, Decision 23), and no check cites it for one.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "backend/src/ucgle_f1/m8_agent/bibliography.json",
+      "entry": "GHOST",
+      "id": "1911.02657",
+      "where": "Eqs. (2.13) to (2.16)",
+      "says": "The condition that no helicity is a ghost below the Planck mass.",
       "checked": "2026-12-22"
     },
     {
@@ -438,6 +644,1010 @@
       "id": "1807.06209",
       "where": "Table 2, column TT,TE,EE+lowE+lensing",
       "says": "Ω_b h² = 0.02237 ± 0.00015, from which η_B ≈ 6.1e-10 follows. The paper prints no η_B.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "backend/src/ucgle_f1/m7_infer/audit.py",
+      "entry": "S1",
+      "id": "1702.07689",
+      "where": "Eqs. (10), (11) and (13)",
+      "says": "The normalised mode functions and their positive-frequency Bunch-Davies start, from which |α|² − |β|² = 1 follows. The paper prints no Bogoliubov coefficients.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "backend/src/ucgle_f1/m7_infer/audit.py",
+      "entry": "S1",
+      "id": "2007.08029",
+      "where": "Eqs. (2.12) to (2.18)",
+      "says": "The canonically quantised graviton modes and their vacuum. The paper prints no Bogoliubov coefficients.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "backend/src/ucgle_f1/m7_infer/audit.py",
+      "entry": "S2",
+      "id": "1702.07689",
+      "where": "Eq. (9) and the text after it",
+      "says": "With the gravitational Chern-Simons term the two helicities evolve differently.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "backend/src/ucgle_f1/m7_infer/audit.py",
+      "entry": "S3",
+      "id": "2403.09373",
+      "where": "text after Eqs. (19) and (64)",
+      "says": "In four dimensions the Gauss-Bonnet density changes the field equations only through a scalar coupled to it, and without the corrections the propagation is that of general relativity.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "backend/src/ucgle_f1/m7_infer/audit.py",
+      "entry": "S4",
+      "id": "2007.08029",
+      "where": "Eq. (4.8)",
+      "says": "The asymmetry for an effective equation of state w until reheating completes. The paper does not state this check, that H falls monotonically.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "backend/src/ucgle_f1/m7_infer/audit.py",
+      "entry": "S5",
+      "id": "2412.09490",
+      "where": "Eqs. (1), (7), (8), (12) and (14)",
+      "says": "The equations the V4 cross-check uses.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "backend/src/ucgle_f1/m7_infer/audit.py",
+      "entry": "S6",
+      "id": "2007.08029",
+      "where": "Eqs. (3.15) to (3.21)",
+      "says": "The adiabatic subtraction of <RR̃>, and the Λ² and ln Λ terms that the fourth order leaves. The check measures how much of n_L sits at the UV end of the run's band, which on a band outside the horizon is not that remainder.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "backend/src/ucgle_f1/m7_infer/audit.py",
+      "entry": "S8",
+      "id": "1702.07689",
+      "where": "p. 4, text after Eq. (20)",
+      "says": "The sphaleron conversion factor n_B/n_L = -28/79.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "backend/src/ucgle_f1/m7_infer/audit.py",
+      "entry": "S8",
+      "id": "2007.08029",
+      "where": "text before Eq. (2.31)",
+      "says": "n_B = -28/79 n_L, with the standard sphalerons above the electroweak scale.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "backend/src/ucgle_f1/m7_infer/audit.py",
+      "entry": "S10",
+      "id": "2007.08029",
+      "where": "Eqs. (2.9) and (2.10)",
+      "says": "The kinetic term of one helicity becomes ghost-like above k_phys = 8H/Θ.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "backend/src/ucgle_f1/m7_infer/audit.py",
+      "entry": "S10",
+      "id": "1911.02657",
+      "where": "Eqs. (2.13) to (2.16)",
+      "says": "A helicity becomes a ghost at k_phys = 8H/Θ, which must not lie below the cutoff of the theory; with the Planck mass as cutoff, Θ ≲ H/M_Pl.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "backend/src/ucgle_f1/m7_infer/audit.py",
+      "entry": "S13",
+      "id": "2007.08029",
+      "where": "Eqs. (2.9), (2.19) and (2.20)",
+      "says": "The two helicities' modes for a constant Θ in de Sitter space. Their late-time power differs by χ = -πΘ/16 to first order, which is our expansion of the Whittaker function; the paper does not print it.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "backend/src/ucgle_f1/m7_infer/audit.py",
+      "entry": "S14",
+      "id": "1807.06209",
+      "where": "Table 2, column TT,TE,EE+lowE+lensing",
+      "says": "Ω_b h² = 0.02237 ± 0.00015, from which the observed η_B ≈ 6.1e-10 follows, which the check compares with.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "backend/src/ucgle_f1/m7_infer/audit.py",
+      "entry": "S15",
+      "id": "1702.07689",
+      "where": "title page",
+      "says": "One of the six papers the other checks cite, which S15 lists.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "backend/src/ucgle_f1/m7_infer/audit.py",
+      "entry": "S15",
+      "id": "2007.08029",
+      "where": "title page",
+      "says": "One of the six papers the other checks cite, which S15 lists.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "backend/src/ucgle_f1/m7_infer/audit.py",
+      "entry": "S15",
+      "id": "2412.09490",
+      "where": "title page",
+      "says": "One of the six papers the other checks cite, which S15 lists.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "backend/src/ucgle_f1/m7_infer/audit.py",
+      "entry": "S15",
+      "id": "2403.09373",
+      "where": "title page",
+      "says": "One of the six papers the other checks cite, which S15 lists.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "backend/src/ucgle_f1/m7_infer/audit.py",
+      "entry": "S15",
+      "id": "1911.02657",
+      "where": "title page",
+      "says": "One of the six papers the other checks cite, which S15 lists.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "backend/src/ucgle_f1/m7_infer/audit.py",
+      "entry": "S15",
+      "id": "1807.06209",
+      "where": "title page",
+      "says": "One of the six papers the other checks cite, which S15 lists.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "physics/reference_values/locked/0802.2962.yaml",
+      "entry": "sphaleron_sm",
+      "id": "0802.2962",
+      "where": "Eq. (14.17), p. 84",
+      "says": "Baryon number per B−L with one Higgs doublet, above the electroweak transition. Printed: 28/79, T > T_EWPT.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "physics/reference_values/locked/0802.2962.yaml",
+      "entry": "sphaleron_two_doublets",
+      "id": "0802.2962",
+      "where": "Eq. (14.18), p. 84",
+      "says": "The same with two Higgs doublets; Eq. (14.16) gives (24 + 4m)/(66 + 13m) for m doublets. Printed: 8/23, T > T_EWPT.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "physics/reference_values/locked/0802.2962.yaml",
+      "entry": "entropy_per_photon",
+      "id": "0802.2962",
+      "where": "Eq. (1.2) and the text after it, p. 4",
+      "says": "Entropy per photon today. The tolerance is half of the last printed digit. Printed: Y_ΔB = (n_γ0/s_0) η ≃ η/7.04.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "physics/reference_values/locked/0802.2962.yaml",
+      "entry": "sm_degrees_of_freedom",
+      "id": "0802.2962",
+      "where": "Eq. (4.6) and the text after it, p. 21",
+      "says": "Relativistic degrees of freedom of the Standard Model. Printed: g* = 106.75.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "physics/reference_values/locked/0907.5424.yaml",
+      "entry": "radiation_exponent",
+      "id": "0907.5424",
+      "where": "Eq. (27) and Table 2, p. 20",
+      "says": "Scale factor of a flat universe dominated by radiation, w = 1/3. Printed: a ∝ t^{1/2}.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "physics/reference_values/locked/0907.5424.yaml",
+      "entry": "matter_exponent",
+      "id": "0907.5424",
+      "where": "Eq. (27) and Table 2, p. 20",
+      "says": "Scale factor of a flat universe dominated by matter, w = 0. Printed: a ∝ t^{2/3}.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "physics/reference_values/locked/0907.5424.yaml",
+      "entry": "de_sitter_mass",
+      "id": "0907.5424",
+      "where": "Eq. (193), p. 58",
+      "says": "Effective mass term of a massless mode in de Sitter space. Printed: z''/z = a''/a = 2/τ².",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "physics/reference_values/locked/0907.5424.yaml",
+      "entry": "tensor_amplitude",
+      "id": "0907.5424",
+      "where": "Eq. (216), p. 61",
+      "says": "Dimensionless tensor power spectrum in units of H²/(π² M_pl²). Printed: Δ_t² = (2/π²) H²/M_pl².",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "physics/reference_values/locked/0907.5424.yaml",
+      "entry": "slow_roll_epsilon",
+      "id": "0907.5424",
+      "where": "Eq. (234), p. 63",
+      "says": "The Hubble and potential slow-roll parameters agree in slow roll. Printed: ε ≈ ε_v.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "physics/reference_values/locked/0907.5424.yaml",
+      "entry": "quadratic_r_times_N",
+      "id": "0907.5424",
+      "where": "Eq. (243), p. 64",
+      "says": "Tensor-to-scalar ratio of m²φ² inflation, to leading order in 1/N. Printed: r = 16 ε_v = 8/N_cmb.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "physics/reference_values/locked/1702.07689.yaml",
+      "entry": "gb_coefficient",
+      "id": "1702.07689",
+      "where": "Eq. (4), p. 1",
+      "says": "Coefficient of H ξ̇/M_P² in 1 − A for the coupling −(1/16) ξ R²_GB of Eq. (2). Printed: A± ≡ 1 − H ξ̇/(2 M_P²) ∓ ….",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "physics/reference_values/locked/1702.07689.yaml",
+      "entry": "cs_coefficient",
+      "id": "1702.07689",
+      "where": "Eq. (4), p. 1",
+      "says": "Coefficient of (k/a) ϑ̇/M_P² in 1 − A⁺ for the coupling (1/16) ϑ RR̃ of Eq. (2). Printed: A± ≡ … ∓ (k/a) ϑ̇/(2 M_P²).",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "physics/reference_values/locked/1702.07689.yaml",
+      "entry": "speed_without_gb",
+      "id": "1702.07689",
+      "where": "Sec. after Eq. (4), p. 2",
+      "says": "Without the Gauss-Bonnet term the tensor speed is 1, with or without Chern-Simons. Printed: B±/A± = 1 identically.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "physics/reference_values/locked/1702.07689.yaml",
+      "entry": "even_coupling_slope",
+      "id": "1702.07689",
+      "where": "Sec. after Eq. (6), p. 2",
+      "says": "ξ is even, so its slope at φ = 0 vanishes. Printed: ξ(φ) is an even function as required.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "physics/reference_values/locked/1702.07689.yaml",
+      "entry": "decay_constant",
+      "id": "1702.07689",
+      "where": "Sec. Benchmark scenario, p. 2, and Fig. 1",
+      "says": "The benchmark axion decay constant (an input of the paper). Printed: f = 8.7 M_P.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "physics/reference_values/locked/1702.07689.yaml",
+      "entry": "scalar_amplitude",
+      "id": "1702.07689",
+      "where": "Sec. Benchmark scenario, p. 2, and Fig. 1",
+      "says": "The scalar amplitude that fixes Λ (an input of the paper, from Planck 2015). Printed: A_s = 2.207 × 10⁻⁹.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "physics/reference_values/locked/1702.07689.yaml",
+      "entry": "efolds",
+      "id": "1702.07689",
+      "where": "Sec. Benchmark scenario, p. 2, and Fig. 1",
+      "says": "E-folds between the pivot and the end of inflation (an input of the paper). Printed: N_e = 60.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "physics/reference_values/locked/1702.07689.yaml",
+      "entry": "spectral_index",
+      "id": "1702.07689",
+      "where": "Sec. Benchmark scenario, p. 2",
+      "says": "Scalar spectral index at f = 8.7 M_P, N_e = 60 without the Gauss-Bonnet term. The tolerance is half of the last printed digit. Printed: n_s = 0.9652.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "physics/reference_values/locked/1702.07689.yaml",
+      "entry": "sphaleron_ratio",
+      "id": "1702.07689",
+      "where": "Sec. after Eq. (20), p. 4",
+      "says": "Baryon number made from a lepton number by the sphalerons. Printed: n_B/n_L = −28/79.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "physics/reference_values/locked/2007.08029.yaml",
+      "entry": "de_sitter_mass",
+      "id": "2007.08029",
+      "where": "Eq. (2.15), p. 5",
+      "says": "Effective mass term of the canonical tensor mode in de Sitter space. Printed: k² − 2/η² − ….",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "physics/reference_values/locked/2007.08029.yaml",
+      "entry": "cs_mass_linear",
+      "id": "2007.08029",
+      "where": "Eqs. (2.15) and (2.19), pp. 5–6",
+      "says": "Term of first order in Θ in the mode equation, in units of −λk/η. Printed: − λ kΘ/(8η).",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "physics/reference_values/locked/2007.08029.yaml",
+      "entry": "cs_mass_quadratic",
+      "id": "2007.08029",
+      "where": "Eq. (2.19), p. 6",
+      "says": "Term of second order in Θ in the mode equation, in units of −k². Printed: − 3k²Θ²/256.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "physics/reference_values/locked/2007.08029.yaml",
+      "entry": "kappa_slope",
+      "id": "2007.08029",
+      "where": "Eq. (3.4), p. 8",
+      "says": "κ̃ to first order in Θ. Printed: κ̃ ≡ 1/√(256/Θ² − 3) ≃ Θ/16.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "physics/reference_values/locked/2007.08029.yaml",
+      "entry": "cutoff_quartic",
+      "id": "2007.08029",
+      "where": "Eqs. (3.13) and (3.21), pp. 9 and 11",
+      "says": "Quartic cutoff term of a⁴⟨RR̃⟩ integrated over time, in units of a³H⁵κ̃/(π²M_Pl²). Printed: (Λ/H)⁴.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "physics/reference_values/locked/2007.08029.yaml",
+      "entry": "cutoff_quadratic",
+      "id": "2007.08029",
+      "where": "Eqs. (3.13) and (3.21), pp. 9 and 11",
+      "says": "Quadratic cutoff term in the same units. Printed: + 3 (Λ/H)².",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "physics/reference_values/locked/2007.08029.yaml",
+      "entry": "cutoff_logarithm",
+      "id": "2007.08029",
+      "where": "Eqs. (3.13) and (3.21), pp. 9 and 11",
+      "says": "Logarithmic cutoff term in the same units. Printed: − 10 log(2Λ/H).",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "physics/reference_values/locked/2007.08029.yaml",
+      "entry": "anomaly_prefactor",
+      "id": "2007.08029",
+      "where": "Eq. (2.29), p. 7; Eq. (2.24), p. 6, prints N_{R−L}/(24(4π)²)",
+      "says": "Lepton number per unit of the mode integral, in units of N_{R−L}/π². Printed: N_{R−L}/(384 π² a_f³).",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "physics/reference_values/locked/2007.08029.yaml",
+      "entry": "cutoff_lepton_number",
+      "id": "2007.08029",
+      "where": "Eq. (2.30), p. 7",
+      "says": "Leading cutoff term of the lepton number, in units of (H/M_Pl)² Θ H³ (μ/H)⁴/π⁴. Printed: −1/(2048 π⁴) (H/M_Pl)² Θ H³ (μ/H)⁴.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "physics/reference_values/locked/2007.08029.yaml",
+      "entry": "yield_prefactor",
+      "id": "2007.08029",
+      "where": "Eq. (4.8), p. 13",
+      "says": "Numerical prefactor of |n_B|/s after reheating with a constant equation of state w, in units of 1/π⁶. Printed: 315/(80896 π⁶).",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "physics/reference_values/locked/2007.08029.yaml",
+      "entry": "kination_yield",
+      "id": "2007.08029",
+      "where": "Eq. (4.9), p. 13",
+      "says": "n_B/s at w = 1, g* = 100, H = 10¹³ GeV, Θ = 10⁻⁵, T_reh = 10² GeV. The tolerance is half of the last printed digit. Printed: 1.3 × 10⁻¹⁶.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "physics/reference_values/locked/2007.08029.yaml",
+      "entry": "sphaleron_ratio",
+      "id": "2007.08029",
+      "where": "Sec. 2.2, p. 7, and Sec. 4.2, p. 13",
+      "says": "Baryon number made from a lepton number by the sphalerons before the electroweak transition. Printed: n_B = −28/79 n_L.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "physics/reference_values/locked/2007.09150.yaml",
+      "entry": "entropic_degrees_of_freedom_today",
+      "id": "2007.09150",
+      "where": "Eq. (13) and the text after it, p. 5",
+      "says": "Entropic effective degrees of freedom at present; Eq. (13) is Y_B = η_B · 45 ζ(3)/(π⁴ g_{*,s}). Printed: g_{*,s}(t_rec) = 43/11.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "physics/reference_values/locked/2007.09150.yaml",
+      "entry": "normalisation_factor",
+      "id": "2007.09150",
+      "where": "Eq. (14), p. 5",
+      "says": "Baryons per photon today from B − L per photon in the hot plasma. The tolerance is half of the last printed digit. Printed: η_B = 28/79 · 1/27 N_{B−L} = 0.013 N_{B−L}.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "physics/reference_values/locked/2008.12619.yaml",
+      "entry": "r_five_sigma",
+      "id": "2008.12619",
+      "where": "abstract, p. 3",
+      "says": "Forecast of the reference design. Printed: detecting primordial gravitational waves for r > 0.003 at greater than 5σ.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "physics/reference_values/locked/2008.12619.yaml",
+      "entry": "r_upper_limit",
+      "id": "2008.12619",
+      "where": "abstract, p. 3",
+      "says": "Forecast of the reference design without a detection. Printed: an upper limit of r < 0.001 at 95% CL.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "physics/reference_values/locked/2107.11462.yaml",
+      "entry": "half_life",
+      "id": "2107.11462",
+      "where": "Table IV, p. 35, and Sec. on sensitivity, p. 83",
+      "says": "Discovery sensitivity in the ⁷⁶Ge half-life with 10 yr of live time. Printed: 1.3 × 10²⁸ yr (99.7% CL discovery).",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "physics/reference_values/locked/2107.11462.yaml",
+      "entry": "m_bb_low",
+      "id": "2107.11462",
+      "where": "abstract and p. 7",
+      "says": "Lower end of the effective Majorana mass range of that half-life, over the nuclear matrix elements considered. Printed: 9–21 meV.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "physics/reference_values/locked/2107.11462.yaml",
+      "entry": "m_bb_high",
+      "id": "2107.11462",
+      "where": "abstract and p. 7",
+      "says": "Upper end of the same range. Printed: 9–21 meV.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "physics/reference_values/locked/2110.00483.yaml",
+      "entry": "r_upper_limit",
+      "id": "2110.00483",
+      "where": "abstract, p. 1; p. 5 places the band of natural inflation models outside the 95% contour",
+      "says": "Published upper limit on the tensor-to-scalar ratio. Printed: r_0.05 < 0.036 at 95% confidence.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "physics/reference_values/locked/2112.02444.yaml",
+      "entry": "bogoliubov_norm",
+      "id": "2112.02444",
+      "where": "Eq. (2.22), p. 6",
+      "says": "Normalisation of the Bogoliubov coefficients. Printed: |α_k|² − |β_k|² = 1.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "physics/reference_values/locked/2112.02444.yaml",
+      "entry": "no_creation",
+      "id": "2112.02444",
+      "where": "Sec. after Eq. (2.61), p. 11",
+      "says": "|β|² vanishes when the potential U vanishes. Printed: there is no particle creation, as expected.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "physics/reference_values/locked/2406.02724.yaml",
+      "entry": "r_uncertainty",
+      "id": "2406.02724",
+      "where": "abstract, p. 3",
+      "says": "Goal for the total uncertainty on the tensor-to-scalar ratio. Printed: δr = 0.001, including systematic errors and margin.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "physics/reference_values/locked/2406.02724.yaml",
+      "entry": "r_five_sigma",
+      "id": "2406.02724",
+      "where": "abstract, p. 3",
+      "says": "Smallest r for which the mission expects a 5σ detection in each multipole range. Printed: If r ≥ 0.01 … a >5σ detection in the ℓ = 2–10 and ℓ = 11–200 ranges separately.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "physics/reference_values/locked/2412.09490.yaml",
+      "entry": "anomaly_prefactor",
+      "id": "2412.09490",
+      "where": "Eq. (1), p. 1",
+      "says": "Divergence of the axial current per ⟨RR̃⟩, in units of N_χ/π². Printed: N_χ/(24(4π)²).",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "physics/conventions.md",
+      "entry": "",
+      "id": "1702.07689",
+      "where": "Eqs. (2) and (4), and the dyad after Eq. (8)",
+      "says": "The couplings −(1/16) ξ R²_GB and (1/16) ϑ RR̃, the tensor coefficients A± and B±, and ε^{ijk} q_i e_j ē_k = −iq.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "physics/conventions.md",
+      "entry": "",
+      "id": "2007.08029",
+      "where": "Eqs. (2.6), (2.7) and (2.24)",
+      "says": "The circular polarisation tensors, the quadratic tensor action, and the anomaly coefficient N_{R−L}/(24(4π)²) with N_{R−L} = −3.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "physics/memo_template.md",
+      "entry": "",
+      "id": "1702.07689",
+      "where": "Eq. (5) and p. 2; Sec. \"Lepton asymmetry\", pp. 4–5",
+      "says": "V = Λ⁴(1 + cos φ/f) with f = 8.7 M_P, A_s = 2.207e-9 and N_e = 60; r tends to be suppressed for δ < 0; n_L/s ≈ 2.4e-10 is the observed value the paper compares with, and μ ~ 25m is its choice of cutoff.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "physics/memos/kawai-kim-natural.md",
+      "entry": "",
+      "id": "1702.07689",
+      "where": "Eq. (5) and p. 2; Sec. \"Lepton asymmetry\", pp. 4–5",
+      "says": "V = Λ⁴(1 + cos φ/f) with f = 8.7 M_P, A_s = 2.207e-9 and N_e = 60; r tends to be suppressed for δ < 0; n_L/s ≈ 2.4e-10 is the observed value the paper compares with, and μ ~ 25m is its choice of cutoff.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "physics/memo_template.md",
+      "entry": "",
+      "id": "2007.08029",
+      "where": "Sec. 2.2, p. 6",
+      "says": "Three heavy right-handed Majorana neutrinos with a common mass scale are assumed.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "physics/memos/kawai-kim-natural.md",
+      "entry": "",
+      "id": "2007.08029",
+      "where": "Sec. 2.2, p. 6",
+      "says": "Three heavy right-handed Majorana neutrinos with a common mass scale are assumed.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "physics/memo_template.md",
+      "entry": "",
+      "id": "2406.02724",
+      "where": "abstract, p. 3",
+      "says": "δr = 0.001 including systematic errors and margin; a >5σ detection in ℓ = 2–10 and ℓ = 11–200 separately if r ≥ 0.01.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "physics/memos/kawai-kim-natural.md",
+      "entry": "",
+      "id": "2406.02724",
+      "where": "abstract, p. 3",
+      "says": "δr = 0.001 including systematic errors and margin; a >5σ detection in ℓ = 2–10 and ℓ = 11–200 separately if r ≥ 0.01.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "physics/memo_template.md",
+      "entry": "",
+      "id": "2110.00483",
+      "where": "abstract, p. 1, and p. 5",
+      "says": "r_0.05 < 0.036 at 95% confidence; the band of natural inflation models lies outside the 95% contour.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "physics/memos/kawai-kim-natural.md",
+      "entry": "",
+      "id": "2110.00483",
+      "where": "abstract, p. 1, and p. 5",
+      "says": "r_0.05 < 0.036 at 95% confidence; the band of natural inflation models lies outside the 95% contour.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "physics/memo_template.md",
+      "entry": "",
+      "id": "2107.11462",
+      "where": "abstract",
+      "says": "99.7%-CL discovery sensitivity of 1.3 × 10²⁸ years in the ⁷⁶Ge half-life, an effective Majorana mass of 9–21 meV, with 10 yr of live time.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "physics/memos/kawai-kim-natural.md",
+      "entry": "",
+      "id": "2107.11462",
+      "where": "abstract",
+      "says": "99.7%-CL discovery sensitivity of 1.3 × 10²⁸ years in the ⁷⁶Ge half-life, an effective Majorana mass of 9–21 meV, with 10 yr of live time.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "physics/memo_template.md",
+      "entry": "",
+      "id": "2008.12619",
+      "where": "abstract, p. 3",
+      "says": "Forecast: r > 0.003 at greater than 5σ, or r < 0.001 at 95% CL without a detection.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "physics/memos/kawai-kim-natural.md",
+      "entry": "",
+      "id": "2008.12619",
+      "where": "abstract, p. 3",
+      "says": "Forecast: r > 0.003 at greater than 5σ, or r < 0.001 at 95% CL without a detection.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "physics/memo_template.md",
+      "entry": "",
+      "id": "2511.01814",
+      "where": "Sec. 1, p. 3 (footnote)",
+      "says": "\"DOE and NSF announced that they are no longer supporting the joint Chile/South Pole project\". Not the agencies' own statement, which could not be read from the build machine.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "physics/memos/kawai-kim-natural.md",
+      "entry": "",
+      "id": "2511.01814",
+      "where": "Sec. 1, p. 3 (footnote)",
+      "says": "\"DOE and NSF announced that they are no longer supporting the joint Chile/South Pole project\". Not the agencies' own statement, which could not be read from the build machine.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "physics/memo_template.md",
+      "entry": "",
+      "id": "2607.15666",
+      "where": "p. 28",
+      "says": "CMB-S4, \"to be funded jointly by the DOE and the NSF\", \"was cancelled\". Not the agencies' own statement.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "physics/memos/kawai-kim-natural.md",
+      "entry": "",
+      "id": "2607.15666",
+      "where": "p. 28",
+      "says": "CMB-S4, \"to be funded jointly by the DOE and the NSF\", \"was cancelled\". Not the agencies' own statement.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "backend/src/ucgle_f1/m5_boltzmann/ulysses_bridge.py",
+      "entry": "",
+      "id": "1702.07689",
+      "where": "after Eq. (20), p. 4",
+      "says": "n_B/n_L = −28/79; the observed baryon density corresponds to n_L/s ≈ 2.4 × 10⁻¹⁰.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "backend/src/ucgle_f1/m5_boltzmann/ulysses_bridge.py",
+      "entry": "",
+      "id": "2007.08029",
+      "where": "after Eq. (2.24), p. 6, and before Eq. (2.31), p. 7",
+      "says": "With three heavy right-handed neutrinos of a common mass M_R, N_{R−L} = −3 below M_R. n_B = −28/79 n_L.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "backend/src/ucgle_f1/m5_boltzmann/ulysses_bridge.py",
+      "entry": "",
+      "id": "2007.09150",
+      "where": "Eqs. (13) and (14), p. 5",
+      "says": "Y_B = η_B · 45 ζ(3)/(π⁴ g_{*,s}) with g_{*,s} = 43/11; η_B = 28/79 · 1/27 N_{B−L} = 0.013 N_{B−L}.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "backend/src/ucgle_f1/m5_boltzmann/ulysses_bridge.py",
+      "entry": "",
+      "id": "2301.05722",
+      "where": "before Eq. (9), p. 9",
+      "says": "T_ew ≈ 131.7 GeV, the temperature of sphaleron decoupling.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "backend/src/ucgle_f1/m5_boltzmann/ulysses_bridge.py",
+      "entry": "",
+      "id": "1807.06209",
+      "where": "Eq. (63b)",
+      "says": "Σm_ν < 0.12 eV (95 %, TT,TE,EE+lowE+lensing+BAO).",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "backend/src/ucgle_f1/m5_boltzmann/ulysses_bridge.py",
+      "entry": "",
+      "id": "hep-ph/0401240",
+      "where": "Eqs. (130), (131) and (136), pp. 35 and 36",
+      "says": "ΔW(z) ≃ (ω/z²)(M_1/10¹⁰ GeV)(m̄/eV)² with ω ≃ 0.186; from z_B on it multiplies the asymmetry by exp(−(ω/z_B)(M_1/10¹⁰ GeV)(m̄/eV)²).",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "backend/src/ucgle_f1/m1_background/reheating.py",
+      "entry": "T0_K",
+      "id": "0911.1955",
+      "where": "abstract",
+      "says": "The CMB temperature is 2.72548 ± 0.00057 K; the engine uses 2.7255 K.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "backend/src/ucgle_f1/m1_background/reheating.py",
+      "entry": "_FIT",
+      "id": "1803.01038",
+      "where": "Appendix C, Eqs. for T ≥ 120 MeV and T < 120 MeV, and the table of coefficients",
+      "says": "Fitting functions for g_*ρ(T) and g_*s(T) of the Standard Model up to 10^16 GeV. Against the paper's own table (standardmodel2018.dat) they differ by at most 4.2 % (g_*ρ) and 2.5 % (g_*s), at 0.185 GeV.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "backend/tests/unit/test_m6_redshift.py",
+      "entry": "SAIKAWA_SHIRAI",
+      "id": "1803.01038",
+      "where": "Sec. A (supplementary material): ancillary file transferfunction.dat, columns 2 and 3; ancillary file standardmodel2018.dat, columns 1, 2 and 4",
+      "says": "h²Ω_gw/P_T of the full numerical solution at ten frequencies, and g_*ρ and g_*s at both ends of the table.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "backend/tests/unit/test_m6_sgwb.py",
+      "entry": "test_a_gradual_decay_with_the_same_entropy_changes_it_by_22_percent_at_most",
+      "id": "1407.4785",
+      "where": "Sec. 2, the fitting functions below the definition of k_R",
+      "says": "T_2²(x) = (1 − 0.22 x^1.5 + 0.65 x²)^−1 for a mode that enters the horizon while the inflaton decays, x = k/k_R.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "backend/src/ucgle_f1/m6_gw/detectors.py",
+      "entry": "power_law_integrated",
+      "id": "1310.5300",
+      "where": "Sec. III",
+      "says": "The construction of power-law integrated curves as the envelope of the power laws that reach a given signal-to-noise ratio.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "backend/src/ucgle_f1/m6_gw/data/detectors.json",
+      "entry": "pulsar timing array",
+      "id": "1310.5300",
+      "where": "Sec. III, pulsar timing array",
+      "says": "White timing noise P_n = 2 Δt σ² with σ = 100 ns and a cadence of 20 per year for every pulsar, which the paper calls ambitious.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "backend/src/ucgle_f1/m6_gw/cmb.py",
+      "entry": "A_S",
+      "id": "1807.06209",
+      "where": "Table 2, column TT,TE,EE+lowE+lensing",
+      "says": "H_0 = 67.36, Ω_b h² = 0.02237, Ω_c h² = 0.1200, τ = 0.0544, and 10^9 A_s = 2.100 at 0.05/Mpc.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "backend/src/ucgle_f1/m6_gw/cmb.py",
+      "entry": "tensor_spectra",
+      "id": "0705.3701",
+      "where": "Sec. 3",
+      "says": "TB and EB of a circularly polarised background are the integrals of TT to TE with P^L − P^R in place of P^L + P^R. The paper's sign is opposite to χ here.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "backend/tests/unit/test_m6_cmb.py",
+      "entry": "test_tb_and_eb_have_the_shape_published_for_a_chiral_background",
+      "id": "0705.3701",
+      "where": "Sec. 4.1 and Fig. 1",
+      "says": "Without reionisation TB changes sign once, around ℓ ∼ 70, and EB several times; EB is extremely small compared with what BB and EE suggest.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "backend/src/ucgle_f1/m6_gw/sgwb.py",
+      "entry": "_note",
+      "id": "2110.00483",
+      "where": "abstract",
+      "says": "r_0.05 < 0.036 at 95% confidence.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "gpl-runners/gw/test_gw_runner.py",
+      "entry": "test_the_pulsars_do_not_depend_on_the_order_of_the_directory",
+      "id": "2306.16217",
+      "where": "title and abstract",
+      "says": "The 15-year data set has 68 millisecond pulsars.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "backend/src/ucgle_f1/m6_gw/sgwb.py",
+      "entry": "T_REH_MIN_BBN_GEV",
+      "id": "1511.00672",
+      "where": "abstract",
+      "says": "A lower bound of 4.1 MeV (95 %) on the reheating temperature from Big Bang nucleosynthesis; 4.3 MeV from Planck data for light neutrinos.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "scripts/plisc_data.py",
+      "id": "2002.04615",
+      "where": "Fig. 1 and Sec. 3.2; observing times of the present arrays in App. A.4",
+      "says": "Power-law-integrated sensitivities for a signal-to-noise ratio of 1, after 1 yr for the future interferometers, 20 yr for IPTA and SKA, 11.42, 10.82 and 17.66 yr for NANOGrav, PPTA and EPTA.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "scripts/plisc_data.py",
+      "id": "10.5281/zenodo.3689582",
+      "where": "title page of the record; the files plis_*.dat",
+      "says": "The curves of the figure as tables: log10 of f in Hz and of the energy density parameter times h squared.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "backend/src/ucgle_f1/m8_agent/data/detector_sensitivity/index.json",
+      "id": "2002.04615",
+      "where": "Fig. 1 and Sec. 3.2; observing times of the present arrays in App. A.4",
+      "says": "Power-law-integrated sensitivities for a signal-to-noise ratio of 1, after 1 yr for the future interferometers, 20 yr for IPTA and SKA, 11.42, 10.82 and 17.66 yr for NANOGrav, PPTA and EPTA.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "backend/src/ucgle_f1/m8_agent/data/detector_sensitivity/index.json",
+      "id": "10.5281/zenodo.3689582",
+      "where": "title page of the record; the files plis_*.dat",
+      "says": "The curves of the figure as tables: log10 of f in Hz and of the energy density parameter times h squared.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "public/fixtures/detector_sensitivity/index.json",
+      "id": "2002.04615",
+      "where": "Fig. 1 and Sec. 3.2; observing times of the present arrays in App. A.4",
+      "says": "Power-law-integrated sensitivities for a signal-to-noise ratio of 1, after 1 yr for the future interferometers, 20 yr for IPTA and SKA, 11.42, 10.82 and 17.66 yr for NANOGrav, PPTA and EPTA.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "public/fixtures/detector_sensitivity/index.json",
+      "id": "10.5281/zenodo.3689582",
+      "where": "title page of the record; the files plis_*.dat",
+      "says": "The curves of the figure as tables: log10 of f in Hz and of the energy density parameter times h squared.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "backend/tests/viz/test_detector_sensitivity.py",
+      "id": "2002.04615",
+      "where": "App. A.1 (definition of the power-law-integrated sensitivity), Sec. A.2 (response fit of LISA) and A.3 (LISA's noise)",
+      "says": "LISA: arm length 2.5e9 m, position noise 1.5e-11 m, acceleration noise 3e-15 m/s2 with their frequency factors, response (3/10)/(1 + 0.54 (f/f*)^2). The transfer frequency c/(2 pi L) is 19.09 mHz.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "docs/novelty_note.md",
+      "id": "1310.5300",
+      "where": "Sec. III",
+      "says": "The construction of power-law-integrated sensitivity curves as the envelope of the power laws that reach a given signal-to-noise ratio.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "docs/novelty_note.md",
+      "id": "2002.04615",
+      "where": "Fig. 1 and App. A.1",
+      "says": "The curves shown are this paper's; it names 1310.5300 for the method.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "docs/novelty_note.md",
+      "id": "10.5281/zenodo.3689582",
+      "where": "title page of the record",
+      "says": "The record the curves are taken from.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "docs/accuracy_contract.md",
+      "id": "2002.04615",
+      "where": "Fig. 1 and Sec. 3.2",
+      "says": "Source of the published detector curves.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "packages/qcompass-router/src/qcompass_router/ft/test_vectors.py",
+      "entry": "",
+      "id": "2011.03494",
+      "where": "Tables III, IV and V, and the abstract",
+      "says": "FeMoco by THC: 2,196 logical qubits and 3.2e10 Toffoli gates (Li et al., M = 450, lambda = 1201.5), 2,142 and 5.3e9 (Reiher et al., M = 350, lambda = 306.3); about four million physical qubits and under four days for the second.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "packages/qcompass-router/src/qcompass_router/ft/test_vectors.py",
+      "entry": "",
+      "id": "2311.17388",
+      "where": "Tables 1 and 2, Sec. 4.4 and Fig. 5",
+      "says": "Schwinger model, N = 128, wt = 10: 1.72e13 T gates, 200 days at 1 MHz. Physical qubits 1.844e6 at p = 1e-3 and 4.61e5 at p = 1e-4, read from the drawing commands of the figure in the arXiv source.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "packages/qcompass-router/src/qcompass_router/ft/test_vectors.py",
+      "entry": "",
+      "id": "2107.12769",
+      "where": "p. 7 (examples) and pp. 12 to 42 (the U(1) theory: circuits, Trotter and synthesis errors, complexity)",
+      "says": "U(1) lattice gauge theory in 3+1 dimensions, L = 10, T = 1: 7.35e17 T gates and 7.3e4 qubits; L = 100, T = 10: 7.19e23 and 7.3e7.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "packages/qcompass-core/src/qcompass_core/m12_resource_estimator/surface_code.py",
+      "entry": "",
+      "id": "2311.17388",
+      "where": "Sec. 4.4",
+      "says": "Physical qubits 4 N x 2 d^2, d from p_L < 1/M with M = 100 T, p_L = 0.1 (100 p)^((d + 1)/2).",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "packages/qcompass-core/src/qcompass_core/m12_resource_estimator/surface_code.py",
+      "entry": "",
+      "id": "1905.06903",
+      "where": "Table 1 and Sec. 2",
+      "says": "Output error, qubits, cycles of one distillation, and qubitcycles for each output state, of eleven distillation protocols at p = 1e-4 and 1e-3; p_L = 0.1 (100 p)^((d + 1)/2).",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "packages/qcompass-core/src/qcompass_core/m12_resource_estimator/surface_code.py",
+      "entry": "",
+      "id": "1808.02892",
+      "where": "Sec. 2 (data blocks)",
+      "says": "A fast data block of n qubits takes 2n + sqrt(8n) + 1 tiles and one time step, d code cycles, per magic state.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "packages/qcompass-core/src/qcompass_core/m12_resource_estimator/counts.py",
+      "entry": "",
+      "id": "2311.17388",
+      "where": "Table 4",
+      "says": "One rotation takes 4 log2(1/eps) + 5 + 4 log2(1 + sqrt 2) T gates in the worst case.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "packages/qcompass-core/src/qcompass_core/m12_resource_estimator/counts.py",
+      "entry": "",
+      "id": "2107.12769",
+      "where": "p. 77 (oracle errors of SU(2))",
+      "says": "A Toffoli gate costs 4 T gates.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "packages/qcompass-core/src/qcompass_core/m12_resource_estimator/counts.py",
+      "entry": "",
+      "id": "2404.16351",
+      "where": "Sec. Results",
+      "says": "A Toffoli gate takes 4 T gates.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "packages/qcompass-core/src/qcompass_core/m12_resource_estimator/_vendor/qrechem/formulas.py",
+      "entry": "",
+      "id": "2404.16351",
+      "where": "Sec. Methods and Table I",
+      "says": "Trotterised phase estimation: T gates 10 + 12 log2(1/eps) per rotation, ancillas from the gap; FeMoco 1.45e15 and 3.73e16 T gates.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "packages/qcompass-core/src/qcompass_core/m12_resource_estimator/_vendor/tfermion/formulas.py",
+      "entry": "",
+      "id": "2110.05899",
+      "where": "abstract",
+      "says": "T-gate costs of phase estimation methods for molecules, with the library adapted here.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "packages/qcompass-core/src/qcompass_core/m12_resource_estimator/_vendor/qrechem/formulas.py",
+      "entry": "",
+      "id": "1212.6253",
+      "where": "abstract",
+      "says": "K + 12 log2(1/eps) T gates with K about 10 for any single-qubit operator, K + 4 log2(1/eps) for a z-rotation. QREChem takes the first for every rotation.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "packages/qcompass-bench/src/qcompass_bench/manifests/chemistry/n2-ccpvdz.yaml",
+      "entry": "",
+      "id": "2502.18843",
+      "where": "Table III",
+      "says": "CCSD(T) for N2 in cc-pVDZ at 2.118 bohr with all electrons correlated: -109.28030 hartree. RHF -108.949378 and CCSD -109.267626 in the same column.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "packages/qcompass-bench/src/qcompass_bench/manifests/chemistry/n2-ccpvdz.yaml",
+      "entry": "",
+      "id": "1902.04592",
+      "where": "Table 5",
+      "says": "Full CI (CDFCI) for N2 in cc-pVDZ at 2.118 a0: -109.282173 hartree. Table 1 gives 14 electrons in 28 orbitals and a Hartree-Fock energy of -108.9493779.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "packages/qfull-chemistry/src/qfull_chem/audit/test_s_chem_3.py",
+      "entry": "",
+      "id": "2502.18843",
+      "where": "Table III",
+      "says": "RHF, CCSD and CCSD(T) energies of N2 in cc-pVDZ at 2.118 bohr, all electrons correlated.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "packages/qcompass-bench/src/qcompass_bench/circuits.py",
+      "id": "2308.04481",
+      "where": "Eq. 2, p. 5",
+      "says": "Lattice Schwinger Hamiltonian with open boundaries after the Jordan-Wigner map: (m/2) Σ[(-1)^j Z_j + 1] over 2L sites, (1/2) Σ(σ⁺σ⁻ + h.c.) over neighbours, (g²/2) Σ_j(Σ_{k≤j} Q_k)² with Q_k = -(Z_k + (-1)^k)/2.",
+      "checked": "2026-12-22"
+    },
+    {
+      "file": "packages/qcompass-bench/tests/test_bench_circuits.py",
+      "id": "2308.04481",
+      "where": "Table I, p. 10, rows L = 6 and 7, columns exact",
+      "printed": "ε = -0.30791, χ = 0.32720; ε = -0.31117, χ = 0.32947",
+      "says": "Vacuum energy per spatial site and chiral condensate of the Schwinger model at m = 0.5, g = 0.3 (chiral condensate: Eq. 3 of the same paper).",
       "checked": "2026-12-22"
     }
   ]

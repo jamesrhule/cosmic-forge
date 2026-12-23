@@ -96,6 +96,9 @@ export interface ChemistryEnergies {
   classical_energy: number | null;
   quantum_energy: number | null;
   classical_method: string;
+  /** Quantum minus classical, and whether that is within 1.6 mHa: the engine's own (R6). */
+  difference: number | null;
+  within_chemical_accuracy: boolean | null;
   /**
    * One-line scientific summary surfaced as the run-card tagline,
    * e.g. "FCI -1.137274 Ha (chemical accuracy)".

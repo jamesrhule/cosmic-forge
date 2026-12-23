@@ -6,7 +6,29 @@
   "payload": {
     "ground_state_energy": -1.247,
     "otoc_peak": 0.84,
-    "summary": "Hubbard 4×4 (U/t = 4): E_GS=-1.247"
+    "summary": "Hubbard 4×4 (U/t = 4): E_GS=-1.247",
+    "result": {
+      "instance": {
+        "problem": {
+          "kind": "hubbard",
+          "backend_preference": "auto",
+          "shots": 1024,
+          "seed": 0,
+          "hubbard": {
+            "L": [
+              4,
+              4
+            ],
+            "U": 4.0,
+            "t": 1.0,
+            "n_electrons": null
+          },
+          "heisenberg": null,
+          "frustrated": null,
+          "otoc": null
+        }
+      }
+    }
   },
   "provenance": {
     "classical_reference_hash": "cls-5dc50f15",
@@ -35,5 +57,18 @@
     "arxiv_reference": null
   },
   "created_at": "2026-04-29T22:03:23.692Z",
-  "synthetic": true
+  "synthetic": true,
+  "energies": {
+    "label": "Ground-state energy",
+    "units": "coupling units",
+    "classical_energy": -1.247
+  },
+  "quantities": [
+    {
+      "name": "otoc_peak",
+      "label": "OTOC peak",
+      "value": 0.84,
+      "units": "dimensionless"
+    }
+  ]
 }

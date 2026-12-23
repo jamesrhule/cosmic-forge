@@ -39,6 +39,7 @@ from ucgle_f1.adapters.qcompass import LeptogenesisSimulation
 from ucgle_f1.domain import RunConfig
 from ucgle_f1.m2_scalar import compile_potential
 from ucgle_f1.m2_scalar.trajectory import potential_args
+from ucgle_f1.m7_infer.couplings import coupling_profile
 from ucgle_f1.m7_infer.hydra_cfg import load_config
 from ucgle_f1.m8_agent.auth import get_auth_store
 from ucgle_f1.m8_agent.server import build_app
@@ -126,6 +127,36 @@ def test_frontend_config_is_accepted_and_compiles_with_every_parameter_bound(
     args = potential_args(model, dict(potential.params))
     assert len(args) == len(model.param_names) > 0, source
     assert all(a > 0 for a in args), (source, dict(zip(model.param_names, args)))
+
+
+# failing-run shows a failed run on purpose. The hilltop default inflates for too short a
+# time (docs/build/lanes/W2-physics.md, P1-08, "Remaining").
+_DO_NOT_INFLATE = {"runs/failing-run.json", "defaultsForPotential(hilltop)"}
+
+
+@pytest.mark.parametrize(("source", "config"), CONFIGS, ids=[i for i, _ in CONFIGS])
+def test_a_bundled_config_inflates_long_enough_to_run(source: str, config: dict[str, Any]) -> None:
+    """phys1-gb-off-config: the Gauss–Bonnet control and two benchmarks kept main's f = 7e16 GeV,
+    0.03 M_Pl, whose trajectory starts after M3's window, so every live run of them failed."""
+    run = RunConfig.model_validate(config)
+    if source in _DO_NOT_INFLATE:
+        with pytest.raises(ValueError, match="trajectory covers|must be positive"):
+            coupling_profile(run.potential, run.couplings)
+    else:
+        assert coupling_profile(run.potential, run.couplings).N_end > 50.0
+
+
+def test_the_gauss_bonnet_control_is_the_benchmark_without_the_gauss_bonnet_term() -> None:
+    control, main = (json.loads((FIXTURES / "runs" / f"{name}.json").read_text(encoding="utf-8"))
+                     for name in ("gb-off-control", "kawai-kim-natural"))
+    engine = [RunConfig.model_validate({**r["config"], "agent": None}) for r in (control, main)]
+    assert engine[0].potential.engine().params == pytest.approx(engine[1].potential.engine().params, rel=1e-12)
+    assert engine[0].couplings.xi == 0.0 != engine[1].couplings.xi
+    assert engine[0].couplings.model_copy(update={"xi": engine[1].couplings.xi}) == engine[1].couplings
+    # Both are the engine's own output (P4-04), and F_GB shows what the control is for.
+    for run in (control, main):
+        assert run["synthetic"] is False and run["engine"]["computed_by"].endswith("gen_cosmology_fixtures.py")
+    assert control["F_GB"] == pytest.approx(main["F_GB"], rel=1e-4)
 
 
 @pytest.mark.parametrize("path", sorted((FIXTURES / "artifacts").glob("*/config.yaml")),
@@ -240,3 +271,16 @@ def test_agent_run_route_answers_a_refused_config_with_422(api) -> None:  # type
     assert resp.status_code == 422
     assert resp.json()["detail"]["code"] == "INVALID_INPUT"
     assert "ambiguous parameters" in resp.json()["detail"]["message"]
+
+
+def test_the_configurator_says_how_many_modes_each_precision_solves() -> None:
+    """It promised grids of 32³, 64³ and 128³ points, which the engine has at no precision."""
+    import inspect
+    import re
+
+    from ucgle_f1.m7_infer.pipeline import RunPipeline
+
+    ladder = dict(re.findall(r'"(fast|standard|high)":\s*\{"nk": (\d+)', inspect.getsource(RunPipeline.run)))
+    card = (REPO / "src/components/configurator/ReheatingCard.tsx").read_text(encoding="utf-8")
+    assert dict(re.findall(r'value: "(\w+)", label: "\w+", hint: "(\d+) wave modes', card)) == ladder
+    assert set(ladder) == {"fast", "standard", "high"} and "³" not in card

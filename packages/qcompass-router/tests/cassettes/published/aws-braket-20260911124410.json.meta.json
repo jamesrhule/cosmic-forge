@@ -1,0 +1,16 @@
+{
+  "kind": "published",
+  "note": "An excerpt of the public AWS Price List file for Amazon Braket, read without an account. Entries are unchanged; the other products were left out (tests/record_price_list.py).",
+  "products_in_the_file": 331,
+  "products_kept": 57,
+  "provider": "braket",
+  "published": "2026-09-11T12:44:10Z",
+  "recorded_on": "2026-12-22",
+  "sha256": "a7b1573421adf6ba1ccdbe03926a037fc1ba6da8c9f05cc97d608cb63bab2ccd",
+  "source": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonBraket/current/index.json",
+  "synthetic": false,
+  "target": "price list",
+  "version": "20260911124410",
+  "whole_file_bytes": 453639,
+  "whole_file_sha256": "633969f66fbf129ceed61a76d7641e502d3fd54271bac4ccc881027de44ead2b"
+}

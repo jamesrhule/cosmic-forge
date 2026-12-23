@@ -2,37 +2,34 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { ChemistryEnergies } from "@/types/qcompass";
 
-/** Chemical accuracy: 1.6 mHa (≈ 1 kcal/mol). */
-const CHEMICAL_ACCURACY_HA = 1.6e-3;
-
 interface EnergyComparisonCardProps {
+  /** As the engine reports them, the difference and its verdict (1.6 mHa) included. */
   energies: ChemistryEnergies;
-  /** Optional: literature reference shown beside the deltas. */
-  reference?: number | null;
+  /** Classical energy minus a literature reference, worked out by whoever has the reference. */
+  referenceOffset?: number | null;
 }
 
-export function EnergyComparisonCard({ energies, reference }: EnergyComparisonCardProps) {
-  const { classical_energy, quantum_energy, classical_method, summary } = energies;
-
-  const delta =
-    classical_energy !== null && quantum_energy !== null ? quantum_energy - classical_energy : null;
-  const withinAccuracy = delta !== null && Math.abs(delta) <= CHEMICAL_ACCURACY_HA;
-  const deltaToReference =
-    reference !== null && reference !== undefined && classical_energy !== null
-      ? classical_energy - reference
-      : null;
+export function EnergyComparisonCard({
+  energies,
+  referenceOffset = null,
+}: EnergyComparisonCardProps) {
+  const {
+    classical_energy,
+    quantum_energy,
+    classical_method,
+    difference,
+    within_chemical_accuracy: within,
+    summary,
+  } = energies;
 
   return (
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center justify-between">
           <span>Energy comparison</span>
-          {delta !== null && (
-            <Badge
-              variant={withinAccuracy ? "default" : "destructive"}
-              className="font-mono text-[11px]"
-            >
-              {withinAccuracy ? "chemical accuracy" : "outside chem. acc."}
+          {within !== null && (
+            <Badge variant={within ? "default" : "destructive"} className="font-mono text-[11px]">
+              {within ? "chemical accuracy" : "outside chem. acc."}
             </Badge>
           )}
         </CardTitle>
@@ -62,12 +59,14 @@ export function EnergyComparisonCard({ energies, reference }: EnergyComparisonCa
         <dl className="grid grid-cols-2 gap-3 text-xs">
           <div>
             <dt className="text-muted-foreground">Δ (Q − C)</dt>
-            <dd className="font-mono">{delta === null ? "—" : `${formatHartree(delta)} Ha`}</dd>
+            <dd className="font-mono" data-contract="results.energy_difference">
+              {difference === null ? "—" : `${formatHartree(difference)} Ha`}
+            </dd>
           </div>
           <div>
             <dt className="text-muted-foreground">Reference offset</dt>
             <dd className="font-mono">
-              {deltaToReference === null ? "—" : `${formatHartree(deltaToReference)} Ha`}
+              {referenceOffset === null ? "—" : `${formatHartree(referenceOffset)} Ha`}
             </dd>
           </div>
         </dl>

@@ -1,175 +1,69 @@
-{"type": "token", "delta": "I"}
-{"type": "token", "delta": "'"}
-{"type": "token", "delta": "l"}
-{"type": "token", "delta": "l"}
-{"type": "token", "delta": " "}
-{"type": "token", "delta": "u"}
-{"type": "token", "delta": "s"}
-{"type": "token", "delta": "e"}
-{"type": "token", "delta": " "}
-{"type": "token", "delta": "t"}
-{"type": "token", "delta": "h"}
-{"type": "token", "delta": "e"}
-{"type": "token", "delta": " "}
-{"type": "token", "delta": "*"}
-{"type": "token", "delta": "*"}
-{"type": "token", "delta": "l"}
-{"type": "token", "delta": "o"}
-{"type": "token", "delta": "a"}
-{"type": "token", "delta": "d"}
-{"type": "token", "delta": "_"}
-{"type": "token", "delta": "r"}
-{"type": "token", "delta": "u"}
-{"type": "token", "delta": "n"}
-{"type": "token", "delta": "*"}
-{"type": "token", "delta": "*"}
-{"type": "token", "delta": " "}
-{"type": "token", "delta": "t"}
-{"type": "token", "delta": "o"}
-{"type": "token", "delta": "o"}
-{"type": "token", "delta": "l"}
-{"type": "token", "delta": " "}
-{"type": "token", "delta": "t"}
-{"type": "token", "delta": "o"}
-{"type": "token", "delta": " "}
-{"type": "token", "delta": "d"}
-{"type": "token", "delta": "o"}
-{"type": "token", "delta": " "}
-{"type": "token", "delta": "t"}
-{"type": "token", "delta": "h"}
-{"type": "token", "delta": "a"}
-{"type": "token", "delta": "t"}
-{"type": "token", "delta": "."}
-{"type": "token", "delta": "\n"}
-{"type": "token", "delta": "\n"}
+{"type": "token", "delta": "I'll"}
+{"type": "token", "delta": " use"}
+{"type": "token", "delta": " the"}
+{"type": "token", "delta": " **load_run**"}
+{"type": "token", "delta": " tool"}
+{"type": "token", "delta": " to"}
+{"type": "token", "delta": " do"}
+{"type": "token", "delta": " that."}
+{"type": "token", "delta": "\n\n"}
 {"type": "tool_call", "call": {"id": "call_load_run_1", "name": "load_run", "arguments": {"runId": "kawai-kim-natural"}}}
-{"type": "tool_result", "result": {"synthetic": true, "id": "call_load_run_1", "ok": true, "output": {"runId": "kawai-kim-natural", "status": "completed", "eta_B": 6.1e-10}}}
+{"type": "tool_result", "result": {"synthetic": true, "id": "call_load_run_1", "ok": true, "output": {"runId": "kawai-kim-natural", "status": "completed", "F_GB": 2.0394124472629683e-16, "eta_B": null}}}
+{"type": "token", "delta": "\n\n**Done.**"}
+{"type": "token", "delta": " Loaded"}
+{"type": "token", "delta": " run"}
+{"type": "token", "delta": " kawai-kim-natural."}
+{"type": "token", "delta": " F_GB"}
+{"type": "token", "delta": " ="}
+{"type": "token", "delta": " 2.04×10⁻¹⁶."}
+{"type": "token", "delta": " The"}
+{"type": "token", "delta": " engine"}
+{"type": "token", "delta": " publishes"}
+{"type": "token", "delta": " no"}
+{"type": "token", "delta": " η_B"}
+{"type": "token", "delta": " for"}
+{"type": "token", "delta": " it:"}
+{"type": "token", "delta": " ΔN_L"}
+{"type": "token", "delta": " is"}
+{"type": "token", "delta": " not"}
+{"type": "token", "delta": " converged"}
+{"type": "token", "delta": " in"}
+{"type": "token", "delta": " the"}
+{"type": "token", "delta": " UV:"}
+{"type": "token", "delta": " the"}
+{"type": "token", "delta": " UV"}
+{"type": "token", "delta": " end"}
+{"type": "token", "delta": " of"}
+{"type": "token", "delta": " the"}
+{"type": "token", "delta": " run's"}
+{"type": "token", "delta": " k"}
+{"type": "token", "delta": " band"}
+{"type": "token", "delta": " (its"}
+{"type": "token", "delta": " last"}
+{"type": "token", "delta": " ln"}
+{"type": "token", "delta": " k"}
+{"type": "token", "delta": " interval,"}
+{"type": "token", "delta": " or"}
+{"type": "token", "delta": " one"}
+{"type": "token", "delta": " grid"}
+{"type": "token", "delta": " step"}
+{"type": "token", "delta": " beyond"}
+{"type": "token", "delta": " it)"}
+{"type": "token", "delta": " carries"}
+{"type": "token", "delta": " 3.58"}
+{"type": "token", "delta": " of"}
+{"type": "token", "delta": " n_L."}
+{"type": "token", "delta": " This"}
+{"type": "token", "delta": " answer"}
+{"type": "token", "delta": " is"}
+{"type": "token", "delta": " scripted;"}
+{"type": "token", "delta": " its"}
+{"type": "token", "delta": " numbers"}
+{"type": "token", "delta": " are"}
+{"type": "token", "delta": " those"}
+{"type": "token", "delta": " of"}
+{"type": "token", "delta": " the"}
+{"type": "token", "delta": " bundled"}
+{"type": "token", "delta": " files."}
 {"type": "token", "delta": "\n"}
-{"type": "token", "delta": "\n"}
-{"type": "token", "delta": "*"}
-{"type": "token", "delta": "*"}
-{"type": "token", "delta": "D"}
-{"type": "token", "delta": "o"}
-{"type": "token", "delta": "n"}
-{"type": "token", "delta": "e"}
-{"type": "token", "delta": "."}
-{"type": "token", "delta": "*"}
-{"type": "token", "delta": "*"}
-{"type": "token", "delta": " "}
-{"type": "token", "delta": "L"}
-{"type": "token", "delta": "o"}
-{"type": "token", "delta": "a"}
-{"type": "token", "delta": "d"}
-{"type": "token", "delta": "e"}
-{"type": "token", "delta": "d"}
-{"type": "token", "delta": " "}
-{"type": "token", "delta": "r"}
-{"type": "token", "delta": "u"}
-{"type": "token", "delta": "n"}
-{"type": "token", "delta": " "}
-{"type": "token", "delta": "k"}
-{"type": "token", "delta": "a"}
-{"type": "token", "delta": "w"}
-{"type": "token", "delta": "a"}
-{"type": "token", "delta": "i"}
-{"type": "token", "delta": "-"}
-{"type": "token", "delta": "k"}
-{"type": "token", "delta": "i"}
-{"type": "token", "delta": "m"}
-{"type": "token", "delta": "-"}
-{"type": "token", "delta": "n"}
-{"type": "token", "delta": "a"}
-{"type": "token", "delta": "t"}
-{"type": "token", "delta": "u"}
-{"type": "token", "delta": "r"}
-{"type": "token", "delta": "a"}
-{"type": "token", "delta": "l"}
-{"type": "token", "delta": " "}
-{"type": "token", "delta": "w"}
-{"type": "token", "delta": "i"}
-{"type": "token", "delta": "t"}
-{"type": "token", "delta": "h"}
-{"type": "token", "delta": " "}
-{"type": "token", "delta": "\u03b7"}
-{"type": "token", "delta": "_"}
-{"type": "token", "delta": "B"}
-{"type": "token", "delta": " "}
-{"type": "token", "delta": "="}
-{"type": "token", "delta": " "}
-{"type": "token", "delta": "6"}
-{"type": "token", "delta": "."}
-{"type": "token", "delta": "1"}
-{"type": "token", "delta": "0"}
-{"type": "token", "delta": "\u00d7"}
-{"type": "token", "delta": "1"}
-{"type": "token", "delta": "0"}
-{"type": "token", "delta": "\u207b"}
-{"type": "token", "delta": "\u00b9"}
-{"type": "token", "delta": "\u2070"}
-{"type": "token", "delta": " "}
-{"type": "token", "delta": "("}
-{"type": "token", "delta": "s"}
-{"type": "token", "delta": "y"}
-{"type": "token", "delta": "n"}
-{"type": "token", "delta": "t"}
-{"type": "token", "delta": "h"}
-{"type": "token", "delta": "e"}
-{"type": "token", "delta": "t"}
-{"type": "token", "delta": "i"}
-{"type": "token", "delta": "c"}
-{"type": "token", "delta": " "}
-{"type": "token", "delta": "f"}
-{"type": "token", "delta": "i"}
-{"type": "token", "delta": "x"}
-{"type": "token", "delta": "t"}
-{"type": "token", "delta": "u"}
-{"type": "token", "delta": "r"}
-{"type": "token", "delta": "e"}
-{"type": "token", "delta": " "}
-{"type": "token", "delta": "v"}
-{"type": "token", "delta": "a"}
-{"type": "token", "delta": "l"}
-{"type": "token", "delta": "u"}
-{"type": "token", "delta": "e"}
-{"type": "token", "delta": ","}
-{"type": "token", "delta": " "}
-{"type": "token", "delta": "s"}
-{"type": "token", "delta": "e"}
-{"type": "token", "delta": "t"}
-{"type": "token", "delta": " "}
-{"type": "token", "delta": "t"}
-{"type": "token", "delta": "o"}
-{"type": "token", "delta": " "}
-{"type": "token", "delta": "t"}
-{"type": "token", "delta": "h"}
-{"type": "token", "delta": "e"}
-{"type": "token", "delta": " "}
-{"type": "token", "delta": "o"}
-{"type": "token", "delta": "b"}
-{"type": "token", "delta": "s"}
-{"type": "token", "delta": "e"}
-{"type": "token", "delta": "r"}
-{"type": "token", "delta": "v"}
-{"type": "token", "delta": "e"}
-{"type": "token", "delta": "d"}
-{"type": "token", "delta": " "}
-{"type": "token", "delta": "o"}
-{"type": "token", "delta": "n"}
-{"type": "token", "delta": "e"}
-{"type": "token", "delta": ","}
-{"type": "token", "delta": " "}
-{"type": "token", "delta": "P"}
-{"type": "token", "delta": "l"}
-{"type": "token", "delta": "a"}
-{"type": "token", "delta": "n"}
-{"type": "token", "delta": "c"}
-{"type": "token", "delta": "k"}
-{"type": "token", "delta": " "}
-{"type": "token", "delta": "2"}
-{"type": "token", "delta": "0"}
-{"type": "token", "delta": "1"}
-{"type": "token", "delta": "8"}
-{"type": "token", "delta": ")"}
-{"type": "token", "delta": "."}
-{"type": "token", "delta": "\n"}
-{"type": "message_complete", "message": {"synthetic": true, "id": "msg_load_run", "role": "assistant", "content": "I'll use the **load_run** tool to do that.\n\n\n\n**Done.** Loaded run kawai-kim-natural with \u03b7_B = 6.10\u00d710\u207b\u00b9\u2070 (synthetic fixture value, set to the observed one, Planck 2018).\n", "toolCalls": [{"id": "call_load_run_1", "name": "load_run", "arguments": {"runId": "kawai-kim-natural"}}], "toolResults": [{"id": "call_load_run_1", "ok": true, "output": {"runId": "kawai-kim-natural", "status": "completed", "eta_B": 6.1e-10}}], "createdAt": "2025-04-22T10:00:00Z", "modelId": "llama-3.1-8b-instruct-q4"}}
+{"type": "message_complete", "message": {"synthetic": true, "id": "msg_load_run", "role": "assistant", "content": "I'll use the **load_run** tool to do that.\n\n\n\n**Done.** Loaded run kawai-kim-natural. F_GB = 2.04×10⁻¹⁶. The engine publishes no η_B for it: ΔN_L is not converged in the UV: the UV end of the run's k band (its last ln k interval, or one grid step beyond it) carries 3.58 of n_L. This answer is scripted; its numbers are those of the bundled files.\n", "toolCalls": [{"id": "call_load_run_1", "name": "load_run", "arguments": {"runId": "kawai-kim-natural"}}], "toolResults": [{"id": "call_load_run_1", "ok": true, "output": {"runId": "kawai-kim-natural", "status": "completed", "F_GB": 2.0394124472629683e-16, "eta_B": null}}], "createdAt": "2025-04-22T10:00:00Z", "modelId": "llama-3.1-8b-instruct-q4"}}

@@ -51,9 +51,10 @@ particle-research-aware visualizer.
 For each domain: kinds, classical reference, per-domain audit
 contract. Tables of pinned numerical results (chiral condensate for
 HEP, etc.) cite the per-domain references in the bibliography. The
-cosmology table will hold mechanism quantities only, once P1-08 lands
-with its committed script; it will have no η_B row while the kernel
-refuses η_B (`docs/build/evidence/P1-04.md`).
+cosmology table holds mechanism quantities only, those of
+`docs/build/evidence/P1-08.md`, printed by
+`backend/scripts/p108_measure.py`; it has no η_B row, because the kernel
+refuses η_B.
 
 ## 4. Phase-3 verdict pipeline
 
@@ -71,9 +72,9 @@ audit trail.
 
 ## 6. Limitations & future work
 
-- The fault-tolerant resource estimator falls back to a closed-form
-  Litinski approximation when the Azure RE / QREChem / TFermion
-  wheels are absent.
+- The fault-tolerant resource estimates come from Microsoft's Quantum
+  Resource Estimator, run locally, or from a rough closed form when
+  that has no answer. No circuit is compiled for them.
 - Live cloud runs require credentials the bench harness does not
   bundle.
 

@@ -9,6 +9,7 @@
 import { useMemo } from "react";
 import { Canvas } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
+import { areaRadius, onLinearScale } from "@/lib/visualizer/displayTransforms";
 import type { ChemistryFrame } from "../types";
 import { WebGLGate } from "../WebGLGate";
 import { PanelShell, hslToHex } from "../PanelShell";
@@ -28,13 +29,14 @@ export function OrbitalOccupation3D({ frame }: OrbitalOccupation3DProps) {
     const minE = known ? Math.min(...energies) : 0;
     const span = known ? Math.max(1e-9, Math.max(...energies) - minE) : 1;
     const out = orbitals.map((o, i) => {
-      const r = Math.sqrt(Math.max(0.05, o.occupation)) * 0.55;
+      // A sphere whose area is the occupation.
+      const r = areaRadius(o.occupation) * 0.55;
       const x = (i % 4) * 1.6 - 2.4;
       const y = Math.floor(i / 4) * 1.6 - 1.6;
       // hue: low energy = blue (0.66), high = red (0).
       const color =
         known && o.energy_hartree !== null
-          ? hslToHex((1 - (o.energy_hartree - minE) / span) * 0.66, 0.6, 0.55)
+          ? hslToHex((1 - onLinearScale(o.energy_hartree, minE, minE + span)) * 0.66, 0.6, 0.55)
           : NEUTRAL;
       return { id: o.index, x, y, r, color };
     });

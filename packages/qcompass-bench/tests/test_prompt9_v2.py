@@ -6,7 +6,8 @@ Pins the v2 §DEFINITION OF DONE invariants:
     chemistry, condmat, amo, hep, nuclear, gravity, statmech (plus
     null) — the full ≥8 domain list.
   - The FT FeMoco + Schwinger templates emit cleanly against the
-    pinned Azure RE test vectors.
+    pinned test vectors (their sources are checked in
+    packages/qcompass-router/tests/test_ft.py).
   - The qfull-gravity provenance-warning Pydantic guard fires on
     learned-Hamiltonian manifests with empty warnings (the BLOCKING
     test that v2 §DoD names by hand).
@@ -48,7 +49,9 @@ def test_fault_tolerant_plan_femoco_template_matches_pin(tmp_path) -> None:
     pin = PINNED_TEST_VECTORS["femoco_thc_active_152"]
     assert plan.logical_qubits == pin["logical_qubits"]
     assert plan.toffoli_count == pin["toffoli_count"]
-    assert plan.magic_state_factory == pin["magic_state_factory"]
+    expected = pin if plan.provider == pin["provider"] else pin[plan.provider]
+    assert plan.magic_state_factory == expected["magic_state_factory"]
+    assert plan.physical_qubits == expected["physical_qubits"]
     assert qir_path.exists()
 
 
@@ -59,9 +62,10 @@ def test_fault_tolerant_plan_schwinger_template_matches_pin(tmp_path) -> None:
     from qfull_hep.ft import emit_schwinger_ft_qpe_template
 
     qir_path, plan = emit_schwinger_ft_qpe_template(qir_dir=tmp_path)
-    pin = PINNED_TEST_VECTORS["schwinger_3plus1d_n128"]
+    pin = PINNED_TEST_VECTORS["schwinger_3plus1d_l10"]
     assert plan.logical_qubits == pin["logical_qubits"]
     assert plan.toffoli_count == pin["toffoli_count"]
+    assert plan.t_count == pin["t_count"]
     assert plan.code_distance == pin["code_distance"]
     assert qir_path.exists()
 

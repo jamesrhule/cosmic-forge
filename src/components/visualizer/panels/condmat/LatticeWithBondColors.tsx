@@ -11,12 +11,15 @@ import { useMemo } from "react";
 import { Canvas } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
 import * as THREE from "three";
+import { onLinearScale } from "@/lib/visualizer/displayTransforms";
 import type { CondmatFrame } from "../types";
 import { WebGLGate } from "../WebGLGate";
 import { PanelShell } from "../PanelShell";
 
 export interface LatticeWithBondColorsProps {
   frame: CondmatFrame | null;
+  /** What a bond's strength is, when the timeline says. */
+  strengths?: string;
 }
 
 interface BondMesh {
@@ -27,7 +30,7 @@ interface BondMesh {
   color: string;
 }
 
-export function LatticeWithBondColors({ frame }: LatticeWithBondColorsProps) {
+export function LatticeWithBondColors({ frame, strengths }: LatticeWithBondColorsProps) {
   const sites = useMemo(() => frame?.lattice_sites ?? [], [frame]);
   const bonds = useMemo(() => frame?.bond_strengths ?? [], [frame]);
   const unpaired = frame?.unpaired_bond_strengths.length ?? 0;
@@ -40,6 +43,15 @@ export function LatticeWithBondColors({ frame }: LatticeWithBondColorsProps) {
       (Math.min(...xs) + Math.max(...xs)) / 2,
       (Math.min(...ys) + Math.max(...ys)) / 2,
     ] as const;
+  }, [sites]);
+
+  // Far enough back to see the whole lattice, however long.
+  const camera = useMemo<[number, number, number]>(() => {
+    const across = (v: number[]) => (v.length > 0 ? Math.max(...v) - Math.min(...v) : 0);
+    // The panel is wider than high.
+    const extent = Math.max(across(sites.map((s) => s.x)) / 1.3, across(sites.map((s) => s.y)));
+    const back = Math.max(1, (extent + 1) / 9);
+    return [3 * back, 3 * back, 10 * back];
   }, [sites]);
 
   const bondMeshes = useMemo<BondMesh[]>(() => {
@@ -57,7 +69,7 @@ export function LatticeWithBondColors({ frame }: LatticeWithBondColorsProps) {
       const euler = new THREE.Euler().setFromQuaternion(
         new THREE.Quaternion().setFromUnitVectors(up, dir.clone().normalize()),
       );
-      const t = (b.strength - minS) / span;
+      const t = onLinearScale(b.strength, minS, minS + span);
       const color = new THREE.Color().setHSL(0.66 - 0.66 * t, 0.7, 0.55); // blue weak → red strong
       return [
         {
@@ -79,13 +91,14 @@ export function LatticeWithBondColors({ frame }: LatticeWithBondColorsProps) {
       caption={
         <>
           {sites.length} sites · {bondMeshes.length} bonds drawn
+          {strengths ? ` · colour: ${strengths}` : ""}
           {unpaired > 0 ? ` · ${unpaired} bond strengths without endpoints (not drawn)` : ""}
         </>
       }
     >
       <WebGLGate title="Lattice bonds (3D)">
         <Canvas
-          camera={{ position: [3, 3, 10], fov: 45 }}
+          camera={{ position: camera, fov: 45, far: 5000 }}
           dpr={[1, 1.5]}
           style={{ width: "100%", height: "100%" }}
         >
@@ -95,7 +108,7 @@ export function LatticeWithBondColors({ frame }: LatticeWithBondColorsProps) {
             <mesh key={s.index} position={[s.x - centre[0], s.y - centre[1], s.z]}>
               <sphereGeometry args={[0.18, 18, 14]} />
               <meshStandardMaterial
-                color={s.spin === null ? "#94a3b8" : s.spin > 0 ? "#fbbf24" : "#3b82f6"}
+                color={!s.spin ? "#94a3b8" : s.spin > 0 ? "#fbbf24" : "#3b82f6"}
               />
             </mesh>
           ))}

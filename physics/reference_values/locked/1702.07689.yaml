@@ -1,0 +1,79 @@
+# Locked: SHA256SUMS pins this file, and each value has its record in
+# backend/tests/data/citations.json. physics/reference_values/README.md says how to change one.
+paper: "1702.07689"
+title: "Gauss-Bonnet Chern-Simons gravitational wave leptogenesis"
+read: "v1, PDF and TeX source from export.arxiv.org, 2026-12-22"
+values:
+  gb_coefficient:
+    value: "1/2"
+    unit: "1"
+    mass_dimension: 0
+    tolerance: 0
+    printed: "A± ≡ 1 − H ξ̇/(2 M_P²) ∓ …"
+    where: "Eq. (4), p. 1"
+    says: "Coefficient of H ξ̇/M_P² in 1 − A for the coupling −(1/16) ξ R²_GB of Eq. (2)."
+  cs_coefficient:
+    value: "1/2"
+    unit: "1"
+    mass_dimension: 0
+    tolerance: 0
+    printed: "A± ≡ … ∓ (k/a) ϑ̇/(2 M_P²)"
+    where: "Eq. (4), p. 1"
+    says: "Coefficient of (k/a) ϑ̇/M_P² in 1 − A⁺ for the coupling (1/16) ϑ RR̃ of Eq. (2)."
+  speed_without_gb:
+    value: "1"
+    unit: "1"
+    mass_dimension: 0
+    tolerance: 0
+    printed: "B±/A± = 1 identically"
+    where: "Sec. after Eq. (4), p. 2"
+    says: "Without the Gauss-Bonnet term the tensor speed is 1, with or without Chern-Simons."
+  even_coupling_slope:
+    value: "0"
+    unit: "1"
+    mass_dimension: 0
+    tolerance: 1.0e-12
+    printed: "ξ(φ) is an even function as required"
+    reading: "the slope of an even function at 0"
+    where: "Sec. after Eq. (6), p. 2"
+    says: "ξ is even, so its slope at φ = 0 vanishes."
+  decay_constant:
+    value: "8.7"
+    unit: "M_Pl"
+    mass_dimension: 1
+    tolerance: 0
+    printed: "f = 8.7 M_P"
+    where: "Sec. Benchmark scenario, p. 2, and Fig. 1"
+    says: "The benchmark axion decay constant (an input of the paper)."
+  scalar_amplitude:
+    value: "2.207e-9"
+    unit: "1"
+    mass_dimension: 0
+    tolerance: 0
+    printed: "A_s = 2.207 × 10⁻⁹"
+    where: "Sec. Benchmark scenario, p. 2, and Fig. 1"
+    says: "The scalar amplitude that fixes Λ (an input of the paper, from Planck 2015)."
+  efolds:
+    value: "60"
+    unit: "1"
+    mass_dimension: 0
+    tolerance: 0
+    printed: "N_e = 60"
+    where: "Sec. Benchmark scenario, p. 2, and Fig. 1"
+    says: "E-folds between the pivot and the end of inflation (an input of the paper)."
+  spectral_index:
+    value: "0.9652"
+    unit: "1"
+    mass_dimension: 0
+    tolerance: 5.18e-5
+    printed: "n_s = 0.9652"
+    where: "Sec. Benchmark scenario, p. 2"
+    says: "Scalar spectral index at f = 8.7 M_P, N_e = 60 without the Gauss-Bonnet term. The tolerance is half of the last printed digit."
+  sphaleron_ratio:
+    value: "-28/79"
+    unit: "1"
+    mass_dimension: 0
+    tolerance: 0
+    printed: "n_B/n_L = −28/79"
+    where: "Sec. after Eq. (20), p. 4"
+    says: "Baryon number made from a lepton number by the sphalerons."

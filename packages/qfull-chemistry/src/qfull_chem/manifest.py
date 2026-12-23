@@ -38,8 +38,8 @@ class MoleculeDefaults(BaseModel):
     notes: str = ""
 
 
-# Geometry strings are PySCF-format. Bond lengths are equilibrium
-# values from standard sources (NIST CCCBDB / Reiher 2017).
+# Geometry strings are PySCF-format. The bond lengths are this package's
+# choice, near equilibrium, and are not cited from a source.
 MOLECULE_REGISTRY: dict[str, MoleculeDefaults] = {
     "H2": MoleculeDefaults(
         geometry="H 0 0 0; H 0 0 0.74",
@@ -113,9 +113,15 @@ class ChemistryProblem(BaseModel):
     def _resolve_defaults(self) -> ChemistryProblem:
         defaults = MOLECULE_REGISTRY.get(self.molecule)
         if defaults is not None:
+            # The registered active space is all of the registered molecule. In another basis
+            # or charge it would leave out electrons or orbitals nobody asked to leave out.
+            registered = (
+                (self.basis or defaults.basis).lower() == defaults.basis
+                and self.geometry in (None, defaults.geometry) and self.charge == self.spin == 0
+            )
             if self.basis is None:
                 object.__setattr__(self, "basis", defaults.basis)
-            if self.active_space is None:
+            if self.active_space is None and registered:
                 object.__setattr__(self, "active_space", defaults.active_space)
             if self.reference is None:
                 object.__setattr__(self, "reference", defaults.reference)
@@ -137,6 +143,11 @@ class ChemistryProblem(BaseModel):
                 raise ValueError(msg)
         if self.reference is None:
             object.__setattr__(self, "reference", "FCI")
+        if self.active_space is not None:
+            electrons, orbitals = self.active_space
+            if orbitals < 1 or not 1 <= electrons <= 2 * orbitals:
+                msg = "active_space is (electrons, orbitals): 1 to 2 * orbitals electrons in at least 1 orbital"
+                raise ValueError(msg)
         if self.molecule == "FeMoco_toy" and self.fcidump_path is None:
             # We don't *require* a path during planning, but the
             # classical path will refuse to run without one. Surface

@@ -85,6 +85,7 @@ export async function getManifest(
   }
 }
 
+/** @endpoint GET /api/qcompass/domains/{domain}/runs/{id}/visualization */
 export async function getDomainTimeline(
   domain: VisualizationDomain,
   runId: string,

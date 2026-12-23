@@ -8,10 +8,10 @@ export interface AmoDomainLayoutProps {
   frames: AmoFrame[];
 }
 
-export function AmoDomainLayout({ frame }: AmoDomainLayoutProps) {
+export function AmoDomainLayout({ manifest, frame }: AmoDomainLayoutProps) {
   return (
     <>
-      <AtomArray3D frame={frame} />
+      <AtomArray3D frame={frame} lengths={manifest.metadata.labels?.positions} />
       <BlockadeCorrelations frame={frame} />
     </>
   );

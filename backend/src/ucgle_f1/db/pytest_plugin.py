@@ -34,7 +34,7 @@ _TEST_TABLES = (
 
 # Tables the library-package stores write (qcompass-router, qcompass-bench).
 PACKAGE_TABLES = (
-    "public.router_calibration_daily", "public.router_calibration_devices",
+    "public.router_calibration_daily", "public.router_calibration_devices", "public.router_calibration_raw",
     "public.router_pricing_cache", "public.router_free_tier_ledger", "public.bench_runs",
 )
 

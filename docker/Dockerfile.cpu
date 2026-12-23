@@ -18,6 +18,9 @@
 # Build from the repository root:
 #   docker build -f docker/Dockerfile.cpu --target api    -t qcompass-api .
 #   docker build -f docker/Dockerfile.cpu --target worker -t qcompass-worker .
+# The worker of the class `qpu` also has every provider SDK (P2-01):
+#   docker build -f docker/Dockerfile.cpu --target worker \
+#     --build-arg QPU="--extra qpu" -t qcompass-worker-qpu .
 
 ARG PYTHON_IMAGE=python:3.12.15-slim-bookworm@sha256:6a0e06f5ba0b373d051aabd3fffb9b873f27f9a2a3a14bcbe37dee6f0e3bbc70
 ARG UV_IMAGE=astral/uv:0.11.32@sha256:df4cae8f3a96d175e2e5f992e597550000edbe78fdc2594d5cd8de1a217f504c
@@ -33,16 +36,20 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     UV_PYTHON_DOWNLOADS=never \
     UV_PROJECT_ENVIRONMENT=/opt/qcompass/.venv
 # No system packages: every locked dependency ships a manylinux/pure-Python
-# wheel (the one sdist, antlr4-python3-runtime, is pure Python), and the
+# wheel (the one sdist, progressbar, is pure Python), and the
 # numerical wheels vendor their own BLAS/OpenMP runtimes.
 WORKDIR /opt/qcompass
-COPY pyproject.toml uv.lock README.md ./
+COPY pyproject.toml uv.lock README.md NOTICE ./
 COPY backend backend
 COPY packages packages
 COPY workers workers
 COPY supabase/migrations supabase/migrations
 # The API, the worker and every domain plugin, without dev tooling.
-RUN uv sync --frozen --no-dev --all-packages --extra qcompass --extra viz \
+# NumbaQuadpack, which the ulysses wheel brings along, states no licence (NOTICE).
+ARG QPU=
+RUN uv sync --frozen --no-dev --all-packages --extra qcompass --extra viz --extra boltzmann --extra cosmo --extra ft --extra tn --extra afqmc \
+    --extra transforms ${QPU} \
+    && rm -r /opt/qcompass/.venv/lib/python3.12/site-packages/NumbaQuadpack \
     && rm -rf /root/.cache
 
 # ── runtime: no compilers, unprivileged user ─────────────────────────
@@ -70,6 +77,7 @@ ENV PATH=/opt/qcompass/.venv/bin:$PATH \
     PYTHONUNBUFFERED=1 \
     HOME=/var/lib/qcompass \
     QCOMPASS_ENV=production \
+    QDK_PYTHON_TELEMETRY=none \
     UCGLE_F1_STATE_DIR=/var/lib/qcompass \
     UCGLE_F1_ARTIFACTS=/var/lib/qcompass/artifacts \
     QCOMPASS_PRICING_CACHE=/var/lib/qcompass/pricing \

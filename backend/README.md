@@ -17,8 +17,8 @@ React project.
 | M2 | `ucgle_f1.m2_scalar`       | Scalar EOM (sympy → JAX / numpy)                  |
 | M3 | `ucgle_f1.m3_modes`        | Chiral tensor modes + F_GB (diffrax, Bogoliubov)  |
 | M4 | `ucgle_f1.m4_anomaly`      | ⟨RR̃⟩ → ΔN_L (adiabatic subtraction)              |
-| M5 | `ucgle_f1.m5_boltzmann`    | ULYSSES bridge → η_B                              |
-| M6 | `ucgle_f1.m6_gw`           | SGWB + interferometry (cosmoGW/PTAfast/GWBird)    |
+| M5 | `ucgle_f1.m5_boltzmann`    | ΔN_L → η_B with ULYSSES (extra `boltzmann`)       |
+| M6 | `ucgle_f1.m6_gw`           | h²Ω_gw(f), χ(f), detectors, tensor CMB (CAMB)     |
 | M7 | `ucgle_f1.m7_infer`        | Hydra/OmegaConf configs + Cobaya/bilby inference  |
 | M8 | `ucgle_f1.m8_agent`        | Agent orchestrator (FastAPI + MCP tools)          |
 
@@ -42,22 +42,25 @@ Heavy optional backends (`ulysses`, `camb`, …) are pulled in by extras — see
 `pyproject.toml`. Some backends are not installed by any extra (PLAN R11; see
 `docs/qcompass/optional-backends.md`):
 
-- CosmoGW and PTAfast (GPL code) and Cobaya (requires GPL py-bobyqa). Their
-  separate-process runners are delivered by P1-06 and P1-09. Until then the
-  soft imports stay: if you install CosmoGW or cobaya yourself, it is imported
-  into your own process.
-- classy (CLASS): no licence is granted on PyPI or in its repository. Nothing
-  imports it.
+- CosmoGW (GPL), PTAfast and GWBird (both need GPL healpy) and PyTransport
+  (GPL source files) run as separate processes under `gpl-runners/`; the
+  engine computes with the table they produced and never imports them.
+- Cobaya requires GPL py-bobyqa. Its separate-process runner is delivered by
+  P1-09. Until then the soft import stays: if you install cobaya yourself, it
+  is imported into your own process.
+- classy (CLASS): LGPL since 3.4.5.0, without a Linux wheel. Nothing imports
+  it; CAMB gives the tensor CMB spectra.
 - The vLLM server runs as its own process; the `vllm` provider reaches it over
   HTTP at `$VLLM_URL`.
 
 ## Audit invariants
 
-- **S1–S15** live under `backend/audit/physics/` — one pytest file
-  exercises every check through the full M1–M7 pipeline. Tests
-  assert that the audit harness is structurally well-formed (verdicts
-  are valid literals, references resolve against the shipped
-  bibliography); a `FAIL` verdict is the harness telling the agent
+- **S1–S15** are computed by `src/ucgle_f1/m7_infer/audit.py` for every run.
+  Each compares the run with something it was not computed from, and can
+  fail (`tests/unit/test_strict_checks.py`). On the shipped configuration
+  S6, S8, S9, S11 and S14 fail, each with its reason in the notes.
+  `backend/audit/physics/` runs them through the full M1–M7 pipeline and
+  is frozen (`golden.lock`). A `FAIL` verdict tells the agent
   that its run does not meet that check — it is
   part of normal operation, not a bug.
 - **A1–A6** live under `backend/audit/agent/` — agent-orchestrator
@@ -87,6 +90,27 @@ baryon asymmetry (Planck 2018, [1807.06209](https://arxiv.org/abs/1807.06209)),
 not a Kawai–Kim prediction: V2 gives no η_B value. The smoke-test
 configurations in `backend/configs/` use `precision='fast'` so tests
 complete in CI budget; use `high` for the widest k band.
+
+### Uncertainty budget
+
+`RunResult.eta_B.budget` is computed in every run, relative to η_B, and η_B is
+refused above 0.5 %. `eta_B.budget_components` lists what it adds up from: the
+k grid and the background halved, tolerances ten times looser, V3's minimal
+against its adiabatic subtraction, the washout, and the inputs. A component
+that could not be computed is `null`, and so is the total. On the shipped
+configuration the total is 9.7×10⁵ at `fast`, 886 at `standard` and 3.0 at
+`high` (`docs/build/evidence/P1-07.md`).
+
+An input counts as exact unless the configuration states its uncertainty, one
+standard deviation in the input's own unit:
+
+```json
+"inputUncertainties": {"reheating.T_reh_GeV": 1e7, "potential.params.f": 1e17}
+```
+
+The run then draws those inputs 16 times. `couplings.{xi,theta_grav,f_a,M1}`,
+`reheating.T_reh_GeV` and the potential's own parameters are accepted. A stated
+parameter of the potential, or ξ, costs 16 more solutions of M4's band.
 
 ## Agent orchestrator (M8)
 

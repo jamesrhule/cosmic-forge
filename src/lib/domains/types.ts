@@ -241,6 +241,19 @@ export interface ParticleObservable {
   /** The engine's own word: "ok" or "unavailable". */
   status?: string | null;
   notes?: string | null;
+  /** One entry per published value of this observable (`m8_agent/comparisons.py`). */
+  comparisons?: LiteratureComparison[] | null;
+}
+
+/** The distance of an observable from one published value, or why there is none. */
+export interface LiteratureComparison {
+  source_label: string;
+  arxiv_id: string;
+  /** Run minus published value, in the observable's units. */
+  delta?: number | null;
+  /** |delta| over the combined standard deviation. */
+  sigma?: number | null;
+  reason?: string | null;
 }
 
 /** An energy as the engine reports it (`qcompass_core.wire.EnergiesWire`). */
@@ -253,6 +266,10 @@ export interface RunEnergies {
   classical_note?: string | null;
   quantum_energy?: number | null;
   quantum_note?: string | null;
+  /** Quantum minus classical energy. */
+  difference?: number | null;
+  /** |difference| at most 1.6 mHa; absent for an energy that is not in hartree. */
+  within_chemical_accuracy?: boolean | null;
 }
 
 export interface ResultQuantity {
@@ -278,27 +295,6 @@ export type RunEvent =
   | { type: "log"; runId: string; level: "info" | "warn" | "error"; message: string }
   | { type: "result"; runId: string; payload: DomainRunResult }
   | { type: "error"; runId: string; message: string };
-
-// ─── Visualization timeline (msgpack-friendly) ────────────────────
-export interface VisualizationFrame {
-  tau: number;
-  /** Per-domain payload — numbers and arrays only, no strings/nulls. */
-  data: Record<string, unknown>;
-}
-
-export interface VisualizationTimeline {
-  runId: string;
-  domain: DomainId;
-  frames: VisualizationFrame[];
-  active_terms: string[];
-  /** [min τ, max τ] of the frames; `null` when there are no frames to read it from. */
-  tau_range: [number, number] | null;
-  panelGroupId: string;
-  /** R7 (B2): the frames are synthetic, not computed from the run. */
-  synthetic?: boolean;
-  /** Where the frames come from (the API's `source`, e.g. "synthetic-bake"). */
-  source?: string;
-}
 
 /* ─────────────────────────────────────────────────────────────────────
  * Re-exports for the cosmology adapter

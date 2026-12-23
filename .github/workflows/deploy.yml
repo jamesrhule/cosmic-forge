@@ -352,6 +352,122 @@ jobs:
             --project "$GCP_PROJECT_ID" --region "$GCP_REGION" --quiet
           echo "### GPU worker (${TARGET_ENV}): deployed, at least ${GPU_MIN_INSTANCES} running" >> "$GITHUB_STEP_SUMMARY"
 
+  # The worker for quantum providers, apart from the API for the same reasons,
+  # and only while QPU_MIN_INSTANCES is above 0: an instance is always on.
+  gcp-qpu:
+    name: cloud run QPU worker (${{ inputs.environment || (startsWith(github.ref, 'refs/tags/') && 'production') || 'staging' }})
+    needs: [gcp]
+    if: >-
+      ${{ !cancelled() && needs.gcp.result == 'success' && needs.gcp.outputs.ready == 'true'
+      && ((inputs.environment || (startsWith(github.ref, 'refs/tags/') && 'production') || 'staging') == 'staging'
+      || ((inputs.environment || (startsWith(github.ref, 'refs/tags/') && 'production') || 'staging') == 'production'
+      && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/qcompass-v')))) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    environment: ${{ inputs.environment || (startsWith(github.ref, 'refs/tags/') && 'production') || 'staging' }}
+    permissions:
+      contents: read
+      id-token: write # Workload Identity Federation
+    steps:
+      # Case-sensitive repeat of the job's `if` (see the top of this file).
+      - name: production only from main or a qcompass-v tag
+        run: |
+          if [ "$TARGET_ENV" != staging ] \
+            && [ "$GITHUB_REF" != refs/heads/main ] \
+            && [[ "$GITHUB_REF" != refs/tags/qcompass-v* ]]; then
+            echo "::error::${TARGET_ENV} deploys only from refs/heads/main or refs/tags/qcompass-v* (exact case), not ${GITHUB_REF}"
+            exit 1
+          fi
+
+      # A step, not the job's `if`: that cannot read an environment's variables.
+      - name: is a QPU worker wanted
+        id: qpu
+        env:
+          QPU_MIN_INSTANCES: ${{ vars.QPU_MIN_INSTANCES || '0' }}
+        run: |
+          if ! [[ "$QPU_MIN_INSTANCES" =~ ^[0-9]+$ ]]; then
+            echo "::error::QPU_MIN_INSTANCES must be a whole number"
+            exit 1
+          fi
+          if [ "$QPU_MIN_INSTANCES" -eq 0 ]; then
+            echo "wanted=false" >> "$GITHUB_OUTPUT"
+            echo "### QPU worker (${TARGET_ENV}): not built or deployed (QPU_MIN_INSTANCES is 0)" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "wanted=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
+
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+
+      # As for the GPU worker: at 0 an earlier deploy's instance is stopped.
+      - name: stop a QPU worker left by an earlier deploy
+        if: steps.qpu.outputs.wanted == 'false'
+        env:
+          GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
+          GCP_REGION: ${{ secrets.GCP_REGION }}
+        run: |
+          found="$(gcloud run services list --project "$GCP_PROJECT_ID" --region "$GCP_REGION" \
+            --filter 'metadata.name=qcompass-worker-qpu' --format 'value(metadata.name)')"
+          if [ -n "$found" ]; then
+            gcloud run services update qcompass-worker-qpu --min-instances 0 \
+              --project "$GCP_PROJECT_ID" --region "$GCP_REGION" --quiet
+            echo "The existing QPU worker is set to 0 instances." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: build, push and deploy the QPU worker
+        if: steps.qpu.outputs.wanted == 'true'
+        env:
+          QCOMPASS_ENV: ${{ env.TARGET_ENV }}
+          GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
+          GCP_REGION: ${{ secrets.GCP_REGION }}
+          GCP_SERVICE_ACCOUNT: ${{ secrets.GCP_SERVICE_ACCOUNT }}
+          QPU_MIN_INSTANCES: ${{ vars.QPU_MIN_INSTANCES }}
+          QCOMPASS_MAX_LIVE_SPEND_USD: ${{ vars.QCOMPASS_MAX_LIVE_SPEND_USD || '0' }}
+          QCOMPASS_FREE_PLAN_PROVIDERS: ${{ vars.QCOMPASS_FREE_PLAN_PROVIDERS }}
+        run: |
+          max="$(sed -n 's/.*maxScale: "\([0-9]*\)".*/\1/p' deploy/qcompass-worker-qpu.yaml)"
+          if ! [ "$QPU_MIN_INSTANCES" -le "$max" ]; then
+            echo "::error::QPU_MIN_INSTANCES is ${QPU_MIN_INSTANCES}, but maxScale in deploy/qcompass-worker-qpu.yaml is ${max:-missing}"
+            exit 1
+          fi
+          if ! [[ "$QCOMPASS_MAX_LIVE_SPEND_USD" =~ ^[0-9]+(\.[0-9]+)?$ && "$QCOMPASS_FREE_PLAN_PROVIDERS" =~ ^[a-z,\ ]*$ ]]; then
+            echo "::error::QCOMPASS_MAX_LIVE_SPEND_USD must be an amount in USD and QCOMPASS_FREE_PLAN_PROVIDERS a list of names"
+            exit 1
+          fi
+          # Only the names of the secrets are read here. Cloud Run refuses a service
+          # that names one Secret Manager does not have.
+          : > provider-keys.yaml
+          present=()
+          for name in IBM_QUANTUM_TOKEN IBM_QUANTUM_INSTANCE AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_REGION \
+            AZURE_QUANTUM_SUBSCRIPTION_ID AZURE_QUANTUM_RESOURCE_GROUP AZURE_QUANTUM_WORKSPACE AZURE_QUANTUM_LOCATION \
+            AZURE_CLIENT_ID AZURE_TENANT_ID AZURE_CLIENT_SECRET IONQ_API_KEY IQM_TOKEN IQM_SERVER_URL \
+            PASQAL_PROJECT_ID PASQAL_USERNAME PASQAL_PASSWORD; do
+            if gcloud secrets describe "$name" --project "$GCP_PROJECT_ID" >/dev/null 2>&1; then
+              present+=("$name")
+              printf '            - name: %s\n              valueFrom:\n                secretKeyRef:\n                  name: %s\n                  key: latest\n' \
+                "$name" "$name" >> provider-keys.yaml
+            fi
+          done
+          gcloud auth configure-docker "${GCP_REGION}-docker.pkg.dev" --quiet
+          export IMAGE="${GCP_REGION}-docker.pkg.dev/${GCP_PROJECT_ID}/qcompass/qcompass-worker:qpu-${GITHUB_SHA::12}"
+          docker build -f docker/Dockerfile.cpu --target worker --build-arg QPU="--extra qpu" \
+            --build-arg "VERSION=${GITHUB_REF_NAME}" --build-arg "REVISION=${GITHUB_SHA}" -t "$IMAGE" .
+          docker push "$IMAGE"
+          sed '/# provider keys$/r provider-keys.yaml' deploy/qcompass-worker-qpu.yaml \
+            | envsubst '${IMAGE} ${GCP_SERVICE_ACCOUNT} ${QCOMPASS_ENV} ${QPU_MIN_INSTANCES} ${QCOMPASS_MAX_LIVE_SPEND_USD} ${QCOMPASS_FREE_PLAN_PROVIDERS}' \
+            > rendered-qcompass-worker-qpu.yaml
+          gcloud run services replace rendered-qcompass-worker-qpu.yaml \
+            --project "$GCP_PROJECT_ID" --region "$GCP_REGION" --quiet
+          echo "### QPU worker (${TARGET_ENV}): deployed, at least ${QPU_MIN_INSTANCES} running; provider keys: ${present[*]:-none (BLOCKED-ON-JAMES, docs/qcompass/quantum-hardware.md)}" >> "$GITHUB_STEP_SUMMARY"
+
   # SEC-M2: the workbench is built and deployed in separate jobs. The build
   # runs third-party code (vite, its plugins), so it runs in a job with no
   # environment, no secret and a read-only token, on its own runner; it hands

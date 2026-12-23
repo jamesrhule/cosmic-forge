@@ -107,6 +107,7 @@ describe("signing in when the API refuses the session Supabase still holds", () 
 
     await openLogin(href);
     expect(router.navigate).not.toHaveBeenCalled();
+    expect(await screen.findByText(/no longer accepts your session/)).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Email"), { target: { value: SESSION.user.email } });
     fireEvent.change(screen.getByLabelText("Password"), { target: { value: "long enough" } });
     fireEvent.submit(screen.getByLabelText("Password").closest("form")!);
@@ -116,6 +117,20 @@ describe("signing in when the API refuses the session Supabase still holds", () 
       to: "/domains/chemistry.molecular/runs",
       replace: true,
     });
+  });
+
+  // g1fe-same-user-signin: the same link, opened when the API is content.
+  it.each([
+    ["accepts the session", () => new Response("[]")],
+    ["can't be reached", () => Promise.reject(new TypeError("Failed to fetch"))],
+  ])("doesn't say so when the API %s", async (_, answer) => {
+    const asked = vi.fn(async () => answer());
+    vi.stubGlobal("fetch", asked);
+    await openLogin("/login?redirect=%2Fpricing&again=1");
+    await vi.waitFor(() => expect(["ready", "error"]).toContain(useAuth.getState().tenantStatus));
+    expect(asked).toHaveBeenCalled();
+    expect(screen.getByLabelText("Password")).toBeTruthy();
+    expect(screen.queryByText(/no longer accepts your session/)).toBeNull();
   });
 
   it("an ordinary visit to /login still returns a signed-in user at once", async () => {

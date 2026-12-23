@@ -5,7 +5,18 @@ from __future__ import annotations
 import importlib.util
 import os
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any, AsyncIterator, Literal, Protocol
+
+from ..._paths import safe_component, safe_join
+
+_MODELS_DIR = Path.home() / ".ucgle_f1" / "models"
+
+
+def model_file(model_id: str, suffix: str) -> Path:
+    """``<models dir>/<model id><suffix>``; ``UnsafePathError`` (a ``ValueError``)
+    for an id that is not one plain file name."""
+    return safe_join(_MODELS_DIR, safe_component(model_id, "model id") + suffix)
 
 
 @dataclass

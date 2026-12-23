@@ -5,6 +5,8 @@ export interface StreamingProgressIndicatorProps {
   status: StreamStatus;
   framesReceived: number;
   framesExpected: number | null;
+  /** Frames that never reached this page, because it or its connection was too slow. */
+  framesDropped?: number;
   className?: string;
 }
 
@@ -71,6 +73,7 @@ export function StreamingProgressIndicator({
   status,
   framesReceived,
   framesExpected,
+  framesDropped = 0,
   className,
 }: StreamingProgressIndicatorProps) {
   if (status === "idle" && framesReceived === 0) return null;
@@ -86,10 +89,11 @@ export function StreamingProgressIndicator({
     framesExpected != null ? `${framesReceived} / ${framesExpected}` : `${framesReceived}`;
 
   // Screen-reader-friendly summary; drives aria-live announcements.
+  const dropped = framesDropped > 0 ? `, ${framesDropped} dropped` : "";
   const srSummary =
     framesExpected != null
-      ? `${visual.label}: ${framesReceived} of ${framesExpected} frames received`
-      : `${visual.label}: ${framesReceived} frames received`;
+      ? `${visual.label}: ${framesReceived} of ${framesExpected} frames received${dropped}`
+      : `${visual.label}: ${framesReceived} frames received${dropped}`;
 
   return (
     <div
@@ -128,6 +132,15 @@ export function StreamingProgressIndicator({
       <span className="font-mono text-[10px] tabular-nums text-muted-foreground">
         {counterText}
       </span>
+      {framesDropped > 0 ? (
+        <span
+          className="font-mono text-[10px] tabular-nums text-muted-foreground"
+          title="This page or its connection was too slow for these frames. The run did not wait for it."
+          data-testid="stream-frames-dropped"
+        >
+          {framesDropped} dropped
+        </span>
+      ) : null}
     </div>
   );
 }

@@ -109,8 +109,8 @@ function VisualizerIndexRoute() {
 
 /**
  * `/visualizer` with `VITE_API_URL`: the signed-in tenant's cosmology runs
- * from the compute API, or an honest empty or error state. No frame counts:
- * computed runs have no baked six-panel timeline until P4-04.
+ * from the compute API, or an honest empty or error state. A completed run's
+ * timeline is baked from its own numbers; its page says so when there is none.
  */
 function ApiRunIndex({
   runs,
@@ -129,8 +129,8 @@ function ApiRunIndex({
       <div className="mb-6">
         <h1 className="text-lg font-semibold tracking-tight">Visualizer — your cosmology runs</h1>
         <p className="text-xs text-muted-foreground">
-          Runs from the compute API. Six-panel timelines for computed runs arrive with P4-04; the
-          bundled demo runs are not listed in this build.
+          Runs from the compute API. Each completed run’s six panels show what the engine computed
+          for it; the bundled demo runs are not listed in this build.
         </p>
       </div>
       {runs.state === "loading" && (
@@ -169,7 +169,11 @@ function ApiRunIndex({
                   <div>
                     {r.status} · {new Date(r.created_at).toLocaleString()}
                   </div>
-                  <div>No six-panel timeline yet (P4-04)</div>
+                  {r.status === "failed" ? (
+                    <div>No timeline: the run did not complete</div>
+                  ) : r.status !== "completed" ? (
+                    <div>No timeline until the run is complete</div>
+                  ) : null}
                   {r.synthetic === true && <SyntheticBadge />}
                 </CardContent>
               </Card>

@@ -36,15 +36,16 @@ export interface ActionsRailProps {
   onLoadConfig: (next: RunConfig) => void;
 }
 
-/**
- * A run started against the compute API, as its stream reports it (P4-02).
- * `lost`: this page can't follow the run any more. That is not `failed`, which
- * only the API can say (gate-live-5).
- */
+/** A run started against the compute API, as its stream last reported it (P4-02). */
 interface LiveRun {
   runId: string;
-  status: "queued" | "running" | "completed" | "failed" | "lost";
+  status: "queued" | "running" | "completed" | "failed";
   progress: number;
+  /**
+   * This page can't follow the run any more, though it may still be going.
+   * That is not `failed`, which only the API can say (gate-live-5).
+   */
+  lost?: boolean;
   /**
    * η_B as the Python engine reports it (display only): a published value,
    * or the engine's refusal and its reason (`@/lib/etaB`).
@@ -71,14 +72,22 @@ export function ActionsRail({ config, benchmarks, canRun, onLoadConfig }: Action
   const reconnecting = useReconnecting(liveRun?.runId);
 
   // Follow an API run until it ends: the worker's events arrive over SSE.
-  const followRun = async (runId: string) => {
-    setLiveRun({ runId, status: "queued", progress: 0 });
+  // Until the first one, the run is as `last` has it: just submitted, or as it
+  // was seen when the connection was lost.
+  const followRun = async (last: LiveRun) => {
+    const { runId } = last;
+    let seen = last;
+    const show = (run: LiveRun) => {
+      seen = run;
+      setLiveRun(run);
+    };
+    show({ ...last, lost: false, message: undefined });
     try {
       for await (const ev of streamDomainRun("cosmology.ucglef1", runId)) {
         if (ev.type === "running") {
-          setLiveRun({ runId, status: "running", progress: ev.progress });
+          show({ runId, status: "running", progress: ev.progress });
         } else if (ev.type === "result") {
-          setLiveRun({
+          show({
             runId,
             status: "completed",
             progress: 1,
@@ -86,13 +95,13 @@ export function ActionsRail({ config, benchmarks, canRun, onLoadConfig }: Action
           });
           toast.success("Run completed", { description: runId });
         } else if (ev.type === "error") {
-          setLiveRun({ runId, status: "failed", progress: 0, message: ev.message });
+          show({ runId, status: "failed", progress: 0, message: ev.message });
           toast.error("Run failed", { description: ev.message });
         }
       }
     } catch (err) {
       const { description } = notifyServiceError(err, "run-stream", { extra: { runId } });
-      setLiveRun({ runId, status: "lost", progress: 0, message: description });
+      show({ ...seen, lost: true, message: description });
     }
   };
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -121,7 +130,7 @@ export function ActionsRail({ config, benchmarks, canRun, onLoadConfig }: Action
           description: `Streaming events for ${runId}…`,
         });
       }
-      if (usesApi()) void followRun(runId);
+      if (usesApi()) void followRun({ runId, status: "queued", progress: 0 });
     } catch (err) {
       const message = err instanceof Error ? err.message : "Unknown error";
       trackError("run_failed", {
@@ -179,16 +188,16 @@ export function ActionsRail({ config, benchmarks, canRun, onLoadConfig }: Action
       {liveRun && (
         <div
           data-testid="workbench-run-status"
-          data-status={liveRun.status}
+          data-status={liveRun.lost ? "lost" : liveRun.status}
           className="rounded-md border bg-card px-2 py-1.5 text-[11px] leading-snug"
         >
           <div className="flex items-center justify-between gap-2">
             <code className="truncate font-mono">{liveRun.runId}</code>
             <span className="font-medium">
-              {liveRun.status === "running"
-                ? `running ${Math.round(liveRun.progress * 100)}%`
-                : liveRun.status === "lost"
-                  ? "connection lost"
+              {liveRun.lost
+                ? "connection lost"
+                : liveRun.status === "running"
+                  ? `running ${Math.round(liveRun.progress * 100)}%`
                   : liveRun.status}
             </span>
           </div>
@@ -209,13 +218,13 @@ export function ActionsRail({ config, benchmarks, canRun, onLoadConfig }: Action
             </div>
           )}
           {liveRun.message && <div className="mt-0.5 text-destructive">{liveRun.message}</div>}
-          {liveRun.status === "lost" && (
+          {liveRun.lost && (
             <Button
               type="button"
               variant="outline"
               size="sm"
               className="mt-1 h-6 px-2 text-[11px]"
-              onClick={() => void followRun(liveRun.runId)}
+              onClick={() => void followRun(liveRun)}
             >
               Reconnect
             </Button>

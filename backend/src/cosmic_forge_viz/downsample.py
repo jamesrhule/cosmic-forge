@@ -1,7 +1,8 @@
-"""Frame-level decimation for low-bandwidth clients.
+"""Decimation: frames for low-bandwidth clients, and a run's k grid.
 
 ``downsample_indices`` is the single evenly-spaced selector; the other
-helpers are thin conveniences over it.
+helpers are thin conveniences over it. Everything here selects by index;
+nothing is averaged or interpolated.
 """
 
 from __future__ import annotations
@@ -37,6 +38,36 @@ def downsample_indices(total: int, target: int) -> list[int]:
         out.append(idx)
         last = idx
     return out
+
+
+def k_grid_indices(tachyonic: Sequence[bool], target: int) -> list[int]:
+    """Which modes of a k grid to keep: at most ``target``, unless more are pinned.
+
+    ``tachyonic[i]`` says that mode i had ω² < 0 at some time. Pinned: both ends
+    of the grid, every tachyonic mode, and the mode on each side of every
+    tachyonic band, so that the band and its edges are never thinned out. The
+    rest is spread evenly over the modes that are left (the grid is even in
+    ln k). More pinned modes than ``target`` are all kept.
+    """
+    n = len(tachyonic)
+    if n == 0 or target <= 0:
+        return []
+    if target >= n:
+        return list(range(n))
+    pinned = {0, n - 1}
+    for i, inside in enumerate(tachyonic):
+        if inside:
+            pinned.update(j for j in (i - 1, i, i + 1) if 0 <= j < n)
+    free = [i for i in range(n) if i not in pinned]
+    # Even over the whole grid first, so that what is added fills the gaps.
+    wanted = [i for i in downsample_indices(n, target) if i not in pinned]
+    room = max(0, target - len(pinned))
+    if len(wanted) > room:
+        wanted = [wanted[i] for i in downsample_indices(len(wanted), room)]
+    kept = pinned | set(wanted)
+    spare = [i for i in free if i not in kept]
+    kept.update(spare[i] for i in downsample_indices(len(spare), min(len(spare), max(0, target - len(kept)))))
+    return sorted(kept)
 
 
 def downsample_frames(frames: Sequence[T], target: int) -> list[T]:
@@ -82,6 +113,7 @@ __all__ = [
     "downsample_frames",
     "downsample_indices",
     "fps_to_target",
+    "k_grid_indices",
     "stride_decimate",
     "target_count_decimate",
 ]

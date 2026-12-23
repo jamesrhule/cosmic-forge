@@ -5,6 +5,7 @@
  * said in words, never shown as a number.
  */
 import { Button } from "@/components/ui/button";
+import { Math as TeX } from "@/components/math";
 import { Sci } from "@/components/sci";
 import type { ParticleObservable } from "@/lib/domains/types";
 
@@ -12,7 +13,9 @@ export function ObservableName({ name, o }: { name: string; o: ParticleObservabl
   return (
     <td className="px-3 py-2">
       <div className="font-medium">{name}</div>
-      <code className="text-[11px] text-muted-foreground">{o.label}</code>
+      <div className="text-xs text-muted-foreground">
+        <TeX tex={o.label} />
+      </div>
       {o.notes && <p className="max-w-xs text-[11px] text-muted-foreground">{o.notes}</p>}
     </td>
   );

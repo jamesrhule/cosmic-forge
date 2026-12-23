@@ -31,6 +31,7 @@ from ..domain import (
     ValidationReport,
 )
 from ..jobs import TERMINAL_RUN_STATUSES, JobQueue, get_queue
+from ..m7_infer.audit import OBSERVED_ETA_B
 from ..m7_infer.pipeline import RunPipeline, build_run_result  # re-exported (scan tool)
 
 _EVENT = TypeAdapter(RunEvent)
@@ -182,16 +183,8 @@ class RunRegistry:
             await asyncio.sleep(_POLL_SECONDS)
 
 
-#: The observed baryon asymmetry η_B = n_B/n_γ: an observation, never a prediction
-#: of a cited model (LEDGER, JAMES DECISION 23). Planck 2018 (arXiv:1807.06209),
-#: Table 2, TT,TE,EE+lowE+lensing: Ω_b h² = 0.02237 ± 0.00015. With
-#: η_B ≈ 273.75e-10 Ω_b h² (Fields et al., arXiv:1912.01132, Eq. A24) that is
-#: (6.12 ± 0.04)e-10; the code keeps two figures.
-OBSERVED_ETA_B = 6.1e-10
-
-
 def validation_benchmarks_for(pr) -> list[ValidationBenchmark]:  # type: ignore[no-untyped-def]
-    """The run's validation rows: η_B against the observed value (:data:`OBSERVED_ETA_B`).
+    """The run's validation rows: η_B against the observed value (``audit.OBSERVED_ETA_B``).
 
     A refused η_B (:func:`ucgle_f1.m7_infer.pipeline.eta_B_refusal`, the
     same rule ``RunResult.eta_B`` uses) yields no row: there is no observed

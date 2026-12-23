@@ -39,10 +39,10 @@ verdict = run_verdict(cutoff_days=90)
 - `qcompass[azure]` — azure-quantum
 - `qcompass[tn]` — quimb + tensornetwork
 - `qcompass[chem]` — pyscf
-- `qcompass[ft]` — placeholder (azure-quantum + QREChem +
-  TFermion ride the `[azure]` extra today; the `[ft]` slot stays
-  reserved for the Microsoft Quantum + IonQ FT toolchains as they
-  land)
+- `qcompass[ft]` — Microsoft's Quantum Resource Estimator, run on
+  your machine (`qdk`, MIT; no Azure account, telemetry switched
+  off). Fault-tolerant plans work without it, from a rough closed
+  form that they name.
 
 ## Included domains
 

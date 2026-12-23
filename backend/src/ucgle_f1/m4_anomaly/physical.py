@@ -92,9 +92,11 @@ shrinks by 7.6e-5, every mode of the ``fast`` band is inside it at T_reh
 there, under 1e-6 at any phase of the oscillation
 (``tests/unit/test_reheating_assumptions.py``). So Y_L is the
 charge at the end of inflation, diluted to T_reh. The V4 route makes the same
-step, so ``v4_rel_disagreement`` cannot see it. η_B is refused today on the
-UV band; before that refusal can lift (P1-07/P1-08), either the bracket is
-evaluated at T_reh or the lepton number is shown to be fixed earlier.
+step, so ``v4_rel_disagreement`` cannot see it. The uncertainty budget carries
+the charge lost that way (``uncertainty.charge_lost_by_reheating``), so η_B stays
+refused until either the bracket is evaluated at T_reh or the lepton number is
+shown to be fixed earlier. Neither is done: at T_reh the formula leaves almost nothing of
+this band, and we found no statement in V2 to V4 of when the charge is fixed.
 
 The energy left at τ_end bounds T_reh: (π²/30) g_* T_reh⁴ ≤ 3 H_end²
 (:func:`check_reheating_temperature`). M4 refuses a run above it.
@@ -115,6 +117,7 @@ it is, and ``m7_infer.pipeline.eta_B_refusal`` refuses η_B above 0.5 %.
 from __future__ import annotations
 
 import math
+from bisect import bisect_right
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
@@ -155,6 +158,10 @@ class TensorBackground:
     # (∝ 1/a), so the smooth g·a = f_φ H dφ/dN is splined instead.
     _s: CubicSpline = field(init=False, repr=False)
     _lnc: float = field(init=False, repr=False)
+    # ``_s`` for one point at a time (``values``): its knots, and per interval the
+    # four coefficients of the five columns, column by column.
+    _knots: list[float] = field(init=False, repr=False)
+    _pieces: list[list[float]] = field(init=False, repr=False)
 
     def __post_init__(self) -> None:
         ar = self.arrays
@@ -166,6 +173,8 @@ class TensorBackground:
         ])
         self._s = CubicSpline(N, cols, axis=0)
         self._lnc = math.log(self.c)
+        self._knots = N.tolist()
+        self._pieces = np.transpose(self._s.c, (1, 2, 0)).reshape(len(N) - 1, -1).tolist()
 
     @property
     def N_end(self) -> float:
@@ -201,16 +210,29 @@ class TensorBackground:
         g = (g a)/a with a ∝ e^N: g_N = ((ga)_N − ga)/a,
         g_NN = ((ga)_NN − 2(ga)_N + ga)/a; under a → c a, g → g/c.
         """
-        y0, y1, y2 = self._s(N), self._s(N, 1), self._s(N, 2)
-        aH = math.exp(float(y0[0]) + self._lnc)
-        aH_N = aH * float(y1[0])
-        a = math.exp(float(y0[1]) + self._lnc)
-        ga, ga1, ga2 = float(y0[2]), float(y1[2]), float(y2[2])
+        N = float(N)
+        i = min(max(bisect_right(self._knots, N) - 1, 0), len(self._pieces) - 1)
+        (h3, h2, h1, h0, a3, a2, a1, a0, g3, g2, g1, g0,
+         q3, q2, q1, q0, p3, p2, p1, p0) = self._pieces[i]
+        x = N - self._knots[i]
+        xx = x * x
+        xxx = xx * x
+        # y, y_N and y_NN of a column, term by term as scipy's PPoly adds them.
+        aH = math.exp(h0 + h1 * x + h2 * xx + h3 * xxx + self._lnc)
+        aH_N = aH * (h1 + h2 * x * 2.0 + h3 * xx * 3.0)
+        a = math.exp(a0 + a1 * x + a2 * xx + a3 * xxx + self._lnc)
+        ga = g0 + g1 * x + g2 * xx + g3 * xxx
+        ga1 = g1 + g2 * x * 2.0 + g3 * xx * 3.0
+        ga2 = g2 * 2.0 + g3 * x * 6.0
+        dT = q0 + q1 * x + q2 * xx + q3 * xxx
+        dTN = q1 + q2 * x * 2.0 + q3 * xx * 3.0
+        dTNN = q2 * 2.0 + q3 * x * 6.0
+        Dl = p0 + p1 * x + p2 * xx + p3 * xxx
+        DlN = p1 + p2 * x * 2.0 + p3 * xx * 3.0
+        DlNN = p2 * 2.0 + p3 * x * 6.0
         g, gN, gNN = ga / a, (ga1 - ga) / a, (ga2 - 2.0 * ga1 + ga) / a
         d2 = aH * aH_N
         a2 = aH * aH
-        dT, dTN, dTNN = float(y0[3]), float(y1[3]), float(y2[3])
-        Dl, DlN, DlNN = float(y0[4]), float(y1[4]), float(y2[4])
         return (a, aH, d2,
                 g, aH * gN, d2 * gN + a2 * gNN,
                 dT, aH * dTN, d2 * dTN + a2 * dTNN,
@@ -404,6 +426,15 @@ def _k_integral(k: NDArray[np.float64], per_mode: NDArray[np.float64]) -> float:
     return float(np.trapezoid(k**3 * per_mode, np.log(k)) / (2.0 * math.pi**2))
 
 
+def _told_apart(x: float, y: float) -> tuple[str, str]:
+    """x and y to three digits, or to as many as it takes for them to differ."""
+    for digits in range(3, 18):
+        a, b = f"{x:.{digits}g}", f"{y:.{digits}g}"
+        if a != b:
+            break
+    return a, b
+
+
 def check_reheating_temperature(bg: TensorBackground, T_reh: float) -> None:
     """Refuse a T_reh (M_Pl) that needs more energy than inflation leaves.
 
@@ -414,7 +445,8 @@ def check_reheating_temperature(bg: TensorBackground, T_reh: float) -> None:
     H_end = float(bg.arrays.H[-1])
     T_max = (90.0 * H_end**2 / (math.pi**2 * G_STAR_SM)) ** 0.25
     if not T_reh <= T_max:
-        msg = (f"T_reh = {T_reh * M_PL_GEV:.3g} GeV is above {T_max * M_PL_GEV:.3g} GeV, the highest "
+        asked, highest = _told_apart(T_reh * M_PL_GEV, T_max * M_PL_GEV)
+        msg = (f"T_reh = {asked} GeV is above {highest} GeV, the highest "
                "reheating temperature the energy left at the end of inflation allows "
                f"((π²/30) g* T⁴ = 3 H_end² M_Pl², g* = {G_STAR_SM:g})")
         raise ValueError(msg)

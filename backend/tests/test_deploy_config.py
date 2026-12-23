@@ -39,6 +39,7 @@ SECRETS_BY_SERVICE = {
     "qcompass-api.yaml": {"DATABASE_URL", "SUPABASE_URL"},
     "qcompass-worker-cpu.yaml": SECRET_NAMES,
     "qcompass-worker-gpu.yaml": SECRET_NAMES,
+    "qcompass-worker-qpu.yaml": SECRET_NAMES,  # and the provider keys: test_deploy_qpu_worker.py
 }
 
 
@@ -83,7 +84,7 @@ def test_cloud_run_services_are_production_safe(service: Path) -> None:
     (container,) = spec["containers"]
     assert container["image"] == "${IMAGE}"
     env = {e["name"]: e for e in container["env"]}
-    assert "QCOMPASS_DEV_ALLOW_ANONYMOUS" not in env
+    assert "QCOMPASS_DEV_ALLOW_ANONYMOUS" not in env and "QCOMPASS_ARTIFACT_DIR" not in env
     assert env["QCOMPASS_ENV"]["value"] == "${QCOMPASS_ENV}"
     expected = SECRETS_BY_SERVICE[service.name]
     for name in expected:
@@ -103,7 +104,7 @@ def test_cloud_run_services_are_production_safe(service: Path) -> None:
 
 def test_worker_services_state_the_memory_a_job_is_measured_against() -> None:
     """critic-worker-memory: the worker caps a job at what this leaves it."""
-    for name in ("qcompass-worker-cpu", "qcompass-worker-gpu"):
+    for name in ("qcompass-worker-cpu", "qcompass-worker-gpu", "qcompass-worker-qpu"):
         doc = yaml.safe_load((REPO / "deploy" / f"{name}.yaml").read_text(encoding="utf-8"))
         (container,) = doc["spec"]["template"]["spec"]["containers"]
         env = {e["name"]: e.get("value") for e in container["env"]}
@@ -114,6 +115,7 @@ def test_worker_services_poll_with_cpu_always_allocated() -> None:
     for name, classes in (
         ("qcompass-worker-cpu", "cpu"),
         ("qcompass-worker-gpu", "gpu_small,gpu_large"),
+        ("qcompass-worker-qpu", "qpu"),
     ):
         doc = yaml.safe_load((REPO / "deploy" / f"{name}.yaml").read_text(encoding="utf-8"))
         ann = doc["spec"]["template"]["metadata"]["annotations"]

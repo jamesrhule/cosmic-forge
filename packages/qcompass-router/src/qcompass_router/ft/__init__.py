@@ -3,15 +3,14 @@
 Public surface:
 
   - :class:`FaultTolerantPlan`   — vendor-neutral plan envelope.
-  - :func:`surface_code_compile` — compile a logical circuit to a
-    surface-code FT plan via Azure RE / QREChem / TFermion (soft-
-    imported) with a closed-form Litinski fallback.
-  - :data:`PINNED_TEST_VECTORS`  — canonical Azure RE outputs for
-    the FeMoco + Schwinger templates the v2 §DoD pins.
+  - :func:`surface_code_compile` — compile a logical circuit, or its counts, to
+    a surface-code FT plan with Microsoft's Quantum Resource Estimator run on
+    this machine, or with a closed form when that has no answer.
+  - :data:`PINNED_TEST_VECTORS`  — published and computed numbers for the
+    FeMoco + Schwinger templates the v2 §DoD pins, each labelled.
 
-Heavy deps (azure-quantum, QREChem, TFermion) are SOFT-IMPORTED
-so the package stays importable in environments that only need
-the closed-form path or the dataclass.
+The estimators are the M12 adapters of :mod:`qcompass_core`; the Microsoft one
+needs ``qcompass-router[ft]`` and is imported when it is asked for.
 """
 
 from __future__ import annotations

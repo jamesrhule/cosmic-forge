@@ -38,13 +38,14 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     UV_PROJECT_ENVIRONMENT=/opt/qcompass/.venv
 RUN uv python install "${PYTHON_VERSION}"
 WORKDIR /opt/qcompass
-COPY pyproject.toml uv.lock README.md ./
+COPY pyproject.toml uv.lock README.md NOTICE ./
 COPY backend backend
 COPY packages packages
 COPY workers workers
 COPY supabase/migrations supabase/migrations
-RUN uv sync --frozen --no-dev --all-packages --extra qcompass --extra viz --extra jax --extra cuda12 \
+RUN uv sync --frozen --no-dev --all-packages --extra qcompass --extra viz --extra boltzmann --extra cosmo --extra ft --extra tn --extra afqmc --extra transforms --extra jax --extra cuda12 \
         --python "${PYTHON_VERSION}" \
+    && rm -r /opt/qcompass/.venv/lib/python3.12/site-packages/NumbaQuadpack \
     && rm -rf /root/.cache
 
 # ── runtime ──────────────────────────────────────────────────────────
@@ -73,6 +74,7 @@ ENV PATH=/opt/qcompass/.venv/bin:$PATH \
     PYTHONUNBUFFERED=1 \
     HOME=/var/lib/qcompass \
     QCOMPASS_ENV=production \
+    QDK_PYTHON_TELEMETRY=none \
     UCGLE_F1_STATE_DIR=/var/lib/qcompass \
     UCGLE_F1_ARTIFACTS=/var/lib/qcompass/artifacts \
     QCOMPASS_PRICING_CACHE=/var/lib/qcompass/pricing \

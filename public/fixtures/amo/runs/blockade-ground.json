@@ -6,7 +6,25 @@
   "payload": {
     "mis_size": null,
     "prep_fidelity": 0.97,
-    "summary": "Blockade ground prep: fidelity 0.97"
+    "summary": "Blockade ground prep: fidelity 0.97",
+    "result": {
+      "instance": {
+        "problem": {
+          "kind": "rydberg_ground_state",
+          "backend_preference": "auto",
+          "shots": 1024,
+          "seed": 0,
+          "rydberg_ground_state": {
+            "L": 8,
+            "blockade_radius": 1.0,
+            "detuning": 0.0,
+            "rabi": 1.0,
+            "geometry": "chain"
+          },
+          "mis_toy": null
+        }
+      }
+    }
   },
   "provenance": {
     "classical_reference_hash": "cls-0d5f8920",
@@ -35,5 +53,13 @@
     "arxiv_reference": null
   },
   "created_at": "2026-04-28T12:43:02.380Z",
-  "synthetic": true
+  "synthetic": true,
+  "quantities": [
+    {
+      "name": "prep_fidelity",
+      "label": "Preparation fidelity",
+      "value": 0.97,
+      "units": "dimensionless"
+    }
+  ]
 }

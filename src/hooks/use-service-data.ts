@@ -9,16 +9,17 @@ import { useAuth } from "@/store/auth";
  * false while the session or the caller's tenant is still being worked out.
  * A fixture build has one constant key.
  */
-function useApiIdentity(): { ready: boolean; key: string } {
+export function useServiceIdentity(): { ready: boolean; key: string } {
   const { loading, user } = useSession();
   const tenantStatus = useAuth((s) => s.tenantStatus);
   const tenantId = useAuth((s) => s.tenantId);
+  const listings = useAuth((s) => s.listings);
   const hasKey = useAuth((s) => s.token !== null);
   if (!usesApi()) return { ready: true, key: "fixtures" };
   const caller = hasKey ? "api-key" : user?.id;
   return {
     ready: !loading && !(caller && tenantStatus === "loading"),
-    key: `${caller ?? "anonymous"}|${tenantId ?? ""}`,
+    key: `${caller ?? "anonymous"}|${tenantId ?? ""}|${listings}`,
   };
 }
 
@@ -30,8 +31,9 @@ export type ServiceData<T> =
 /**
  * Load `load()` in the browser and keep loading, loaded and failed apart
  * (gate-live-7: a failed list must never look like an empty one). It loads
- * again when `deps`, the signed-in user or the tenant change. `initial` is
- * data the route loader already has; nothing is fetched while it is set.
+ * again when `deps`, the signed-in user or the tenant change, and when the
+ * user's tenants could be listed after all. `initial` is data the route loader
+ * already has; nothing is fetched while it is set.
  */
 export function useServiceData<T>(
   load: () => Promise<T>,
@@ -39,7 +41,7 @@ export function useServiceData<T>(
   deps: DependencyList,
   initial: T | null = null,
 ): ServiceData<T> {
-  const identity = useApiIdentity();
+  const identity = useServiceIdentity();
   const [result, setResult] = useState<ServiceData<T>>({ state: "loading" });
   const [attempt, setAttempt] = useState(0);
   const retry = useCallback(() => setAttempt((n) => n + 1), []);

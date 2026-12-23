@@ -41,6 +41,7 @@ from ..domain import (
     ToolResult,
     ToolResultEvent,
 )
+from .._paths import safe_component
 from ..db.engine import DatabaseNotConfigured
 from . import mcp_server
 from .api_errors import (
@@ -49,6 +50,7 @@ from .api_errors import (
     error_response,
     install_error_handlers,
     invalid_input,
+    require_usable_json,
     status_for,
     validation_problems,
 )
@@ -121,6 +123,7 @@ def build_app() -> FastAPI:
     app.add_exception_handler(DataError, _unstorable_value)
     mount_health(app)
     app.include_router(mcp_server.build_router())
+    _mount_visualizer_reads(app)
     _mount_rest(app)
     _mount_chat(app)
     _mount_approvals(app)
@@ -128,8 +131,10 @@ def build_app() -> FastAPI:
     # PROMPT 8 v2 §A: qcompass HTTP / WS surface + scan persistence.
     # Soft-imports the route modules so a stale build still starts.
     try:
-        from . import contract_routes, qcompass_routes
+        from . import contract_routes, potential_preview, qcompass_routes, viz_routes
         qcompass_routes.mount_qcompass_routes(app)
+        viz_routes.mount_viz_routes(app)
+        potential_preview.mount_potential_preview(app)
         qcompass_routes.mount_scan_routes(app)
         contract_routes.mount_contract_routes(app)
     except ImportError:  # pragma: no cover — needs the backend's qcompass extra
@@ -145,6 +150,22 @@ def build_app() -> FastAPI:
     except Exception:  # pragma: no cover — observability is best-effort
         pass
     return app
+
+
+def _mount_visualizer_reads(app: FastAPI) -> None:
+    """P4-05. Before :func:`_mount_rest`: ``/api/runs/compare`` would otherwise be the run ``compare``."""
+    from . import detector_sensitivity
+
+    detector_sensitivity.mount_detector_routes(app)
+    try:
+        from . import run_comparison
+        run_comparison.mount_comparison_route(app)
+    except ImportError:  # pragma: no cover — needs the backend's qcompass extra
+        import logging
+
+        logging.getLogger(__name__).warning(
+            "/api/runs/compare not mounted: install ucgle_f1[qcompass]", exc_info=True,
+        )
 
 
 # ─── REST mirrors of the frontend service layer ───────────────────────
@@ -164,10 +185,9 @@ def _mount_rest(app: FastAPI) -> None:
 
     @app.get("/api/runs/{run_id}", response_model=RunResult)
     def runs(run_id: str, principal: Principal = read) -> dict:
-        try:
-            return _dispatch("get_run", {"run_id": run_id}, tenant=principal.tenant_id)
-        except ServiceError as e:
-            raise HTTPException(404, detail=e.to_dict()) from e
+        # A ServiceError's code sets the status (api_errors): 404 for a run that
+        # is not there, 422 for an id the database refuses, as on /audit.
+        return _dispatch("get_run", {"run_id": run_id}, tenant=principal.tenant_id)
 
     @app.get("/api/runs/{run_id}/audit", response_model=AuditReport)
     def audit(run_id: str, principal: Principal = read) -> dict:
@@ -178,6 +198,7 @@ def _mount_rest(app: FastAPI) -> None:
         # Delegate to start_run with the approval_token extracted from
         # a header-populated field; the frontend passes it in the body.
         from .tools.simulator import StartRunInput, start_run
+        require_usable_json(cfg)
         try:
             req = StartRunInput.model_validate({"approval_token": "", **cfg})
         except ValidationError as e:  # W1-PARAMS: a refused or missing config is 422, not 500
@@ -248,6 +269,8 @@ def _mount_models(app: FastAPI) -> None:
         dependencies=[admin],
     )
     async def _install(mid: str) -> EventSourceResponse:
+        safe_component(mid, "model id")  # before the response starts: 400, not a cut stream
+
         async def gen() -> AsyncIterator[dict]:
             async for ev in install_model(mid):
                 yield {"event": ev.type, "data": ev.model_dump_json()}

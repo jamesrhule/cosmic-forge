@@ -8,6 +8,8 @@ from typing import Any
 from .classical import compute_reference
 from .manifest import HEPProblem
 
+KERNEL = "phase1_placeholder_ionq"
+
 
 @dataclass
 class IonQOutcome:
@@ -40,7 +42,7 @@ def _run_kernel(problem: HEPProblem) -> tuple[float, dict[str, Any]]:
         raise ImportError(msg) from exc
     classical = compute_reference(problem)
     return classical["energy"], {
-        "kernel": "phase1_placeholder_ionq",
+        "kernel": KERNEL,
         "kind": problem.kind,
         "shots": problem.shots,
     }

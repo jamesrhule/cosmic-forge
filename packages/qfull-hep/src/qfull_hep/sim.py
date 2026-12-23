@@ -11,6 +11,9 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal
 
+from qcompass_core import quantum_path
+
+from . import quantum_ibm, quantum_ionq
 from .classical import compute_reference
 from .manifest import HEPProblem
 from .particle_obs import ParticleObservable, build_particle_obs
@@ -112,6 +115,7 @@ class HEPSimulation:
             else {}
         )
         particle_obs = build_particle_obs(instance.problem, classical_metadata)
+        quantum_energy = quantum_path.quantum_energy(path, metadata, quantum_energy)
         sidecar_path, provenance = self._write_provenance(
             instance,
             classical_hash=classical_hash,
@@ -137,6 +141,12 @@ class HEPSimulation:
             metadata=metadata,
             particle_obs=particle_obs,
         )
+
+    def viz_arrays(self, instance: HEPInstance, result: HEPResult) -> dict[str, Any]:
+        """What the visualizer draws of this run (``qcompass_core.viz``)."""
+        from .viz_arrays import viz_arrays
+
+        return viz_arrays(instance.problem, result)
 
     def validate(
         self, result: HEPResult, reference: float | None,
@@ -225,7 +235,11 @@ def _resolve_path(preference: str) -> PathTaken:
     if preference in {"classical", "ibm", "ionq", "scadapt_vqe"}:
         return preference  # type: ignore[return-value]
     if preference == "auto":
-        for candidate, module in (("ibm", "qiskit_aer"), ("ionq", "braket")):
+        for candidate, module, kernel in (
+            ("ibm", "qiskit_aer", quantum_ibm.KERNEL), ("ionq", "braket", quantum_ionq.KERNEL),
+        ):
+            if quantum_path.is_placeholder(kernel):  # it computes nothing (until PLAN P2-09)
+                continue
             try:
                 importlib.import_module(module)
                 return candidate  # type: ignore[return-value]

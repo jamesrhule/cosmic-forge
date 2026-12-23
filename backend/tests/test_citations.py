@@ -15,6 +15,7 @@ from that text.
 
 from __future__ import annotations
 
+import ast
 import copy
 import json
 import re
@@ -40,6 +41,24 @@ MANIFESTS = REPO / "packages/qcompass-bench/src/qcompass_bench/manifests"
 FORMULAS = "public/fixtures/formulas/F1-F7.json"
 BIBTEX = "docs/qcompass/references.bib"
 BIBLIOGRAPHY = "backend/src/ucgle_f1/m8_agent/bibliography.json"
+AUDIT = "backend/src/ucgle_f1/m7_infer/audit.py"
+
+# Fault-tolerant estimates (P2-05): the files whose numbers come out of papers, and
+# the folders whose text names papers.
+_M12 = "packages/qcompass-core/src/qcompass_core/m12_resource_estimator"
+FT_NUMBERS = [
+    "packages/qcompass-router/src/qcompass_router/ft/test_vectors.py",
+    f"{_M12}/surface_code.py",
+    f"{_M12}/counts.py",
+    f"{_M12}/_vendor/qrechem/formulas.py",
+    f"{_M12}/_vendor/tfermion/formulas.py",
+]
+FT_FOLDERS = [
+    _M12,
+    "packages/qcompass-router/src/qcompass_router/ft",
+    "packages/qfull-chemistry/src/qfull_chem/femoco_ft",
+    "packages/qfull-hep/src/qfull_hep/ft",
+]
 
 # arXiv ids (new and old style) and DOIs, anywhere in a text.
 _ID = re.compile(
@@ -124,6 +143,47 @@ def manifest_problems(file: str, text: str, record: dict[str, Any]) -> list[str]
     return problems
 
 
+def unlisted_tables(folders: Iterable[Path]) -> list[str]:
+    """Files next to the literature tables that no row check reads."""
+    known = {str(REPO / f) for pair in LITERATURE.items() for f in pair}
+    return sorted(str(p) for folder in folders for p in folder.iterdir() if str(p) not in known)
+
+
+def attached_ids(source: str) -> dict[str, set[str]]:
+    """check id -> the paper ids its function in ``audit.py`` puts on a run.
+
+    Every string in the code that is a paper id counts, wherever it is written
+    down; one outside the checks' functions is under ``""``.
+    """
+    found: dict[str, set[str]] = {}
+
+    def visit(node: ast.AST, check: str) -> None:
+        if isinstance(node, ast.FunctionDef) and (m := re.match(r"run_s(\d+)_", node.name)):
+            check = f"S{m[1]}"
+            found.setdefault(check, set())
+        if isinstance(node, ast.Constant) and isinstance(node.value, str) and ids_in(node.value) == {node.value}:
+            found.setdefault(check, set()).add(node.value)
+        for child in ast.iter_child_nodes(node):
+            visit(child, check)
+
+    visit(ast.parse(source), "")
+    return found
+
+
+def audit_problems(source: str, listed: list[dict[str, Any]], record: dict[str, Any]) -> list[str]:
+    """What stops the ids on a run's audit from being verified citations.
+
+    ``listed`` is the bibliography's ``audit`` block, which must say the same.
+    """
+    attached = attached_ids(source)
+    problems = citation_problems(AUDIT, ((check, pid) for check, ids in attached.items() for pid in ids), record)
+    block = {entry["id"]: set(entry["refs"]) for entry in listed if entry["id"].startswith("S")}
+    return problems + [
+        f"{BIBLIOGRAPHY}: audit {check} lists {sorted(block.get(check, set()))}, a run carries {sorted(ids)}"
+        for check, ids in sorted(attached.items()) if block.get(check, set()) != ids
+    ] + [f"{BIBLIOGRAPHY}: audit {check} is no check" for check in sorted(set(block) - set(attached))]
+
+
 def _load(file: str) -> Any:
     return json.loads((REPO / file).read_text(encoding="utf-8"))
 
@@ -193,12 +253,22 @@ def test_no_recorded_paper_is_unused() -> None:
 # ── What cites ────────────────────────────────────────────────────────
 
 
+def test_the_papers_behind_m5s_constants_were_read() -> None:
+    file = "backend/src/ucgle_f1/m5_boltzmann/ulysses_bridge.py"
+    cited = {("", pid) for pid in ids_in((REPO / file).read_text(encoding="utf-8"))}
+    assert len(cited) == 6 and citation_problems(file, cited, RECORD) == []
+
+
 @pytest.mark.parametrize("file", LITERATURE)
 def test_every_literature_row_is_what_its_paper_prints(file: str) -> None:
     rows = _load(file)
     assert rows, "an empty table hides the comparison"
     assert literature_problems(file, rows, RECORD) == []
     assert _load(LITERATURE[file]) == rows
+
+
+def test_there_is_no_literature_table_without_a_row_check() -> None:
+    assert unlisted_tables((REPO / f).parent for f in {k for pair in LITERATURE.items() for k in pair}) == []
 
 
 MANIFEST_FILES = sorted(str(p.relative_to(REPO)) for p in MANIFESTS.rglob("*.yaml"))
@@ -260,6 +330,30 @@ def test_every_bibliography_entry_is_the_paper_arxiv_lists() -> None:
         assert p["title"] == RECORD["papers"][p["arxivId"]]["title"], p["id"]
 
 
+def test_every_citation_on_a_run_s_audit_is_verified() -> None:
+    source = (REPO / AUDIT).read_text(encoding="utf-8")
+    assert set(attached_ids(source)) == {f"S{n}" for n in range(1, 16)}
+    assert audit_problems(source, _load(BIBLIOGRAPHY)["audit"], RECORD) == []
+
+
+@pytest.mark.parametrize("file", FT_NUMBERS)
+def test_every_paper_behind_a_fault_tolerant_number_is_verified(file: str) -> None:
+    """Until 2026-12-22 the pinned vectors named two papers that do not contain them (P2-05)."""
+    cited = {("", pid) for pid in ids_in((REPO / file).read_text(encoding="utf-8"))}
+    assert cited
+    assert citation_problems(file, cited, RECORD) == []
+
+
+def test_every_paper_the_fault_tolerant_code_names_was_looked_up() -> None:
+    files = [p for folder in FT_FOLDERS for p in (REPO / folder).rglob("*.py")]
+    assert len(files) > 10
+    unknown = {
+        str(p.relative_to(REPO)): missing
+        for p in files if (missing := sorted(ids_in(p.read_text(encoding="utf-8")) - set(RECORD["papers"])))
+    }
+    assert unknown == {}
+
+
 # ── The checks fail on what they are for ──────────────────────────────
 
 
@@ -300,6 +394,26 @@ def test_a_changed_row_fails(change: dict[str, Any], message: str) -> None:
 ])
 def test_an_unverified_manifest_citation_fails(text: str) -> None:
     assert manifest_problems("new.yaml", text, RECORD)
+
+
+def test_a_new_literature_table_fails(tmp_path: Path) -> None:
+    (tmp_path / "amo-references.json").write_text("[]")
+    assert unlisted_tables([tmp_path]) == [str(tmp_path / "amo-references.json")]
+
+
+def test_an_unverified_id_on_an_audit_check_fails() -> None:
+    """At 3accb5a either place could name the Ockham's razor paper and every test passed."""
+    source = (REPO / AUDIT).read_text(encoding="utf-8")
+    listed = _load(BIBLIOGRAPHY)["audit"]
+    s10 = 'references=["2007.08029", "1911.02657"], notes=notes,'
+    assert s10 in source
+    changed = source.replace(s10, 'references=["2007.08029", "2102.04893"], notes=notes,')
+    found = "\n".join(audit_problems(changed, listed, RECORD))
+    assert "S10 cites 2102.04893 without a recorded verification" in found and "audit S10 lists" in found
+    elsewhere = source + '\n_EXTRA = ["2007.08029"]\n'
+    assert any("text cites 2007.08029" in p for p in audit_problems(elsewhere, listed, RECORD))
+    relisted = [{**e, "refs": ["2102.04893"]} if e["id"] == "S10" else e for e in listed]
+    assert any("audit S10 lists ['2102.04893']" in p for p in audit_problems(source, relisted, RECORD))
 
 
 def test_ids_are_found_in_text() -> None:

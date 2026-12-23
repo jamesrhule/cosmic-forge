@@ -258,6 +258,11 @@ def test_openapi_document_is_valid_and_every_route_is_typed(isolated: None) -> N
                 content = responses[code].get("content", {})
                 if "text/event-stream" in content or "text/plain" in content:
                     continue
+                # A timeline's Zarr store is a file, and the document says so (P4-04).
+                if content == {"application/zip": {"schema": {"type": "string", "format": "binary"}}}:
+                    continue
+                if content == {"text/csv": {"schema": {"type": "string"}}}:  # a detector's curve (P4-05)
+                    continue
                 schema = content.get("application/json", {}).get("schema", {})
                 if not _is_typed(spec, schema):
                     untyped.append(f"{method.upper()} {path} {code}: untyped body {schema}")

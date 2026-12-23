@@ -1,27 +1,21 @@
 #!/usr/bin/env python3
-"""Backend-generated test vectors for the Configurator's two potential helpers.
+"""Backend-generated files for the Configurator's two potential helpers.
 
-Gate 1 round 4 (R4-FEOPS). The browser has a V(psi) preview
-(``src/lib/potentialEvaluator.ts``) and a custom-snippet linter
-(``src/lib/potentialValidator.ts``); both mirror backend behaviour, so both
-are tested against what the backend itself computes:
-
-- ``src/lib/__tests__/fixtures/potential-preview.m2.json``: V(psi) as M2
-  computes it (``compile_potential`` on ``Potential.engine()``, the run's own
-  GeV -> M_Pl conversion) on the preview's psi grid, for the Configurator's
-  default parameters and every other built-in parameter set the bundled
-  configs carry.
+- ``src/lib/potential-previews.json`` (P4-04): V(psi) as M2 computes it
+  (``ucgle_f1.m8_agent.potential_preview``, which the API's preview route uses)
+  for the Configurator's default parameters and every other built-in parameter
+  set the bundled configs carry. A build without the API draws these; the browser
+  evaluates no potential.
 - ``src/lib/__tests__/fixtures/potential-snippets.backend.json``: custom
   snippets (the shape cases below) with the backend parser's verdict, accept
   or refuse (``m2_scalar.potentials._custom_expr``, the parser behind every
   custom potential).
 
 ``backend/tests/test_potential_vectors.py`` recomputes both and fails when a
-committed file no longer matches the backend; the vitests
-``potentialEvaluator.test.ts`` and ``potentialValidator.test.ts`` check the
-browser against the files. A backend change therefore fails a backend test
-until this script is re-run, and the re-run fails the vitest until the
-browser follows, so the two sides cannot drift.
+committed file no longer matches the backend. The custom-snippet linter
+(``src/lib/potentialValidator.ts``, Gate 1 round 4) mirrors the backend's parser:
+``potentialValidator.test.ts`` checks it against the second file, so the two
+sides cannot drift.
 
 Usage: ``uv run python scripts/gen_potential_vectors.py [--check]``.
 """
@@ -35,21 +29,15 @@ from pathlib import Path
 from typing import Any
 
 import sympy as sp
-from ucgle_f1.domain import Potential
-from ucgle_f1.m2_scalar import compile_potential
 from ucgle_f1.m2_scalar.potentials import _custom_expr
-from ucgle_f1.m2_scalar.trajectory import potential_args
+from ucgle_f1.m8_agent.potential_preview import potential_values, psi_grid
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "src" / "lib" / "__tests__" / "fixtures"
-PREVIEW = OUT / "potential-preview.m2.json"
+PREVIEW = ROOT / "src" / "lib" / "potential-previews.json"
 SNIPPETS = OUT / "potential-snippets.backend.json"
 DEFAULTS = ROOT / "src" / "lib" / "configDefaults.json"
 FIXTURES = ROOT / "public" / "fixtures"
-
-# The preview's psi grid (potentialEvaluator.ts samplePotential: 80 points
-# on [-2, 4] M_Pl). The vitest checks the browser builds the same grid.
-PREVIEW_POINTS = 80
 
 # Shape cases for the linter. Each is a snippet the Configurator's editor can
 # hold; the backend decides the verdict. A case belongs here when its verdict
@@ -313,12 +301,28 @@ SNIPPET_CASES: list[str] = [
     "phi*'a\rb'",
     "phi + 1  # \0",
     "phi\0",
+    # W2 caps-nits: a CRLF after a backslash, in a string and in an expression.
+    "def V(x):\r\n    'a \\\r\nb'\r\n    return x**2",
+    "def V(x):\r\n    'a\r\nb'\r\n    return x**2",
+    "phi + \\\r\n    1",
+    # A tab is 8 columns and also one: two lines of a block must agree in both.
+    "def V(x):\n        'doc'\n\treturn x**2",
+    "def V(x):\n \t'doc'\n\treturn x**2",
+    "def V(x):\n\t'doc'\n        return x**2",
+    "def V(x):\n\t'doc'\n\treturn x**2",
+    "def V(x):\n \t'doc'\n \treturn x**2",
+    # An indentation split by a backslash is the first piece's.
+    "def V(x):\n    'doc'\n    \\\n  return x**2",
+    "def V(x):\n    'doc'\n  \\\n    return x**2",
+    "def V(x):\n\t'doc'\n\t\\\n  return x**2",
 ]
 
 
-# Beyond the bundled configs: a hilltop whose power is not the default and
+# Beyond the bundled configs: a natural potential with f far below M_Pl (the bundled
+# ones have the paper's f = 8.7 M_Pl), and a hilltop whose power is not the default and
 # whose width is of order M_Pl, so p and mu's conversion are both exercised.
 EXTRA_PREVIEW_CASES: list[dict[str, Any]] = [
+    {"kind": "natural", "params": {"f": 7e16, "Lambda4": 2.5e-7}},
     {"kind": "hilltop", "params": {"V0": 2e-9, "mu": 5e18, "p": 2}},
 ]
 
@@ -342,17 +346,6 @@ def _preview_cases() -> list[dict[str, Any]]:
     return cases
 
 
-def psi_grid() -> list[float]:
-    return [-2 + (i / (PREVIEW_POINTS - 1)) * 6 for i in range(PREVIEW_POINTS)]
-
-
-def m2_values(kind: str, params: dict[str, float], psi: list[float]) -> list[float]:
-    pot = Potential(kind=kind, params=params)  # type: ignore[arg-type]
-    model = compile_potential(pot)
-    args = potential_args(model, pot.engine().params)
-    return [float(model.V(x, *args)) for x in psi]
-
-
 def preview_vectors() -> dict[str, Any]:
     psi = psi_grid()
     return {
@@ -360,7 +353,7 @@ def preview_vectors() -> dict[str, Any]:
         "what": "V(psi) [M_Pl^4] as M2 computes it: compile_potential(Potential(kind, params))",
         "psi": psi,
         "cases": [
-            {**case, "V": m2_values(case["kind"], case["params"], psi)}
+            {**case, "V": potential_values(case["kind"], case["params"], psi)}
             for case in _preview_cases()
         ],
     }

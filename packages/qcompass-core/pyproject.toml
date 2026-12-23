@@ -26,9 +26,8 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-# block2 (pyblock2, GPL-3.0-only): no extra installs it (PLAN R11). The
-# separate-process DMRG runner is delivered by P2-06; until then, a pyblock2
-# you install yourself is imported into your own process by Block2Adapter.
+# block2 (GPL-3.0-only): no extra installs it (PLAN R11). Block2Adapter runs it
+# in a separate process, from gpl-runners/block2 in the repository.
 # setuptools>=84.1.0: security floor carried into the published wheel (root
 # [tool.uv] constraint-dependencies never reach it; GHSA-h35f-9h28-mq5c
 # moderate, GHSA-xmj3-9gf7-h52w low); pyscf requires setuptools unversioned.
@@ -36,11 +35,22 @@ chem = [
   "pyscf>=2.7",
   "setuptools>=84.1.0",
 ]
+# networkx: quimb's SparseOperatorBuilder.build_mpo needs it and quimb does not
+# declare it (P2-06). quimb has no `tensor` extra.
 tn = [
-  "quimb[tensor]>=1.13",
+  "quimb>=1.13",
+  "networkx>=3",
 ]
+# Leave mpi4py out of an environment with ipie unless an MPI library is there:
+# `import ipie.config` then fails.
 afqmc = [
-  "ipie",
+  "ipie>=0.7.1",
+]
+# The Microsoft Quantum Resource Estimator, run locally (P2-05; MIT, no Azure
+# account). Its telemetry is on by default: QDK_PYTHON_TELEMETRY=none is set in
+# the images and in CI. The release is pinned because its `qre` API is new.
+ft = [
+  "qdk[qre]==1.35.0",
 ]
 # Security floor carried into the published wheel (the workspace lock gets it
 # from root [tool.uv] constraint-dependencies, which wheels never see):
@@ -60,12 +70,9 @@ azure = [
   "azure-quantum>=2",
   "cryptography>=50.0.0",
 ]
-research = [
-  # QREChem and TFermion are research code with unstable APIs; keep
-  # them behind a clearly named extra so the default install stays
-  # clean. Users opt in by `pip install qcompass-core[research]` and
-  # pin SHAs in their lock file.
-]
+# Empty, kept for whoever installs it: neither QREChem nor TFermion is a
+# package. Their formulas are adapted in m12_resource_estimator/_vendor (P2-05).
+research = []
 dev = [
   "pytest>=8",
   "pytest-asyncio>=0.24",

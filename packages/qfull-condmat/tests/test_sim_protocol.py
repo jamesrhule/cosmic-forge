@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import sys
+import types
 from pathlib import Path
 
 import pytest
@@ -23,9 +25,19 @@ def test_resolve_path_classical() -> None:
     assert _resolve_path("classical", "heisenberg") == "classical"
 
 
-def test_resolve_path_hubbard_auto_falls_back() -> None:
-    # Without qiskit-aer installed, auto for hubbard → classical.
-    assert _resolve_path("auto", "hubbard") in {"ibm", "classical"}
+def test_resolve_path_hubbard_auto_falls_back(monkeypatch: pytest.MonkeyPatch) -> None:
+    """With the SDK there, "auto" still leaves a path that computes nothing alone (R7)."""
+    monkeypatch.setitem(sys.modules, "qiskit_aer", types.ModuleType("qiskit_aer"))
+    monkeypatch.setitem(sys.modules, "bloqade", types.ModuleType("bloqade"))
+    assert _resolve_path("auto", "hubbard") == "classical"
+    assert _resolve_path("auto", "heisenberg") == "classical"
+    # P2-08 gives the kernels their names, and "auto" takes them again.
+    monkeypatch.setattr("qfull_cm.quantum_ibm.KERNEL", "a-circuit")
+    monkeypatch.setattr("qfull_cm.quantum_analog.KERNEL", "a-pulse")
+    assert _resolve_path("auto", "hubbard") == "ibm"
+    assert _resolve_path("auto", "heisenberg") == "analog"
+    monkeypatch.setitem(sys.modules, "qiskit_aer", None)
+    assert _resolve_path("auto", "hubbard") == "classical"
 
 
 def test_resolve_path_unknown_raises() -> None:

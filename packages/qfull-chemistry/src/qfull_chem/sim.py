@@ -28,7 +28,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal
 
-from .classical import compute_reference
+from .classical import check_molecule, compute_reference
 from .manifest import ChemistryProblem
 from .quantum_dice import run_dice
 from .quantum_sqd import run_sqd
@@ -89,6 +89,7 @@ class ChemistrySimulation:
             )
             raise ValueError(msg)
         problem = ChemistryProblem.model_validate(manifest_obj.problem)
+        check_molecule(problem)
         run_id = f"qcchem_{secrets.token_hex(6)}"
         return ChemistryInstance(
             run_id=run_id,
@@ -129,6 +130,9 @@ class ChemistrySimulation:
             msg = f"Unknown path: {path!r}"
             raise RuntimeError(msg)
 
+        from qcompass_core import quantum_path
+
+        quantum_energy = quantum_path.quantum_energy(path, metadata, quantum_energy)
         sidecar_path, provenance = self._write_provenance(
             instance,
             classical_hash=classical_hash,
@@ -152,6 +156,12 @@ class ChemistrySimulation:
             backend_name=backend_name,
             metadata=metadata,
         )
+
+    def viz_arrays(self, instance: ChemistryInstance, result: ChemistryResult) -> dict[str, Any]:
+        """What the visualizer draws of this run (``qcompass_core.viz``)."""
+        from .viz_arrays import viz_arrays
+
+        return viz_arrays(instance.problem, result)
 
     def validate(
         self,

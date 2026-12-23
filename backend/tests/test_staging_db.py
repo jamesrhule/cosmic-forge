@@ -997,9 +997,10 @@ def test_seed_checks_the_database_before_any_auth_request(empty_database: str) -
 # ── Decision-by-build 6 (amended, R5-OPS follow-up): the forged-row gate ────
 #
 # The deploy fails only on rows the Gate 1 guards cannot have produced since
-# they exist: a forgery-only kind, or a row that existed when the guards were
-# applied (20261130102000's baseline). Rows that routine operations produce
-# after the guards are reported as counts by kind and do not fail the deploy.
+# they exist: a job under another tenant than its run, or a row that existed
+# when the guards were applied (20261130102000's baseline). Rows that routine
+# operations produce after the guards are reported as counts by kind and do
+# not fail the deploy.
 # The job log carries kinds and counts only: no user or tenant id, no slug.
 
 FORGED_GATE = "20261130102000"
@@ -1199,8 +1200,8 @@ def test_seed_refuses_a_run_planted_before_the_guards() -> None:
 
 
 def test_seed_refuses_a_job_filed_under_another_tenant_at_any_time() -> None:
-    """job_tenant_differs_from_run is forgery-only: since 20261031200100 only the API inserts
-    jobs, with its run, in one transaction; a row of that kind blocks whenever it was made."""
+    """Since 20261031200100 only the API inserts jobs, with its run, in one transaction, so no
+    routine operation makes a job_tenant_differs_from_run row; one blocks whenever it was made."""
     db = _test_db()
     sfx = uuid.uuid4().hex[:8]
     owner = _user(db, f"owner-{sfx}@example.test")
@@ -1215,3 +1216,69 @@ def test_seed_refuses_a_job_filed_under_another_tenant_at_any_time() -> None:
     assert out == _BLOCKING.format(n=1, kinds="job_tenant_differs_from_run 1") + "\n"
     assert err == _refusal(1, "job_tenant_differs_from_run 1")
     _no_ids_in(out + err, owner, victim, other, job, f"victim-{sfx}", f"other-{sfx}")
+
+
+@pytest.mark.parametrize("actions", [False, True])
+@pytest.mark.parametrize("failure", ["auth", "account", "role", "database"])
+def test_seed_reports_the_forged_row_warnings_when_a_later_step_fails(
+    failure: str, actions: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """ops5-seed-warnings: the counts went with the success message, so a seed that failed after
+    reading the report (Auth, the account, the role row) said nothing about them."""
+    db = _test_db()
+    sfx = uuid.uuid4().hex[:8]
+    ada = _user(db, f"ada-{sfx}@example.test")
+    tenant = _tenant(db, f"acme-{sfx}", ada)
+    _sql(db, "update public.tenants set subscription_tier = 'pro' where id = %s", tenant)  # billing
+    fake = FakeAuthAdmin(db, key="sb_secret_the-right-one" if failure == "auth" else SECRET_KEY)
+    if failure == "account":
+        _account(db, confirmed=False)
+    elif failure == "role":
+        def refuse(_url: str, user_id: str) -> tuple[bool, str]:
+            raise seed_mod.SeedError(seed_mod.DIFFERENT_PROJECTS)
+
+        monkeypatch.setattr(seed_mod, "grant_admin_role", refuse)
+    elif failure == "database":
+        def drop(_url: str, user_id: str) -> tuple[bool, str]:
+            raise psycopg.OperationalError("server closed the connection unexpectedly")
+
+        monkeypatch.setattr(seed_mod, "grant_admin_role", drop)
+    rc, out, err = _run(["seed-admin"], _env(db, **({"GITHUB_ACTIONS": "true"} if actions else {})), fake)
+    assert rc == 1
+    assert err.startswith("admin seed failed: ") and err.count("\n") == 1
+    warning = _WARNING.format(n=1, kinds="tenant_tier_not_free 1")
+    lines = [line for line in out.splitlines() if not line.startswith("::add-mask::")]
+    assert lines == [warning, *([f"::warning title=forged-row report::{warning}"] if actions else [])]
+    _no_ids_in(out + err, ada, tenant, f"acme-{sfx}")
+
+
+@pytest.fixture
+def plain_role() -> Iterator[tuple[str, str]]:
+    """A login that writes public.user_roles in its own right and may not assume service_role,
+    with its password: a server may ask for one, as CI's does."""
+    db, role, password = _test_db(), f"seed_plain_{uuid.uuid4().hex[:12]}", uuid.uuid4().hex
+    _sql(db, f"create role {role} login bypassrls password '{password}'")
+    _sql(db, f"grant select, insert on public.user_roles to {role}")
+    try:
+        yield role, password
+    finally:
+        _sql(db, f"drop owned by {role}")
+        _sql(db, f"drop role {role}")
+
+
+def test_the_role_row_is_written_by_the_connections_own_role_when_it_cannot_be_service_role(
+    plain_role: tuple[str, str],
+) -> None:
+    """ops5-role-test: a DATABASE_URL whose user is no member of service_role."""
+    db, (role, password) = _test_db(), plain_role
+    parts = urlsplit(db)
+    url = urlunsplit(parts._replace(netloc=f"{role}:{password}@{parts.hostname}:{parts.port}"))
+    with psycopg.connect(url) as conn, pytest.raises(psycopg.errors.InsufficientPrivilege, match="service_role"):
+        conn.execute("set local role service_role")
+    user_id = _user(db, "ada@example.test")
+    assert seed_mod.grant_admin_role(url, user_id) == (True, role)
+    assert seed_mod.grant_admin_role(url, user_id) == (False, role), "idempotent"
+    assert _sql(db, "select granted_by from public.user_roles where user_id = %s and role = 'admin'", user_id
+                ) == [(None,)]
+    # The usual connection is a member: it steps down to service_role for the insert.
+    assert seed_mod.grant_admin_role(db, user_id) == (False, "service_role")

@@ -38,6 +38,12 @@ export interface AuthState {
   tenants: Tenant[];
   tenantStatus: TenantStatus;
   tenantError: ServiceError | null;
+  /**
+   * How often a caller's tenants have been listed. A view loads its data again
+   * after each time (`useServiceData`): what it shows may be an answer from
+   * when they could not be listed.
+   */
+  listings: number;
   setToken: (token: string | null) => void;
   setTenant: (tenantId: string | null) => void;
   /** Forget the API key and everything known about the caller's tenants. */
@@ -54,6 +60,7 @@ const NO_TENANTS = {
 
 export const useAuth = create<AuthState>((set) => ({
   token: null,
+  listings: 0,
   ...NO_TENANTS,
   setToken: (token) => set({ token, ...NO_TENANTS }),
   setTenant: (tenantId) => set({ tenantId }),

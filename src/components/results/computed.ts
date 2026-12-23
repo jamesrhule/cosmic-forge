@@ -3,20 +3,20 @@
  * `quantities` (`qcompass_core.wire`), as card fields. Every value, unit and
  * caveat is the engine's; nothing is derived here (R6).
  */
-import type { ComingOnlineField } from "@/components/qcompass-coming-online-card";
+import type { ValueField } from "@/components/results/ValuesCard";
 import type { DomainRunResult } from "@/lib/domains/types";
 import { formatSci } from "@/lib/utils";
 
 const isNumber = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 
 /** The run's energy and other computed numbers as card fields. */
-export function computedFields(run: DomainRunResult): ComingOnlineField[] {
+export function computedFields(run: DomainRunResult): ValueField[] {
   return [...energyFields(run), ...quantityFields(run)];
 }
 
-function energyFields({ energies: e }: DomainRunResult): ComingOnlineField[] {
+function energyFields({ energies: e }: DomainRunResult): ValueField[] {
   if (!e) return [];
-  const fields: ComingOnlineField[] = [];
+  const fields: ValueField[] = [];
   if (isNumber(e.classical_energy)) {
     fields.push({ label: e.label, value: e.classical_energy, units: e.units });
   } else {
@@ -29,7 +29,7 @@ function energyFields({ energies: e }: DomainRunResult): ComingOnlineField[] {
   return fields;
 }
 
-export function quantityFields({ quantities }: DomainRunResult): ComingOnlineField[] {
+export function quantityFields({ quantities }: DomainRunResult): ValueField[] {
   return (quantities ?? []).map((q) => ({
     label: q.label,
     value: isNumber(q.uncertainty)

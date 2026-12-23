@@ -29,6 +29,9 @@ from collections.abc import Callable
 from typing import Any
 
 from qcompass_core import wire
+from qcompass_core.quantum_path import on_quantum_path, quantum_kernel
+
+from .comparisons import compare_energies, compare_with_literature
 
 # A caveat: the text, or a function of the problem's own block (its "syk_sparse",
 # "jt_matrix", ...) for one that depends on the input.
@@ -167,9 +170,6 @@ _OBSERVABLE_NOTES: dict[tuple[str, str], str] = {
 
 # Kernels whose numbers are generated, not computed from the problem (R7).
 _SYNTHETIC_METHODS = frozenset({"ncsm_synth"})
-# How a quantum path's stand-in kernel names itself. It computes nothing on a
-# quantum backend: most return the classical energy unchanged.
-_PLACEHOLDER_KERNEL = "phase1_placeholder"
 
 
 def _dict(obj: Any) -> dict[str, Any]:
@@ -193,20 +193,12 @@ def _joined(*sentences: str | None) -> str | None:
 
 
 def _quantum_path(result: dict[str, Any]) -> tuple[bool, bool]:
-    """Whether the run took a quantum path, and whether a quantum kernel ran there.
-
-    Fails closed (R7): a path counts as run only when its own metadata names a
-    kernel and that is no placeholder. A path that says nothing about its
-    kernel did not produce a quantum result.
-    """
-    if _text(result.get("path_taken")) in (None, "classical"):
-        return False, False
-    paths = [_dict(v) for k, v in _dict(result.get("metadata")).items() if k != "classical"]
-    kernels = [_text(p.get("kernel")) for p in paths]
-    return True, bool(kernels) and all(k and not k.startswith(_PLACEHOLDER_KERNEL) for k in kernels)
+    """Whether the run took a quantum path, and whether a quantum kernel ran there."""
+    path = result.get("path_taken")
+    return on_quantum_path(path), quantum_kernel(path, result.get("metadata")) is not None
 
 
-def _observables(kind: str | None, result: dict[str, Any]) -> dict[str, wire.ParticleObservableWire] | None:
+def _observables(short: str, kind: str | None, result: dict[str, Any]) -> dict[str, wire.ParticleObservableWire] | None:
     observables = _dict(result.get("particle_obs"))
     if not observables:
         return None
@@ -226,6 +218,10 @@ def _observables(kind: str | None, result: dict[str, Any]) -> dict[str, wire.Par
                 _text(obs.get("notes")),
                 _OBSERVABLE_NOTES.get((kind or "", name)) if _num(obs.get("value")) is not None else None,
             ),
+            comparisons=compare_with_literature(
+                short, name, system=kind, value=obs.get("value"), uncertainty=obs.get("uncertainty"),
+                units=str(obs.get("unit") or ""),
+            ),
         )
         for name, obs in observables.items()
         if isinstance(obs, dict)
@@ -233,21 +229,28 @@ def _observables(kind: str | None, result: dict[str, Any]) -> dict[str, wire.Par
 
 
 def _chemistry_note(problem: dict[str, Any], result: dict[str, Any]) -> str | None:
-    """Where the energy is not the one the problem asks for."""
-    if result.get("classical_method") == "DMRG":
+    """What computed the energy, and where it is not the one for all electrons and orbitals."""
+    classical = _dict(_dict(result.get("metadata")).get("classical"))
+    computed_by = _text(classical.get("computed_by"))
+    if result.get("classical_method") == "DMRG" and computed_by is None:  # a run from before P2-06
         return (
             "Not this molecule's energy: the DMRG path gives the solver atomic-orbital integrals, which are "
             "not orthonormal, as if they were."
         )
-    space = problem.get("active_space")
-    classical = _dict(_dict(result.get("metadata")).get("classical"))
-    full = [classical.get("n_electron"), classical.get("n_orbital")]
-    if isinstance(space, list) and None not in full and space != full:
-        return (
-            f"The active space {tuple(space)} was not applied: this is the energy of all {full[0]} electrons "
-            f"in {full[1]} orbitals."
-        )
-    return None
+    core = _dict(classical.get("core_electrons"))
+    left_out = " and ".join(f"{count} core electrons of {element}" for element, count in sorted(core.items()))
+    space, used = problem.get("active_space"), [classical.get("n_electron"), classical.get("n_orbital")]
+    frozen = isinstance(classical.get("active_space"), list)
+    ignored = not core and isinstance(space, list) and None not in used and space != used
+    return _joined(
+        f"Computed by {computed_by}" if computed_by else None,
+        f"The basis set's core potential stands for the {left_out}: this energy cannot be compared with one "
+        "for all electrons." if core else None,
+        f"{used[0]} electrons in {used[1]} active orbitals; every other orbital stays as Hartree-Fock left it."
+        if frozen else None,
+        f"The active space {tuple(space or ())} was not applied: this is the energy of all {used[0]} electrons "
+        f"in {used[1]} orbitals." if ignored else None,
+    )
 
 
 def _energies(short: str, kind: str | None, result: dict[str, Any]) -> wire.EnergiesWire | None:
@@ -262,7 +265,8 @@ def _energies(short: str, kind: str | None, result: dict[str, Any]) -> wire.Ener
         note = note(_dict(problem.get(kind or "")))
     if short == "chemistry":
         note = _chemistry_note(problem, result)
-    on_quantum_path, quantum = _quantum_path(result)
+    took_quantum_path, quantum = _quantum_path(result)
+    quantum_energy = _num(result.get("quantum_energy")) if quantum else None
     return wire.EnergiesWire(
         label=label,
         units=units,
@@ -274,10 +278,11 @@ def _energies(short: str, kind: str | None, result: dict[str, Any]) -> wire.Ener
             _text(_dict(metadata.get("classical")).get("reason")) or _text(result.get("classical_warning")),
             note if energy is not None else None,
         ),
-        quantum_energy=_num(result.get("quantum_energy")) if quantum else None,
+        quantum_energy=quantum_energy,
+        **compare_energies(quantum_energy, energy, units),
         quantum_note=(
             "The quantum path is a placeholder: nothing ran on a quantum backend, so there is no quantum result."
-            if on_quantum_path and not quantum else None
+            if took_quantum_path and not quantum else None
         ),
     )
 
@@ -299,6 +304,11 @@ def _quantities(
             uncertainty=_num(classical.get(_UNCERTAINTY_OF.get(name, ""))), note=note,
         ))
     return out or None
+
+
+def generated_numbers(method: Any) -> bool | None:
+    """True for a kernel whose numbers are generated, not computed (R7); None otherwise."""
+    return True if method in _SYNTHETIC_METHODS else None
 
 
 def result_fields(short: str, payload: dict[str, Any]) -> dict[str, Any]:
@@ -323,12 +333,12 @@ def result_fields(short: str, payload: dict[str, Any]) -> dict[str, Any]:
         warning = warning or _text(result.get("classical_warning"))
     energies = _energies(short, kind, result)
     return {
-        "particle_obs": _observables(kind, result),
+        "particle_obs": _observables(short, kind, result),
         "energies": energies,
         "quantities": _quantities(classical, energies),
         "model_domain": model_domain,
         "is_learned_hamiltonian": learned,
-        "synthetic": True if result.get("classical_method") in _SYNTHETIC_METHODS else None,
+        "synthetic": generated_numbers(result.get("classical_method")),
         "provenance": {
             "model_domain": model_domain,
             "provenance_warning": warning,
@@ -349,4 +359,4 @@ def public_payload(payload: dict[str, Any]) -> dict[str, Any]:
     return {**payload, "result": {k: v for k, v in result.items() if k != "sidecar_path"}}
 
 
-__all__ = ["public_payload", "result_fields"]
+__all__ = ["generated_numbers", "public_payload", "result_fields"]

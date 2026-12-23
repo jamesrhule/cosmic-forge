@@ -35,7 +35,9 @@
  *     h3 copies the event's headers (`setResponseHeaders`) into 2xx responses
  *     only, so the middleware also sets them on the response itself
  *     (`withSecurityHeaders`), and answers an error thrown below it with a
- *     plain 500 that carries them (Gate 1 round 5, W0-FIX3 verifier).
+ *     plain 500 that carries them (Gate 1 round 5, W0-FIX3 verifier). What
+ *     Start answers before it runs this middleware gets them in the Worker's
+ *     entry, src/server.ts.
  *   - setResponseHeaders() receives a Headers object. The locked
  *     @tanstack/start-server-core 1.167.19 iterated it with Object.entries(),
  *     which yields nothing for a Headers instance, so none of these headers
@@ -80,17 +82,21 @@ const { connectOrigins: CONNECT_ORIGINS, scriptOrigins: SCRIPT_ORIGINS } = cspSo
 // ajv's `new Function` is needed only where the RJSF configurator form can render.
 const RJSF_FORM = rjsfFormReachable(FEATURES);
 
-const securityHeadersMiddleware = createMiddleware().server(async ({ next, request }) => {
-  const cspNonce = createCspNonce();
-  const headers = securityHeaders({
+/** This build's security headers for the answer to `request`. */
+export const securityHeadersFor = (request: Request, nonce?: string): Record<string, string> =>
+  securityHeaders({
     production: PRODUCTION,
-    nonce: cspNonce,
+    nonce,
     supabaseHost: SUPABASE_HOST,
     connectOrigins: CONNECT_ORIGINS,
     scriptOrigins: SCRIPT_ORIGINS,
     rjsfForm: RJSF_FORM,
     https: new URL(request.url).protocol === "https:",
   });
+
+const securityHeadersMiddleware = createMiddleware().server(async ({ next, request }) => {
+  const cspNonce = createCspNonce();
+  const headers = securityHeadersFor(request, cspNonce);
 
   let result;
   try {

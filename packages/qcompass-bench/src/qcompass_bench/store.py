@@ -16,10 +16,14 @@ from typing import TYPE_CHECKING, Any
 
 from qcompass_core.db import engine_from_env
 from sqlalchemy import text
-from sqlalchemy.exc import ArgumentError
 
 if TYPE_CHECKING:  # pragma: no cover
     from sqlalchemy import Engine
+
+
+# How the notes of a row with a real quantum result begin. Rows recorded before
+# this note existed hold a stand-in's number and are shown without it.
+QUANTUM_KERNEL_NOTE = "quantum kernel: "
 
 
 @dataclass(frozen=True)
@@ -37,6 +41,11 @@ class BenchEntry:
     ok: bool
     notes: str = ""
 
+    @property
+    def quantum_result(self) -> float | None:
+        """``quantum_energy`` when the row names the quantum kernel that computed it."""
+        return self.quantum_energy if self.notes.startswith(QUANTUM_KERNEL_NOTE) else None
+
 
 _COLUMNS = (
     "domain, fixture, package_version, started_at, wall_seconds, "
@@ -48,14 +57,7 @@ class LeaderboardStore:
     """Append-only Postgres store for bench runs."""
 
     def __init__(self, engine: Engine | None = None) -> None:
-        if engine is None:
-            try:
-                engine = engine_from_env()
-            except ValueError:
-                # SQLAlchemy's text quotes what it took for the port, which
-                # can be the end of an unescaped password (R9).
-                raise ArgumentError("DATABASE_URL cannot be read as a URL") from None
-        self._engine = engine
+        self._engine = engine if engine is not None else engine_from_env()
 
     def record(self, entry: BenchEntry) -> int:
         started_at = entry.started_at

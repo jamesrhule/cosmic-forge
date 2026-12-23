@@ -4,8 +4,9 @@
  *
  * Accepts both wire shapes (structured and flat — see the types module)
  * and is the only place frames are reshaped. Quantities the source did
- * not provide stay `null` / empty; nothing is inferred or invented
- * (R6/R7). Only structural re-indexing happens here (array position →
+ * not provide stay `null` / empty, and an entry without the value it is
+ * about (an orbital without an occupation) is left out; nothing is inferred
+ * or invented, and a missing number is never 0 (R6/R7). Only structural re-indexing happens here (array position →
  * `index`, bare `[x, y, z]` tuples → named coordinates).
  */
 import type {
@@ -76,9 +77,9 @@ function indices(n: number): number[] {
   return Array.from({ length: n }, (_, i) => i);
 }
 
-function base(raw: Raw) {
+function base(raw: Raw, tau: number) {
   return {
-    tau: numOr(raw.tau, 0),
+    tau,
     phase: typeof raw.phase === "string" ? raw.phase : "",
     active_terms: arr(raw.active_terms).filter((t): t is string => typeof t === "string"),
     provenance_ref: typeof raw.provenance_ref === "string" ? raw.provenance_ref : null,
@@ -92,11 +93,12 @@ function chemistryOrbitals(v: unknown): ChemistryOrbital[] {
     if (typeof o === "number") {
       return [{ index: i, occupation: o, energy_hartree: null, coefficients: [] }];
     }
-    if (isObj(o)) {
+    const occupation = isObj(o) ? num(o.occupation) : null;
+    if (isObj(o) && occupation !== null) {
       return [
         {
           index: numOr(o.index, i),
-          occupation: numOr(o.occupation, 0),
+          occupation,
           energy_hartree: num(o.energy_hartree),
           coefficients: numArr(o.coefficients),
         },
@@ -107,45 +109,45 @@ function chemistryOrbitals(v: unknown): ChemistryOrbital[] {
 }
 
 function chemistrySlater(v: unknown): ChemistrySlater[] {
-  return arr(v).flatMap((d): ChemistrySlater[] =>
-    isObj(d) && typeof d.label === "string"
-      ? [{ label: d.label, weight: numOr(d.weight, 0), occupations: numArr(d.occupations) }]
-      : [],
-  );
+  return arr(v).flatMap((d): ChemistrySlater[] => {
+    const weight = isObj(d) ? num(d.weight) : null;
+    return isObj(d) && typeof d.label === "string" && weight !== null
+      ? [{ label: d.label, weight, occupations: numArr(d.occupations) }]
+      : [];
+  });
 }
 
 function chemistryTerms(v: unknown): ChemistryTerm[] {
-  return arr(v).flatMap((t): ChemistryTerm[] =>
-    isObj(t) && typeof t.label === "string"
+  return arr(v).flatMap((t): ChemistryTerm[] => {
+    const coefficient = isObj(t) ? num(t.coefficient) : null;
+    return isObj(t) && typeof t.label === "string" && coefficient !== null
       ? [
           {
             label: t.label,
-            coefficient: numOr(t.coefficient, 0),
+            coefficient,
             operator: typeof t.operator === "string" ? t.operator : "",
           },
         ]
-      : [],
-  );
+      : [];
+  });
+}
+
+/** `[x, y]`, `[x, y, z]` or `{x, y, z?}`; a planar position lies at z = 0. */
+function position(v: unknown): { x: number; y: number; z: number } | null {
+  const [x, y, z] = Array.isArray(v) ? v : isObj(v) ? [v.x, v.y, v.z] : [];
+  const [px, py] = [num(x), num(y)];
+  return px === null || py === null ? null : { x: px, y: py, z: numOr(z, 0) };
 }
 
 function condmatSites(v: unknown): CondmatLatticeSite[] {
   return arr(v).flatMap((s, i): CondmatLatticeSite[] => {
-    if (Array.isArray(s)) {
-      const [x, y, z] = s;
-      return [{ index: i, x: numOr(x, 0), y: numOr(y, 0), z: numOr(z, 0), spin: null }];
-    }
-    if (isObj(s)) {
-      return [
-        {
-          index: numOr(s.index, i),
-          x: numOr(s.x, 0),
-          y: numOr(s.y, 0),
-          z: numOr(s.z, 0),
-          spin: num(s.spin),
-        },
-      ];
-    }
-    return [];
+    const at = position(s);
+    if (!at) return [];
+    return [
+      isObj(s)
+        ? { index: numOr(s.index, i), ...at, spin: num(s.spin) }
+        : { index: i, ...at, spin: null },
+    ];
   });
 }
 
@@ -154,8 +156,9 @@ function condmatBonds(v: unknown): { paired: CondmatBond[]; unpaired: number[] }
   const unpaired: number[] = [];
   for (const b of arr(v)) {
     if (typeof b === "number" && Number.isFinite(b)) unpaired.push(b);
-    else if (isObj(b) && num(b.a) !== null && num(b.b) !== null) {
-      paired.push({ a: b.a as number, b: b.b as number, strength: numOr(b.strength, 0) });
+    else if (isObj(b)) {
+      const [i, j, strength] = [num(b.a), num(b.b), num(b.strength)];
+      if (i !== null && j !== null && strength !== null) paired.push({ a: i, b: j, strength });
     }
   }
   return { paired, unpaired };
@@ -241,11 +244,12 @@ function particleObs(v: unknown): Record<string, ParticleObservable> {
 function nuclearShells(v: unknown): NuclearShell[] {
   return arr(v).flatMap((s, i): NuclearShell[] => {
     if (typeof s === "number") return [{ shell: String(i), n: s, energy_MeV: null }];
-    if (isObj(s)) {
+    const n = isObj(s) ? num(s.n) : null;
+    if (isObj(s) && n !== null) {
       return [
         {
           shell: typeof s.shell === "string" ? s.shell : String(i),
-          n: numOr(s.n, 0),
+          n,
           energy_MeV: num(s.energy_MeV),
         },
       ];
@@ -256,35 +260,24 @@ function nuclearShells(v: unknown): NuclearShell[] {
 
 function nuclearLnv(v: unknown): NuclearLNV | null {
   if (!isObj(v)) return null;
-  return { delta_L: numOr(v.delta_L, 0), delta_B: numOr(v.delta_B, 0), rate: numOr(v.rate, 0) };
+  return { delta_L: num(v.delta_L), delta_B: num(v.delta_B), rate: num(v.rate) };
 }
 
 function amoAtoms(v: unknown): AmoAtom[] {
   return arr(v).flatMap((a, i): AmoAtom[] => {
-    if (Array.isArray(a)) {
-      const [x, y, z] = a;
-      return [{ index: i, x: numOr(x, 0), y: numOr(y, 0), z: numOr(z, 0), rydberg: null }];
-    }
-    if (isObj(a)) {
-      return [
-        {
-          index: numOr(a.index, i),
-          x: numOr(a.x, 0),
-          y: numOr(a.y, 0),
-          z: numOr(a.z, 0),
-          rydberg: typeof a.rydberg === "boolean" ? a.rydberg : null,
-        },
-      ];
-    }
-    return [];
+    const at = position(a);
+    if (!at) return [];
+    if (!isObj(a)) return [{ index: i, ...at, rydberg: null, occupation: null }];
+    const rydberg = typeof a.rydberg === "boolean" ? a.rydberg : null;
+    return [{ index: numOr(a.index, i), ...at, rydberg, occupation: num(a.occupation) }];
   });
 }
 
 function amoBlockade(v: unknown): AmoBlockade[] {
   return arr(v).flatMap((b, i): AmoBlockade[] => {
     if (typeof b === "number") return [{ atom: i, r_blockade: b }];
-    if (isObj(b)) return [{ atom: numOr(b.atom, i), r_blockade: numOr(b.r_blockade, 0) }];
-    return [];
+    const r = isObj(b) ? num(b.r_blockade) : null;
+    return isObj(b) && r !== null ? [{ atom: numOr(b.atom, i), r_blockade: r }] : [];
   });
 }
 
@@ -304,8 +297,10 @@ export function normalizeDomainFrame(
 ): VisualizationFrame | null {
   if (!isObj(raw)) return null;
   const domain = isDomainName(raw.domain) ? raw.domain : fallbackDomain;
-  if (!domain) return null;
-  const b = base(raw);
+  // A frame without a τ has no place on the time axis.
+  const tau = num(raw.tau);
+  if (!domain || tau === null) return null;
+  const b = base(raw, tau);
   switch (domain) {
     case "cosmology": {
       const modes = isObj(raw.modes) ? raw.modes : {};
@@ -320,8 +315,8 @@ export function normalizeDomainFrame(
         B_plus: numArr(raw.B_plus),
         B_minus: numArr(raw.B_minus),
         sgwb: numArr(raw.sgwb),
-        anomaly: numOr(raw.anomaly, 0),
-        lepton_flow: numOr(raw.lepton_flow, 0),
+        anomaly: num(raw.anomaly),
+        lepton_flow: num(raw.lepton_flow),
       };
     }
     case "chemistry":
@@ -352,8 +347,8 @@ export function normalizeDomainFrame(
         ...b,
         domain,
         plaquettes: hepPlaquettes(raw.plaquettes),
-        chiral_condensate: numOr(raw.chiral_condensate, 0),
-        string_tension: numOr(raw.string_tension, 0),
+        chiral_condensate: num(raw.chiral_condensate),
+        string_tension: num(raw.string_tension),
         particle_obs: particleObs(raw.particle_obs),
       };
     case "nuclear":
@@ -385,20 +380,18 @@ export function normalizeDomainFrame(
         domain,
         spectrum: numArr(raw.spectrum),
         spectral_form_factor: numArr(raw.spectral_form_factor),
-        is_learned_hamiltonian: raw.is_learned_hamiltonian === true,
+        is_learned_hamiltonian:
+          typeof raw.is_learned_hamiltonian === "boolean" ? raw.is_learned_hamiltonian : null,
         provenance_warning:
           typeof raw.provenance_warning === "string" ? raw.provenance_warning : null,
-        model_domain:
-          raw.model_domain === "JT_matrix_model" || raw.model_domain === "SYK_sparse"
-            ? raw.model_domain
-            : "toy_SYK_1+1D",
+        model_domain: typeof raw.model_domain === "string" ? raw.model_domain : null,
       };
     case "statmech":
       return {
         ...b,
         domain,
-        estimate: numOr(raw.estimate, 0),
-        sigma: numOr(raw.sigma, 0),
+        estimate: num(raw.estimate),
+        sigma: num(raw.sigma),
         truth: num(raw.truth),
         history: numArr(raw.history),
       };
@@ -422,8 +415,11 @@ export function normalizeDomainTimeline(
   const m = isObj(r.manifest) ? r.manifest : null;
   const metadata = isObj(m?.metadata) ? { ...(m?.metadata as Raw) } : {};
   if (fallback.synthetic || r.synthetic === true) metadata.synthetic = true;
-  // B2: the API names where its frames come from (e.g. "synthetic-bake").
+  // B2: the API names where its frames come from ("engine"; "synthetic-bake" until P4-04).
   if (typeof r.source === "string" && metadata.source === undefined) metadata.source = r.source;
+  // A computed run without a timeline says why (P4-04).
+  if (typeof r.detail === "string") metadata.detail = r.detail;
+  if (r.pending === true) metadata.pending = true;
   const manifest: VisualizationManifest = {
     run_id:
       typeof m?.run_id === "string"
@@ -476,7 +472,7 @@ export function domainVisualizationPath(
 /**
  * One message of the viz stream protocol: every WS message (and the
  * SSE `header` event) is an envelope `{type, seq, tau, payload}` with
- * `type` ∈ header | frame | end | error. Returns the frame for `frame`
+ * `type` ∈ header | frame | stats | end | error. Returns the frame for `frame`
  * envelopes, `"end"` for end/error, `null` to skip.
  */
 export function unwrapStreamEnvelope(
@@ -485,7 +481,7 @@ export function unwrapStreamEnvelope(
 ): DomainVisualizationFrame | "end" | null {
   if (!isObj(msg)) return null;
   if (msg.type === "end" || msg.type === "error") return "end";
-  if (msg.type === "header") return null;
+  if (msg.type === "header" || msg.type === "stats") return null;
   const raw = msg.type === "frame" ? msg.payload : msg;
   // Frames always carry τ; header-shaped payloads never do.
   if (!isObj(raw) || typeof raw.tau !== "number") return null;

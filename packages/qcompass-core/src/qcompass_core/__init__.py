@@ -12,7 +12,9 @@ Public surface
   :func:`register_provider` — M14 router.
 - :class:`FCIDUMP`, :func:`read_fcidump`, :class:`SpinHamiltonian` — M11.
 - :class:`StubEstimator`, :class:`AzureMicrosoftEstimatorAdapter`,
-  :class:`QREChemAdapter`, :class:`TFermionAdapter` — M12 adapters.
+  :class:`QREChemAdapter`, :class:`TFermionAdapter` — M12 adapters;
+  :class:`LogicalCounts`, :func:`closed_form` — their input and the estimate
+  that needs no SDK.
 - :class:`PySCFAdapter`, :class:`Block2Adapter`, :class:`QuimbAdapter`,
   :class:`IpieAdapter` — M13 adapters.
 
@@ -42,9 +44,11 @@ from .m11_hamiltonians import (
 )
 from .m12_resource_estimator import (
     AzureMicrosoftEstimatorAdapter,
+    LogicalCounts,
     QREChemAdapter,
     StubEstimator,
     TFermionAdapter,
+    closed_form,
 )
 from .m13_classical_reference import (
     Block2Adapter,
@@ -95,6 +99,7 @@ __all__ = [
     "IpieAdapter",
     "LQCDHDF5Schema",
     "LocalAerBackend",
+    "LogicalCounts",
     "Manifest",
     "ManifestValidationError",
     "ProvenanceError",
@@ -115,6 +120,7 @@ __all__ = [
     "TFermionAdapter",
     "UnknownDomainError",
     "available_backends",
+    "closed_form",
     "emit_provenance",
     "get_backend",
     "get_simulation",

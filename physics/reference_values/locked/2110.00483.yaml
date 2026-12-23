@@ -1,0 +1,14 @@
+# Locked: SHA256SUMS pins this file, and each value has its record in
+# backend/tests/data/citations.json. physics/reference_values/README.md says how to change one.
+paper: "2110.00483"
+title: "BICEP / Keck XIII: Improved Constraints on Primordial Gravitational Waves using Planck, WMAP, and BICEP/Keck Observations through the 2018 Observing Season"
+read: "PDF from export.arxiv.org, 2026-12-22"
+values:
+  r_upper_limit:
+    value: "0.036"
+    unit: "1"
+    mass_dimension: 0
+    tolerance: 0
+    printed: "r_0.05 < 0.036 at 95% confidence"
+    where: "abstract, p. 1; p. 5 places the band of natural inflation models outside the 95% contour"
+    says: "Published upper limit on the tensor-to-scalar ratio."

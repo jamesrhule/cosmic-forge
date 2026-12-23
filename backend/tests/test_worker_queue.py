@@ -202,11 +202,11 @@ def test_heartbeat_janitor_requeue_and_dead_letter() -> None:
     assert q.job_status(job.id) == "failed", "dead-lettered at max_attempts"
     with psycopg.connect(_url()) as conn:
         error = conn.execute("select error from public.jobs where id = %s", (job.id,)).fetchone()[0]
-        incidents = conn.execute(
-            "select title, body from public.system_incidents where title like %s", (f"%{job.id}%",),
-        ).fetchall()
-    assert error.startswith("dead-letter")
-    assert len(incidents) == 1 and "max_attempts=2" in incidents[0][1]
+        incidents = conn.execute("select title, body from public.system_incidents").fetchall()
+    # What happened is on the job; everyone can read the incident, so it names neither job nor run.
+    assert error == "dead-letter: lease expired after 2 attempt(s)"
+    assert len(incidents) == 1 and incidents[0][1]
+    assert str(job.id) not in str(incidents) and "run_lease" not in str(incidents)
     # A stale worker can't complete a job the janitor already failed.
     # SF2: completion names its worker and attempt.
     q.complete(job.id, worker_id="dead-worker-2", attempt=again.attempts, result={"late": True})
@@ -323,11 +323,12 @@ def test_provenance_is_a_row_and_a_run_artifacts_object(
     # The object of the attempt whose lease-checked row names it (round 3B).
     with psycopg.connect(_url()) as conn:
         job_id, attempt = conn.execute(
-            "select id::text, attempts from public.jobs where run_id = %s", (run_id,),
+            "select id::text, attempts from public.jobs where run_id = %s and kind = 'qcompass.run'", (run_id,),
         ).fetchone()
     assert row["artifact_path"] == f"run-artifacts/{run_id}/provenance-{job_id}-{attempt}.json"
     assert row["classical_reference_hash"]
-    (req,) = uploads
+    # A run also leaves its visualization source and asks for a timeline (P4-04); one record of provenance.
+    (req,) = [r for r in uploads if "/provenance-" in r.url.path]
     assert req.method == "POST"
     assert req.url.path == f"/storage/v1/object/{row['artifact_path']}"
     assert json.loads(req.content)["classical_reference_hash"] == row["classical_reference_hash"]

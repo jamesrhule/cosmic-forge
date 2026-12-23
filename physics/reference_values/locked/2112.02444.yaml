@@ -1,0 +1,23 @@
+# Locked: SHA256SUMS pins this file, and each value has its record in
+# backend/tests/data/citations.json. physics/reference_values/README.md says how to change one.
+paper: "2112.02444"
+title: "Cosmological Particle Production: A Review"
+read: "PDF from export.arxiv.org, 2026-12-22"
+values:
+  bogoliubov_norm:
+    value: "1"
+    unit: "1"
+    mass_dimension: 0
+    tolerance: 0
+    printed: "|α_k|² − |β_k|² = 1"
+    where: "Eq. (2.22), p. 6"
+    says: "Normalisation of the Bogoliubov coefficients."
+  no_creation:
+    value: "0"
+    unit: "1"
+    mass_dimension: 0
+    tolerance: 0
+    printed: "there is no particle creation, as expected"
+    reading: "|β|² without a time-dependent frequency"
+    where: "Sec. after Eq. (2.61), p. 11"
+    says: "|β|² vanishes when the potential U vanishes."

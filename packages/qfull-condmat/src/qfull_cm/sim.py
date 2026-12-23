@@ -11,6 +11,9 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal
 
+from qcompass_core import quantum_path
+
+from . import quantum_analog, quantum_ibm
 from .classical import compute_reference
 from .manifest import CondMatProblem
 from .quantum_analog import run_analog
@@ -98,6 +101,7 @@ class CondMatSimulation:
             quantum_energy = an.analog_energy
             metadata = an.metadata
 
+        quantum_energy = quantum_path.quantum_energy(path, metadata, quantum_energy)
         sidecar_path, provenance = self._write_provenance(
             instance,
             classical_hash=classical_hash,
@@ -121,6 +125,12 @@ class CondMatSimulation:
             backend_name=backend_name,
             metadata=metadata,
         )
+
+    def viz_arrays(self, instance: CondMatInstance, result: CondMatResult) -> dict[str, Any]:
+        """What the visualizer draws of this run (``qcompass_core.viz``)."""
+        from .viz_arrays import viz_arrays
+
+        return viz_arrays(instance.problem, result)
 
     def validate(
         self, result: CondMatResult, reference: float | None,
@@ -216,20 +226,23 @@ def _resolve_path(
         return "analog"
     if preference == "auto":
         # Hubbard always routes to ibm/classical; spin systems prefer
-        # the analog path when bloqade is available.
+        # the analog path when bloqade is available. Neither is taken
+        # while its kernel computes nothing (until PLAN P2-08).
         if kind == "hubbard":
-            try:
-                importlib.import_module("qiskit_aer")
-                return "ibm"
-            except ImportError:
-                return "classical"
-        try:
-            importlib.import_module("bloqade")
-            return "analog"
-        except ImportError:
-            return "classical"
+            return "ibm" if _ready(quantum_ibm.KERNEL, "qiskit_aer") else "classical"
+        return "analog" if _ready(quantum_analog.KERNEL, "bloqade") else "classical"
     msg = f"Unknown backend_preference: {preference!r}"
     raise ValueError(msg)
+
+
+def _ready(kernel: str, sdk: str) -> bool:
+    if quantum_path.is_placeholder(kernel):
+        return False
+    try:
+        importlib.import_module(sdk)
+    except ImportError:
+        return False
+    return True
 
 
 def _default_artifacts_root() -> Path:

@@ -3,3 +3,12 @@
 # entry (docs/build/LEDGER.md, P0-05).
 "npm:posthog-js" = "LICENSE file: Apache-2.0 (package.json says 'SEE LICENSE IN LICENSE')"
 "npm:webgl-constants" = "LICENSE file: MIT (package.json has no license field); transitive via detect-gpu"
+# W2-BASE-SHARED: dynesty 3.1.0 (ucgle_f1[infer], P1-09) has neither
+# License-Expression, licence classifier nor License field in its METADATA. Its
+# wheel ships dynesty-3.1.0.dist-info/licenses/LICENSE: "The MIT License (MIT),
+# Copyright (c) 2017 - Present: Josh Speagle and contributors, Copyright (c)
+# 2014 - 2017: Kyle Barbary and contributors".
+"python:dynesty" = "LICENSE file in the wheel: MIT (METADATA has no licence field)"
+# Decision-by-build 3 (P1-06): camb 2.0.5 says "LicenseRef-LGPLv3-arxiv", which no rule of the
+# gate reads. LGPL-3.0-or-later with three conditions; NOTICE carries what they ask for.
+"python:camb" = "LGPL-3.0-or-later with the arXiv-first condition, see NOTICE (Decision-by-build 3)"

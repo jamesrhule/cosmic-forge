@@ -41,6 +41,7 @@ from ucgle_f1.m7_infer.couplings import (
     CouplingArrays,
     coupling_profile,
 )
+from ucgle_f1.m7_infer.audit import S5_MAX
 from ucgle_f1.m7_infer.pipeline import PipelineResult, RunPipeline, _budget_total
 
 _FIXTURE = (
@@ -74,7 +75,7 @@ def bg() -> TensorBackground:
 
 def test_v4_cross_check_agrees_within_the_run_budget_on_kawai_kim(pr: PipelineResult) -> None:
     an = pr.anomaly
-    budget = _budget_total(pr).total
+    budget = min(S5_MAX, _budget_total(pr).total or 0.0)  # as S5 has it (P1-07)
     assert an.adiabatic_subtraction_implemented is True  # type: ignore[attr-defined]
     assert an.adiabatic_order == 4  # type: ignore[attr-defined]
     assert an.delta_N_L != 0.0  # type: ignore[attr-defined]
@@ -82,7 +83,7 @@ def test_v4_cross_check_agrees_within_the_run_budget_on_kawai_kim(pr: PipelineRe
     # time-integrated and boundary forms of one ODE solution).
     assert an.v4_rel_disagreement <= budget  # type: ignore[attr-defined]
     assert an.delta_Q_A_V4 == pytest.approx(an.delta_N_L, rel=budget, abs=0)  # type: ignore[attr-defined]
-    # Measured: 5.4e-7 (round 5), far inside the 2.45e-3 'fast' budget.
+    # Measured: 5.4e-7 (round 5).
     assert an.v4_rel_disagreement < 1e-6  # type: ignore[attr-defined]
     # The time-integrated (V3 Eq. 2.24) and boundary forms on M4's own modes,
     # the pre-round-5 number (measured ~1e-9): integration consistency.
