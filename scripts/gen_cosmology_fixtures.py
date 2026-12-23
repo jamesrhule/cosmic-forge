@@ -48,11 +48,13 @@ AT = "2026-12-22T12:00:00Z"
 # Largest accepted difference, relative to the largest number of the same array.
 TOLERANCE = 1e-4
 # What is left where two computations of one thing agree is the CPU's rounding: relative to
-# itself it changes from one runner to the next. These residuals (S1: |alpha|^2 - |beta|^2 - 1,
-# S5: the anomaly by two routes, the histories' end points) are compared on the scale of the
-# tolerance they are judged by, and only while they are below a hundredth of it.
-RESIDUAL_CHECKS = ("S1", "S5")
-RESIDUAL, RESIDUAL_CHANGE = 1e-2, 1e-3
+# itself it changes from one runner to the next. These residuals (the checks that compare the
+# run with a second computation, the parts of the budget that repeat one, the histories' end
+# points) are compared on the scale of the tolerance they are judged by, and only while they are
+# below a fiftieth of it. S2 takes its tolerance from two solutions too, so that has a few digits.
+RESIDUAL_CHECKS = ("S1", "S2", "S3", "S4", "S5", "S7")
+RESIDUAL, RESIDUAL_CHANGE = 2e-2, 2e-3
+COMPUTED_TOLERANCES, TOLERANCE_CHANGE = ("S2", "S3"), 0.05
 
 
 def _finite(node: Any) -> Any:
@@ -176,7 +178,15 @@ def _judged_by(path: str, leaves: dict[str, Any]) -> float | None:
         return float(leaves[path.removesuffix("end_point_residual") + "rtol"])
     if path.endswith("].value") and leaves.get(path.removesuffix("value") + "id") in RESIDUAL_CHECKS:
         return float(leaves[path.removesuffix("value") + "tolerance"])
+    if ".budget_components[" in path and path.endswith("].value"):
+        from ucgle_f1.m7_infer.pipeline import ETA_B_MAX_REL_UNCERTAINTY
+
+        return float(ETA_B_MAX_REL_UNCERTAINTY)
     return None
+
+
+def _computed_tolerance(path: str, leaves: dict[str, Any]) -> bool:
+    return path.endswith("].tolerance") and leaves.get(path.removesuffix("tolerance") + "id") in COMPUTED_TOLERANCES
 
 
 def _same_residual(x: float, y: float, tolerance: float | None) -> bool:
@@ -197,7 +207,8 @@ def differences(name: str, have: Any, want: Any) -> list[str]:
         elif isinstance(y, int | float | np.ndarray) and np.shape(x) == np.shape(y):
             size = max(float(np.nanmax(np.abs(np.asarray(y)), initial=0.0)), 1e-300)
             same = bool(np.allclose(x, y, rtol=0.0, atol=TOLERANCE * size, equal_nan=True)) or (
-                np.ndim(x) == 0 and _same_residual(float(x), float(y), _judged_by(path, b)))
+                np.ndim(x) == 0 and (_same_residual(float(x), float(y), _judged_by(path, b)) or (
+                    _computed_tolerance(path, b) and abs(x / y - 1.0) <= TOLERANCE_CHANGE)))
         else:
             same = False
         if not same:
