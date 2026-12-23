@@ -205,15 +205,16 @@ def _buckets(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
 def test_visualization_endpoint_returns_typed_timeline(
     app_client: TestClient,
 ) -> None:
-    run_id = _run_and_bake(app_client, "hep", {
-        "runId": "schwinger-1plus1d", "manifest": {"kind": "schwinger", "schwinger": {"L": 4}},
+    # Chemistry: the one plugin the drift alarm's environment has.
+    run_id = _run_and_bake(app_client, "chemistry", {
+        "manifest": {"molecule": "H2", "basis": "sto-3g", "backend_preference": "classical", "reference": "FCI"},
     })
     resp = app_client.get(
-        f"/api/qcompass/domains/hep/runs/{run_id}/visualization?max_frames=8",
+        f"/api/qcompass/domains/chemistry/runs/{run_id}/visualization?max_frames=8",
     )
     assert resp.status_code == 200
     body = resp.json()
-    assert body["domain"] == "hep"
+    assert body["domain"] == "chemistry"
     assert body["synthetic"] is False and body["status"] == "baked"
     assert body["n_frames"] >= 1
     # Each frame must carry the BaseFrame fields.

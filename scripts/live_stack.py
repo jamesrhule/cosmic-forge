@@ -150,9 +150,7 @@ def main() -> int:
         )
         procs = [api, worker]
         soakfile = pidfile.with_suffix(".soak")
-        goes = soakfile.with_name(soakfile.name + ".go")
         soakfile.unlink(missing_ok=True)
-        goes.unlink(missing_ok=True)
         soak: subprocess.Popen[bytes] | None = None
         try:
             _wait_http(f"http://127.0.0.1:{port}/readyz", 120, api)
@@ -179,7 +177,6 @@ def main() -> int:
             pidfile.unlink(missing_ok=True)
             bucketsfile.unlink(missing_ok=True)
             soakfile.unlink(missing_ok=True)
-            goes.unlink(missing_ok=True)
             if soak is not None and soak.poll() is None:
                 soak.terminate()
                 soak.wait(timeout=15)

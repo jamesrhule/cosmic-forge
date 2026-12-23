@@ -12,7 +12,7 @@ export const LIVE_SUPABASE_URL = `http://127.0.0.1:${process.env.LIVE_SUPABASE_P
 
 /** scripts/live_stack.py writes its pid here; SIGHUP kills and restarts the API. */
 export const LIVE_STACK_PIDFILE = join(tmpdir(), `qcompass-live-stack-${API_PORT}.pid`);
-/** ... the id of the run it streams for, with `LIVE_SOAK_SECONDS` (e2e/soak) ... */
+/** ... there while the soak's run waits for the spec, with `LIVE_SOAK_SECONDS` (e2e/soak) ... */
 export const LIVE_SOAK_FILE = join(tmpdir(), `qcompass-live-stack-${API_PORT}.soak`);
 /** ... and the path of its bucket directory (QCOMPASS_ARTIFACT_DIR) here. */
 export const LIVE_BUCKETS_FILE = join(tmpdir(), `qcompass-live-stack-${API_PORT}.buckets`);

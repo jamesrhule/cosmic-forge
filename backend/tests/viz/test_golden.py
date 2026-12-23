@@ -1,6 +1,6 @@
 """P4-05: golden images of the still figures (``cosmic_forge_viz.plots``), one per domain.
 
-``--mpl`` is in the backend's pytest options, so the comparison always runs. After an
+``backend/conftest.py`` sets ``--mpl``, so the comparison always runs. After an
 intended change, write the images again and look at them:
 
     cd backend && uv run pytest tests/viz/test_golden.py --mpl-generate-path=tests/viz/baseline
@@ -12,6 +12,8 @@ so that a change of the physics changes no image. They say that they are synthet
 from __future__ import annotations
 
 import copy
+import subprocess
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -84,6 +86,16 @@ def test_the_images_are_compared(request: pytest.FixtureRequest) -> None:
     assert request.config.getoption("--mpl") or request.config.getoption("--mpl-generate-path")
     names = {"test_cosmology.png", "test_cosmology_with_refused_modes.png", *(f"test_domain_{d}.png" for d in OTHERS)}
     assert {p.name for p in BASELINE.iterdir()} == names
+
+
+def test_the_audits_run_where_the_plugin_is_not_installed() -> None:
+    """As in the drift alarm, whose environment has the engine's own packages only."""
+    backend = Path(__file__).resolve().parents[2]
+    done = subprocess.run(
+        [sys.executable, "-m", "pytest", "-p", "no:pytest_mpl", "-p", "no:cacheprovider", "--collect-only", "-q",
+         "audit/physics"], cwd=backend, capture_output=True, text=True, timeout=300, check=False)
+    assert done.returncode == 0, done.stdout[-2000:] + done.stderr[-2000:]
+    assert "test_s_checks.py" in done.stdout
 
 
 def test_another_picture_is_not_accepted(tmp_path: Path) -> None:

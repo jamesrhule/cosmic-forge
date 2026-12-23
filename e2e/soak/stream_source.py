@@ -6,8 +6,8 @@ a job's process uses (``JobQueue.store_live``). It runs on the soak's throwaway 
 only, started by ``scripts/live_stack.py`` when ``LIVE_SOAK_SECONDS`` is set, and the
 run it streams for never gets a result.
 
-``--seconds``, ``--fps``; the run's id goes to the file ``--out``, and the first frame waits
-until the spec, whose page is open by then, has made ``<out>.go``.
+``--seconds``, ``--fps``. The file ``--out`` appears when the run :data:`RUN_ID` is there, and the
+first frame waits until the spec, whose page is open by then, has deleted it.
 """
 
 from __future__ import annotations
@@ -18,6 +18,7 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+RUN_ID = "soak_stream"  # the spec's too; the database is thrown away
 STORE = ROOT / "public/fixtures/visualizations/kawai-kim-natural.zarr.zip"
 
 
@@ -37,7 +38,7 @@ def main() -> int:
     from ucgle_f1.m8_agent.auth import get_auth_store
 
     manifest, frames = read_baked(STORE.read_bytes())
-    run_id, worker = f"soak_{int(time.time())}", "soak"
+    run_id, worker = RUN_ID, "soak"
     queue = JobQueue()
     queue.enqueue_run(
         run_id=run_id, tenant_uuid=get_auth_store().ensure_tenant("dev"), kind="ucgle_f1.run", payload={},
@@ -50,12 +51,12 @@ def main() -> int:
     assert queue.set_run_status(run_id, "running", **lease)
     args.out.write_text(run_id, encoding="utf-8")
 
-    go, waited = args.out.with_name(args.out.name + ".go"), time.monotonic()
-    while not go.exists():
+    waited = time.monotonic()
+    while args.out.exists():
         if time.monotonic() - waited > 1200.0 or not queue.heartbeat(job.id, worker, 60, attempt=job.attempts):
             raise SystemExit("nobody came to watch")
         for _ in range(20):
-            if not go.exists():
+            if args.out.exists():
                 time.sleep(0.5)
     seq = 0
 
