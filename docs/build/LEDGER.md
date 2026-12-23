@@ -2185,6 +2185,128 @@ CLI: `bake` (JSON + Zarr, `--formula-variant`), `demo`, `serve`, `check` (now 8 
   - **Cost.** M6 joins matter to radiation at one instant and M1 lets the field decay, a difference of 0.13 e-folds whatever T_reh is. It changes no published number.
   - **Pinned by.** `backend/tests/unit/test_m1.py` (`test_a_run_s_expansion_goes_on_from_inflation_and_reheats_at_t_reh`, `test_it_expands_by_what_m6_takes_between_inflation_and_radiation`, `test_a_t_reh_without_the_energy_for_it_has_no_expansion`); `backend/tests/unit/test_strict_checks.py::test_s4_and_s7_are_the_friedmann_equations`; `backend/tests/viz/test_viz_export.py::test_phase_boundaries_are_the_engines_own_conditions`.
   - **Two clashes between lanes, found by the same merges.** Importing ULYSSES switched every later plot of the process to LaTeX and silenced numpy's floating-point errors; both are undone after the import (`backend/tests/unit/test_m5_ulysses.py::test_ulysses_changes_nothing_outside_m5`). The export's copy of M3's tolerance at `fast` said 1e-6 where the pipeline's is 1e-8 since P1-08 (`backend/tests/viz/test_viz_export.py::test_the_export_uses_the_pipelines_m3_settings`).
+- **[Decision-by-build 282] Microsoft's resource estimator is the one that runs on this machine.** (lane W2-SCIENCE, SCIENCE-1 of `docs/build/lanes/W2-science.md`, P2-05)
+  - **The decision.** `qdk.qre` 1.35.0 stands for the Azure Resource Estimator through a workspace (R10, see Substitutions). The adapter keeps its name and its `workspace` argument, and an estimate made with one says that it was not used. This ticket needs no Azure key.
+  - **Why.** Microsoft removed the estimator from the azure-quantum SDK: 2.2.0 has it, 2.3.0 does not, the locked 3.12.0 and 3.14.0 have nothing of it.
+  - **Pinned by.** `packages/qcompass-core/tests/test_m12.py::test_the_microsoft_estimator_runs_on_this_machine`, `::test_a_workspace_is_accepted_and_said_not_to_be_used`.
+- **[Decision-by-build 283] A pinned vector holds what a paper prints next to what is computed here, and says which is which.** (lane W2-SCIENCE, SCIENCE-2)
+  - **The decision.** `published` has the paper, the place and the number as printed; `computed_by` names the program for the rest.
+  - **Why.** We did not find the old pins' numbers in the papers they named. A computed pin guards against change; only the published part is evidence.
+  - **Pinned by.** `packages/qcompass-router/tests/test_ft.py::test_every_pinned_number_says_where_it_is_from`, `::test_the_counts_are_computed_and_round_to_what_the_paper_prints`; `backend/tests/test_citations.py::test_every_paper_behind_a_fault_tolerant_number_is_verified`.
+- **[Decision-by-build 284] "Schwinger 3+1D" is U(1) lattice gauge theory with staggered fermions.** (lane W2-SCIENCE, SCIENCE-3)
+  - **The decision.** The first example of arXiv:2107.12769: 10³ sites for a time of 1. "n = 128" is gone, and the 1+1D model has 128 sites in a template of its own. Both algorithms are time evolutions, so the templates no longer claim phase-estimation bits.
+  - **Why.** The Schwinger model is QED in 1+1D; in 3+1D that is this theory, and the paper gives gate counts for it. 128 is not a cubic lattice.
+  - **Cost.** For 3+1D our evaluation of the formula gives 7.48e17 T gates, 1.8 % more than the 7.35e17 printed. The pin keeps our number with the printed one beside it.
+  - **Pinned by.** `packages/qcompass-router/tests/test_ft.py::test_the_lattice_qed_formulas_give_the_papers_examples`, `::test_schwinger_template_emits_qir_and_plan`.
+- **[Decision-by-build 285] The closed form is the method of arXiv:2311.17388, Sec. 4.4, with room for factories.** (lane W2-SCIENCE, SCIENCE-4 and "Repair after the verification" of P2-05)
+  - **The decision.** 4 N · 2d² physical qubits, with d derived from the error budget, and a runtime of one T state per d cycles. A small circuit also gets room for two tiles a qubit and its factories, counted by the states each distillation in Table 1 of arXiv:1905.06903 makes (a 20-to-4 factory makes four). An explicit `code_distance` still works, and the plan says how likely the run is to fail there.
+  - **Why.** The old closed form had no routing and no factories, took d as an input and returned the target error rate as if it were the result. The new one gives the paper's Fig. 5 at all 71 points (`docs/build/evidence/P2-05/read_fig5.py`; the test compares 33).
+  - **Pinned by.** `packages/qcompass-router/tests/test_ft.py::test_the_closed_form_gives_the_papers_figure_of_physical_qubits`, `::test_the_code_distance_follows_from_the_error_budget`; `packages/qcompass-core/tests/test_m12.py::test_a_small_circuit_has_room_for_its_factories`, `::test_every_factory_costs_what_the_paper_says_for_each_state`, `::test_factories_that_make_four_states_at_once_are_counted_once`.
+- **[Decision-by-build 286] A plan assumes a physical error rate of 1e-3, an error budget of 1 %, 50 ns gates and 100 ns measurements.** (lane W2-SCIENCE, SCIENCE-5)
+  - **The decision.** 1 µs cycles in the closed form. Every plan carries its assumptions.
+  - **Why.** They are the error rate of the papers used, the budget of arXiv:2011.03494 and Azure's profile for superconducting qubits.
+  - **Pinned by.** `packages/qcompass-router/tests/test_ft.py::test_the_plans_reproduce_the_pinned_vectors`.
+- **[Decision-by-build 287] A plan's `provider` is the engine that ran, `microsoft` or `closed_form_litinski`, and nothing else.** (lane W2-SCIENCE, SCIENCE-6)
+  - **The decision.** A caller's `provider_hint` goes into the breakdown.
+  - **Why.** The templates used to set "qrechem_femoco_template" without QREChem.
+  - **Pinned by.** `packages/qcompass-router/tests/test_ft.py::test_a_label_of_the_caller_never_replaces_the_engine`.
+- **[Decision-by-build 288] A runtime the Microsoft estimator cannot count is refused.** (lane W2-SCIENCE, SCIENCE-7)
+  - **The decision.** The adapter recomputes the runtime from depth, distance and cycle time and refuses a difference.
+  - **Why.** The library counts nanoseconds in 64 bits and wraps around without a word.
+  - **Cost.** 3+1D has no estimate from it: 2⁶⁴ ns are 584 years. The plan falls back to the closed form and says why.
+  - **Pinned by.** `packages/qcompass-core/tests/test_m12.py::test_a_run_longer_than_the_library_can_count_is_refused`.
+- **[Decision-by-build 289] QREChem and TFermion are adapted formulas in `m12_resource_estimator/_vendor`, at pinned commits (R11).** (lane W2-SCIENCE, SCIENCE-8)
+  - **The decision.** QREChem's arithmetic, and the four of TFermion's twelve methods that need only the integrals. Jordan–Wigner strings are counted here, exactly, for up to 100 orbitals.
+  - **Why.** Neither is a package, both read files and parse molecule text themselves, and QREChem's counting step is a retired .NET sample. The other eight methods need plane-wave grids or orbital maxima, which QCompass does not compute.
+  - **Cost.** We did not reproduce QREChem's FeMoco table (3.73e16 and 1.45e15 T gates): its integrals (Zenodo record 4248322) cannot be fetched from this machine.
+  - **Pinned by.** `packages/qcompass-core/tests/test_m12.py::test_the_adapted_formulas_give_tfermions_stored_results`, `::test_pauli_strings_are_counted_as_openfermion_makes_them`, `::test_adapted_code_has_its_licence_its_commit_and_a_notice`.
+- **[Decision-by-build 290] TFermion's error budget is divided by a minimiser that finds the minimum.** (lane W2-SCIENCE, SCIENCE-9)
+  - **The decision.** The adapter reports the cheapest split of the budget.
+  - **Why.** We find that TFermion's stored table equals the median over its random starting points (32 of 32 within 6 %). With the cheapest split the same formulas give 2.5 to 9 times fewer T gates at the same accuracy.
+  - **Cost.** The adapter's T counts are not those of the stored table.
+  - **Pinned by.** `packages/qcompass-core/tests/test_m12.py::test_the_adapted_formulas_give_tfermions_stored_results`, `::test_the_error_budget_is_divided_and_not_exceeded`.
+- **[Decision-by-build 291] QREChem's Trotter steps are counted as its script counts them, N^2.5.** (lane W2-SCIENCE, SCIENCE-10)
+  - **The decision.** The adapter takes the script's exponent, not the N^(3/2) of the paper's text.
+  - **Why.** With 3/2 our arithmetic needs 3.9e9 rotations per step to give the paper's FeMoco table, and a Hamiltonian of 76 orbitals has at most 5e7 Pauli strings. With the script's exponent the table fits.
+  - **Pinned by.** `packages/qcompass-core/tests/test_m12.py::test_the_papers_femoco_table_fits_the_scripts_exponent`.
+- **[Decision-by-build 292] The `.qir.txt` file stays and says in its first line that it is a placeholder, not a circuit.** (lane W2-SCIENCE, SCIENCE-11)
+  - **The decision.** Both fault-tolerant templates write it so.
+  - **Pinned by.** `packages/qcompass-router/tests/test_ft.py::test_femoco_template_emits_qir_and_plan`, `::test_schwinger_template_emits_qir_and_plan`.
+- **[Decision-by-build 293] The images get the `ft` extra.** (lane W2-SCIENCE, SCIENCE-12)
+  - **The decision.** As Decision-by-build 132 asks of the ticket that uses an extra, `docker/Dockerfile.cpu` and `docker/Dockerfile.cuda12` install it.
+  - **Pinned by.** no test requires the extra in the images. `backend/tests/test_shared_environment.py::test_ci_tests_with_every_extra_the_image_ships` holds CI to what the CPU image ships, and `::test_the_resource_estimators_telemetry_is_off_where_it_can_be_installed` keeps `qdk` from reporting to Microsoft.
+- **[Decision-by-build 294] block2 is in no image; quimb computes the hosted DMRG reference.** (lane W2-SCIENCE, SCIENCE-13, P2-06)
+  - **The decision.** PLAN's "block2 … installed in the CPU image" is not built (see Substitutions). The CI job `gpl runners` installs `gpl-runners/block2`, and so can whoever wants it. Without it `qfull_chem` runs DMRG in quimb, and the API says which program computed the energy and that block2 was not there.
+  - **Why.** R11: GPL code is in no distributed image, and block2's x86-64 wheel also loads Intel MKL (proprietary). `gpl-runners/README.md` says that the hosted product has no runner (Decision-by-build 127), and quimb gives the same energies.
+  - **Cost.** Hosted DMRG takes up to 14 orbitals, but not every molecule of that size: H₂O in 6-31G (13 orbitals, 10 electrons) was not done after 1,500 s of CPU time. A run that reaches the worker's limit ends without an energy.
+  - **Pinned by.** `backend/tests/test_gpl_boundary.py`; `packages/qcompass-core/tests/test_m13_other.py::test_block2_is_never_imported_here`; `backend/tests/test_domain_result_labels.py::test_a_dmrg_energy_is_the_molecule_s_and_names_what_computed_it`; step 6 of `scripts/container_smoke.sh`.
+- **[Decision-by-build 295] Every M13 solver gets the same integrals, and targets the lowest state with the given electrons up and down.** (lane W2-SCIENCE, SCIENCE-14 and "Repair after the verification" of P2-06)
+  - **The decision.** PySCF builds the integrals in Hartree–Fock orbitals; they travel as an `FCIDUMP`, which is read once for all solvers. `spin` is 2 S_z, as the manifest says, not the total spin: O₂ or NH₂⁺ with `spin: 0` gives the triplet's S_z = 0 state. An FCIDUMP is of one set of real orbitals: unrestricted, spin-orbital and complex files are refused, and so are two values for one integral.
+  - **Why.** The old DMRG path had its own integrals, and they were wrong. block2 could also target a total spin; then it would disagree with full CI for these molecules. An unrestricted OH file had given −73.8314 Ha against −74.3872.
+  - **Pinned by.** `packages/qcompass-core/tests/test_m13_cross_check.py::test_dmrg_in_quimb_is_full_ci`, `::test_the_integrals_give_pyscf_s_hartree_fock_energy`; `gpl-runners/block2/test_block2_runner.py::test_dmrg_in_block2_is_full_ci`, `::test_a_file_s_orbital_energies_are_no_integrals`; `packages/qcompass-core/tests/test_m11_files.py::test_orbitals_that_differ_by_spin_are_refused_by_the_header`, `::test_no_integral_replaces_another`.
+- **[Decision-by-build 296] An active space is solved, by all three references of the chemistry plugin.** (lane W2-SCIENCE, SCIENCE-15)
+  - **The decision.** FCI through PySCF's CASCI, CCSD(T) with frozen orbitals, DMRG on the reduced integrals. The API says how many electrons and orbitals the energy is of. An active space the molecule does not have is refused at submit (422). A registered molecule's default active space applies only in its own basis, geometry and charge.
+  - **Why.** It was ignored, with a note next to the number. H₂'s default (2, 2) is all of STO-3G but half of 6-31G, so a run that only changed the basis would otherwise have lost orbitals.
+  - **Pinned by.** `packages/qfull-chemistry/tests/test_active_space.py::test_three_methods_agree_on_an_active_space`, `::test_an_active_space_nobody_asked_for_is_not_applied`, `::test_an_impossible_active_space_is_refused_at_submit`; `backend/tests/test_domain_result_labels.py::test_an_active_space_or_solver_that_was_not_honoured_is_named`.
+- **[Decision-by-build 297] A solver's word "converged" is not enough: it says so of an excited state too.** (lane W2-SCIENCE, SCIENCE-16, "Repair after the verification" of P2-06 and "At the merge")
+  - **The decision.** DMRG in block2 and in quimb must reach its lowest energy from two independent starts, the others random determinants of low energy; a start on which the eigenvalue solver gives up is no result. quimb's energy must also stay when the solution is shaken, its solution must have the electrons it was given, and an energy above that of a few hundred determinants is no result. block2 must agree with itself to 1e-8 Ha over the last two sweeps and discard less than 1e-7. Full CI in PySCF must stay when every other determinant is mixed in. Otherwise there is no energy.
+  - **Why.** Each keeps the symmetry of its start. We measured 151 mHa above full CI in block2 (four H atoms), and in PySCF, whose full CI was the reference for the others, 48 mHa for C₂ and 36 mHa for CH₂. Two starts in quimb agreed on a state 1.5 mHa too high.
+  - **Cost.** Full CI of H₂O in 6-31G takes 55 s instead of 26 s, and the two starts of block2 doubled its time. A problem that no two starts settle has no energy.
+  - **Pinned by.** `packages/qcompass-core/tests/test_m13_cross_check.py::test_dmrg_in_quimb_is_full_ci`, `::test_quimb_and_full_ci_agree_on_any_hamiltonian`, `::test_two_starts_that_agree_on_an_excited_state_are_not_believed`, `::test_a_start_the_eigenvalue_solver_gives_up_on_is_no_result`; `gpl-runners/block2/test_block2_runner.py::test_dmrg_in_block2_is_full_ci`; `packages/qcompass-core/tests/test_m13_pyscf.py::test_full_ci_is_the_lowest_state_and_not_the_nearest`, `::test_c2_is_not_48_mha_above_its_ground_state`, `::test_two_states_close_together_are_told_apart`; `packages/qcompass-core/tests/test_m13_other.py::test_block2_reports_an_energy_that_two_starts_reach`, `::test_block2_has_no_energy_when_no_two_starts_agree`, `::test_a_problem_quimb_cannot_settle_has_no_energy`, `::test_an_unconverged_block2_run_has_no_energy`.
+- **[Decision-by-build 298] AFQMC is guided by the first-order wavefunction, with 200 walkers, and its error is computed here.** (lane W2-SCIENCE, SCIENCE-17 and "Repair after the verification" of P2-06)
+  - **The decision.** A time step of 0.005, the MP2 wavefunction of the same integrals as guide, and an error averaged over stretches of 2 atomic units of imaginary time. The cross-check allows 1.6 mHa. AFQMC finds the state its guide leads to, so it is refused when the guide has less than half of the lowest state in 400 determinants of low energy, when its energy is above that of those determinants, and for integrals with an attractive part, which it would leave out.
+  - **Why.** In our runs ipie's own error bars (0.21 to 0.34 mHa for LiH) were smaller than the scatter over five seeds (0.7 mHa), and a Hartree–Fock guide or 50 walkers cost 2 to 3 mHa of bias. The method is neither exact nor variational.
+  - **Cost.** Where 400 determinants show the wrong state, the check can refuse a good guide or pass a bad one. The two AFQMC tests add 5 to 6 minutes to the CI job `packages`.
+  - **Pinned by.** `packages/qcompass-core/tests/test_m13_cross_check.py::test_afqmc_in_ipie_is_within_chemical_accuracy_of_full_ci`, `::test_afqmc_is_not_run_where_its_guide_is_another_state`, `::test_afqmc_refuses_an_attraction_it_would_leave_out`, `::test_the_first_order_wavefunction_is_pyscf_s_mp2`.
+- **[Decision-by-build 299] CCSD(T) without a pair to excite is the Hartree–Fock energy, with the reason next to it.** (lane W2-SCIENCE, SCIENCE-18)
+  - **The decision.** This closes rb-ccsd-one-electron.
+  - **Why.** There are no doubles or triples, and singles turn the determinant into another one.
+  - **Pinned by.** `packages/qfull-chemistry/tests/test_active_space.py::test_ccsd_t_without_a_pair_to_excite_is_hartree_fock`, which compares eight cases with full CI.
+- **[Decision-by-build 300] The N₂ bench problem is the published one.** (lane W2-SCIENCE, SCIENCE-19)
+  - **The decision.** 2.118 bohr, all electrons, −109.28030 Ha from Table III of arXiv:2502.18843 (cite-n2-target). The plugin's bundled N₂ stays at 1.0975 Å.
+  - **Why.** For 1.0975 Å we know of no published value.
+  - **With it, the LiH target.** −7.998276 ± 0.001 Ha, full CI of the stated problem, where it was −7.97 ± 0.01 Ha ("HF-anchored") without a source (`docs/build/evidence/P2-06.md`).
+  - **Pinned by.** `packages/qfull-chemistry/src/qfull_chem/audit/test_s_chem_3.py::test_n2_at_2_118_bohr_gives_the_published_energies`; `backend/tests/test_citations.py`.
+- **[Decision-by-build 301] The HDF5 layout is our own, versioned, and refuses what it does not know.** (lane W2-SCIENCE, SCIENCE-20)
+  - **The decision.** A file of another program is still read by its attributes; what the model requires is no longer guessed.
+  - **Why.** We know of no community standard for operators in HDF5.
+  - **Pinned by.** `packages/qcompass-core/tests/test_m11_files.py`.
+- **[Decision-by-build 302] No test may be only an `importorskip`.** (lane W2-SCIENCE, SCIENCE-21)
+  - **The decision.** It counts for `x = pytest.importorskip(...)` too.
+  - **Why.** base-hep4-sentinel: the class was there three times.
+  - **Pinned by.** `backend/tests/test_skip_sentinels.py::test_no_test_only_asks_whether_a_package_is_installed`.
+- **[Decision-by-build 303] A transform record says what happened, and counts a gain only against a compiler.** (lane W2-SCIENCE, SCIENCE-22 and "At the merge", P2-04)
+  - **The decision.** `applied` is true only when the program changed. Depths are given as the adapters send the circuit and after Qiskit's default compiler. A transform that costs accuracy or shots is kept only if it also wins after compiling, and a method that costs accuracy says so itself, whatever it lost this time. `fidelity_loss` is what was reached; `error_bound` is null where nobody knows one (MPF).
+  - **Why.** R7. On unoptimised circuits pytket removes up to 75 % of the two-qubit layers, and Qiskit's compiler does the same for nothing. A loss of −2e-15 had become a bound of 0, and on some processors the rule was then skipped.
+  - **Pinned by.** `packages/qcompass-router/tests/test_transforms_real_addons.py::test_a_circuit_no_transform_can_improve_is_left_as_it_is`, `::test_a_transform_that_costs_accuracy_has_to_beat_a_compiler`, `::test_a_loss_that_rounds_to_nothing_does_not_make_a_method_exact`, `::test_aqc_records_the_fidelity_it_reached`, `::test_pytket_gives_the_same_circuit_with_fewer_two_qubit_layers`.
+- **[Decision-by-build 304] Three of the five transforms need observables, and a program of several circuits is a type of its own.** (lane W2-SCIENCE, SCIENCE-23 and "Repair after the verification" of P2-04)
+  - **The decision.** MPF, OBP and cutting are not maps from a circuit to a circuit. They return a `Program`. Without observables they do nothing and say so. `apply_transforms` still returns a circuit where that is the whole answer. A program's observables follow its qubits: through a compiler that moved them, and without those that have no gate.
+  - **Why.** A shorter circuit whose observable changed is a wrong answer to the old question.
+  - **Pinned by.** `packages/qcompass-router/tests/test_transforms_real_addons.py::test_a_circuit_read_as_counts_says_what_the_others_need`, `::test_transforms_chain_and_their_bounds_carry_the_weights`, `::test_cutting_measures_the_qubits_it_was_asked_for_when_a_swap_has_moved_them`, `::test_random_circuits_keep_their_values_within_the_recorded_bound`.
+- **[Decision-by-build 305] OBP's own budgets are not used, and are refused when a caller passes one.** (lane W2-SCIENCE, SCIENCE-24 and "Repair after the verification" of P2-04)
+  - **The decision.** The add-on moves one slice at a time; dropping and counting is done here. `truncation_error_budget` and `operator_budget` are refused. A slice the add-on did not move, for lack of time, stays in the circuit.
+  - **Why.** Against exact values we found, with qiskit-addon-obp 0.3.0 and its own budgets, a value moved by 0.107 at a recorded error of 0.008, and in another case one of 0.287 became 0.941 (`docs/build/evidence/P2-04.md`).
+  - **Pinned by.** `packages/qcompass-router/tests/test_transforms_real_addons.py::test_obp_takes_no_budget_of_the_add_on_s`, `::test_obp_out_of_time_keeps_the_slice_it_could_not_move`, `::test_obp_moves_an_expectation_value_by_no_more_than_it_records`, `::test_obp_s_own_budgets_are_not_used_because_they_misreport_the_error`. The last fails when the add-on behaves otherwise.
+- **[Decision-by-build 306] Transforms run before the job is queued, in a worker.** (lane W2-SCIENCE, SCIENCE-25)
+  - **The decision.** `qpu.submit` gets the finished circuit and the records.
+  - **Why.** An attempt that is repeated must send the same program, and compiling takes minutes.
+  - **Pinned by.** `backend/tests/test_qpu_jobs.py::test_the_provenance_keeps_what_was_done_to_the_program`.
+- **[Decision-by-build 307] The automatic stack is `obp`, `pytket`, `cutting`.** (lane W2-SCIENCE, SCIENCE-26)
+  - **The decision.** It was `cutting`, `obp`.
+  - **Why.** Cutting has to be last, and for a circuit read as counts only pytket can do anything; the adapters other than IBM's send a circuit without optimising it.
+  - **Pinned by.** `packages/qcompass-router/tests/test_transforms_real_addons.py::test_the_router_shortens_a_circuit_too_deep_for_every_device`.
+- **[Decision-by-build 308] "auto" takes no path whose kernel is a placeholder, and no plugin returns a placeholder's energy.** (lane W2-SCIENCE, SCIENCE-27; it extends Decision-by-build 91)
+  - **The decision.** Each kernel's name is a constant, `KERNEL`; `qcompass_core.quantum_path` decides. A ticket that builds a real kernel gives it a name, and "auto" takes it again. An explicit `ibm` still runs and says that nothing ran there.
+  - **Why.** Qiskit in the image switches condmat, hep and nuclear to `ibm`. The API and the bench already withheld the number; the plugin's result and its sidecar file did not.
+  - **Pinned by.** `backend/tests/test_domain_result_labels.py::test_a_placeholder_quantum_path_never_reports_a_quantum_result` (every plugin and preference); `packages/qfull-condmat/tests/test_sim_protocol.py::test_resolve_path_hubbard_auto_falls_back`; `packages/qfull-hep/tests/test_sim_protocol.py::test_auto_takes_no_path_that_computes_nothing` and `packages/qfull-nuclear/tests/test_sim_protocol.py::test_auto_takes_no_path_that_computes_nothing`.
+- **[Decision-by-build 309] The bench circuits are written well.** (lane W2-SCIENCE, SCIENCE-28)
+  - **The decision.** Even bonds before odd ones. The time, the start and the observables are chosen here, because the manifests have none. The Schwinger circuit has the electric field that the plugin's kernel lacks (P2-09).
+  - **Why.** The order of the terms matters more than any transform: the same formula written even bonds first starts at 354 layers, where Qiskit's compiler takes the other order to 2,598.
+  - **Pinned by.** `packages/qcompass-bench/tests/test_bench_circuits.py::test_the_circuits_are_written_well_before_they_are_measured`, `::test_the_schwinger_hamiltonian_gives_the_paper_s_vacuum`.
+- **[Decision-by-build 310] The four add-ons and pytket stay as PLAN names them, although upstream ends some of them (R10).** (lane W2-SCIENCE, SCIENCE-29)
+  - **The decision.** mpf, obp, cutting and utils are archived at the beginning of 2027; `qiskit-addon-aqc-tensor` 0.3.2 of 2026-12-11 is the last release under that name and goes on as `qiskit-aqc`. Look again when Qiskit 3 comes, when `qiskit-ibm-runtime` moves the module obp imports (its warning says it will), or at an advisory. `pytket-qiskit`, which PLAN does not name, is the bridge between the two.
+  - **Why.** All work today and are pinned.
+  - **Pinned by.** `uv.lock` holds the versions; no test holds the review.
 
 ## Substitutions
 
@@ -2218,6 +2340,8 @@ CLI: `bake` (JSON + Zarr, `--formula-variant`), `demo`, `serve`, `check` (now 8 
 - **[W2-PHYSICS]** (P1-05) One ULYSSES model with its density matrix and its spectator processes → two models, `EtaB_3DME` for η_B and `EtaB_2RESsp` for the spectator difference. No model of 3.0.2 has all three features: Decision-by-build 203.
 - **[W2-VIZ]** (P4-04) The boundary ε_H = 1 from M1, as the ticket names it → from M2's trajectory. M1 has none: Decision-by-build 251.
 - **[W2-VIZ]** `bun.lock`: es-toolkit 1.46.0 → 1.54.0 (MIT), within recharts' range. GHSA-mc5p-3gj7-h877 (high), published 2026-12-22, turned `audit:gate` red on every branch. recharts imports none of the affected `template`, and the golden images are the same with both versions.
+- **[W2-SCIENCE, R10]** (P2-05) The Azure Resource Estimator through a workspace → Microsoft's estimator run on this machine, `qdk.qre` 1.35.0. azure-quantum has no estimator from 2.3.0 on. Whether Azure still runs one on a server that no SDK reaches is not confirmed (`learn.microsoft.com` is outside this machine's network). Reason: Decision-by-build 282.
+- **[W2-SCIENCE, R11]** (P2-06) block2 installed in the CPU image, as PLAN asks → the runner `gpl-runners/block2` in its own process and environment; quimb 1.15.0 computes the hosted DMRG reference. block2 is GPL-3.0-only and its x86-64 wheel loads Intel MKL. Reason: Decision-by-build 294.
 
 ## Conflicts
 
@@ -3341,6 +3465,95 @@ and the M8 `/ws/qcompass/...` route already use.
   - Old: `assert control["synthetic"] is True`, "its result fields are hand-written, as before".
   - New: both runs are engine output (`synthetic` false, `computed_by` names the generator), and their F_GB agree to 1e-4.
   - Proof: `scripts/gen_cosmology_fixtures.py` computes that run since P4-04; the old line failed in CI on `acc65c3`, after both lanes were merged.
+- **[W2-SCIENCE] Fault-tolerant plans, classical references and circuit transforms** (lane notes `docs/build/lanes/W2-science.md` → "Corrected tests" of P2-05, P2-06 and P2-04; evidence `docs/build/evidence/P2-04.md` to `P2-06.md`). The repair after the verification and the merge added cases and assertions and corrected no test. An entry marked **tightened only** asks for no less than before and was not wrong.
+  - `packages/qcompass-router/tests/test_ft.py::test_pinned_test_vectors_present`.
+    - Old: `"schwinger_3plus1d_n128" in PINNED_TEST_VECTORS`.
+    - New: `"schwinger_3plus1d_l10"` and `"schwinger_1plus1d_n128"`; the key check is unchanged.
+    - Why the old one was wrong: the pin has no source (R4). Its 4,400,000 Toffoli gates were found in no paper it named (`docs/build/evidence/P2-05.md`, "The old vectors").
+  - `packages/qcompass-router/tests/test_ft.py::test_azure_re_pin_for_picks_closest_vector`.
+    - Old: `azure_re_pin_for(152, 6_300_000)`, `pin["logical_qubits"] == 152`.
+    - New: `azure_re_pin_for(2196, 4 * 31_938_980_976)`, `== 2196`; a second lookup, and that the caller gets a copy.
+    - Why the old one was wrong: 152 is the number of spin orbitals; arXiv:2011.03494, Tables III and V, give 2,196 logical qubits and 3.2e10 Toffoli gates for this case.
+  - `packages/qcompass-router/tests/test_ft.py::test_femoco_template_emits_qir_and_plan`.
+    - Old: `plan.toffoli_count == 6_300_000`.
+    - New: `== 31_938_980_976`; also the steps and bits of the phase estimation.
+    - Why the old one was wrong: the count computed with the THC paper's own cost function rounds to its 3.2e10; 6,300,000 has no source.
+  - `packages/qcompass-router/tests/test_ft.py::test_schwinger_template_emits_qir_and_plan`.
+    - Old: `plan.toffoli_count == 4_400_000`, `plan.code_distance == 15`, `pin["toffoli_count"]` of `schwinger_3plus1d_n128`.
+    - New: `plan.t_count == 748_278_180_330_138_086`, `plan.code_distance == 41`, `pin["t_count"]` of `schwinger_3plus1d_l10`.
+    - Why the old one was wrong: arXiv:2308.04481, which the pin named, prepares a 1+1D vacuum and has no such count. arXiv:2107.12769 gives 7.35e17 T gates for 10³ sites.
+  - `packages/qcompass-router/tests/test_ft.py::test_surface_code_compile_returns_plan_for_femoco_shape`.
+    - Old: `magic_state_factory.startswith("ZX_15to1")`.
+    - New: `startswith("(15-to-1)")`, and the engine, distance, T count and failure probability.
+    - Why the old one was wrong: "ZX_15to1_d3" to "_d9" were labels from a table keyed on the T count, of no source.
+  - `packages/qcompass-bench/tests/test_prompt9_v2.py::test_fault_tolerant_plan_femoco_template_matches_pin`.
+    - Old: `plan.magic_state_factory == pin["magic_state_factory"]`.
+    - New: the same against the engine that ran, and the physical qubits.
+    - Why the old one was wrong: the pin's factory and numbers had no source.
+  - `packages/qcompass-bench/tests/test_prompt9_v2.py::test_fault_tolerant_plan_schwinger_template_matches_pin`.
+    - Old: the pin `schwinger_3plus1d_n128`.
+    - New: `schwinger_3plus1d_l10`, and the T count.
+    - Why the old one was wrong: that pin has no source; 128 is not a cubic lattice.
+  - `packages/qcompass-core/tests/test_m12.py::test_azure_adapter_raises_without_workspace` (**tightened only**).
+    - Old: skipped where `azure.quantum` is missing, so in every CI run.
+    - New: the same assertion, always run.
+    - Proof: the assertion is unchanged; the skip is gone.
+  - `packages/qcompass-core/tests/test_m12.py::test_qrechem_adapter_raises_when_unavailable` and `::test_tfermion_adapter_raises_when_unavailable` (**tightened only**).
+    - Old: a `ResourceEstimationError` without a payload.
+    - New: the same, and one for integrals with no line in them ("no integrals"); TFermion also for a method that is not available.
+    - Proof: the old assertion is kept.
+  - `packages/qfull-chemistry/src/qfull_chem/audit/test_s_chem_2.py::test_lih_6_31g_dmrg_in_band`, now `::test_lih_6_31g_dmrg_within_1_mha`.
+    - Old: skipped without `pyblock2`, so in every run; `-8.5 <= energy <= -7.5`.
+    - New: always runs; `exact - 1e-6 <= energy < exact + 1e-3` against full CI.
+    - Why the old one was wrong: the docstring promised 1 mHa, and the old band is 1000 times that. The path it skipped gave −9.42 Ha for LiH/6-31G, 1.4 Ha below full CI.
+  - `packages/qfull-hep/src/qfull_hep/audit/test_s_hep_4.py::test_classical_mps_path_skips_when_quimb_absent`, now `::test_schwinger_l10_dense_ed_agrees_with_quimb_mps`.
+    - Old: the body was `pytest.importorskip("quimb")`.
+    - New: the energy at L = 10 against DMRG in quimb, within 1e-6.
+    - Why the old one was wrong: with quimb installed it passed and compared nothing.
+  - `packages/qfull-nuclear/src/qfull_nuc/audit/test_s_nuc_4.py::test_pyblock2_path_documents_install`, now `::test_the_l8_diagonalisation_agrees_with_dmrg` and `::test_the_kernel_itself_refuses_a_longer_chain_and_names_dmrg`.
+    - Old: the body was `pytest.importorskip("pyblock2")`.
+    - New: the energy at L = 8 against DMRG in quimb; the kernel's refusal.
+    - Why the old one was wrong: it asserted nothing.
+  - `packages/qfull-amo/src/qfull_amo/audit/test_s_amo_4.py::test_netket_optional_path_documents_install`, now `::test_the_kernel_itself_refuses_a_longer_chain_and_names_netket`.
+    - Old: the body was `pytest.importorskip("netket")`.
+    - New: the kernel's refusal at 15 sites, which the file's first docstring promised.
+    - Why the old one was wrong: it asserted nothing.
+  - `packages/qcompass-core/tests/test_m13_other.py::test_unwired_adapters_raise`, now `::test_a_problem_without_a_molecule_is_refused`.
+    - Old: a `ClassicalReferenceError` from adapters that always raised.
+    - New: the same call and exception, and the message; `::test_an_absent_backend_says_how_to_install_it` has the missing library.
+    - Why the old one was wrong: the adapters compute now.
+  - `backend/tests/test_domain_result_labels.py::test_an_active_space_or_solver_that_was_not_honoured_is_named`.
+    - Old: a real H₂/6-31G run: `"(2, 2) was not applied" in classical_note`.
+    - New: the same run: "2 electrons in 2 active orbitals; …". The old note is asserted for a stored result of the old kernel, as is the DMRG one.
+    - Why the old one was wrong: the active space is applied now (Decision-by-build 296).
+  - `packages/qcompass-core/tests/test_molecule.py::test_only_one_module_hands_text_to_pyscf` (`_COMPUTES`; **this one allows more**).
+    - Old: `{"scf", "cc", "fci"}`.
+    - New: and `"mcscf"`.
+    - Proof: `mcscf` takes a computed molecule and reads no text (its source was read), and the active spaces need it.
+  - `packages/qcompass-router/tests/test_gate0_restorations.py::test_module_apply_forwards_kwargs_to_addon` (3 cases, now 6).
+    - Old: a stand-in with `cut_wires(circuit, **kwargs)`, `backpropagate(circuit, **kwargs)` and `trotter_circuit(circuit, **kwargs)`, and `assert seen == {"custom_option": 3}`.
+    - New: the real functions with a spy: each keyword reaches the one that takes it, and the call works.
+    - Why the old one was wrong: the add-ons' functions have other signatures (`backpropagate(observables, slices, *, …)`, `cut_wires(circuit, /)`) and mpf has no `trotter_circuit`, so the test passed while no transform ran.
+  - `packages/qcompass-router/tests/test_gate0_restorations.py::test_module_apply_forwards_named_parameters_like_6b` (3 cases, now 4).
+    - Old: `assert seen == named` on the same stand-in.
+    - New: a named parameter changes the result, for all four, and the record has its value.
+    - Why the old one was wrong: the same stand-in.
+  - `packages/qcompass-router/tests/test_gate0_restorations.py::test_aqc_tensor_apply_forwards_kwargs_to_optimise`.
+    - Old: `assert out == "compiled"` from a stand-in `optimise`.
+    - New: the keywords arrive in SciPy's `minimize`.
+    - Why the old one was wrong: the add-on has no `optimise` and keeps its objective in a submodule.
+  - `backend/tests/test_domain_result_labels.py::test_a_placeholder_quantum_path_never_reports_a_quantum_result`.
+    - Old: a run that took the classical path had to be gravity or statmech.
+    - New: or "auto"; and `stored["quantum_energy"] is None`, which is new.
+    - Why the old one was wrong: "auto" takes no placeholder path now (Decision-by-build 308).
+  - `packages/qfull-condmat/tests/test_sim_protocol.py::test_resolve_path_hubbard_auto_falls_back`.
+    - Old: `in {"ibm", "classical"}`.
+    - New: with the SDKs importable: classical while the kernel is a placeholder, `ibm` and `analog` once it has a name; classical without qiskit-aer.
+    - Why the old one was wrong: the old assertion was true in every environment.
+  - `packages/qcompass-router/tests/test_provider_soft_import.py::test_list_backends_raises_when_sdk_absent_for_local_aer`.
+    - Old: skipped where qiskit-aer is installed, which is every CI job now; `raises((ImportError, NotImplementedError))`.
+    - New: always runs, with the module hidden: `is_available()` is false, and `submit` raises an `ImportError` that names the extra.
+    - Why the old one was wrong: it no longer ran anywhere.
 
 ## Removals with replacement
 
@@ -3636,3 +3849,26 @@ and the M8 `/ws/qcompass/...` route already use.
   - `VisualizerLayout`'s "there is no frame stream until P4-05" → `LiveRunControl`.
   - The floor of 10⁻²⁵ in `sgwb-plot.tsx` → `onLogAxis`, as in the visualizer's panel.
   - The nine scripted answers with made-up results → the same nine tools, from the files. The report is the JSON file that exists, not "a PDF"; the suggestion is the scan the engine's own `suggest_next_parameter_scan` makes, without a promise about the audit.
+- **[W2-SCIENCE]** (lane notes `docs/build/lanes/W2-science.md` → "Removals with replacement" of P2-05, P2-06 and P2-04)
+  - `ft.surface_code._try_azure_re` (always `None`) → `AzureMicrosoftEstimatorAdapter.run`.
+  - `ft.surface_code._factory_for_t_budget` and its "ZX_15to1_dN" labels → `m12_resource_estimator.surface_code.factory_for`, Table 1 of arXiv:1905.06903.
+  - The old closed form ((2d² + d) N qubits, seven T gates a Toffoli gate, no rotations) → `qcompass_core.closed_form`.
+  - The pin `schwinger_3plus1d_n128` → `schwinger_3plus1d_l10` and `schwinger_1plus1d_n128`.
+  - `FemocoQPETemplate.qpe_bits` as an input (28) → a property computed from λ and the energy error (21).
+  - `SchwingerFTTemplate.n_qubits`, `.toffoli_count` and `.qpe_bits` → the lattice's parameters; `surface_code_compile(LogicalCounts(...))` for a count of one's own.
+  - The breakdown keys `azure_re_pin`, `cycle_us` and `t_count` → `t_states`, `engine` and `operations`; the notes give the cycle time. `azure_re_pin` put FeMoco's numbers on an 8-qubit circuit.
+  - The defaults `provider="azure_re"`, `logical_error_rate=1e-10` and `code_distance=7` of `FaultTolerantPlan` → `"unspecified"`, `None`, `None`: a plan nobody computed claims nothing.
+  - `import pyblock2` in this process (`Block2Adapter`, `qfull_chem.classical`, `qfull_nuc.classical`) → the runner `gpl-runners/block2`. A `pyblock2` somebody installed into their own environment is no longer used.
+  - `qfull_nuc.classical._dmrg_unavailable`, which nothing called → `Block2Adapter`'s own message.
+  - `write_fcidump_stub` raising `NotImplementedError` → `write_fcidump`; the `*_stub` names stay as aliases of the writers.
+  - `lattice_shape = (0, 0, 0, 0)` for an LQCD file without one, `gauge_group = "U(1)"` and `dimension = 1` for a lattice file without them → a `HamiltonianFormatError` that names the attribute.
+  - The message "Install qfull-hep[classical] for the quimb MPS reference", which was not true → "longer chains need a matrix-product-state reference, which is not wired yet".
+  - The loop in `m12_resource_estimator.electronic.integrals` → `FCIDUMP.arrays`, which it calls.
+  - The argument `seed` of the block2 runner and its `get_random_mps`, which made the Hartree–Fock determinant for every seed → `start`, a sum of determinants that `Block2Adapter` makes from its own `seed`.
+  - The second full CI in `qfull_chem.viz_arrays` (P4-04), without the active space and with one start → `full_ci_state`, the run's own (`packages/qfull-chemistry/tests/test_viz_determinants.py`).
+  - quimb's random determinants of any energy → `problem.random_low_determinants`, for quimb and block2.
+  - `transforms._common.call_first`, which looked for functions by name → the real calls in each module.
+  - `apply_mpf`'s default `order=4` → `order=2`, that of the formula given, as the add-on means it.
+  - `fidelity_loss = 1 - target_fidelity` → the fidelity reached.
+  - `auto_select_transforms`' lists, in an order that cannot run (`mpf` last) → the same thresholds, `mpf` first, `cutting` last, and `pytket`.
+  - `Router._transform_records` → `Router._transformed`, which also keeps the circuit.

@@ -273,7 +273,7 @@ Evidence: `docs/build/evidence/P2-04.md`. Status: **DONE**, merged with `build/w
    (evidence, "Two defects"). The add-on moves one slice at a time; dropping and counting is done here. *Pinned by*
    `test_obp_takes_no_budget_of_the_add_on_s`,
    `test_obp_moves_an_expectation_value_by_no_more_than_it_records`,
-   `test_obp_s_own_budgets_are_not_used_because_they_are_wrong`, which fails when upstream repairs it.
+   `test_obp_s_own_budgets_are_not_used_because_they_misreport_the_error`, which fails when upstream repairs it.
 4. **SCIENCE-25. Transforms run before the job is queued, in a worker.** `qpu.submit` gets the finished circuit and the
    records. *Why.* An attempt that is repeated must send the same program, and compiling takes minutes. *Pinned by*
    `test_the_provenance_keeps_what_was_done_to_the_program`.
