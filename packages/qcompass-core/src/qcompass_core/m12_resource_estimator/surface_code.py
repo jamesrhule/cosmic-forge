@@ -44,22 +44,23 @@ class Factory:
 
     name: str
     physical_error_rate: float
-    output_error: float
+    output_error: float  # of each state
     physical_qubits: int
-    cycles: float
+    cycles: float  # of one distillation, which makes all of its ``states``
+    states: int = 1
 
 
 # The rows of the first two blocks, as printed: protocol, p_phys, p_out, qubits,
-# cycles per state.
+# cycles; and how many states the last step of the protocol puts out.
 LITINSKI_TABLE_1 = (
     Factory("(15-to-1)_7,3,3", 1e-4, 4.4e-8, 810, 18.1),
     Factory("(15-to-1)_9,3,3", 1e-4, 9.3e-10, 1_150, 18.1),
     Factory("(15-to-1)_11,5,5", 1e-4, 1.9e-11, 2_070, 30.0),
-    Factory("(15-to-1)^4_9,3,3 x (20-to-4)_15,7,9", 1e-4, 2.4e-15, 16_400, 90.3),
+    Factory("(15-to-1)^4_9,3,3 x (20-to-4)_15,7,9", 1e-4, 2.4e-15, 16_400, 90.3, states=4),
     Factory("(15-to-1)^4_9,3,3 x (15-to-1)_25,9,9", 1e-4, 6.3e-25, 18_600, 67.8),
     Factory("(15-to-1)_17,7,7", 1e-3, 4.5e-8, 4_620, 42.6),
-    Factory("(15-to-1)^6_13,5,5 x (20-to-4)_23,11,13", 1e-3, 1.4e-10, 43_300, 130.0),
-    Factory("(15-to-1)^4_13,5,5 x (20-to-4)_27,13,15", 1e-3, 2.6e-11, 46_800, 157.0),
+    Factory("(15-to-1)^6_13,5,5 x (20-to-4)_23,11,13", 1e-3, 1.4e-10, 43_300, 130.0, states=4),
+    Factory("(15-to-1)^4_13,5,5 x (20-to-4)_27,13,15", 1e-3, 2.6e-11, 46_800, 157.0, states=4),
     Factory("(15-to-1)^6_11,5,5 x (15-to-1)_25,11,11", 1e-3, 2.7e-12, 30_700, 82.5),
     Factory("(15-to-1)^6_13,5,5 x (15-to-1)_29,11,13", 1e-3, 3.3e-14, 39_100, 97.5),
     Factory("(15-to-1)^6_17,7,7 x (15-to-1)_41,17,17", 1e-3, 4.5e-20, 73_400, 128.0),
@@ -154,7 +155,7 @@ def closed_form(
     if factory:
         # Factories that keep up with the rate of the runtime above.
         rate = t_rate_hz or 1 / (code_distance * CYCLE_SECONDS)
-        copies = math.ceil(factory.cycles * CYCLE_SECONDS * rate)
+        copies = math.ceil(factory.cycles / factory.states * CYCLE_SECONDS * rate)
         if not t_rate_hz:  # a source with a rate of its own is taken at its word on the room
             needed = FAST_BLOCK_TILES * counts.logical_qubits * tile + copies * factory.physical_qubits
             physical_qubits = max(physical_qubits, needed)

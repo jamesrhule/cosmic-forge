@@ -216,6 +216,30 @@ def test_the_factory_is_good_enough_or_there_is_none() -> None:
     assert surface_code.factory_for(10**9, physical_error_rate=5e-4, error_budget=0.01) is None
 
 
+# arXiv:1905.06903, Table 1, column "Qubitcycles" (space-time cost for each output state), in the
+# order of LITINSKI_TABLE_1. The code does not use this column.
+_QUBITCYCLES = (
+    14_600, 20_700, 62_000, 371_000, 1_260_000, 197_000, 1_410_000, 1_840_000, 2_540_000, 3_810_000, 9_370_000,
+)
+
+
+def test_every_factory_costs_what_the_paper_says_for_each_state() -> None:
+    """The column "Cycles" is one distillation's. A 20-to-4 factory has four states by then."""
+    for factory, printed in zip(surface_code.LITINSKI_TABLE_1, _QUBITCYCLES, strict=True):
+        cost = factory.physical_qubits * factory.cycles / factory.states
+        assert cost == pytest.approx(printed, rel=0.01), factory.name
+        assert factory.states == (4 if "20-to-4" in factory.name else 1)
+
+
+def test_factories_that_make_four_states_at_once_are_counted_once() -> None:
+    found = closed_form(LogicalCounts(50, t_count=10**10), physical_error_rate=1e-4, error_budget=0.01)
+    assert found.factory is not None and found.factory.name == "(15-to-1)^4_9,3,3 x (20-to-4)_15,7,9"
+    # A state every 13 cycles; the factory makes four in 90.3, so one in 22.6.
+    assert (found.code_distance, found.factory_copies) == (13, 2)
+    # Two tiles a qubit and two factories are less than the rule's four tiles.
+    assert found.physical_qubits == 4 * 50 * 2 * 13**2 == 67_600
+
+
 # ── The integrals of a molecule ──────────────────────────────────────
 
 

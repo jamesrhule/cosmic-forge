@@ -164,7 +164,9 @@ def test_the_closed_form_gives_the_papers_runtime_and_pinned_qubits() -> None:
         assert plan.provider == "closed_form_litinski"
         assert _as_printed(plan.physical_qubits, published[f"physical_qubits_at_{p}"])
         assert _as_printed(plan.wallclock_s / 86_400, published["runtime_days_at_1_mhz"])
-    # What that rate would take is said, not hidden.
+    # What that rate would take is said, not hidden: a state each microsecond, from factories
+    # that make four in 90.3 cycles of 1 µs.
+    assert "it takes 23 of the factories named here, 377,200 physical qubits, which is more than" in plan.notes
     assert "more than this rule leaves for them" in plan.notes
 
 
