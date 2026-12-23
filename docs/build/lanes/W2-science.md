@@ -30,9 +30,10 @@ Evidence: `docs/build/evidence/P2-05.md`. Status: **DONE**, with four measured g
    - *Why.* The Schwinger model is QED in 1+1D; in 3+1D that is this theory, and the paper gives gate counts for it. 128 is not a cubic lattice. Both algorithms are time evolutions, so the templates no longer claim phase-estimation bits.
    - *Pinned by.* `test_the_lattice_qed_formulas_give_the_papers_examples`, `test_schwinger_template_emits_qir_and_plan`.
 4. **SCIENCE-4. The closed form is the method of arXiv:2311.17388, Sec. 4.4.**
-   - *Decision.* 4 N · 2d² qubits, with d derived from the error budget. The runtime is one T state per d cycles. A small circuit also gets room for its factories. An explicit `code_distance` still works, and the plan says how likely the run is to fail there.
+   - *Decision.* 4 N · 2d² qubits, with d derived from the error budget. The runtime is one T state per d cycles. A small circuit also gets room for its factories, counted by the states each distillation of the paper's table makes. An explicit `code_distance` still works, and the plan says how likely the run is to fail there.
    - *Why.* The old one had no routing and no factories, took d as an input and returned the target error rate as if it were the result. The new one gives a published figure at all 71 points.
-   - *Pinned by.* `test_the_closed_form_gives_the_papers_figure_of_physical_qubits`, `test_the_code_distance_follows_from_the_error_budget`, `test_a_small_circuit_has_room_for_its_factories`.
+   - *Pinned by.* `test_the_closed_form_gives_the_papers_figure_of_physical_qubits`, `test_the_code_distance_follows_from_the_error_budget`, `test_a_small_circuit_has_room_for_its_factories`,
+     `test_every_factory_costs_what_the_paper_says_for_each_state`.
 5. **SCIENCE-5. Default assumptions: physical error rate 1e-3, error budget 1 %, 50 ns gates and 100 ns measurements** (1 µs cycles in the closed form). They are the error rate of the papers used, the budget of arXiv:2011.03494 and Azure's profile for superconducting qubits. Every plan carries them. *Pinned by* `test_the_plans_reproduce_the_pinned_vectors`.
 6. **SCIENCE-6. `provider` is the engine that ran, `microsoft` or `closed_form_litinski`, and nothing else.** A caller's `provider_hint` goes into the breakdown. The templates used to set "qrechem_femoco_template" without QREChem. *Pinned by* `test_a_label_of_the_caller_never_replaces_the_engine`.
 7. **SCIENCE-7. A runtime the Microsoft estimator cannot count is refused.** Its nanoseconds wrap around at 2⁶⁴ without a word. The adapter recomputes the runtime from depth, distance and cycle time and refuses a difference. *Pinned by* `test_a_run_longer_than_the_library_can_count_is_refused`.
@@ -92,6 +93,8 @@ and got more. Skip markers in the repository: 126, one fewer than the ratchet's 
 ### Remaining
 
 - Gaps 1, 2 and 4 of the evidence. Nothing here needs James.
+- LOW, from the verification: `AzureMicrosoftEstimatorAdapter.run` does not check its error budget and error rate as `closed_form` does. A budget of 2 gives a
+  failure probability of 1.9, and a NaN rate never returns.
 - `test_molecule.py::test_the_most_expensive_molecule_is_cheap_to_build[ten-elements]` failed once at a load of 7 on four CPUs and passed in the next four runs. It limits CPU time to 1.5 s and is not touched here (R4).
 
 ## P2-06: core completion
@@ -124,10 +127,12 @@ still has to confirm the image change.
      `test_a_dmrg_energy_is_the_molecule_s_and_names_what_computed_it`, step 6 of `scripts/container_smoke.sh`.
 2. **SCIENCE-14. Every M13 solver gets the same integrals, and targets the lowest state with the given electrons up and down.**
    - *Decision.* PySCF builds them in Hartree–Fock orbitals; they travel as an `FCIDUMP`. `spin` is 2 S_z, as the
-     manifest says, not the total spin: O₂ or NH₂⁺ with `spin: 0` gives the triplet's S_z = 0 state, as full CI always did.
+     manifest says, not the total spin: O₂ or NH₂⁺ with `spin: 0` gives the triplet's S_z = 0 state. An FCIDUMP is of one set of real
+     orbitals; a file of others is refused.
    - *Why.* The old DMRG path had its own integrals, and they were wrong. block2 could also target a total spin; then it would
      disagree with full CI for these molecules.
-   - *Pinned by.* `test_dmrg_in_quimb_is_full_ci`, `test_dmrg_in_block2_is_full_ci`, `test_the_integrals_give_pyscf_s_hartree_fock_energy`.
+   - *Pinned by.* `test_dmrg_in_quimb_is_full_ci`, `test_dmrg_in_block2_is_full_ci`, `test_the_integrals_give_pyscf_s_hartree_fock_energy`,
+     `test_orbitals_that_differ_by_spin_are_refused_by_the_header`, `test_no_integral_replaces_another`.
 3. **SCIENCE-15. An active space is solved, by all three references of the chemistry plugin.**
    - *Decision.* FCI through PySCF's CASCI, CCSD(T) with frozen orbitals, DMRG on the reduced integrals. The API says how many
      electrons and orbitals the energy is of. An active space the molecule does not have is refused at submit (422). A registered molecule's
@@ -135,14 +140,22 @@ still has to confirm the image change.
    - *Why.* It was ignored, with a note next to the number. H₂'s default (2, 2) is all of STO-3G but half of 6-31G,
      so a run that only changed the basis would otherwise have lost orbitals.
    - *Pinned by.* `packages/qfull-chemistry/tests/test_active_space.py`, `test_an_active_space_or_solver_that_was_not_honoured_is_named`.
-4. **SCIENCE-16. A library's word "converged" is not enough for DMRG in quimb.** The energy must stay when the solution is shaken and must be reached
-   from two independent starts; otherwise there is none. block2 must agree with itself to 1e-8 Ha over the last two sweeps and
-   discard less than 1e-7. *Pinned by* the NH₂ cation in both cross-checks, `test_a_problem_quimb_cannot_settle_has_no_energy`,
-   `test_an_unconverged_block2_run_has_no_energy`.
+4. **SCIENCE-16. A solver's word "converged" is not enough: it says so of an excited state too.**
+   - *Decision.* DMRG in block2 and in quimb must reach its lowest energy from two independent starts, the second of them random
+     determinants of low energy. quimb's energy must also stay when the solution is shaken, and its solution must have the electrons it
+     was given. block2 must agree with itself to 1e-8 Ha over the last two sweeps and discard less than 1e-7. Full CI in PySCF must stay when
+     every other determinant is mixed in. Otherwise there is no energy.
+   - *Why.* All of them keep the symmetry of their start. The verification found it in block2 (151 mHa for four H atoms); the repair found it in
+     PySCF, whose full CI was the reference for the others: 48 mHa for C₂, 36 mHa for CH₂.
+   - *Pinned by.* the NH₂ cation, methylene and the H₄ squares in both cross-checks, `test_full_ci_is_the_lowest_state_and_not_the_nearest`,
+     `test_c2_is_not_48_mha_above_its_ground_state`, `test_block2_reports_an_energy_that_two_starts_reach`,
+     `test_quimb_and_full_ci_agree_on_any_hamiltonian`, `test_a_problem_quimb_cannot_settle_has_no_energy`, `test_an_unconverged_block2_run_has_no_energy`.
 5. **SCIENCE-17. AFQMC is guided by the first-order wavefunction, with 200 walkers, and its error is computed here.** ipie's error bars were two to
    three times too small, and a Hartree–Fock guide or 50 walkers cost 2 to 3 mHa of bias. The cross-check allows 1.6 mHa
-   (chemical accuracy), because the method is neither exact nor variational. *Pinned by*
-   `test_afqmc_in_ipie_is_within_chemical_accuracy_of_full_ci`.
+   (chemical accuracy), because the method is neither exact nor variational. It finds the state its guide leads to, so it is refused where a small
+   CI shows another ground state, and for integrals with an attractive part, which it would leave out. *Pinned by*
+   `test_afqmc_in_ipie_is_within_chemical_accuracy_of_full_ci`, `test_afqmc_is_not_run_where_its_guide_is_another_state`,
+   `test_afqmc_refuses_an_attraction_it_would_leave_out`.
 6. **SCIENCE-18. CCSD(T) without a pair to excite is the Hartree–Fock energy, with the reason next to it** (rb-ccsd-one-electron).
    There are no doubles or triples, and singles turn the determinant into another one. *Pinned by*
    `test_ccsd_t_without_a_pair_to_excite_is_hartree_fock`, which compares eight cases with full CI.
@@ -169,6 +182,8 @@ still has to confirm the image change.
 `test_s_chem_3.py` keeps its assertion and has a second test, against published values. Skip markers in the repository:
 121 with P1-06 merged, six fewer than the ratchet's 127.
 
+The repair after the verification corrected no test; it added cases and assertions.
+
 ### Removals with replacement
 
 | Removed | Replaced by |
@@ -179,6 +194,8 @@ still has to confirm the image change.
 | `lattice_shape = (0, 0, 0, 0)` for an LQCD file without one, `gauge_group = "U(1)"` and `dimension = 1` for a lattice file without them | a `HamiltonianFormatError` that names the attribute |
 | the message "Install qfull-hep[classical] for the quimb MPS reference", which was not true | "longer chains need a matrix-product-state reference, which is not wired yet" |
 | the loop in `m12_resource_estimator.electronic.integrals` | `FCIDUMP.arrays`, which it calls |
+| the argument `seed` of the block2 runner and its `get_random_mps`, which made the Hartree–Fock determinant for every seed | `start`, a sum of determinants; `Block2Adapter` makes them from its own `seed` |
+| quimb's random determinants of any energy | `problem.random_low_determinants`, for quimb and block2 |
 
 ### Shared files changed
 
@@ -195,6 +212,8 @@ still has to confirm the image change.
 
 ### What others need
 
+- **P2-07.** `random_low_determinants` and `small_ci` are there for a first set of determinants of any symmetry. `quantum_sqd.py` calls PySCF's
+  full CI itself, with one start; its placeholder energy is not shown, and a real kernel should go through `PySCFAdapter`.
 - **P2-07.** `electronic_problem` gives the integrals of any molecule or active space, `first_order_determinants` a
   first set of determinants. The SQD placeholder still ignores `active_space`; its result is not shown.
 - **P2-08.** `QuimbAdapter().compute({"spin_hamiltonian": …})` is the MPS ground state of a spin-1/2 chain.
@@ -209,6 +228,8 @@ still has to confirm the image change.
 ### Remaining
 
 - Nothing here needs James. CI-PENDING: `container images (build · smoke)`.
+- LOW, from the verification: a failed HDF5 write destroys the file it was replacing (`m11_hamiltonians/_hdf5.py`). Write to a temporary file and `os.replace` it.
+- AFQMC's check of its guide uses 400 determinants. Where those show the wrong state it can refuse a good guide or pass a bad one.
 - Hosted DMRG (quimb) takes up to 14 orbitals, but not every molecule of that size: H₂O in 6-31G (13 orbitals, 10
   electrons) was not done after 25 minutes of CPU time. A run that reaches the worker's limit (3600 s) ends without an energy.
 - The two AFQMC tests add 5 to 6 minutes to the CI job `packages` on idle CPUs (it takes 2 to 3 now; its limit is 30).
@@ -243,10 +264,13 @@ Evidence: `docs/build/evidence/P2-04.md`. Status: **DONE**, merged with `build/w
 2. **SCIENCE-23. Observables are needed for three of the five transforms, and a program of several circuits is a type of its own.**
    - *Decision.* MPF, OBP and cutting are not maps from a circuit to a circuit. They return a `Program`. Without
      observables they do nothing and say so. `apply_transforms` still returns a circuit where that is the whole answer.
+     A program's observables follow its qubits: through a compiler that moved them, and without those that have no gate.
    - *Why.* A shorter circuit whose observable changed is a wrong answer to the old question.
-   - *Pinned by.* `test_a_circuit_read_as_counts_says_what_the_others_need`, `test_transforms_chain_and_their_bounds_carry_the_weights`.
-3. **SCIENCE-24. OBP's own truncation is not used.** It drops terms it reports as kept (evidence, "Two defects"). The
-   add-on moves one slice at a time; dropping and counting is done here. *Pinned by*
+   - *Pinned by.* `test_a_circuit_read_as_counts_says_what_the_others_need`, `test_transforms_chain_and_their_bounds_carry_the_weights`,
+     `test_cutting_measures_the_qubits_it_was_asked_for_when_a_swap_has_moved_them`, `test_random_circuits_keep_their_values_within_the_recorded_bound`.
+3. **SCIENCE-24. OBP's own budgets are not used, and are refused when a caller passes one.** The truncation drops terms it reports as kept
+   (evidence, "Two defects"). The add-on moves one slice at a time; dropping and counting is done here. *Pinned by*
+   `test_obp_takes_no_budget_of_the_add_on_s`,
    `test_obp_moves_an_expectation_value_by_no_more_than_it_records`,
    `test_obp_s_own_budgets_are_not_used_because_they_are_wrong`, which fails when upstream repairs it.
 4. **SCIENCE-25. Transforms run before the job is queued, in a worker.** `qpu.submit` gets the finished circuit and the
@@ -327,5 +351,8 @@ Both copies of A-router-6 keep their tests and have three new ones with the real
 - Nothing here needs James. CI-PENDING: `container images (build · smoke)`.
 - Some cut circuits measure or reset a qubit before the end. Every cloud adapter refuses those (`circuits.gate_program`),
   so a cut program runs only on the local simulator; its record says how many. IBM's devices could run them.
+- NIT, from the verification: the docstring of `scripts/transform_depths.py` names `test_transform_depths.py`; the file is `test_bench_circuits.py`.
+- For the router's lane, LOW: `circuits.parse_qasm` gives a gate that a source defines itself Qiskit's meaning when it has a standard gate's name. `gate h a { U(pi,0,pi) a; }`
+  without `qelib1.inc` is sent as a Hadamard gate.
 - MPF assumes short enough steps and has no error bound; nothing here checks the assumption for a user's circuit.
 - `aqc_tensor` took 20 s to 2 minutes on the bench circuits, on a machine shared with three other lanes. It gives up after 120 s unless told otherwise.

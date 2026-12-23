@@ -625,6 +625,9 @@ def test_the_router_shortens_a_circuit_too_deep_for_every_device() -> None:
 def test_depth_is_that_of_the_circuit_not_of_its_text() -> None:
     parallel = "OPENQASM 2.0;\ninclude \"qelib1.inc\";\nqreg q[5];\n" + "\n".join(f"h q[{i}];" for i in range(5))
     assert circuit_depth(parallel) == 1, "five gates side by side"
+    # A gate that is written out in others is no reason to count lines.
+    head, u3 = 'OPENQASM 2.0;\ninclude "qelib1.inc";\nqreg q[20];\n', "u3(0.1, 0.2, 0.3) q[{}];\n"
+    assert circuit_depth(head + "".join(map(u3.format, range(20)))) == circuit_depth(head + u3.format(0)) < 20
     assert circuit_depth("OPENQASM 2.0;\nqreg q[1];\nno such gate;") == 1, "unreadable: its lines"
     # One instruction, but not one layer.
     assert circuit_depth(evolution(4, 1).to_instruction().definition) > 10
