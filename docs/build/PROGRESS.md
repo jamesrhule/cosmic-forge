@@ -39,9 +39,9 @@ Statuses: DONE | IN-PROGRESS | CI-PENDING | BLOCKED-ON-JAMES:<x> | OPEN-WITH-GAP
 | W2 | P2-04 | OPEN | | |
 | W2 | P2-05 | OPEN | | |
 | W2 | P2-06 | OPEN | | |
-| W2 | P4-03 | OPEN | | |
-| W2 | P4-04 | OPEN | | |
-| W2 | P4-05 | OPEN | | |
+| W2 | P4-03 | DONE | evidence/P4-03.md | Every domain has its own Result, visualizer and Research table; no coming-online card is left. Six panels had invalid colours |
+| W2 | P4-04 | DONE | evidence/P4-04.md | Cosmology runs are drawn from the engine’s own output, baked to Zarr; the page shows served numbers only, checked against the store. The three F1 fixtures are engine output with η_B refused |
+| W2 | P4-05 | DONE | evidence/P4-05.md | Two runs side by side with their phases aligned, live frames of a running job (p95 49 ms in CI), the published detector curves of arXiv:2002.04615 checked against their noise data, a ten-minute soak |
 | W3 | P2-07 | OPEN | | |
 | W3 | P2-08 | OPEN | | |
 | W3 | P2-09 | OPEN | | |
@@ -141,7 +141,7 @@ Found by the final Gate 1 reviews of 2026-12-21 (`evidence/gate1-round2/gate1-fi
 | g2-ecp | HIGH | A basis set that needs an effective core potential for a heavy atom (def2, LANL2DZ, cc-pVnZ-PP) runs without one: HI with def2-svp gives -1996.90 Ha, shown as valid. Older than Wave 1; found by the review of PR #6. | W2, coordinator after W2-RES | FIXED `9bca9cd` |
 | g1-geometry-eval | HIGH | PySCF evaluated a chemistry run's geometry and basis text as Python in the worker. Older than Wave 1; found by lane W2-RES on 2026-12-22. | coordinator | FIXED (PR #6, main @ `182d3fc`) |
 | g2-gw-features | MEDIUM | For a potential with a very sharp feature M6 starts its modes too late and publishes a chirality wrong by up to a factor 2, with S13 passing (sgwb.py); such runs also have no bound on their cost. | coordinator, `build/w2-gw-features` | FIXED @ 0c4fa6c |
-| g2-background-join | MEDIUM | M1's background after inflation does not start where M2's trajectory ends: H is 1.83e-5 M_Pl against 2.93e-6 at the join, and the decay rate and T_reh of a configuration are not matched (radiation equality at 5.4e12 GeV, T_reh 1.5e9 GeV). M4, M5 and M6 use the input T_reh; the timeline and the late-time checks use M1's. Shown side by side since P4-04. | coordinator, after lanes physics and physics-gw | OPEN |
+| g2-background-join | MEDIUM | M1's background after inflation does not start where M2's trajectory ends: H is 1.83e-5 M_Pl against 2.93e-6 at the join, and the decay rate and T_reh of a configuration are not matched (radiation equality at 5.4e12 GeV, T_reh 1.5e9 GeV). M4, M5 and M6 use the input T_reh; the timeline and the late-time checks use M1's. Shown side by side since P4-04. | coordinator, after lanes physics and physics-gw | FIXED `697227f` |
 | g1-python312 | MEDIUM | The lanes tested on Python 3.13, CI and the images run 3.12: the committed potential vectors held 3.13's text and accepted two names 3.12 refuses, and the backend job was red. | coordinator | FIXED `6a42d8e` |
 | g1-cpu-watcher | MEDIUM | The CPU-time watcher read the clock of a thread that had ended and raised in the background (OSError), which failed the backend job nearly every time. | coordinator | FIXED `6a42d8e` |
 | g1-optional-fields | MEDIUM | In an API build no domain form had an input for an optional plain field (chemistry geometry, basis, reference; gravity's warning), so a learned gravity run could not be submitted at all. Older than this wave's fixes. | coordinator | FIXED `6a42d8e` |
@@ -211,7 +211,7 @@ LOW and NIT items no review round is started for (LOOP §5.4). The first lane of
 | g1api-verdict-artifacts | LOW | phase3_verdict reads artifacts/qcompass/<domain>/, the API writes artifacts/qcompass/<tenant>/<domain>/, so criterion 1 never counts an API run; deploy must set QCOMPASS_VERDICT_DIR. | W4, P6-03 | OPEN |
 | g1api-prompt-tools | LOW | The agent system prompt names tools that cannot be called (stream_run, scan_parameters). | W3, P5-01 | OPEN |
 | cite-guard-audit | LOW | test_citations.py covers neither bibliography.json audit refs, nor the ids m7_infer/audit.py attaches to runs, nor a new literature table file. | W2, first lane | FIXED `9bca9cd` |
-| cite-cuore-sigma | LOW | The literature sheet gives a sigma distance between the 1+1D toy rate and CUORE, which measure different systems. | W2, P4-03 | OPEN |
+| cite-cuore-sigma | LOW | The literature sheet gives a sigma distance between the 1+1D toy rate and CUORE, which measure different systems. | W2, P4-03 | FIXED (viz) |
 | cite-n2-target | LOW | The N2 bench target -109.276 Ha has no source, and the plugin result is 3.1 mHa away against a tolerance of 1.6 mHa. | W2, P2-06 | OPEN |
 | cite-comments | NIT | Comments in qfull-condmat (-0.4438 for 1/4 - ln 2 = -0.4431) and qfull-chemistry (uncited CCCBDB credits). | W2, first lane | FIXED `9bca9cd` |
 | g1api-surrogate | LOW | validate_config and POST /api/runs still answer 500 for half a surrogate pair (mcp_server.py, server.py). | W2, first lane | FIXED `9bca9cd` |
@@ -221,15 +221,15 @@ LOW and NIT items no review round is started for (LOOP §5.4). The first lane of
 | phys1-quad-nan | LOW | A quadrature library that returns NaN is not flagged, and eta_B_refusal does not refuse on it (anomaly.py, pipeline.py). No run is affected while the UV rule refuses. | W2, P1-07 | OPEN |
 | phys1-truncation | LOW | The Gauss-Bonnet truncation estimate can be below the real error (Starobinsky, xi = 1.38e8, high: 0.95 % against 1.27 %). | W2, P1-07 | OPEN |
 | phys1-treh-message | NIT | Just above the limit the T_reh refusal prints the same number twice (physical.py). | W2, P1-07 | OPEN |
-| phys1-sgwb-two-runs | LOW | With two spectra, sgwb-plot.tsx does not show the reason of a refused second run, or draw the second after a refused first (diff in lanes/W1-g1-phys.md). | W2, P4-03 | OPEN |
+| phys1-sgwb-two-runs | LOW | With two spectra, sgwb-plot.tsx does not show the reason of a refused second run, or draw the second after a refused first (diff in lanes/W1-g1-phys.md). | W2, P4-03 | FIXED (viz) |
 | phys1-xi-timeout | LOW | xi = -1e14 at fast does not finish within 60 s; only the job limit bounds it. | W2, P1-07 | FIXED (physics) |
 | phys1-gb-off-config | LOW | The gb-off-control fixture config cannot be run by the engine (its trajectory starts too late). | W2, P1-08 | FIXED (physics) |
 | ops1-foreign-driver | LOW | A DATABASE_URL that names another SQLAlchemy driver still ends qcompass-bench run in a traceback; fix it with g1api-bad-database-url. | W2, first lane | FIXED `9bca9cd` |
-| g1fe-scan-planck-band | LOW | /qa?tab=research crashes on a dev server: the scan schema drops planckBand (src/lib/fixtureSchemas.ts). | W2, P4-03 | OPEN |
+| g1fe-scan-planck-band | LOW | /qa?tab=research crashes on a dev server: the scan schema drops planckBand (src/lib/fixtureSchemas.ts). | W2, P4-03 | FIXED (viz) |
 | g1fe-chat-v1-history | LOW | Scripted chat answers stored by an earlier build stay unlabelled and are sent to the model (src/store/ui.ts). | W2, first lane | FIXED `445d6c8` |
 | g1fe-chat-aborted-label | LOW | A scripted answer cut off by closing the drawer has no synthetic label (chat-drawer.tsx). | W2, first lane | FIXED `445d6c8` |
 | g1fe-verdict-404 | LOW | The verdict page says none was published for any 404, and tells an admin Admin only when the role lookup fails. | W2, first lane | FIXED `445d6c8` |
-| g1fe-hep-literature | LOW | Compare to literature in the HEP observables table hides a failed request. | W2, P4-03 | OPEN |
+| g1fe-hep-literature | LOW | Compare to literature in the HEP observables table hides a failed request. | W2, P4-03 | FIXED (viz) |
 | g1fe-same-user-signin | LOW | After the API refuses a session, signing in again as the same user from a page without API data changes nothing (tenantSession.ts, one-line fix in the evidence). | W2, first lane | FIXED `445d6c8` |
 | g1fe-reconnect-queued | NIT | Reconnect after a lost connection shows queued until the API answers. | W2, first lane | FIXED `445d6c8` |
 | g1fe-stale-error | NIT | For a user with no tenant, the strip Retry leaves the page below with the old error. | W2, first lane | FIXED `445d6c8` |
@@ -237,8 +237,8 @@ LOW and NIT items no review round is started for (LOOP §5.4). The first lane of
 | g1res-class-rule | LOW | compute_class_for misses the workbench route config; fix before high moves to gpu_small. | W2, P1-13 | OPEN |
 | g1res-model-limits | LOW | Some invalid problems pass the submit check, use a run and fail with an internal error (operator_site, basis, mis_toy edges). | W2, first lane | FIXED `9bca9cd` |
 | g1res-bench-quantum | LOW | qcompass-bench prints quantum_energy from placeholder paths (runner.py:90, report.py:38). | W2, first lane | FIXED `9bca9cd` |
-| g1res-literature-note | LOW | The literature sheet shows a run value without the note that stands beside it on the run page. | W2, P4-03 | OPEN |
-| g1res-synthetic-list | NIT | The runs list has no synthetic field for NCSM runs. | W2, P4-03 | OPEN |
+| g1res-literature-note | LOW | The literature sheet shows a run value without the note that stands beside it on the run page. | W2, P4-03 | FIXED (viz) |
+| g1res-synthetic-list | NIT | The runs list has no synthetic field for NCSM runs. | W2, P4-03 | FIXED (viz) |
 | g1res-sqd-text | NIT | On an SQD run the chemistry page says two things about what ran. | W3, P2-07 | OPEN |
 | g1res-jz-comment | NIT | The Heisenberg manifest documents Jz as a ratio; the kernel uses it as a coupling. | W3, P2-08 | OPEN |
 | caps-random-verdict | LOW | Near the compile limits a potential can pass at submit and be refused in the worker, because sympy asks its assumption queries in a random order. | W2, first lane | FIXED `9bca9cd` |
@@ -284,6 +284,8 @@ LOW and NIT items no review round is started for (LOOP §5.4). The first lane of
 | router-credit-comment | NIT | The price seed’s comment on Azure’s credit still says that it affects routing. | W3, first lane | OPEN |
 | router-qpu-manifest | LOW | No manifest in deploy/ serves the class qpu, so the daily calibration and the hourly reconciliation would wait in the queue on a deployment. | W2, coordinator | FIXED |
 | r4-3-load | LOW | test_r4_3_one_tenant_cannot_hold_every_slot depends on machine load: it holds a compile for 4 s of the product’s 10 s limit and failed that way in four lanes; never yet in CI. | W2, coordinator | FIXED |
+| viz-dead-socket | LOW | When a viewer that takes nothing is given up after 60 s, the handler ends but the TCP connection stays until TCP gives up, with up to 2.8 MB unsent (viz_routes.py). docs/protocol.md should say so, or the transport be aborted. | W3, first lane | OPEN |
+| phys-high-escalation | LOW | At high, a mode whose β² is above about 1e3 still escalates to 50 digits, about 20 s a mode (21 minutes for a run at xi = 1.38e8). | W3, first lane | OPEN |
 
 ## Gate 0 status (W0 PR #3, head 5afedb5)
 - [x] MERGE-MAP accounts for every conflicted file (50/50).
@@ -384,7 +386,7 @@ These are not secrets; the build sets them:
 
 ### 4. Irreversible actions outside the repo
 
-- `branch-delete-permission`: delete the `claude/*` branches and the merged W0 branches `build/w0-consolidate`, `build/w0-deps`, `build/w0-npm`, `build/w0-py2` and `build/w0-fix3`. The session's proxy refuses remote branch deletion.
+- `branch-delete-permission`: delete the `claude/*` branches and the merged W0 branches `build/w0-consolidate`, `build/w0-deps`, `build/w0-npm`, `build/w0-py2` and `build/w0-fix3`, and the probe branch `viz-soak-probe`. The session's proxy refuses remote branch deletion.
 
 ### Reclassified under Decision 22 (now Decision-by-build; LEDGER has each)
 
