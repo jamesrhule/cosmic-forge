@@ -1,10 +1,9 @@
 {
-  "closed": 25,
+  "closed": 28,
   "openFindings": [
     "base-down-alone",
     "base-down-vouches",
     "base-hep4-sentinel",
-    "base-known-gap-frame",
     "base-readmes",
     "cite-cuore-sigma",
     "cite-n2-target",
@@ -18,23 +17,14 @@
     "g1res-sqd-text",
     "g1res-synthetic-list",
     "g2-background-join",
-    "hz-empty-dimensions",
-    "hz-given-premise",
-    "hz-memo-config",
-    "hz-memo-digits",
-    "hz-minus-helicity",
-    "hz-printed-value",
     "p108-hilltop-default",
-    "phys1-gb-off-config",
     "phys1-quad-nan",
     "phys1-sgwb-two-runs",
     "phys1-treh-message",
     "phys1-truncation",
-    "phys1-xi-timeout",
     "phys5-budget",
     "rb-ccsd-one-electron",
     "rb-mis-edges",
-    "rb-s6-record",
     "rb-surrogate-scan",
     "rb-wrapped-key",
     "router-azure-counts",
@@ -48,6 +38,6 @@
     "w2fe-owner-test",
     "w2fe-slow-listing"
   ],
-  "evidence": "d2571ab5f62f3c47e3f7964fc90709d83f362aa014222d65893a416049661ed1",
+  "evidence": "b8d25d17b5cb58bb181241891f69ddecd496e029ec71cd125ff20c504f623de6",
   "stall": 0
 }

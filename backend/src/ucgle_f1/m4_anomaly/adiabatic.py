@@ -338,6 +338,29 @@ def adiabatic_frequency(order: int, k: float, bg: Background, *, gb: bool = True
     return float(f(float(k), 1.0, *bg.values(m)))
 
 
+def uv_terms(A: Sequence[float], G: Sequence[float]) -> tuple[float, float, float]:
+    """(c₄, c₂, c₀): all UV-divergent terms of k³ Σ_λ 𝒥-integrand per ln k, times a².
+
+    k³ Σ_λ(…) → c₄ k⁴ + c₂ k² + c₀ + O(k⁻²): Kamada et al.'s Λ⁴, Λ² and ln Λ terms
+    (Eq. 3.21), from adiabatic orders 4, 6 and 8, for a general background and to
+    first order in the Chern–Simons coupling. ``A`` and ``G`` are A_1…A_6 and
+    G_0…G_6 of :class:`Background`. The Gauss–Bonnet functions are left out: they
+    correct these terms by a relative δ_T.
+
+    The expressions are ``AdiabaticJ(8, gb=False)``'s, written out because its
+    expansion takes seconds (``tests/unit/test_uncertainty_budget.py`` compares them).
+    """
+    A1, A2, A3, A4, _, A6 = A
+    G0, G1, G2, G3, G4, _, G6 = G
+    c4 = 2.0 * G2 - 4.0 * A2 * G0
+    c2 = 3.0 * A1**2 * G2 + 6.0 * A1 * A2 * G1 + (A4 - 6.0 * A1**2 * A2) * G0 - 0.5 * G4
+    c0 = (0.125 * G6 - 1.25 * A1**2 * G4 - 5.0 * A1 * A2 * G3
+          + (3.75 * A1**4 - 5.0 * A1 * A3 - 3.75 * A2**2) * G2
+          + (15.0 * A1**3 * A2 - 2.5 * A1 * A4 - 5.0 * A2 * A3) * G1
+          + (2.5 * A1**2 * A4 - 7.5 * A1**4 * A2 + 10.0 * A1 * A2 * A3 + 2.5 * A2**3 - 0.25 * A6) * G0)
+    return c4, c2, c0
+
+
 def de_sitter_background(eta: float, H: float, theta: float, n: int = 12) -> Background:
     """a = −1/(Hη), Θ = −8 H f′/a constant (Kamada Sec. 2.1): g = f′/a² = Θ η / 8.
 

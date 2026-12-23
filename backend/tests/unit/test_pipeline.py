@@ -33,6 +33,7 @@ def test_build_run_result_and_audit() -> None:
     pr = RunPipeline(seed=0).run(cfg)
     result = build_run_result("run_test", cfg, pr, audit_runner=run_audit)
     assert result.audit.summary.total == 15
-    # At least half the S-checks should PASS on the seed smoke
-    # configuration.
-    assert result.audit.summary.passed >= 7
+    # The strict verdicts of the smoke configuration (test_strict_checks.py has the shipped one).
+    failed = {c.id for c in result.audit.checks if not c.verdict.startswith("PASS")}
+    assert failed == {"S6", "S8", "S9", "S11", "S14"}
+    assert result.audit.summary.passed == 10 and result.audit.summary.blocking

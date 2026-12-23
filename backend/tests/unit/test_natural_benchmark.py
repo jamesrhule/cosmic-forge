@@ -93,7 +93,7 @@ def test_fixture_carries_the_benchmark_parameters() -> None:
 
 def test_backend_baseline_config_carries_the_benchmark_potential() -> None:
     # backend/configs/kawai_kim_baseline.yaml: Decision 11's benchmark potential
-    # (UCGLE-F1's own couplings; paper couplings are P1-08's kawai_kim_v2.yaml).
+    # (UCGLE-F1's own couplings; the paper's are in tests/data/kawai_kim_v2.yaml).
     cfg = load_config(_REPO / "backend" / "configs" / "kawai_kim_baseline.yaml")
     assert cfg.potential.kind == "natural"
     assert cfg.potential.params == kawai_kim_natural_params()

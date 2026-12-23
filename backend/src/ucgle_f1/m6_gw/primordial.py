@@ -272,6 +272,8 @@ def chiral_tensor_spectrum(arrays: CouplingArrays, k: NDArray[np.float64],
 # A change of a coefficient counts as a feature from here on: A relative to its largest value, the
 # others absolutely (C is added to 1, B and ε to 2 − ε).
 _FEATURE_TOL_A, _FEATURE_TOL = 1e-3, 1e-4
+# Coefficients that vary more slowly than this [radians per e-fold] have the shape of a smooth potential.
+SMOOTH_RATE = 3.0
 
 
 def feature_rate(arrays: CouplingArrays, aH_max: float = math.inf) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
@@ -304,4 +306,4 @@ def feature_rate(arrays: CouplingArrays, aH_max: float = math.inf) -> tuple[NDAr
     return np.concatenate(N_mid), np.concatenate(rate)
 
 
-__all__ = ["X_START_SPECTRUM", "ChiralTensorSpectrum", "chiral_tensor_spectrum", "feature_rate"]
+__all__ = ["SMOOTH_RATE", "X_START_SPECTRUM", "ChiralTensorSpectrum", "chiral_tensor_spectrum", "feature_rate"]

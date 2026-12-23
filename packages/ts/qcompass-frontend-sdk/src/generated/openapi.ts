@@ -954,20 +954,28 @@ export interface components {
          * EtaB
          * @description η_B of a run, with its budget and, when it is not published, the reason.
          *
-         *     What its lepton number n_L/s assumes: (1) n_L a³ is conserved from the end of
+         *     What it assumes: (1) n_L a³ is conserved from the end of
          *     inflation to T_reh (arXiv:2007.08029 Eq. 4.8 at w = 0). For modes that re-enter
          *     the horizon in between it is not: by the same anomaly formula about 4e-7 of
          *     the default configuration's charge is left at T_reh
-         *     (tests/unit/test_reheating_assumptions.py). (2) The anomaly coefficient is
+         *     (tests/unit/test_reheating_assumptions.py). The budget's "reheating" component is
+         *     that loss. (2) The anomaly coefficient is
          *     −3/(384π²), arXiv:2007.08029 Eq. 2.24. arXiv:1702.07689 Eq. 1 uses 3/(16π²), −24
          *     times that: a difference in normalisation between the papers, so the two n_L
-         *     are compared only after conversion (tests/unit/test_kk_mapping.py).
+         *     are compared only after conversion (tests/unit/test_kk_mapping.py). (3) The
+         *     washout is that of three right-handed neutrinos of one mass M1, a massless
+         *     lightest neutrino, normal ordering and no Dirac phase, none of which the
+         *     configuration says. In the default configuration it leaves 0.39 of the lepton
+         *     number; inverted ordering leaves 0.13, and a lightest neutrino of 0.05 eV 0.02
+         *     (tests/unit/test_m5_ulysses.py). The budget's "neutrino masses" component goes up to the
+         *     masses Planck allows. (4) The asymmetry that the decays of those
+         *     neutrinos make themselves is left out.
          */
         EtaB: {
             budget: components["schemas"]["UncertaintyBudget"];
             /**
              * Budget Components
-             * @description The computed components behind the four budget terms, or null when the terms are nominal constants.
+             * @description The computed components behind the four budget terms (m7_infer/budget.py), each term being their quadrature sum. Null in results stored before P1-07, whose terms were nominal constants.
              */
             budget_components?: components["schemas"]["BudgetComponent"][] | null;
             /**
@@ -1338,6 +1346,13 @@ export interface components {
         RunConfig: {
             agent?: components["schemas"]["AgentTrace"] | null;
             couplings: components["schemas"]["Couplings"];
+            /**
+             * Inputuncertainties
+             * @description One standard deviation of an input, by its dotted path and in the input's own unit, e.g. {"reheating.T_reh_GeV": 1e7}. The inputs given here are sampled and their spread enters eta_B.budget; an input not given is taken as exact, and the budget says so.
+             */
+            inputUncertainties?: {
+                [key: string]: number;
+            } | null;
             potential: components["schemas"]["Potential"];
             /**
              * Precision
@@ -1609,20 +1624,20 @@ export interface components {
         };
         /**
          * UncertaintyBudget
-         * @description Relative and nominal: fixed figures per module and the tensor sector's
-         *     truncation, not an estimate of this run's error (PLAN P1-07 computes one).
+         * @description The components' quadrature sums, relative to η_B. NaN (null in JSON) where one of
+         *     the components could not be computed; η_B is then refused.
          */
         UncertaintyBudget: {
             /** Gridsystematic */
-            gridSystematic: number;
+            gridSystematic: number | null;
             /** Inputpropagation */
-            inputPropagation: number;
+            inputPropagation: number | null;
             /** Schemesystematic */
-            schemeSystematic: number;
+            schemeSystematic: number | null;
             /** Statistical */
-            statistical: number;
+            statistical: number | null;
             /** Total */
-            total: number;
+            total: number | null;
         };
         /** ValidationBenchmark */
         ValidationBenchmark: {

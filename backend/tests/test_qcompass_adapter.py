@@ -352,11 +352,12 @@ def test_v2_provenance_sidecar_classical_run_fields(
         "fixture's eta_B. That number (6.1e-10) is synthetic and equals the "
         "observed baryon asymmetry (Planck 2018, arXiv:1807.06209); it is not "
         "a Kawai-Kim prediction, and arXiv:1702.07689 gives no eta_B value "
-        "(LEDGER, Decision 23). The pipeline refuses eta_B (NaN) because n_L "
-        "is not converged at the UV end of the k band (P1-04). P1-08 owns "
-        "what replaces this test."
+        "(LEDGER, Decision 23). The pipeline refuses eta_B (NaN): n_L is not "
+        "converged at the UV end of the k band, and its budget is far above "
+        "0.5 %. P1-08 compared the paper's mechanism instead "
+        "(test_kawai_kim_benchmark.py) and left the eta_B gap open."
     ),
-    strict=False,
+    strict=True,
 )
 def test_v2_eta_b_matches_fixture_byte_for_byte(
     kawai_kim_run_config: RunConfig, tmp_path: Path,
