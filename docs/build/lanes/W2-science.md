@@ -195,6 +195,7 @@ The repair after the verification corrected no test; it added cases and assertio
 | the message "Install qfull-hep[classical] for the quimb MPS reference", which was not true | "longer chains need a matrix-product-state reference, which is not wired yet" |
 | the loop in `m12_resource_estimator.electronic.integrals` | `FCIDUMP.arrays`, which it calls |
 | the argument `seed` of the block2 runner and its `get_random_mps`, which made the Hartree–Fock determinant for every seed | `start`, a sum of determinants; `Block2Adapter` makes them from its own `seed` |
+| the second full CI in `qfull_chem.viz_arrays` (P4-04), without the active space and with one start | `full_ci_state`, the run's own |
 | quimb's random determinants of any energy | `problem.random_low_determinants`, for quimb and block2 |
 
 ### Shared files changed

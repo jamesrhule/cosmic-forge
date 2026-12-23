@@ -21,7 +21,7 @@ from .block2_adapter import Block2Adapter
 from .ipie_adapter import IpieAdapter
 from .molecule import InvalidMoleculeError, build_molecule, core_electrons, parse_geometry
 from .problem import hartree_fock_name, molecule_of
-from .pyscf_adapter import PySCFAdapter
+from .pyscf_adapter import PySCFAdapter, full_ci_state
 from .quimb_adapter import QuimbAdapter
 
 __all__ = [
@@ -33,6 +33,7 @@ __all__ = [
     "QuimbAdapter",
     "build_molecule",
     "core_electrons",
+    "full_ci_state",
     "hartree_fock_name",
     "hash_payload",
     "molecule_of",

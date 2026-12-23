@@ -8,6 +8,7 @@ from typing import Any
 import numpy as np
 
 from ..errors import ClassicalReferenceError
+from ..m11_hamiltonians.fcidump import Array
 from .base import ClassicalReferenceResult, hash_payload, require_converged
 from .molecule import core_electrons
 from .problem import electronic_problem, hartree_fock_name, molecule_of
@@ -31,7 +32,7 @@ class PySCFAdapter:
 
     def compute(self, problem: dict[str, Any]) -> ClassicalReferenceResult:
         try:
-            from pyscf import fci, mcscf, scf
+            from pyscf import scf
         except ImportError as exc:  # pragma: no cover - optional
             msg = (
                 "PySCF is not installed. Run `pip install qcompass-core[chem]` "
@@ -63,17 +64,13 @@ class PySCFAdapter:
         else:
             if window is not None:
                 require_converged(mf, name)  # its orbitals define the active space
-            core, orbitals = window or (0, int(mol.nao))
-            electrons = (int(mol.nelec[0]) - core, int(mol.nelec[1]) - core)
-            space = mcscf.CASCI(mf, orbitals, electrons, ncore=core)
-            one, constant = space.get_h1cas()
-            energy = _full_ci(fci.FCI(mol), one, space.get_h2cas(), electrons, float(constant))
+            energy, _ = full_ci_state(mf, window)
             # FCI in all orbitals does not depend on them; an RHF energy does.
             metadata |= {"method": "FCI", "e_hf": e_hf if mf.converged else None}
             if window is not None:
-                metadata |= {
-                    "n_electron": sum(electrons), "n_orbital": orbitals, "active_space": [sum(electrons), orbitals],
-                }
+                core, orbitals = window
+                electrons = int(mol.nelectron) - 2 * core
+                metadata |= {"n_electron": electrons, "n_orbital": orbitals, "active_space": [electrons, orbitals]}
         if ecp := core_electrons(mol):
             metadata["core_electrons"] = ecp
         return {"hash": hash_payload(payload | {"method": method}), "energy": energy, "metadata": metadata}
@@ -86,17 +83,35 @@ class PySCFAdapter:
             raise ClassicalReferenceError(msg)
         electronic = electronic_problem(problem)
         one, two = electronic.hamiltonian.arrays()
+        energy, _ = _full_ci(
+            fci.direct_spin1.FCI(), one, two, electronic.electrons, electronic.hamiltonian.nuclear_repulsion,
+        )
         return {
-            "hash": hash_payload(electronic.payload | {"method": method}),
-            "energy": _full_ci(
-                fci.direct_spin1.FCI(), one, two, electronic.electrons, electronic.hamiltonian.nuclear_repulsion,
-            ),
+            "hash": hash_payload(electronic.payload | {"method": method}), "energy": energy,
             "metadata": electronic.metadata | {"method": "FCI"},
         }
 
 
-def _full_ci(solver: Any, one: Any, two: Any, electrons: tuple[int, int], constant: float) -> float:
-    """The lowest energy with these electrons up and down.
+def full_ci_state(mf: Any, window: tuple[int, int] | None) -> tuple[float, Array]:
+    """Full CI in the orbitals of ``mf``, or of its active ones (:func:`~.problem.active_window`).
+
+    The energy, and the amplitude of each determinant: a row for each way to occupy the orbitals
+    with spin up and a column for each with spin down, in PySCF's order.
+    """
+    from pyscf import fci, mcscf
+
+    mol = mf.mol
+    core, orbitals = window or (0, int(mol.nao))
+    electrons = (int(mol.nelec[0]) - core, int(mol.nelec[1]) - core)
+    space = mcscf.CASCI(mf, orbitals, electrons, ncore=core)
+    one, constant = space.get_h1cas()
+    return _full_ci(fci.FCI(mol), one, space.get_h2cas(), electrons, float(constant))
+
+
+def _full_ci(
+    solver: Any, one: Any, two: Any, electrons: tuple[int, int], constant: float,
+) -> tuple[float, Array]:
+    """The lowest state with these electrons up and down.
 
     PySCF starts from the determinant of lowest energy. The iteration keeps its symmetry, so
     where the ground state has another one it ends in an excited state and says converged: C2 in
@@ -122,7 +137,7 @@ def _full_ci(solver: Any, one: Any, two: Any, electrons: tuple[int, int], consta
         energy, state = solver.kernel(one, two, n, electrons, ci0=shaken, ecore=constant)
         require_converged(solver, "FCI")
         if abs(energy - lowest) <= _SAME:
-            return float(min(energy, lowest))
+            return float(min(energy, lowest)), np.reshape(state, shape)
         lowest = min(energy, lowest)
     msg = f"FCI went on to another state in each of {_ROUNDS} rounds, so there is no FCI energy to report."
     raise ClassicalReferenceError(msg)

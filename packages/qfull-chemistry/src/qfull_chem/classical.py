@@ -67,7 +67,7 @@ def check_molecule(problem: ChemistryProblem) -> None:
     if problem.molecule == "FeMoco_toy" or problem.geometry is None:
         return  # no path builds a molecule from these
     try:
-        molecule_of(_m13_problem(problem))
+        molecule_of(m13_problem(problem))
     except ImportError:
         return
     except InvalidMoleculeError as exc:
@@ -110,7 +110,7 @@ def compute_reference(problem: ChemistryProblem) -> ClassicalOutcome:
 # ── Path implementations ──────────────────────────────────────────────
 
 
-def _m13_problem(problem: ChemistryProblem) -> dict[str, Any]:
+def m13_problem(problem: ChemistryProblem) -> dict[str, Any]:
     """The molecule as the M13 adapters of qcompass-core take it."""
     if problem.geometry is None:
         msg = f"{problem.reference} path requires problem.geometry"
@@ -126,7 +126,7 @@ def _m13_problem(problem: ChemistryProblem) -> dict[str, Any]:
 
 def _fci(problem: ChemistryProblem, canonical_hash: str) -> ClassicalOutcome:
     """PySCF FCI through the M13 adapter."""
-    res = PySCFAdapter().compute(_m13_problem(problem) | {"method": "fci"})
+    res = PySCFAdapter().compute(m13_problem(problem) | {"method": "fci"})
     return ClassicalOutcome(
         hash=canonical_hash,  # stable across machines
         energy=float(res["energy"]),
@@ -149,7 +149,7 @@ def _ccsd_t(problem: ChemistryProblem, canonical_hash: str) -> ClassicalOutcome:
         msg = "pyscf is required for CCSD(T); install backend[chem]"
         raise ClassicalReferenceError(msg) from exc
 
-    mol, _, window = molecule_of(_m13_problem(problem))
+    mol, _, window = molecule_of(m13_problem(problem))
     core, orbitals = window or (0, int(mol.nao))
 
     mf = scf.RHF(mol)
@@ -199,7 +199,7 @@ def _pairs_to_excite(electrons: list[int], orbitals: int) -> int:
 
 def _dmrg(problem: ChemistryProblem, canonical_hash: str) -> ClassicalOutcome:
     """DMRG in block2, or in quimb where the block2 runner is not installed."""
-    res = Block2Adapter(fallback=QuimbAdapter()).compute(_m13_problem(problem))
+    res = Block2Adapter(fallback=QuimbAdapter()).compute(m13_problem(problem))
     return ClassicalOutcome(
         hash=canonical_hash,
         energy=float(res["energy"]),
