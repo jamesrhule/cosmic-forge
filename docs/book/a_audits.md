@@ -29,7 +29,7 @@ import book_runs as runs
 AUDITS = {
     "A1": "Every tool has a schema, and arguments that do not match it are refused.",
     "A2": "Every paper that a check or a tool cites is in the shipped bibliography.",
-    "A3": "The sandbox for patches is set up without network access and with directories of its own.",
+    "A3": "In Docker the sandbox for patches has no network. Without Docker it has directories of its own.",
     "A4": "Three runs of one configuration and seed give the same numbers.",
     "A5": "A patch's test report says which physics checks broke. No tool applies a patch.",
     "A6": "A run that an agent starts names its conversation and a hypothesis recorded before.",
@@ -60,4 +60,5 @@ The same command by hand, from `backend/`: `uv run --frozen pytest -q audit/agen
 
 **A3 and A5 read the sandbox's source code. They do not run a patch through it.** Today the dry run
 of a change to M1 or to M3 to M6 stops before its tests, because it asks for test files that do not
-exist. The agent's demonstration shows one. Ticket P5-05 builds the sandbox.
+exist. The agent's demonstration shows one. Without Docker, the tests it does run use the installed
+engine and not the changed copy. Ticket P5-05 builds the sandbox.
