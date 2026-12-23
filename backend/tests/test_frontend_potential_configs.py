@@ -153,7 +153,10 @@ def test_the_gauss_bonnet_control_is_the_benchmark_without_the_gauss_bonnet_term
     assert engine[0].potential.engine().params == pytest.approx(engine[1].potential.engine().params, rel=1e-12)
     assert engine[0].couplings.xi == 0.0 != engine[1].couplings.xi
     assert engine[0].couplings.model_copy(update={"xi": engine[1].couplings.xi}) == engine[1].couplings
-    assert control["synthetic"] is True      # its result fields are hand-written, as before
+    # Both are the engine's own output (P4-04), and F_GB shows what the control is for.
+    for run in (control, main):
+        assert run["synthetic"] is False and run["engine"]["computed_by"].endswith("gen_cosmology_fixtures.py")
+    assert control["F_GB"] == pytest.approx(main["F_GB"], rel=1e-4)
 
 
 @pytest.mark.parametrize("path", sorted((FIXTURES / "artifacts").glob("*/config.yaml")),
