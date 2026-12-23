@@ -147,3 +147,72 @@ No other. `test_gpu_jobs_are_not_capped_by_address_space` keeps its assertions; 
 - **The GPU is probably not needed for speed.** See the numbers in the evidence. If James does not want to pay for one, nothing is lost: `high` stays on the CPU worker.
 - **Jobs queued for the GPU when it is switched off** wait for ever. The deployment page has the statement that moves them to `cpu`.
 - **A visible Gauss–Bonnet coupling** (P1-07's note: ξ = 1.38e8, 21 minutes in 50-digit arithmetic) escalates on the GPU path as well, on the worker's CPU. V2 does not.
+
+## P1-11: the book
+
+Evidence: `docs/build/evidence/P1-11.md`. How to build it: `docs/book/index.md`.
+
+### What exists now
+
+| PLAN asks for | Where |
+|---|---|
+| A MyST-NB book | `docs/book`: `conf.py`, seven pages, `book_runs.py`, `runs/`, `tests/` |
+| V2 recovery, or its recorded gap | `v2.md`: the mechanism beside the paper's numbers and figures, what we were unable to reproduce, and the gap |
+| η_B with its budget | `eta_b.md` |
+| S1–S15 | `s_checks.md` |
+| A1–A9 | `a_audits.md`, which runs them |
+| The agent demo notebook | `backend/docs/agent_demo.ipynb`, rebuilt; `docs/book/agent_demo.ipynb` is a link to it |
+| P1-09's page | `posterior.md`, unchanged but for one paragraph |
+| It builds in CI from a clean environment | the job `book` in `ci.yml` |
+
+### Decisions
+
+Numbers are proposals; the coordinator numbers them in the ledger.
+
+1. **P111-1. The pages print from four committed runs, and the build makes each of them again.** `docs/book/runs/*.json` holds the command, the commit, the versions and the result. When the engine gives another result (1e-3 relative, a verdict, a refusal's text), the page raises and the build stops. *Pinned by* `test_a_run_the_engine_no_longer_gives_stops_the_page` (ten changes) and, for the `fast` run in the required backend job, `test_the_committed_fast_run_is_what_the_engine_gives`.
+2. **P111-2. The configuration is the workbench's benchmark**, `public/fixtures/runs/kawai-kim-natural.json`, which the known-gap test and P1-04 to P1-08's evidence use. `backend/configs/kawai_kim_baseline.yaml` has the same potential with other couplings; only the posterior uses it, and its page says so.
+3. **P111-3. The number the engine refuses is not in the book, nor in the committed runs.** The gap is shown as its distance from the observed η_B: 29.2 decades at `high`. *Pinned by* `test_no_page_shows_a_refused_eta_b`, `test_the_v2_page_shows_the_gap_as_a_gap`.
+4. **P111-4. A1 to A9 and the demo have no committed run.** They pass or fail at the commit the book is built from; a stored verdict could only be old. The demo's numbers are those of the committed `fast` run. *Pinned by* `test_the_a_page_has_nine_audits_that_ran`, `test_the_demo_page_shows_the_run_the_other_pages_show`.
+5. **P111-5. CI does not keep the built book, not even as an artifact.** Artifacts of a public repository can be downloaded by anyone who is signed in to GitHub, and Decision 23 wants a sign-off first. The job has no step that uploads. *Pinned by* `test_only_ci_builds_the_book_and_nothing_takes_it_away`, `test_the_published_site_has_no_part_of_the_book`.
+6. **P111-6. The demo sends a real API key and calls no model.** It issues a key for a tenant of its own, spends one approval per write, and one worker takes the one job from the queue. Nothing depends on the development-only anonymous access. *Pinned by* `test_the_notebook_runs_from_its_first_cell_to_its_last`, which gives it a wrong `DATABASE_URL` too.
+7. **P111-7. The demo says that the patch dry run does not test an M3 patch today**, and a cell fails when that changes, so P5-05 has to edit the text.
+8. **P111-8. `backend/scripts/p108_measure.py` computes and prints in two steps now**, so the book uses its numbers and does not have a second copy of the comparison (R20). Its output is the same to the byte.
+
+### Corrected tests
+
+| Test | Old | New | Why the old one was wrong |
+|---|---|---|---|
+| `test_agent_demo_notebook.py::test_the_readme_says_whether_the_demo_notebook_runs`, now three tests | the first cell runs if and only if the README and the notebook do not say "does not run" | every cell runs, in order, with the output it must have; no output is committed; there is one copy and the README points at it | G1-OPS wrote it for the broken notebook ("so P1-11 removes it"). It looked at the first of 11 cells |
+| `test_ci_actions_pinned.py::test_jobs_and_dependency_review_settings_are_unchanged` | the jobs of `ci.yml` end with `"jax-path"` | and `"book": "book (built, not published)"` | the assertion is the list of jobs, and there is one more |
+
+### Removals with replacement
+
+| Removed | Replaced by |
+|---|---|
+| the demo notebook's cells, whose first one got a 401 | the same ten steps, running. The scan's proposal, the plan, the patch and the repeat are all there; the poll loop is one worker's `run_once` and the run's event stream |
+| `p108_measure.row` | `print_row`, with the same output |
+
+### Defects found on the way
+
+- **Fixed: the agent could not summarise the literature.** P1-08 added arXiv:1911.02657 to the bibliography with the id `GHOST`, which the tools' answer did not allow. `cite_paper` for that paper, and `summarize_literature` with its default of five papers, answered HTTP 500. `test_the_agent_can_cite_every_paper_of_the_bibliography` failed before.
+- **Fixed: the README's precision ladder** still had `fast`'s old solver tolerance, which P1-08's repair tightened, and named A1 to A6 only.
+- **Not fixed: the patch dry run (P5-05).** See below.
+
+### Shared files
+
+- `.github/workflows/ci.yml`: the job `book`. Not a required check on `main`; that is a setting of James's.
+- `eslint.config.js`: one ignored directory, `docs/book/_build`. `.gitignore`: the same and MyST-NB's cache.
+- No dependency changed, so `uv.lock` and `bun.lock` are unchanged. The group `book` is W2-base's.
+
+### What others need
+
+- **Every lane that changes what a V2 run gives.** The `fast` run is compared in the required backend job, all four in the job `book`. After a change that is meant: `uv run --frozen python docs/book/book_runs.py`, on a commit without open changes in `backend/`, and commit `docs/book/runs/`. `build/w2-gw-features` may move S13's value.
+- **P1-12.** `P1-12-prepared/strict-audits.patch` still applies, also to `p108_measure.py`. `book_runs.py` finds `kawai_kim_v2.yaml` in both places. The page on S1 to S15 needs no change: the checks' values do not come from the frozen suite.
+- **P5-05.** Three defects of `m8_agent/sandbox/dry_run.py`, measured here. (1) For M1 and M3 to M6 it asks pytest for files that do not exist, so every such patch is refused before a test runs. (2) It then reports `auditChecksPreserved: ["S1"]`, because the name stands in pytest's error. (3) The subprocess path tests the installed engine, not the patched copy: `ucgle_f1` is an editable install of the original checkout, and `python` is whatever is first on `PATH`. A3 and A5 read the source and see none of this; the page on A1 to A9 says so.
+- **P4-05.** Importing ULYSSES sets matplotlib's `text.usetex` to true, and a plot in the same process then fails without LaTeX. The book resets it (`plt.rcdefaults()`).
+
+### Remaining
+
+- **CI has to run the job `book`.** No pull request exists for this branch, so it has not run there. The same commands passed here in a fresh clone with a fresh environment.
+- **The book shows the gap; it does not close it.** V2's η_B stays open (P1-08).
+- **Publishing it** needs James's sign-off (Decision 23).

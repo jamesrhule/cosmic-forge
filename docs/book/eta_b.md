@@ -70,7 +70,7 @@ too.
 ---
 mystnb:
   image:
-    alt: Dot plot of the large components of the uncertainty budget on a logarithmic scale, for three precisions. The subtraction scheme is largest, near one million at fast and near three at high. Reheating, neutrino masses and washout stay near one at every precision. The allowed total is a dashed line at 0.005.
+    alt: Dot plot of the large components of the uncertainty budget on a logarithmic scale, for three precisions. The subtraction scheme is largest, near one million at fast and near three at high. Reheating, neutrino masses and washout are the same at every precision. The allowed total is a dashed line at 0.005.
   figure:
     caption: The components of the budget that are above 10⁻⁴ at some precision. The dashed line is what the total may be.
 tags: [hide-input]
@@ -80,7 +80,7 @@ allowed = next(check["tolerance"] for check in result["high"]["audit"]["checks"]
 size = {name: max(parts[precision][name]["value"] for precision in PRECISIONS) for name in parts["high"]}
 names = sorted((name for name in size if size[name] > 1e-4), key=size.__getitem__)
 
-ax = runs.axes("Reheating, neutrino masses and washout stay near 1 at every precision",
+ax = runs.axes("Reheating, neutrino masses and washout are the same at every precision",
                "uncertainty of η_B, relative to η_B", "", height=4.2)
 ax.axvline(allowed, color=runs.MUTED, linewidth=1.5, linestyle=(0, (6, 4)))
 ax.text(allowed * 1.4, -0.6, f"allowed: {allowed:.1%}", color=runs.MUTED, fontsize=9, va="center")
