@@ -19,7 +19,7 @@
   "eta_B_term": {
     "included": false,
     "engine_refuses_eta_B": true,
-    "reason": "ΔN_L is not converged in the UV: the UV end of the run's k band (its last ln k interval, or one grid step beyond it) carries 5.04 of n_L. The band stops below the horizon scale at the end of inflation, where the integrand still grows; beyond it the fourth-order adiabatic subtraction leaves the Λ² and ln Λ terms of 2007.08029 Eq. 3.21 (P1-04 gap)"
+    "reason": "ΔN_L is not converged in the UV: the UV end of the run's k band (its last ln k interval, or one grid step beyond it) carries 5.04 of n_L. The band stops below the horizon scale at the end of inflation, where the integrand still grows; beyond it the fourth-order adiabatic subtraction leaves the Λ² and ln Λ terms of 2007.08029 Eq. 3.21 (P1-04 gap). The uncertainty budget is 9.74e+05, against the 0.005 allowed (subtraction scheme 9.74e+05, UV end of the k band 5.04, neutrino masses 1, washout 0.968, washout off shell 0.654, k grid 0.203, reheating 0.0985, adiabatic order 0.0369)"
   },
   "v2_benchmark": {
     "log10_f_a": 0.9395192526186185,

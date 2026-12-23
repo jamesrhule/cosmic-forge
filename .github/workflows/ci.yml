@@ -592,6 +592,41 @@ jobs:
       - name: derivations, limits, engine and memo
         run: uv run --frozen python -m physics.sympy_harness verify
 
+  # P1-11: the book in docs/book, in an environment made from the lock. Every
+  # cell runs, and a cell that raises or a warning stops the build. The runs its
+  # numbers come from are made again while it is built. Nothing is uploaded: the
+  # book compares other authors' papers with our calculation, which stays in the
+  # repository until James signs it off (JAMES DECISION 23).
+  book:
+    name: book (built, not published)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:16.4
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+      - run: uv python install ${{ env.PYTHON_VERSION }}
+      - run: ${{ env.UV_SYNC }} --group book
+      - name: build
+        run: uv run --frozen --no-sync sphinx-build -W -T -b html docs/book "$RUNNER_TEMP/book"
+      - name: the pages say what the runs say
+        env:
+          BOOK_HTML: ${{ runner.temp }}/book
+        run: uv run --frozen --no-sync pytest docs/book -q
+
   # GPL tools run only as separate processes, each from its own lock
   # (gpl-runners/README.md). A runner that cannot be installed fails here.
   gpl-runners:

@@ -81,8 +81,8 @@ database that may be emptied:
 
 ```sh
 uv sync --frozen --all-packages --group dev --group book \
-  --extra dev --extra qcompass --extra viz --extra boltzmann --extra infer
-uv run --frozen --no-sync sphinx-build -W -b html docs/book docs/book/_build/html
+  --extra dev --extra qcompass --extra viz --extra boltzmann
+uv run --frozen --no-sync sphinx-build -W -T -b html docs/book docs/book/_build/html
 ```
 
 It takes about 10 minutes, most of it for the runs. A warning or a cell that raises stops the build.

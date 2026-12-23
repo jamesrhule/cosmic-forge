@@ -14,7 +14,6 @@ myst_enable_extensions = ["dollarmath"]
 # Every cell runs in every build, and one that raises stops it.
 nb_execution_mode = "force"
 nb_execution_raise_on_error = True
-nb_execution_show_tb = True
 nb_execution_timeout = 3600
 nb_merge_streams = True
 

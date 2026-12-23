@@ -18,6 +18,8 @@ export default tseslint.config(
       "test-results",
       "playwright-report",
       "**/.venv",
+      // The book, built (docs/book/index.md).
+      "docs/book/_build",
     ],
   },
   {

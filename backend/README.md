@@ -74,10 +74,10 @@ Heavy optional backends (`ulysses`, `camb`, …) are pulled in by extras — see
   is frozen (`golden.lock`). A `FAIL` verdict tells the agent
   that its run does not meet that check — it is
   part of normal operation, not a bug.
-- **A1–A6** live under `backend/audit/agent/` — agent-orchestrator
+- **A1–A9** live under `backend/audit/agent/` — agent-orchestrator
   invariants (schema validity, citation integrity, sandbox
   containment, determinism, audit preservation under patches,
-  run traceability).
+  run traceability, the HTTP routes, auth and tenancy, metrics).
 
 Run the full audit with
 
@@ -86,11 +86,14 @@ pytest backend/audit -q -m "not slow"       # ~3 min on a laptop CPU
 pytest backend/audit -q                     # includes hypothesis stress tests
 ```
 
+The book in `docs/book` shows what the engine computes for V2, with the values
+of these checks and η_B's budget. Its first page says how to build it.
+
 ### Precision ladder
 
 | precision    | n_k | k-range       | rtol / atol   | unitarity escalation |
 |--------------|----|---------------|---------------|----------------------|
-| `fast`       | 8  | [1e-1, 1e+1] | 1e-6 / 1e-8   | 1e-4 (skip mpmath)   |
+| `fast`       | 8  | [1e-1, 1e+1] | 1e-8 / 1e-10  | 1e-4 (skip mpmath)   |
 | `standard`   | 16 | [1e-2, 1e+2] | 1e-8 / 1e-10  | 1e-4 (skip mpmath)   |
 | `high`       | 64 | [1e-3, 1e+3] | 1e-10 / 1e-12 | 1e-12 (mpmath dps=50)|
 
@@ -136,7 +139,7 @@ Exposes:
 - `POST /v1/chat`                        – streaming chat (SSE)
 - All tools at `/tools/{family}/{name}`  – one-shot invocations
 
-`backend/docs/agent_demo.ipynb` is the written walkthrough of these tools. It
-does not run as it stands: its cells send no credentials, so the first one
-gets a 401, and nothing in it starts the worker that now computes runs, so its
-polling loop would never end. PLAN P1-11 rebuilds it and runs it in CI.
+`backend/docs/agent_demo.ipynb` is the walkthrough of these tools: a question, a
+plan, an approved run on a worker, its checks, and a patch for review. It calls
+no language model. It runs from its first cell to its last with a throwaway
+database, and `docs/book` shows it with its output.

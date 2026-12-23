@@ -54,8 +54,7 @@ The reasons, in the engine's words:
 ```{code-cell} ipython3
 :tags: [hide-input]
 
-for precision, run in result.items():
-    print(f"{precision}: {run['eta_B']['refusal']}\n")
+runs.table(["Precision", "Reason"], [[precision, run["eta_B"]["refusal"]] for precision, run in result.items()])
 ```
 
 A refused η_B is `null` everywhere: in the API's answer, in the file of the run and here.
@@ -112,7 +111,7 @@ exact:
 ```{code-cell} ipython3
 :tags: [hide-input]
 
-print(", ".join(exact))
+runs.say(", ".join(exact) + ".")
 ```
 
 ## What it would take

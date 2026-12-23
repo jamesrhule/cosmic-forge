@@ -101,16 +101,16 @@ _NUMBER = re.compile(r"[-−+]?\d+(?:\.\d+)?(?:e[-+]?\d+)?")
 def differences(committed: Any, computed: Any, at: str = "", floor: float = 0.0) -> list[str]:
     """Where two results differ by more than :data:`RELATIVE`.
 
-    A check that passes a comparison states how far off the run is. Most of that is a solver's
-    rounding, so it may move by a tenth of what the check allows; the verdict may not move. In the
-    same way a component of the budget may move by 1e-5 of η_B, and a curve by the same fraction of
-    its largest value everywhere.
+    A check that passes a comparison states how far off the run is, which can be a solver's rounding
+    and nothing else. It may move by a tenth of what the check allows, and by 1e-6 at most; its
+    verdict may not move. A component of the budget may move by 1e-5 of η_B, and a curve by
+    :data:`RELATIVE` of its largest value everywhere.
     """
     if isinstance(committed, dict) and isinstance(computed, dict):
         if committed.keys() != computed.keys():
             return [f"{at}: {sorted(committed)} are now {sorted(computed)}"]
         if committed.get("verdict") == "PASS_P":
-            floor = 0.1 * committed["tolerance"]
+            floor = min(0.1 * committed["tolerance"], 1e-6)
         elif "term" in committed:
             floor = 1e-5
         return [d for k in committed for d in differences(committed[k], computed[k], f"{at}/{k}", floor)]
@@ -176,19 +176,36 @@ def show(x: Any, digits: int = 3) -> str:
     """A number as the pages print it."""
     if x is None:
         return "not computed"
-    if isinstance(x, str) or not isinstance(x, float):
+    if not isinstance(x, float):
         return str(x)
-    if x == 0.0 or 1e-3 <= abs(x) < 1e5:
-        return f"{x:.{digits}g}" if abs(x) < 10**digits else f"{x:.0f}"
-    mantissa, exponent = f"{x:.{digits - 1}e}".split("e")
-    return f"{mantissa.replace('-', '−')}×10{str(int(exponent)).translate(_SUPERSCRIPT)}"
+    text = f"{x:.0f}" if 10**digits <= abs(x) < 1e4 else f"{x:.{digits}g}"
+    mantissa, _, exponent = text.replace("-", "−", 1 if x < 0 else 0).partition("e")
+    return f"{mantissa}×10{str(int(exponent)).translate(_SUPERSCRIPT)}" if exponent else mantissa
 
 
 _SUPERSCRIPT = str.maketrans("-0123456789", "⁻⁰¹²³⁴⁵⁶⁷⁸⁹")
 
 
+def greek(text: str) -> str:
+    """The labels of ``p108_measure.py``, which prints to a terminal."""
+    for word, letter in (("Lambda^2", "Λ²"), ("Lambda", "Λ"), ("delta", "δ"), ("Xi", "Ξ"), ("Gauss-Bonnet", "Gauss–Bonnet")):
+        text = text.replace(word, letter)
+    return text
+
+
+def percent(ours: float, paper: float) -> str:
+    return f"{round(ours / paper - 1.0, 4) + 0.0:+.2%}".replace("-", "−")
+
+
 class Html(str):
     """Text that is HTML already."""
+
+
+def say(*paragraphs: str) -> Any:
+    """Sentences, as text and not as the output of a program."""
+    from IPython.display import HTML
+
+    return HTML("".join(f"<p>{x if isinstance(x, Html) else html.escape(x)}</p>" for x in paragraphs))
 
 
 def table(header: Iterable[str], rows: Iterable[Iterable[Any]]) -> Any:
@@ -211,6 +228,7 @@ def axes(title: str, x: str, y: str, *, height: float = 3.6) -> Any:
     """One plot in the book's style."""
     import matplotlib.pyplot as plt
 
+    plt.rcdefaults()  # importing ULYSSES makes matplotlib ask LaTeX for every label
     _, ax = plt.subplots(figsize=(7.2, height), dpi=150, layout="constrained")
     ax.set_title(title, loc="left", fontsize=11, color=INK)
     ax.set_xlabel(x, color=MUTED)

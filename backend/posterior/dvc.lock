@@ -13,28 +13,28 @@ stages:
       size: 68380
     - path: ../configs/kawai_kim_baseline.yaml
       hash: md5
-      md5: 4ae321bca6c9e597299eaf975b90bb5e
-      size: 1149
+      md5: 75100b2bcbd7053a9845dbbb3e10fc09
+      size: 1260
     - path: ../configs/posterior_v2.yaml
       hash: md5
       md5: 7f919457759694cb42453accd46892f1
       size: 3747
     - path: ../src/ucgle_f1/m2_scalar/natural.py
       hash: md5
-      md5: 3083922f7c0dbc3df36935bb7b3b9774
-      size: 4901
+      md5: d6d7b20eafbb95757f51aa684a831106
+      size: 4814
     - path: ../src/ucgle_f1/m2_scalar/observables.py
       hash: md5
       md5: 45e3742d28716d086959d574cd66ab3e
       size: 4227
     - path: ../src/ucgle_f1/m2_scalar/potentials.py
       hash: md5
-      md5: 298783b59859bce38349b12e21fa8843
-      size: 39126
+      md5: 0b8bf31140c20a4b02e803d76049d5f9
+      size: 39704
     - path: ../src/ucgle_f1/m2_scalar/trajectory.py
       hash: md5
-      md5: 6b7e53619b318224f39e5b385b4caf9f
-      size: 15872
+      md5: 918020ace2233b39fd7629dfa87495bf
+      size: 18126
     - path: ../src/ucgle_f1/m7_infer/inference.py
       hash: md5
       md5: 5f0993ff574d66ae8a4eca944911aefa
@@ -51,5 +51,5 @@ stages:
       nfiles: 2
     - path: summary.json
       hash: md5
-      md5: b8db5037fb3074b526074096e63ccca5
-      size: 8134
+      md5: c8435f647c0868e1c5f1ea434092d991
+      size: 8369

@@ -18,8 +18,6 @@ of them fails.
 ```{code-cell} ipython3
 :tags: [hide-input]
 
-import ast
-import re
 import subprocess
 import sys
 import tempfile
@@ -28,28 +26,34 @@ from pathlib import Path
 
 import book_runs as runs
 
+AUDITS = {
+    "A1": "Every tool has a schema, and arguments that do not match it are refused.",
+    "A2": "Every paper that a check or a tool cites is in the shipped bibliography.",
+    "A3": "The sandbox for patches is set up without network access and with directories of its own.",
+    "A4": "Three runs of one configuration and seed give the same numbers.",
+    "A5": "A patch's test report says which physics checks broke. No tool applies a patch.",
+    "A6": "A run that an agent starts names its conversation and a hypothesis recorded before.",
+    "A7": "The HTTP and WebSocket routes answer in the agreed form.",
+    "A8": "Without a valid key there is no answer, another tenant's runs do not exist, and spending stops at the budget.",
+    "A9": "The API measures how long its steps take and serves that to Prometheus.",
+}
 backend = runs.ROOT / "backend"
 with tempfile.TemporaryDirectory() as scratch:
     report = Path(scratch) / "audits.xml"
-    command = [sys.executable, "-m", "pytest", "-q", "audit/agent", "-m", "not slow", f"--junitxml={report}"]
+    command = [sys.executable, "-m", "pytest", "-q", "audit/agent", f"--junitxml={report}"]
     done = subprocess.run(command, cwd=backend, capture_output=True, text=True)
     assert done.returncode == 0, done.stdout[-3000:] + done.stderr[-1000:]
     cases = list(ET.parse(report).getroot().iter("testcase"))
 
-outcome = {}
+tests = {}
 for case in cases:
-    module = case.get("classname").split(".")[-1]
-    outcome.setdefault(module, []).append((case.get("name"), "skipped" if case.find("skipped") is not None else "passed"))
-
-rows = []
-for file in sorted((backend / "audit/agent").glob("test_a*.py")):
-    title = " ".join(ast.get_docstring(ast.parse(file.read_text(encoding="utf-8"))).split("\n\n")[0].split())
-    name, says = re.sub(r" \(PROMPT[^)]*\)", "", title).split(" — ", 1)
-    tests = outcome.pop(file.stem)
-    passed = sum(verdict == "passed" for _, verdict in tests)
-    rows.append([name, says, "PASS" if passed == len(tests) else f"{len(tests) - passed} skipped", f"{passed} of {len(tests)}"])
-assert not outcome, outcome
-runs.table(["", "What it holds", "Verdict", "Tests passed"], rows)
+    audit = case.get("classname").split("test_")[-1].split("_")[0].upper()
+    tests.setdefault(audit, []).append(case.find("skipped") is None)
+assert sorted(tests) == list(AUDITS), sorted(tests)
+runs.table(["", "What it holds", "Verdict", "Tests that passed"], [
+    [audit, says, "PASS" if all(tests[audit]) else "NOT RUN IN FULL", f"{sum(tests[audit])} of {len(tests[audit])}"]
+    for audit, says in AUDITS.items()
+])
 ```
 
 The same command by hand, from `backend/`: `uv run --frozen pytest -q audit/agent`.

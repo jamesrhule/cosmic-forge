@@ -35,6 +35,10 @@ print("eta_B in the likelihood:", term["included"])
 print("The engine's reason when this was sampled:", term["reason"])
 ```
 
+The configuration is `backend/configs/kawai_kim_baseline.yaml`. Its potential is the one on the pages
+about V2 and η_B. Its couplings, neutrino mass and reheating temperature are not, so the smaller
+components of the budget differ from those there. None of them enters this page's quantities.
+
 ## How the three quantities are computed
 
 `ucgle_f1.m2_scalar.observables` solves the Klein–Gordon and Friedmann equations and evaluates the
