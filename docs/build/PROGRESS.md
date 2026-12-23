@@ -31,7 +31,7 @@ Statuses: DONE | IN-PROGRESS | CI-PENDING | BLOCKED-ON-JAMES:<x> | OPEN-WITH-GAP
 | W2 | P1-09 | OPEN | | |
 | W2 | P1-10 | DONE | evidence/P1-10.md | 12 derivations, 66 steps, 50 checks against the engine; a wrong sign or unit fails physics-verify (INV-080 to INV-084). One known disagreement, n_L to eta_B, owned by P1-05 |
 | W2 | P1-11 | OPEN | | |
-| W2 | P1-12 | OPEN | | |
+| W2 | P1-12 | DONE | evidence/P1-12.md | PR #8: physics_dir_hash 42805c73… → f4997e93…, drift alarm green on the new hash. Partial, as PLAN says while P1-08 is OPEN-WITH-GAP: the V2 xfail stays. No human physicist has reviewed it |
 | W2 | P1-13 | OPEN | | |
 | W2 | P2-01 | BLOCKED-ON-JAMES | evidence/P2-01.md | All seven adapters submit, poll, cancel and read back through the real SDKs, inside a cumulative spending cap (default 0) and at most once. No job of ours has run at a provider: 0 of 8 live recordings. Closes with the keys in the GitHub environment `live` and one run of live-providers.yml |
 | W2 | P2-02 | BLOCKED-ON-JAMES | evidence/P2-02.md | Prices with named sources, hourly reconciliation of what a job cost, a quarterly review of the price seed. The live half needs the same keys and the invoices of Braket, QuEra, IQM and Pasqal |

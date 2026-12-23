@@ -21,7 +21,7 @@ from scipy.integrate import solve_ivp
 
 from ucgle_f1.m7_infer.benchmarks import kawai_kim as kk
 
-PAPER = yaml.safe_load((Path(__file__).resolve().parents[1] / "data/kawai_kim_v2.yaml").read_text("utf-8"))
+PAPER = yaml.safe_load((Path(__file__).resolve().parents[2] / "audit/physics/fixtures/kawai_kim_v2.yaml").read_text("utf-8"))
 FIG2 = PAPER["figures"]["fig2_right"]
 K_20M = 39    # index of k = 20 m in Fig. 2's 69 points at k = m/2, m, …
 
