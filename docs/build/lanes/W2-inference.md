@@ -201,7 +201,7 @@ Numbers are proposals; the coordinator numbers them in the ledger.
 ### Shared files
 
 - `.github/workflows/ci.yml`: the job `book`. Not a required check on `main`; that is a setting of James's.
-- `eslint.config.js`: one ignored directory, `docs/book/_build`. `.gitignore`: the same and MyST-NB's cache.
+- `eslint.config.js`: one ignored directory, `docs/book/_build`. `.gitignore`: the same and MyST-NB's cache. `.prettierignore`: `docs/book/runs/`, which a script writes.
 - No dependency changed, so `uv.lock` and `bun.lock` are unchanged. The group `book` is W2-base's.
 
 ### What others need
