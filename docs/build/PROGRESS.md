@@ -24,10 +24,10 @@ Statuses: DONE | IN-PROGRESS | CI-PENDING | BLOCKED-ON-JAMES:<x> | OPEN-WITH-GAP
 | W1 | P1-02 | DONE | evidence/P1-02.md | slow-roll limit <1e-6; Radau reheating |
 | W1 | P1-03 | DONE | evidence/P1-03.md | Decision 11: physical couplings default; Kawai–Kim natural benchmark (Λ from A_s); A_END_H_END derived; GeV only at the boundary; frozen GB→0 green on default path; known-gap job and --deselect removed |
 | W1 | P1-04 | DONE | evidence/P1-04.md | 4th-order adiabatic subtraction (V3 Eq. 3.21 to 1e-9), physical M4 + reheating matching. Independent V4 route (R5-PHYS, Decision-by-build 30–37; V4 Eqs. 1, 7, 8, 12, 14 from M6's chiral tensor spectrum) agrees at 5.4e-7 / 1.8e-7 / 1.75e-6 (fast/standard/high) vs budget 2.45e-3; 8 mutations caught; S5/S6 honest. η_B refused (UV band; P1-07/P1-08) |
-| W2 | P1-05 | OPEN | | |
+| W2 | P1-05 | DONE | evidence/P1-05.md | M5 runs ULYSSES 3.0.2 on every run and the result says so; the n_L to η_B conversion had the wrong sign and size (a factor −49.56) and follows its derivation now. Agreement within 20 % needs M1 above about 9.2 T_reh; at the shipped default the washout is a factor 2.6 |
 | W2 | P1-06 | DONE | evidence/P1-06.md | Ω_gw(f), χ(f), detectors and tensor CMB from the run’s own modes; redshift within 0.19 % of CosmoGW; GPL tools only as separate processes. Undetectable by every listed detector, and the note says so |
-| W2 | P1-07 | OPEN | | |
-| W2 | P1-08 | OPEN | | |
+| W2 | P1-07 | DONE | evidence/P1-07.md | The uncertainty budget is computed per run from 17 components, each able to refuse η_B alone; the constant is gone. At high the shipped run has 2.97 against 0.005 allowed |
+| W2 | P1-08 | OPEN-WITH-GAP | evidence/P1-08.md | The mechanism of arXiv:1702.07689 is reproduced and was derived independently by the verifier; one factor of 2 in an amplitude we were unable to reproduce. The paper gives no η_B, and the engine refuses its own (29 to 34 decades low), so PLAN’s V2 test stays a known gap. S1 to S15 compare and can fail: ten pass, S6, S8, S9, S11, S14 fail with their reasons |
 | W2 | P1-09 | OPEN | | |
 | W2 | P1-10 | DONE | evidence/P1-10.md | 12 derivations, 66 steps, 50 checks against the engine; a wrong sign or unit fails physics-verify (INV-080 to INV-084). One known disagreement, n_L to eta_B, owned by P1-05 |
 | W2 | P1-11 | OPEN | | |
@@ -222,8 +222,8 @@ LOW and NIT items no review round is started for (LOOP §5.4). The first lane of
 | phys1-truncation | LOW | The Gauss-Bonnet truncation estimate can be below the real error (Starobinsky, xi = 1.38e8, high: 0.95 % against 1.27 %). | W2, P1-07 | OPEN |
 | phys1-treh-message | NIT | Just above the limit the T_reh refusal prints the same number twice (physical.py). | W2, P1-07 | OPEN |
 | phys1-sgwb-two-runs | LOW | With two spectra, sgwb-plot.tsx does not show the reason of a refused second run, or draw the second after a refused first (diff in lanes/W1-g1-phys.md). | W2, P4-03 | OPEN |
-| phys1-xi-timeout | LOW | xi = -1e14 at fast does not finish within 60 s; only the job limit bounds it. | W2, P1-07 | OPEN |
-| phys1-gb-off-config | LOW | The gb-off-control fixture config cannot be run by the engine (its trajectory starts too late). | W2, P1-08 | OPEN |
+| phys1-xi-timeout | LOW | xi = -1e14 at fast does not finish within 60 s; only the job limit bounds it. | W2, P1-07 | FIXED (physics) |
+| phys1-gb-off-config | LOW | The gb-off-control fixture config cannot be run by the engine (its trajectory starts too late). | W2, P1-08 | FIXED (physics) |
 | ops1-foreign-driver | LOW | A DATABASE_URL that names another SQLAlchemy driver still ends qcompass-bench run in a traceback; fix it with g1api-bad-database-url. | W2, first lane | FIXED `9bca9cd` |
 | g1fe-scan-planck-band | LOW | /qa?tab=research crashes on a dev server: the scan schema drops planckBand (src/lib/fixtureSchemas.ts). | W2, P4-03 | OPEN |
 | g1fe-chat-v1-history | LOW | Scripted chat answers stored by an earlier build stay unlabelled and are sent to the model (src/store/ui.ts). | W2, first lane | FIXED `445d6c8` |
@@ -256,16 +256,16 @@ LOW and NIT items no review round is started for (LOOP §5.4). The first lane of
 | w2fe-new-admin | NIT | A user who has just become admin still reads Admin only when the role lookup that follows fails (src/lib/auth.tsx). | W3, first lane | OPEN |
 | w2fe-owner-test | NIT | No test pins that nothing is stored before the owner of a conversation is known (src/store/ui.ts). | W3, first lane | OPEN |
 | w2fe-cut-answer | LOW | An API answer cut off by closing the drawer is kept without saying so and goes back to the model. | W3, P5-01 | OPEN |
-| hz-given-premise | LOW | A harness step whose given rule is its own conclusion passes with a wrong sign (physics/sympy_harness/core.py). | W2, lane physics (P1-08) | OPEN |
-| hz-minus-helicity | LOW | Only the plus helicity of A, B, C and of the mode equation is bound to a derivation (tensor_modes.py). | W2, lane physics (P1-08) | OPEN |
-| hz-empty-dimensions | LOW | INV-080 checks nothing for the M7 coefficients, whose symbols are all declared dimensionless (tensor_modes.py). | W2, lane physics (P1-08) | OPEN |
-| hz-memo-config | LOW | The memo says the engine refuses eta_B for its benchmark, but the check runs another configuration (memo.py). | W2, lane physics (P1-08) | OPEN |
-| hz-printed-value | LOW | A locked value is not compared with its own printed text, so a slip plus a relock passes (references.py). | W2, lane physics (P1-08) | OPEN |
-| hz-memo-digits | NIT | Two memo numbers are a literal or carry one digit more than the source (memo.py). | W2, lane physics (P1-08) | OPEN |
+| hz-given-premise | LOW | A harness step whose given rule is its own conclusion passes with a wrong sign (physics/sympy_harness/core.py). | W2, lane physics (P1-08) | FIXED (physics) |
+| hz-minus-helicity | LOW | Only the plus helicity of A, B, C and of the mode equation is bound to a derivation (tensor_modes.py). | W2, lane physics (P1-08) | FIXED (physics) |
+| hz-empty-dimensions | LOW | INV-080 checks nothing for the M7 coefficients, whose symbols are all declared dimensionless (tensor_modes.py). | W2, lane physics (P1-08) | FIXED (physics) |
+| hz-memo-config | LOW | The memo says the engine refuses eta_B for its benchmark, but the check runs another configuration (memo.py). | W2, lane physics (P1-08) | FIXED (physics) |
+| hz-printed-value | LOW | A locked value is not compared with its own printed text, so a slip plus a relock passes (references.py). | W2, lane physics (P1-08) | FIXED (physics) |
+| hz-memo-digits | NIT | Two memo numbers are a literal or carry one digit more than the source (memo.py). | W2, lane physics (P1-08) | FIXED (physics) |
 | base-down-alone | LOW | Rolling back and re-applying 20261221100100 alone reopens the first-admin claim, and 20261221100200 alone the old invitation policy; their downs should refuse while the newer migration is applied. | W3, first lane | OPEN |
 | base-down-vouches | LOW | The down of 20261130100000 vouches for every api run, one it had judged planted included, after an out-of-order rollback of 20261102120000. | W3, first lane | OPEN |
 | base-hep4-sentinel | LOW | With quimb installed, test_s_hep_4 passes although it compares nothing (packages/qfull-hep/.../test_s_hep_4.py), and the comment on --extra tn in ci.yml says otherwise. | W2, P2-06 | OPEN |
-| base-known-gap-frame | LOW | The known-gap job is green for any AssertionError, one raised inside the engine included (scripts/known_gap.py). | W2, P1-08 | OPEN |
+| base-known-gap-frame | LOW | The known-gap job is green for any AssertionError, one raised inside the engine included (scripts/known_gap.py). | W2, P1-08 | FIXED (physics) |
 | base-runner-path | LOW | A relative QCOMPASS_GPL_RUNNERS_DIR or an interpreter that cannot run gives a bare OSError (gpl_runner.py). | W2, P1-06 | FIXED (P1-06) |
 | base-runner-orphan | LOW | The time limit of a GPL tool exists only in the client, so a killed client leaves the tool running (gpl_runner.py). | W2, P1-06 | FIXED (P1-06) |
 | base-readmes | NIT | The READMEs of qfull-gravity and qfull-statmech still call the packages placeholders; the docs site links to them. | W3, first lane | OPEN |
@@ -274,7 +274,7 @@ LOW and NIT items no review round is started for (LOOP §5.4). The first lane of
 | rb-ccsd-one-electron | LOW | CCSD(T) with no pair to excite or no empty orbital uses a run and ends in an internal error (qfull_chem/classical.py). | W2, P2-06 | OPEN |
 | rb-wrapped-key | NIT | The last short line of a key wrapped over lines stays in the log (memory/store.py). | W3, first lane | OPEN |
 | rb-surrogate-scan | NIT | Saving a scan with half a surrogate pair is refused with a message about nesting (qcompass_routes.py). | W3, first lane | OPEN |
-| rb-s6-record | NIT | The citation record of check S6 contradicts its corrected docstring (backend/tests/data/citations.json). | W2, P1-07 | OPEN |
+| rb-s6-record | NIT | The citation record of check S6 contradicts its corrected docstring (backend/tests/data/citations.json). | W2, P1-07 | FIXED (physics) |
 | p108-hilltop-default | LOW | The Configurator's hilltop default cannot run in the engine (its trajectory starts too late); new values need a source. | W3, first lane | OPEN |
 | router-budget-period | LOW | A tenant’s monthly budget never renews: nothing resets spent_usd, so it acts as a lifetime budget (qpu_jobs._charge). It refuses, it does not overspend, and no public route reaches it yet. | W3, first lane | OPEN |
 | router-circuit-size | LOW | Declared qubits and classical bits of a program have no limit; a huge number ends in a panic of Qiskit’s parser and not in INVALID_INPUT (providers/circuits.py). Before a public route for quantum jobs exists. | W3, P2-08 | OPEN |
