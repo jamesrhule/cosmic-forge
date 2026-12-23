@@ -3337,6 +3337,10 @@ and the M8 `/ws/qcompass/...` route already use.
     - Old: a list of views; `Math.max` and `Math.min` allowed with any argument.
     - New: the whole app but `store/`; names are followed; a constant bound or stand-in is refused; five more examples it must find.
     - Proof: tightened. It let the clamp of `sgwb-plot.tsx` through.
+- **[W2, seam of lanes physics and viz] `backend/tests/test_frontend_potential_configs.py::test_the_gauss_bonnet_control_is_the_benchmark_without_the_gauss_bonnet_term`** (coordinator, 2026-12-23)
+  - Old: `assert control["synthetic"] is True`, "its result fields are hand-written, as before".
+  - New: both runs are engine output (`synthetic` false, `computed_by` names the generator), and their F_GB agree to 1e-4.
+  - Proof: `scripts/gen_cosmology_fixtures.py` computes that run since P4-04; the old line failed in CI on `acc65c3`, after both lanes were merged.
 
 ## Removals with replacement
 
