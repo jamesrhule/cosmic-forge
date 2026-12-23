@@ -19,6 +19,11 @@ from .program import NotApplicable, Part, Program, one_norm
 MAX_PAULIS = 2_000
 # A coefficient this small is rounding, and not counted as dropped.
 _ZERO = 1e-14
+# Keywords of the add-on that let it drop terms, or move nothing, on its own account.
+_NOT_TAKEN = {
+    "truncation_error_budget": "`threshold`",
+    "operator_budget": "`threshold`, `max_paulis` and `max_qwc_groups`",
+}
 
 
 def apply_obp(
@@ -34,7 +39,9 @@ def apply_obp(
 
     ``threshold`` bounds what the dropped terms can change in an expectation value: it is
     the sum of their coefficients' sizes. ``max_qwc_groups`` is the largest number of
-    measurement bases the result may need. Other keywords go to ``backpropagate``.
+    measurement bases the result may need. The add-on's own budgets are refused: what they
+    drop would be missing from the record. ``max_seconds``, for each slice, goes to
+    ``backpropagate``.
     """
 
     def _call(program: Program) -> Outcome:
@@ -42,6 +49,9 @@ def apply_obp(
 
         if not program.observables:
             msg = "operator backpropagation needs the observables; a program read as counts has none"
+            raise NotApplicable(msg)
+        for name in addon_kwargs.keys() & _NOT_TAKEN.keys():
+            msg = f"`{name}` is not taken: use {_NOT_TAKEN[name]}, which the record accounts for"
             raise NotApplicable(msg)
 
         def _part(part: Part) -> tuple[Part, float, float, int]:
@@ -86,16 +96,19 @@ def _absorb(
 
     The add-on is asked for one slice at a time, without a budget: obp 0.3.0's own
     truncation drops a term whose coefficient its search happens to hit (0.5 beside 1.0)
-    and reports an error of 0, and it returns no slices when it moved none.
+    and reports an error of 0, and it returns no slices when it moved none. How many it moved
+    is in its metadata only.
     """
     from qiskit.quantum_info import PauliList
     from qiskit_addon_obp import backpropagate
     from qiskit_addon_obp.utils.simplify import OperatorBudget
 
-    exact = {"operator_budget": OperatorBudget(atol=_ZERO, rtol=0.0)}
+    exact = OperatorBudget(atol=_ZERO, rtol=0.0)
     kept, dropped, moved = list(observables), [0.0] * len(observables), 0
     for piece in reversed(slices):
-        grown, *_ = backpropagate(kept, [piece], **{**exact, **addon_kwargs})
+        grown, _, about = backpropagate(kept, [piece], operator_budget=exact, **addon_kwargs)
+        if about.num_backpropagated_slices != 1:  # out of time
+            break
         cut = [_drop_small(o.simplify(atol=_ZERO, rtol=0.0), threshold - spent) for o, spent in zip(grown, dropped, strict=True)]
         paulis = sorted({p for o, _ in cut for p in o.paulis.to_labels()})
         if len(paulis) > max_paulis or len(PauliList(paulis).group_commuting(qubit_wise=True)) > max_groups:

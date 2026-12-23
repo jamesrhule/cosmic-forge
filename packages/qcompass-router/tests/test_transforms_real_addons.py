@@ -153,6 +153,42 @@ def test_obp_s_own_budgets_are_not_used_because_they_are_wrong() -> None:
     assert about.num_backpropagated_slices == 0 and list(rest) == []
 
 
+def test_obp_takes_no_budget_of_the_add_on_s() -> None:
+    """The add-on drops terms within its budgets, or moves nothing, and the record would not know."""
+    from qiskit_addon_obp.utils.simplify import OperatorBudget
+    from qiskit_addon_obp.utils.truncating import setup_budget
+
+    circuit, asked = evolution(6, 4), ["IIZIII"]
+    for keyword, value, instead in (
+        ("truncation_error_budget", setup_budget(max_error_total=0.3), "`threshold`"),
+        ("operator_budget", OperatorBudget(atol=0.1), "`threshold`, `max_paulis` and `max_qwc_groups`"),
+        ("operator_budget", OperatorBudget(max_paulis=1), "`threshold`, `max_paulis` and `max_qwc_groups`"),
+    ):
+        out, record = one(circuit, "obp", asked, threshold=0.0, max_qwc_groups=30, **{keyword: value})
+        assert out is circuit and not record.applied, record
+        assert record.notes == f"Not applied: `{keyword}` is not taken: use {instead}, which the record accounts for."
+
+
+def test_obp_out_of_time_keeps_the_slice_it_could_not_move(monkeypatch: pytest.MonkeyPatch) -> None:
+    """After ``max_seconds`` the add-on returns the observables as they were, and says so only in its metadata."""
+    import qiskit_addon_obp
+
+    circuit, asked, real, calls = evolution(6, 4), middle(6), qiskit_addon_obp.backpropagate, []
+
+    def _late(observables: Any, slices: Any, **keywords: Any) -> Any:
+        found, rest, about = real(observables, slices, **keywords)
+        calls.append(keywords["max_seconds"])
+        if len(calls) < 4:
+            return found, rest, about
+        about.num_backpropagated_slices = 0
+        return list(observables), list(slices), about
+
+    monkeypatch.setattr(qiskit_addon_obp, "backpropagate", _late)
+    program, record = one(circuit, "obp", asked, threshold=0.0, max_qwc_groups=30, max_seconds=30)
+    assert record.applied and len(calls) == 4 and record.notes == "3 slices moved into the observables."
+    assert off(program, exact(circuit, asked)).max() < 1e-9
+
+
 def test_obp_with_no_room_is_not_applied() -> None:
     circuit = evolution(4, 2)
     circuit.rx(0.4, range(4))
@@ -252,6 +288,166 @@ def test_cutting_gives_narrow_circuits_whose_results_add_up() -> None:
     assert np.abs(values - truth).max() < allowed
     # The cut mattered: without its gate the values are others.
     assert np.abs(exact(two_halves(0.0), asked) - truth).max() > allowed
+
+
+def distribution(circuit: QuantumCircuit) -> dict[str, float]:
+    """The exact distribution of a circuit that measures and resets anywhere.
+
+    Each measurement is a CNOT onto a qubit of its own, read at the end, and each reset a swap with a fresh one.
+    """
+    n = circuit.num_qubits
+    wide = QuantumCircuit(n + sum(i.name in ("measure", "reset") for i in circuit.data))
+    read, fresh = {}, n
+    for item in circuit.data:
+        qubits = [circuit.find_bit(q).index for q in item.qubits]
+        if item.name == "measure":
+            wide.cx(qubits[0], fresh)
+            read[circuit.find_bit(item.clbits[0]).index] = fresh
+        elif item.name == "reset":
+            wide.swap(qubits[0], fresh)
+        else:
+            wide.append(item.operation, qubits)
+            continue
+        fresh += 1
+    if not read:
+        return {"0" * circuit.num_clbits: 1.0}
+    bits = sorted(read)
+    out: dict[str, float] = {}
+    for found, p in Statevector(wide).probabilities_dict([read[c] for c in bits]).items():
+        key = ["0"] * circuit.num_clbits
+        for bit, c in zip(reversed(found), bits, strict=True):
+            key[circuit.num_clbits - 1 - c] = bit
+        out["".join(key)] = float(p)
+    return out
+
+
+def without_shot_noise(program: Program) -> np.ndarray:
+    return np.array(program.expectation_values([distribution(c) for c in program.circuits()]))
+
+
+LETTERS = ["IIIZ", "IIZI", "IZII", "ZIII"]
+
+
+def test_cutting_measures_the_qubits_it_was_asked_for_when_a_swap_has_moved_them() -> None:
+    """Qiskit's compiler takes a swap out and says which qubit is where. The observables have to follow."""
+    circuit = QuantumCircuit(4)
+    for qubit, angle in enumerate((0.2, 0.9, 1.4, 2.2)):
+        circuit.ry(angle, qubit)
+    circuit.cx([0, 2, 1], [1, 3, 2])
+    circuit.swap(0, 3)
+    program, record = one(circuit, "cutting", LETTERS, max_subcircuit_width=2)
+    assert record.applied and record.error_bound == 0.0
+    truth = exact(circuit, LETTERS)
+    assert np.abs(without_shot_noise(program) - truth).max() < 1e-9
+    # Every value is another one, so none of them can be read in another's place.
+    assert np.diff(np.sort(truth)).min() > 0.1
+
+
+@pytest.mark.parametrize("barrier", [False, True])
+def test_a_qubit_without_a_gate_is_left_out_of_a_cut(barrier: bool) -> None:
+    circuit = QuantumCircuit(5)
+    circuit.ry(0.7, [0, 1, 3, 4])
+    circuit.cx(0, 1)
+    circuit.rzz(0.5, 1, 3)
+    circuit.cx(3, 4)
+    if barrier:
+        circuit.barrier()
+    asked = ["IIZII", "ZIIIZ", "IIXII", [("ZIZII", 0.5), ("ZIYII", 7.0), ("IIIII", 0.25)]]
+    program, record = one(circuit, "cutting", asked, max_subcircuit_width=2)
+    assert record.applied, record.notes
+    values = without_shot_noise(program)
+    assert np.abs(values - exact(circuit, asked)).max() < 1e-9
+    assert values[0] == 1.0 and values[2] == 0.0, "qubit 2 stays in 0"
+    # Four of its qubits have a gate.
+    _, fits = one(circuit, "cutting", asked, max_subcircuit_width=4)
+    assert not fits.applied and "fits into 4 qubits" in fits.notes
+
+
+# Everything Qiskit has a method for, on four qubits: name -> (angles, qubits).
+GATES = {
+    "h": (0, 1), "x": (0, 1), "y": (0, 1), "z": (0, 1), "s": (0, 1), "sdg": (0, 1), "t": (0, 1), "tdg": (0, 1),
+    "sx": (0, 1), "sxdg": (0, 1), "id": (0, 1), "rx": (1, 1), "ry": (1, 1), "rz": (1, 1), "p": (1, 1), "r": (2, 1),
+    "u": (3, 1), "cx": (0, 2), "cy": (0, 2), "cz": (0, 2), "ch": (0, 2), "cs": (0, 2), "csdg": (0, 2), "csx": (0, 2),
+    "cp": (1, 2), "crx": (1, 2), "cry": (1, 2), "crz": (1, 2), "cu": (4, 2), "dcx": (0, 2), "ecr": (0, 2),
+    "iswap": (0, 2), "swap": (0, 2), "rxx": (1, 2), "ryy": (1, 2), "rzz": (1, 2), "rzx": (1, 2), "ccx": (0, 3),
+    "ccz": (0, 3), "cswap": (0, 3), "rccx": (0, 3), "rcccx": (0, 4), "barrier": (0, 4),
+}
+
+
+@pytest.mark.parametrize("gate", GATES)
+def test_every_gate_goes_through_every_transform(gate: str) -> None:
+    """One gate the add-ons do not know must not keep them from the rest of the circuit."""
+    angles, qubits = GATES[gate]
+    circuit = QuantumCircuit(4)
+    circuit.ry(0.3, range(4))
+    for _ in range(4):  # layers that take each other back
+        circuit.cx([0, 2], [1, 3])
+        circuit.cx([0, 2], [1, 3])
+    getattr(circuit, gate)(*(0.4, 0.5, 0.6, 0.7)[:angles], *range(qubits))
+    circuit.rx(0.2, range(4))
+    asked = [*LETTERS, "XYZZ"]
+    for name, parameters in (
+        ("pytket", {}), ("obp", {"threshold": 0.0, "max_qwc_groups": 100}), ("cutting", {"max_subcircuit_width": 3}),
+        ("aqc_tensor", {"target_fidelity": 0.99}),
+    ):
+        program, record = one(circuit, name, asked, **parameters)
+        assert "failed" not in record.notes and "Error" not in record.notes, record
+        if name != "cutting":
+            assert record.applied or "not shallower" in record.notes, record
+        if name == "pytket":
+            assert record.applied and record.two_qubit_depth_after < record.two_qubit_depth_before - 6
+        if record.applied:
+            off_by = np.abs(without_shot_noise(program) - exact(circuit, asked)).max()
+            assert off_by <= (record.error_bound or 0.0) + 1e-7, (name, record.notes)
+
+
+def test_a_gate_defined_in_the_source_is_transformed_too() -> None:
+    source = "\n".join([
+        "OPENQASM 2.0;", 'include "qelib1.inc";', "gate twice(a) p, q { rzz(a) p, q; u3(a, 0.1, 0.2) q; rzz(a) p, q; }",
+        "qreg q[3];", "creg c[3];", *["cx q[0], q[1];"] * 20, "u1(0.1) q[0];", "u2(0.1, 0.2) q[1];", "cu3(0.1, 0.2, 0.3) q[1], q[2];",
+        "twice(0.4) q[0], q[1];", "ccx q[0], q[1], q[2];", "measure q -> c;",
+    ])
+    out, record = one(source, "pytket")
+    assert record.applied and record.two_qubit_depth_after < record.two_qubit_depth_before - 15
+    from qcompass_router.providers.circuits import parse_qasm
+
+    before = depths.probabilities(parse_qasm(source))
+    after = depths.probabilities(out)
+    assert all(after.get(b, 0) == pytest.approx(before.get(b, 0), abs=1e-9) for b in before.keys() | after.keys())
+
+
+@pytest.mark.parametrize("seed", range(4))
+def test_random_circuits_keep_their_values_within_the_recorded_bound(seed: int) -> None:
+    """Any gate on any qubits, with idle qubits, through the transforms and a chain of them.
+
+    Without aqc_tensor, which finds nothing to gain in circuits this short.
+    """
+    rng = np.random.default_rng(seed)
+    applied = dict.fromkeys(("pytket", "obp", "cutting"), 0)
+    for trial in range(24):
+        n = int(rng.integers(3, 6))
+        circuit = QuantumCircuit(n)
+        for _ in range(int(rng.integers(4, 14))):
+            gate = str(rng.choice([g for g, (_, k) in GATES.items() if k <= n]))
+            angles, qubits = GATES[gate]
+            getattr(circuit, gate)(
+                *map(float, rng.uniform(-3, 3, angles)), *map(int, rng.choice(n, qubits, replace=False)),
+            )
+        asked = [
+            [("".join(rng.choice(list("IXYZ"), n)), float(rng.normal())) for _ in range(int(rng.integers(1, 4)))]
+            for _ in range(2)
+        ]
+        names = [["pytket"], ["obp"], ["cutting"], ["obp", "pytket", "cutting"]][trial % 4]
+        out, records = apply_transforms(circuit, names, observables=asked, parameters={
+            "obp": {"threshold": float(rng.choice([0.0, 0.01, 0.3]))}, "cutting": {"max_subcircuit_width": n - 1},
+        })
+        assert not any("failed" in r.notes for r in records), [r.notes for r in records]
+        for record in records:
+            applied[record.name] += record.applied
+        if any(r.applied for r in records):
+            off_by = np.abs(without_shot_noise(out) - exact(circuit, asked)).max()
+            assert off_by <= sum(r.error_bound for r in records) + 1e-7, (names, circuit.draw("text").single_string())
+    assert min(applied.values()) > 0, applied
 
 
 def test_cutting_a_deep_circuit_is_refused_with_its_price() -> None:

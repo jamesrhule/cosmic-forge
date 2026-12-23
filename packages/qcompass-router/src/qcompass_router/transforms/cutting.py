@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from dataclasses import replace
 from typing import Any
 
 from ..decision import TransformRecord
@@ -45,7 +46,7 @@ def apply_cutting(
             msg = "cutting gives expectation values; a program read as counts has none"
             raise NotApplicable(msg)
         parts = program.each()
-        if parts[0].circuit.num_qubits <= max_subcircuit_width:
+        if all(len(_used(part.circuit)) <= max_subcircuit_width for part in parts):
             msg = f"the circuit fits into {max_subcircuit_width} qubits as it is"
             raise NotApplicable(msg)
         search = {
@@ -81,11 +82,58 @@ def _only_final_measurements(circuit: Any) -> bool:
     return True
 
 
+def _used(circuit: Any) -> list[int]:
+    """The qubits that have a gate."""
+    return sorted({circuit.find_bit(q).index for item in circuit.data if item.name != "barrier" for q in item.qubits})
+
+
+def _narrowed(part: Part) -> Part:
+    """``part`` without the qubits that have no gate; the add-on fails at those.
+
+    They stay in 0, where Z is 1 and X and Y are 0.
+    """
+    from qiskit import QuantumCircuit
+    from qiskit.quantum_info import SparsePauliOp
+
+    used = _used(part.circuit)
+    n = part.circuit.num_qubits
+    if len(used) == n:
+        return part
+    circuit = QuantumCircuit(max(1, len(used)))
+    for item in part.circuit.data:
+        qubits = [used.index(q) for q in (part.circuit.find_bit(q).index for q in item.qubits) if q in used]
+        if item.name == "barrier":
+            circuit.barrier(qubits)
+        else:
+            circuit.append(item.operation, qubits)
+    kept = [n - 1 - q for q in reversed(used)]  # a Pauli string's last letter is qubit 0
+    observables = []
+    for observable in part.observables:
+        terms = [
+            ("".join(p[i] for i in kept) or "I", k) for p, k in observable.to_list()
+            if all(p[i] in "IZ" for i in range(n) if i not in kept)
+        ]
+        observables.append(SparsePauliOp.from_list(terms or [("I" * circuit.num_qubits, 0.0)]).simplify())
+    return replace(part, circuit=circuit, observables=tuple(observables))
+
+
+def _compiled(part: Part) -> Part:
+    """``part`` after Qiskit's compiler, which takes swaps out: the observables follow their qubits."""
+    from qiskit import transpile
+
+    from ._common import COMPILED_BASIS
+
+    circuit = transpile(part.circuit, basis_gates=list(COMPILED_BASIS), optimization_level=2, seed_transpiler=0)
+    if circuit.layout is None:
+        return replace(part, circuit=circuit)
+    moved = tuple(o.apply_layout(circuit.layout) for o in part.observables)
+    return replace(part, circuit=circuit, observables=moved)
+
+
 def _cut(
     part: Part, width: int, search: dict[str, Any], limits: tuple[float, int],
 ) -> tuple[CutPart, float]:
     import numpy as np
-    from qiskit import transpile
     from qiskit.quantum_info import PauliList
     from qiskit_addon_cutting import (
         cut_wires,
@@ -99,18 +147,14 @@ def _cut(
         find_cuts,
     )
 
-    from ._common import COMPILED_BASIS
-
-    paulis = tuple(sorted({p for o in part.observables for p in o.paulis.to_labels() if set(p) != {"I"}}))
-    if not paulis:
-        msg = "the observables are constants"
-        raise NotApplicable(msg)
     # Written with rotations a weak coupling is cheap to cut; compiled there are fewer gates.
-    compiled = transpile(part.circuit, basis_gates=list(COMPILED_BASIS), optimization_level=2, seed_transpiler=0)
     found = []
-    for flat in (part.circuit, compiled):
+    for flat in (_narrowed(part), _narrowed(_compiled(part))):
+        if not _paulis(flat):
+            msg = "the observables are constants"
+            raise NotApplicable(msg)
         with np.errstate(over="ignore"):  # a price beyond every float is inf
-            marked, about = find_cuts(flat, OptimizationParameters(**search), DeviceConstraints(width))
+            marked, about = find_cuts(flat.circuit, OptimizationParameters(**search), DeviceConstraints(width))
         kinds = [kind for kind, _ in about["cuts"]]
         count = 6.0 ** kinds.count("Gate Cut") * 8.0 ** kinds.count("Wire Cut")
         found.append((count > limits[1], float(about["sampling_overhead"]), count, flat, marked))
@@ -121,13 +165,20 @@ def _cut(
     if count > limits[1]:
         msg = f"the cuts found need {count:.3g} experiments, more than the {limits[1]} allowed"
         raise NotApplicable(msg)
+    paulis = _paulis(flat)
     wired = cut_wires(marked)
-    problem = partition_problem(wired, observables=expand_observables(PauliList(list(paulis)), flat, wired))
+    problem = partition_problem(
+        wired, observables=expand_observables(PauliList(list(paulis)), flat.circuit, wired),
+    )
     experiments, coefficients = generate_cutting_experiments(
         problem.subcircuits, problem.subobservables, num_samples=math.inf,
     )
-    piece = CutPart(experiments, coefficients, problem.subobservables, paulis, part.observables, part.weight)
+    piece = CutPart(experiments, coefficients, problem.subobservables, paulis, flat.observables, flat.weight)
     return piece, overhead
+
+
+def _paulis(part: Part) -> tuple[str, ...]:
+    return tuple(sorted({p for o in part.observables for p in o.paulis.to_labels() if set(p) != {"I"}}))
 
 
 apply = apply_cutting

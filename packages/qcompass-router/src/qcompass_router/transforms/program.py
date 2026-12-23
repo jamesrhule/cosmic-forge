@@ -19,9 +19,10 @@ from typing import Any
 from ..providers import circuits
 from ._common import Depths, compiled, measure
 
-# Gates the add-ons take as they are; anything larger is written out first.
+# Gates that every add-on takes as they are; any other is written out in them first. A barrier is
+# no gate: all of them take it, and Qiskit's transpiler keeps it and refuses it in a list of gates.
 _GATES = (
-    *circuits.BASIS, "sx", "sxdg", "p", "u", "id", "cz", "cp", "swap", "rxx", "ryy", "rzz", "rzx", "ecr", "barrier",
+    *circuits.BASIS, "sx", "sxdg", "p", "u", "id", "cz", "cp", "swap", "rxx", "ryy", "rzz", "ecr",
 )
 
 Results = Mapping[str, float]
@@ -189,7 +190,7 @@ def _split(whole: Any) -> tuple[Any, tuple[tuple[int, int], ...]]:
             readout.append((qubits[0], whole.find_bit(item.clbits[0]).index))
         else:
             body.append(item.operation, qubits)
-    if any(item.operation.name not in _GATES for item in body.data):
+    if any(item.operation.name not in (*_GATES, "barrier") for item in body.data):
         body = transpile(body, basis_gates=list(_GATES), optimization_level=0)
     body.global_phase = whole.global_phase + body.global_phase
     return body, tuple(readout)
